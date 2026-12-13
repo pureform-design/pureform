@@ -13,7 +13,8 @@
         "directory": "packages/css-adapter"
     },
     "files": [
-        "dist"
+        "dist",
+        "reset.css"
     ],
     "type": "module",
     "exports": {

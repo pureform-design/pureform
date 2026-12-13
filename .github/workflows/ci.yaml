@@ -171,8 +171,9 @@ jobs:
       - name: Prune stale caches
         run: omni -i cache prune -sy -o="7d"
 
-  # The ONLY status check to require in the `main` branch protection / ruleset.
-  # Skipped jobs must not fail the gate.
+  # Collapses all CI jobs (`check`, `build`, `test`, `test-shard`) into one required status check.
+  # Pair with `verify` from `.github/workflows/commits.yaml` in branch protection / rulesets so
+  # PR titles and commit messages are also gated.
   ci-gatekeeper:
     name: CI Passed
     needs: [check, build, test, test-shard]

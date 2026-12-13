@@ -110,6 +110,22 @@ export function setVersion(
         : undefined;
     const before = lock;
 
+    if (name === CORE_PACKAGE) {
+        const rootManifestPath = join(root, "package.json");
+        if (existsSync(rootManifestPath)) {
+            const rootManifest = readFileSync(rootManifestPath, "utf8");
+            const parsed = JSON.parse(rootManifest) as { version?: unknown };
+            if (typeof parsed.version === "string") {
+                const updatedRoot = setManifestVersion(rootManifest, version);
+                if (updatedRoot !== rootManifest) {
+                    if (!options.dryRun)
+                        writeFileSync(rootManifestPath, updatedRoot);
+                    changed.push("package.json");
+                }
+            }
+        }
+    }
+
     for (const path of releasePaths(readHatsuGroups(root), name)) {
         const file = join(root, path, "package.json");
         const manifest = readFileSync(file, "utf8");

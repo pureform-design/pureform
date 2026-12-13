@@ -13,7 +13,9 @@
         "directory": "packages/bundler"
     },
     "files": [
-        "dist"
+        "dist",
+        "client.d.ts",
+        "client-web.d.ts"
     ],
     "type": "module",
     "sideEffects": false,

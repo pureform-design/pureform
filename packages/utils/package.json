@@ -13,7 +13,10 @@
         "directory": "packages/utils"
     },
     "files": [
-        "dist"
+        "dist",
+        "src",
+        "!src/**/*.spec.ts",
+        "!src/**/*.test.ts"
     ],
     "type": "module",
     "exports": {

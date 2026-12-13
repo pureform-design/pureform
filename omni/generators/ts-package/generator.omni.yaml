@@ -241,6 +241,14 @@ actions:
             },
         pattern: "@anchor:new-tooling-package"
 
+  - if: "{{ (inputs.release_group | default(value='none') == 'binding' or inputs.release_group | default(value='none') == 'tooling') and inputs.published }}"
+    type: prepend-content
+    target: hatsu_config
+    entries:
+      - content: |2-
+            { id: "npm-{{ inputs.package_name }}", group: "{{ vars.full_package_name }}", dir: "{{ vars.generated_dir }}" },
+        pattern: "@anchor:new-independent-npm-package"
+
   - type: transform-many
     command: bun x oxfmt --stdin-filepath=$FILEPATH
     supports_dry_run: true

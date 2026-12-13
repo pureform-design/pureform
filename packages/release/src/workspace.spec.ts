@@ -60,10 +60,15 @@ function fixture(): string {
     writeFileSync(join(root, "hatsu.config.lock.json"), LOCK);
     writeFileSync(
         join(root, "package.json"),
-        JSON.stringify({
-            name: "@scope/root",
-            workspaces: ["packages/*", "apps/*", "tests/*"],
-        }),
+        JSON.stringify(
+            {
+                name: "@scope/root",
+                version: "0.1.0",
+                workspaces: ["packages/*", "apps/*", "tests/*"],
+            },
+            null,
+            4,
+        ) + "\n",
     );
     let lock = '{\n  "workspaces": {\n';
     for (const [path, name] of packages) {
@@ -90,11 +95,16 @@ describe("setVersion", () => {
     test("sets every core package and its lockfile entries together", () => {
         const root = fixture();
         expect(setVersion(root, CORE_PACKAGE, "0.2.0")).toEqual([
+            "package.json",
             "packages/core/package.json",
             "packages/core/src/package-version.ts",
             "packages/theme/package.json",
             "bun.lock",
         ]);
+        expect(
+            (JSON.parse(read(root, "package.json")) as { version: string })
+                .version,
+        ).toBe("0.2.0");
         expect(versionOf(root, "packages/core")).toBe("0.2.0");
         expect(read(root, "packages/core/src/package-version.ts")).toBe(
             'export const VERSION = "0.2.0";\n',
@@ -123,7 +133,11 @@ describe("setVersion", () => {
         const root = fixture();
         expect(
             setVersion(root, CORE_PACKAGE, "0.2.0", { dryRun: true }),
-        ).toHaveLength(4);
+        ).toHaveLength(5);
+        expect(
+            (JSON.parse(read(root, "package.json")) as { version: string })
+                .version,
+        ).toBe("0.1.0");
         expect(versionOf(root, "packages/core")).toBe("0.1.0");
         expect(read(root, "bun.lock")).not.toContain("0.2.0");
     });

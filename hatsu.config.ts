@@ -4,6 +4,49 @@ import { githubActions } from "@hatsu-js/presets";
 const SOURCE_VERSION_PATTERN = '^export const VERSION = "(?<version>[^"]+)";$';
 const SOURCE_VERSION_REPLACE = 'export const VERSION = "{{version}}";';
 
+const INDEPENDENT_NPM_GROUPS = [
+    { id: "npm-solid", group: "@pureform/solid", dir: "packages/solid" },
+    { id: "npm-react", group: "@pureform/react", dir: "packages/react" },
+    {
+        id: "npm-react-native",
+        group: "@pureform/react-native",
+        dir: "packages/react-native",
+    },
+    {
+        id: "npm-oxfmt-config",
+        group: "@pureform/oxfmt-config",
+        dir: "packages/oxfmt-config",
+    },
+    {
+        id: "npm-oxlint-config",
+        group: "@pureform/oxlint-config",
+        dir: "packages/oxlint-config",
+    },
+    {
+        id: "npm-tsconfig",
+        group: "@pureform/tsconfig",
+        dir: "packages/tsconfig",
+    },
+    {
+        id: "npm-vite-config",
+        group: "@pureform/vite-config",
+        dir: "packages/vite-config",
+    },
+    {
+        id: "npm-vitest-config",
+        group: "@pureform/vitest-config",
+        dir: "packages/vitest-config",
+    },
+    // @anchor:new-independent-npm-package
+] as const;
+
+const npmTargets = (tag: string) => ({
+    npm: { tag },
+    ...Object.fromEntries(
+        INDEPENDENT_NPM_GROUPS.map((entry) => [entry.id, { tag }]),
+    ),
+});
+
 export default defineConfig(githubActions(), {
     repository: {
         forge: "github",
@@ -21,7 +64,7 @@ export default defineConfig(githubActions(), {
             preRelease: "-rc.N",
             supports: ["major", "minor", "patch"],
             targets: {
-                npm: { tag: "next" },
+                ...npmTargets("next"),
                 "github-release": { exact: true },
             },
         },
@@ -30,7 +73,7 @@ export default defineConfig(githubActions(), {
             rank: 2,
             supports: ["major", "minor", "patch"],
             targets: {
-                npm: { tag: "latest" },
+                ...npmTargets("latest"),
                 "github-release": { exact: true },
             },
         },
@@ -351,17 +394,19 @@ export default defineConfig(githubActions(), {
         adapter: "github-actions",
         node: "26",
         cli: {
-            version: "0.2.0",
-            integrity: "sha256-ihmKswZpSMzmO5s7w3j0lSFXVkhDcO3wKGGhxZoR8Ao=",
+            version: "0.2.1",
+            integrity: "sha256-3DElw8+9xrCWbgdNhW2XYuyC9t8i+h1LFy1/eBz3y4w=",
         },
     },
     publish: {
         enabled: true,
+        verify: [["bun", "run", "build:packages"]],
         publishers: [
             {
                 id: "npm",
                 adapter: "npm",
                 order: 1,
+                groups: ["core"],
                 options: {
                     provenance: true,
                     packages: [
@@ -445,10 +490,20 @@ export default defineConfig(githubActions(), {
                     ],
                 },
             },
+            ...INDEPENDENT_NPM_GROUPS.map((entry, index) => ({
+                id: entry.id,
+                adapter: "npm" as const,
+                order: index + 2,
+                groups: [entry.group],
+                options: {
+                    provenance: true,
+                    packages: [{ name: entry.group, dir: entry.dir }],
+                },
+            })),
             {
                 id: "github-release",
                 adapter: "github-release",
-                order: 2,
+                order: 100,
                 options: {
                     generateNotes: true,
                 },
