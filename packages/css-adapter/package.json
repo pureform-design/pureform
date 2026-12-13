@@ -2,6 +2,20 @@
     "name": "@pureform/css-adapter",
     "version": "0.0.0-semantically-released",
     "description": "Compiles a pureform CoreConfig to plain CSS and a class name runtime",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/css-adapter"
+    },
+    "files": [
+        "dist",
+        "reset.css"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -38,6 +52,9 @@
             }
         },
         "./reset.css": "./reset.css"
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/core": "workspace:^",

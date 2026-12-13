@@ -9,24 +9,37 @@ import { CORE_PACKAGE } from "./cog";
 import {
     checkRepository,
     findRoot,
-    readCog,
+    readHatsuGroups,
     readWorkspace,
     releasePaths,
     setVersion,
 } from "./workspace";
 
-const COG = `
-[monorepo.packages.core]
-path = "."
-include = [
-    "packages/core/**",
-    "packages/theme/**",
-]
-
-[monorepo.packages."@scope/solid"]
-path = "packages/solid"
-include = ["packages/solid/**"]
-`;
+const LOCK = JSON.stringify({
+    schemaVersion: 1,
+    config: {
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    versionSource: "package.json",
+                    trigger: {
+                        from: "paths",
+                        include: ["packages/core/**", "packages/theme/**"],
+                    },
+                },
+                "@scope/solid": {
+                    role: "driver",
+                    versionSource: "packages/solid/package.json",
+                    trigger: {
+                        from: "paths",
+                        include: ["packages/solid/**"],
+                    },
+                },
+            },
+        },
+    },
+});
 
 function manifest(name: string): string {
     return `{\n    "name": "${name}",\n    "version": "0.1.0"\n}\n`;
@@ -44,13 +57,18 @@ function fixture(): string {
         ["packages/solid", "@scope/solid"],
         ["apps/demo", "@scope/demo"],
     ] as const;
-    writeFileSync(join(root, "cog.toml"), COG);
+    writeFileSync(join(root, "hatsu.config.lock.json"), LOCK);
     writeFileSync(
         join(root, "package.json"),
-        JSON.stringify({
-            name: "@scope/root",
-            workspaces: ["packages/*", "apps/*", "tests/*"],
-        }),
+        JSON.stringify(
+            {
+                name: "@scope/root",
+                version: "0.1.0",
+                workspaces: ["packages/*", "apps/*", "tests/*"],
+            },
+            null,
+            4,
+        ) + "\n",
     );
     let lock = '{\n  "workspaces": {\n';
     for (const [path, name] of packages) {
@@ -77,11 +95,16 @@ describe("setVersion", () => {
     test("sets every core package and its lockfile entries together", () => {
         const root = fixture();
         expect(setVersion(root, CORE_PACKAGE, "0.2.0")).toEqual([
+            "package.json",
             "packages/core/package.json",
             "packages/core/src/package-version.ts",
             "packages/theme/package.json",
             "bun.lock",
         ]);
+        expect(
+            (JSON.parse(read(root, "package.json")) as { version: string })
+                .version,
+        ).toBe("0.2.0");
         expect(versionOf(root, "packages/core")).toBe("0.2.0");
         expect(read(root, "packages/core/src/package-version.ts")).toBe(
             'export const VERSION = "0.2.0";\n',
@@ -110,14 +133,18 @@ describe("setVersion", () => {
         const root = fixture();
         expect(
             setVersion(root, CORE_PACKAGE, "0.2.0", { dryRun: true }),
-        ).toHaveLength(4);
+        ).toHaveLength(5);
+        expect(
+            (JSON.parse(read(root, "package.json")) as { version: string })
+                .version,
+        ).toBe("0.1.0");
         expect(versionOf(root, "packages/core")).toBe("0.1.0");
         expect(read(root, "bun.lock")).not.toContain("0.2.0");
     });
 
-    test("fails for a package cog.toml doesn't know", () => {
+    test("fails for a group hatsu.config.lock.json doesn't know", () => {
         expect(() => setVersion(fixture(), "@scope/demo", "0.2.0")).toThrow(
-            "no package @scope/demo",
+            "no group @scope/demo",
         );
     });
 });
@@ -140,7 +167,7 @@ describe("readWorkspace", () => {
 });
 
 describe("findRoot", () => {
-    test("walks up to the directory holding cog.toml", () => {
+    test("walks up to the directory holding hatsu.config.lock.json", () => {
         const root = fixture();
         expect(findRoot(join(root, "packages/core"))).toBe(root);
     });
@@ -149,7 +176,7 @@ describe("findRoot", () => {
 describe("this repository", () => {
     const root = findRoot(fileURLToPath(new URL(".", import.meta.url)));
 
-    test("cog.toml and the workspace agree", () => {
+    test("hatsu.config.lock.json and the workspace agree", () => {
         expect(checkRepository(root)).toEqual([]);
     });
 
@@ -157,8 +184,8 @@ describe("this repository", () => {
         const names = new Map(
             readWorkspace(root).map((entry) => [entry.path, entry.name]),
         );
-        const core = releasePaths(readCog(root), CORE_PACKAGE).map((path) =>
-            names.get(path),
+        const core = releasePaths(readHatsuGroups(root), CORE_PACKAGE).map(
+            (path) => names.get(path),
         );
         expect(core).toEqual(
             expect.arrayContaining([
@@ -186,9 +213,9 @@ describe("this repository", () => {
     });
 
     test("bindings keep their own versions", () => {
-        const names = new Set(readCog(root).map((entry) => entry.name));
+        const names = new Set(readHatsuGroups(root).map((entry) => entry.name));
         expect(names).toContain("@pureform/solid");
-        const core = releasePaths(readCog(root), CORE_PACKAGE);
+        const core = releasePaths(readHatsuGroups(root), CORE_PACKAGE);
         expect(core).not.toContain("packages/solid");
     });
 });

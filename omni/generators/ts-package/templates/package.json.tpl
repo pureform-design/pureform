@@ -3,6 +3,24 @@
     "type": "module",
     "description": "{{ inputs.package_description }}",
     "version": "{{ inputs.package_version }}",
+    {% if not inputs.published %}
+    "private": true,
+    {% endif %}
+    "license": "{{ inputs.package_license }}",
+    {% if inputs.published %}
+    "files": [
+        "dist"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+{{ vars.repository_url }}.git",
+        "directory": "{{ vars.generated_dir }}"
+    },
+    "homepage": "{{ vars.repository_url }}#readme",
+    "bugs": {
+        "url": "{{ vars.repository_url }}/issues"
+    },
+    {% endif %}
     {% if inputs.package_type == 'script' %}
     "bin": "./dist/{{ inputs.package_name }}-cli.mjs",
     {% endif %}

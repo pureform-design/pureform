@@ -1,34 +1,36 @@
 import { describe, expect, test } from "vitest";
 
-import { CORE_PACKAGE, parseCogPackages, corePackagesPaths } from "./cog";
+import { CORE_PACKAGE, corePackagesPaths, parseHatsuGroups } from "./cog";
 
-const COG = `
-from_latest_tag = false
-pre_package_bump_hooks = [
-    "bun cli.ts set-version {{package}} {{version}}",
-]
+const LOCK = JSON.stringify({
+    schemaVersion: 1,
+    config: {
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    versionSource: "package.json",
+                    trigger: {
+                        from: "paths",
+                        include: ["packages/core/**", "packages/theme/**"],
+                    },
+                },
+                "@scope/solid": {
+                    role: "driver",
+                    versionSource: "packages/solid/package.json",
+                    trigger: {
+                        from: "paths",
+                        include: ["packages/solid/**"],
+                    },
+                },
+            },
+        },
+    },
+});
 
-[changelog]
-path = "CHANGELOG.md"
-
-# The core packages.
-[monorepo.packages.core]
-path = "."
-changelog_path = "CHANGELOG.md"
-include = [
-    "packages/core/**", # the AST
-    "packages/theme/**",
-    # @anchor:new-core-package
-]
-
-[monorepo.packages."@scope/solid"]
-path = "packages/solid"
-include = ["packages/solid/**"]
-`;
-
-describe("parseCogPackages", () => {
-    test("reads each package's name, path, and include globs", () => {
-        expect(parseCogPackages(COG)).toEqual([
+describe("parseHatsuGroups", () => {
+    test("reads each group's name, path, and include globs", () => {
+        expect(parseHatsuGroups(LOCK)).toEqual([
             {
                 name: CORE_PACKAGE,
                 path: ".",
@@ -42,14 +44,14 @@ describe("parseCogPackages", () => {
         ]);
     });
 
-    test("ignores sections other than monorepo packages", () => {
-        expect(parseCogPackages('[changelog]\npath = "x"\n')).toEqual([]);
+    test("returns empty array when no groups exist", () => {
+        expect(parseHatsuGroups("{}")).toEqual([]);
     });
 });
 
 describe("corePackagesPaths", () => {
     test("turns the core's globs into package directories", () => {
-        expect(corePackagesPaths(parseCogPackages(COG))).toEqual([
+        expect(corePackagesPaths(parseHatsuGroups(LOCK))).toEqual([
             "packages/core",
             "packages/theme",
         ]);
@@ -68,7 +70,7 @@ describe("corePackagesPaths", () => {
         );
     });
 
-    test("fails without a core package", () => {
-        expect(() => corePackagesPaths([])).toThrow("no core package");
+    test("fails without a core group", () => {
+        expect(() => corePackagesPaths([])).toThrow("no core group");
     });
 });

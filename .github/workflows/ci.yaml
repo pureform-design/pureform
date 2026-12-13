@@ -3,10 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-    # workspace tags only (v1.2.3), not per-package tags (package-v1.2.3)
-    tags:
-      - "v*.*.*"
-      - "!*-v*.*.*"
   pull_request:
     branches: [main]
 
@@ -18,22 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  commits:
-    name: Check Commits
-    if: ${{ github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Conventional Commits Check
-        uses: cocogitto/cocogitto-action@v4.2.0
-        with:
-          command: check
-          # only this PR's commits; the repo has no SemVer tag for --from-latest-tag
-          args: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
-
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -47,6 +27,15 @@ jobs:
           cache-restore-key-prefixes: |
             build
             test
+
+      - name: Fetch Hatsu
+        uses: ./.github/actions/hatsu-fetch
+
+      - name: Check Hatsu config lock and synced configs
+        run: node "$RUNNER_TEMP/hatsu.mjs" config check
+
+      - name: Check generated workflows
+        run: node "$RUNNER_TEMP/hatsu.mjs" ci check
 
       # Type-aware lint and tsc import the apps' and tests' generated output (`.pureform/`,
       # `styled-system/`), which no check task writes
@@ -182,37 +171,12 @@ jobs:
       - name: Prune stale caches
         run: omni -i cache prune -sy -o="7d"
 
-  # Disabled until the PUBLISH_ENABLED repo variable is set to "true" (and a version tag is pushed).
-  publish:
-    name: Publish
-    needs: [test, test-shard]
-    if: ${{ vars.PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Workspace
-        uses: ./.github/actions/setup-workspace
-        with:
-          cache-key-prefix: publish
-          cache-restore-key-prefixes: |
-            build
-            test
-
-      - name: Publish
-        run: omni -i run -f=failed publish
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-  # The ONLY status check to require in the `main` branch protection / ruleset.
-  # Skipped jobs (publish on PRs, commits on pushes) must not fail the gate.
+  # Collapses all CI jobs (`check`, `build`, `test`, `test-shard`) into one required status check.
+  # Pair with `verify` from `.github/workflows/commits.yaml` in branch protection / rulesets so
+  # PR titles and commit messages are also gated.
   ci-gatekeeper:
     name: CI Passed
-    needs: [commits, check, build, test, test-shard, publish]
+    needs: [check, build, test, test-shard]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -221,12 +185,10 @@ jobs:
         env:
           RESULTS_JSON: |
             {
-              "commits": "${{ needs.commits.result }}",
               "check": "${{ needs.check.result }}",
               "build": "${{ needs.build.result }}",
               "test": "${{ needs.test.result }}",
-              "test-shard": "${{ needs.test-shard.result }}",
-              "publish": "${{ needs.publish.result }}"
+              "test-shard": "${{ needs.test-shard.result }}"
             }
         with:
           script: |

@@ -1,0 +1,809 @@
+{
+    "schemaVersion": 1,
+    "source": "hatsu.config.ts",
+    "env": {},
+    "configHash": "sha256-2b94167260520c33a67d4d3eb5a0c8c7d4a067272116581da88f50b014e3de46",
+    "config": {
+        "schemaVersion": 1,
+        "repository": {
+            "forge": "github",
+            "owner": "pureform-design",
+            "name": "pureform",
+            "baseBranch": "main",
+            "tagPrefix": "v"
+        },
+        "engine": {
+            "adapter": "git-cliff",
+            "mode": "detect-and-render"
+        },
+        "channels": [
+            {
+                "name": "rc",
+                "rank": 1,
+                "preRelease": "-rc.N",
+                "supports": [
+                    "major",
+                    "minor",
+                    "patch"
+                ],
+                "targets": {
+                    "npm": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-solid": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-react": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-react-native": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-oxfmt-config": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-oxlint-config": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-tsconfig": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-vite-config": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-vitest-config": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "github-release": {
+                        "exact": true
+                    }
+                },
+                "trigger": "tag",
+                "versionScheme": "counter"
+            },
+            {
+                "name": "stable",
+                "rank": 2,
+                "preRelease": null,
+                "supports": [
+                    "major",
+                    "minor",
+                    "patch"
+                ],
+                "targets": {
+                    "npm": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-solid": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-react": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-react-native": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-oxfmt-config": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-oxlint-config": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-tsconfig": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-vite-config": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-vitest-config": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "github-release": {
+                        "exact": true
+                    }
+                },
+                "trigger": "tag",
+                "versionScheme": "counter"
+            }
+        ],
+        "versioning": {
+            "groups": {
+                "core": {
+                    "files": [
+                        {
+                            "path": "package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/anatomy/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/animate-core/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/animate-react-native/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/animate-web/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/binding-core/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/binding-web/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/bundler/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/cli/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/component-cases/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/core/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/css-adapter/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/css-lowering/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/generate/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/js-effects/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/machines/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/material/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/panda-adapter/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/preset/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/rn-adapter/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/styling/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/styling-web/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/tailwind-adapter/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/theme/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/type-utils/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/utils/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/web-contracts/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/cli/src/package-version.ts",
+                            "kind": "pattern",
+                            "pattern": "^export const VERSION = \"(?<version>[^\"]+)\";$",
+                            "replace": "export const VERSION = \"{{version}}\";"
+                        },
+                        {
+                            "path": "packages/generate/src/package-version.ts",
+                            "kind": "pattern",
+                            "pattern": "^export const VERSION = \"(?<version>[^\"]+)\";$",
+                            "replace": "export const VERSION = \"{{version}}\";"
+                        },
+                        {
+                            "path": "packages/styling/src/package-version.ts",
+                            "kind": "pattern",
+                            "pattern": "^export const VERSION = \"(?<version>[^\"]+)\";$",
+                            "replace": "export const VERSION = \"{{version}}\";"
+                        },
+                        {
+                            "path": "bun.lock",
+                            "kind": "lockfile",
+                            "refresh": [
+                                "bun",
+                                "install",
+                                "--lockfile-only"
+                            ]
+                        }
+                    ],
+                    "changelog": {
+                        "path": "CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/anatomy/**",
+                            "packages/animate-core/**",
+                            "packages/animate-react-native/**",
+                            "packages/animate-web/**",
+                            "packages/binding-core/**",
+                            "packages/binding-web/**",
+                            "packages/bundler/**",
+                            "packages/cli/**",
+                            "packages/component-cases/**",
+                            "packages/core/**",
+                            "packages/css-adapter/**",
+                            "packages/css-lowering/**",
+                            "packages/generate/**",
+                            "packages/js-effects/**",
+                            "packages/machines/**",
+                            "packages/material/**",
+                            "packages/panda-adapter/**",
+                            "packages/preset/**",
+                            "packages/rn-adapter/**",
+                            "packages/styling/**",
+                            "packages/styling-web/**",
+                            "packages/tailwind-adapter/**",
+                            "packages/theme/**",
+                            "packages/type-utils/**",
+                            "packages/utils/**",
+                            "packages/web-contracts/**"
+                        ]
+                    },
+                    "tag": "v{{version}}"
+                },
+                "@pureform/solid": {
+                    "files": [
+                        {
+                            "path": "packages/solid/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/solid/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/solid/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/solid/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/react": {
+                    "files": [
+                        {
+                            "path": "packages/react/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/react/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/react/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/react/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/react-native": {
+                    "files": [
+                        {
+                            "path": "packages/react-native/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/react-native/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/react-native/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/react-native/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/oxfmt-config": {
+                    "files": [
+                        {
+                            "path": "packages/oxfmt-config/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/oxfmt-config/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/oxfmt-config/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/oxfmt-config/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/oxlint-config": {
+                    "files": [
+                        {
+                            "path": "packages/oxlint-config/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/oxlint-config/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/oxlint-config/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/oxlint-config/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/tsconfig": {
+                    "files": [
+                        {
+                            "path": "packages/tsconfig/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/tsconfig/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/tsconfig/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/tsconfig/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/vite-config": {
+                    "files": [
+                        {
+                            "path": "packages/vite-config/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/vite-config/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/vite-config/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/vite-config/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/vitest-config": {
+                    "files": [
+                        {
+                            "path": "packages/vitest-config/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/vitest-config/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/vitest-config/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/vitest-config/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/release": {
+                    "files": [
+                        {
+                            "path": "packages/release/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/release/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "versionSource": "packages/release/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/release/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                }
+            }
+        },
+        "plugins": [],
+        "releasePr": {
+            "enabled": true,
+            "defaultChannel": "rc",
+            "commitMessage": "chore(version): v{{version}}",
+            "prTitle": "chore(release): v{{version}}",
+            "sync": {
+                "enabled": true,
+                "autoOpen": false,
+                "maxAttempts": 5
+            }
+        },
+        "tagging": {
+            "requiredChecks": [
+                {
+                    "name": "CI Passed",
+                    "allowSkipped": false
+                }
+            ]
+        },
+        "publish": {
+            "enabled": true,
+            "verify": [
+                [
+                    "bun",
+                    "run",
+                    "build:packages"
+                ]
+            ],
+            "publishers": [
+                {
+                    "id": "npm",
+                    "adapter": "npm",
+                    "order": 1,
+                    "groups": [
+                        "core"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/anatomy",
+                                "dir": "packages/anatomy"
+                            },
+                            {
+                                "name": "@pureform/animate-core",
+                                "dir": "packages/animate-core"
+                            },
+                            {
+                                "name": "@pureform/animate-react-native",
+                                "dir": "packages/animate-react-native"
+                            },
+                            {
+                                "name": "@pureform/animate-web",
+                                "dir": "packages/animate-web"
+                            },
+                            {
+                                "name": "@pureform/binding-core",
+                                "dir": "packages/binding-core"
+                            },
+                            {
+                                "name": "@pureform/binding-web",
+                                "dir": "packages/binding-web"
+                            },
+                            {
+                                "name": "@pureform/bundler",
+                                "dir": "packages/bundler"
+                            },
+                            {
+                                "name": "@pureform/cli",
+                                "dir": "packages/cli"
+                            },
+                            {
+                                "name": "@pureform/core",
+                                "dir": "packages/core"
+                            },
+                            {
+                                "name": "@pureform/css-adapter",
+                                "dir": "packages/css-adapter"
+                            },
+                            {
+                                "name": "@pureform/css-lowering",
+                                "dir": "packages/css-lowering"
+                            },
+                            {
+                                "name": "@pureform/generate",
+                                "dir": "packages/generate"
+                            },
+                            {
+                                "name": "@pureform/js-effects",
+                                "dir": "packages/js-effects"
+                            },
+                            {
+                                "name": "@pureform/machines",
+                                "dir": "packages/machines"
+                            },
+                            {
+                                "name": "@pureform/material",
+                                "dir": "packages/material"
+                            },
+                            {
+                                "name": "@pureform/panda-adapter",
+                                "dir": "packages/panda-adapter"
+                            },
+                            {
+                                "name": "@pureform/preset",
+                                "dir": "packages/preset"
+                            },
+                            {
+                                "name": "@pureform/rn-adapter",
+                                "dir": "packages/rn-adapter"
+                            },
+                            {
+                                "name": "@pureform/styling",
+                                "dir": "packages/styling"
+                            },
+                            {
+                                "name": "@pureform/styling-web",
+                                "dir": "packages/styling-web"
+                            },
+                            {
+                                "name": "@pureform/tailwind-adapter",
+                                "dir": "packages/tailwind-adapter"
+                            },
+                            {
+                                "name": "@pureform/theme",
+                                "dir": "packages/theme"
+                            },
+                            {
+                                "name": "@pureform/type-utils",
+                                "dir": "packages/type-utils"
+                            },
+                            {
+                                "name": "@pureform/utils",
+                                "dir": "packages/utils"
+                            },
+                            {
+                                "name": "@pureform/web-contracts",
+                                "dir": "packages/web-contracts"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-solid",
+                    "adapter": "npm",
+                    "order": 2,
+                    "groups": [
+                        "@pureform/solid"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/solid",
+                                "dir": "packages/solid"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-react",
+                    "adapter": "npm",
+                    "order": 3,
+                    "groups": [
+                        "@pureform/react"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/react",
+                                "dir": "packages/react"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-react-native",
+                    "adapter": "npm",
+                    "order": 4,
+                    "groups": [
+                        "@pureform/react-native"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/react-native",
+                                "dir": "packages/react-native"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-oxfmt-config",
+                    "adapter": "npm",
+                    "order": 5,
+                    "groups": [
+                        "@pureform/oxfmt-config"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/oxfmt-config",
+                                "dir": "packages/oxfmt-config"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-oxlint-config",
+                    "adapter": "npm",
+                    "order": 6,
+                    "groups": [
+                        "@pureform/oxlint-config"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/oxlint-config",
+                                "dir": "packages/oxlint-config"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-tsconfig",
+                    "adapter": "npm",
+                    "order": 7,
+                    "groups": [
+                        "@pureform/tsconfig"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/tsconfig",
+                                "dir": "packages/tsconfig"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-vite-config",
+                    "adapter": "npm",
+                    "order": 8,
+                    "groups": [
+                        "@pureform/vite-config"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/vite-config",
+                                "dir": "packages/vite-config"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-vitest-config",
+                    "adapter": "npm",
+                    "order": 9,
+                    "groups": [
+                        "@pureform/vitest-config"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/vitest-config",
+                                "dir": "packages/vitest-config"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "github-release",
+                    "adapter": "github-release",
+                    "order": 100,
+                    "options": {
+                        "generateNotes": true
+                    }
+                }
+            ]
+        },
+        "ci": {
+            "adapter": "github-actions",
+            "node": "26",
+            "pin": "sha",
+            "cli": {
+                "source": "github-release",
+                "version": "0.2.5",
+                "integrity": "sha256-KMcgQQqk5eZo6DnsjvugCibAvHmXWqRVXb5TAPUm8y4="
+            },
+            "workflows": {
+                "releasePr": ".github/workflows/release-pr.yaml",
+                "sync": ".github/workflows/release-pr-sync.yaml",
+                "tag": ".github/workflows/release-tag.yaml",
+                "publish": ".github/workflows/release.yaml",
+                "commits": ".github/workflows/commits.yaml"
+            },
+            "environments": {
+                "releasePr": "release-pr",
+                "tag": "release-tag",
+                "publish": "release"
+            }
+        }
+    }
+}

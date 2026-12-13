@@ -2,6 +2,19 @@
     "name": "@pureform/panda-adapter",
     "version": "0.0.0-semantically-released",
     "description": "Compiles a pureform CoreConfig to a Panda CSS preset (Layer 2)",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/panda-adapter"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -26,6 +39,9 @@
                 "default": "./dist/codegen.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/core": "workspace:^",

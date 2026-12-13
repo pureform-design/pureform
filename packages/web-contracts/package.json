@@ -2,6 +2,22 @@
     "name": "@pureform/web-contracts",
     "version": "0.0.0-semantically-released",
     "description": "Shared web wire names for state, motion, and anatomy attributes",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/web-contracts"
+    },
+    "files": [
+        "dist",
+        "src",
+        "!src/**/*.spec.ts",
+        "!src/**/*.test.ts"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -16,6 +32,9 @@
                 "default": "./dist/index.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/core": "workspace:^"

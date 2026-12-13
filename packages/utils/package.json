@@ -2,6 +2,22 @@
     "name": "@pureform/utils",
     "version": "0.0.0-semantically-released",
     "description": "A TypeScript Package",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/utils"
+    },
+    "files": [
+        "dist",
+        "src",
+        "!src/**/*.spec.ts",
+        "!src/**/*.test.ts"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -15,6 +31,9 @@
                 "default": "./dist/index.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/type-utils": "workspace:^"

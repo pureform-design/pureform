@@ -2,6 +2,19 @@
     "name": "@pureform/solid",
     "version": "0.0.0-semantically-released",
     "description": "Solid 2 bindings for pureform",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/solid"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {

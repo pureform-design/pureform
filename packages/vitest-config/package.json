@@ -1,6 +1,19 @@
 {
     "name": "@pureform/vitest-config",
     "version": "0.0.0",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/vitest-config"
+    },
+    "files": [
+        "src"
+    ],
     "type": "module",
     "exports": {
         "./*": {

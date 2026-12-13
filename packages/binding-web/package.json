@@ -2,6 +2,19 @@
     "name": "@pureform/binding-web",
     "version": "0.0.0-semantically-released",
     "description": "The web half the Solid and React bindings share: web-specific contracts, policy, and DOM behavior",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/binding-web"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -27,6 +40,9 @@
                 "default": "./dist/indication.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/anatomy": "workspace:^",

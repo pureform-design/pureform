@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 import { checkRelease, type WorkspacePackage } from "./check";
 import {
     CORE_PACKAGE,
-    parseCogPackages,
     corePackagesPaths,
-    type CogPackage,
+    parseHatsuGroups,
+    type ReleaseGroup,
 } from "./cog";
 import {
     readSourceVersion,
@@ -16,19 +16,21 @@ import {
     SOURCE_VERSION_FILE,
 } from "./version";
 
-/** The repository root: the nearest directory, from `from` up, holding a cog.toml. */
+const HATSU_LOCK = "hatsu.config.lock.json";
+
+/** The repository root: the nearest directory, from `from` up, holding a hatsu.config.lock.json. */
 export function findRoot(from: string): string {
     let dir = from;
-    while (!existsSync(join(dir, "cog.toml"))) {
+    while (!existsSync(join(dir, HATSU_LOCK))) {
         const parent = dirname(dir);
-        if (parent === dir) throw new Error(`no cog.toml above ${from}`);
+        if (parent === dir) throw new Error(`no ${HATSU_LOCK} above ${from}`);
         dir = parent;
     }
     return dir;
 }
 
-export function readCog(root: string): CogPackage[] {
-    return parseCogPackages(readFileSync(join(root, "cog.toml"), "utf8"));
+export function readHatsuGroups(root: string): ReleaseGroup[] {
+    return parseHatsuGroups(readFileSync(join(root, HATSU_LOCK), "utf8"));
 }
 
 /** The workspace's packages, from the root package.json's `<dir>/*` workspace globs. */
@@ -75,24 +77,24 @@ export function readWorkspace(root: string): WorkspacePackage[] {
     return packages;
 }
 
-/** Checks the repository's cog.toml against its workspace; see `checkRelease`. */
+/** Checks the repository's hatsu.config.lock.json against its workspace; see `checkRelease`. */
 export function checkRepository(root: string): string[] {
-    return checkRelease(readCog(root), readWorkspace(root));
+    return checkRelease(readHatsuGroups(root), readWorkspace(root));
 }
 
-/** The package directories a cog.toml package versions: the core's, or its own path. */
+/** The package directories a release group versions: the core's, or its own path. */
 export function releasePaths(
-    cog: readonly CogPackage[],
+    groups: readonly ReleaseGroup[],
     name: string,
 ): string[] {
-    if (name === CORE_PACKAGE) return corePackagesPaths(cog);
-    const entry = cog.find((candidate) => candidate.name === name);
-    if (!entry) throw new Error(`cog.toml has no package ${name}`);
+    if (name === CORE_PACKAGE) return corePackagesPaths(groups);
+    const entry = groups.find((candidate) => candidate.name === name);
+    if (!entry) throw new Error(`${HATSU_LOCK} has no group ${name}`);
     return [entry.path];
 }
 
 /**
- * Sets the version of a cog.toml package (every core package for `core`) in each
+ * Sets the version of a release group (every core package for `core`) in each
  * package.json, each `src/package-version.ts`, and bun.lock. Returns the files it changed, relative to the root.
  */
 export function setVersion(
@@ -108,7 +110,23 @@ export function setVersion(
         : undefined;
     const before = lock;
 
-    for (const path of releasePaths(readCog(root), name)) {
+    if (name === CORE_PACKAGE) {
+        const rootManifestPath = join(root, "package.json");
+        if (existsSync(rootManifestPath)) {
+            const rootManifest = readFileSync(rootManifestPath, "utf8");
+            const parsed = JSON.parse(rootManifest) as { version?: unknown };
+            if (typeof parsed.version === "string") {
+                const updatedRoot = setManifestVersion(rootManifest, version);
+                if (updatedRoot !== rootManifest) {
+                    if (!options.dryRun)
+                        writeFileSync(rootManifestPath, updatedRoot);
+                    changed.push("package.json");
+                }
+            }
+        }
+    }
+
+    for (const path of releasePaths(readHatsuGroups(root), name)) {
         const file = join(root, path, "package.json");
         const manifest = readFileSync(file, "utf8");
         const updated = setManifestVersion(manifest, version);

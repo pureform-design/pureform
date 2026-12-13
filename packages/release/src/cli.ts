@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
-// Run from cog.toml's bump hooks and by hand:
-//   bun packages/release/src/cli.ts set-version <cog package> <version> [--dry-run]
+// Run by hand to check workspace release groups or bump versions locally:
+//   bun packages/release/src/cli.ts set-version <group> <version> [--dry-run]
 //   bun packages/release/src/cli.ts check
 import { checkRepository, findRoot, setVersion } from "./workspace";
 
 const USAGE = `usage:
-  cli.ts set-version <cog package> <version> [--dry-run]
+  cli.ts set-version <group> <version> [--dry-run]
   cli.ts check`;
 
 const args = process.argv.slice(2);
@@ -23,7 +23,7 @@ if (command === "set-version" && rest.length === 2) {
     const issues = checkRepository(root);
     for (const issue of issues) console.error(issue);
     if (issues.length > 0) process.exit(1);
-    console.log("cog.toml and the workspace agree");
+    console.log("hatsu.config.lock.json and the workspace agree");
 } else {
     console.error(USAGE);
     process.exit(2);

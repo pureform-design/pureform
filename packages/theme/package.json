@@ -2,6 +2,19 @@
     "name": "@pureform/theme",
     "version": "0.0.0-semantically-released",
     "description": "Typed design system contracts and the providers that fill them",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/theme"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -15,6 +28,9 @@
                 "default": "./dist/index.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/core": "workspace:^"

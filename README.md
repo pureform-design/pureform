@@ -22,6 +22,7 @@ Demos live in `apps/` ([`solid-demo`](apps/solid-demo/README.md), [`storybook-we
 
 ```sh
 bun install
+bun run hooks:install # installs Hatsu commit-msg git hook
 omni run build        # builds every package
 omni run test         # unit and e2e tests (slow; use -p <project> to narrow)
 ```
@@ -29,5 +30,19 @@ omni run test         # unit and e2e tests (slow; use -p <project> to narrow)
 An app generates its registry with `pureform generate` (or the bundler plugin), which writes
 `.pureform/<target>/full` and, with `--prune`, `.pureform/<target>/pruned`. See
 [`@pureform/cli`](packages/cli/README.md).
+
+## Releasing
+
+Releases are orchestrated by [Hatsu](https://github.com/cs-clarence/hatsu) + `git-cliff`, configured
+in [`hatsu.config.ts`](hatsu.config.ts) (locked to [`hatsu.config.lock.json`](hatsu.config.lock.json)
+and synced into [`cliff.toml`](cliff.toml) and `.github/workflows/`).
+
+- After editing `hatsu.config.ts`, run `hatsu config resolve`, `hatsu config sync`, and
+  `hatsu ci generate --write`.
+- CI checks `hatsu config check`, `hatsu ci check`, and PR commit messages / titles via
+  `.github/workflows/commits.yaml`.
+- Releases run through `.github/workflows/release-pr.yaml` (defaulting to the `rc` channel),
+  `.github/workflows/release-tag.yaml` (gated on `CI Passed`), and `.github/workflows/release.yaml`
+  (publishing to npm with OIDC provenance and creating GitHub Releases).
 
 Design notes are in [`docs/design`](docs/design/component-architecture.md).

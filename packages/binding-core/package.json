@@ -2,6 +2,19 @@
     "name": "@pureform/binding-core",
     "version": "0.0.0-semantically-released",
     "description": "Framework- and platform-free pieces the Solid, React, and React Native bindings share",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/binding-core"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -49,6 +62,9 @@
                 "default": "./dist/usage.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "scripts": {
         "test:unit": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.spec.json && vitest --config ./vitest.config.unit.ts run"
