@@ -1,6 +1,19 @@
 {
     "name": "@pureform/vite-config",
     "version": "0.2.1",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/vite-config"
+    },
+    "files": [
+        "src"
+    ],
     "type": "module",
     "exports": {
         "./*": {

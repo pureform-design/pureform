@@ -1,6 +1,7 @@
 {
     "name": "@pureform/component-cases",
     "version": "0.0.0-semantically-released",
+    "private": true,
     "description": "Each component's framework-neutral cases: props, examples, state, form and keyboard, for the shared suites and Storybook",
     "type": "module",
     "sideEffects": false,

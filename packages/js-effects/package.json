@@ -2,6 +2,19 @@
     "name": "@pureform/js-effects",
     "version": "0.0.0-semantically-released",
     "description": "A TypeScript Package",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/js-effects"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -26,6 +39,9 @@
                 "default": "./dist/core.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "devDependencies": {
         "@pureform/tsconfig": "workspace:^",

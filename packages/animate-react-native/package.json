@@ -2,6 +2,19 @@
     "name": "@pureform/animate-react-native",
     "version": "0.0.0-semantically-released",
     "description": "React Native animation APIs and drivers for animate-core",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/animate-react-native"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "exports": {
         ".": {
@@ -15,6 +28,9 @@
                 "default": "./dist/index.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/animate-core": "workspace:^",

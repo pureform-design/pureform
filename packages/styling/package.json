@@ -2,6 +2,19 @@
     "name": "@pureform/styling",
     "version": "0.0.0-semantically-released",
     "description": "Framework- and target-free style runtime: component and factory types, the registry, and selection caches",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/styling"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -16,6 +29,9 @@
                 "default": "./dist/index.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/core": "workspace:^"

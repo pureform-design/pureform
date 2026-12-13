@@ -2,6 +2,19 @@
     "name": "@pureform/bundler",
     "version": "0.0.0-semantically-released",
     "description": "The pureform bundler plugin (Vite, Rollup, Rolldown, esbuild, Metro) over @pureform/generate: writes .pureform/ when dev or build starts, serves virtual:pureform/registry, and regenerates in dev",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/bundler"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -77,6 +90,9 @@
         "./client-web": {
             "types": "./client-web.d.ts"
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/anatomy": "workspace:^",

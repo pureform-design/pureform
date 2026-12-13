@@ -2,6 +2,19 @@
     "name": "@pureform/anatomy",
     "version": "0.0.0-semantically-released",
     "description": "Each component's portable part identities and test ids, generated from the preset's AST",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/anatomy"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -27,6 +40,9 @@
                 "default": "./dist/derive.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "scripts": {
         "generate": "bun --conditions=development ./scripts/generate.ts"

@@ -2,6 +2,19 @@
     "name": "@pureform/styling-web",
     "version": "0.0.0-semantically-released",
     "description": "The web half of the style runtime: class factory outputs, instance tokens as CSS vars, runtime CSS themes, and the web registry",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/styling-web"
+    },
+    "files": [
+        "dist"
+    ],
     "type": "module",
     "sideEffects": false,
     "exports": {
@@ -27,6 +40,9 @@
                 "default": "./dist/theme-vars.mjs"
             }
         }
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "dependencies": {
         "@pureform/core": "workspace:^",

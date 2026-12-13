@@ -1,6 +1,8 @@
 {
     "name": "@pureform/root",
     "version": "0.0.0-semantically-released",
+    "private": true,
+    "license": "MIT",
     "workspaces": [
         "packages/*",
         "apps/*",
@@ -10,6 +12,9 @@
     "publishConfig": {
         "access": "restricted"
     },
+    "scripts": {
+        "hooks:install": "sh -c 'node \"$(realpath node_modules/.bin/hatsu)\" hooks install --command \"node \\$(realpath node_modules/.bin/hatsu)\"'"
+    },
     "dependencies": {
         "@pureform/oxfmt-config": "workspace:^",
         "@pureform/oxlint-config": "workspace:^",
@@ -18,6 +23,11 @@
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
         "vitest": "catalog:"
+    },
+    "devDependencies": {
+        "@hatsu-js/cli": "^0.2.0",
+        "@hatsu-js/config": "^0.2.0",
+        "@hatsu-js/presets": "^0.2.0"
     },
     "packageManager": "bun@1.4.2",
     "catalog": {

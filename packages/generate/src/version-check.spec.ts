@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import {
     CORE_PACKAGE,
     findRoot,
-    readCog,
+    readHatsuGroups,
     readWorkspace,
     releasePaths,
 } from "@pureform/release";
@@ -30,12 +30,12 @@ const pkg = (
 });
 
 describe("CORE_TRAIN_PACKAGES", () => {
-    it("lists the packages in cog.toml's core train", () => {
+    it("lists the packages in hatsu.config.lock.json's core train", () => {
         const root = findRoot(fileURLToPath(new URL(".", import.meta.url)));
         const names = new Map(
             readWorkspace(root).map((entry) => [entry.path, entry.name]),
         );
-        const train = releasePaths(readCog(root), CORE_PACKAGE)
+        const train = releasePaths(readHatsuGroups(root), CORE_PACKAGE)
             .map((path) => names.get(path))
             .filter((name): name is string => name !== undefined)
             .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
