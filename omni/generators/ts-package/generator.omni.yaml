@@ -100,7 +100,7 @@ inputs:
   - name: package_version
     type: string
     message: What is the version of your package?
-    default: 0.0.0-semantically-released
+    default: 0.0.0
 
   - name: package_license
     type: string

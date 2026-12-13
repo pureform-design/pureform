@@ -1,6 +1,6 @@
 {
     "name": "@pureform/release",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "private": true,
     "description": "Release tooling: checks hatsu.config.lock.json against the workspace and sets versions locally",
     "type": "module",

@@ -1,6 +1,6 @@
 {
     "name": "@pureform/binding-core",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "description": "Framework- and platform-free pieces the Solid, React, and React Native bindings share",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

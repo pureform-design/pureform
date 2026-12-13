@@ -1,6 +1,6 @@
 {
     "name": "@pureform/storybook-web",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "private": true,
     "description": "pureform's components in one Storybook, from every renderer",
     "type": "module",

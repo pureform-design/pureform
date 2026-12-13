@@ -1,6 +1,6 @@
 {
     "name": "@pureform/panda-fixture",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "private": true,
     "description": "The Panda setup the browser suites test against: a pureform config, its Panda preset and generated registry, a stylesheet, and a page of every component",
     "type": "module",

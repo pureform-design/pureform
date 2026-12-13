@@ -1,6 +1,6 @@
 {
     "name": "@pureform/binding-web",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "description": "The web half the Solid and React bindings share: web-specific contracts, policy, and DOM behavior",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
