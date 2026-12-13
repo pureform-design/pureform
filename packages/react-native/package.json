@@ -1,6 +1,6 @@
 {
     "name": "@pureform/react-native",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "description": "React Native bindings for pureform",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

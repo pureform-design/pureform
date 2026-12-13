@@ -1,6 +1,6 @@
 {
     "name": "@pureform/animate-web",
-    "version": "0.0.0-semantically-released",
+    "version": "0.0.0",
     "description": "Browser animation APIs and drivers for animate-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
