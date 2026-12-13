@@ -147,8 +147,8 @@
         "@zag-js/react": "^1.46.0",
         "axe-core": "^4.14.0",
         "oxlint-tsgolint": "^7.0.2005",
-        "@hatsu-js/cli": "^0.2.2",
-        "@hatsu-js/config": "^0.2.2",
-        "@hatsu-js/presets": "^0.2.2"
+        "@hatsu-js/cli": "^0.2.4",
+        "@hatsu-js/config": "^0.2.4",
+        "@hatsu-js/presets": "^0.2.4"
     }
 }
