@@ -27,7 +27,8 @@
     "devDependencies": {
         "@hatsu-js/cli": "catalog:",
         "@hatsu-js/config": "catalog:",
-        "@hatsu-js/presets": "catalog:"
+        "@hatsu-js/presets": "catalog:",
+        "playwright": "catalog:"
     },
     "packageManager": "bun@1.4.2",
     "catalog": {

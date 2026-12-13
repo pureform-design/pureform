@@ -17,6 +17,7 @@
         "@hatsu-js/cli": "catalog:",
         "@hatsu-js/config": "catalog:",
         "@hatsu-js/presets": "catalog:",
+        "playwright": "catalog:",
       },
     },
     "apps/solid-demo": {
