@@ -5,6 +5,8 @@ export interface WorkspacePackage {
     path: string;
     name: string;
     version: string;
+    /** Whether package.json marks the package `"private": true` (internal, not released). */
+    private?: boolean;
     /** The version its `src/package-version.ts` holds, when it has one. */
     sourceVersion?: string;
 }
@@ -68,6 +70,7 @@ export function checkRelease(
     for (const entry of workspace) {
         if (
             entry.path.startsWith(RELEASED_DIR) &&
+            !entry.private &&
             !corePackagePaths.has(entry.path) &&
             !ownPaths.has(entry.path)
         ) {

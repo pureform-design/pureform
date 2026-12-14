@@ -37,7 +37,7 @@ jobs:
     outputs:
       matrix: ${{ steps.filter.outputs.matrix }}
     env:
-      ALL_LINES: '[{"line":"core","key":"0"},{"line":"@pureform/solid","key":"1"},{"line":"@pureform/react","key":"2"},{"line":"@pureform/react-native","key":"3"},{"line":"@pureform/oxfmt-config","key":"4"},{"line":"@pureform/oxlint-config","key":"5"},{"line":"@pureform/tsconfig","key":"6"},{"line":"@pureform/vite-config","key":"7"},{"line":"@pureform/vitest-config","key":"8"},{"line":"@pureform/release","key":"9"}]'
+      ALL_LINES: '[{"line":"core","key":"0"},{"line":"@pureform/solid","key":"1"},{"line":"@pureform/react","key":"2"},{"line":"@pureform/react-native","key":"3"}]'
       INPUT_LINE: ${{ inputs.line }}
     steps:
       - name: Select driver lines
