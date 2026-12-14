@@ -51,11 +51,14 @@ export function readWorkspace(root: string): WorkspacePackage[] {
         })) {
             const file = join(root, parent, child.name, "package.json");
             if (!child.isDirectory() || !existsSync(file)) continue;
-            const { name, version } = JSON.parse(
-                readFileSync(file, "utf8"),
-            ) as {
+            const {
+                name,
+                version,
+                private: isPrivate,
+            } = JSON.parse(readFileSync(file, "utf8")) as {
                 name: string;
                 version?: string;
+                private?: boolean;
             };
             const sourceFile = join(
                 root,
@@ -70,6 +73,7 @@ export function readWorkspace(root: string): WorkspacePackage[] {
                 path: `${parent}/${child.name}`,
                 name,
                 version: version ?? "",
+                ...(isPrivate ? { private: true } : {}),
                 ...(sourceVersion === undefined ? {} : { sourceVersion }),
             });
         }

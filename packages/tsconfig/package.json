@@ -1,6 +1,7 @@
 {
     "name": "@pureform/tsconfig",
     "version": "0.0.0",
+    "private": true,
     "description": "",
     "keywords": [],
     "homepage": "https://github.com/pureform-design/pureform#readme",
@@ -25,9 +26,6 @@
         "./with-paths.json": "./with-paths.json",
         "./types.json": "./types.json",
         "./node.json": "./node.json"
-    },
-    "publishConfig": {
-        "access": "public"
     },
     "dependencies": {
         "@rencedm112/tsconfig": "^3.0.7"
