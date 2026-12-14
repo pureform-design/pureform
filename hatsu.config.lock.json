@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-a4e91f042ebfc6ff81badaa62a9748a5d34b5d12db292e2fff982a73857de46f",
+    "configHash": "sha256-e13cb00bf57943a8f6cc85418df5aed1eb6883475b0b80f63389b267f892f9cf",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -263,6 +263,7 @@
                         "rollup": true
                     },
                     "role": "driver",
+                    "dependsOn": ["core"],
                     "versionSource": "packages/solid/package.json",
                     "trigger": {
                         "from": "paths",
@@ -282,6 +283,7 @@
                         "rollup": true
                     },
                     "role": "driver",
+                    "dependsOn": ["core"],
                     "versionSource": "packages/react/package.json",
                     "trigger": {
                         "from": "paths",
@@ -301,6 +303,7 @@
                         "rollup": true
                     },
                     "role": "driver",
+                    "dependsOn": ["core"],
                     "versionSource": "packages/react-native/package.json",
                     "trigger": {
                         "from": "paths",
@@ -506,8 +509,8 @@
             "pin": "sha",
             "cli": {
                 "source": "github-release",
-                "version": "0.2.6",
-                "integrity": "sha256-odwZFKAQgRQdUc/3pR5JvCUilPtXyrFw1tEn8M0Wjr0="
+                "version": "0.3.0",
+                "integrity": "sha256-nBVl7zh7AKGQ6RbDp6Vbg0TShjTHGQDrnCbzR0Zrc7g="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",

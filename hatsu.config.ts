@@ -202,6 +202,7 @@ export default defineConfig(githubActions(), {
             },
             "@pureform/solid": {
                 role: "driver",
+                dependsOn: ["core"],
                 versionSource: "packages/solid/package.json",
                 trigger: { from: "paths", include: ["packages/solid/**"] },
                 tag: "{{groupBaseName}}-v{{version}}",
@@ -215,6 +216,7 @@ export default defineConfig(githubActions(), {
             },
             "@pureform/react": {
                 role: "driver",
+                dependsOn: ["core"],
                 versionSource: "packages/react/package.json",
                 trigger: { from: "paths", include: ["packages/react/**"] },
                 tag: "{{groupBaseName}}-v{{version}}",
@@ -228,6 +230,7 @@ export default defineConfig(githubActions(), {
             },
             "@pureform/react-native": {
                 role: "driver",
+                dependsOn: ["core"],
                 versionSource: "packages/react-native/package.json",
                 trigger: {
                     from: "paths",
@@ -264,8 +267,8 @@ export default defineConfig(githubActions(), {
         adapter: "github-actions",
         node: "26",
         cli: {
-            version: "0.2.6",
-            integrity: "sha256-odwZFKAQgRQdUc/3pR5JvCUilPtXyrFw1tEn8M0Wjr0=",
+            version: "0.3.0",
+            integrity: "sha256-nBVl7zh7AKGQ6RbDp6Vbg0TShjTHGQDrnCbzR0Zrc7g=",
         },
     },
     publish: {
