@@ -1,0 +1,1194 @@
+## [v0.1.0-rc.1] - 2026-12-14
+
+#### Bug Fixes
+- update ripple effect - (9cf6b8d) - Clarence Manuel
+- union default - (e8bde22) - Clarence Manuel
+- (**core**) treat value nodes as atomic in mergeConfigs and drop unused dependency - (c07932d) - Clarence Manuel
+- (**panda-adapter**) emit curly token refs in token definitions so Panda resolves them - (d619e40) - Clarence Manuel
+- (**panda-adapter**) type compilePreset return as Panda Preset - (61e9c68) - Clarence Manuel
+- (**core**) resolve ast/helpers/* subpath to built dist files - (d798d0f) - Clarence Manuel
+- (**ui-utils**) rename palette surface roles to avoid Panda self-reference - (31a1b08) - Clarence Manuel
+- (**panda-adapter**) spell boolean variant selections as booleans - (24de80d) - Clarence Manuel
+- (**solid-demo**) emit every variant of the pureform recipes - (f1c52ee) - Clarence Manuel
+- (**solid-demo**) paint the page with the palette's canvas colors - (18e6190) - Clarence Manuel
+- (**js-effects**) keep the ripple color the caller passes - (3aba8d5) - Clarence Manuel
+- (**js-effects**) make the sparkle ripple subtler - (aee1eff) - Clarence Manuel
+- (**js-effects**) clamp the sparkle ripple's progress at zero - (be914c1) - Clarence Manuel
+- (**panda-adapter**) let the dragged state outrank hover, focus, and pressed - (be62042) - Clarence Manuel
+- (**theme**) square every corner when roundedShape's base is 0 - (95d74c7) - Clarence Manuel
+- (**preset**) center the FAB icon and size glyph icons - (17fe495) - Clarence Manuel
+- (**solid-demo**) let the FAB icon slot size its glyph - (ba59304) - Clarence Manuel
+- (**panda-adapter**) join a case's slot states into one selector - (8b51b38) - Clarence Manuel
+- (**preset**) animate the text field label's inset and notch - (68f076d) - Clarence Manuel
+- (**panda-adapter**) match aria-pressed in the selected condition - (7da94a1) - Clarence Manuel
+- (**preset**) center icons in chips, buttons, and icon buttons - (258cfec) - Clarence Manuel
+- (**preset**) follow the pointer directly while dragging the slider - (f46a03f) - Clarence Manuel
+- (**preset**) spread the shaped outline through a conditional - (aad585c) - Clarence Manuel
+- (**core**) narrow each alias name by the names before it - (820fafe) - Clarence Manuel
+- (**preset**) stop the FAB's size and shape tying on its radius - (f1a5ef2) - Clarence Manuel
+- (**preset**) give media aspect ratios as plain numbers - (f22367d) - Clarence Manuel
+- (**rn-web-demo**) override the whole primary family for a brand color - (bf747a1) - Clarence Manuel
+- (**rn-adapter**) don't change animated values during render - (1043208) - Clarence Manuel
+- (**rn-adapter**) fade colors to transparent without darkening - (60955bb) - Clarence Manuel
+- (**rn-adapter**) skip other targets' raw rules - (a0ebb15) - Clarence Manuel
+- (**rn-adapter**) blend animated colors premultiplied - (41b5cf4) - Clarence Manuel
+- (**rn-web-demo**) draw the checkbox mark from its slots - (6d0870d) - Clarence Manuel
+- (**rn-web-demo**) keep controls from being selected as text - (4ff084b) - Clarence Manuel
+- (**rn-adapter**) lay out flex boxes and outlines as CSS does - (32b6ffd) - Clarence Manuel
+- (**rn-adapter**) show focus rings for keyboard focus only on the web - (a421cda) - Clarence Manuel
+- (**rn-adapter**) animate transform transitions - (24089fb) - Clarence Manuel
+- (**rn-adapter**) keep transitioned shadows - (f09cbac) - Clarence Manuel
+- (**rn-adapter**) turn outlines off with a solid outline of no width - (11e03bf) - Clarence Manuel
+- (**rn-web-demo**) start presses at once, and share the components' parts - (7dc5c4d) - Clarence Manuel
+- (**vite-config**) externalize a dependency's subpaths - (e727c81) - Clarence Manuel
+- (**rn-web-demo**) alias react-native by absolute path - (6aec3f3) - Clarence Manuel
+- (**preset**) keep the circular progress indicator round - (7371057) - Clarence Manuel
+- (**rn-adapter**) move between percentages and pixels, and forget values out of transition - (ab9d317) - Clarence Manuel
+- (**rn-web-demo**) read the slider's position at once on the web - (9eb4b83) - Clarence Manuel
+- (**preset**) keep circular parts round under any theme - (8dded16) - Clarence Manuel
+- (**preset**) let slider, switch and snackbar parts follow the theme's corners - (4e962ba) - Clarence Manuel
+- (**rn-adapter**) ripple from the center on a press with no pointer - (1a12146) - Clarence Manuel
+- (**rn-web-demo**) keep the circular progress arc whole while it moves - (1c93fe9) - Clarence Manuel
+- (**solid-demo**) hand the API handler the request, not the event - (38e1e43) - Clarence Manuel
+- (**preset**) keep the circular progress arc whole while it moves - (a1ef50e) - Clarence Manuel
+- (**preset**) type color and density variants by their groups and steps - (93bc1a7) - Clarence Manuel
+- (**preset**) reset the control input's margins - (606d206) - Clarence Manuel
+- (**styling**) let selections pass undefined, and type unregistered components openly - (acd6139) - Clarence Manuel
+- (**machines**) run the form reset hook before the form's other listeners - (675c7aa) - Clarence Manuel
+- (**solid**) write ARIA booleans as strings, and read bindable props once - (df5a63c) - Clarence Manuel
+- (**solid**) run machine watches untracked - (acedaaf) - Clarence Manuel
+- (**preset**) keep the checkbox's check mark unflipped under rtl - (880da8e) - Clarence Manuel
+- (**solid**) name the library's shared chunks .jsx - (aa390a4) - Clarence Manuel
+- (**omni**) put the script template's shebang on the first line, so oxfmt accepts it - (0f8eecc) - Clarence Manuel
+- (**material**) round the seed theme's numbers to 10 significant digits, so the server's block and the client's match - (43a10a0) - Clarence Manuel
+- (**binding-core**) the select's sideways arrow keys follow the direction; Zag's item ids take numbers - (67d5396) - Clarence Manuel
+- (**machines**) the snackbar marks no data-paused (the pointer resting on it changed the hydrated markup) - (2836285) - Clarence Manuel
+- (**binding-core**) the ready-made list's items take every list item variant - (a7cb047) - Clarence Manuel
+- (**binding-core**) listItemVariants reads only the variant props (spreading Solid's props rendered their children outside the item) - (a4ded9a) - Clarence Manuel
+- (**bundler**) a group the scan can't read keeps every value when the component's other groups narrow (["*"] in variant usage) - (e86b055) - Clarence Manuel
+- (**react-native**) an icon slot draws a string as a Glyph, as the demo's select arrow was - (aee451a) - Clarence Manuel
+- (**browser-e2e-tests**) rn-parity selects through each component's factory, which applies the tokens its variants set - (f121d2f) - Clarence Manuel
+- (**machines**) the button follows a new interaction source; pressableItemProps from the interaction subpath - (cbdfcd7) - Clarence Manuel
+- (**solid**) indication creates the same reactive nodes on the server, so hydration finds them - (004d1b8) - Clarence Manuel
+- (**component-suites**) optimize every Zag machine up front, so a cold run doesn't reload a test - (ce7afeb) - Clarence Manuel
+- (**browser-e2e-tests**) key the cache on the indication fixtures - (81fc0b4) - Clarence Manuel
+- (**binding-core**) an indication's opacities given as numbers are percentages on the web - (9744d0c) - Clarence Manuel
+- (**machines**) a disabled item ends its press, and a radio is let go wherever the pointer comes up - (ec58fe2) - Clarence Manuel
+- (**react-native**) focus stays with its surface, the slider takes focus and keys, and a disabled navigation ends its presses - (5764836) - Clarence Manuel
+- (**solid**) read a provider's theme in its effect's tracked half - (98be7c9) - Clarence Manuel
+- (**binding-core**) the list draws list items in the pruning table - (d601ddb) - Clarence Manuel
+- (**solid-demo**) dialogs over the floating buttons, and counts that agree with their nouns - (a369125) - Clarence Manuel
+- (**solid-demo**) layers from the theme's stacking scale, and a side sheet that slides - (0e24d7c) - Clarence Manuel
+- (**solid**) run a machine's watches in the same batch as its writes - (55ce7b3) - Clarence Manuel
+- (**solid**) the select's field keeps its label through a form reset - (e9adf9f) - Clarence Manuel
+- (**machines**) derive the select's selected items from its value and items - (be7e331) - Clarence Manuel
+- (**react**) the select renders once as its value empties or fills - (99a7bce) - Clarence Manuel
+- (**solid**) the ready-made tabs make each panel's content once - (0d593f0) - Clarence Manuel
+- (**solid**) the ready-made list keeps an item's row by its value - (c9551d1) - Clarence Manuel
+- (**solid**) the select reads its items once per change - (c691f66) - Clarence Manuel
+- (**react-native**) the select keeps the picked item's label after it leaves the items, as on the web - (10d5202) - Clarence Manuel
+- (**solid**) keep navigation destinations on a spread change, and read event-time props untracked - (25cebed) - Clarence Manuel
+- (**binding-core**) the select's list stays inside the viewport under a field as wide as it - (2e77077) - Clarence Manuel
+- (**machines**) an overlay's exit ends only with the exit's own animations - (24da1bb) - Clarence Manuel
+- (**react-native**) the modal dialog draws over its scrim - (f31d8b3) - Clarence Manuel
+- (**solid**) a plain tooltip's positioner lets the pointer through - (dbff37a) - Clarence Manuel
+- (**react**) a plain tooltip's positioner lets the pointer through - (d129ccf) - Clarence Manuel
+- (**preset**) the checkbox's and tab indicator's corners follow the theme's shape - (5b33e1f) - Clarence Manuel
+- (**rn-adapter**) type errors in lower and select, and a 30s limit on splitPrecomputed - (dec9801) - Clarence Manuel
+- (**browser-e2e-tests**) the checkbox's root slot is asserted present, for the type check - (3c46b37) - Clarence Manuel
+- (**machines**) the machine anatomies have the preset's parts, with a drift test - (fa1d576) - Clarence Manuel
+- (**bindings**) the rail names the scrim it draws; navigation parts include the header - (87e45f5) - Clarence Manuel
+- (**binding-core**) list button secondaryIconPosition and chip corner in the usage map - (5f6df4c) - Clarence Manuel
+- (**panda-fixture**) type the round toggle chip and the rail's recipe cast - (2abbf33) - Clarence Manuel
+- (**machines**) an unstyled zag item around each input chip, so focus in it keeps the field focused - (da31354) - Clarence Manuel
+- (**solid,react**) the tags input follows a disabled fieldset, and its hidden input follows the tags - (6db9e1c) - Clarence Manuel
+- (**machines**) normalize the button group's own item and root props - (9f48580) - Clarence Manuel
+- (**machines**) follow the direction with the button group's arrow keys - (c074900) - Clarence Manuel
+- (**bindings**) pass each button group item's interaction source, and key solid's buttons by value - (8622f3e) - Clarence Manuel
+- (**preset**) stack the FAB menu over the page, and place it as an app does in the suites - (d48345d) - Clarence Manuel
+- (**preset,solid**) the sheets fade as they slide, and Solid always renders the sheet's backdrop - (890312e) - Clarence Manuel
+- (**preset**) the search view's leading and trailing parts hold icon buttons - (97801bc) - Clarence Manuel
+- (**preset,binding-core**) the contained search view sits a step below its header pill, and the search view's usage draws the search bar - (0c0ee28) - Clarence Manuel
+- (**machines,binding-core,solid,react**) the autocomplete's text follows the value it takes, resets to the default's label, and doesn't lay the page out on mount - (853db4c) - Clarence Manuel
+- (**preset,binding-core**) a collapsed flexible app bar selects the small size, and its headline only rises - (8677d48) - Clarence Manuel
+- (**solid**) read the toolbar's orientation in its overflow effect's compute - (44d42eb) - Clarence Manuel
+- (**carousel**) pad the row from its token, find an item's page, and read no styles as the machine starts - (0b7de0c) - Clarence Manuel
+- (**binding-core**) measure the carousel row once it's in the page - (f240706) - Clarence Manuel
+- (**app-bar**) import the search bar's module so dist types don't resolve to its chunk - (d986135) - Clarence Manuel
+- (**preset**) keep variant groups from setting the same property on a slot - (6b5899a) - Clarence Manuel
+- (**preset**) give the docked date picker only the picker tokens it reads - (710c05c) - Clarence Manuel
+- (**solid,binding-core**) draw the calendar controls as icon buttons and count the calendar parts' entries - (259b3b4) - Clarence Manuel
+- (**preset**) type the date input's segments, and compare a skipped slot's children in React Native parity - (1298a7c) - Clarence Manuel
+- (**preset**) paint the tree's root with its container, under its rows - (f8fb315) - Clarence Manuel
+- (**solid**) read an accordion item's and a tree node's leading icon untracked, so hydrating warns of nothing - (4779f90) - Clarence Manuel
+- (**preset,machines**) make a column of steps a disclosure list, and fade the indicator's colours - (d27ddda) - Clarence Manuel
+- (**solid,react,react-native**) follow the stepper's roles in a column, and keep Content's index read untracked - (e9df050) - Clarence Manuel
+- (**bindings**) make the table's empty selection header a plain cell, and read its kind once - (3691cfa) - Clarence Manuel
+- (**react,solid**) picker actions don't submit forms; Solid date input skips a range's empty place - (b1e37c1) - Clarence Manuel
+- (**solid**) emit internal/zag entry beside its declarations - (7744396) - Clarence Manuel
+- (**machines**) a closing submenu returns focus to its parent's content - (a484b61) - Clarence Manuel
+- (**solid**) keep a menu's children off its machine props; test(rn-adapter): the list item's moving indicator - (b39c3b8) - Clarence Manuel
+- an expandable list item's header emits to its source, and warns on a control switch - (7d62228) - Clarence Manuel
+- (**preset**) a list item's text starts at the line's start inside a button - (806e2e9) - Clarence Manuel
+- (**date-pickers**) compute today in the user's time zone, not UTC - (8edfe52) - Clarence Manuel
+- (**preset**) draw the search bar flat, as Compose's level 0 - (48b1399) - Clarence Manuel
+- (**slider**) move the inset icon to the inactive track when the active one is too short - (5e89e4c) - Clarence Manuel
+- (**list-item**) give the swipe action its width in pixels on the web - (ff8c425) - Clarence Manuel
+- (**preset**) the shaped icon button's fallback outline follows the size - (294e5c3) - Clarence Manuel
+- (**react-native**) sheets slide in from their edge - (53b451a) - Clarence Manuel
+- (**react-native**) a refused close after a drag springs the sheet back; the drag view takes the surface's place - (a2e8d59) - Clarence Manuel
+- (**binding-core**) a dragged web sheet leaves from where it was let go - (b9e0464) - Clarence Manuel
+- (**preset**) a grouped menu doesn't clip its submenus - (b677b65) - Clarence Manuel
+- (**react-native**) avatar hidden without a label, role img only when named - (048a5e3) - Clarence Manuel
+- (**solid**) track the slider inset icon's percents and measures in its effect's compute - (1a4a27b) - Clarence Manuel
+- (**list-item**) put a swipeable row's action after the row, stacked under it, so Tab reaches the row first - (2bb8aca) - Clarence Manuel
+- (**rn-adapter**) a delayed spring slide waits inside Animated.spring, not setTimeout - (3faba45) - Clarence Manuel
+- (**rn-adapter**) a theme alias to another component's spring token resolves as a spring - (7f0b8bc) - Clarence Manuel
+- (**css-lowering**) a theme alias to another component's spring token writes both spring vars - (560cce1) - Clarence Manuel
+- (**preset**) a shaped outlined icon button's ring follows its outlineWidth - (edd36ee) - Clarence Manuel
+- (**toolbar**) an unstyled toolbar is vibrant by the provider's default color too - (b5c65c6) - Clarence Manuel
+- (**react-native**) a disabled text field is disabled, not read-only, on the web - (29a9a2e) - Clarence Manuel
+- (**storybook-web**) real input under Vitest, plain arrays in Solid's props - (52f4b9f) - Clarence Manuel
+- (**component-suites**) f2's new e2e files import their cases from @pureform/component-cases - (d5ff5a2) - Clarence Manuel
+- (**generate**) @pureform/component-cases is in the core train, as cog.toml says - (1f1972d) - Clarence Manuel
+- (**storybook-web**) shared hooks' args get no control unless they're the component's props - (5211da0) - Clarence Manuel
+- (**storybook-web**) type of controlOfType's mapping - (5bd00d1) - Clarence Manuel
+- (**preset**) the shared axis's pages and scrim sit in its root - (8b3b587) - Clarence Manuel
+- (**preset**) the shared axis's scrim opacity is a share colorMix takes - (c894299) - Clarence Manuel
+- (**fab-menu**) the ready-made's item count from the first render, so hydration changes nothing; the e2e reads the list's exact hold - (e7faa3e) - Clarence Manuel
+- (**binding-core**) export SheetDrag from /dom - (5dcafda) - Clarence Manuel
+- (**machines**) the splitter's resize observer no longer puts back the default size over a resize made before its first report - (87fa62b) - Clarence Manuel
+- (**react**) a splitter divider used before the machine has measured the root measures it first - (c35bb89) - Clarence Manuel
+- (**machines**) a number field's press ends wherever the pointer is released, and Backspace in an empty code cell clears the one before it under Solid - (32dcdb9) - Clarence Manuel
+- (**number-field**) a trigger at a limit is aria-disabled, so the field doesn't read as disabled; fieldsets by the browser's rule for both fields - (925ccd4) - Clarence Manuel
+- (**machines**) the color picker only from its subpath; in the root it changed React Native's unit runs - (ba34d9f) - Clarence Manuel
+- (**solid**) the color picker's declarations import the text field's and icon button's props by file - (82310cc) - Clarence Manuel
+- (**binding-core**) no Storybook control for the color picker's form name - (e4b3d77) - Clarence Manuel
+- (**machines,react,solid**) rating reset, fieldset rule and none value; copy that never rejects - (465722f) - Clarence Manuel
+- (**rating**) the half star is half the icon, not half the item; screenshots for the file upload, rating and copy button sections and the popover in search-and-feedback - (2cf5fa9) - Clarence Manuel
+- (**color-picker**) the hex field follows the picker through a form reset; cases find the hidden input unnamed; a file upload's state renders on the client alone - (6089220) - Clarence Manuel
+- (**preset**) the file upload's error group (a group named invalid reads as the state on React Native), no unread tokens; specs follow the popover's placement and the color picker's machine - (088f993) - Clarence Manuel
+- (**storybook-web**) give the Ripple and Scrim stories a surface and content to act on - (efbfc30) - Clarence Manuel
+- (**storybook-web**) fix the Solid adapter's untracked reads and store updates - (c0fd14a) - Clarence Manuel
+- (**button**) morph corners from half the height; connected group keeps its outside round, selected fully round - (91751d9) - Clarence Manuel
+- (**progress**) indeterminate at Compose's pace (1750ms linear cycle, 1500ms turn) - (33907be) - Clarence Manuel
+- (**react-native**) list items with an href are interactive links - (8d6be86) - Clarence Manuel
+- (**storybook-web**) an example's undefined arg leaves the component's out - (72fae58) - Clarence Manuel
+- (**machines**) every carousel item is a tab stop, as Material's carousel says - (250e333) - Clarence Manuel
+- (**preset**) disabled navigation destinations and tabs fade their content to 38% - (16ecb2f) - Clarence Manuel
+- (**machines**) the time picker's hand follows a dragging pointer exactly, and turns the short way - (fba1a70) - Clarence Manuel
+- (**react-native**) anchor overlays open from the start to their trigger's layout - (1f0e1ad) - Clarence Manuel
+- (**react-native**) a badge in flow keeps its own size - (8c4d5b1) - Clarence Manuel
+- (**react-native**) time picker and time input keep their own width, as the badge does - (6a7146e) - Clarence Manuel
+- (**preset**) the time picker and time input hug their content - (2edee08) - Clarence Manuel
+- (**preset**) a list item fills its line, in a button too - (b1962e6) - Clarence Manuel
+- (**storybook-web**) place the FAB menu at the canvas's bottom end, so its list opens inside it - (53eed4b) - Clarence Manuel
+- (**bottom-sheet**) pad the content's top without a drag handle - (833702e) - Clarence Manuel
+- (**react-native**) an inline root is inline-flex on the web too, so a page's block doesn't stretch it - (a6d43d6) - Clarence Manuel
+- (**react-native**) stories give a dialog's or sheet's body as its children - (9ef223b) - Clarence Manuel
+- (**preset**) a disabled switch's handle doesn't grow on a press - (325fcb2) - Clarence Manuel
+- (**preset**) a badge in flow keeps its own size, not stretched across a flex column - (49f75be) - Clarence Manuel
+- (**machines**) a splitter's divider resizes nothing before Zag has sizes, rather than throwing - (25607e0) - Clarence Manuel
+- (**react-native**) draw a splitter pane's string content as text - (628ca3c) - Clarence Manuel
+- (**react-native**) media takes src and its own proportions at auto; a splitter fills its parent - (0693848) - Clarence Manuel
+- (**storybook-web**) draw the splitter and media in frames of a set size - (7a49f0d) - Clarence Manuel
+- (**react-native**) a standard bottom sheet draws its trigger and body, and opens in place - (df01dc3) - Clarence Manuel
+- (**storybook-web**) a click spy hears the click's type, not React's synthetic event; plays for the splitter and media frames - (feb6b02) - Clarence Manuel
+- (**react-native**) a splitter's string pane takes the surface's text color - (e401328) - Clarence Manuel
+- (**react-native**) stories render in a flex root view, as an app's root - (3a3e5b7) - Clarence Manuel
+- (**core**) a style map takes alignSelf, as the adapters already lower it - (7d34116) - Clarence Manuel
+- (**preset**) only React Native's badge takes alignSelf start; the web keeps its parent's alignment - (55ff907) - Clarence Manuel
+- (**machines**) Pin input: follow a changed count (CodeField length) - (c6f35d8) - Clarence Manuel
+- (**react-native**) React Native Toaster: the group is a region landmark - (e7942ed) - Clarence Manuel
+- (**storybook-web**) key-click spy no longer an arg (Actions serialized window); story test guards it - (7d4c9b3) - Clarence Manuel
+- (**react-native**) the badge keeps its own size through the preset alone - (3e6e294) - Clarence Manuel
+- (**preset**) chips, the FAB menu toggle and the split button round from half their height - (4a3d1e3) - Clarence Manuel
+- (**preset**) React Native buttons, icon buttons, FABs, chips, checkboxes and switches keep their own size in a column - (d1dd705) - Clarence Manuel
+- (**rn-adapter**) resolve tokens a variant sets from ones another variant sets (a size's corner from the density) - (9c3113d) - Clarence Manuel
+- (**solid**) watch a collapsing part from the component, so hydrating loses no cleanup - (c53c8b6) - Clarence Manuel
+- render the side sheet's touch-action, so hydration changes nothing; tolerate an inactive pointer's capture - (26fd065) - Clarence Manuel
+- (**react**) the plain textarea renders a textarea - (9b62d1a) - Clarence Manuel
+- (**component-cases**) the textarea case's export - (925924c) - Clarence Manuel
+- the label is a row, so its required mark follows the direction; the forms case reads :disabled; the error text isn't themed - (ed28247) - Clarence Manuel
+- (**binding-core**) the form primitives' usage, each subpath importing its piece - (d8a60b3) - Clarence Manuel
+- (**react**) shared axis clips its root only while pages move - (79638ba) - Clarence Manuel
+- (**react-native**) NativeSelect joins aria-describedby, value typed by multiple; FileUpload form case; number field locale note - (4b0eb5b) - Clarence Manuel
+- (**binding-core**) onExpandedChange only for the user's drag or press; nested overlay e2e - (b096e8e) - Clarence Manuel
+- (**machines**) slider machine follows a changed thumbSize - (1f1e840) - Clarence Manuel
+- (**react-native**) React Native modal views say aria-modal only on devices; text field input labelled by its label; TextField Disabled story a11y back on - (617b963) - Clarence Manuel
+- (**react-native**) React Native Modal named on the web; story a11y checks pass - (23523ad) - Clarence Manuel
+- (**machines**) export the color picker from the root; React Native's splitter specs wait for the layout before dragging - (0b9cf86) - Clarence Manuel
+- merged r9 gate: adapter specs read the exact spring vars; Solid sheets read the spring var untracked; the indeterminate wavy bar clips itself to the wave, not the root to wave and track; rn-parity compares at rest - (5dadf80) - Clarence Manuel
+- (**solid**) import untrack in the bottom sheet - (681a7de) - Clarence Manuel
+- (**storybook-web**) draw the carousel in a frame at the component suites' page width - (519c40e) - Clarence Manuel
+- (**storybook-web**) panel clicks are pointer actions at the element's middle - (38f3529) - Clarence Manuel
+- (**storybook-web**) log a plain event summary to the Actions panel - (f17ae5c) - Clarence Manuel
+- (**machines**) carousel page matching reads the snap points it just measured; re-enable Carousel Light/Dark story tests - (da4e26f) - Clarence Manuel
+- (**react-native**) search view suggestions fill the view (menu items without the menu's surface) - (630a3f8) - Clarence Manuel
+- (**react-native**) a floating toolbar hugs its elements - (d8b5c90) - Clarence Manuel
+- (**react-native**) a labelled field shows its placeholder only once focused (docked date picker's label over its hint) - (ddc095a) - Clarence Manuel
+- (**paginator**) the ready-made triggers pass their glyph as the icon button's icon - (baafa01) - Clarence Manuel
+- (**storybook-web**) Solid stories draw once their element is in the document - (e3b36ee) - Clarence Manuel
+- (**storybook-web**) ripple scene presses and React Native's text; touch target area drawn - (cba6aa4) - Clarence Manuel
+- (**storybook-web**) the plays' click handler cancels only a link's click, so the copy button copies - (c6807f4) - Clarence Manuel
+- (**fab-menu**) items are tabbable one by one, Tab from the last goes to the FAB - (bf13eee) - Clarence Manuel
+- (**side-sheet**) the scrolling body says pan-y, so a sideways touch on it drags the sheet - (0ec56a8) - Clarence Manuel
+- (**binding-core**) fabMenuListProps takes any binding's content props - (b7fa2c1) - Clarence Manuel
+- (**fab-menu**) focus follows the highlight on the arrow keys, one focus model with Tab - (37552f6) - Clarence Manuel
+- (**react-native**) the date input follows a controlled value changed later, keeping focus - (79b5fb3) - Clarence Manuel
+- (**react-native**) toggles say aria-pressed, check keys on the web, radio group root id - (e065829) - Clarence Manuel
+- (**react-native**) overlay triggers say aria-haspopup and aria-expanded - (9b83884) - Clarence Manuel
+- (**react-native**) field ARIA and keys found by the story plays - (82c5f62) - Clarence Manuel
+- (**react-native**) navigation and display ARIA and keys found by the story plays - (fffd8dd) - Clarence Manuel
+- (**component-cases**) an open modal's trigger is found though the modal hides it from assistive technology - (4668f4f) - Clarence Manuel
+- (**search-view**) the web's trigger is a native button saying it opens a dialog and whether it's open; the reader reads its aria-expanded - (0275d55) - Clarence Manuel
+- (**react-native**) the select is a select-only combobox over a listbox of options, with the web's select's keys - (68eed61) - Clarence Manuel
+- (**react-native**) a tree branch holds its group, each tree item named from its row with its level and place; specs for the select, tree and search view trigger - (c618179) - Clarence Manuel
+- (**react-native**) date input placeholders in the segment's color - (bd64677) - Clarence Manuel
+- (**storybook**) React Native FileUpload story picks files through its app scene; file list is a list - (00e97c9) - Clarence Manuel
+- (**preset**) progress tracks keep gaps while indeterminate; wavy circular wave fixed in the circle - (63e29ce) - Clarence Manuel
+- (**storybook-web**) storybook viewport through globals (Storybook 10) - (db6ddf6) - Clarence Manuel
+- (**react**) docked date picker shows the format hint in its input once focused (web) - (814ec4d) - Clarence Manuel
+- (**react-native**) React Native Menu auto: measure the submenu as it opens, its height too, within a named container - (fb4d529) - Clarence Manuel
+- (**react-native**) React Native DateInput: separators take the segment's padding, spaced as the web's - (24c8b28) - Clarence Manuel
+- (**binding-core**) Fix checks: touch slop in its own module (usage), machines tree spec, typed binding-core loop; select refocuses once more after the Modal - (aba5f52) - Clarence Manuel
+- (**react**) web drill motion runs on the theme's spatial spring - (d21bf91) - Clarence Manuel
+- (**preset**) progress track shown by default, track={false} hides it - (9fc394b) - Clarence Manuel
+- (**preset**) indeterminate linear track in two rounded parts around the indicator, React Native too - (8e9668e) - Clarence Manuel
+- (**react-native**) React Native drill springs width and height, moves only the label, fades the other rows - (faddd23) - Clarence Manuel
+- (**preset**) circular progress arcs end rounded (cap parts), track={false} hides the stop dot too - (c114f3b) - Clarence Manuel
+- (**react-native**) React Native reads a CSS pixel token as pixels in calc, so an instance's own linear indicator width moves the track parts - (3909e14) - Clarence Manuel
+- (**binding-core**) tree nests each branch's group in its treeitem (Safari), named from its row, the row showing the treeitem's state; web and React Native - (09f9495) - Clarence Manuel
+- (**react**) web select opens on the first option starting with what's typed on the closed field (APG), as React Native - (3ff48c9) - Clarence Manuel
+- (**machines**) machines spec reads the select's typeahead change; steadier select and RN progress specs; gap analysis parts - (36bb6c3) - Clarence Manuel
+- (**bundler**) Narrowed configs drop keyframes that name a left-out component's tokens; test a pruned full config compiles - (8e6eea4) - Clarence Manuel
+- (**preset**) circular ends' angle derived from size, thickness and gap (cap token removed, gap 4px); wavy indicator's ends rounded on its wave, mirrored under rtl - (850144a) - Clarence Manuel
+- (**storybook-web**) order prop controls by declaration and registry, not the checker - (1532fbe) - Clarence Manuel
+- (**react,solid**) className and style reach Button parts; styleable backdrop - (b0c0dcd) - Clarence Manuel
+- (**bundler**) .pureform/ type-checks the same after build and dev, declared once - (906d0ca) - Clarence Manuel
+- (**generate**) overlap-safe generated writes - (f403202) - Clarence Manuel
+- (**tsconfig**) exclude specs and test helpers from declaration builds - (b87f503) - Clarence Manuel
+- (**omni**) make check:types run tsc - (8fb9c75) - Clarence Manuel
+- (**cli**) notice a codegen file created while watching - (d47cf85) - Clarence Manuel
+- (**preset**) remove the slider's unread stateLayerColor token - (2ab913a) - Clarence Manuel
+- (**react-native**) wrap strings given to view parts in text - (64a314b) - Clarence Manuel
+- (**solid**) preserve part prop types in ready-made components - (b13951c) - Clarence Manuel
+- resolve integration regressions and restore typecheck coverage - (077af2d) - Clarence Manuel
+- (**lint**) recognize Storybook control documentation tags - (4b42753) - Clarence Manuel
+- (**storybook**) preserve reactive Solid scene props - (82e758c) - Clarence Manuel
+- (**react-native**) render dialog action labels as buttons - (4f43e1d) - Clarence Manuel
+- (**solid**) preserve reactive props and clarify lint-safe setup - (1676d48) - Clarence Manuel
+- (**react**) correct callback types and document imperative lifecycles - (8a8503d) - Clarence Manuel
+- (**react-native**) validate colors and clarify imperative contracts - (4b72cc9) - Clarence Manuel
+- strengthen portable value handling and callback contracts - (628eeff) - Clarence Manuel
+- (**site**) clarify state contracts and asynchronous operations - (a4583a5) - Clarence Manuel
+- (**react-native**) preserve easing overrides across nested themes - (0fe180c) - Clarence Manuel
+- (**binding-core**) preserve custom table row identities - (b4a9a18) - Clarence Manuel
+- (**react-native**) omit empty dialog action labels - (f2d5efe) - Clarence Manuel
+- (**preset**) preserve intrinsic split button and FAB menu widths - (c728778) - Clarence Manuel
+- leave unrated stars unchecked across bindings - (ecf4b76) - Clarence Manuel
+- (**react-native**) select half ratings from web press coordinates - (916e201) - Clarence Manuel
+- expose current calendar periods consistently across bindings - (74cda4a) - Clarence Manuel
+- show slider value indicators during keyboard focus - (f0cdc31) - Clarence Manuel
+- (**preset**) derive shared axis scrims for named theme surfaces - (9db5734) - Clarence Manuel
+- (**rn-adapter**) honor odd alternating animation iteration counts - (bf5b7aa) - Clarence Manuel
+- (**solid**) preserve leading newlines in server-rendered textareas - (8bbb10d) - Clarence Manuel
+- synchronize controlled file upload submission after clearing - (f23eab8) - Clarence Manuel
+- (**react-native**) handle rating keyboard presses without native events - (f638fcb) - Clarence Manuel
+- address backlog review edge cases and stabilize regressions - (3f622b0) - Clarence Manuel
+- (**react-native**) align rating keyboard activation with web semantics - (bacfcae) - Clarence Manuel
+- type snackbar button sources and forward per-instance IDs - (f12799d) - Clarence Manuel
+- (**react-native**) settle fade through pages without restarting presence - (3a7e559) - Clarence Manuel
+- keep snackbar announcements in a persistent live region - (0364f28) - Clarence Manuel
+- emit virtual press interactions for click-only activation - (d872f30) - Clarence Manuel
+- (**react-native**) wrap pressables only when they have a press handler - (7290577) - Clarence Manuel
+- (**preset**) preserve indication overrides and surface ripple opacity - (f5e76d1) - Clarence Manuel
+- (**ripple**) forward ink styling through web part merges - (9388f06) - Clarence Manuel
+- (**generate**) serialize output plans and verify mixed-target imports - (7397c45) - Clarence Manuel
+- (**web**) resolve direction on the effective element - (3d4dcad) - Clarence Manuel
+- preserve explicit radii above derived pill defaults - (11f044e) - Clarence Manuel
+- propagate menu dismissal to cascading submenu exits - (c0ebd71) - Clarence Manuel
+- draw native wavy circular progress as svg waves - (9e6b883) - Clarence Manuel
+- stagger composed fab menu items only once their count is known - (1c0b5db) - Clarence Manuel
+- make the web fab menu reveal render, and test what the browser draws - (5b23bd1) - Clarence Manuel
+- carry web fab menu items on from where they are when toggled mid-motion - (b3ff141) - Clarence Manuel
+- resolve nested motion settings across providers and styling adapters - (5818c42) - Clarence Manuel
+- animate determinate linear waves and mirror track-relative clips - (03eb579) - Clarence Manuel
+- keep motion for a fade-through page that leaves and returns - (13cc0da) - Clarence Manuel
+- carry a called-back fade-through page on from its current frame - (95b5488) - Clarence Manuel
+- carry a called-back shared-axis panel on from its current offset - (7173927) - Clarence Manuel
+- carry a called-back native shared-axis page on from where it was - (4fafe2d) - Clarence Manuel
+- final-gate fixes to fab menu stagger, hydration, release list and stale e2e expectations - (26e3cda) - Clarence Manuel
+- (**preset**) keep a half-filled rating star its full size and clip it - (20f8a89) - Clarence Manuel
+- (**solid**) draw the calendar's previous and next chevrons - (c69ac1b) - Clarence Manuel
+- (**preset**) let a click on a read-only select's arrow open its list - (43a059f) - Clarence Manuel
+- (**react-native**) name the paginator's page size select without drawing its label twice - (b9adf6a) - Clarence Manuel
+- (**react-native**) keep date input separators out of the focused look - (7b46c30) - Clarence Manuel
+- (**solid**) type the icon a calendar step passes to its button - (dac850d) - Clarence Manuel
+- (**storybook**) size the native scrim's story root so it covers the stage - (01b286b) - Clarence Manuel
+- (**storybook**) lay out native standard sheet scenes as an app would - (7a6745d) - Clarence Manuel
+- (**storybook**) give the native toast scene a screen to draw against - (d4e38a2) - Clarence Manuel
+- measure a toolbar's room past display: contents wrappers and give its overflow story a narrow parent - (2c5e776) - Clarence Manuel
+- (**react-native**) grow a text area with its text on the web when autoGrow is on - (76d9574) - Clarence Manuel
+- (**react-native**) let standard side sheets own their open state - (ac0cb08) - Clarence Manuel
+- size search view triggers from the search bar theme and instance styles - (cd7f51a) - Clarence Manuel
+- reserve table row hover feedback for actionable rows across bindings - (9c2a5c7) - Clarence Manuel
+- swipe drags cancel the press feedback and show the dragged state - (d190dbb) - Clarence Manuel
+- (**preset**) let a list item's trailing control keep its own size - (8b199e2) - Clarence Manuel
+- (**react-native**) draw a card's string actions in its content color - (5ef1a7e) - Clarence Manuel
+- (**storybook**) size the native scrim stage, and keep the card's click spy off non-acting examples - (00ff81d) - Clarence Manuel
+- (**react-native**) group an autocomplete's suggestions and walk them as drawn - (3b44535) - Clarence Manuel
+- keep a list item's trailing size typed, register radioGroup for the RN e2e suites, and re-record the table's indication fixtures - (b6e37f4) - Clarence Manuel
+- (**machines**) avoid disabled button interaction relay renders - (cc007d6) - Clarence Manuel
+- align radio group and search view anatomy contracts - (1397097) - Clarence Manuel
+- (**react-native**) name select display inputs without visible labels - (4619843) - Clarence Manuel
+- (**storybook**) show native list item scenes inside a semantic list - (7e8f3b7) - Clarence Manuel
+- re-measure an auto submenu's room as a scrolling panel moves its menu - (ee350fc) - Clarence Manuel
+- the years list marks the year being shown, as Material's does - (f8b05bc) - Clarence Manuel
+- a dropped search view follows the search bar's width - (b9a95b1) - Clarence Manuel
+- a disabled search view draws its search bar disabled on the web - (ff9cf47) - Clarence Manuel
+- a native docked or contained search view that starts open is anchored to its bar - (a1f2326) - Clarence Manuel
+- Solid's machine reads, effect callbacks and specs no longer trip the strict-read check - (3093b11) - Clarence Manuel
+- the auto-submenu watchers don't observe the page itself - (6bc5428) - Clarence Manuel
+- the auto-submenu watchers start once the menus are positioned, in one shared helper - (f73646f) - Clarence Manuel
+- Solid joins a part's customised class where the merge tracks it - (412b0f7) - Clarence Manuel
+- the React Native standard sheet story fills the canvas so the sheet sits at its bottom - (19427d1) - Clarence Manuel
+- positioning style holds in either casing, and React Native drops owned keys from the props it returns - (d40c8cb) - Clarence Manuel
+- the ts-package generator depends on the workspace's own packages with workspace:^ - (02e0160) - Clarence Manuel
+- the component-suites e2e config runs in the browser, and the 20 s limit is the e2e suites' own - (cfa12c2) - Clarence Manuel
+- the component-suites test tasks depend on generate instead of both writing the registries - (93a3c82) - Clarence Manuel
+- an indeterminate CircularProgress on React Native doesn't rebuild its sampled motion each time its parent renders - (d01ceb7) - Clarence Manuel
+- the generated test:component task's cache key lists the browser config - (083bbf4) - Clarence Manuel
+- (**preset**) give the list item's expanded region its content color - (1d5c774) - Clarence Manuel
+- (**solid**) keep the tags input's value in step when the delimiter adds a tag - (9d0eafb) - Clarence Manuel
+- (**react,solid**) highlight the shown month in the month list on select - (8058c51) - Clarence Manuel
+- (**solid**) reset the tags input after the machine applies the edit - (c887a7f) - Clarence Manuel
+- (**binding-core**) list the button the docked date picker draws - (ee97b07) - Clarence Manuel
+- (**date-pickers**) address review on the text-button controls - (49e3c53) - Clarence Manuel
+- (**date-pickers**) read the slot children inside the part's tracking scope - (9fefa84) - Clarence Manuel
+- (**date-pickers**) default the composed view buttons' label and arrow - (c84edb4) - Clarence Manuel
+- (**date-pickers**) treat null slot children as absent on the view buttons - (fe6272a) - Clarence Manuel
+- scan the whole root for token reads; resolve F1 doc review notes - (4c05037) - Clarence Manuel
+- guard token scan against symlink loops and unreadable folders - (e77fcec) - Clarence Manuel
+- scan guard covers ancestors only; non-ENOENT stat errors disable token pruning - (aa12777) - Clarence Manuel
+- count theme tokens; token pruning off for runtime-built custom property names - (894d018) - Clarence Manuel
+- leave spring tokens out of TokenRegistry; forward empty-selection hints from generateTargets - (66b5efa) - Clarence Manuel
+- skip spring-valued semantic tokens; forward overrides hint from the default target only - (81836d0) - Clarence Manuel
+- (**ci**) add playwright to root devDependencies so setup-workspace uses lockfile version - (920cf0f) - Clarence Manuel
+
+#### Features
+- color and typography - (9b8f604) - Clarence Manuel
+- solid demo app, usable panda preset - (b95cb06) - Clarence Manuel
+- shadow elevation utility - (e7f4a56) - Clarence Manuel
+- surface elevation - (49fb199) - Clarence Manuel
+- use chroma-js for surface elevation mixing - (ee98dd4) - Clarence Manuel
+- button and state-container - (dbb395d) - Clarence Manuel
+- reusable ripple - (6f65598) - Clarence Manuel
+- add disable ripple configuration - (4493766) - Clarence Manuel
+- [WIP] card - (82904a0) - Clarence Manuel
+- [WIP] responsive button and icon-button - (368ceff) - Clarence Manuel
+- deep merge working with arrays - (bca83c6) - Clarence Manuel
+- array merge modes - (dbfaff7) - Clarence Manuel
+- update test case - (786cc36) - Clarence Manuel
+- (**core**) scaffold @pureform/core with AST node model, helpers, and config contract - (929dc13) - Clarence Manuel
+- (**ui-utils**) add core-config palette and elevation fragments - (98532e7) - Clarence Manuel
+- (**core**) model canonical slotted button and verify config coverage - (a811afc) - Clarence Manuel
+- (**panda-adapter**) compile CoreConfig to a Panda preset with node, condition, token, and recipe lowering - (4217d1f) - Clarence Manuel
+- (**solid-demo**) render a button from adapter-generated Panda preset - (54f0479) - Clarence Manuel
+- (**solid-demo**) feed palette semantic colors into the demo preset - (8e9f8f3) - Clarence Manuel
+- (**material**) drive elevation shadows from tokens - (6433499) - Clarence Manuel
+- (**preset**) add @pureform/preset with stateLayer() - (1af0397) - Clarence Manuel
+- (**core**) add layout, outline and pointer properties to StyleMap - (26d6a90) - Clarence Manuel
+- (**material**) add a typescale() text style fragment - (d87bae7) - Clarence Manuel
+- (**preset**) add the Material button and foundation tokens - (94f15d4) - Clarence Manuel
+- (**preset**) add the Material icon button - (d215583) - Clarence Manuel
+- (**preset**) add the Material card - (f924024) - Clarence Manuel
+- (**preset**) add the scrim - (7a036a4) - Clarence Manuel
+- (**preset**) compose pureform() and show it in the demo - (2190322) - Clarence Manuel
+- (**panda-adapter**) support light and dark color schemes - (74af1f3) - Clarence Manuel
+- (**material**) [**breaking**] generate light and dark palettes together - (cf6ed17) - Clarence Manuel
+- (**preset**) follow the light or dark scheme at runtime - (28e5ff4) - Clarence Manuel
+- (**preset**) add a touch target slot to the card - (baf1181) - Clarence Manuel
+- (**preset**) expose component tokens for runtime restyling - (b1265dc) - Clarence Manuel
+- (**solid-demo**) add a component token playground - (69dae15) - Clarence Manuel
+- (**solid-demo**) show disabled buttons and touch targets on the index - (c3c22e8) - Clarence Manuel
+- (**preset**) add the ripple component - (e409ead) - Clarence Manuel
+- (**solid-demo**) add press ripples to buttons and interactive cards - (a2a243e) - Clarence Manuel
+- (**core**) let a radial gradient set its extent - (ee94cc4) - Clarence Manuel
+- (**js-effects**) [**breaking**] follow Material 3 ripple behavior - (350cae9) - Clarence Manuel
+- (**preset**) give the ripple Material's soft edge - (de57998) - Clarence Manuel
+- (**js-effects**) add the ink-sparkle ripple variant - (c3d75e1) - Clarence Manuel
+- (**solid-demo**) show the sparkle ripple on a row of buttons - (51aaa6c) - Clarence Manuel
+- (**js-effects**) draw the sparkle ripple as a shimmering ring - (cbc39e0) - Clarence Manuel
+- (**material**) pass custom seeds and overrides through palette() - (7e3917a) - Clarence Manuel
+- (**preset**) carry custom color groups into the components - (ecb6a0e) - Clarence Manuel
+- (**material**) [**breaking**] give type styles font roles with open font stacks - (b3d7de6) - Clarence Manuel
+- (**core**) add the dragged interaction condition - (b71e2d0) - Clarence Manuel
+- (**preset**) add the dragged state layer - (b4debbf) - Clarence Manuel
+- (**theme**) add typed design system contracts and providers - (bd30df9) - Clarence Manuel
+- (**material**) add a provider for each theme contract - (f3a934e) - Clarence Manuel
+- (**preset**) [**breaking**] build pureform() from theme providers - (f4d3842) - Clarence Manuel
+- (**theme**) add alternative elevation, typography, and shape providers - (021e2c0) - Clarence Manuel
+- (**preset**) time the ripple from the motion tokens - (165be7c) - Clarence Manuel
+- (**js-effects**) read the ripple timing from the layer's transition - (2858852) - Clarence Manuel
+- (**panda-adapter**) add themeVars for runtime theming - (cfb090c) - Clarence Manuel
+- (**panda-adapter**) resolve scheme-dependent tokens in themeVars - (34c19f2) - Clarence Manuel
+- (**solid-demo**) add a page for switching theme providers - (dd03ca5) - Clarence Manuel
+- (**theme**) [**breaking**] lower text styles and elevation levels to tokens - (a772bb7) - Clarence Manuel
+- (**material**) fill the new elevation contract with untinted shadows - (4f4668c) - Clarence Manuel
+- (**solid-demo**) switch type scales and tonal elevation live - (0a0c3d9) - Clarence Manuel
+- (**theme**) export the typography and elevation lowering - (5c3b0ac) - Clarence Manuel
+- (**theme**) add the layout contract for spacing and sizes - (6660af7) - Clarence Manuel
+- (**material**) add materialLayout - (6de9569) - Clarence Manuel
+- (**preset**) [**breaking**] take spacing and sizes from the layout contract - (a8364fe) - Clarence Manuel
+- (**panda-adapter**) map theme tokens to Panda categories and carry fonts and motion - (a1d491f) - Clarence Manuel
+- (**preset**) build named themes from providers - (f4a6bc6) - Clarence Manuel
+- (**solid-demo**) show teal and sharp named themes - (aa18f41) - Clarence Manuel
+- (**theme**) add oklchPalette and the requireDark check - (5b9b466) - Clarence Manuel
+- (**preset**) expose requireDark on pureform() - (f006d1b) - Clarence Manuel
+- (**solid-demo**) add an OKLCH palette to the providers page - (5d72d95) - Clarence Manuel
+- (**preset**) ease component state changes with the motion tokens - (dcd6823) - Clarence Manuel
+- (**solid-demo**) scale every duration in the slow and snappy motion choices - (6ad314f) - Clarence Manuel
+- (**theme**) check value kinds at runtime - (6a69e1d) - Clarence Manuel
+- (**solid-demo**) add layout choices to the providers page - (7bbc8e6) - Clarence Manuel
+- (**preset**) add a text component with a variant per text style - (8e17d1f) - Clarence Manuel
+- (**solid-demo**) add a code text style and use the text component - (18bb53d) - Clarence Manuel
+- (**preset**) drop state transitions under reduced motion - (1b85781) - Clarence Manuel
+- (**js-effects**) skip ripples under reduced motion - (d31713f) - Clarence Manuel
+- (**theme**) add WCAG contrast checks - (26d5cbb) - Clarence Manuel
+- (**preset**) expose requireContrast on pureform() - (36573b0) - Clarence Manuel
+- (**preset**) return a typed PureformConfig from pureform() - (93c8431) - Clarence Manuel
+- (**preset**) add the FAB and chip components - (0a64491) - Clarence Manuel
+- (**solid-demo**) show FABs and toggleable chips - (8644007) - Clarence Manuel
+- (**core**) add the filled form condition - (6d050cf) - Clarence Manuel
+- (**panda-adapter**) lower the filled condition - (8871a27) - Clarence Manuel
+- (**preset**) add the text field component - (859cca9) - Clarence Manuel
+- (**solid-demo**) show filled and outlined text fields with errors - (0f90ef3) - Clarence Manuel
+- (**preset**) add a standalone supporting text component - (9d1851d) - Clarence Manuel
+- (**solid-demo**) use the standalone supporting text under the chips - (0cf0379) - Clarence Manuel
+- (**core**) add slot conditions and slot structure - (21a3d92) - Clarence Manuel
+- (**panda-adapter**) lower slot conditions - (4d995da) - Clarence Manuel
+- (**core**) add selected and pressed slot states - (0123688) - Clarence Manuel
+- (**panda-adapter**) lower the selected and pressed slot states - (ac9aa06) - Clarence Manuel
+- (**preset**) declare slot structure and tint the chip icon by state - (9cbeac9) - Clarence Manuel
+- (**solid-demo**) give the chips an icon - (ac43e47) - Clarence Manuel
+- (**core**) add the resize property - (26570ef) - Clarence Manuel
+- (**preset**) share the text input parts, add text field icons and a text area - (c2505c7) - Clarence Manuel
+- (**solid-demo**) show text fields with icons and text areas - (8691c2c) - Clarence Manuel
+- (**core**) add checked and indeterminate slot states - (60fae7d) - Clarence Manuel
+- (**panda-adapter**) lower the checked and indeterminate slot states - (afafda8) - Clarence Manuel
+- (**preset**) add checkbox, radio, switch, and divider - (e028477) - Clarence Manuel
+- (**solid-demo**) show checkboxes, radios, switches, and a divider - (7a6d157) - Clarence Manuel
+- (**preset**) add Material's focus ring to interactive components - (2c21247) - Clarence Manuel
+- (**preset**) give the controls, text inputs, chip, and supporting text color variants - (5e28a00) - Clarence Manuel
+- (**solid-demo**) show the controls, chip, text field, and tones in three color groups - (0f198b8) - Clarence Manuel
+- (**preset**) extract icon and touchTarget components and a shared pressable root - (b721379) - Clarence Manuel
+- (**solid-demo**) show the icon sizes and colors - (a25f857) - Clarence Manuel
+- (**core**) add the fieldSizing property - (28c0e9b) - Clarence Manuel
+- (**preset**) let the text area grow with its text - (e6b5b36) - Clarence Manuel
+- (**solid-demo**) show an auto-growing text area - (01dc13b) - Clarence Manuel
+- (**preset**) check component contrast for any palette - (061f659) - Clarence Manuel
+- (**preset**) add listItem, menu, tabs, and dialog - (4d6cc85) - Clarence Manuel
+- (**solid-demo**) show lists, a menu, tabs, and a dialog, with visual tests - (08e07d9) - Clarence Manuel
+- (**preset**) give listItem, menu, and tabs color variants - (18d4003) - Clarence Manuel
+- (**solid-demo**) show list items, menus, and tabs in three color groups - (c4939b3) - Clarence Manuel
+- (**preset**) give the text area leading and trailing icons - (1b17ab6) - Clarence Manuel
+- (**solid-demo**) show text areas with icons - (3b49693) - Clarence Manuel
+- (**core**) add flex item sizing, auto margins, and side borders - (ac6aba5) - Clarence Manuel
+- (**preset**) add the search bar - (9bb1c1a) - Clarence Manuel
+- (**panda-adapter**) match aria-current in the selected condition - (76c9d9a) - Clarence Manuel
+- (**preset**) add the navigation bar and rail - (fde26c2) - Clarence Manuel
+- (**theme**) [**breaking**] require the inversePrimary role - (c1c9461) - Clarence Manuel
+- (**preset**) add the snackbar and tooltip - (2c2a6a6) - Clarence Manuel
+- (**preset**) add the slider and progress indicators - (8035559) - Clarence Manuel
+- (**solid-demo**) show the search bar, snackbar, tooltips, progress, slider, and navigation - (b1db2d1) - Clarence Manuel
+- (**preset**) [**breaking**] animate the navigation indicator - (bcac0a1) - Clarence Manuel
+- (**solid-demo**) render the navigation active indicator - (b2f917d) - Clarence Manuel
+- (**preset**) [**breaking**] draw determinate circular progress - (d2a6f9c) - Clarence Manuel
+- (**solid-demo**) show determinate circular progress following the slider - (bb532ec) - Clarence Manuel
+- (**core**) add the expanded condition and slot state - (82960b4) - Clarence Manuel
+- (**panda-adapter**) lower expanded to aria-expanded or data-expanded - (1112f07) - Clarence Manuel
+- (**preset**) add the select field - (12b8ec6) - Clarence Manuel
+- (**solid-demo**) show filled and outlined selects with a working menu - (c7d9681) - Clarence Manuel
+- (**theme**) [**breaking**] add density to the layout contract - (4e202a0) - Clarence Manuel
+- (**material**) take a density in materialLayout - (9284935) - Clarence Manuel
+- (**preset**) add density to the dense components - (5ab95c9) - Clarence Manuel
+- (**solid-demo**) show every density step and a dense theme - (73c1862) - Clarence Manuel
+- (**theme**) [**breaking**] name density steps - (f5d8949) - Clarence Manuel
+- (**material**) take named density steps in materialLayout - (0444b7c) - Clarence Manuel
+- (**preset**) build the density variant from the theme's steps - (0a23909) - Clarence Manuel
+- (**solid-demo**) name the density steps, with a roomier one - (73d965c) - Clarence Manuel
+- (**preset**) give the text area a density variant - (20d8b76) - Clarence Manuel
+- (**solid-demo**) show the text area at each density - (5daca40) - Clarence Manuel
+- (**core**) add shapes, drop-shadow filters, and corner shapes - (e3cd961) - Clarence Manuel
+- (**panda-adapter**) lower shapes, drop shadows, and feature conditions - (aae862a) - Clarence Manuel
+- (**theme**) add the filterElevation utility - (5cf57c5) - Clarence Manuel
+- (**preset**) ship Material's expressive shapes - (996fa8a) - Clarence Manuel
+- (**preset**) [**breaking**] clip the icon button and FAB to shapes - (c3e33cd) - Clarence Manuel
+- (**solid-demo**) show the shapes on icon buttons and FABs - (c5898d9) - Clarence Manuel
+- (**theme**) add a corner shape to the shape contract - (dc47cbb) - Clarence Manuel
+- (**material**) take a corner shape in materialShape - (2aa6731) - Clarence Manuel
+- (**preset**) curve every rounded corner the theme's way - (951da35) - Clarence Manuel
+- (**theme**) add an elevationTint reference - (cde86d4) - Clarence Manuel
+- (**preset**) tint shaped containers by elevation - (bdcfb85) - Clarence Manuel
+- (**core**) add objectFit - (eb637e3) - Clarence Manuel
+- (**preset**) add an avatar that takes a shape - (80ac8d9) - Clarence Manuel
+- (**solid-demo**) show shaped avatars - (d06b82d) - Clarence Manuel
+- (**core**) morph one shape into another - (fc848bf) - Clarence Manuel
+- (**preset**) morph shapes on press - (7fb2e29) - Clarence Manuel
+- (**solid-demo**) show shapes that morph on press - (7a1a50c) - Clarence Manuel
+- (**core**) add typed authoring - (dc5de7d) - Clarence Manuel
+- (**core**) prefer declared names over index signatures in typed() - (36760cc) - Clarence Manuel
+- (**theme**) type a theme's config by its contract roles - (bc3bf42) - Clarence Manuel
+- (**preset**) type pureform's config by its theme - (f546a1b) - Clarence Manuel
+- (**core**) keep a typed component's name and token names in its type - (ae687e2) - Clarence Manuel
+- (**preset**) type pureform's components by name and token - (9657a91) - Clarence Manuel
+- (**core**) let cornerShape read a reference - (cc37ffc) - Clarence Manuel
+- (**panda-adapter**) emit a theme's component token overrides - (00a77bc) - Clarence Manuel
+- (**preset**) let named themes set their own corner shape - (7481888) - Clarence Manuel
+- (**solid-demo**) give the teal theme squircle corners - (1f2e043) - Clarence Manuel
+- (**core**) type dynamic and breakpoints in when - (08db31d) - Clarence Manuel
+- (**preset**) add a shaped media component - (0c9d467) - Clarence Manuel
+- (**solid-demo**) show media at each aspect, shaped - (a284d83) - Clarence Manuel
+- (**solid-demo**) show media inside cards - (b15aecc) - Clarence Manuel
+- (**css-adapter**) compile a config to a plain CSS stylesheet - (322c106) - Clarence Manuel
+- (**core**) keep typed components' variants and slots in their type - (8c5add3) - Clarence Manuel
+- (**css-adapter**) add the class name runtime - (7dd0962) - Clarence Manuel
+- (**css-adapter**) add the ahead-of-time build and a Vite plugin - (b9d7a9e) - Clarence Manuel
+- (**css-adapter**) ship an opt-in reset - (a5ac11b) - Clarence Manuel
+- (**css-demo**) add a demo styled by the plain CSS adapter - (c825c9d) - Clarence Manuel
+- (**tailwind-adapter**) compile a config to a Tailwind v4 stylesheet - (770738e) - Clarence Manuel
+- (**tailwind-demo**) add a demo using the Tailwind adapter - (9a21212) - Clarence Manuel
+- (**rn-adapter**) compile a config to React Native styles - (7a6c6f4) - Clarence Manuel
+- (**rn-adapter**) share the precomputed structure, and add useTokens and fontStack - (36e1dac) - Clarence Manuel
+- (**rn-web-demo**) render the React Native adapter in the browser - (1328411) - Clarence Manuel
+- (**rn-adapter**) take overrides per color scheme - (36a86ab) - Clarence Manuel
+- (**rn-adapter**) animate state transitions - (23436cc) - Clarence Manuel
+- (**rn-web-demo**) animate the components' state changes - (9fb193c) - Clarence Manuel
+- (**rn-adapter**) map logical corner radii - (6d4b179) - Clarence Manuel
+- (**rn-adapter**) cast drop shadow filters as box shadows - (31ac40d) - Clarence Manuel
+- (**rn-adapter**) mix colors in hsl, oklab, oklch, lab, lch, and display-p3 - (9a3bcf0) - Clarence Manuel
+- (**rn-adapter**) accept override colors in CSS's color functions - (368188b) - Clarence Manuel
+- (**rn-adapter**) carry units through calc, min, and max - (1f8c704) - Clarence Manuel
+- (**rn-adapter**) give one component instance its own token values - (7b08b16) - Clarence Manuel
+- (**rn-web-demo**) show the eleven new components - (c47d2a3) - Clarence Manuel
+- (**rn-adapter**) run keyframe animations - (b63dcde) - Clarence Manuel
+- (**rn-web-demo**) show indeterminate progress - (cff1a1d) - Clarence Manuel
+- (**rn-adapter**) recompute tokens derived from an override - (8e75383) - Clarence Manuel
+- (**rn-adapter**) hold viewport conditions by the window's width - (361763d) - Clarence Manuel
+- (**rn-web-demo**) pass the window's width to the provider - (d4da95d) - Clarence Manuel
+- (**rn-adapter**) report percentages React Native would ignore - (9ac82c7) - Clarence Manuel
+- (**rn-adapter**) place a percentage plus pixels on an inset - (3b7a722) - Clarence Manuel
+- (**rn-web-demo**) show fields, navigation, menus, dialogs, and messages - (014b3d1) - Clarence Manuel
+- (**rn-adapter**) draw press ripples - (e16cd1d) - Clarence Manuel
+- (**rn-web-demo**) ripple pressed surfaces - (3c39305) - Clarence Manuel
+- (**rn-web-demo**) open the select's menu - (e3dcf78) - Clarence Manuel
+- (**rn-adapter**) lower shapes and gradients for SVG - (ab23153) - Clarence Manuel
+- (**rn-adapter**) draw shapes, gradients, and soft ripples with SVG - (a3a4e24) - Clarence Manuel
+- (**rn-web-demo**) show Material's shapes, drawn with SVG - (d2fe55b) - Clarence Manuel
+- (**rn-adapter**) run transitions and animations on Reanimated - (3e4198d) - Clarence Manuel
+- (**rn-web-demo**) switch between Animated and Reanimated - (205505d) - Clarence Manuel
+- (**rn-adapter**) morph shapes and blend fills drawn with SVG - (6747c21) - Clarence Manuel
+- (**rn-web-demo**) add two shapes that morph when pressed - (11451f3) - Clarence Manuel
+- (**rn-adapter**) slow motion through the provider's timeScale - (d773773) - Clarence Manuel
+- (**rn-web-demo**) add a slow motion switch - (91e1db0) - Clarence Manuel
+- (**rn-adapter**) morph and ripple on Reanimated's UI thread - (06712b5) - Clarence Manuel
+- (**rn-web-demo**) draw and ripple through the chosen engine - (963d0c9) - Clarence Manuel
+- (**rn-adapter**) container queries through PureformContainer - (117a1c5) - Clarence Manuel
+- (**rn-web-demo**) show a panel laid out by its container - (6ff3cfd) - Clarence Manuel
+- (**rn-adapter**) draw conic gradients with SVG - (fc2bb85) - Clarence Manuel
+- (**rn-web-demo**) show a swatch of each gradient kind - (486c30c) - Clarence Manuel
+- (**rn-adapter**) precompute styles while Metro bundles - (2efd117) - Clarence Manuel
+- (**rn-adapter**) export Animated's easing curve from /animated - (fd30993) - Clarence Manuel
+- (**core**) type a dynamic value, and transition it by name - (ec0bb74) - Clarence Manuel
+- (**css-lowering**) register typed component tokens - (ff8c357) - Clarence Manuel
+- (**rn-adapter**) tween instance tokens whose own value transitions - (fb5ad75) - Clarence Manuel
+- (**rn-adapter**) tween colors, lengths, angles, and times in tokens too - (59a3cee) - Clarence Manuel
+- (**rn-web-demo**) show each token value type tweening - (9be1512) - Clarence Manuel
+- (**theme**) name Material's density steps in their type - (3e41f9b) - Clarence Manuel
+- (**core**) let a style set dynamic tokens - (c957cb0) - Clarence Manuel
+- (**css-lowering**) set tokens as custom properties - (0f6583d) - Clarence Manuel
+- (**rn-adapter**) resolve again with the tokens a selection sets - (fffbc9d) - Clarence Manuel
+- (**solid**) port Zag's Solid adapter to Solid 2 - (4c06d13) - Clarence Manuel
+- (**solid**) match @zag-js/solid v1's exports in the Zag port - (169fa68) - Clarence Manuel
+- (**core**) export the data-pf state attribute names - (0fabf8e) - Clarence Manuel
+- (**css-lowering**) match states on native, then ARIA, then data-pf - (2215a54) - Clarence Manuel
+- (**core**) tell which transitions reduced motion stops - (880ecbb) - Clarence Manuel
+- (**css-lowering**) let a provider's data-pf-motion override reduced motion - (06da6f9) - Clarence Manuel
+- (**preset**) stop only movement under reduced motion - (717a1e8) - Clarence Manuel
+- (**rn-adapter**) skip only moving token tweens under reduced motion - (4f4ed5d) - Clarence Manuel
+- (**preset**) flip the switch handle and linear progress in rtl - (1ca08ff) - Clarence Manuel
+- (**core**) add font variation values and the mirrored condition - (8445ecf) - Clarence Manuel
+- (**css-lowering**) lower font variations and data-pf-mirror - (94e5407) - Clarence Manuel
+- (**rn-adapter**) drop font variations and take a mirrored state - (a660a87) - Clarence Manuel
+- (**preset**) fill and mirror icon slots, and toggle icon buttons - (46cf4ed) - Clarence Manuel
+- (**styling**) add the style registry package - (f68713a) - Clarence Manuel
+- (**anatomy**) add the anatomy package, generated from the preset - (e7df4b1) - Clarence Manuel
+- (**machines**) add the machines package with button, ripple, and form helpers - (a0d89c7) - Clarence Manuel
+- (**solid-demo**) hand-write the Panda registry for button and checkbox - (4cc4946) - Clarence Manuel
+- (**binding-core**) add the framework-free core the bindings share - (f3b22bc) - Clarence Manuel
+- (**solid**) add the provider, registry hooks, and part helpers - (806e7a7) - Clarence Manuel
+- (**binding-core**) share part sources, entry lookups, selection signatures, and cx - (9d24247) - Clarence Manuel
+- (**react**) add the React binding core - (15b7e14) - Clarence Manuel
+- (**binding-core**) share the button's and checkbox's contracts - (8205d5f) - Clarence Manuel
+- (**solid**) add the button and checkbox - (1c0a0a9) - Clarence Manuel
+- (**react**) add the button and checkbox - (1cbe310) - Clarence Manuel
+- (**react-demo**) render the React button and checkbox on the Panda target - (c51e2f9) - Clarence Manuel
+- (**generate**) scaffold @pureform/generate with the adapter codegen interface - (9dd2a50) - Clarence Manuel
+- (**release**) keep a package's src/package-version.ts in step with its version - (289dbcb) - Clarence Manuel
+- (**styling**) export the package's version, and record the glue's on the registry - (8fa2ed8) - Clarence Manuel
+- (**binding-core**) warn when the glue's train version differs from the running styling's - (8ac690a) - Clarence Manuel
+- (**generate**) load the config with jiti, and check its import rules - (8a90b1c) - Clarence Manuel
+- (**generate**) check that installed core-train packages and bindings agree on a version - (e0bc025) - Clarence Manuel
+- (**generate**) write .pureform/ with a header hash, the registry index, and its declarations - (6f2a8cb) - Clarence Manuel
+- (**solid-demo**) a components page with the Solid button and checkbox - (d42ba11) - Clarence Manuel
+- (**panda-adapter**) a /codegen subpath writing ClassFactory modules over Panda's recipes, and staticCss - (329e317) - Clarence Manuel
+- (**css-adapter**) a /codegen subpath writing ClassFactory modules with their classes written out, and the stylesheet - (ef4edd7) - Clarence Manuel
+- (**tailwind-adapter**) a /codegen subpath writing the CSS adapter's factory modules, and the Tailwind stylesheet - (88b3f0c) - Clarence Manuel
+- (**rn-adapter**) StyleFactory modules over precomputed styles, through /factory and /codegen - (60350a7) - Clarence Manuel
+- (**generate**) a runner and a watcher for generating again, config discovery, and a tsconfig hint that follows extends - (e0bf656) - Clarence Manuel
+- (**bundler**) @pureform/bundler, the plugin that writes .pureform/ on dev and build start - (616205a) - Clarence Manuel
+- (**cli**) @pureform/cli, the pureform command: generate, --watch, --check, and the .gitignore hint - (7d9962d) - Clarence Manuel
+- (**styling**) registry.themeAttributes(name), from the theme attribute each target's codegen returns - (f7aa817) - Clarence Manuel
+- (**binding-core**) providers write their named theme's attributes from the registry - (a235e50) - Clarence Manuel
+- (**styling**) runtime themes (defineRuntimeTheme, themeScope, preloadTheme), tokenVar, and the registry's vars - (3f5059f) - Clarence Manuel
+- (**generate**) codegens return their var prefixes, and the registry index passes them on - (624a050) - Clarence Manuel
+- (**material**) seedTheme, a runtime theme whose generator loads on demand (@pureform/material/runtime-theme) - (c63a451) - Clarence Manuel
+- (**binding-core**) runtime themes and overrides on the web: scope attributes, the theme block, overrideVars, and the reuse or regenerate decision - (7608f20) - Clarence Manuel
+- (**solid**) PureformProvider writes runtime themes with useHead, and token overrides; useThemeVars - (fc2b140) - Clarence Manuel
+- (**react**) PureformProvider writes runtime themes as hoisted style blocks, and token overrides; useThemeVars - (11d5b98) - Clarence Manuel
+- (**machines**) the switch and radio group follow pureform's fieldset rule and leave form resets to the bindings - (efdb1bf) - Clarence Manuel
+- (**anatomy**) radioGroupAnatomy, the unstyled element around a group's radios - (d98cff4) - Clarence Manuel
+- (**binding-core**) contracts for the switch, radio group, chip, icon button, and FAB; radio helpers in /dom - (4859c27) - Clarence Manuel
+- (**solid**) @pureform/solid/switch, radio-group, chip, icon-button, and fab; useUnstyledComponent - (051beb5) - Clarence Manuel
+- (**react**) @pureform/react/switch, radio-group, chip, icon-button, and fab; useUnstyledComponent - (b30d325) - Clarence Manuel
+- (**machines**) the text field machine (focus, reset, fieldset, validation) and Zag's select with pureform's form rules - (eb9e695) - Clarence Manuel
+- (**anatomy**) selectMenuAnatomy, the select's list of options drawn by the menu's slots - (68ac2f3) - Clarence Manuel
+- (**binding-core**) contracts for the text field, text area, and select; syncTextInput in /dom - (12a8300) - Clarence Manuel
+- (**solid**) @pureform/solid/text-field, text-area, and select - (94595bf) - Clarence Manuel
+- (**react**) @pureform/react/text-field, text-area, and select - (0142bd2) - Clarence Manuel
+- (**machines**) Zag's menu, dialog, and tooltip, and the snackbar machine (open, duration held by the pointer and focus, action, close) - (775d14a) - Clarence Manuel
+- (**anatomy**) the menu, tooltip, and dialog as overlays (an unstyled root, trigger, and positioner around the surface), the dialog's backdrop as a scrim; a part names the slot that draws it - (7e41cb5) - Clarence Manuel
+- (**binding-core**) contracts for the menu, tooltip, dialog, and snackbar; overlays render in place, their positioners hidden while closed - (31a77ea) - Clarence Manuel
+- (**solid**) @pureform/solid/menu, tooltip, dialog, and snackbar; ready-made triggers drawn as buttons - (f879dca) - Clarence Manuel
+- (**react**) @pureform/react/menu, tooltip, dialog, and snackbar; ready-made triggers drawn as buttons - (c896393) - Clarence Manuel
+- (**machines**) Zag's tabs, and the navigation machine (the current destination, marked with aria-current) - (b3e8a01) - Clarence Manuel
+- (**anatomy**) tabsCompositeAnatomy (an unstyled Root around the tab list and its panels) and listAnatomy (a list's ul and li) - (d08b9a6) - Clarence Manuel
+- (**binding-core**) contracts for the tabs, navigation bar and rail, list, and list item - (ec6f22f) - Clarence Manuel
+- (**solid**) @pureform/solid/tabs, navigation-bar, navigation-rail, list, and list-item - (ac6dc28) - Clarence Manuel
+- (**react**) @pureform/react/tabs, navigation-bar, navigation-rail, list, and list-item - (d4ad8c4) - Clarence Manuel
+- (**machines**) the slider machine filled in (snapping to the step, the drag state, write-back, reset, and the fieldset rule) - (023e9b4) - Clarence Manuel
+- (**binding-core**) contracts for the progress indicators, slider, card, search bar, ripple, and the static components - (887dec9) - Clarence Manuel
+- (**solid**) @pureform/solid/linear-progress, circular-progress, slider, card, search-bar, ripple, and the single-part components (avatar, media, separator, scrim, supporting-text, text, icon, touch-target) - (37b8b0f) - Clarence Manuel
+- (**react**) @pureform/react/linear-progress, circular-progress, slider, card, search-bar, ripple, and the single-part components - (cfa328d) - Clarence Manuel
+- (**generate**) usage for pruning (the components and variant values an app uses), narrowConfig, and the variants in the codegen context - (53d005b) - Clarence Manuel
+- (**adapters**) narrow staticCss, the stylesheets, and the precomputed tables to a pruned build's variants - (a760661) - Clarence Manuel
+- (**binding-core**) @pureform/binding-core/usage, what each component draws from the registry and which variant groups its props set, for pruning - (69fe9c9) - Clarence Manuel
+- (**generate**) resolveRelative exported, and a "*" group in variant usage for the groups not listed - (11c2e0a) - Clarence Manuel
+- (**bundler**) usage-based pruning in builds (scan the app for the components and variant values it uses, keep everything and warn when it can't tell) - (a84a0af) - Clarence Manuel
+- (**rn-adapter**) an icon slot's fill beside its style (iconFills, NativeSlot.iconFill) - (296a821) - Clarence Manuel
+- (**rn-adapter**) overridesFor from the /factory subpath, for bindings that merge overrides per scheme - (1d4ee54) - Clarence Manuel
+- (**react-native**) the new @pureform/react-native package - (cc58df9) - Clarence Manuel
+- (**binding-core**) React Native's useComponentSlots and useSelectedStyles as registry hooks; the usage spec reads @pureform/react-native too - (c2af8bf) - Clarence Manuel
+- (**binding-core**) the interaction source and the Indication interface - (d705e84) - Clarence Manuel
+- (**machines**) emit to an interaction source - (7b2cde3) - Clarence Manuel
+- (**binding-core**) createInteractionSources, one source per key for a composite's items - (c3a8cbb) - Clarence Manuel
+- (**binding-core**) every interactive component passes its machine an interaction source - (cd8ceb0) - Clarence Manuel
+- (**machines**) the interaction subpath, for emitters outside the machines (React Native's Pressable) - (a82b4c8) - Clarence Manuel
+- (**theme**) the focus indicator's thickness and outer offset in the state contract - (f5dd40e) - Clarence Manuel
+- (**core**) components declare where they show indication - (3936a5b) - Clarence Manuel
+- (**preset**) indication tokens on every interactive component, and where each shows indication - (7fe4855) - Clarence Manuel
+- (**anatomy**) where each component shows indication - (2fc1ae8) - Clarence Manuel
+- (**binding-core**) Material's and no indication on the web, indication tokens as CSS vars, and the wiring the web bindings share - (1aa72b8) - Clarence Manuel
+- (**solid**) indication on every interactive component, the provider's default, and the public hooks - (47751fc) - Clarence Manuel
+- (**react**) indication on every interactive component, the provider's default, and the public hooks - (85c789e) - Clarence Manuel
+- (**bundler**) pruning keeps the ripple for every component that shows indication - (31e0546) - Clarence Manuel
+- (**react-native**) indication over interaction sources, the provider's default, and the component props - (d2c2621) - Clarence Manuel
+- (**demos**) an indication switch and a shared interaction source on solid-demo's components page and rn-web-demo - (b134e3b) - Clarence Manuel
+- (**solid-demo**) a launcher, a budget app, and a shared settings panel - (cd45655) - Clarence Manuel
+- (**core**) transformOrigin in the style map - (a918f68) - Clarence Manuel
+- (**theme**) a stacking scale in the layout contract - (1e9a3d3) - Clarence Manuel
+- (**tailwind-adapter**) the stacking scale as Tailwind's z-index variables - (e6f7978) - Clarence Manuel
+- (**preset**) overlays stack at their layers and animate in and out - (05dca30) - Clarence Manuel
+- (**machines**) re-export Zag's presence - (87bef20) - Clarence Manuel
+- (**bindings**) overlays stay while their exit animation runs - (f9dbbab) - Clarence Manuel
+- (**react-native**) useLayer gives a stacking layer's z-index for an overlay's wrapper - (27d23a6) - Clarence Manuel
+- (**react-native**) nested providers' themes combine, as on the web - (68e1b8d) - Clarence Manuel
+- (**rn-adapter**) presence drivers run an overlay's enter and exit and report when each ends - (0a2355d) - Clarence Manuel
+- (**react-native**) overlays enter and leave as on the web, and stay until their exit ends - (692dc88) - Clarence Manuel
+- (**rn-adapter**) a factory's moving names the slots its styles ever move - (9d9a33c) - Clarence Manuel
+- (**react-native**) a portal host renders overlays over the page, in the theme's stacking layers - (1925c40) - Clarence Manuel
+- (**react-native**) a menu given a trigger opens over the page against it and closes itself - (a875684) - Clarence Manuel
+- (**react-native**) useSnackbar queues snackbars over the page, one at a time - (8c88f8b) - Clarence Manuel
+- (**react-native**) a tooltip given a trigger shows against it over the page - (577a002) - Clarence Manuel
+- (**react-native**) a dialog given a trigger or onOpenChange opens modal, over a scrim - (2cf093d) - Clarence Manuel
+- (**rn-web-demo**) a menu, a tooltip, a snackbar, and a dialog open over the page - (8bd719e) - Clarence Manuel
+- (**core**) a slot condition can read a descendant slot's state - (745dc2c) - Clarence Manuel
+- (**preset**) Material's card anatomy, with an action area the container follows - (58e2200) - Clarence Manuel
+- (**anatomy**) the card's new parts, and an indication's layer part - (d4fcb09) - Clarence Manuel
+- (**binding-core**) the card's sections, its layout, and an indication's layer part - (00da63a) - Clarence Manuel
+- (**solid**) the card's action area and sections, compound and ready-made - (b21461a) - Clarence Manuel
+- (**react**) the card's action area and sections, compound and ready-made - (6f9c085) - Clarence Manuel
+- (**react-native**) the card's action area and sections, compound and ready-made - (1c3a7c0) - Clarence Manuel
+- (**preset**) time the tabs' indicator slide with its own motion tokens - (514777e) - Clarence Manuel
+- (**binding-core**) slide an active indicator in from another's box - (521353f) - Clarence Manuel
+- (**solid**) slide the tabs' indicator to the newly selected tab - (d9f7441) - Clarence Manuel
+- (**react**) slide the tabs' indicator to the newly selected tab - (2ffe9c9) - Clarence Manuel
+- (**rn-adapter**) slide an active indicator into its place on either engine - (dc04a40) - Clarence Manuel
+- (**react-native**) slide the tabs' indicator to the newly selected tab - (fd4c363) - Clarence Manuel
+- (**preset**) Material's tab content, with a primary indicator as wide as it - (15aa1af) - Clarence Manuel
+- (**anatomy**) the tabs' tabContent part, around a tab's icon, label, and indicator - (ddf4835) - Clarence Manuel
+- (**binding-core**) the tabs' inlineIcon prop, and their tabContent part - (ba626b0) - Clarence Manuel
+- (**solid**) a tab wraps its children in its content - (b0ed44a) - Clarence Manuel
+- (**react**) a tab wraps its children in its content - (a2d70e9) - Clarence Manuel
+- (**binding-core**) a ready-made tab may show only its icon - (c87b1dc) - Clarence Manuel
+- (**solid**) icon-only ready-made tabs, named by their aria-label - (64a6073) - Clarence Manuel
+- (**react**) icon-only ready-made tabs, named by their aria-label - (39e0c94) - Clarence Manuel
+- (**react-native**) the tabs' content, with a primary indicator as wide as it - (5067f50) - Clarence Manuel
+- (**preset**) a primary tab indicator's 3px top corners, as M3 draws them - (4fa5020) - Clarence Manuel
+- (**preset**) [**breaking**] target M3 Expressive, keeping what it deprecates - (906e56d) - Clarence Manuel
+- (**binding-core**) pass M3 Expressive's variant groups through every binding - (a2d6b1e) - Clarence Manuel
+- (**preset**) navigation items have a horizontal current-label colour token - (253fe3d) - Clarence Manuel
+- (**material**) a theme-level inset focus ring, materialState's focusRing option - (b601007) - Clarence Manuel
+- (**preset**) text field prefix, suffix, counter and secure variant - (9819f50) - Clarence Manuel
+- (**machines**) text field counter, affix parts and secure visibility toggle - (ec486d2) - Clarence Manuel
+- (**binding-core**) text field and select affixes, counter and secure props - (6b64e78) - Clarence Manuel
+- (**solid,react,react-native**) render text field affixes, counter and secure toggle - (6fa24f8) - Clarence Manuel
+- (**preset**) progress track, stop indicator and indicator-to-track gap, in every binding - (4907e26) - Clarence Manuel
+- (**preset**) list container, segmented positions, leading types, and menu groups - (f0db9a8) - Clarence Manuel
+- (**machines**) toggleable menu items emit to their interaction source - (45f6fe4) - Clarence Manuel
+- (**binding-core**) list, menu, and select contracts for groups, positions, and leading types - (09c0e85) - Clarence Manuel
+- (**solid**) segmented lists, menu groups and toggleable items, select option groups - (ec9e5cb) - Clarence Manuel
+- (**react**) segmented lists, menu groups and toggleable items, select option groups - (8bc449f) - Clarence Manuel
+- (**react-native**) list, menu groups and toggleable items, select option groups - (d7adc68) - Clarence Manuel
+- (**preset**) button secondaryIcon and chip trailingIcon, corner and toggle morph - (3ca2399) - Clarence Manuel
+- (**preset**) navigation bar item layout, rail header, expanded and modal - (a4e7046) - Clarence Manuel
+- (**machines**) navigation header part - (a7b3609) - Clarence Manuel
+- (**bindings**) navigation item layout, rail header, expanded and modal rail - (1154b74) - Clarence Manuel
+- (**preset**) snackbar layouts and an actions wrapper part - (1a4bc85) - Clarence Manuel
+- (**machines**) the slider runs on zag's slider, under the preset's parts - (1f364a7) - Clarence Manuel
+- (**preset**) slider range, centered, stops, value indicator and vertical orientation - (7aa8196) - Clarence Manuel
+- (**binding-core**) the slider's range values, placing tokens and stops - (9a77688) - Clarence Manuel
+- (**solid**) the slider on zag, with ranges, stops and a value indicator - (21296f8) - Clarence Manuel
+- (**react**) the slider on zag, with ranges, stops and a value indicator - (9d5589d) - Clarence Manuel
+- (**react-native**) slider ranges, centered, stops, value indicator and vertical - (d8e5b13) - Clarence Manuel
+- (**tooltip**) [**breaking**] split the rich tooltip into richTooltip, add the caret part - (956c839) - Clarence Manuel
+- (**preset**) add the full-screen dialog - (18e7b3b) - Clarence Manuel
+- (**binding-core**) add the full-screen dialog's contract - (9c10944) - Clarence Manuel
+- (**solid**) add the full-screen dialog - (85652a9) - Clarence Manuel
+- (**react**) add the full-screen dialog - (bc36dae) - Clarence Manuel
+- (**react-native**) add the full-screen dialog - (eee60ad) - Clarence Manuel
+- (**core**) flexWrap in the style AST, with wrap, nowrap and wrapReverse - (1a9a49a) - Clarence Manuel
+- (**preset**) inputChip and tagsInput, the input chip split from chip and the field that holds it - (8f7c56a) - Clarence Manuel
+- (**machines**) the tags input on zag's tags-input, with the input chip's parts - (78786a7) - Clarence Manuel
+- (**binding-core**) the tags input's and input chip's contracts - (ab25cae) - Clarence Manuel
+- (**solid**) TagsInput, with an input chip per value, on zag's tags input - (6851103) - Clarence Manuel
+- (**react**) TagsInput, with an input chip per value, on zag's tags input - (f445805) - Clarence Manuel
+- (**react-native**) TagsInput, with an input chip per value - (8fa5484) - Clarence Manuel
+- (**preset**) add the badge component - (161e8ef) - Clarence Manuel
+- (**bindings**) add Badge to binding-core, Solid, React and React Native - (41c50c4) - Clarence Manuel
+- (**preset**) add the button group and a position variant on buttons and icon buttons - (d9efe3c) - Clarence Manuel
+- (**machines**) add the button group machine on zag's toggle group - (93a280a) - Clarence Manuel
+- (**binding-core**) add the button group's contract and a position on buttons and icon buttons - (e1c8829) - Clarence Manuel
+- (**solid**) add the button group - (963df20) - Clarence Manuel
+- (**react**) add the button group - (ad198b4) - Clarence Manuel
+- (**react-native**) add the button group, and a controlled selected on the button - (7db7304) - Clarence Manuel
+- (**preset**) add the split button and the FAB menu - (9e7e74f) - Clarence Manuel
+- (**solid**) add the split button and the FAB menu, on binding-core contracts - (02780b4) - Clarence Manuel
+- (**react**) add the split button and the FAB menu - (1ea268f) - Clarence Manuel
+- (**react-native**) add the split button and the FAB menu - (7c0564e) - Clarence Manuel
+- (**preset**) add the toast, with a type that tints its icon from the theme's color groups - (2954db8) - Clarence Manuel
+- (**machines**) a snackbar queue that shows one at a time, and Zag's toast with an icon part - (cc0d5b4) - Clarence Manuel
+- (**solid**) a snackbar queue and host, and the toast on Zag's toast machines - (cacdb06) - Clarence Manuel
+- (**react,react-native**) a snackbar queue and host, and the toast - (c24faf3) - Clarence Manuel
+- (**preset**) add the bottom sheet, side sheet and drag handle - (0fbb54a) - Clarence Manuel
+- (**anatomy**) the sheets' overlay and backdrop anatomies, and the drag handle's - (bd85f06) - Clarence Manuel
+- (**binding-core**) the sheets' and drag handle's contracts, and drag to dismiss - (45c24f7) - Clarence Manuel
+- (**solid**) add the bottom sheet, side sheet and drag handle - (44aab2a) - Clarence Manuel
+- (**react,react-native**) add the bottom sheet, side sheet and drag handle - (19fe066) - Clarence Manuel
+- (**preset**) searchView and autocomplete, and the search bar's scrolled container - (66025a7) - Clarence Manuel
+- (**machines**) the combobox on zag's combobox, for the autocomplete and the search view - (261a1b2) - Clarence Manuel
+- (**binding-core**) the autocomplete's and search view's contracts, and the search bar's scrolled variant - (4594d95) - Clarence Manuel
+- (**solid**) Autocomplete on zag's combobox, and SearchView on zag's dialog and combobox - (9023b26) - Clarence Manuel
+- (**react-native**) Autocomplete and SearchView - (97e121a) - Clarence Manuel
+- (**react**) Autocomplete on zag's combobox, and SearchView on zag's dialog and combobox - (b0a0dee) - Clarence Manuel
+- (**preset**) add the loading indicator and the wavy progress shape - (5c2b283) - Clarence Manuel
+- (**binding-core,react,solid,react-native**) add the loading indicator and pass the progress shape - (fa44c4c) - Clarence Manuel
+- (**preset**) add the app bar - (947c865) - Clarence Manuel
+- (**binding-core**) the app bar's contract and scroll behavior - (2703af8) - Clarence Manuel
+- (**solid,react,react-native**) add the app bar - (b176ad4) - Clarence Manuel
+- (**preset**) add the toolbar, docked or floating, vertical, vibrant, with an overflow variant - (5d0222d) - Clarence Manuel
+- (**binding-core**) add the toolbar's contract, the overflow count and its web watcher, and a more glyph - (b7b6ed5) - Clarence Manuel
+- (**solid,react,react-native**) add the toolbar, moving what doesn't fit into an overflow menu - (98f7c03) - Clarence Manuel
+- (**preset**) add the carousel, with a layout per Material strategy - (13e52e2) - Clarence Manuel
+- (**machines**) wrap Zag's carousel with masks, keys by direction and reduced motion - (270301a) - Clarence Manuel
+- (**bindings**) add the carousel to Solid and React, sized by Material's keylines - (87157b5) - Clarence Manuel
+- (**react-native**) add the carousel on a snapping ScrollView - (facb45d) - Clarence Manuel
+- (**preset**) wrap the snackbar's longAction layout with flexWrap - (b58d7d1) - Clarence Manuel
+- (**preset**) [**breaking**] remove the text field's supportingRow part - (8d105f2) - Clarence Manuel
+- (**preset**) draw the progress wave clips from the tokens - (3066231) - Clarence Manuel
+- let a container provide tokens to the components inside it - (ad1e05e) - Clarence Manuel
+- (**preset**) add the calendar cell, date picker, docked date picker and date input - (df903d6) - Clarence Manuel
+- (**anatomy**) generate the date pickers and add their overlay composites - (bfe5a6e) - Clarence Manuel
+- (**machines**) re-export zag's date picker and date input with the pickers' anatomies - (423c7a7) - Clarence Manuel
+- (**binding-core**) add the date pickers' contract, calendar dates and week starts - (0a80a80) - Clarence Manuel
+- (**binding-core**) add chevron, calendar and edit glyphs for the date pickers - (46b6418) - Clarence Manuel
+- (**binding-core**) read and write typed dates in the locale's format - (c47b5c0) - Clarence Manuel
+- (**react-native**) add the date picker, docked date picker and date input - (b0a5af4) - Clarence Manuel
+- (**react**) add the date picker, docked date picker and date input - (c29a573) - Clarence Manuel
+- (**solid**) add the date picker, docked date picker and date input - (f08ef7c) - Clarence Manuel
+- add the time picker and time input to the preset, machines, binding-core, Solid and React - (c539eac) - Clarence Manuel
+- (**react-native**) add the time picker and time input - (3b99871) - Clarence Manuel
+- (**react**) [**breaking**] give the date picker and date input CancelTrigger and ConfirmTrigger parts, as Solid has - (96b97ba) - Clarence Manuel
+- (**preset**) add the accordion and the tree, as Material list rows - (d8e4eff) - Clarence Manuel
+- (**machines**) wrap Zag's accordion and tree view, each row emitting to its interaction source - (2e78fba) - Clarence Manuel
+- (**binding-core**) add the accordion's and the tree's contracts, and the expand glyph - (00d5355) - Clarence Manuel
+- (**solid**) add the accordion and the tree on Zag's machines - (8209d80) - Clarence Manuel
+- (**react**) add the accordion and the tree on Zag's machines - (8c83852) - Clarence Manuel
+- (**react-native**) add the accordion and the tree, their state in React - (2160833) - Clarence Manuel
+- (**preset**) add the stepper, with a horizontal and a vertical layout - (fada84e) - Clarence Manuel
+- (**machines**) wrap Zag's steps with the tabs keys, an invalid and a done state - (3cca717) - Clarence Manuel
+- (**binding-core**) add the stepper's contract - (7dcffcc) - Clarence Manuel
+- (**solid,react**) add the stepper, ready-made and as parts - (81d09c9) - Clarence Manuel
+- (**react-native**) add the stepper - (6e64847) - Clarence Manuel
+- (**preset**) add the paginator - (801ab4e) - Clarence Manuel
+- (**machines**) add the paginator machine on Zag's pagination - (a6cd9c5) - Clarence Manuel
+- (**binding-core**) add the paginator's contract, usage entry and first and last page glyphs - (2520652) - Clarence Manuel
+- (**solid,react,react-native**) add the paginator - (9bdba63) - Clarence Manuel
+- (**preset**) add the table, with sort headers, a selection column, stripes, a sticky header and density - (752357c) - Clarence Manuel
+- (**machines**) add the table's own machine for its sort and selection - (dd663b0) - Clarence Manuel
+- (**bindings**) add the table to Solid and React, with sort headers, a selection column and stripes - (e69bb96) - Clarence Manuel
+- (**react-native**) add the table, and let a sorted column's arrow win over the hover hint - (428eb5b) - Clarence Manuel
+- (**preset**) add the grid list component - (c503ad8) - Clarence Manuel
+- (**binding-core**) add the grid list contract and usage - (174bdc2) - Clarence Manuel
+- (**solid,react,react-native**) add the grid list parts - (bb5c6e0) - Clarence Manuel
+- (**preset**) make the tree's container transparent - (d361431) - Clarence Manuel
+- (**paginator**) follow density and color the page buttons' icons - (27ea1ac) - Clarence Manuel
+- (**core**) add linear() easings, spring nodes and spring sampling - (d519725) - Clarence Manuel
+- (**css-lowering**) lower linear() easings and springs to sampled vars - (e8ce742) - Clarence Manuel
+- (**adapters**) write spring tokens as duration and easing vars in CSS and Panda - (98fa74a) - Clarence Manuel
+- (**rn-adapter**) run springs through Animated.spring and sampled linear() curves - (13acc78) - Clarence Manuel
+- (**theme**) add spring roles to the motion contract - (5b741bf) - Clarence Manuel
+- (**material**) add M3 motion scheme springs and the emphasized path easing - (a886b9b) - Clarence Manuel
+- (**preset**) wire springs into the config and let tweens and overlay steps take a spring - (b104ca5) - Clarence Manuel
+- (**preset**) scrollable tabs and the chip set container - (f38b0a8) - Clarence Manuel
+- (**solid**) chip set, selection list, and scrollable tabs - (6137530) - Clarence Manuel
+- (**react**) chip set, selection list, and scrollable tabs - (5a05b48) - Clarence Manuel
+- (**react-native**) chip set, selection list, and scrollable tabs - (c77f27a) - Clarence Manuel
+- (**preset**) expandable list item parts and the rail's section label - (f2d99e2) - Clarence Manuel
+- (**machines**) submenu trigger items and the rail's section label part - (269c350) - Clarence Manuel
+- (**binding-core**) expandable list item and submenu contracts - (781e094) - Clarence Manuel
+- (**solid**) menu submenus - (b48666a) - Clarence Manuel
+- (**binding-core**) an expandable list item's accordion props - (7b6f5e7) - Clarence Manuel
+- (**solid**) expandable list items on the accordion machine - (83f0169) - Clarence Manuel
+- (**solid**) the navigation rail's section label - (dd033f1) - Clarence Manuel
+- (**react**) menu submenus - (9e86379) - Clarence Manuel
+- (**react**) expandable list items and the rail's section label - (01c5f92) - Clarence Manuel
+- a ready-made rail destination's section label - (6046ea7) - Clarence Manuel
+- (**react-native**) expandable list items, drill-in submenus and the rail's section label - (897545d) - Clarence Manuel
+- (**components**) avatar image and fallback, list swipe, slider inset icon, search bar max width - (a3e73fd) - Clarence Manuel
+- (**list-item**) add an error colour for the swipe action and name its width actionWidth - (80150e7) - Clarence Manuel
+- (**preset**) spring the spatial motion of shapes, button group, navigation, tabs, switch, slider, time picker and split button chevron - (c2cd57d) - Clarence Manuel
+- (**core**) run keyframe animations alongside each other; presence waits for the last - (453b8a9) - Clarence Manuel
+- (**preset**) spring the overlays', sheets' and toast's movement, keep their fades on tweens - (d195031) - Clarence Manuel
+- (**react-native**) spring the overlays' movement beside their fades; settle a dragged sheet on a spring with its release velocity - (1675ea1) - Clarence Manuel
+- (**preset**) chevrons, the field label and the swipe snap-back move on the fast spatial spring - (e1b1d3c) - Clarence Manuel
+- (**react-native**) a released swipe's spring carries the drag's velocity - (c8e022d) - Clarence Manuel
+- (**preset,react-native**) overlay fades on effects springs; menu, tooltip and snackbar shrink to 80% as they fade out - (b2bc60b) - Clarence Manuel
+- (**core**) descending slot state (aria-sort) on the web and React Native - (f468d16) - Clarence Manuel
+- (**preset**) table sort arrow turns on the chevrons' spring while sorted descending - (77f043b) - Clarence Manuel
+- (**bindings**) table sort arrow is always up and turns by state - (3fedd2e) - Clarence Manuel
+- (**css-lowering**) spring-valued component tokens as two vars that follow their role - (3c89130) - Clarence Manuel
+- (**rn-adapter**) resolve spring-valued component tokens to real springs - (e184de7) - Clarence Manuel
+- (**preset**) bring back tabs indicatorSpring and time picker handSpring as spring tokens - (87c4a68) - Clarence Manuel
+- (**react-native**) tabs' indicator slides on a real spring through settle - (fbfc88d) - Clarence Manuel
+- (**preset**) chips rest on the medium corner and press to small (Compose ChipsTokens) - (6495a42) - Clarence Manuel
+- (**preset**) the text field label floats on effectsDefault - (d9becf2) - Clarence Manuel
+- (**react,solid**) an unstyled vibrant toolbar recolours its icon buttons - (10379c6) - Clarence Manuel
+- (**slider**) the inset icon's cut-off follows the theme's icon size and padding; f1b context - (9e2505e) - Clarence Manuel
+- (**preset**) a toast shrinks to 80% as it fades out, like the snackbar - (25d304c) - Clarence Manuel
+- (**navigation**) rail sections from a section tag on each destination; remove sectionLabel - (f89841b) - Clarence Manuel
+- (**selection-list**) single selection by default; multiple stays an option - (cfaec91) - Clarence Manuel
+- (**list-item**) swipe action beside the row in a frame, so expandable items swipe too - (6c6193a) - Clarence Manuel
+- (**storybook-web**) scaffold the app with Panda and pureform configs - (cd2ef04) - Clarence Manuel
+- (**storybook-web**) one Storybook hosting Solid, React and React Native web (spike) - (086b84f) - Clarence Manuel
+- (**core**) descending state is data-pf-descending, set by the binding on the sort arrow - (5f8106d) - Clarence Manuel
+- (**machines**) arrowDirection, the way a column's sort arrow points - (baaa2b7) - Clarence Manuel
+- (**table**) the unsorted sort arrow hints the way sortStart sorts - (bb3d12b) - Clarence Manuel
+- (**styling**) a factory instance can pass a spring for a spring token - (e5ee286) - Clarence Manuel
+- (**preset**) the swipeable list item's frame isolates its stacking (isolation keyword) - (fe9283b) - Clarence Manuel
+- (**rn-adapter**) isolation reaches React Native, which has it - (af61475) - Clarence Manuel
+- (**react-native**) a swipeable list item takes onPress on a tap; no swipeable prop - (250adc3) - Clarence Manuel
+- (**preset**) the slider's handle clearance is a component token, handleClearance, replacing handleGap - (14b645e) - Clarence Manuel
+- (**slider**) bindings read the theme's handle clearance for the inset icon's cut-off, with a styled web e2e - (10dca0b) - Clarence Manuel
+- (**preset**) the field label floats on spatialFast, overshooting as Compose's FastSpatial - (50e408a) - Clarence Manuel
+- (**menu**) the machine marks a menu's first and last groups; the preset rounds them through data-first/data-last - (6a4ae40) - Clarence Manuel
+- (**toast**) exit with the popups' overlayShrinkOut, which now animates the scale property - (ddd6ecc) - Clarence Manuel
+- (**bottom-sheet**) onClose, asked before a drag closes it; a promise holds the sheet where it was let go until it settles (web and React Native) - (79b8045) - Clarence Manuel
+- (**react-native**) sheets slide by their own measured size, not the window's - (a836f2b) - Clarence Manuel
+- (**styling**) instance springs only on spring tokens, and a spring role by name - (28e09a7) - Clarence Manuel
+- (**menu**) the surface marks its first and last groups from DOM order - (efbd2b5) - Clarence Manuel
+- (**bottom-sheet**) every close asks onClose, through binding-core's closeAsker - (662ad41) - Clarence Manuel
+- (**bindings**) a storybook export with each binding's provider decorator - (e53e864) - Clarence Manuel
+- (**storybook-web**) adapters, hooks, theme toolbar and generated stories for Button, Switch and TextField - (a67ed7f) - Clarence Manuel
+- (**bindings**) storybook hooks leave the scheme to the system unless one is chosen - (dd5b5ae) - Clarence Manuel
+- (**storybook-web**) a scheme global that follows the system by default, live, in every renderer and Storybook's UI - (801b25f) - Clarence Manuel
+- (**storybook-web**) stories can pin their scheme; Light and Dark stories per component - (43e6631) - Clarence Manuel
+- (**anatomy**) each component's variants and their values, generated as plain data - (7b8590d) - Clarence Manuel
+- (**storybook-web**) stories, controls and play tests from the anatomy and the component cases; stories.config.ts holds overrides only - (b918dec) - Clarence Manuel
+- (**anatomy**) bindingVariants marks the variant groups a binding sets itself, from the preset's specs - (cd8180f) - Clarence Manuel
+- (**storybook-web**) every component with an anatomy and a case, opened overlays with room, controls from bindingVariants; React Native's story tests off for now - (96f7868) - Clarence Manuel
+- (**storybook-web**) controls only for variants binding-core's <Component>VariantProps declares, read with the compiler API - (28718b9) - Clarence Manuel
+- (**rn-adapter**) a spring role's name sets only a spring token (the codegen passes the shape's springs) - (d7dcd8c) - Clarence Manuel
+- (**panda-adapter**) the codegen's tokenPrefix defaults to Panda's prefix (pandaPrefix) - (ca28209) - Clarence Manuel
+- (**menu**) a group's first/last overrides the surface's own marking - (f9c3a90) - Clarence Manuel
+- (**binding-core**) @control none on props a story shouldn't control (ids, form names, submit values) - (0bf14c1) - Clarence Manuel
+- (**storybook-web**) controls from the components' resolved props - (5ba9fff) - Clarence Manuel
+- (**storybook-web**) @control none on default* props; literal unions become selects with a mapping - (f511457) - Clarence Manuel
+- (**solid,react,react-native**) the ready-made date input takes icons and affixes as content - (75bc38e) - Clarence Manuel
+- (**preset**) fadeThrough, the outgoing page fades out, then the incoming fades and grows in - (b198c4d) - Clarence Manuel
+- (**binding-core**) the fade through's contract, its pages, and whenAnimationsEnd - (7ac9a85) - Clarence Manuel
+- (**react,solid**) FadeThrough, keeping a leaving page until its exit ends - (a1bb24e) - Clarence Manuel
+- (**react-native**) FadeThrough on the engine's presence; presence steps take a delay - (86afdc2) - Clarence Manuel
+- (**preset**) horizontalSharedAxis, Compose's shared axis with its luminance-based scrim - (9dceffe) - Clarence Manuel
+- (**binding-core**) the horizontal shared axis's pages, direction and transition option - (97a7695) - Clarence Manuel
+- (**react**) HorizontalSharedAxis, and transition="sharedAxis" on tabs and a row stepper - (c72ec34) - Clarence Manuel
+- (**solid**) HorizontalSharedAxis, and transition="sharedAxis" on tabs and a row stepper - (cdf3632) - Clarence Manuel
+- (**rn-adapter**) the animated entry exports animate and NATIVE_DRIVER; binding-core gives the shared axis's slide and fade for code-driven targets - (86d8a9c) - Clarence Manuel
+- (**react-native**) HorizontalSharedAxis on Animated, and transition="sharedAxis" on a row stepper - (9a40bf8) - Clarence Manuel
+- (**preset**) the FAB menu's items stagger in and out (a delay on overlay steps, an overlayHold list) - (784be33) - Clarence Manuel
+- (**react-native**) the FAB menu's items stagger in and out (a presence delay, per-item presence) - (de13909) - Clarence Manuel
+- (**preset**) the FAB menu's list holds only on exit; e2e for the staggered items (component-cases' moving) - (1158596) - Clarence Manuel
+- (**binding-core**) onClose for the dialog, full-screen dialog and side sheet - (64d5553) - Clarence Manuel
+- (**react,solid**) onClose on the dialog, full-screen dialog and side sheet, and their close triggers ask it - (934f538) - Clarence Manuel
+- (**react-native**) onClose on the dialog, full-screen dialog and side sheet - (931ba52) - Clarence Manuel
+- (**fab-menu**) the list's exit holds for the itemCount the bindings set; 25ms steps after Compose's spring-driven stagger; a waiting item shows its first frame - (ca12bdc) - Clarence Manuel
+- transition="fadeThrough" on React Native's row stepper; usage and READMEs for the page transitions - (d267a60) - Clarence Manuel
+- (**date-input**) mirrorLeadingIcon and mirrorTrailingIcon on the ready-made (React, Solid, React Native) - (ff90d91) - Clarence Manuel
+- (**storybook-web**) a select of 3 options or fewer is a radio control; @control radio - (bb0abce) - Clarence Manuel
+- (**core**) springs sample from a starting velocity, and springFromCurve takes a sampled curve back - (d663cf1) - Clarence Manuel
+- (**binding-core**) bottom sheets rest partly open, and settle from the release's speed (settleTransition) - (fb22905) - Clarence Manuel
+- (**binding-core**) a sheet's onRest says whether it can move between partly and fully open - (ca0ceb2) - Clarence Manuel
+- (**react**) the bottom sheet rests partly open (partiallyExpandable, onExpandedChange) - (6074ad5) - Clarence Manuel
+- (**solid**) the bottom sheet rests partly open (partiallyExpandable, onExpandedChange) - (8f7fb7b) - Clarence Manuel
+- (**react-native**) the bottom sheet rests partly open (partiallyExpandable, onExpandedChange) - (ef98dc1) - Clarence Manuel
+- (**menu**) a context trigger part and Shift+F10 and the context menu key in the machine - (41980c6) - Clarence Manuel
+- (**menu**) a context trigger opens the menu at a right-click or a long press, in React, Solid and React Native - (3863230) - Clarence Manuel
+- (**splitter**) preset splitter (Compose's drag handle tokens), Zag's splitter in machines, anatomy - (46ecbae) - Clarence Manuel
+- (**binding-core**) the splitter's contract, Compose's anchors and fling snap - (a3ad3ea) - Clarence Manuel
+- (**react**) Splitter on Zag's splitter, a drag snapping to the anchors - (68805a3) - Clarence Manuel
+- (**solid**) Splitter on Zag's splitter, a drag snapping to the anchors - (2489f2d) - Clarence Manuel
+- (**react-native**) Splitter with a drag, adjustments and keys, snapping to the anchors - (994ee04) - Clarence Manuel
+- (**splitter**) controllable size read once, panes shared from the first render; component cases - (0c19eb0) - Clarence Manuel
+- (**binding-core**) focusableWhileOverflowing, a scrolling region in the tab order only while it overflows; settleOnSpring - (956cfd0) - Clarence Manuel
+- (**react**) bottom sheets rest partly open by default, follow a controlled expanded, re-place on resize, and focus their body only while it overflows; the splitter settles on Compose's spring - (1077091) - Clarence Manuel
+- (**react-native**) bottom sheet partly open by default, controlled expanded, re-placed on resize; the splitter settles on Compose's spring - (e9db797) - Clarence Manuel
+- (**preset**) preset number field and code field, Zag's number input and pin input in machines, anatomy - (2262590) - Clarence Manuel
+- (**binding-core**) the number field's and code field's contracts, with the arithmetic React Native runs without Zag - (c3e7cf2) - Clarence Manuel
+- (**react**) NumberField on Zag's number input and CodeField on Zag's pin input - (a6d8e3f) - Clarence Manuel
+- (**solid**) NumberField on Zag's number input and CodeField on Zag's pin input - (505b2dc) - Clarence Manuel
+- (**react-native**) NumberField and CodeField over binding-core's arithmetic - (b9cd8e2) - Clarence Manuel
+- (**component-cases**) the number field's and code field's cases, in both bindings' scenes - (c1e9977) - Clarence Manuel
+- (**file-upload**) Zag's file upload machine and the preset's fileUpload recipe - (2a12951) - Clarence Manuel
+- (**file-upload**) the contract and the React and Solid bindings - (2b4547d) - Clarence Manuel
+- (**file-upload**) the React Native binding, formatted - (af4e7fd) - Clarence Manuel
+- (**file-upload**) the cases, the docs and c9b's context - (14cbc27) - Clarence Manuel
+- (**preset**) popover - (217a496) - Clarence Manuel
+- (**anatomy**) popover overlay anatomy - (952e9c5) - Clarence Manuel
+- (**machines**) popover, Zag's, re-exported - (5028031) - Clarence Manuel
+- (**binding-core**) popover contract - (129f5ba) - Clarence Manuel
+- (**react**) Popover - (d8d267b) - Clarence Manuel
+- (**solid**) Popover - (828129d) - Clarence Manuel
+- (**react-native**) Popover - (9b05ae9) - Clarence Manuel
+- (**color-picker**) preset colorPicker (inline, HSB area, M3 roles), Zag's color picker in machines, anatomy - (ef75014) - Clarence Manuel
+- (**binding-core**) the color picker's contract, hex parsing and slider fractions - (8ec89ec) - Clarence Manuel
+- (**react**) ColorPicker on Zag's color picker, with the text field for hex and the icon button for the eye dropper - (d55cbc9) - Clarence Manuel
+- (**solid**) ColorPicker on Zag's color picker, with the text field for hex and the icon button for the eye dropper - (723c038) - Clarence Manuel
+- (**react-native**) ColorPicker with its own drags over Zag's color math, gradients by backgroundImage - (e840ac3) - Clarence Manuel
+- (**storybook-web**) a color control for CSS color props, on the color picker's value - (46fb55b) - Clarence Manuel
+- (**solid-demo**) the settings' custom seed is a color picker - (856aa67) - Clarence Manuel
+- (**preset,machines**) rating preset and Zag clipboard and rating-group machines - (7a152ab) - Clarence Manuel
+- (**react,solid,binding-core**) CopyButton and Rating - (68a3a4f) - Clarence Manuel
+- (**react-native**) CopyButton and Rating - (b9cc571) - Clarence Manuel
+- (**component-cases**) CopyButton and Rating cases - (43efa5e) - Clarence Manuel
+- (**popover**) open at bottom-start by default, as the menu - (5d8fa04) - Clarence Manuel
+- (**file-upload**) value, defaultValue and onValueChange in place of Zag's names, and a state case - (a6d8bbd) - Clarence Manuel
+- (**copy-button**) copied only once written, onCopyError, and a live region announcing the copy - (42ced1e) - Clarence Manuel
+- (**color-picker**) the browser's fieldset rule, `form` on the hidden input, a form reset, and the forms case - (208f96a) - Clarence Manuel
+- (**number-field**) format in the browser's or platform's locale by default, en-US where there's none - (019ff60) - Clarence Manuel
+- (**motion**) expanding parts grow open and shrink shut (accordion, tree, list item, vertical stepper) - (3aaf774) - Clarence Manuel
+- (**side-sheet**) drag toward its edge to dismiss, as MDC-Android's side sheet - (9919515) - Clarence Manuel
+- (**react-native**) a modal side sheet drags toward its edge to dismiss - (38b74c7) - Clarence Manuel
+- (**storybook-web**) Toast and GridList scenes in every renderer; CodeField length story - (a9c0936) - Clarence Manuel
+- (**preset**) the plain form primitives: field, label, input, textarea, description, errorText - (8087e9d) - Clarence Manuel
+- (**binding-core**) the plain form primitives' contract: Field's state and ids, the control's and label's props - (203cfca) - Clarence Manuel
+- (**react**) @pureform/react/field: Field, Label, Input, Textarea, Description, ErrorText - (0c9d880) - Clarence Manuel
+- (**solid**) @pureform/solid/field: the plain form primitives; aria states as strings - (ad4d2a6) - Clarence Manuel
+- (**react-native**) @pureform/react-native/field: the plain form primitives - (0b1d28a) - Clarence Manuel
+- a subpath per plain form primitive (label, input, textarea, description, error-text), so Storybook draws each; the field's content takes text controls - (49a0076) - Clarence Manuel
+- (**storybook-web**) a per-component title; the plain form primitives in a Plain form group (Textarea and TextArea share an id otherwise), Input's type as a select - (12eedd5) - Clarence Manuel
+- (**preset**) the plain box follows the theme's density - (b82f522) - Clarence Manuel
+- (**preset,core**) nativeSelect recipe (a styled native select and a chevron) and the appearance style - (37c521d) - Clarence Manuel
+- (**binding-core,react,solid**) NativeSelect (a native select with groups, a chevron, controlled value and form reset) - (75279c6) - Clarence Manuel
+- (**react-native**) NativeSelect (a real select on the web, the platform menu on iOS and Android, the Material menu without it) - (19f05bc) - Clarence Manuel
+- (**component-cases,component-suites**) the NativeSelect case in the shared suites; its state layer follows the select - (88db310) - Clarence Manuel
+- (**binding-core**) Input and Textarea take a controllable value; an ErrorText makes its field invalid; NativeSelect reads the field and takes multiple; usage per piece, without the select's ripple - (4a71008) - Clarence Manuel
+- (**react**) each plain form piece in its own module; FieldContext exported; Input and Textarea take a controllable value; NativeSelect reads the Field and takes multiple - (7c59337) - Clarence Manuel
+- (**react-native**) each plain form piece in its own module; FieldContext exported; controllable Input and Textarea; NativeSelect in Field, multiple (web select, platform menu toggles, checkable fallback) - (ec7e587) - Clarence Manuel
+- (**solid**) each plain form piece in its own module; FieldContext exported; controllable Input and Textarea; NativeSelect reads the Field and takes multiple - (9497499) - Clarence Manuel
+- (**preset**) pillRadius token on corner-morphing components so themes retune full round - (fbf6ae4) - Clarence Manuel
+- (**react-native**) own size is width fit-content, radio and badge join, roots take a user style - (c6ef146) - Clarence Manuel
+- (**react-native**) Media source takes ImageSourcePropType - (a7da9df) - Clarence Manuel
+- (**styling**) write springs' exact parameters as CSS vars; sheet settles read them - (369dd2a) - Clarence Manuel
+- (**binding-core**) list item swipe settles from its release speed on the exact spring - (cd4f5be) - Clarence Manuel
+- (**react-native**) TimePicker hand springs the short way on React Native; web handle follows the hand along a motion path - (7fcc378) - Clarence Manuel
+- (**preset**) wavy progress like Compose: linear wave travels along the track; circular arc grows and shrinks - (b5ef3ed) - Clarence Manuel
+- (**react-native**) SVG engine off React's frames: browser-run morphs, cross-fades and ripples; native-driver ripples on devices - (8ea3cf3) - Clarence Manuel
+- (**binding-core**) side sheet drags when coplanar (web) and standard (React Native) - (19aec75) - Clarence Manuel
+- (**react**) list item trailingControl; file upload drops its aria-hidden override - (7e5296a) - Clarence Manuel
+- (**react-native**) expanding parts spring their height open and shut on every platform (Expanding), as the web's height transition - (109bd6d) - Clarence Manuel
+- (**menu**) submenu prop on every renderer: cascade, drill, auto (the default: cascade in a window at least 600 wide, else drill) - (10dec44) - Clarence Manuel
+- (**react-native**) date input segments like the web's (month, day, year in the locale's order; arrows and backspace move along) - (c533dce) - Clarence Manuel
+- (**tooltip**) a touch held on the trigger shows the tooltip on the web - (638bb4b) - Clarence Manuel
+- (**toast**) swiping a toast sideways dismisses it on the web - (24fe682) - Clarence Manuel
+- (**storybook-web**) the toast scenes get a button that adds toasts; their play swipes one away - (27f7100) - Clarence Manuel
+- (**menu**) submenu="auto" cascades when a submenu fits beside the open menu, measured, not by the window's width - (b4cb93b) - Clarence Manuel
+- (**react-native**) a cascaded submenu opens and closes with the arrow keys on the web, focus moving in and back - (1e678d5) - Clarence Manuel
+- (**component-cases**) renderer-neutral readers for the selection controls - (a778c9b) - Clarence Manuel
+- (**storybook-web**) React Native story tests with the case plays - (33cf079) - Clarence Manuel
+- (**component-cases**) overlays read through the trigger's ARIA - (d8ddb60) - Clarence Manuel
+- (**component-cases**) neutral readers for the fields - (924be7d) - Clarence Manuel
+- (**machines**) the carousel's current mask says aria-current - (1ee75ad) - Clarence Manuel
+- (**component-cases**) neutral readers for navigation and display - (7f724a7) - Clarence Manuel
+- (**component-cases**) the last state reads through ARIA (list item, tags input) - (d340ea2) - Clarence Manuel
+- (**rn-adapter,react-native**) menu submenu=auto respects the nearest container's frame - (e23b392) - Clarence Manuel
+- (**rn-adapter**) useMeasureContainer measures a PureformContainer on demand - (e6a8409) - Clarence Manuel
+- (**react-native**) Menu auto re-measures its container when it opens - (2207d9e) - Clarence Manuel
+- (**react-native**) Menu auto decides cascade or drill when a submenu opens - (aac1cc8) - Clarence Manuel
+- (**rn-adapter**) SVG drawings morph through keyframes' shapes, keyframes ease per step; Storybook React Native draws with the SVG engine - (5cd98a1) - Clarence Manuel
+- (**react-native**) TouchTarget, and its story on React Native - (c1d4803) - Clarence Manuel
+- (**menu**) drilled submenus animate the menu's size and move the pressed label into the header (React, Solid) - (71f705f) - Clarence Manuel
+- (**react-native**) cascaded submenus grow in and fade out; drilled menus spring their height and move the pressed row into the header - (8d830c3) - Clarence Manuel
+- (**binding-core**) Menu auto: decide as a submenu opens, by its measured width and height, within a named container (web) - (a2b046f) - Clarence Manuel
+- (**binding-core**) Tree: the row is its node's treeitem, taking focus and keys, a branch's owning its group (web and React Native); RN tree keys, roving tab stop, translatable level - (15fa4ca) - Clarence Manuel
+- (**react-native**) React Native autocomplete: a combobox controlling a listbox of options, with APG list-autocomplete keys - (19566da) - Clarence Manuel
+- (**react-native**) React Native select and menus: type-to-find (APG); README for tree, autocomplete and typeahead - (f3e0a9a) - Clarence Manuel
+- (**react-native**) React Native small pressables take a hit slop to their touch target - (66f746f) - Clarence Manuel
+- (**storybook-web**) Storybook toolbar picks React Native's motion engine - (b40041d) - Clarence Manuel
+- (**react-native**) SVG engines run keyframed shapes on reanimated-svg and alternate directions, translucent cross-fades keep their coverage, device ripple clip documented - (037d9d7) - Clarence Manuel
+- (**core**) CSS trigonometry in core (sin, tan, asin, atan2, ratio), worked out by React Native's evaluator - (97c4191) - Clarence Manuel
+- (**binding-dom**) [**breaking**] split the DOM half out of binding-core - (ad3b270) - Clarence Manuel
+- (**react-native**) backdrop test id on dialog and sheets - (d321efc) - Clarence Manuel
+- (**binding-core**) add InnerProps and overDefaults for drawn components - (5ae3e82) - Clarence Manuel
+- (**binding-core**) [**breaking**] make containers tokens their own, drop listTokens, groupTokens, setTokens - (ee68f74) - Clarence Manuel
+- (**react**) [**breaking**] List, SelectionList and RadioGroup take listItemProps and radioProps - (9d2e796) - Clarence Manuel
+- (**binding-core**) [**breaking**] forward indication from button groups and chip sets, move tags input chip tokens out of chip - (4a61e9f) - Clarence Manuel
+- (**react**) [**breaking**] ButtonGroup, ChipSet, Toolbar and TagsInput take flat own props and drawn-component props - (1a17e12) - Clarence Manuel
+- (**solid**) [**breaking**] containers take flat own props and drawn-component props - (1893edc) - Clarence Manuel
+- (**react-native**) [**breaking**] containers' tokens are their own, child tokens move to drawn-component props - (2c0c031) - Clarence Manuel
+- (**generate**) generateTargets writes each target's full and pruned output apart, with top-level entries and declarations - (d1aac3c) - Clarence Manuel
+- (**bundler**) generate every target, redirect .pureform/ entries per import to full or pruned output; Metro picks the native target - (c95dcc7) - Clarence Manuel
+- (**cli**) generate every target's full output; --prune writes the pruned output too - (3b83f38) - Clarence Manuel
+- (**storybook-web**) web and native targets; React Native stories draw with generated styles, not run-time ones - (7ed6029) - Clarence Manuel
+- (**app-bar**) [**breaking**] searchBar becomes searchBarProps - (30c26df) - Clarence Manuel
+- (**react**) menuProps and search view's drawn components - (a7fdca8) - Clarence Manuel
+- (**react**) props for the components ready-mades draw - (b53ccfd) - Clarence Manuel
+- (**solid**) props for the components ready-mades draw - (e1279f9) - Clarence Manuel
+- (**react-native**) keyed style and slotProps on every ready-made - (cd978f5) - Clarence Manuel
+- (**binding-core**) per-instance values for repeated parts - (0a5b905) - Clarence Manuel
+- (**rating**) per-star values in the ready-made's keyed props - (a4a3482) - Clarence Manuel
+- (**date-picker**) per-cell values and the calendar's dead parts wired - (e651bb1) - Clarence Manuel
+- (**file-upload**) dead parts wired, per-file and per-toast values, toolbar and tags-input gaps - (165f7c1) - Clarence Manuel
+- (**table**) per-copy values for collections and their dead parts wired - (c25f6e7) - Clarence Manuel
+- (**menu**) per-copy values for menus, fields and navigation, color picker parts, native triggers - (3b0c191) - Clarence Manuel
+- (**react-native**) sheet, fullscreen dialog and date picker triggers reachable by key - (3fa191a) - Clarence Manuel
+- (**tsconfig**) type-check tool config files with a shared node base - (9b44c8c) - Clarence Manuel
+- support docked date picker actions and native trigger slots - (7f1b9b6) - Clarence Manuel
+- let chipset items customize their own chips across bindings - (0b8a03f) - Clarence Manuel
+- let button group items customize their own buttons across bindings - (7aeb9e7) - Clarence Manuel
+- let radio group items customize their own radios across bindings - (7a350b8) - Clarence Manuel
+- let chip set and button group items take test ids by part - (7dce9c1) - Clarence Manuel
+- let toolbar elements customize their own buttons across bindings - (b2c5219) - Clarence Manuel
+- let split button and toolbar menu props take a function of each item - (7e297d9) - Clarence Manuel
+- support native provider slot props with cross-binding contract tests - (e611def) - Clarence Manuel
+- add spring-driven stagger delays to animate-core - (fe0403e) - Clarence Manuel
+- add css-first spring stagger to animate-web - (8f6e6b1) - Clarence Manuel
+- reveal fab menu items from the aligned edge instead of scaling them - (139cb5d) - Clarence Manuel
+- stagger web fab menu items on the theme's slow effects spring - (e638018) - Clarence Manuel
+- reveal and stagger native fab menu items from the same sampled spring - (2d81ebc) - Clarence Manuel
+- drive native linear progress from shared motion clocks - (012f6d6) - Clarence Manuel
+- adapt auto submenus between cascade and drill while open on the web - (f93b5d6) - Clarence Manuel
+- adapt auto submenus between cascade and drill while open on native - (35994a4) - Clarence Manuel
+- add a multiple-value mode to the web Select - (4e69b1e) - Clarence Manuel
+- add a multiple-value mode to the Native Select - (ae3313c) - Clarence Manuel
+- mark chosen options of a multiple Select with a leading check - (2f27650) - Clarence Manuel
+- prune keyframes only the left-out components and variant values used - (2b21221) - Clarence Manuel
+- add a card width variant, filling the parent by default or fitting its content - (20ec90f) - Clarence Manuel
+- style radio group orientation through the shared preset - (5b9170f) - Clarence Manuel
+- (**react-native**) move carousel focus with the arrow keys on the web - (d0f3988) - Clarence Manuel
+- (**storybook**) add a coplanar side sheet case and a page row for it to sit in - (9b51898) - Clarence Manuel
+- (**react-native**) grow and shrink the indeterminate circular arc on one shared clock - (496eae7) - Clarence Manuel
+- list the date picker years as one scrollable range on every renderer - (8aaaf38) - Clarence Manuel
+- [**breaking**] key provider slotProps by anatomy part, as an instance's props are - (78727ba) - Clarence Manuel
+- monthFormat for the docked picker's month names, and month and year pills that hug their text - (a64cdd4) - Clarence Manuel
+- [**breaking**] Native tabs have the web's parts, a root around the list - (1bbb179) - Clarence Manuel
+- a component test category, with a vitest config and the ts-vite-ui-lib preset - (1b61ffa) - Clarence Manuel
+- the ts-package generator adds UI libraries with component tests - (fec7c7b) - Clarence Manuel
+- the ts-package generator adds a browser test config to UI libraries - (617f9e9) - Clarence Manuel
+- the ts-package generator adds a README placeholder describing the package's layout and tasks - (593b4d9) - Clarence Manuel
+- (**date-pickers**) draw the month, year and view buttons as text buttons - (2be1753) - Clarence Manuel
+- (**date-pickers**) slide the days in when the shown month changes - (cb6dcdc) - Clarence Manuel
+- (**react-native**) slide the calendar's days when the month changes - (6a74cc5) - Clarence Manuel
+- prune unreached tokens, text styles and unselected themes - (c0db8cf) - Clarence Manuel
+- report kept tokens and themes in the pruning log line - (4966413) - Clarence Manuel
+- typed provider token overrides via TokenRegistry and overridableTokens - (03a29c0) - Clarence Manuel
+
+#### Performance
+- (**solid**) a memo per provider field, so components update for what they read - (35efec1) - Clarence Manuel
+- (**solid-demo**) keep the transactions' rows across filter changes - (b4e7814) - Clarence Manuel
+- (**solid-demo**) turn off Solid's performance tracks in dev - (2e897ef) - Clarence Manuel
+- (**solid-demo**) the app list in the panel follows the app, not every navigation - (b8efcd3) - Clarence Manuel
+- (**react-native**) the radio group's context and radios stay put while its parent renders with equal props - (dc76c3e) - Clarence Manuel
+- (**react-native**) tabs, navigation, and menu rows get stable props and skip their parent's renders - (d26c7cc) - Clarence Manuel
+- (**rn-adapter**) Animated's transitions make a value's animated value on its first change - (f5ccd65) - Clarence Manuel
+- (**react-native**) slots that never move render with React Native's plain views - (f95a286) - Clarence Manuel
+- (**bindings**) find the ripple layer at the first press, and attach parts through refs in React - (2d86d6c) - Clarence Manuel
+- (**anatomy**) share a part's default attributes between its instances - (03ebc9a) - Clarence Manuel
+- (**solid**) track a part's element only when something reads it - (108b1a2) - Clarence Manuel
+- (**solid-demo**) filters hide the transactions' rows rather than remove them - (b8c1025) - Clarence Manuel
+- (**machines**) the dialog's dismissable layer doesn't mirror its layer onto the backdrop and positioner - (3afb197) - Clarence Manuel
+- (**bindings**) stack the dialog's positioner in the next frame - (555e51e) - Clarence Manuel
+- (**material**) the seed theme's generator keeps the themes it made - (47f751b) - Clarence Manuel
+- (**solid-demo**) the transactions render their first rows with the page and the rest after it - (826b388) - Clarence Manuel
+- (**solid**) a part makes one memo, and nothing more for its element or children - (0f698f1) - Clarence Manuel
+- (**solid**) ready-made components compute their slot props once - (80ac246) - Clarence Manuel
+- (**solid**) the list item, button, and chip build their icon content once - (2627657) - Clarence Manuel
+- (**react**) ready-made components compute their slot props once - (c068d7e) - Clarence Manuel
+- (**react**) components read a provider context without the theme - (8bbec44) - Clarence Manuel
+- (**solid**) resolve the provider's component fields apart from the theme - (6464f6d) - Clarence Manuel
+- (**rn-adapter**) resolve token overrides per component, over the theme rather than a copy - (fbb4177) - Clarence Manuel
+- (**rn-adapter**) web ripples grow and fade with the browser's animations - (737d499) - Clarence Manuel
+
+#### Revert
+- feat(anatomy): bindingVariants marks the variant groups a binding sets itself, from the preset's specs - (76b7a42) - Clarence Manuel
+
+#### docs
+- (**rn-adapter**) [**breaking**] changelog line for withSetTokens' API change (r9a) - (777eb52) - Clarence Manuel
+
+#### refactor
+- [**breaking**] remove @pureform/pandacss-preset - (44e696b) - Clarence Manuel
+- (**material**) [**breaking**] rename @pureform/ui-utils to @pureform/material - (546f77b) - Clarence Manuel
+- (**material**) [**breaking**] take shared names from the theme contracts - (64b31a3) - Clarence Manuel
+- (**preset**) [**breaking**] style the text field by slot conditions - (d10c718) - Clarence Manuel
+- (**preset**) [**breaking**] rename divider to separator - (637c1a8) - Clarence Manuel
+- (**theme**) [**breaking**] rename the semantic color groups to error, success, and warning - (fc5919c) - Clarence Manuel
+- (**material**) [**breaking**] rename the semantic color groups to error, success, and warning - (c24b1c3) - Clarence Manuel
+- (**preset**) [**breaking**] rename the semantic color groups to error, success, and warning - (8737a21) - Clarence Manuel
+- (**preset**) [**breaking**] drop the layout workarounds core now covers - (f0b0679) - Clarence Manuel
+- (**rn-adapter**) [**breaking**] name the hooks after component styles - (9a629fd) - Clarence Manuel
+- (**css-adapter**) [**breaking**] name the class name runtime after components - (b054bd0) - Clarence Manuel
+- (**css-adapter**) [**breaking**] retire pureformCss, pureformTailwind, buildCss, and virtual:pureform/components - (1bffb40) - Clarence Manuel
+- (**generate**) [**breaking**] call the .pureform/ output the generated registry - (75efe35) - Clarence Manuel
+- (**bundler**) [**breaking**] rename withPureformGlue to withPureform - (46cf381) - Clarence Manuel
+- (**cli**) [**breaking**] read the options from pureform.codegen.ts - (494d031) - Clarence Manuel
+- [**breaking**] separate web policy from platform-neutral packages - (04567a0) - Clarence Manuel

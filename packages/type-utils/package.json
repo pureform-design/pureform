@@ -1,6 +1,6 @@
 {
     "name": "@pureform/type-utils",
-    "version": "0.0.0",
+    "version": "0.1.0-rc.1",
     "description": "A TypeScript Package",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
