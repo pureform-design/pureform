@@ -4,9 +4,9 @@
 import { css } from "$css";
 import { Button } from "@pureform/solid/button";
 import { Dialog } from "@pureform/solid/dialog";
+import { NumberField } from "@pureform/solid/number-field";
 import { Slider } from "@pureform/solid/slider";
 import { Text } from "@pureform/solid/text";
-import { TextField } from "@pureform/solid/text-field";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show, untrack } from "solid-js";
 
@@ -66,18 +66,21 @@ function BudgetForm(props: {
                         setText(String(d.value / 100));
                     }}
                 />
-                <TextField
+                <NumberField
                     label="Monthly budget"
+                    min={0}
+                    step={STEP / 100}
                     value={text()}
                     onValueChange={(d) => {
                         setText(d.value);
                         const cents = parseAmount(d.value);
                         if (cents !== undefined) setBudget(cents);
+                        else if (d.value === "0") setBudget(0);
                     }}
                     error={invalid() ? "An amount of zero or more" : undefined}
-                    inputmode="decimal"
-                    autocomplete="off"
                     leadingIcon={<Glyph name="money" />}
+                    decrementIcon={<Glyph name="remove" />}
+                    incrementIcon={<Glyph name="add" />}
                 />
             </Dialog.Body>
             <Dialog.Actions>

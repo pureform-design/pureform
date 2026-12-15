@@ -1,6 +1,6 @@
 import { css } from "$css";
 import { Button } from "@pureform/solid/button";
-import { Chip } from "@pureform/solid/chip";
+import { ChipSet } from "@pureform/solid/chip-set";
 import { IconButton } from "@pureform/solid/icon-button";
 import { SearchBar } from "@pureform/solid/search-bar";
 import { Select } from "@pureform/solid/select";
@@ -74,13 +74,6 @@ const toolbar = css({
         gridTemplateColumns: "minmax(0, 1fr) auto",
         alignItems: "center",
     },
-});
-
-const filters = css({
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "2",
 });
 
 const select = css({ minWidth: "calc(token(spacing.16) * 3)" });
@@ -229,25 +222,22 @@ function Transactions() {
                     }
                 />
             </div>
-            {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled row of toggle chips: none of the suggested elements (address, details, fieldset, hgroup, optgroup) fit, and a fieldset would bring its default border and padding */}
-            <div class={filters} role="group" aria-label="Show">
-                <For each={KINDS}>
-                    {(option) => (
-                        <Chip
-                            label={option.label}
-                            selected={kind() === option.value}
-                            onSelectedChange={() =>
-                                setFilters({
-                                    kind:
-                                        option.value === "all"
-                                            ? ""
-                                            : option.value,
-                                })
-                            }
-                        />
-                    )}
-                </For>
-            </div>
+            <ChipSet
+                selectable="single"
+                aria-label="Show"
+                value={[kind()]}
+                onValueChange={(details) => {
+                    const next = details.value[0];
+                    if (next)
+                        setFilters({
+                            kind: next === "all" ? "" : next,
+                        });
+                }}
+                items={KINDS.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                }))}
+            />
             <Text textStyle="bodyMedium" class={muted} aria-live="polite">
                 {count(shown().length, "transaction", "transactions")},{" "}
                 {formatMoney(net(shown()), { sign: true })} net

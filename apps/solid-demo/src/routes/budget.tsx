@@ -1,4 +1,5 @@
 import { css } from "$css";
+import { AppBar } from "@pureform/solid/app-bar";
 import { Button } from "@pureform/solid/button";
 import { Dialog } from "@pureform/solid/dialog";
 import { Fab } from "@pureform/solid/fab";
@@ -28,7 +29,6 @@ import {
 } from "../lib/budget-functions";
 import { budgetCategoriesQuery, prefetch } from "../lib/queries";
 import { Glyph } from "../ui/icons";
-import { TopAppBar } from "../ui/top-app-bar";
 
 // The budget app's layout: its own top app bar, a navigation rail on wide screens and a
 // navigation bar on compact ones, the FAB that adds a transaction, and the dialog and snackbar
@@ -80,6 +80,12 @@ const rail = css({
 });
 
 const column = css({ minWidth: "0", display: "flex", flexDirection: "column" });
+
+const topBar = css({
+    position: "sticky",
+    top: "0",
+    zIndex: "raised",
+});
 
 // Room under the content for the FABs, and on compact screens the navigation bar.
 const content = css({
@@ -212,8 +218,10 @@ function BudgetLayout() {
                     }))}
                 />
                 <div class={column}>
-                    <TopAppBar
-                        title={title()}
+                    <AppBar
+                        class={{ root: topBar }}
+                        scrollTarget={window}
+                        headline={title()}
                         leading={
                             <IconButton
                                 icon={<Glyph name="arrowBack" />}
@@ -222,7 +230,7 @@ function BudgetLayout() {
                                 onClick={() => void navigate({ to: "/" })}
                             />
                         }
-                        actions={
+                        trailing={
                             <IconButton
                                 icon={<Glyph name="restart" />}
                                 aria-label="Restore the demo data"

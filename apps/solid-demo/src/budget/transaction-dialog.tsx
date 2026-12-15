@@ -4,6 +4,7 @@
 import { css } from "$css";
 import { Button } from "@pureform/solid/button";
 import { Dialog } from "@pureform/solid/dialog";
+import { DockedDatePicker } from "@pureform/solid/docked-date-picker";
 import { Select } from "@pureform/solid/select";
 import { TextArea } from "@pureform/solid/text-area";
 import { TextField } from "@pureform/solid/text-field";
@@ -68,6 +69,7 @@ function TransactionForm(props: {
     const errors = () => ({
         description: description().trim() ? undefined : "Say what it was",
         amount: cents() === undefined ? "An amount above zero" : undefined,
+        date: date() ? undefined : "Pick a date",
         category: categoryId() ? undefined : "Pick a category",
     });
     const shown = (error: string | undefined) =>
@@ -77,7 +79,7 @@ function TransactionForm(props: {
         event.preventDefault();
         setSubmitted(true);
         const e = errors();
-        if (e.description || e.amount || e.category) return;
+        if (e.description || e.amount || e.date || e.category) return;
         save({
             ...(start.id ? { id: start.id } : {}),
             description: description(),
@@ -115,11 +117,12 @@ function TransactionForm(props: {
                         autocomplete="off"
                         leadingIcon={<Glyph name="money" />}
                     />
-                    <TextField
+                    <DockedDatePicker
                         label="Date"
-                        type="date"
-                        value={date()}
-                        onValueChange={(d) => setDate(d.value)}
+                        variant="filled"
+                        value={date() ? [date()] : []}
+                        onValueChange={(d) => setDate(d.value[0] ?? "")}
+                        error={shown(errors().date)}
                     />
                 </div>
                 <Select

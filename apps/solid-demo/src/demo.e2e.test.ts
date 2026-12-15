@@ -163,3 +163,50 @@ it("changes the settings from the floating button, keeps them across a reload, a
     expect(errors).toEqual([]);
     await page.close();
 });
+
+it("uses the docked date picker and number field in the budget dialogs", async () => {
+    const { page, errors } = await open("/budget/categories");
+    await expect
+        .poll(() => page.getByRole("heading", { name: "Categories" }).count())
+        .toBe(1);
+
+    // Open the transaction dialog, open the docked date picker calendar, and pick a day.
+    await page.getByRole("button", { name: "Add a transaction" }).click();
+    const txDialog = page.getByRole("dialog", { name: "New transaction" });
+    await txDialog.waitFor();
+    await txDialog.getByRole("button", { name: "Open calendar" }).click();
+    const cells = txDialog.locator(
+        '[data-part="table-cell-trigger"][data-selectable]',
+    );
+    await expect.poll(() => cells.count()).toBeGreaterThan(0);
+    await cells.first().click();
+    await expect
+        .poll(() =>
+            txDialog
+                .getByTestId("pf-docked-date-picker-positioner")
+                .getAttribute("hidden"),
+        )
+        .not.toBeNull();
+    await txDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.poll(() => txDialog.isVisible()).toBe(false);
+
+    // Open a category's budget dialog and step the monthly budget with NumberField.
+    await page
+        .getByRole("button", { name: /^Adjust the .+ budget$/ })
+        .first()
+        .click();
+    const budgetDialog = page.getByRole("dialog", { name: /budget$/ });
+    await budgetDialog.waitFor();
+    const spinbutton = budgetDialog.getByRole("spinbutton", {
+        name: "Monthly budget",
+    });
+    const before = Number(await spinbutton.inputValue());
+    await budgetDialog.getByRole("button", { name: "increment value" }).click();
+    await expect
+        .poll(async () => Number(await spinbutton.inputValue()))
+        .toBe(before + 10);
+    await budgetDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.poll(() => budgetDialog.isVisible()).toBe(false);
+    expect(errors).toEqual([]);
+    await page.close();
+});

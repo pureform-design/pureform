@@ -28,6 +28,7 @@ const SYMBOLS = {
     movie: "movie",
     palette: "palette",
     pieChart: "pie_chart",
+    remove: "remove",
     restart: "refresh",
     restaurant: "restaurant",
     search: "search",
