@@ -1,17 +1,17 @@
-// The shared floating button and the panel it opens: a modal side sheet (the dialog, docked to
-// the inline end) with the settings that restyle the whole page and an app selector. It lives in
-// the root layout, outside every app's own layout, so it stays put while the apps navigate.
+// The shared floating button and the panel it opens: a modal side sheet with the settings that
+// restyle the whole page and an app selector. It lives in the root layout, outside every app's
+// own layout, so it stays put while the apps navigate.
 
 import { css } from "$css";
 import { PureformProvider } from "@pureform/solid";
 import { Avatar } from "@pureform/solid/avatar";
 import { Button } from "@pureform/solid/button";
-import { Chip } from "@pureform/solid/chip";
+import { ChipSet } from "@pureform/solid/chip-set";
 import { ColorPicker } from "@pureform/solid/color-picker";
-import { Dialog } from "@pureform/solid/dialog";
 import { Fab } from "@pureform/solid/fab";
 import { IconButton } from "@pureform/solid/icon-button";
 import { List } from "@pureform/solid/list";
+import { SideSheet } from "@pureform/solid/side-sheet";
 import { Tabs } from "@pureform/solid/tabs";
 import { Text } from "@pureform/solid/text";
 import type { JSX } from "@solidjs/web";
@@ -67,49 +67,12 @@ const fab = css({
     },
 });
 
-// The sheet: full height at the inline end, as wide as Material's side sheet allows. It slides in
-// from that edge and back out, rather than coming down as a dialog does; under reduced motion it
-// only fades, as every overlay does. `sheetIn` and `sheetOut` are in `panda.config.ts`.
-const sheet = css({
-    height: "100%",
-    width: "calc(token(spacing.16) * 6)",
-    maxWidth: "calc(100% - token(spacing.12))",
-    minWidth: "0",
-    paddingInline: "0",
-    paddingBlockEnd: "4",
-    gap: "0",
-    borderStartEndRadius: "0",
-    borderEndEndRadius: "0",
-    "--sheet-offset": "100%",
-    _rtl: { "--sheet-offset": "-100%" },
-    "&[data-state=open]": {
-        animation:
-            "sheetIn token(durations.long2) token(easings.emphasizedDecelerate)",
-        _motionReduce: {
-            animation:
-                "overlayFadeIn token(durations.long2) token(easings.emphasizedDecelerate)",
-        },
-    },
-    "&[data-state=closed]": {
-        animation:
-            "sheetOut token(durations.short4) token(easings.emphasizedAccelerate) forwards",
-        _motionReduce: {
-            animation:
-                "overlayFadeOut token(durations.short4) token(easings.emphasizedAccelerate) forwards",
-        },
-    },
-});
-
-const sheetHeader = css({
+const sheetBody = css({
     display: "flex",
-    alignItems: "center",
-    gap: "2",
-    paddingInlineStart: "6",
-    paddingInlineEnd: "3",
-    paddingBlockEnd: "2",
+    flexDirection: "column",
+    paddingInline: "0",
+    overflow: "hidden",
 });
-
-const grow = css({ flex: "1", minWidth: "0" });
 
 const tabs = css({
     display: "flex",
@@ -130,21 +93,9 @@ const sections = css({ display: "grid", gap: "6" });
 
 const section = css({ display: "grid", gap: "3" });
 
-const chips = css({ display: "flex", flexWrap: "wrap", gap: "2" });
+const swatches = css({ display: "flex", flexWrap: "wrap", gap: "2" });
 
-const actions = css({
-    display: "flex",
-    justifyContent: "flex-end",
-    gap: "2",
-    paddingInline: "6",
-    paddingBlockStart: "4",
-});
-
-const sheetPositioner = {
-    "justify-content": "flex-end",
-    "align-items": "stretch",
-    padding: "0",
-} as const;
+const sheetActions = css({ justifyContent: "flex-end" });
 
 type Option<V extends string> = { readonly value: V; readonly label: string };
 
@@ -161,31 +112,26 @@ function ChipSetting<K extends keyof Settings>(props: {
             <Text textStyle="titleSmall" as="h3" id={id}>
                 {props.label}
             </Text>
-            {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled row of toggle chips: none of the suggested elements (address, details, fieldset, hgroup, optgroup) fit, and a fieldset would bring its default border and padding */}
-            <div class={chips} role="group" aria-labelledby={id}>
-                <For each={props.options}>
-                    {(option) => {
-                        const selected = () =>
-                            settings()[props.setting] === option.value;
-                        return (
-                            <Chip
-                                label={option.label}
-                                selected={selected()}
-                                icon={
-                                    selected() ? (
-                                        <Glyph name="check" />
-                                    ) : undefined
-                                }
-                                onSelectedChange={() =>
-                                    update({
-                                        [props.setting]: option.value,
-                                    } as Partial<Settings>)
-                                }
-                            />
-                        );
-                    }}
-                </For>
-            </div>
+            <ChipSet
+                selectable="single"
+                aria-labelledby={id}
+                value={[settings()[props.setting] as string]}
+                onValueChange={(details) => {
+                    const next = details.value[0];
+                    if (next)
+                        update({
+                            [props.setting]: next,
+                        } as Partial<Settings>);
+                }}
+                items={props.options.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                    icon:
+                        settings()[props.setting] === option.value ? (
+                            <Glyph name="check" />
+                        ) : undefined,
+                }))}
+            />
         </section>
     );
 }
@@ -202,8 +148,8 @@ function ColorSetting(): JSX.Element {
             <Text textStyle="titleSmall" as="h3" id={id}>
                 Color
             </Text>
-            {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled row of toggle chips: none of the suggested elements (address, details, fieldset, hgroup, optgroup) fit, and a fieldset would bring its default border and padding */}
-            <div class={chips} role="group" aria-labelledby={id}>
+            {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled row of toggle buttons: none of the suggested elements (address, details, fieldset, hgroup, optgroup) fit, and a fieldset would bring its default border and padding */}
+            <div class={swatches} role="group" aria-labelledby={id}>
                 <For each={COLORS}>
                     {(color) => (
                         <PureformProvider
@@ -356,65 +302,50 @@ export function SettingsPanel(): JSX.Element {
                 }}
                 data-testid="settings-button"
             />
-            <Dialog.Root
+            <SideSheet
                 open={open()}
                 onOpenChange={(details) => setOpen(details.open)}
                 finalFocusEl={() => button ?? null}
-                tokens={{ container: "var(--colors-surface-container-low)" }}
                 testId="settings"
-            >
-                <Dialog.Backdrop />
-                <Dialog.Positioner style={sheetPositioner}>
-                    <Dialog.Content class={sheet}>
-                        <div class={sheetHeader}>
-                            <Dialog.Headline class={grow}>
-                                Settings
-                            </Dialog.Headline>
-                            <IconButton
-                                icon={<Glyph name="close" />}
-                                aria-label="Close"
-                                onClick={() => setOpen(false)}
-                            />
-                        </div>
-                        <Show when={opened()}>
-                            <Tabs
-                                aria-label="Panel"
-                                value={tab()}
-                                onValueChange={(details) =>
-                                    setTab(details.value)
-                                }
-                                class={{ root: tabs, content: panel }}
-                                items={[
-                                    {
-                                        value: "settings",
-                                        label: "Settings",
-                                        icon: <Glyph name="palette" />,
-                                        content: <SettingsTab />,
-                                    },
-                                    {
-                                        value: "apps",
-                                        label: "Apps",
-                                        icon: <Glyph name="apps" />,
-                                        content: <AppsTab />,
-                                    },
-                                ]}
-                            />
-                        </Show>
-                        <div class={actions}>
-                            <Button
-                                variant="text"
-                                label="Reset"
-                                icon={<Glyph name="restart" />}
-                                onClick={() => reset()}
-                            />
-                            <Button
-                                label="Done"
-                                onClick={() => setOpen(false)}
-                            />
-                        </div>
-                    </Dialog.Content>
-                </Dialog.Positioner>
-            </Dialog.Root>
+                headline="Settings"
+                closeIcon={<Glyph name="close" />}
+                class={{ body: sheetBody, actions: sheetActions }}
+                body={
+                    <Show when={opened()}>
+                        <Tabs
+                            aria-label="Panel"
+                            value={tab()}
+                            onValueChange={(details) => setTab(details.value)}
+                            class={{ root: tabs, content: panel }}
+                            items={[
+                                {
+                                    value: "settings",
+                                    label: "Settings",
+                                    icon: <Glyph name="palette" />,
+                                    content: <SettingsTab />,
+                                },
+                                {
+                                    value: "apps",
+                                    label: "Apps",
+                                    icon: <Glyph name="apps" />,
+                                    content: <AppsTab />,
+                                },
+                            ]}
+                        />
+                    </Show>
+                }
+                actions={
+                    <>
+                        <Button
+                            variant="text"
+                            label="Reset"
+                            icon={<Glyph name="restart" />}
+                            onClick={() => reset()}
+                        />
+                        <Button label="Done" onClick={() => setOpen(false)} />
+                    </>
+                }
+            />
         </>
     );
 }

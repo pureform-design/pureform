@@ -73,9 +73,9 @@ and the list's semantics for good.
 
 ## The settings panel
 
-The floating button (bottom of the inline end) opens a modal side sheet: Zag's dialog through
-`Dialog`'s parts, docked to the inline end, with tabs for the settings and the app selector. Each
-setting maps to what pureform offers at run time on the web:
+The floating button (bottom of the inline end) opens a modal `SideSheet`, docked to the inline end,
+with tabs for the settings and the app selector. Each setting maps to what pureform offers at run
+time on the web:
 
 | Setting      | Values                                          | How it applies                                                                             |
 | ------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -107,20 +107,15 @@ write until the request settles. Reset puts back the defaults.
 
 Pages use `@pureform/solid` components for everything, laid out with Panda's `css()` and the
 pureform preset's tokens (spacing, colors, radii, type, motion), never Panda's recipe functions.
-Two pieces pureform has no component for are the demo's own, styled only with those tokens:
+One piece pureform has no component for is the demo's own, styled only with those tokens:
 
-- `TopAppBar` (`src/ui/top-app-bar.tsx`): Material's small top app bar (64dp from `spacing.16`,
-  the `surface` pair, `titleLarge` through `Text`), sticky at the top.
 - `BarChart` (`src/ui/bar-chart.tsx`): grouped bars in `primary` and `tertiary`, `extraSmall`
   corners, grown with the `medium4` duration and `emphasizedDecelerate` easing (not under reduced
   motion), labels in `Text`, and a `Separator` for the axis.
 
 Layers come from the theme's stacking scale: the top app bar, the navigation bar, and the FABs sit
 at `zIndex: "raised"`, and pureform's overlays at their own layers above (menus and select lists,
-the scrim, dialogs, snackbars, tooltips), so nothing needs a number. The settings panel's side
-sheet is a dialog that slides in from the inline end (`sheetIn` and `sheetOut` in
-`panda.config.ts`, timed by the motion tokens) and only fades under reduced motion, as every
-overlay does.
+the scrim, dialogs, snackbars, tooltips), so nothing needs a number.
 
 Icons are Material Symbols rendered via `@pureform/icons-material-symbols/solid` (`Glyph`,
 `src/ui/icons.tsx`, with `material-symbols/outlined.css` bundled in `src/App.tsx`), 1em in
