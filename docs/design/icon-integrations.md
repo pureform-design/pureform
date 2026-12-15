@@ -84,7 +84,7 @@ Auto-filling is enabled **only** for icon sets with authored filled forms:
 
 | Package | Default when slot `filled === true` | Override / opt-in |
 | --- | --- | --- |
-| `@pureform/icons-material-symbols` | **Auto-fill** (inherits CSS `"FILL"` axis on web; uses `filledFontFamily` on RN) | `filled={true \| false}` |
+| `@pureform/icons-material-symbols` | **Auto-fill** (inherits CSS `"FILL"` axis on web; uses `filledFontFamilies` on RN) | `filled={true \| false}` |
 | `@pureform/icons-phosphor` | **Auto-fill** (`weight="fill"`) | `weight`, `defaultWeight`, `filledWeight` |
 | `@pureform/icons-lucide` | **Stay outlined** (`filledBehavior="none"`) | `filledIcon`, `filledBehavior="fill" \| "bold"` |
 | `@pureform/icons-iconify` | **Stay on `icon`** | `filledIcon` (auto-swaps when provided) |
@@ -153,10 +153,12 @@ stroke weight via `filledBehavior="bold"`, or swap via `filledIcon`.
 
 - **Exports (per subpath):** `IconifyIcon`, `adaptIconify`, `IconifyIconProps`, `IconifyIconData`,
   `IconifyRenderer`, `buildIconifySvg`.
-- **Shared core (`src/svg.ts`):** pure helper that builds a safe `<svg>` string / attributes
-  (`viewBox`, `width`, `height`, `body`, `hFlip`/`vFlip`/`rotate` transform) from `IconifyIconData`
-  (`{ body, width?, height?, left?, top?, hFlip?, vFlip?, rotate? }`, compatible with
-  `@iconify/types` and `@iconify-json/*`).
+- **Shared core (`src/svg.ts`):** pure helper that builds `<svg>` markup and attributes
+  (`viewBox`, `width`, `height`, `body`, `hFlip`/`vFlip`/`rotate` transforms, and per-instance SVG
+  ID namespacing) from `IconifyIconData` (`{ body, width?, height?, left?, top?, hFlip?, vFlip?,
+  rotate? }`, compatible with `@iconify/types` and `@iconify-json/*`). `data.body` must be trusted
+  SVG markup (such as pre-authored `@iconify-json/*` data): escaping `<svg>` attributes does not
+  sanitize `data.body`.
 - **Web (`./react`, `./solid`):**
   - When `icon` is an `IconifyIconData` object: renders an inline `<svg width="1em" height="1em"
     viewBox="...">` directly with zero runtime dependencies.

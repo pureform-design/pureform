@@ -15,9 +15,7 @@ export interface PhosphorComponentProps {
 
 export type PhosphorIconComponent = ComponentType<PhosphorComponentProps>;
 
-export interface PhosphorIconProps {
-    /** A Phosphor React Native icon component (from `phosphor-react-native`). */
-    readonly icon: PhosphorIconComponent;
+export interface PhosphorAdaptedProps {
     /** Explicit Phosphor weight override (takes precedence over slot fill state). */
     readonly weight?: PhosphorWeight | undefined;
     /** Weight used when the slot is not filled. Defaults to `"regular"`. */
@@ -33,6 +31,11 @@ export interface PhosphorIconProps {
     /** Mirrors the icon horizontally (Phosphor's `mirrored` prop). */
     readonly mirrored?: boolean | undefined;
     readonly [key: string]: unknown;
+}
+
+export interface PhosphorIconProps extends PhosphorAdaptedProps {
+    /** A Phosphor React Native icon component (from `phosphor-react-native`). */
+    readonly icon: PhosphorIconComponent;
 }
 
 /** Renders a `phosphor-react-native` icon sized, colored, and weight-switched from Pureform's `useIconStyle()`. */
@@ -71,9 +74,9 @@ export function PhosphorIcon(props: PhosphorIconProps): ReactElement {
 /** Creates a reusable React Native icon component pre-bound to a `phosphor-react-native` component. */
 export function adaptPhosphor(
     icon: PhosphorIconComponent,
-    defaults?: Omit<PhosphorIconProps, "icon">,
-): (props: Omit<PhosphorIconProps, "icon">) => ReactElement {
-    const Adapted = (props: Omit<PhosphorIconProps, "icon">): ReactElement =>
+    defaults?: PhosphorAdaptedProps,
+): (props: PhosphorAdaptedProps) => ReactElement {
+    const Adapted = (props: PhosphorAdaptedProps): ReactElement =>
         createElement(PhosphorIcon, {
             ...defaults,
             ...props,

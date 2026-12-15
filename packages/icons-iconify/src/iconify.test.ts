@@ -90,6 +90,43 @@ describe("buildIconifySvg", () => {
             '<g transform="translate(10 0) rotate(90) translate(20 0) scale(-1 1)"><rect/></g>',
         );
     });
+
+    it("applies intrinsic transforms before caller transforms", () => {
+        const attrs = buildIconifySvgAttributes(
+            { body: "<rect/>", width: 20, height: 10, rotate: 1 },
+            { hFlip: true },
+        );
+        expect(attrs.viewBox).toBe("0 0 10 20");
+        // Intrinsic rotate(90) produces 10x20, then caller hFlip flips across width=10.
+        expect(attrs.body).toBe(
+            '<g transform="translate(10 0) scale(-1 1) translate(10 0) rotate(90)"><rect/></g>',
+        );
+    });
+
+    it("normalizes nonzero viewBox origins before transforming", () => {
+        const attrs = buildIconifySvgAttributes(
+            { body: "<rect/>", left: 10, top: 20, width: 20, height: 10 },
+            { hFlip: true },
+        );
+        expect(attrs.viewBox).toBe("0 0 20 10");
+        expect(attrs.body).toBe(
+            '<g transform="translate(20 0) scale(-1 1) translate(-10 -20)"><rect/></g>',
+        );
+    });
+
+    it("namespaces SVG ids and references per instance when idPrefix is given", () => {
+        const attrs = buildIconifySvgAttributes(
+            {
+                body: '<defs><linearGradient id="g"/></defs><path fill="url(#g)" href="#g"/>',
+                width: 24,
+                height: 24,
+            },
+            { idPrefix: "pf1" },
+        );
+        expect(attrs.body).toBe(
+            '<defs><linearGradient id="pf1-g"/></defs><path fill="url(#pf1-g)" href="#pf1-g"/>',
+        );
+    });
 });
 
 describe("@pureform/icons-iconify/react", () => {

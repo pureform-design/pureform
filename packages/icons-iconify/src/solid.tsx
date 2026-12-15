@@ -4,6 +4,7 @@ import {
     Show,
     createContext,
     createMemo,
+    createUniqueId,
     merge,
     omit,
     useContext,
@@ -92,6 +93,7 @@ export function IconifyIcon(props: IconifyIconProps): JSX.Element {
 
     const slot = useIconStyle();
     const contextRenderer = useContext(IconifyContext);
+    const idPrefix = createUniqueId().replace(/[^a-zA-Z0-9_-]/g, "");
 
     const isFilled = createMemo(() => props.filled ?? slot().filled);
     const activeIcon = createMemo(() =>
@@ -106,9 +108,16 @@ export function IconifyIcon(props: IconifyIconProps): JSX.Element {
 
     const RendererTag = dynamic(() => activeRenderer() ?? (() => null));
 
-    const mergedStyle = createMemo((): JSX.CSSProperties => {
+    const mergedStyle = createMemo((): JSX.CSSProperties | string => {
+        const defaultColor = props.color ?? "currentColor";
+        if (typeof props.style === "string") {
+            const trimmed = props.style.trim();
+            return trimmed
+                ? `color: ${defaultColor}; ${trimmed}`
+                : `color: ${defaultColor}`;
+        }
         const base: JSX.CSSProperties = {
-            color: props.color ?? "currentColor",
+            color: defaultColor,
         };
         if (props.style && typeof props.style === "object") {
             return { ...base, ...props.style };
@@ -131,6 +140,7 @@ export function IconifyIcon(props: IconifyIconProps): JSX.Element {
                         hFlip: props.hFlip,
                         vFlip: props.vFlip,
                         rotate: props.rotate,
+                        idPrefix,
                     }),
                 );
                 return (

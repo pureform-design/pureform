@@ -20,28 +20,16 @@
     "exports": {
         "./react": {
             "types": "./dist/react.d.ts",
-            "import": {
-                "development": "./src/react.ts",
-                "default": "./dist/react.js"
-            }
+            "import": "./dist/react.js"
         },
         "./solid": {
             "types": "./dist/solid.d.ts",
-            "solid": {
-                "development": "./src/solid.tsx",
-                "default": "./dist/solid.jsx"
-            },
-            "import": {
-                "development": "./src/solid.tsx",
-                "default": "./dist/solid.jsx"
-            }
+            "solid": "./dist/solid.jsx",
+            "import": "./dist/solid.jsx"
         },
         "./react-native": {
             "types": "./dist/react-native.d.ts",
-            "import": {
-                "development": "./src/react-native.ts",
-                "default": "./dist/react-native.js"
-            }
+            "import": "./dist/react-native.js"
         }
     },
     "publishConfig": {

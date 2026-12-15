@@ -10,6 +10,7 @@ import {
     createContext,
     createElement,
     useContext,
+    useId,
 } from "react";
 
 import {
@@ -96,6 +97,7 @@ export function IconifyIcon(props: IconifyIconProps): ReactElement | null {
 
     const slot = useIconStyle();
     const contextRenderer = useContext(IconifyContext);
+    const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
     const isFilled = filled ?? slot.filled;
     const activeIcon = isFilled && filledIcon !== undefined ? filledIcon : icon;
@@ -123,6 +125,7 @@ export function IconifyIcon(props: IconifyIconProps): ReactElement | null {
         hFlip,
         vFlip,
         rotate,
+        idPrefix,
     });
 
     return createElement("svg", {

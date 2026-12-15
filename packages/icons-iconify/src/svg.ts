@@ -1,5 +1,5 @@
 export interface IconifyIconData {
-    /** Inner SVG markup (compatible with `@iconify/types` and `@iconify-json/*`). */
+    /** Trusted inner SVG markup (compatible with `@iconify/types` and `@iconify-json/*`). */
     readonly body: string;
     readonly width?: number | undefined;
     readonly height?: number | undefined;
@@ -16,6 +16,8 @@ export interface IconifySvgOptions {
     readonly hFlip?: boolean | undefined;
     readonly vFlip?: boolean | undefined;
     readonly rotate?: number | undefined;
+    /** Optional per-instance prefix used to namespace SVG `id` attributes and their references. */
+    readonly idPrefix?: string | undefined;
 }
 
 export interface IconifySvgAttributes {
@@ -33,21 +35,48 @@ function escapeAttr(value: string): string {
         .replace(/>/g, "&gt;");
 }
 
-/** Computes normalized SVG attributes and wrapped body for an `IconifyIconData` object. */
-export function buildIconifySvgAttributes(
-    data: IconifyIconData,
-    options?: IconifySvgOptions,
-): IconifySvgAttributes {
-    const left = data.left ?? 0;
-    const top = data.top ?? 0;
-    const width = data.width ?? 16;
-    const height = data.height ?? 16;
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-    const hFlip = Boolean(data.hFlip) !== Boolean(options?.hFlip);
-    const vFlip = Boolean(data.vFlip) !== Boolean(options?.vFlip);
-    const rotation =
-        ((((data.rotate ?? 0) + (options?.rotate ?? 0)) % 4) + 4) % 4;
+/** Namespaces `id="..."` attributes and their `url(#...)` / `href="#..."` references in an SVG
+ *  body so multiple inline icons in the same document do not collide. */
+export function replaceSvgIds(body: string, prefix: string): string {
+    if (!prefix) return body;
+    const ids = new Set<string>();
+    for (const match of body.matchAll(/\bid="([^"]+)"/g)) {
+        if (match[1]) ids.add(match[1]);
+    }
+    if (ids.size === 0) return body;
+    let result = body;
+    for (const id of ids) {
+        const escaped = escapeRegExp(id);
+        const next = `${prefix}-${id}`;
+        result = result
+            .replace(new RegExp(`\\bid="${escaped}"`, "g"), `id="${next}"`)
+            .replace(new RegExp(`url\\(#${escaped}\\)`, "g"), `url(#${next})`)
+            .replace(
+                new RegExp(`\\b((?:xlink:)?href)="#${escaped}"`, "g"),
+                `$1="#${next}"`,
+            );
+    }
+    return result;
+}
 
+interface StageResult {
+    readonly width: number;
+    readonly height: number;
+    readonly transforms: string[];
+}
+
+function applyTransformStage(
+    width: number,
+    height: number,
+    hFlip: boolean,
+    vFlip: boolean,
+    rotate: number,
+): StageResult {
+    const rotation = ((rotate % 4) + 4) % 4;
     const transforms: string[] = [];
 
     if (rotation === 1) {
@@ -66,15 +95,60 @@ export function buildIconifySvgAttributes(
         transforms.push(`translate(0 ${height}) scale(1 -1)`);
     }
 
-    const viewBox =
-        rotation === 1 || rotation === 3
-            ? `${top} ${left} ${height} ${width}`
-            : `${left} ${top} ${width} ${height}`;
+    const swapped = rotation === 1 || rotation === 3;
+    return {
+        width: swapped ? height : width,
+        height: swapped ? width : height,
+        transforms,
+    };
+}
 
-    const body =
-        transforms.length > 0
-            ? `<g transform="${transforms.join(" ")}">${data.body}</g>`
-            : data.body;
+/** Computes normalized SVG attributes and wrapped body for an `IconifyIconData` object.
+ *  Applies intrinsic (`data`) transforms before caller (`options`) transforms and normalizes
+ *  nonzero viewBox origins before transforming. `data.body` must be trusted SVG markup. */
+export function buildIconifySvgAttributes(
+    data: IconifyIconData,
+    options?: IconifySvgOptions,
+): IconifySvgAttributes {
+    const left = data.left ?? 0;
+    const top = data.top ?? 0;
+    const width = data.width ?? 16;
+    const height = data.height ?? 16;
+
+    const stage1 = applyTransformStage(
+        width,
+        height,
+        Boolean(data.hFlip),
+        Boolean(data.vFlip),
+        data.rotate ?? 0,
+    );
+    const stage2 = applyTransformStage(
+        stage1.width,
+        stage1.height,
+        Boolean(options?.hFlip),
+        Boolean(options?.vFlip),
+        options?.rotate ?? 0,
+    );
+
+    // SVG applies transforms right-to-left: origin normalization first, then intrinsic, then caller.
+    const transforms: string[] = [...stage2.transforms, ...stage1.transforms];
+    const hasTransform = transforms.length > 0;
+
+    if (hasTransform && (left !== 0 || top !== 0)) {
+        transforms.push(`translate(${-left} ${-top})`);
+    }
+
+    const viewBox = hasTransform
+        ? `0 0 ${stage2.width} ${stage2.height}`
+        : `${left} ${top} ${width} ${height}`;
+
+    const rawBody = options?.idPrefix
+        ? replaceSvgIds(data.body, options.idPrefix)
+        : data.body;
+
+    const body = hasTransform
+        ? `<g transform="${transforms.join(" ")}">${rawBody}</g>`
+        : rawBody;
 
     return {
         viewBox,
@@ -84,7 +158,8 @@ export function buildIconifySvgAttributes(
     };
 }
 
-/** Builds a standalone `<svg>` markup string from an `IconifyIconData` object. */
+/** Builds a standalone `<svg>` markup string from an `IconifyIconData` object.
+ *  `data.body` must be trusted SVG markup; escaping `<svg>` attributes does not sanitize it. */
 export function buildIconifySvg(
     data: IconifyIconData,
     options?: IconifySvgOptions,

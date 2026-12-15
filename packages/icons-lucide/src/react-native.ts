@@ -20,9 +20,7 @@ export interface LucideComponentProps {
 
 export type LucideIconComponent = ComponentType<LucideComponentProps>;
 
-export interface LucideIconProps {
-    /** A Lucide React Native icon component (from `lucide-react-native`). */
-    readonly icon: LucideIconComponent;
+export interface LucideAdaptedProps {
     /** Optional replacement icon rendered when the Pureform slot requests a filled icon. */
     readonly filledIcon?: LucideIconComponent | undefined;
     /** How to respond when the slot requests `filled` and `filledIcon` is not provided. Defaults to `"none"`. */
@@ -40,6 +38,11 @@ export interface LucideIconProps {
     /** Forwarded to `lucide-react-native` components. */
     readonly absoluteStrokeWidth?: boolean | undefined;
     readonly [key: string]: unknown;
+}
+
+export interface LucideIconProps extends LucideAdaptedProps {
+    /** A Lucide React Native icon component (from `lucide-react-native`). */
+    readonly icon: LucideIconComponent;
 }
 
 /** Renders a `lucide-react-native` icon sized and colored from Pureform's `useIconStyle()`. */
@@ -87,9 +90,9 @@ export function LucideIcon(props: LucideIconProps): ReactElement {
 /** Creates a reusable React Native icon component pre-bound to a `lucide-react-native` component. */
 export function adaptLucide(
     icon: LucideIconComponent,
-    defaults?: Omit<LucideIconProps, "icon">,
-): (props: Omit<LucideIconProps, "icon">) => ReactElement {
-    const Adapted = (props: Omit<LucideIconProps, "icon">): ReactElement =>
+    defaults?: LucideAdaptedProps,
+): (props: LucideAdaptedProps) => ReactElement {
+    const Adapted = (props: LucideAdaptedProps): ReactElement =>
         createElement(LucideIcon, {
             ...defaults,
             ...props,

@@ -69,4 +69,36 @@ describe("@pureform/icons-iconify/solid", () => {
             dispose();
         }
     });
+
+    it("preserves CSS string styles and namespaces SVG ids per instance", () => {
+        const gradIcon: IconifyIconData = {
+            body: '<defs><linearGradient id="g"/></defs><path fill="url(#g)"/>',
+            width: 24,
+            height: 24,
+        };
+        const container = document.createElement("div");
+        const dispose = render(
+            () => (
+                <>
+                    <IconifyIcon icon={gradIcon} style="opacity: 0.5" />
+                    <IconifyIcon icon={gradIcon} />
+                </>
+            ),
+            container,
+        );
+        try {
+            const svgs = container.querySelectorAll("svg");
+            expect(svgs).toHaveLength(2);
+            expect(svgs[0]!.style.opacity).toBe("0.5");
+            const id0 = svgs[0]!.querySelector("linearGradient")!.id;
+            const id1 = svgs[1]!.querySelector("linearGradient")!.id;
+            expect(id0).not.toBe("g");
+            expect(id0).not.toBe(id1);
+            expect(svgs[0]!.querySelector("path")!.getAttribute("fill")).toBe(
+                `url(#${id0})`,
+            );
+        } finally {
+            dispose();
+        }
+    });
 });

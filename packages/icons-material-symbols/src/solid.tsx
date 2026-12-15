@@ -53,17 +53,37 @@ export function MaterialSymbol(props: MaterialSymbolProps): JSX.Element {
         props.class,
     ]);
 
-    const mergedStyle = createMemo((): JSX.CSSProperties => {
+    const mergedStyle = createMemo((): JSX.CSSProperties | string => {
         const variation = buildFontVariationSettings({
             filled: props.filled,
             weight: props.weight,
             grade: props.grade,
             opticalSize: props.opticalSize,
         });
+        const fontSize = formatCssSize(props.size) ?? "1em";
+        const color = props.color ?? "currentColor";
+        if (typeof props.style === "string") {
+            const parts = [
+                `font-size: ${fontSize}`,
+                "line-height: 1",
+                `color: ${color}`,
+                "display: inline-flex",
+                "align-items: center",
+                "justify-content: center",
+                "user-select: none",
+                ...(variation !== undefined
+                    ? [`font-variation-settings: ${variation}`]
+                    : []),
+            ];
+            const trimmed = props.style.trim();
+            return trimmed
+                ? `${parts.join("; ")}; ${trimmed}`
+                : parts.join("; ");
+        }
         const base: JSX.CSSProperties = {
-            "font-size": formatCssSize(props.size) ?? "1em",
+            "font-size": fontSize,
             "line-height": 1,
-            color: props.color ?? "currentColor",
+            color,
             display: "inline-flex",
             "align-items": "center",
             "justify-content": "center",
