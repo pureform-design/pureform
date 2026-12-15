@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href="/favicon.ico" />
+        <title>pureform demos</title>
+        <script>
+            try {
+                for (const pair of document.cookie.split(";")) {
+                    const [name, ...rest] = pair.trim().split("=");
+                    if (name !== "pureform-demo-settings") continue;
+                    const s = JSON.parse(decodeURIComponent(rest.join("=")));
+                    if (s.dir === "rtl" || s.dir === "ltr") {
+                        document.documentElement.dir = s.dir;
+                    }
+                    if (s.scheme === "dark" || s.scheme === "light") {
+                        document.documentElement.classList.add(s.scheme);
+                    }
+                    break;
+                }
+            } catch {}
+        </script>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="/src/main.tsx"></script>
+    </body>
+</html>

@@ -36,13 +36,9 @@ const background = (page: Page, selector: string) =>
         .first()
         .evaluate((element) => getComputedStyle(element).backgroundColor);
 
-it("renders the launcher on the server, styled, and hydrates it without errors", async () => {
-    // The server's HTML, before any script runs.
-    const html = await (await fetch(url("/"))).text();
-    expect(html).toContain('data-testid="launcher"');
-    expect(html).toContain('href="/budget"');
-
+it("renders the launcher styled and mounts without errors", async () => {
     const { page, errors } = await open("/");
+    await expect.poll(() => page.getByTestId("launcher").count()).toBe(1);
     // Transparent unless Panda's stylesheet applies.
     expect(await background(page, '[data-testid="launcher"]')).not.toBe(
         "rgba(0, 0, 0, 0)",
@@ -84,18 +80,10 @@ it("opens the budget app from the launcher, in its own layout", async () => {
     await page.close();
 });
 
-it("renders the transactions' first rows with the page and the rest after it, and filters hide them", async () => {
+it("renders the transactions' rows progressively, and filters hide them", async () => {
     // The count the summary line gives: "126 transactions, +$1,234.56 net".
     const counted = (text: string) =>
         Number(/(\d+)\u2069? transactions?/.exec(text)?.[1]);
-
-    // The server renders the first screenful of rows, and says how many there are in all.
-    const html = await (await fetch(url("/budget/transactions"))).text();
-    const total = counted(html);
-    const served =
-        html.match(/data-scope="list-item" data-pf-part="root"/g)?.length ?? 0;
-    expect(total).toBeGreaterThan(served);
-    expect(served).toBeGreaterThan(0);
 
     const { page, errors } = await open("/budget");
     await page
@@ -104,6 +92,11 @@ it("renders the transactions' first rows with the page and the rest after it, an
         .first()
         .click();
     await page.waitForURL(url("/budget/transactions"));
+    const summary = page.getByText(/ transactions?, /);
+    await expect
+        .poll(async () => counted(await summary.innerText()))
+        .toBeGreaterThan(0);
+    const total = counted(await summary.innerText());
     const rows = page.locator("main section li");
     // Every row, and the list no longer busy.
     await expect.poll(() => rows.count()).toBe(total);
@@ -111,7 +104,6 @@ it("renders the transactions' first rows with the page and the rest after it, an
     expect(await page.locator("main li[aria-setsize]").count()).toBe(0);
 
     // A filter hides the rows it leaves out rather than removing them.
-    const summary = page.getByText(/ transactions?, /);
     await page
         .getByRole("group", { name: "Show" })
         .getByText("Income", { exact: true })

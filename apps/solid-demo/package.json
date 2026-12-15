@@ -7,7 +7,6 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "start": "node --env-file-if-exists=.env dist/server/node.js",
         "serve": "vite preview",
         "test": "vitest",
         "lint": "oxlint src"
@@ -23,7 +22,6 @@
         "@pureform/styling": "workspace:^",
         "@pureform/styling-web": "workspace:^",
         "@pureform/theme": "workspace:^",
-        "@remix-run/cookie": "catalog:",
         "@solidjs/meta": "catalog:",
         "@solidjs/web": "catalog:",
         "@tanstack/solid-query": "catalog:",
@@ -52,7 +50,6 @@
         "@testing-library/jest-dom": "catalog:",
         "@types/node": "catalog:",
         "eslint-plugin-solid": "catalog:",
-        "filesystem-routing": "catalog:",
         "jsdom": "catalog:",
         "oxlint": "catalog:",
         "playwright": "catalog:",

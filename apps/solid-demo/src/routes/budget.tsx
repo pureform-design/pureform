@@ -6,7 +6,7 @@ import { IconButton } from "@pureform/solid/icon-button";
 import { NavigationBar } from "@pureform/solid/navigation-bar";
 import { NavigationRail } from "@pureform/solid/navigation-rail";
 import { Snackbar } from "@pureform/solid/snackbar";
-import { useMutation } from "@tanstack/solid-query";
+import { useMutation, useQueryClient } from "@tanstack/solid-query";
 import {
     Outlet,
     createFileRoute,
@@ -158,22 +158,33 @@ function BudgetLayout() {
         setOpen(true);
     };
 
+    const queryClient = useQueryClient();
+
     // Mutations live here rather than in the dialog, so their outcome is reported after the
-    // dialog closes. The arrows keep useMutation's context argument out of the RPC.
+    // dialog closes.
+    const invalidateBudget = () =>
+        queryClient.invalidateQueries({ queryKey: ["budget"] });
     const save = useMutation(() => ({
         mutationFn: (input: TransactionInput) => saveTransaction(input),
-        onSuccess: (_: unknown, input: TransactionInput) =>
-            notify(input.id ? "Transaction saved" : "Transaction added"),
+        onSuccess: (_: unknown, input: TransactionInput) => {
+            void invalidateBudget();
+            notify(input.id ? "Transaction saved" : "Transaction added");
+        },
     }));
     const remove = useMutation(() => ({
         mutationFn: (transaction: Transaction) =>
             deleteTransaction(transaction.id),
-        onSuccess: (_: unknown, transaction: Transaction) =>
-            notify("Transaction deleted", () => save.mutate(transaction)),
+        onSuccess: (_: unknown, transaction: Transaction) => {
+            void invalidateBudget();
+            notify("Transaction deleted", () => save.mutate(transaction));
+        },
     }));
     const reset = useMutation(() => ({
         mutationFn: () => resetBudget(),
-        onSuccess: () => notify("Demo data restored"),
+        onSuccess: () => {
+            void invalidateBudget();
+            notify("Demo data restored");
+        },
     }));
     const [confirmReset, setConfirmReset] = createSignal(false);
 
