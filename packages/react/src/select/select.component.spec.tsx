@@ -396,6 +396,8 @@ describe("Select, ready-made", () => {
                 <Controlled items={ITEMS} />
             </Profiler>,
         );
+        // Let Zag's mount-time `trackRenderedElements` settle before counting update commits.
+        await frames();
         await settle();
         const input = byTestId<HTMLInputElement>(ids.input);
         const hidden = byTestId<HTMLSelectElement>(ids.hiddenSelect);
