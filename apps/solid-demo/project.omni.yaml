@@ -102,4 +102,4 @@ tasks:
     cache:
       output:
         files:
-          - .vercel/**/*
+          - dist/**/*

@@ -40,8 +40,6 @@ const zag = [
 ];
 
 export default async function setup(project: TestProject) {
-    // The server validates its env at boot; the smoke test signs no session.
-    process.env.SESSION_SECRET ??= "smoke-test-secret".padEnd(32, "-");
     const server = await createServer({
         root,
         configFile: `${root}vite.config.ts`,

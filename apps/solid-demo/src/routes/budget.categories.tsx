@@ -6,7 +6,7 @@ import { LinearProgress } from "@pureform/solid/linear-progress";
 import { List } from "@pureform/solid/list";
 import { SupportingText } from "@pureform/solid/supporting-text";
 import { Text } from "@pureform/solid/text";
-import { useMutation, useQuery } from "@tanstack/solid-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createFileRoute, useNavigate } from "@tanstack/solid-router";
 import { createMemo, createSignal, For } from "solid-js";
 
@@ -71,11 +71,14 @@ function Categories() {
     const categories = useQuery(budgetCategoriesQuery);
     const [adjusting, setAdjusting] = createSignal<CategorySummary>();
 
-    // The arrow keeps useMutation's context argument out of the RPC.
+    const queryClient = useQueryClient();
     const setBudget = useMutation(() => ({
         mutationFn: (input: { categoryId: string; budget: number }) =>
             setCategoryBudget(input),
-        onSuccess: () => notify("Budget updated"),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: ["budget"] });
+            notify("Budget updated");
+        },
     }));
 
     const expenses = createMemo(() =>

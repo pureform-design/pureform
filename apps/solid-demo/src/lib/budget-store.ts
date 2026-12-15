@@ -2,7 +2,6 @@
 // client bundle fails the build. It lives in memory, seeded with six months of believable
 // transactions ending today, and resets when the server restarts or `resetBudget` runs. Swap it
 // for a database client; this file is the only place that knows.
-import "server-only";
 import type {
     BudgetOverview,
     Category,
@@ -10,7 +9,7 @@ import type {
     MonthTotals,
     Transaction,
     TransactionInput,
-} from "../lib/budget";
+} from "./budget";
 
 const CATEGORIES: readonly Category[] = [
     {
