@@ -42,7 +42,7 @@ function escapeAttr(value: string): string {
 export function replaceSvgIds(body: string, prefix: string): string {
     if (!prefix) return body;
     const idMap = new Map<string, string>();
-    for (const match of body.matchAll(/\bid=(["'])([^"']+)\1/g)) {
+    for (const match of body.matchAll(/\bid\s*=\s*(["'])([^"']+)\1/g)) {
         const id = match[2];
         if (id && !idMap.has(id)) {
             idMap.set(id, `${prefix}-${id}`);
@@ -51,29 +51,35 @@ export function replaceSvgIds(body: string, prefix: string): string {
     if (idMap.size === 0) return body;
     return body
         .replace(
-            /\bid=(["'])([^"']+)\1/g,
-            (match, quote: string, id: string) => {
+            /\bid(\s*=\s*)(["'])([^"']+)\2/g,
+            (match, eq: string, quote: string, id: string) => {
                 const next = idMap.get(id);
                 return next !== undefined
-                    ? `id=${quote}${next}${quote}`
+                    ? `id${eq}${quote}${next}${quote}`
                     : match;
             },
         )
         .replace(
-            /url\((["']?)#([^"')]+)\1\)/g,
-            (match, quote: string, id: string) => {
+            /url\((\s*)(["']?)#([^"')]+)\2(\s*)\)/g,
+            (
+                match,
+                before: string,
+                quote: string,
+                id: string,
+                after: string,
+            ) => {
                 const next = idMap.get(id);
                 return next !== undefined
-                    ? `url(${quote}#${next}${quote})`
+                    ? `url(${before}${quote}#${next}${quote}${after})`
                     : match;
             },
         )
         .replace(
-            /\b((?:xlink:)?href)=(["'])#([^"']+)\2/g,
-            (match, attr: string, quote: string, id: string) => {
+            /\b((?:xlink:)?href)(\s*=\s*)(["'])#([^"']+)\3/g,
+            (match, attr: string, eq: string, quote: string, id: string) => {
                 const next = idMap.get(id);
                 return next !== undefined
-                    ? `${attr}=${quote}#${next}${quote}`
+                    ? `${attr}${eq}${quote}#${next}${quote}`
                     : match;
             },
         );
