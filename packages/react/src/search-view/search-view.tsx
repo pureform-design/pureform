@@ -433,9 +433,12 @@ function Divider({ unstyled, ...props }: SearchViewPartProps): ReactNode {
 /** The suggestions: the combobox's listbox, or any content (results, recent searches). */
 function Content({ unstyled, ...props }: SearchViewPartProps): ReactNode {
     const { scope, query } = context.use("Content");
+    // SearchView renders no combobox `<label>`, so drop Zag's `aria-labelledby` (whose server
+    // default points to a nonexistent label id and is removed after hydration).
+    const { "aria-labelledby": _, ...contentProps } = query.getContentProps();
     return scope.render("content", {
         element: "div",
-        machine: query.getContentProps(),
+        machine: contentProps,
         unstyled,
         props,
     });

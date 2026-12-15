@@ -433,7 +433,13 @@ function Content(props: SearchViewPartProps): JSX.Element {
     const rest = omit(props, "unstyled");
     return scope.render("content", {
         element: "div",
-        machine: () => query().getContentProps(),
+        // SearchView renders no combobox `<label>`, so drop Zag's `aria-labelledby` (whose server
+        // default points to a nonexistent label id and is removed after hydration).
+        machine: () => {
+            const { "aria-labelledby": _, ...contentProps } =
+                query().getContentProps();
+            return contentProps;
+        },
         unstyled: () => props.unstyled,
         props: rest,
     });

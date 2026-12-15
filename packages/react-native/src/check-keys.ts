@@ -16,7 +16,7 @@ interface KeyEvent {
  *  indication's), which these wrap. */
 export const useCheckKeys = <E>(
     press: () => void,
-    _disabled: boolean | undefined,
+    disabled: boolean | undefined,
     onPressIn: (event?: E) => void,
 ): {
     onPress: () => void;
@@ -24,19 +24,24 @@ export const useCheckKeys = <E>(
     onKeyDown?: (event: KeyEvent) => void;
 } => {
     // Set by Enter's keydown, which comes after the press it starts (React Native Web's handler
-    // runs first), and cleared by the next press's start.
+    // runs first), and cleared by the next press's start. `space` keeps an Enter pressed while
+    // Space is held from canceling that Space press.
     const enter = useRef(false);
+    const space = useRef(false);
     if (Platform.OS !== "web") return { onPress: press, onPressIn };
     return {
         onPressIn: (event) => {
             enter.current = false;
+            space.current = false;
             onPressIn(event);
         },
         onPress: () => {
-            if (!enter.current) press();
+            if (!enter.current && !disabled) press();
         },
         onKeyDown: (event) => {
-            if (event.nativeEvent.key === "Enter") enter.current = true;
+            const key = event.nativeEvent.key;
+            if (key === " ") space.current = true;
+            else if (key === "Enter" && !space.current) enter.current = true;
         },
     };
 };

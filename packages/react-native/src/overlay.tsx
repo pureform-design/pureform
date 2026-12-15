@@ -273,8 +273,10 @@ let detach: (() => void) | undefined;
 const onKey = (event: KeyboardEvent): void => {
     if (event.key !== "Escape" || event.repeat || dismissers.length === 0)
         return;
-    // Before a `Modal`'s own Escape (React Native Web's, on the document's keydown).
-    event.stopPropagation();
+    // Mark prevented so a `Modal`'s own Escape (React Native Web's, on the document's keydown,
+    // which skips `!e.defaultPrevented`) doesn't fire a second time, while still letting focused
+    // descendants such as a `Snackbar` observe the keydown.
+    event.preventDefault();
     dismissTopOverlay();
 };
 
