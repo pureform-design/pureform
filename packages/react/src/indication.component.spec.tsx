@@ -280,9 +280,7 @@ describe("indication", () => {
         let source!: MutableInteractionSource;
         let pressed = false;
         function Shared(): ReactNode {
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             source = useInteractionSource();
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             pressed = useInteractionState(source).pressed;
             return (
                 <>
@@ -322,7 +320,6 @@ describe("indication", () => {
     it("gives an app's own surface the provider's indication with useIndication", async () => {
         let source!: MutableInteractionSource;
         function Surface(): ReactNode {
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             source = useInteractionSource();
             const indication = useIndication(source, { centered: true });
             return (

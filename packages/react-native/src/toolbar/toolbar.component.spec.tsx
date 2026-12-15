@@ -200,11 +200,8 @@ describe("provided tokens", () => {
     let onSurfaceVariant = "";
     const Probe = () => {
         const tokens = useTokens();
-        // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
         onContainer = colorText(tokens["colors.onPrimaryContainer"]) ?? "";
-        // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
         onSurface = colorText(tokens["colors.onSurface"]) ?? "";
-        // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
         onSurfaceVariant = colorText(tokens["colors.onSurfaceVariant"]) ?? "";
         return null;
     };

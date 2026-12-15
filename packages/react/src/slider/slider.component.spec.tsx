@@ -151,7 +151,6 @@ describe("Slider", () => {
         let set!: (value: number) => void;
         function Wrapper() {
             const [value, setValue] = useState(40);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             set = setValue;
             return (
                 <div style={{ width: "400px" }}>

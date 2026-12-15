@@ -36,7 +36,6 @@ describe("TouchTarget", () => {
             vi.fn<NonNullable<ComponentProps<typeof Pressable>["onPress"]>>();
         let slop: object | undefined;
         function Slop() {
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             slop = useTouchTargetSlop(18, 24);
             return null;
         }

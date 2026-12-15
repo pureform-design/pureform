@@ -132,22 +132,39 @@ export const composeStories = (input: ComposeInput) => {
             ...skips?.[renderer]?.[story]?.a11y,
         },
     });
+    /** Waits for finite entrance animations (e.g. an opened modal dialog fading in from opacity 0)
+     *  so axe sees the settled surface when it runs in `afterEach`. */
+    const settleAnimations = async (): Promise<void> => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const finite = document
+            .getAnimations()
+            .filter(
+                (animation) =>
+                    animation.effect?.getComputedTiming().iterations !==
+                    Infinity,
+            );
+        await Promise.allSettled(finite.map((animation) => animation.finished));
+    };
     /** The story with its renderer exceptions: no play where the renderer has no such component
      *  (it draws "not implemented") or the config skips it, and the config's axe rules off. */
     const excepted = (story: string, base: StoryObj): StoryObj => {
         const play = base.play;
+        const settles = base.args?.["defaultOpen"] === true;
         return {
             ...base,
-            ...(play
+            ...(play || settles
                 ? {
-                      play: (context) => {
+                      play: async (context) => {
                           const renderer = String(context.globals["renderer"]);
                           if (
-                              input.renderers[renderer]?.component === undefined
-                          )
-                              return undefined;
-                          if (skipOf(renderer, story).play) return undefined;
-                          return play(context);
+                              play &&
+                              input.renderers[renderer]?.component !==
+                                  undefined &&
+                              !skipOf(renderer, story).play
+                          ) {
+                              await play(context);
+                          }
+                          if (settles) await settleAnimations();
                       },
                   }
                 : {}),

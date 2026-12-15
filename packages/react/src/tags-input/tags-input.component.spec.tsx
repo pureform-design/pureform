@@ -102,7 +102,6 @@ describe("TagsInput, ready-made", () => {
         const handle = { set: (_value: string[]) => {} };
         function Controlled(): ReactNode {
             const [value, setValue] = useState(["a"]);
-            // oxlint-disable-next-line react/immutability -- the test harness captures what it drives from outside the component
             handle.set = setValue;
             return <TagsInput label="Tags" value={value} />;
         }

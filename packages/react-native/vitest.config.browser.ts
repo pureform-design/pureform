@@ -62,6 +62,7 @@ export default {
             "react/jsx-dev-runtime",
             "@testing-library/react",
             "react-native-web",
+            "react-native-web/asset-registry",
             "react-native-reanimated",
             "react-native-svg",
             ...zagOptimizeDeps({ via: ["@pureform/machines"] }),

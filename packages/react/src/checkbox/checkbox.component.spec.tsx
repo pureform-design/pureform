@@ -306,7 +306,6 @@ describe("Checkbox, controlled", () => {
         function Owner() {
             const [checked, setChecked] =
                 useState<CheckedState>("indeterminate");
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             current = checked;
             return (
                 <Checkbox

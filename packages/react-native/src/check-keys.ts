@@ -1,7 +1,7 @@
 // The keys of a control that's checked (a checkbox, a switch, a radio) on React Native Web: Space
 // checks it, as the web's native controls do, and Enter doesn't. React Native Web's pressables
-// press on Enter for every role and on Space only for a button, the other way round. Elsewhere
-// the platform's own accessibility actions press it, and nothing changes.
+// press on Space for checkable roles, and also on Enter for every role, so this suppresses Enter.
+// Elsewhere the platform's own accessibility actions press it, and nothing changes.
 
 import { useRef } from "react";
 import { Platform } from "react-native";
@@ -16,7 +16,7 @@ interface KeyEvent {
  *  indication's), which these wrap. */
 export const useCheckKeys = <E>(
     press: () => void,
-    disabled: boolean | undefined,
+    _disabled: boolean | undefined,
     onPressIn: (event?: E) => void,
 ): {
     onPress: () => void;
@@ -36,12 +36,7 @@ export const useCheckKeys = <E>(
             if (!enter.current) press();
         },
         onKeyDown: (event) => {
-            const key = event.nativeEvent.key;
-            if (key === "Enter") enter.current = true;
-            else if (key === " " && !disabled) {
-                event.preventDefault?.();
-                press();
-            }
+            if (event.nativeEvent.key === "Enter") enter.current = true;
         },
     };
 };

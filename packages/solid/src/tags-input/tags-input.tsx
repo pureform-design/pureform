@@ -24,6 +24,7 @@ import * as tagsInput from "@pureform/machines/tags-input";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -211,10 +212,16 @@ function Container(props: TagsInputPartProps): JSX.Element {
 function Input(props: TagsInputPartProps): JSX.Element {
     const { scope, api, inputValue } = context.use("Input");
     const rest = omit(props, "unstyled");
-    // Zag adds the tag on the delimiter without taking it into its input value, which Solid
-    // binds, so the input is given that value back rather than keep the delimiter. The machine
-    // applies an edit in a microtask, so this waits for it: an ordinary edit already matches and
-    // is left alone, which keeps the caret in place.
+    let element: HTMLInputElement | undefined;
+    // Zag adds the tag on the delimiter without taking it into its input value, so the input is
+    // given that value back rather than keep the delimiter. Keeping `value` out of the spread
+    // avoids Solid overwriting an uncommitted edit while still syncing machine updates.
+    createEffect(
+        () => api().inputValue,
+        (next) => {
+            if (element && element.value !== next) element.value = next;
+        },
+    );
     const commit = (
         event: InputEvent & { currentTarget: HTMLInputElement },
     ) => {
@@ -226,11 +233,18 @@ function Input(props: TagsInputPartProps): JSX.Element {
     };
     return scope.render("input", {
         element: "input",
-        machine: () =>
-            combinePartProps([
-                api().getInputProps() as Record<string, unknown>,
-                { onInput: commit },
-            ]),
+        ref: (node) => {
+            element = node as HTMLInputElement;
+            const next = inputValue();
+            if (element.value !== next) element.value = next;
+        },
+        machine: () => {
+            const { value: _, ...inputProps } = api().getInputProps() as Record<
+                string,
+                unknown
+            >;
+            return combinePartProps([inputProps, { onInput: commit }]);
+        },
         unstyled: () => props.unstyled,
         props: rest,
     });

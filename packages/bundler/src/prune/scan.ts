@@ -800,20 +800,18 @@ const scanFile = (
                 break;
             }
             case "Identifier":
-                if (
-                    !(
-                        parent &&
-                        ((parent.type === "MemberExpression" &&
-                            parentKey === "property" &&
+                if (!(
+                    parent &&
+                    ((parent.type === "MemberExpression" &&
+                        parentKey === "property" &&
+                        !parent.computed) ||
+                        (parent.type === "Property" &&
+                            parentKey === "key" &&
                             !parent.computed) ||
-                            (parent.type === "Property" &&
-                                parentKey === "key" &&
-                                !parent.computed) ||
-                            parent.type === "LabeledStatement" ||
-                            parent.type === "BreakStatement" ||
-                            parent.type === "ContinueStatement")
-                    )
-                ) {
+                        parent.type === "LabeledStatement" ||
+                        parent.type === "BreakStatement" ||
+                        parent.type === "ContinueStatement")
+                )) {
                     reference(node.name as string);
                 }
                 return;

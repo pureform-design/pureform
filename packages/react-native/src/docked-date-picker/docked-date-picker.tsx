@@ -182,6 +182,11 @@ function Popup(
         <v.content.View
             {...slot.props("content")}
             role="dialog"
+            aria-label={
+                typeof props.label === "string" && props.label
+                    ? props.label
+                    : "Calendar"
+            }
             style={slot.style("content", s.content)}
             testID={id("content")}
         >

@@ -7,8 +7,7 @@ vi.mock("react-native", async (original) => {
     const actual = await original<typeof import("react-native")>();
     // RN Web substitutes no-op sequences/loops under NODE_ENV=test. Exercise its real driver.
     const { default: implementation } =
-        // @ts-expect-error RN Web's internal implementation has no public declaration.
-        await import("react-native-web/dist/vendor/react-native/Animated/AnimatedImplementation");
+        await import("react-native-web/dist/vendor/react-native/Animated/AnimatedImplementation.js");
     return { ...actual, Animated: { ...actual.Animated, ...implementation } };
 });
 
