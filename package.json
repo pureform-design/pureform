@@ -86,6 +86,7 @@
         "@fontsource/noto-sans-symbols": "^5.3.1",
         "@fontsource/noto-sans-symbols-2": "^5.3.1",
         "@fontsource/noto-sans-math": "^5.3.1",
+        "material-symbols": "^0.51.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "@types/react": "^19.3.4",

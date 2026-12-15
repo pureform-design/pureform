@@ -14,6 +14,7 @@
     },
     "dependencies": {
         "@pureform/core": "workspace:^",
+        "@pureform/icons-material-symbols": "workspace:^",
         "@pureform/js-effects": "workspace:^",
         "@pureform/material": "workspace:^",
         "@pureform/panda-adapter": "workspace:^",
@@ -27,6 +28,7 @@
         "@solidjs/web": "catalog:",
         "@tanstack/solid-query": "catalog:",
         "@tanstack/solid-router": "catalog:",
+        "material-symbols": "catalog:",
         "solid-js": "catalog:",
         "zod": "catalog:"
     },

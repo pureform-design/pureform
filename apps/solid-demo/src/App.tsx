@@ -7,6 +7,7 @@ import { flightReporter } from "./lib/flight";
 import { createQueryClient } from "./lib/queries";
 import { createAppRouter } from "./router";
 
+import "material-symbols/outlined.css";
 import "./App.css";
 
 // One Query cache for the browser session. QueryClientProvider primes it from
