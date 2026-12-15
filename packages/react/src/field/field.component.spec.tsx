@@ -158,7 +158,6 @@ describe("Field", () => {
     it("shares its state through FieldContext, for other controls", async () => {
         let seen: string | undefined;
         const Probe = () => {
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             seen = useField()?.state.ids.control;
             return null;
         };

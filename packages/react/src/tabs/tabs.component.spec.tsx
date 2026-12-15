@@ -346,7 +346,6 @@ describe("Tabs, scrollable", () => {
         let select!: (value: string) => void;
         function Scrolling() {
             const [value, setValue] = useState<string | null>("tab0");
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             select = setValue;
             return (
                 <Tabs

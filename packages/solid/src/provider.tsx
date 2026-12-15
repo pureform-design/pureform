@@ -155,9 +155,8 @@ export function PureformProvider(props: PureformProviderProps): JSX.Element {
     const state = () => view;
     if (isDev) {
         createEffect(
-            () => props.registry,
-            (registry) => {
-                const message = registry && trainVersionMismatch(registry);
+            () => props.registry && trainVersionMismatch(props.registry),
+            (message) => {
                 if (message) warnOnce(message);
             },
         );

@@ -368,26 +368,32 @@ const mouse = async (
     return point;
 };
 
-// Animated holds an interaction handle while each tween runs (React Native Web's
-// `InteractionManager`, which React Native's types no longer have), so the handles open tell
-// whether a fade is still running.
-const { InteractionManager } = ReactNative as unknown as {
-    InteractionManager: {
-        createInteractionHandle: () => number;
-        clearInteractionHandle: (handle: number) => void;
+// Track every running Animated tween so `stable` knows whether a fade is still in flight
+// (React Native Web 0.22 removed `InteractionManager` from its top-level export).
+const tweens = new Set<object>();
+for (const kind of ["timing", "spring", "decay"] as const) {
+    const original = ReactNative.Animated[kind] as (
+        ...args: unknown[]
+    ) => ReactNative.Animated.CompositeAnimation;
+    (ReactNative.Animated as Record<string, unknown>)[kind] = (
+        ...args: unknown[]
+    ) => {
+        const animation = original(...args);
+        const { start, stop } = animation;
+        animation.start = (callback) => {
+            tweens.add(animation);
+            start.call(animation, (result) => {
+                tweens.delete(animation);
+                callback?.(result);
+            });
+        };
+        animation.stop = () => {
+            tweens.delete(animation);
+            stop.call(animation);
+        };
+        return animation;
     };
-};
-const tweens = new Set<number>();
-const { createInteractionHandle, clearInteractionHandle } = InteractionManager;
-InteractionManager.createInteractionHandle = () => {
-    const handle = createInteractionHandle.call(InteractionManager);
-    tweens.add(handle);
-    return handle;
-};
-InteractionManager.clearInteractionHandle = (handle) => {
-    tweens.delete(handle);
-    clearInteractionHandle.call(InteractionManager, handle);
-};
+}
 
 /** Waits until `read` gives the same value three frames running with no tween running (state
  *  colors fade). Frames alone can't tell: a fade's color can stay on one 8-bit step for three

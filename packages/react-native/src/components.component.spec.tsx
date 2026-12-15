@@ -585,7 +585,6 @@ describe("icons", () => {
     it("give an icon its slot's size and color", async () => {
         let style: ReturnType<typeof useIconStyle> | undefined;
         function Probe() {
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             style = useIconStyle();
             return null;
         }
@@ -602,7 +601,6 @@ describe("icons", () => {
     it("fill the current destination's icon", async () => {
         const fills: Record<string, boolean> = {};
         function Probe(props: { name: string }) {
-            // oxlint-disable-next-line react/immutability -- the test harness captures what it drives from outside the component
             fills[props.name] = useIconStyle().filled;
             return null;
         }
@@ -2348,10 +2346,12 @@ describe("media", () => {
         });
         try {
             // React Native Web's registry, which a bundler's `require()` of a picture fills.
-            const assets = (globalThis as Record<symbol, object[]>)[
-                Symbol.for("react-native-web.AssetRegistry")
-            ]!;
-            const id = assets.push({
+            const { registerAsset } =
+                await import("react-native-web/asset-registry");
+            const id = registerAsset({
+                __packager_asset: true,
+                fileSystemLocation: "/assets",
+                hash: "picture",
                 httpServerLocation: "/assets",
                 name: "picture",
                 type: "png",

@@ -161,7 +161,6 @@ describe("parts", () => {
         let setMirror!: (mirror: boolean) => void;
         function App() {
             const [mirror, set] = useState(true);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             setMirror = set;
             return (
                 <Root>

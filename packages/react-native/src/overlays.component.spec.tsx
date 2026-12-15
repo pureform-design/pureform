@@ -370,7 +370,6 @@ describe.each([animated, reanimated])("the menu with $name", (engine) => {
         let move: (to: number) => void = () => undefined;
         const Moving = () => {
             const [x, setX] = useState(-300);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             move = setX;
             return (
                 <PureformContainer
@@ -414,7 +413,6 @@ describe.each([animated, reanimated])("the menu with $name", (engine) => {
         let move: (to: number) => void = () => undefined;
         const Moving = () => {
             const [x, setX] = useState(0);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             move = setX;
             return (
                 <PureformContainer
@@ -658,7 +656,6 @@ describe.each([animated, reanimated])(
     (engine) => {
         let snackbars!: Snackbars;
         function Grab(): ReactNode {
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             snackbars = useSnackbar();
             return null;
         }
@@ -2056,7 +2053,6 @@ describe("the sheets", () => {
 it("stacks open overlays by their layers: a menu, then a snackbar, then a tooltip", async () => {
     let snackbars!: Snackbars;
     function Grab(): ReactNode {
-        // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
         snackbars = useSnackbar();
         return null;
     }

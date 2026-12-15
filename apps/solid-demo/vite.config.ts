@@ -32,10 +32,10 @@ export default defineConfig({
                 // Per-request SSR preparation: builds this request's TanStack
                 // router + Query cache and runs the loaders (see src/setup.tsx).
                 // Ignored when `ssr` is false.
-                setup: "./src/setup.tsx",
+                serverRenderSetup: "./src/setup.tsx",
                 // Emit dist/server/node.js: a ready-to-run Node server (static
                 // assets + the handler). Other platforms import dist/server/server.js.
-                node: true,
+                nodeServer: true,
                 // Typed env is on by convention: ./env.ts is probed automatically.
                 // (Set `env: false` here to opt out.)
             },
@@ -49,9 +49,9 @@ export default defineConfig({
             // slower (a second to bring back the transactions' rows), so they're off; set
             // `true` while profiling.
             performanceTracks: false,
-            // The configure module runs in the handler graph before any dispatch —
+            // The serverSetup module runs in the handler graph before any dispatch —
             // it registers the Query single-flight collector.
-            serverFunctions: { configure: "./src/server-config.ts" },
+            serverFunctions: { serverSetup: "./src/server-config.ts" },
         }),
         // API routes only — TanStack owns src/routes, so the file-system router
         // scans src/api instead and mounts every module under /api.

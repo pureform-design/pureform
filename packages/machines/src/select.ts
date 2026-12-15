@@ -77,11 +77,14 @@ const remember = ({ context, prop, refs }: Params<SelectionSchema>) => {
 const zagSelection = zagMachine as unknown as AnyMachine<SelectionSchema>;
 
 /** Zag's select machine with its selected items derived: its context, ported from
- *  `@zag-js/select` 1.46.0 (MIT) without `selectedItemMap`, which moves to the refs. */
+ *  `@zag-js/select` 1.49.2 (MIT) without `selectedItemMap`, which moves to the refs. */
 const derivedSelection: AnyMachine<SelectionSchema> = {
     ...zagSelection,
     context({ prop, bindable, getRefs }) {
         return {
+            rendered: bindable<ZagSchema["context"]["rendered"]>(() => ({
+                defaultValue: { label: true },
+            })),
             value: bindable(() => ({
                 defaultValue: prop("defaultValue"),
                 value: prop("value"),

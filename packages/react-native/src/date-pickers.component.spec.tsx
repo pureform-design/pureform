@@ -784,7 +784,6 @@ describe("DateInput", () => {
         let setOutside: (value: readonly string[]) => void = () => {};
         function Controlled() {
             const [value, setValue] = useState<readonly string[]>([]);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             setOutside = setValue;
             return (
                 <DateInput

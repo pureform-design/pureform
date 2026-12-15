@@ -271,9 +271,12 @@ const dismissers: (() => void)[] = [];
 let detach: (() => void) | undefined;
 
 const onKey = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || dismissers.length === 0) return;
-    // Before a `Modal`'s own Escape (React Native Web's, on the document as the key comes up).
-    event.stopPropagation();
+    if (event.key !== "Escape" || event.repeat || dismissers.length === 0)
+        return;
+    // Mark prevented so a `Modal`'s own Escape (React Native Web's, on the document's keydown,
+    // which skips `!e.defaultPrevented`) doesn't fire a second time, while still letting focused
+    // descendants such as a `Snackbar` observe the keydown.
+    event.preventDefault();
     dismissTopOverlay();
 };
 
@@ -281,8 +284,8 @@ const attach = (): (() => void) => {
     if (Platform.OS === "web") {
         const target = globalThis.window;
         if (!target) return () => {};
-        target.addEventListener("keyup", onKey, true);
-        return () => target.removeEventListener("keyup", onKey, true);
+        target.addEventListener("keydown", onKey, true);
+        return () => target.removeEventListener("keydown", onKey, true);
     }
     const subscription = BackHandler.addEventListener(
         "hardwareBackPress",

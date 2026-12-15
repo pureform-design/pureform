@@ -256,16 +256,15 @@ const addComponent = (
                                 : [],
                         ),
                 ),
-                compounds: (recipe.compoundVariants ?? []).flatMap(
-                    (compound) =>
-                        compound.style[slot]
-                            ? [
-                                  [compound.match, compound.style[slot]] as [
-                                      Record<string, string>,
-                                      StyleMap,
-                                  ],
-                              ]
-                            : [],
+                compounds: (recipe.compoundVariants ?? []).flatMap((compound) =>
+                    compound.style[slot]
+                        ? [
+                              [compound.match, compound.style[slot]] as [
+                                  Record<string, string>,
+                                  StyleMap,
+                              ],
+                          ]
+                        : [],
                 ),
             },
             config,

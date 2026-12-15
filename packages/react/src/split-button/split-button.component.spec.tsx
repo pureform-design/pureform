@@ -89,7 +89,9 @@ describe("SplitButton, ready-made", () => {
         expect(byTestId(menuIds.positioner).hidden).toBe(false);
         await userEvent.keyboard("{ArrowDown}{Enter}");
         await frames();
-        expect(onSelect).toHaveBeenCalledExactlyOnceWith({ value: "draft" });
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ value: "draft" }),
+        );
         expect(trailing.getAttribute("aria-expanded")).toBe("false");
     });
 
@@ -161,7 +163,9 @@ describe("FabMenu, ready-made", () => {
         expect(byTestId(fab.list).hidden).toBe(false);
         await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
         await frames();
-        expect(onSelect).toHaveBeenCalledExactlyOnceWith({ value: "call" });
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ value: "call" }),
+        );
         expect(trigger.getAttribute("aria-expanded")).toBe("false");
         expect(trigger.textContent).toBe("+");
     });

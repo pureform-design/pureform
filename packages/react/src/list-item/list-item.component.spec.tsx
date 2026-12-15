@@ -100,7 +100,6 @@ describe("ListItem, ready-made", () => {
         let restyle!: () => void;
         function Row() {
             const [later, setLater] = useState(false);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             restyle = () => setLater(true);
             return (
                 <ListItem
@@ -295,7 +294,6 @@ describe("ListItem, expandable", () => {
         let set!: (value: boolean) => void;
         function Controlled() {
             const [expanded, setExpanded] = useState(true);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             set = setExpanded;
             return (
                 <ListItem

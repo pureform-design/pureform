@@ -194,7 +194,6 @@ describe("Dialog, onClose", () => {
         let setOpen: (open: boolean) => void = () => {};
         function App() {
             const [open, setOpenState] = useState(true);
-            // oxlint-disable-next-line react/globals -- the test harness captures what it drives from outside the component
             setOpen = setOpenState;
             return (
                 <>

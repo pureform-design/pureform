@@ -233,10 +233,8 @@ export const stylesFor = (
             set = lazily(styles.templates, (name) => {
                 const own = paths[name]!;
                 let i = 0;
-                return mapValues(
-                    { [name]: styles.templates[name]! },
-                    (value) =>
-                        readsTheme(value) ? values[own[i++]![0]]! : value,
+                return mapValues({ [name]: styles.templates[name]! }, (value) =>
+                    readsTheme(value) ? values[own[i++]![0]]! : value,
                 )[name]!;
             });
             cached.sets.set(key, set);

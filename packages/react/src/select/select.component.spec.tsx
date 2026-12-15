@@ -48,7 +48,6 @@ const controlled = (initial: string | null) => {
     const handle = { set: (_value: string | null) => {} };
     function Controlled(props: { items: typeof ITEMS }): ReactNode {
         const [value, setValue] = useState(initial);
-        // oxlint-disable-next-line react/immutability -- the test harness captures what it drives from outside the component
         handle.set = setValue;
         return (
             <Select
@@ -397,6 +396,8 @@ describe("Select, ready-made", () => {
                 <Controlled items={ITEMS} />
             </Profiler>,
         );
+        // Let Zag's mount-time `trackRenderedElements` settle before counting update commits.
+        await frames();
         await settle();
         const input = byTestId<HTMLInputElement>(ids.input);
         const hidden = byTestId<HTMLSelectElement>(ids.hiddenSelect);

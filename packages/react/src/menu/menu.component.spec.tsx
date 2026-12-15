@@ -101,7 +101,9 @@ describe("Menu, ready-made", () => {
         expect(items()[1]!.hasAttribute("data-pf-hover")).toBe(true);
         await interact(() => userEvent.keyboard("{Enter}"));
         await frames();
-        expect(onSelect).toHaveBeenCalledExactlyOnceWith({ value: "copy" });
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ value: "copy" }),
+        );
         expect(byTestId(ids.positioner).hidden).toBe(true);
         expect(document.activeElement).toBe(byTestId(ids.trigger));
     });
@@ -295,7 +297,9 @@ describe("Menu, compound", () => {
         await frames();
         await interact(() => userEvent.click(byTestId(ids.item)));
         await settle();
-        expect(onSelect).toHaveBeenCalledExactlyOnceWith({ value: "share" });
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ value: "share" }),
+        );
     });
 
     it("marks its groups' first and last itself, from where they are", async () => {
@@ -463,7 +467,9 @@ describe("Menu, submenus", () => {
         await frames();
         await interact(() => userEvent.keyboard("{Enter}"));
         await frames();
-        expect(onSelect).toHaveBeenCalledWith({ value: "mail" });
+        expect(onSelect).toHaveBeenCalledWith(
+            expect.objectContaining({ value: "mail" }),
+        );
     });
 
     it("takes a function of each row in an item's keys, at every level", async () => {
@@ -562,7 +568,9 @@ describe("Menu, submenus", () => {
         await frames();
         await interact(() => userEvent.click(items()[1]!));
         await frames();
-        expect(onSelect).toHaveBeenCalledExactlyOnceWith({ value: "mail" });
+        expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ value: "mail" }),
+        );
         // Choosing closes the menu; it opens again at the top.
         await frames(6);
         expect(byTestId(ids.trigger).getAttribute("aria-expanded")).toBe(

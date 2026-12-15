@@ -32,7 +32,10 @@ describe("toast machine", () => {
                     name === "type"
                         ? "success"
                         : name === "parent"
-                          ? { computed: () => "bottom-end" }
+                          ? {
+                                computed: () => "bottom-end",
+                                state: { matches: () => false },
+                            }
                           : undefined,
                 scope: { id: "t", ids: {}, getRootNode: () => document },
                 context: {

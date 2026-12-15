@@ -233,7 +233,6 @@ function Area(props: PartsProps): ReactNode {
                 drag.onLayout(event);
                 setSize(event.nativeEvent.layout);
             }}
-            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             {...slot.with("area", drag.pan.panHandlers)}
             style={slot.style("area", withUnselectable(s.area))}
             testID={id("area")}
@@ -362,7 +361,6 @@ function ChannelSlider(props: PartsProps & { readonly channel: Channel }) {
                 drag.onLayout(event);
                 setWidth(event.nativeEvent.layout.width);
             }}
-            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             {...slot.with("channelSlider", drag.pan.panHandlers, each)}
             style={slot.style(
                 "channelSlider",
