@@ -122,11 +122,12 @@ sheet is a dialog that slides in from the inline end (`sheetIn` and `sheetOut` i
 `panda.config.ts`, timed by the motion tokens) and only fades under reduced motion, as every
 overlay does.
 
-Icons are Material Icons' paths as inline SVG (`Glyph`, `src/ui/icons.tsx`), 1em in
-`currentColor`, so each component's icon part sizes and colors them. A `Glyph` makes its element
-when it's inserted: ready-made components read an icon prop once to see whether it's there, and
-an element made by that read during hydration has no server-rendered match (Solid warns about a
-hydration key miss).
+Icons are Material Symbols rendered via `@pureform/icons-material-symbols/solid` (`Glyph`,
+`src/ui/icons.tsx`, with `material-symbols/outlined.css` bundled in `src/App.tsx`), 1em in
+`currentColor`, so each component's icon part sizes, colors, and sets the `"FILL"` axis for them. A
+`Glyph` makes its element when it's inserted: ready-made components read an icon prop once to see
+whether it's there, and an element made by that read during hydration has no server-rendered match
+(Solid warns about a hydration key miss).
 
 Links (`href` on a navigation destination, list item, or card) are plain `<a>` elements; one click
 handler on the shell (`src/ui/links.ts`) sends same-origin clicks through the router.

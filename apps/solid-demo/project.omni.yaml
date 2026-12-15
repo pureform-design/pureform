@@ -6,6 +6,7 @@ extends:
 
 dependencies:
   append:
+    - "@pureform/icons-material-symbols"
     - "@pureform/panda-adapter"
     - "@pureform/preset"
     - "@pureform/solid"

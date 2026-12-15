@@ -12,6 +12,26 @@ const INDEPENDENT_NPM_GROUPS = [
         group: "@pureform/react-native",
         dir: "packages/react-native",
     },
+    {
+        id: "npm-icons-material-symbols",
+        group: "@pureform/icons-material-symbols",
+        dir: "packages/icons-material-symbols",
+    },
+    {
+        id: "npm-icons-lucide",
+        group: "@pureform/icons-lucide",
+        dir: "packages/icons-lucide",
+    },
+    {
+        id: "npm-icons-phosphor",
+        group: "@pureform/icons-phosphor",
+        dir: "packages/icons-phosphor",
+    },
+    {
+        id: "npm-icons-iconify",
+        group: "@pureform/icons-iconify",
+        dir: "packages/icons-iconify",
+    },
     // @anchor:new-independent-npm-package
 ] as const;
 
@@ -245,6 +265,86 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: {
                     path: "packages/react-native/CHANGELOG.md",
+                    rollup: true,
+                },
+            },
+            "@pureform/icons-material-symbols": {
+                role: "driver",
+                dependsOn: ["core"],
+                versionSource: "packages/icons-material-symbols/package.json",
+                trigger: {
+                    from: "paths",
+                    include: ["packages/icons-material-symbols/**"],
+                },
+                tag: "{{groupBaseName}}-v{{version}}",
+                files: [
+                    {
+                        path: "packages/icons-material-symbols/package.json",
+                        kind: "manifest",
+                    },
+                ],
+                changelog: {
+                    path: "packages/icons-material-symbols/CHANGELOG.md",
+                    rollup: true,
+                },
+            },
+            "@pureform/icons-lucide": {
+                role: "driver",
+                dependsOn: ["core"],
+                versionSource: "packages/icons-lucide/package.json",
+                trigger: {
+                    from: "paths",
+                    include: ["packages/icons-lucide/**"],
+                },
+                tag: "{{groupBaseName}}-v{{version}}",
+                files: [
+                    {
+                        path: "packages/icons-lucide/package.json",
+                        kind: "manifest",
+                    },
+                ],
+                changelog: {
+                    path: "packages/icons-lucide/CHANGELOG.md",
+                    rollup: true,
+                },
+            },
+            "@pureform/icons-phosphor": {
+                role: "driver",
+                dependsOn: ["core"],
+                versionSource: "packages/icons-phosphor/package.json",
+                trigger: {
+                    from: "paths",
+                    include: ["packages/icons-phosphor/**"],
+                },
+                tag: "{{groupBaseName}}-v{{version}}",
+                files: [
+                    {
+                        path: "packages/icons-phosphor/package.json",
+                        kind: "manifest",
+                    },
+                ],
+                changelog: {
+                    path: "packages/icons-phosphor/CHANGELOG.md",
+                    rollup: true,
+                },
+            },
+            "@pureform/icons-iconify": {
+                role: "driver",
+                dependsOn: ["core"],
+                versionSource: "packages/icons-iconify/package.json",
+                trigger: {
+                    from: "paths",
+                    include: ["packages/icons-iconify/**"],
+                },
+                tag: "{{groupBaseName}}-v{{version}}",
+                files: [
+                    {
+                        path: "packages/icons-iconify/package.json",
+                        kind: "manifest",
+                    },
+                ],
+                changelog: {
+                    path: "packages/icons-iconify/CHANGELOG.md",
                     rollup: true,
                 },
             },

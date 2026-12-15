@@ -1,0 +1,95 @@
+{
+    "name": "@pureform/icons-material-symbols",
+    "version": "0.1.0-rc.1",
+    "description": "Material Symbols icon integration for Pureform (React, Solid, React Native)",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/icons-material-symbols"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        "./react": {
+            "types": "./dist/react.d.ts",
+            "import": "./dist/react.js"
+        },
+        "./solid": {
+            "types": "./dist/solid.d.ts",
+            "solid": "./dist/solid.jsx",
+            "import": "./dist/solid.jsx"
+        },
+        "./react-native": {
+            "types": "./dist/react-native.d.ts",
+            "import": "./dist/react-native.js"
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {},
+    "devDependencies": {
+        "@pureform/oxlint-config": "workspace:^",
+        "@pureform/react": "workspace:^",
+        "@pureform/react-native": "workspace:^",
+        "@pureform/solid": "workspace:^",
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@solidjs/vite-plugin": "catalog:",
+        "@solidjs/web": "catalog:",
+        "@testing-library/react": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "jsdom": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "react-native": "catalog:",
+        "react-native-web": "catalog:",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    },
+    "peerDependencies": {
+        "@pureform/react": "workspace:^",
+        "@pureform/react-native": "workspace:^",
+        "@pureform/solid": "workspace:^",
+        "@solidjs/web": "^2.0.0",
+        "react": "^19.0.0",
+        "react-native": "catalog:",
+        "solid-js": "^2.0.0"
+    },
+    "peerDependenciesMeta": {
+        "@pureform/react": {
+            "optional": true
+        },
+        "@pureform/react-native": {
+            "optional": true
+        },
+        "@pureform/solid": {
+            "optional": true
+        },
+        "@solidjs/web": {
+            "optional": true
+        },
+        "react": {
+            "optional": true
+        },
+        "react-native": {
+            "optional": true
+        },
+        "solid-js": {
+            "optional": true
+        }
+    }
+}

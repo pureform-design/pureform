@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-9698b0d5f30a9769b490698dd00d0d788569f36efb6ccfabdf0bff33e6ec1d31",
+    "configHash": "sha256-518db45fa13c7b41997e01448075de0dc066d2f79217c822c9c0e727a926876d",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -21,7 +21,11 @@
                 "name": "rc",
                 "rank": 1,
                 "preRelease": "-rc.N",
-                "supports": ["major", "minor", "patch"],
+                "supports": [
+                    "major",
+                    "minor",
+                    "patch"
+                ],
                 "targets": {
                     "npm": {
                         "exact": true,
@@ -36,6 +40,22 @@
                         "tag": "next"
                     },
                     "npm-react-native": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-icons-material-symbols": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-icons-lucide": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-icons-phosphor": {
+                        "exact": true,
+                        "tag": "next"
+                    },
+                    "npm-icons-iconify": {
                         "exact": true,
                         "tag": "next"
                     },
@@ -50,7 +70,11 @@
                 "name": "stable",
                 "rank": 2,
                 "preRelease": null,
-                "supports": ["major", "minor", "patch"],
+                "supports": [
+                    "major",
+                    "minor",
+                    "patch"
+                ],
                 "targets": {
                     "npm": {
                         "exact": true,
@@ -65,6 +89,22 @@
                         "tag": "latest"
                     },
                     "npm-react-native": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-icons-material-symbols": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-icons-lucide": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-icons-phosphor": {
+                        "exact": true,
+                        "tag": "latest"
+                    },
+                    "npm-icons-iconify": {
                         "exact": true,
                         "tag": "latest"
                     },
@@ -209,7 +249,11 @@
                         {
                             "path": "bun.lock",
                             "kind": "lockfile",
-                            "refresh": ["bun", "install", "--lockfile-only"]
+                            "refresh": [
+                                "bun",
+                                "install",
+                                "--lockfile-only"
+                            ]
                         }
                     ],
                     "changelog": {
@@ -263,11 +307,15 @@
                         "rollup": true
                     },
                     "role": "driver",
-                    "dependsOn": ["core"],
+                    "dependsOn": [
+                        "core"
+                    ],
                     "versionSource": "packages/solid/package.json",
                     "trigger": {
                         "from": "paths",
-                        "include": ["packages/solid/**"]
+                        "include": [
+                            "packages/solid/**"
+                        ]
                     },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 },
@@ -283,11 +331,15 @@
                         "rollup": true
                     },
                     "role": "driver",
-                    "dependsOn": ["core"],
+                    "dependsOn": [
+                        "core"
+                    ],
                     "versionSource": "packages/react/package.json",
                     "trigger": {
                         "from": "paths",
-                        "include": ["packages/react/**"]
+                        "include": [
+                            "packages/react/**"
+                        ]
                     },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 },
@@ -303,11 +355,111 @@
                         "rollup": true
                     },
                     "role": "driver",
-                    "dependsOn": ["core"],
+                    "dependsOn": [
+                        "core"
+                    ],
                     "versionSource": "packages/react-native/package.json",
                     "trigger": {
                         "from": "paths",
-                        "include": ["packages/react-native/**"]
+                        "include": [
+                            "packages/react-native/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/icons-material-symbols": {
+                    "files": [
+                        {
+                            "path": "packages/icons-material-symbols/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/icons-material-symbols/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "dependsOn": [
+                        "core"
+                    ],
+                    "versionSource": "packages/icons-material-symbols/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/icons-material-symbols/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/icons-lucide": {
+                    "files": [
+                        {
+                            "path": "packages/icons-lucide/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/icons-lucide/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "dependsOn": [
+                        "core"
+                    ],
+                    "versionSource": "packages/icons-lucide/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/icons-lucide/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/icons-phosphor": {
+                    "files": [
+                        {
+                            "path": "packages/icons-phosphor/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/icons-phosphor/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "dependsOn": [
+                        "core"
+                    ],
+                    "versionSource": "packages/icons-phosphor/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/icons-phosphor/**"
+                        ]
+                    },
+                    "tag": "{{groupBaseName}}-v{{version}}"
+                },
+                "@pureform/icons-iconify": {
+                    "files": [
+                        {
+                            "path": "packages/icons-iconify/package.json",
+                            "kind": "manifest"
+                        }
+                    ],
+                    "changelog": {
+                        "path": "packages/icons-iconify/CHANGELOG.md",
+                        "rollup": true
+                    },
+                    "role": "driver",
+                    "dependsOn": [
+                        "core"
+                    ],
+                    "versionSource": "packages/icons-iconify/package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/icons-iconify/**"
+                        ]
                     },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 }
@@ -334,13 +486,21 @@
         },
         "publish": {
             "enabled": true,
-            "verify": [["bun", "run", "build:packages"]],
+            "verify": [
+                [
+                    "bun",
+                    "run",
+                    "build:packages"
+                ]
+            ],
             "publishers": [
                 {
                     "id": "npm",
                     "adapter": "npm",
                     "order": 1,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -451,7 +611,9 @@
                     "id": "npm-solid",
                     "adapter": "npm",
                     "order": 2,
-                    "groups": ["@pureform/solid"],
+                    "groups": [
+                        "@pureform/solid"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -466,7 +628,9 @@
                     "id": "npm-react",
                     "adapter": "npm",
                     "order": 3,
-                    "groups": ["@pureform/react"],
+                    "groups": [
+                        "@pureform/react"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -481,13 +645,83 @@
                     "id": "npm-react-native",
                     "adapter": "npm",
                     "order": 4,
-                    "groups": ["@pureform/react-native"],
+                    "groups": [
+                        "@pureform/react-native"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
                             {
                                 "name": "@pureform/react-native",
                                 "dir": "packages/react-native"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-icons-material-symbols",
+                    "adapter": "npm",
+                    "order": 5,
+                    "groups": [
+                        "@pureform/icons-material-symbols"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/icons-material-symbols",
+                                "dir": "packages/icons-material-symbols"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-icons-lucide",
+                    "adapter": "npm",
+                    "order": 6,
+                    "groups": [
+                        "@pureform/icons-lucide"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/icons-lucide",
+                                "dir": "packages/icons-lucide"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-icons-phosphor",
+                    "adapter": "npm",
+                    "order": 7,
+                    "groups": [
+                        "@pureform/icons-phosphor"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/icons-phosphor",
+                                "dir": "packages/icons-phosphor"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "id": "npm-icons-iconify",
+                    "adapter": "npm",
+                    "order": 8,
+                    "groups": [
+                        "@pureform/icons-iconify"
+                    ],
+                    "options": {
+                        "provenance": true,
+                        "packages": [
+                            {
+                                "name": "@pureform/icons-iconify",
+                                "dir": "packages/icons-iconify"
                             }
                         ]
                     }
