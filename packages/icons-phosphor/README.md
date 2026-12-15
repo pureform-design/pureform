@@ -32,7 +32,8 @@ export function Example() {
 ### Solid
 
 ```tsx
-import { PhosphorIcon, adaptPhosphor } from "@pureform/icons-phosphor/solid";
+import { House } from "phosphor-solid"; // or any Solid Phosphor component
+import { adaptPhosphor } from "@pureform/icons-phosphor/solid";
 import { Button } from "@pureform/solid/button";
 
 const HouseIcon = adaptPhosphor(House);
