@@ -35,39 +35,48 @@ function escapeAttr(value: string): string {
         .replace(/>/g, "&gt;");
 }
 
-function escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** Namespaces `id="..."` / `id='...'` attributes and their `url(#...)` / `href="#..."` /
- *  `href='#...'` references in an SVG body so multiple inline icons in the same document do not
- *  collide. */
+ *  `href='#...'` references in an SVG body in a single pass per pattern so multiple inline icons
+ *  in the same document do not collide, generated IDs are never rescanned, and `$` sequences are
+ *  inserted literally. */
 export function replaceSvgIds(body: string, prefix: string): string {
     if (!prefix) return body;
-    const ids = new Set<string>();
+    const idMap = new Map<string, string>();
     for (const match of body.matchAll(/\bid=(["'])([^"']+)\1/g)) {
-        if (match[2]) ids.add(match[2]);
+        const id = match[2];
+        if (id && !idMap.has(id)) {
+            idMap.set(id, `${prefix}-${id}`);
+        }
     }
-    if (ids.size === 0) return body;
-    let result = body;
-    for (const id of ids) {
-        const escaped = escapeRegExp(id);
-        const next = `${prefix}-${id}`;
-        result = result
-            .replace(
-                new RegExp(`\\bid=(["'])${escaped}\\1`, "g"),
-                `id=$1${next}$1`,
-            )
-            .replace(
-                new RegExp(`url\\((["']?)#${escaped}\\1\\)`, "g"),
-                `url($1#${next}$1)`,
-            )
-            .replace(
-                new RegExp(`\\b((?:xlink:)?href)=(["'])#${escaped}\\2`, "g"),
-                `$1=$2#${next}$2`,
-            );
-    }
-    return result;
+    if (idMap.size === 0) return body;
+    return body
+        .replace(
+            /\bid=(["'])([^"']+)\1/g,
+            (match, quote: string, id: string) => {
+                const next = idMap.get(id);
+                return next !== undefined
+                    ? `id=${quote}${next}${quote}`
+                    : match;
+            },
+        )
+        .replace(
+            /url\((["']?)#([^"')]+)\1\)/g,
+            (match, quote: string, id: string) => {
+                const next = idMap.get(id);
+                return next !== undefined
+                    ? `url(${quote}#${next}${quote})`
+                    : match;
+            },
+        )
+        .replace(
+            /\b((?:xlink:)?href)=(["'])#([^"']+)\2/g,
+            (match, attr: string, quote: string, id: string) => {
+                const next = idMap.get(id);
+                return next !== undefined
+                    ? `${attr}=${quote}#${next}${quote}`
+                    : match;
+            },
+        );
 }
 
 interface StageResult {

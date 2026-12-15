@@ -31,10 +31,28 @@ export function Example() {
 
 ### Solid
 
+Pass any Solid 2-compatible Phosphor icon component (a one-argument component accepting `{ size?, color?, weight?, mirrored? }`):
+
 ```tsx
-import { House } from "phosphor-solid"; // or any Solid Phosphor component
-import { adaptPhosphor } from "@pureform/icons-phosphor/solid";
+import {
+    type PhosphorComponentProps,
+    adaptPhosphor,
+} from "@pureform/icons-phosphor/solid";
 import { Button } from "@pureform/solid/button";
+
+function House(props: PhosphorComponentProps) {
+    return (
+        <svg
+            viewBox="0 0 256 256"
+            width={props.size ?? "1em"}
+            height={props.size ?? "1em"}
+            fill={props.color ?? "currentColor"}
+            data-weight={props.weight}
+        >
+            <path d="M218.83 103.77l-80-75.48a1.14 1.14 0 0 1-.11-.11 16 16 0 0 0-21.53 0l-.11.11-80 75.48A16 16 0 0 0 32 115.55V208a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16v-92.45a16 16 0 0 0-5.17-11.78z" />
+        </svg>
+    );
+}
 
 const HouseIcon = adaptPhosphor(House);
 
