@@ -127,6 +127,20 @@ describe("buildIconifySvg", () => {
             '<defs><linearGradient id="pf1-g"/></defs><path fill="url(#pf1-g)" href="#pf1-g"/>',
         );
     });
+
+    it("namespaces single-quoted SVG ids and href/url references", () => {
+        const attrs = buildIconifySvgAttributes(
+            {
+                body: "<defs><linearGradient id='g'/></defs><use xlink:href='#g' fill=\"url('#g')\" href='#g'/>",
+                width: 24,
+                height: 24,
+            },
+            { idPrefix: "pf2" },
+        );
+        expect(attrs.body).toBe(
+            "<defs><linearGradient id='pf2-g'/></defs><use xlink:href='#pf2-g' fill=\"url('#pf2-g')\" href='#pf2-g'/>",
+        );
+    });
 });
 
 describe("@pureform/icons-iconify/react", () => {

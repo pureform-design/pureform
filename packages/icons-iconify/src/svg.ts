@@ -39,13 +39,14 @@ function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Namespaces `id="..."` attributes and their `url(#...)` / `href="#..."` references in an SVG
- *  body so multiple inline icons in the same document do not collide. */
+/** Namespaces `id="..."` / `id='...'` attributes and their `url(#...)` / `href="#..."` /
+ *  `href='#...'` references in an SVG body so multiple inline icons in the same document do not
+ *  collide. */
 export function replaceSvgIds(body: string, prefix: string): string {
     if (!prefix) return body;
     const ids = new Set<string>();
-    for (const match of body.matchAll(/\bid="([^"]+)"/g)) {
-        if (match[1]) ids.add(match[1]);
+    for (const match of body.matchAll(/\bid=(["'])([^"']+)\1/g)) {
+        if (match[2]) ids.add(match[2]);
     }
     if (ids.size === 0) return body;
     let result = body;
@@ -53,11 +54,17 @@ export function replaceSvgIds(body: string, prefix: string): string {
         const escaped = escapeRegExp(id);
         const next = `${prefix}-${id}`;
         result = result
-            .replace(new RegExp(`\\bid="${escaped}"`, "g"), `id="${next}"`)
-            .replace(new RegExp(`url\\(#${escaped}\\)`, "g"), `url(#${next})`)
             .replace(
-                new RegExp(`\\b((?:xlink:)?href)="#${escaped}"`, "g"),
-                `$1="#${next}"`,
+                new RegExp(`\\bid=(["'])${escaped}\\1`, "g"),
+                `id=$1${next}$1`,
+            )
+            .replace(
+                new RegExp(`url\\((["']?)#${escaped}\\1\\)`, "g"),
+                `url($1#${next}$1)`,
+            )
+            .replace(
+                new RegExp(`\\b((?:xlink:)?href)=(["'])#${escaped}\\2`, "g"),
+                `$1=$2#${next}$2`,
             );
     }
     return result;
