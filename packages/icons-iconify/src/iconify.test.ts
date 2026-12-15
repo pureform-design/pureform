@@ -159,14 +159,14 @@ describe("buildIconifySvg", () => {
     it("namespaces SVG ids and references with whitespace around = and inside url()", () => {
         const attrs = buildIconifySvgAttributes(
             {
-                body: "<defs><linearGradient id = 'g'/></defs><use xlink:href = '#g' href = \"#g\" fill=\"url( '#g' )\"/>",
+                body: "<defs><linearGradient id = 'g'/></defs><use xlink:href = '#g' href = \"#g\" fill=\"url( '#g' )\" stroke=\"url( #g )\"/>",
                 width: 24,
                 height: 24,
             },
             { idPrefix: "pf3" },
         );
         expect(attrs.body).toBe(
-            "<defs><linearGradient id = 'pf3-g'/></defs><use xlink:href = '#pf3-g' href = \"#pf3-g\" fill=\"url( '#pf3-g' )\"/>",
+            "<defs><linearGradient id = 'pf3-g'/></defs><use xlink:href = '#pf3-g' href = \"#pf3-g\" fill=\"url( '#pf3-g' )\" stroke=\"url( #pf3-g )\"/>",
         );
     });
 });

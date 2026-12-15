@@ -60,7 +60,7 @@ export function replaceSvgIds(body: string, prefix: string): string {
             },
         )
         .replace(
-            /url\((\s*)(["']?)#([^"')]+)\2(\s*)\)/g,
+            /url\((\s*)(["']?)#([^"')\s]+)\2(\s*)\)/g,
             (
                 match,
                 before: string,
