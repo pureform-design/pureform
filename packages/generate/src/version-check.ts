@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { compareVersions, isVersion, satisfies } from "./semver";
 
 /** The core train: the packages released in lockstep at one version. Kept in step with
- *  `cog.toml`'s `core` by a test. */
+ *  `hatsu.config.lock.json`'s `core` by a test. */
 export const CORE_PACKAGES = [
     "@pureform/anatomy",
     "@pureform/animate-core",
@@ -23,12 +23,19 @@ export const CORE_PACKAGES = [
     "@pureform/css-adapter",
     "@pureform/css-lowering",
     "@pureform/generate",
+    "@pureform/icons-iconify",
+    "@pureform/icons-lucide",
+    "@pureform/icons-material-symbols",
+    "@pureform/icons-phosphor",
     "@pureform/js-effects",
     "@pureform/machines",
     "@pureform/material",
     "@pureform/panda-adapter",
     "@pureform/preset",
+    "@pureform/react",
+    "@pureform/react-native",
     "@pureform/rn-adapter",
+    "@pureform/solid",
     "@pureform/styling",
     "@pureform/styling-web",
     "@pureform/tailwind-adapter",
@@ -38,7 +45,7 @@ export const CORE_PACKAGES = [
     "@pureform/web-contracts",
 ] as const;
 
-/** The bindings: versioned on their own, each peering on the core with a range. */
+/** The framework binding packages, released as followers on the core train. */
 export const BINDING_PACKAGES = [
     "@pureform/solid",
     "@pureform/react",
@@ -60,7 +67,7 @@ export interface InstalledPackage {
  *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out. */
 export const findInstalled = (
     root: string,
-    names: readonly string[] = [...CORE_PACKAGES, ...BINDING_PACKAGES],
+    names: readonly string[] = CORE_PACKAGES,
 ): InstalledPackage[] => {
     const found: InstalledPackage[] = [];
     for (const name of names) {

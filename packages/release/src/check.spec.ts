@@ -13,6 +13,13 @@ const own = (name: string, path: string): ReleaseGroup => ({
     path,
     include: [`${path}/**`],
 });
+const follower = (name: string, path: string): ReleaseGroup => ({
+    name,
+    path,
+    include: [],
+    role: "follower",
+    follows: CORE_PACKAGE,
+});
 const pkg = (
     path: string,
     name: string,
@@ -100,6 +107,30 @@ describe("checkRelease", () => {
         ];
         expect(checkRelease(groups, workspace)).toEqual([
             "the core's packages differ in version: 0.2.0 (@scope/core); 0.1.0 (@scope/theme)",
+        ]);
+    });
+
+    test("passes when a follower group is in core and shares its version", () => {
+        const groups = [
+            corePackage("packages/core", "packages/theme", "packages/solid"),
+            follower("@scope/solid", "packages/solid"),
+        ];
+        const workspace = [
+            pkg("packages/core", "@scope/core"),
+            pkg("packages/theme", "@scope/theme"),
+            pkg("packages/solid", "@scope/solid"),
+            pkg("apps/demo", "@scope/demo"),
+        ];
+        expect(checkRelease(groups, workspace)).toEqual([]);
+    });
+
+    test("finds a follower group missing from core's trigger.include", () => {
+        const groups = [
+            corePackage("packages/core", "packages/theme"),
+            follower("@scope/solid", "packages/solid"),
+        ];
+        expect(checkRelease(groups, WORKSPACE)).toEqual([
+            "@scope/solid follows core but isn't in core's trigger.include",
         ]);
     });
 

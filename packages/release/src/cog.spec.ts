@@ -35,11 +35,44 @@ describe("parseHatsuGroups", () => {
                 name: CORE_PACKAGE,
                 path: ".",
                 include: ["packages/core/**", "packages/theme/**"],
+                role: "driver",
             },
             {
                 name: "@scope/solid",
                 path: "packages/solid",
                 include: ["packages/solid/**"],
+                role: "driver",
+            },
+        ]);
+    });
+
+    test("derives a follower group's path from its manifest file", () => {
+        const lock = JSON.stringify({
+            schemaVersion: 1,
+            config: {
+                versioning: {
+                    groups: {
+                        "@scope/solid": {
+                            role: "follower",
+                            follows: "core",
+                            files: [
+                                {
+                                    path: "packages/solid/package.json",
+                                    kind: "manifest",
+                                },
+                            ],
+                        },
+                    },
+                },
+            },
+        });
+        expect(parseHatsuGroups(lock)).toEqual([
+            {
+                name: "@scope/solid",
+                path: "packages/solid",
+                include: [],
+                role: "follower",
+                follows: "core",
             },
         ]);
     });

@@ -16,10 +16,10 @@ const RELEASED_DIR = "packages/";
 
 /**
  * Checks that hatsu.config.lock.json and the workspace agree: every package under `packages/`
- * is in exactly one release group (the core or its own group), every group entry
- * names a real package, the core's packages share one version, and a package's
- * `src/package-version.ts` matches its package.json. Returns the problems found, empty
- * when there are none.
+ * is in a release group (the core, a core follower, or its own independent group), every group
+ * entry names a real package, the core's packages (including followers) share one version, and
+ * a package's `src/package-version.ts` matches its package.json. Returns the problems found,
+ * empty when there are none.
  */
 export function checkRelease(
     groups: readonly ReleaseGroup[],
@@ -59,7 +59,13 @@ export function checkRelease(
                 `hatsu.config.lock.json group ${entry.name} is named ${found.name} in ${entry.path}/package.json`,
             );
         }
-        if (corePackagePaths.has(entry.path)) {
+        if (entry.follows === CORE_PACKAGE) {
+            if (!corePackagePaths.has(entry.path)) {
+                issues.push(
+                    `${entry.name} follows ${CORE_PACKAGE} but isn't in ${CORE_PACKAGE}'s trigger.include`,
+                );
+            }
+        } else if (corePackagePaths.has(entry.path)) {
             issues.push(
                 `${entry.name} is in the ${CORE_PACKAGE} and has its own hatsu.config.lock.json group; keep one`,
             );

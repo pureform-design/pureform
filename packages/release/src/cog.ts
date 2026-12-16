@@ -7,10 +7,18 @@ export interface ReleaseGroup {
     name: string;
     path: string;
     include: string[];
+    role?: "driver" | "follower";
+    follows?: string;
 }
 
 interface HatsuLockGroup {
+    role?: "driver" | "follower";
+    follows?: string;
     versionSource?: string;
+    files?: Array<{
+        path: string;
+        kind?: string;
+    }>;
     trigger?: {
         from?: string;
         include?: string[];
@@ -27,16 +35,25 @@ interface HatsuLock {
 
 /**
  * Reads `config.versioning.groups` from `hatsu.config.lock.json`: each group's
- * name, directory path (derived from `versionSource`), and `trigger.include` globs.
+ * name, directory path (derived from `versionSource` or its manifest file),
+ * `trigger.include` globs, and follower metadata when present.
  */
 export function parseHatsuGroups(json: string): ReleaseGroup[] {
     const parsed = JSON.parse(json) as HatsuLock;
     const groups = parsed.config?.versioning?.groups ?? {};
-    return Object.entries(groups).map(([name, group]) => ({
-        name,
-        path: group.versionSource ? dirname(group.versionSource) : ".",
-        include: group.trigger?.include ?? [],
-    }));
+    return Object.entries(groups).map(([name, group]) => {
+        const manifestPath =
+            group.versionSource ??
+            group.files?.find((file) => file.kind === "manifest")?.path ??
+            group.files?.[0]?.path;
+        return {
+            name,
+            path: manifestPath ? dirname(manifestPath) : ".",
+            include: group.trigger?.include ?? [],
+            ...(group.role ? { role: group.role } : {}),
+            ...(group.follows ? { follows: group.follows } : {}),
+        };
+    });
 }
 
 /**

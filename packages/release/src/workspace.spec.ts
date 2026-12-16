@@ -212,10 +212,21 @@ describe("this repository", () => {
         );
     });
 
-    test("bindings keep their own versions", () => {
-        const names = new Set(readHatsuGroups(root).map((entry) => entry.name));
-        expect(names).toContain("@pureform/solid");
-        const core = releasePaths(readHatsuGroups(root), CORE_PACKAGE);
-        expect(core).not.toContain("packages/solid");
+    test("bindings follow the core train", () => {
+        const groups = readHatsuGroups(root);
+        const byName = new Map(groups.map((entry) => [entry.name, entry]));
+        const core = releasePaths(groups, CORE_PACKAGE);
+        for (const [name, path] of [
+            ["@pureform/solid", "packages/solid"],
+            ["@pureform/react", "packages/react"],
+            ["@pureform/react-native", "packages/react-native"],
+        ] as const) {
+            expect(byName.get(name)).toMatchObject({
+                path,
+                role: "follower",
+                follows: CORE_PACKAGE,
+            });
+            expect(core).toContain(path);
+        }
     });
 });

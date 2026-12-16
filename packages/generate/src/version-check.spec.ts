@@ -42,9 +42,9 @@ describe("CORE_TRAIN_PACKAGES", () => {
         expect([...CORE_PACKAGES]).toEqual(train);
     });
 
-    it("leaves the bindings out", () => {
+    it("includes the bindings", () => {
         for (const binding of BINDING_PACKAGES) {
-            expect(CORE_PACKAGES).not.toContain(binding);
+            expect(CORE_PACKAGES).toContain(binding);
         }
     });
 });
@@ -60,7 +60,7 @@ describe("findInstalled", () => {
                     ([path, json]) => [`app/${path}`, json],
                 ),
             ),
-            ...installed("@pureform/solid", "0.2.0", {
+            ...installed("@pureform/solid", "0.4.0", {
                 peerDependencies: { "@pureform/styling": "^0.4" },
             }),
             "app/package.json": { name: "app" },
@@ -68,23 +68,26 @@ describe("findInstalled", () => {
         const found = findInstalled(`${root}/app`);
         expect(found.map((entry) => [entry.name, entry.version])).toEqual([
             ["@pureform/core", "0.4.0"],
+            ["@pureform/solid", "0.4.0"],
             ["@pureform/styling", "0.3.0"],
-            ["@pureform/solid", "0.2.0"],
         ]);
-        expect(found[2]?.peerDependencies).toEqual({
+        expect(found[1]?.peerDependencies).toEqual({
             "@pureform/styling": "^0.4",
         });
     });
 });
 
 describe("checkTrain", () => {
-    it("passes one version, and bindings whose ranges include it", () => {
+    it("passes one version, and non-train packages whose peer ranges include it", () => {
         const check = checkVersions([
             pkg("@pureform/core", "0.4.1"),
             pkg("@pureform/styling", "0.4.1"),
-            pkg("@pureform/solid", "0.2.0", {
+            pkg("@pureform/solid", "0.4.1", {
                 "@pureform/styling": "^0.4",
                 "solid-js": "2.0.0-rc.15",
+            }),
+            pkg("@acme/pureform-plugin", "0.2.0", {
+                "@pureform/styling": "^0.4",
             }),
         ]);
         expect(check).toEqual({
@@ -139,15 +142,17 @@ describe("checkTrain", () => {
         );
     });
 
-    it("names a binding whose peer range excludes the train", () => {
+    it("names a non-train package whose peer range excludes the train", () => {
         const check = checkVersions([
             pkg("@pureform/styling", "0.5.0"),
-            pkg("@pureform/react", "0.2.3", { "@pureform/styling": "^0.4" }),
+            pkg("@acme/pureform-plugin", "0.2.3", {
+                "@pureform/styling": "^0.4",
+            }),
         ]);
         expect(check.problems).toEqual([
             {
                 kind: "peer",
-                name: "@pureform/react",
+                name: "@acme/pureform-plugin",
                 version: "0.2.3",
                 peer: "@pureform/styling",
                 range: "^0.4",
@@ -155,10 +160,10 @@ describe("checkTrain", () => {
             },
         ]);
         expect(check.message).toContain(
-            "@pureform/react 0.2.3 works with @pureform/styling ^0.4, not 0.5.0.",
+            "@acme/pureform-plugin 0.2.3 works with @pureform/styling ^0.4, not 0.5.0.",
         );
         expect(check.message).toContain(
-            "Install a @pureform/react release made for core-train 0.5.0 (@pureform/react@latest), or install the core train at a version in ^0.4.",
+            "Install a @acme/pureform-plugin release made for core-train 0.5.0 (@acme/pureform-plugin@latest), or install the core train at a version in ^0.4.",
         );
     });
 });
