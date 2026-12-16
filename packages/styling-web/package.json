@@ -20,25 +20,13 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
         },
         "./theme-vars": {
             "types": "./dist/theme-vars.d.ts",
-            "import": {
-                "development": "./src/theme-vars.ts",
-                "default": "./dist/theme-vars.mjs"
-            },
-            "require": {
-                "development": "./src/theme-vars.ts",
-                "default": "./dist/theme-vars.mjs"
-            }
+            "import": "./dist/theme-vars.mjs",
+            "require": "./dist/theme-vars.mjs"
         }
     },
     "publishConfig": {

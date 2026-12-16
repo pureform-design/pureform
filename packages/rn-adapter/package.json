@@ -19,113 +19,53 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
         },
         "./react": {
             "types": "./dist/react.d.ts",
-            "import": {
-                "development": "./src/react.ts",
-                "default": "./dist/react.mjs"
-            },
-            "require": {
-                "development": "./src/react.ts",
-                "default": "./dist/react.mjs"
-            }
+            "import": "./dist/react.mjs",
+            "require": "./dist/react.mjs"
         },
         "./animated": {
             "types": "./dist/animated.d.ts",
-            "import": {
-                "development": "./src/animated.ts",
-                "default": "./dist/animated.mjs"
-            },
-            "require": {
-                "development": "./src/animated.ts",
-                "default": "./dist/animated.mjs"
-            }
+            "import": "./dist/animated.mjs",
+            "require": "./dist/animated.mjs"
         },
         "./svg": {
             "types": "./dist/svg.d.ts",
-            "import": {
-                "development": "./src/svg.ts",
-                "default": "./dist/svg.mjs"
-            },
-            "require": {
-                "development": "./src/svg.ts",
-                "default": "./dist/svg.mjs"
-            }
+            "import": "./dist/svg.mjs",
+            "require": "./dist/svg.mjs"
         },
         "./reanimated": {
             "types": "./dist/reanimated.d.ts",
-            "import": {
-                "development": "./src/reanimated.ts",
-                "default": "./dist/reanimated.mjs"
-            },
-            "require": {
-                "development": "./src/reanimated.ts",
-                "default": "./dist/reanimated.mjs"
-            }
+            "import": "./dist/reanimated.mjs",
+            "require": "./dist/reanimated.mjs"
         },
         "./reanimated-svg": {
             "types": "./dist/reanimated-svg.d.ts",
-            "import": {
-                "development": "./src/reanimated-svg.ts",
-                "default": "./dist/reanimated-svg.mjs"
-            },
-            "require": {
-                "development": "./src/reanimated-svg.ts",
-                "default": "./dist/reanimated-svg.mjs"
-            }
+            "import": "./dist/reanimated-svg.mjs",
+            "require": "./dist/reanimated-svg.mjs"
         },
         "./metro": {
             "types": "./dist/metro.d.ts",
-            "import": {
-                "development": "./src/metro.ts",
-                "default": "./dist/metro.mjs"
-            },
-            "require": {
-                "development": "./src/metro.ts",
-                "default": "./dist/metro.mjs"
-            }
+            "import": "./dist/metro.mjs",
+            "require": "./dist/metro.mjs"
         },
         "./metro-transformer": {
             "types": "./dist/metro-transformer.d.ts",
-            "import": {
-                "development": "./src/metro-transformer.ts",
-                "default": "./dist/metro-transformer.mjs"
-            },
-            "require": {
-                "development": "./src/metro-transformer.ts",
-                "default": "./dist/metro-transformer.mjs"
-            }
+            "import": "./dist/metro-transformer.mjs",
+            "require": "./dist/metro-transformer.mjs"
         },
         "./factory": {
             "types": "./dist/factory.d.ts",
-            "import": {
-                "development": "./src/factory.ts",
-                "default": "./dist/factory.mjs"
-            },
-            "require": {
-                "development": "./src/factory.ts",
-                "default": "./dist/factory.mjs"
-            }
+            "import": "./dist/factory.mjs",
+            "require": "./dist/factory.mjs"
         },
         "./codegen": {
             "types": "./dist/codegen.d.ts",
-            "import": {
-                "development": "./src/codegen.ts",
-                "default": "./dist/codegen.mjs"
-            },
-            "require": {
-                "development": "./src/codegen.ts",
-                "default": "./dist/codegen.mjs"
-            }
+            "import": "./dist/codegen.mjs",
+            "require": "./dist/codegen.mjs"
         }
     },
     "publishConfig": {

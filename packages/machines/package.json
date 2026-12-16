@@ -20,290 +20,167 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs"
         },
         "./button": {
             "types": "./dist/button/index.d.ts",
-            "import": {
-                "development": "./src/button/index.ts",
-                "default": "./dist/button.mjs"
-            }
+            "import": "./dist/button.mjs"
         },
         "./checkbox": {
             "types": "./dist/checkbox.d.ts",
-            "import": {
-                "development": "./src/checkbox.ts",
-                "default": "./dist/checkbox.mjs"
-            }
+            "import": "./dist/checkbox.mjs"
         },
         "./switch": {
             "types": "./dist/switch.d.ts",
-            "import": {
-                "development": "./src/switch.ts",
-                "default": "./dist/switch.mjs"
-            }
+            "import": "./dist/switch.mjs"
         },
         "./clipboard": {
             "types": "./dist/clipboard.d.ts",
-            "import": {
-                "development": "./src/clipboard.ts",
-                "default": "./dist/clipboard.mjs"
-            }
+            "import": "./dist/clipboard.mjs"
         },
         "./rating-group": {
             "types": "./dist/rating-group.d.ts",
-            "import": {
-                "development": "./src/rating-group.ts",
-                "default": "./dist/rating-group.mjs"
-            }
+            "import": "./dist/rating-group.mjs"
         },
         "./radio-group": {
             "types": "./dist/radio-group.d.ts",
-            "import": {
-                "development": "./src/radio-group.ts",
-                "default": "./dist/radio-group.mjs"
-            }
+            "import": "./dist/radio-group.mjs"
         },
         "./select": {
             "types": "./dist/select.d.ts",
-            "import": {
-                "development": "./src/select.ts",
-                "default": "./dist/select.mjs"
-            }
+            "import": "./dist/select.mjs"
         },
         "./menu": {
             "types": "./dist/menu.d.ts",
-            "import": {
-                "development": "./src/menu.ts",
-                "default": "./dist/menu.mjs"
-            }
+            "import": "./dist/menu.mjs"
         },
         "./dialog": {
             "types": "./dist/dialog.d.ts",
-            "import": {
-                "development": "./src/dialog.ts",
-                "default": "./dist/dialog.mjs"
-            }
+            "import": "./dist/dialog.mjs"
         },
         "./popover": {
             "types": "./dist/popover.d.ts",
-            "import": {
-                "development": "./src/popover.ts",
-                "default": "./dist/popover.mjs"
-            }
+            "import": "./dist/popover.mjs"
         },
         "./tooltip": {
             "types": "./dist/tooltip.d.ts",
-            "import": {
-                "development": "./src/tooltip.ts",
-                "default": "./dist/tooltip.mjs"
-            }
+            "import": "./dist/tooltip.mjs"
         },
         "./presence": {
             "types": "./dist/presence.d.ts",
-            "import": {
-                "development": "./src/presence.ts",
-                "default": "./dist/presence.mjs"
-            }
+            "import": "./dist/presence.mjs"
         },
         "./tabs": {
             "types": "./dist/tabs.d.ts",
-            "import": {
-                "development": "./src/tabs.ts",
-                "default": "./dist/tabs.mjs"
-            }
+            "import": "./dist/tabs.mjs"
         },
         "./selection-list": {
             "types": "./dist/selection-list.d.ts",
-            "import": {
-                "development": "./src/selection-list.ts",
-                "default": "./dist/selection-list.mjs"
-            }
+            "import": "./dist/selection-list.mjs"
         },
         "./button-group": {
             "types": "./dist/button-group.d.ts",
-            "import": {
-                "development": "./src/button-group.ts",
-                "default": "./dist/button-group.mjs"
-            }
+            "import": "./dist/button-group.mjs"
         },
         "./navigation": {
             "types": "./dist/navigation/index.d.ts",
-            "import": {
-                "development": "./src/navigation/index.ts",
-                "default": "./dist/navigation.mjs"
-            }
+            "import": "./dist/navigation.mjs"
         },
         "./snackbar": {
             "types": "./dist/snackbar/index.d.ts",
-            "import": {
-                "development": "./src/snackbar/index.ts",
-                "default": "./dist/snackbar.mjs"
-            }
+            "import": "./dist/snackbar.mjs"
         },
         "./stepper": {
             "types": "./dist/stepper/index.d.ts",
-            "import": {
-                "development": "./src/stepper/index.ts",
-                "default": "./dist/stepper.mjs"
-            }
+            "import": "./dist/stepper.mjs"
         },
         "./ripple": {
             "types": "./dist/ripple/index.d.ts",
-            "import": {
-                "development": "./src/ripple/index.ts",
-                "default": "./dist/ripple.mjs"
-            }
+            "import": "./dist/ripple.mjs"
         },
         "./time-picker": {
             "types": "./dist/time-picker/index.d.ts",
-            "import": {
-                "development": "./src/time-picker/index.ts",
-                "default": "./dist/time-picker.mjs"
-            }
+            "import": "./dist/time-picker.mjs"
         },
         "./table": {
             "types": "./dist/table/index.d.ts",
-            "import": {
-                "development": "./src/table/index.ts",
-                "default": "./dist/table.mjs"
-            }
+            "import": "./dist/table.mjs"
         },
         "./text-field": {
             "types": "./dist/text-field/index.d.ts",
-            "import": {
-                "development": "./src/text-field/index.ts",
-                "default": "./dist/text-field.mjs"
-            }
+            "import": "./dist/text-field.mjs"
         },
         "./slider": {
             "types": "./dist/slider/index.d.ts",
-            "import": {
-                "development": "./src/slider/index.ts",
-                "default": "./dist/slider.mjs"
-            }
+            "import": "./dist/slider.mjs"
         },
         "./combobox": {
             "types": "./dist/combobox/index.d.ts",
-            "import": {
-                "development": "./src/combobox/index.ts",
-                "default": "./dist/combobox.mjs"
-            }
+            "import": "./dist/combobox.mjs"
         },
         "./date-picker": {
             "types": "./dist/date-picker/index.d.ts",
-            "import": {
-                "development": "./src/date-picker/index.ts",
-                "default": "./dist/date-picker.mjs"
-            }
+            "import": "./dist/date-picker.mjs"
         },
         "./date-input": {
             "types": "./dist/date-input/index.d.ts",
-            "import": {
-                "development": "./src/date-input/index.ts",
-                "default": "./dist/date-input.mjs"
-            }
+            "import": "./dist/date-input.mjs"
         },
         "./file-upload": {
             "types": "./dist/file-upload/index.d.ts",
-            "import": {
-                "development": "./src/file-upload/index.ts",
-                "default": "./dist/file-upload.mjs"
-            }
+            "import": "./dist/file-upload.mjs"
         },
         "./tags-input": {
             "types": "./dist/tags-input/index.d.ts",
-            "import": {
-                "development": "./src/tags-input/index.ts",
-                "default": "./dist/tags-input.mjs"
-            }
+            "import": "./dist/tags-input.mjs"
         },
         "./paginator": {
             "types": "./dist/paginator/index.d.ts",
-            "import": {
-                "development": "./src/paginator/index.ts",
-                "default": "./dist/paginator.mjs"
-            }
+            "import": "./dist/paginator.mjs"
         },
         "./carousel": {
             "types": "./dist/carousel/index.d.ts",
-            "import": {
-                "development": "./src/carousel/index.ts",
-                "default": "./dist/carousel.mjs"
-            }
+            "import": "./dist/carousel.mjs"
         },
         "./accordion": {
             "types": "./dist/accordion/index.d.ts",
-            "import": {
-                "development": "./src/accordion/index.ts",
-                "default": "./dist/accordion.mjs"
-            }
+            "import": "./dist/accordion.mjs"
         },
         "./number-input": {
             "types": "./dist/number-input/index.d.ts",
-            "import": {
-                "development": "./src/number-input/index.ts",
-                "default": "./dist/number-input.mjs"
-            }
+            "import": "./dist/number-input.mjs"
         },
         "./pin-input": {
             "types": "./dist/pin-input/index.d.ts",
-            "import": {
-                "development": "./src/pin-input/index.ts",
-                "default": "./dist/pin-input.mjs"
-            }
+            "import": "./dist/pin-input.mjs"
         },
         "./color-picker": {
             "types": "./dist/color-picker/index.d.ts",
-            "import": {
-                "development": "./src/color-picker/index.ts",
-                "default": "./dist/color-picker.mjs"
-            }
+            "import": "./dist/color-picker.mjs"
         },
         "./splitter": {
             "types": "./dist/splitter/index.d.ts",
-            "import": {
-                "development": "./src/splitter/index.ts",
-                "default": "./dist/splitter.mjs"
-            }
+            "import": "./dist/splitter.mjs"
         },
         "./avatar": {
             "types": "./dist/avatar/index.d.ts",
-            "import": {
-                "development": "./src/avatar/index.ts",
-                "default": "./dist/avatar.mjs"
-            }
+            "import": "./dist/avatar.mjs"
         },
         "./tree-view": {
             "types": "./dist/tree-view/index.d.ts",
-            "import": {
-                "development": "./src/tree-view/index.ts",
-                "default": "./dist/tree-view.mjs"
-            }
+            "import": "./dist/tree-view.mjs"
         },
         "./toast": {
             "types": "./dist/toast/index.d.ts",
-            "import": {
-                "development": "./src/toast/index.ts",
-                "default": "./dist/toast.mjs"
-            }
+            "import": "./dist/toast.mjs"
         },
         "./form": {
             "types": "./dist/form/index.d.ts",
-            "import": {
-                "development": "./src/form/index.ts",
-                "default": "./dist/form.mjs"
-            }
+            "import": "./dist/form.mjs"
         },
         "./interaction": {
             "types": "./dist/interaction/index.d.ts",
-            "import": {
-                "development": "./src/interaction/index.ts",
-                "default": "./dist/interaction.mjs"
-            }
+            "import": "./dist/interaction.mjs"
         }
     },
     "publishConfig": {

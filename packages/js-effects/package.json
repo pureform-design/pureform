@@ -19,25 +19,13 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
         },
         "./core": {
             "types": "./dist/core.d.ts",
-            "import": {
-                "development": "./src/core.ts",
-                "default": "./dist/core.mjs"
-            },
-            "require": {
-                "development": "./src/core.ts",
-                "default": "./dist/core.mjs"
-            }
+            "import": "./dist/core.mjs",
+            "require": "./dist/core.mjs"
         }
     },
     "publishConfig": {
