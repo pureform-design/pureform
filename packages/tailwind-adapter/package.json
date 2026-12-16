@@ -19,25 +19,13 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
         },
         "./codegen": {
             "types": "./dist/codegen.d.ts",
-            "import": {
-                "development": "./src/codegen.ts",
-                "default": "./dist/codegen.mjs"
-            },
-            "require": {
-                "development": "./src/codegen.ts",
-                "default": "./dist/codegen.mjs"
-            }
+            "import": "./dist/codegen.mjs",
+            "require": "./dist/codegen.mjs"
         }
     },
     "publishConfig": {

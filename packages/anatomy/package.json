@@ -20,25 +20,13 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
         },
         "./derive": {
             "types": "./dist/derive.d.ts",
-            "import": {
-                "development": "./src/derive.ts",
-                "default": "./dist/derive.mjs"
-            },
-            "require": {
-                "development": "./src/derive.ts",
-                "default": "./dist/derive.mjs"
-            }
+            "import": "./dist/derive.mjs",
+            "require": "./dist/derive.mjs"
         }
     },
     "publishConfig": {

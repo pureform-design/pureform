@@ -368,11 +368,20 @@ function sourceEntries(name: string): string[] {
     return Object.entries(manifest.exports ?? {}).flatMap(([key, target]) => {
         if (key.includes("*") || key.includes("fixtures")) return [];
         const conditions = target as {
-            import?: { development?: string };
+            types?: string;
+            import?: string | { development?: string };
             development?: string;
         };
+        const devEntry =
+            (typeof conditions.import === "object"
+                ? conditions.import.development
+                : undefined) ?? conditions.development;
         const entry =
-            conditions.import?.development ?? conditions.development ?? "";
+            devEntry ??
+            conditions.types
+                ?.replace(/^\.\/dist\//, "./src/")
+                .replace(/\.d\.ts$/, ".ts") ??
+            "";
         return entry.endsWith(".ts") ? [join(root, path, entry)] : [];
     });
 }

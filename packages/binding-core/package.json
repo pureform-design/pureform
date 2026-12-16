@@ -20,47 +20,23 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./dist/index.mjs"
-            }
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
         },
         "./interaction": {
             "types": "./dist/interaction.d.ts",
-            "import": {
-                "development": "./src/interaction.ts",
-                "default": "./dist/interaction.mjs"
-            },
-            "require": {
-                "development": "./src/interaction.ts",
-                "default": "./dist/interaction.mjs"
-            }
+            "import": "./dist/interaction.mjs",
+            "require": "./dist/interaction.mjs"
         },
         "./indication": {
             "types": "./dist/indication.d.ts",
-            "import": {
-                "development": "./src/indication.ts",
-                "default": "./dist/indication.mjs"
-            },
-            "require": {
-                "development": "./src/indication.ts",
-                "default": "./dist/indication.mjs"
-            }
+            "import": "./dist/indication.mjs",
+            "require": "./dist/indication.mjs"
         },
         "./usage": {
             "types": "./dist/usage.d.ts",
-            "import": {
-                "development": "./src/usage.ts",
-                "default": "./dist/usage.mjs"
-            },
-            "require": {
-                "development": "./src/usage.ts",
-                "default": "./dist/usage.mjs"
-            }
+            "import": "./dist/usage.mjs",
+            "require": "./dist/usage.mjs"
         }
     },
     "publishConfig": {
