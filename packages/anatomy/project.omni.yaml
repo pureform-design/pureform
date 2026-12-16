@@ -31,6 +31,8 @@ tasks:
   # Rewrites src/generated.ts from the preset's components; run it after changing the preset.
   generate:
     exec: bun run generate
+    dependencies:
+      - ^build
     cache:
       enabled: false
 

@@ -33,7 +33,7 @@
         "access": "public"
     },
     "scripts": {
-        "generate": "bun --conditions=development ./scripts/generate.ts"
+        "generate": "bun ./scripts/generate.ts"
     },
     "dependencies": {
         "@pureform/core": "workspace:^"
