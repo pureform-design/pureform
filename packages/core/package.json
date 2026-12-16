@@ -1,6 +1,6 @@
 {
     "name": "@pureform/core",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "Agnostic styling AST and config contract (Layer 1)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

@@ -1,6 +1,6 @@
 {
     "name": "@pureform/theme",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "Typed design system contracts and the providers that fill them",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
