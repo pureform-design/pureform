@@ -1,6 +1,6 @@
 {
     "name": "@pureform/styling-web",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "The web half of the style runtime: class factory outputs, instance tokens as CSS vars, runtime CSS themes, and the web registry",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

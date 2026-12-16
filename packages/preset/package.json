@@ -1,6 +1,6 @@
 {
     "name": "@pureform/preset",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "pureform's design system as a composed core config",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
