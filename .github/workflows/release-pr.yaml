@@ -37,7 +37,7 @@ jobs:
     outputs:
       matrix: ${{ steps.filter.outputs.matrix }}
     env:
-      ALL_LINES: '[{"line":"core","key":"0"},{"line":"@pureform/solid","key":"1"},{"line":"@pureform/react","key":"2"},{"line":"@pureform/react-native","key":"3"},{"line":"@pureform/icons-material-symbols","key":"4"},{"line":"@pureform/icons-lucide","key":"5"},{"line":"@pureform/icons-phosphor","key":"6"},{"line":"@pureform/icons-iconify","key":"7"}]'
+      ALL_LINES: '[{"line":"core","key":"0"}]'
       INPUT_LINE: ${{ inputs.line }}
     steps:
       - name: Select driver lines
