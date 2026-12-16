@@ -1,6 +1,6 @@
 {
     "name": "@pureform/animate-core",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "Platform-neutral animation coordination and driver contracts",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

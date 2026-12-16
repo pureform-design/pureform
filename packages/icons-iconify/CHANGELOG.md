@@ -1,0 +1,7 @@
+## [v0.1.0-rc.2] - 2026-12-16
+
+#### Bug Fixes
+- (**packages**) point published package exports directly to dist (#43) - (6a551b1) - Clarence Delmacio Manuel
+
+#### Features
+- (**icons**) add Wave 1 @pureform/icons-* packages and adopt Material Symbols in solid-demo (#36) - (56acaa4) - Clarence Delmacio Manuel
