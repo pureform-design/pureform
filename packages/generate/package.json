@@ -1,6 +1,6 @@
 {
     "name": "@pureform/generate",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "The build step the bundler plugin and the CLI share: loads pureform.config.ts, runs the target adapter's codegen, and writes .pureform/",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

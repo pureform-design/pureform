@@ -1,6 +1,6 @@
 {
     "name": "@pureform/styling",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "Framework- and target-free style runtime: component and factory types, the registry, and selection caches",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

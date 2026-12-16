@@ -1,6 +1,6 @@
 {
     "name": "@pureform/bundler",
-    "version": "0.1.0-rc.1",
+    "version": "0.1.0-rc.2",
     "description": "The pureform bundler plugin (Vite, Rollup, Rolldown, esbuild, Metro) over @pureform/generate: writes .pureform/ when dev or build starts, serves virtual:pureform/registry, and regenerates in dev",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
