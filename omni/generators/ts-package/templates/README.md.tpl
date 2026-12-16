@@ -80,6 +80,8 @@ Run them with omni, for example `omni run test -p {{ vars.full_package_name }}`.
 
 {% if inputs.release_group == 'core' -%}
 Versioned with the core: one version, shared with every core package.
+{% elif inputs.release_group == 'follower' -%}
+Follows the core version, with its own tag and changelog.
 {% elif inputs.release_group == 'binding' -%}
 A binding: its own version, peering on the core.
 {% elif inputs.release_group == 'tooling' -%}

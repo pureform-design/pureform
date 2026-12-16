@@ -89,6 +89,8 @@ inputs:
     allowed:
       - name: Core (one version with every core package)
         value: core
+      - name: Follower (follows core version, with its own tag and changelog)
+        value: follower
       - name: Binding (its own version, peering on the core)
         value: binding
       - name: Tooling (internal, its own version)
@@ -210,6 +212,35 @@ actions:
       - content: |2-
                         { name: "{{ vars.full_package_name }}", dir: "{{ vars.generated_dir }}" },
         pattern: "@anchor:new-core-npm-package"
+
+  - if: "{{ inputs.release_group | default(value='none') == 'follower' }}"
+    type: prepend-content
+    target: hatsu_config
+    entries:
+      - content: |2-
+                        "{{ vars.generated_dir }}/**",
+        pattern: "@anchor:new-core-trigger"
+      - content: |2-
+            "{{ vars.full_package_name }}": {
+                role: "follower",
+                follows: "core",
+                tag: "{% raw %}{{groupBaseName}}-v{{version}}{% endraw %}",
+                files: [{ path: "{{ vars.generated_dir }}/package.json", kind: "manifest" }],
+                changelog: {
+                    path: "{{ vars.generated_dir }}/CHANGELOG.md",
+                    scope: ["{{ vars.generated_dir }}/**"],
+                    rollup: true,
+                },
+            },
+        pattern: "@anchor:new-follower-package"
+
+  - if: "{{ inputs.release_group | default(value='none') == 'follower' and inputs.published }}"
+    type: prepend-content
+    target: hatsu_config
+    entries:
+      - content: |2-
+            { id: "npm-{{ inputs.package_name }}", group: "{{ vars.full_package_name }}", dir: "{{ vars.generated_dir }}" },
+        pattern: "@anchor:new-follower-npm-package"
 
   - if: "{{ inputs.release_group | default(value='none') == 'binding' }}"
     type: prepend-content

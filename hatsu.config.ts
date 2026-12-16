@@ -4,7 +4,7 @@ import { githubActions } from "@hatsu-js/presets";
 const SOURCE_VERSION_PATTERN = '^export const VERSION = "(?<version>[^"]+)";$';
 const SOURCE_VERSION_REPLACE = 'export const VERSION = "{{version}}";';
 
-const INDEPENDENT_NPM_GROUPS = [
+const FOLLOWER_NPM_GROUPS = [
     { id: "npm-solid", group: "@pureform/solid", dir: "packages/solid" },
     { id: "npm-react", group: "@pureform/react", dir: "packages/react" },
     {
@@ -32,13 +32,24 @@ const INDEPENDENT_NPM_GROUPS = [
         group: "@pureform/icons-iconify",
         dir: "packages/icons-iconify",
     },
-    // @anchor:new-independent-npm-package
+    // @anchor:new-follower-npm-package
 ] as const;
+
+const INDEPENDENT_NPM_GROUPS: ReadonlyArray<{
+    id: string;
+    group: string;
+    dir: string;
+}> = [
+    // @anchor:new-independent-npm-package
+];
 
 const npmTargets = (tag: string) => ({
     npm: { tag },
     ...Object.fromEntries(
-        INDEPENDENT_NPM_GROUPS.map((entry) => [entry.id, { tag }]),
+        [...FOLLOWER_NPM_GROUPS, ...INDEPENDENT_NPM_GROUPS].map((entry) => [
+            entry.id,
+            { tag },
+        ]),
     ),
 });
 
@@ -107,6 +118,13 @@ export default defineConfig(githubActions(), {
                         "packages/type-utils/**",
                         "packages/utils/**",
                         "packages/web-contracts/**",
+                        "packages/solid/**",
+                        "packages/react/**",
+                        "packages/react-native/**",
+                        "packages/icons-material-symbols/**",
+                        "packages/icons-lucide/**",
+                        "packages/icons-phosphor/**",
+                        "packages/icons-iconify/**",
                         // @anchor:new-core-trigger
                     ],
                 },
@@ -221,41 +239,34 @@ export default defineConfig(githubActions(), {
                 changelog: { path: "CHANGELOG.md", rollup: true },
             },
             "@pureform/solid": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/solid/package.json",
-                trigger: { from: "paths", include: ["packages/solid/**"] },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     { path: "packages/solid/package.json", kind: "manifest" },
                 ],
                 changelog: {
                     path: "packages/solid/CHANGELOG.md",
+                    scope: ["packages/solid/**"],
                     rollup: true,
                 },
             },
             "@pureform/react": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/react/package.json",
-                trigger: { from: "paths", include: ["packages/react/**"] },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     { path: "packages/react/package.json", kind: "manifest" },
                 ],
                 changelog: {
                     path: "packages/react/CHANGELOG.md",
+                    scope: ["packages/react/**"],
                     rollup: true,
                 },
             },
             "@pureform/react-native": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/react-native/package.json",
-                trigger: {
-                    from: "paths",
-                    include: ["packages/react-native/**"],
-                },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     {
@@ -265,17 +276,13 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: {
                     path: "packages/react-native/CHANGELOG.md",
+                    scope: ["packages/react-native/**"],
                     rollup: true,
                 },
             },
             "@pureform/icons-material-symbols": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/icons-material-symbols/package.json",
-                trigger: {
-                    from: "paths",
-                    include: ["packages/icons-material-symbols/**"],
-                },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     {
@@ -285,17 +292,13 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: {
                     path: "packages/icons-material-symbols/CHANGELOG.md",
+                    scope: ["packages/icons-material-symbols/**"],
                     rollup: true,
                 },
             },
             "@pureform/icons-lucide": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/icons-lucide/package.json",
-                trigger: {
-                    from: "paths",
-                    include: ["packages/icons-lucide/**"],
-                },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     {
@@ -305,17 +308,13 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: {
                     path: "packages/icons-lucide/CHANGELOG.md",
+                    scope: ["packages/icons-lucide/**"],
                     rollup: true,
                 },
             },
             "@pureform/icons-phosphor": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/icons-phosphor/package.json",
-                trigger: {
-                    from: "paths",
-                    include: ["packages/icons-phosphor/**"],
-                },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     {
@@ -325,17 +324,13 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: {
                     path: "packages/icons-phosphor/CHANGELOG.md",
+                    scope: ["packages/icons-phosphor/**"],
                     rollup: true,
                 },
             },
             "@pureform/icons-iconify": {
-                role: "driver",
-                dependsOn: ["core"],
-                versionSource: "packages/icons-iconify/package.json",
-                trigger: {
-                    from: "paths",
-                    include: ["packages/icons-iconify/**"],
-                },
+                role: "follower",
+                follows: "core",
                 tag: "{{groupBaseName}}-v{{version}}",
                 files: [
                     {
@@ -345,9 +340,11 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: {
                     path: "packages/icons-iconify/CHANGELOG.md",
+                    scope: ["packages/icons-iconify/**"],
                     rollup: true,
                 },
             },
+            // @anchor:new-follower-package
             // @anchor:new-binding-package
             // @anchor:new-tooling-package
         },
@@ -463,10 +460,20 @@ export default defineConfig(githubActions(), {
                     ],
                 },
             },
-            ...INDEPENDENT_NPM_GROUPS.map((entry, index) => ({
+            ...FOLLOWER_NPM_GROUPS.map((entry, index) => ({
                 id: entry.id,
                 adapter: "npm" as const,
                 order: index + 2,
+                groups: ["core"],
+                options: {
+                    provenance: true,
+                    packages: [{ name: entry.group, dir: entry.dir }],
+                },
+            })),
+            ...INDEPENDENT_NPM_GROUPS.map((entry, index) => ({
+                id: entry.id,
+                adapter: "npm" as const,
+                order: FOLLOWER_NPM_GROUPS.length + index + 2,
                 groups: [entry.group],
                 options: {
                     provenance: true,
