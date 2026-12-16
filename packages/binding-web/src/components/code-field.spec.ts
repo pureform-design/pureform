@@ -5,8 +5,9 @@ import {
     codeFieldEnter,
     codeFieldString,
 } from "@pureform/binding-core";
-import { codeFieldMachineProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { codeFieldMachineProps } from "../index";
 
 describe("code field", () => {
     const empty = codeFieldCells(undefined, 4);

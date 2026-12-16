@@ -28,18 +28,18 @@ import {
 import type { RadioPart } from "@pureform/binding-core";
 import { SWITCH_ROOT_PROPS, switchSelection } from "@pureform/binding-core";
 import type { SwitchPart } from "@pureform/binding-core";
-import { fabMachineProps } from "@pureform/binding-web";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
+import { radioGroupResetValue } from "../components";
+import { switchNativeDefault } from "../components";
+import { fabMachineProps } from "../index";
 import {
     radioGroupMachineProps,
     radioGroupRootProps,
     radioInputProps,
     radioItemProps,
-} from "@pureform/binding-web";
-import { switchInputProps, switchMachineProps } from "@pureform/binding-web";
-import { describe, expect, expectTypeOf, it } from "vitest";
-
-import { radioGroupResetValue } from "../components";
-import { switchNativeDefault } from "../components";
+} from "../index";
+import { switchInputProps, switchMachineProps } from "../index";
 
 describe("parts", () => {
     it("name each anatomy's parts", () => {

@@ -4,15 +4,15 @@ import type { ButtonPart } from "@pureform/binding-core";
 import { CHECKBOX_ROOT_PROPS, checkboxSelection } from "@pureform/binding-core";
 import type { CheckboxPart } from "@pureform/binding-core";
 import type { VariantProp } from "@pureform/binding-core";
-import { buttonMachineProps } from "@pureform/binding-web";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
+import { checkboxNativeDefault, checkboxResetState } from "../components";
+import { buttonMachineProps } from "../index";
 import {
     checkboxInputProps,
     checkboxMachineProps,
     checkboxMarkProps,
-} from "@pureform/binding-web";
-import { describe, expect, expectTypeOf, it } from "vitest";
-
-import { checkboxNativeDefault, checkboxResetState } from "../components";
+} from "../index";
 
 describe("VariantProp", () => {
     type Shape = {

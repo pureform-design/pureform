@@ -37,23 +37,20 @@ import {
 } from "@pureform/binding-core";
 import type { SliderPart } from "@pureform/binding-core";
 import { textSelection } from "@pureform/binding-core";
-import { avatarMachineProps } from "@pureform/binding-web";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+
+import { sliderNativeDefault } from "../components";
+import { avatarMachineProps } from "../index";
 import {
     cardElement,
     cardLayout,
     cardRootProps,
     cardSelection,
-} from "@pureform/binding-web";
-import { rippleMachineProps } from "@pureform/binding-web";
-import { searchBarMachineProps } from "@pureform/binding-web";
-import { separatorRootProps } from "@pureform/binding-web";
-import {
-    sliderControllableProps,
-    sliderMachineProps,
-} from "@pureform/binding-web";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
-
-import { sliderNativeDefault } from "../components";
+} from "../index";
+import { rippleMachineProps } from "../index";
+import { searchBarMachineProps } from "../index";
+import { separatorRootProps } from "../index";
+import { sliderControllableProps, sliderMachineProps } from "../index";
 
 describe("parts", () => {
     it("name each component's parts", () => {

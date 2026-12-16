@@ -35,19 +35,20 @@ import {
     tooltipSelection,
 } from "@pureform/binding-core";
 import type { TooltipPart } from "@pureform/binding-core";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
 import {
     dialogBackdropLayout,
     dialogMachineProps,
     dialogPositionerLayout,
-} from "@pureform/binding-web";
-import { fullscreenDialogPositionerLayout } from "@pureform/binding-web";
-import { menuMachineProps } from "@pureform/binding-web";
-import { overlayPositionerProps, presentProps } from "@pureform/binding-web";
-import { popoverMachineProps } from "@pureform/binding-web";
-import { richTooltipMachineProps } from "@pureform/binding-web";
-import { snackbarMachineProps } from "@pureform/binding-web";
-import { tooltipMachineProps } from "@pureform/binding-web";
-import { describe, expect, expectTypeOf, it } from "vitest";
+} from "../index";
+import { fullscreenDialogPositionerLayout } from "../index";
+import { menuMachineProps } from "../index";
+import { overlayPositionerProps, presentProps } from "../index";
+import { popoverMachineProps } from "../index";
+import { richTooltipMachineProps } from "../index";
+import { snackbarMachineProps } from "../index";
+import { tooltipMachineProps } from "../index";
 
 describe("parts", () => {
     it("name each overlay's parts", () => {

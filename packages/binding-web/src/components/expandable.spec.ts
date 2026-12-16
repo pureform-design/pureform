@@ -5,8 +5,9 @@ import {
     treeControlProps,
     treeNaming,
 } from "@pureform/binding-core";
-import { accordionMachineProps } from "@pureform/binding-web";
 import { describe, expect, it, vi } from "vitest";
+
+import { accordionMachineProps } from "../index";
 
 describe("accordion", () => {
     it("collapses an item from its header unless told otherwise, and passes Root's id as Zag's", () => {

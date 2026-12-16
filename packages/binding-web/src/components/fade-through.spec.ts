@@ -1,5 +1,6 @@
-import { fadeThroughPageProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { fadeThroughPageProps } from "../index";
 
 describe("fade through pages", () => {
     it("marks entering and leaving pages, and none for the first", () => {

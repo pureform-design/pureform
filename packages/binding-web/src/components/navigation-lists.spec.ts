@@ -23,19 +23,20 @@ import {
     tabsSelection,
 } from "@pureform/binding-core";
 import type { TabsPart } from "@pureform/binding-core";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
 import {
     listItemElement,
     listItemRootProps,
     listItemSelection,
-} from "@pureform/binding-web";
+} from "../index";
 import {
     navigationItemElement,
     navigationItemElementProps,
     navigationItemMachineProps,
     navigationMachineProps,
-} from "@pureform/binding-web";
-import { tabsMachineProps, tabsTriggerProps } from "@pureform/binding-web";
-import { describe, expect, expectTypeOf, it } from "vitest";
+} from "../index";
+import { tabsMachineProps, tabsTriggerProps } from "../index";
 
 describe("parts", () => {
     it("name each component's parts", () => {

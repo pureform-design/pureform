@@ -18,6 +18,9 @@ import {
     textFieldSelection,
 } from "@pureform/binding-core";
 import type { TextAreaPart, TextFieldPart } from "@pureform/binding-core";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+
+import { textFieldNativeDefault } from "../components";
 import {
     fromZagValue,
     selectHiddenSelectProps,
@@ -26,11 +29,8 @@ import {
     selectPositionerProps,
     selectValueProps,
     toZagValue,
-} from "@pureform/binding-web";
-import { textFieldMachineProps } from "@pureform/binding-web";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
-
-import { textFieldNativeDefault } from "../components";
+} from "../index";
+import { textFieldMachineProps } from "../index";
 
 describe("parts", () => {
     it("name each anatomy's parts", () => {

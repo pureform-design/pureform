@@ -8,8 +8,9 @@ import {
     numberFieldRange,
     numberFieldStep,
 } from "@pureform/binding-core";
-import { numberFieldMachineProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { numberFieldMachineProps } from "../index";
 
 describe("number field", () => {
     const range = numberFieldRange({ min: 0, max: 10, step: 0.1 });

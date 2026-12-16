@@ -4,8 +4,9 @@ import {
     nativeSelectValues,
     sameNativeSelectValue,
 } from "@pureform/binding-core";
-import { nativeSelectProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { nativeSelectProps } from "../index";
 
 describe("the native select", () => {
     it("takes the field's id, states and descriptions, its own props winning", () => {

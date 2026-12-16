@@ -7,8 +7,9 @@ import {
     startPages,
 } from "@pureform/binding-core";
 import type { PageKey } from "@pureform/binding-core";
-import { pageRootProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { pageRootProps } from "../index";
 
 const start = startPages("home");
 

@@ -4,8 +4,9 @@ import {
     fieldState,
     joinIdRefs,
 } from "@pureform/binding-core";
-import { fieldControlProps, fieldLabelProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { fieldControlProps, fieldLabelProps } from "../index";
 
 const ids = fieldIds("name");
 const none = { description: false, error: false };

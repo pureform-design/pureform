@@ -1,7 +1,8 @@
 import { sharedAxisChange, sharedAxisDirection } from "@pureform/binding-core";
 import { startPages } from "@pureform/binding-core";
-import { sharedAxisPageProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { sharedAxisPageProps } from "../index";
 
 describe("the horizontal shared axis", () => {
     it("goes forward to a later page and backward to an earlier one", () => {

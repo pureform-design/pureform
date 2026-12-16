@@ -8,11 +8,9 @@ import {
     paginatorSizeItems,
     paginatorTotalPages,
 } from "@pureform/binding-core";
-import {
-    paginatorMachineProps,
-    paginatorTriggerProps,
-} from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { paginatorMachineProps, paginatorTriggerProps } from "../index";
 
 describe("paginator", () => {
     it("offers the page sizes once, smallest first, with the current one", () => {

@@ -6,9 +6,10 @@ import {
 } from "@pureform/binding-core";
 import { menuGrouped, menuSelection } from "@pureform/binding-core";
 import { selectGroupedItems, selectItemGroups } from "@pureform/binding-core";
-import { listItemSelection } from "@pureform/binding-web";
-import { menuItemMachineProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { listItemSelection } from "../index";
+import { menuItemMachineProps } from "../index";
 
 describe("list", () => {
     it("places each item among a segmented list's tiles", () => {

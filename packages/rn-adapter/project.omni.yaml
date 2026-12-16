@@ -18,6 +18,11 @@ dependencies:
 tasks:
   test:unit:
     enabled: true
+    # `codegen.spec.ts` dynamically imports generated files that resolve
+    # `@pureform/rn-adapter/factory` via package exports (`./dist/factory.mjs`).
+    dependencies:
+      append:
+        - build
 
   test:integration:
     enabled: true

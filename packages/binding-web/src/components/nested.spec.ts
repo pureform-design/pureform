@@ -1,7 +1,8 @@
 import { LIST_ITEM_CONTENT_PROPS } from "@pureform/binding-core";
 import { hasSubmenu, submenuPositioning } from "@pureform/binding-core";
-import { listItemExpandMachineProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { listItemExpandMachineProps } from "../index";
 
 describe("expandable list item", () => {
     it("takes the region as content, kept off Root", () => {

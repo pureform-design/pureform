@@ -22,8 +22,9 @@ import {
     weekdayLabels,
     weekStartOf,
 } from "@pureform/binding-core";
-import { dateMachineProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { dateMachineProps } from "../index";
 
 describe("ISO dates", () => {
     it("parses and checks a date", () => {

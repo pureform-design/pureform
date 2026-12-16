@@ -6,12 +6,13 @@ import {
     splitterPercent,
     splitterSnap,
 } from "@pureform/binding-core";
+import { describe, expect, it } from "vitest";
+
 import {
     splitterMachineProps,
     splitterSizeProps,
     splitterTriggerProps,
-} from "@pureform/binding-web";
-import { describe, expect, it } from "vitest";
+} from "../index";
 
 const FREE = [
     { min: 0, max: 100 },

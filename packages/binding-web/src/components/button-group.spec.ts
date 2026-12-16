@@ -5,11 +5,9 @@ import {
     groupedButtonVariants,
 } from "@pureform/binding-core";
 import { iconButtonSelection } from "@pureform/binding-core";
-import {
-    buttonGroupItemProps,
-    buttonGroupMachineProps,
-} from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { buttonGroupItemProps, buttonGroupMachineProps } from "../index";
 
 describe("button group", () => {
     it("places every button single in a standard group, and by the run in a connected one", () => {

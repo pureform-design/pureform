@@ -2,12 +2,13 @@ import {
     bottomSheetSelection,
     sideSheetSelection,
 } from "@pureform/binding-core";
+import { describe, expect, it } from "vitest";
+
 import {
     bottomSheetPositionerLayout,
     sheetMachineProps,
     sideSheetPositionerLayout,
-} from "@pureform/binding-web";
-import { describe, expect, it } from "vitest";
+} from "../index";
 
 describe("sheets", () => {
     it("are modal unless told otherwise, and a modal side sheet isn't coplanar", () => {

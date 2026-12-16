@@ -5,8 +5,9 @@ import {
     stepperTriggerDisabled,
     stepperTriggerProps,
 } from "@pureform/binding-core";
-import { stepperMachineProps } from "@pureform/binding-web";
 import { describe, expect, it } from "vitest";
+
+import { stepperMachineProps } from "../index";
 
 describe("the stepper's contract", () => {
     it("selects the variants and tokens from Root's props", () => {
