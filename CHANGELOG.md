@@ -1,3 +1,8 @@
+## [v0.1.0-rc.3] - 2026-12-18
+
+#### Features
+- (**preset**) expose contextual helpers and custom component options in pureform() (#67) - (0e2db6f) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.2] - 2026-12-16
 
 #### Bug Fixes

@@ -1,6 +1,6 @@
 {
     "name": "@pureform/anatomy",
-    "version": "0.1.0-rc.2",
+    "version": "0.1.0-rc.3",
     "description": "Each component's portable part identities and test ids, generated from the preset's AST",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
