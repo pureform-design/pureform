@@ -7,7 +7,12 @@
 // (separators, the chip outline, which its label already identifies) are exempt.
 
 import { contrastRatio, resolveColor } from "@pureform/theme";
-import type { ColorContract, Scheme } from "@pureform/theme";
+import type {
+    BaseColorGroup,
+    ColorContract,
+    ColorRole,
+    Scheme,
+} from "@pureform/theme";
 
 /** WCAG AA for text. */
 export const TEXT_CONTRAST = 4.5;
@@ -15,11 +20,17 @@ export const TEXT_CONTRAST = 4.5;
 export const UI_CONTRAST = 3;
 
 /** One side of a pair: a token of the component, or a theme role. */
-export type ContrastSide = { token: string } | { role: string };
+export type ContrastSide<
+    T extends string = string,
+    G extends string = BaseColorGroup,
+> = { token: T } | { role: ColorRole<G> | (string & {}) };
 
-export interface ContrastPair {
-    draw: ContrastSide;
-    on: ContrastSide;
+export interface ContrastPair<
+    T extends string = string,
+    G extends string = BaseColorGroup,
+> {
+    draw: ContrastSide<T, G>;
+    on: ContrastSide<T, G>;
     minimum: number;
 }
 
@@ -369,6 +380,7 @@ const label = (side: ContrastSide) =>
 export const componentContrastFailures = (
     color: ColorContract<string>,
     components: Record<string, TokenSpec | undefined>,
+    extraPairs: Record<string, ContrastPair[]> = {},
 ): ComponentContrastFailure[] => {
     const resolve = (
         spec: TokenSpec | undefined,
@@ -384,8 +396,9 @@ export const componentContrastFailures = (
         return node && resolveColor(color, node.default, scheme);
     };
 
+    const pairsByComponent = { ...COMPONENT_CONTRAST, ...extraPairs };
     const sources: [string, TokenSpec | undefined, ContrastPair[]][] = [
-        ...Object.entries(COMPONENT_CONTRAST)
+        ...Object.entries(pairsByComponent)
             .filter(([name]) => components[name])
             .map(
                 ([name, pairs]): [

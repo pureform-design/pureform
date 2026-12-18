@@ -1,5 +1,5 @@
-import { typed } from "@pureform/core";
-import { pct, px, when } from "@pureform/core/ast";
+import { defineComponent, defineStaticUtility, typed } from "@pureform/core";
+import { pct, px, unitless, when } from "@pureform/core/ast";
 import {
     materialColor,
     materialElevation,
@@ -533,5 +533,87 @@ describe("component tokens with typed()", () => {
         pf.alias("components", "tooltip", "container");
         expect(Object.keys(config.components)).toContain("badge");
         expect(Object.keys(config.components)).not.toContain("tooltip");
+    });
+
+    it("merges custom keyframes and utilities for custom components", () => {
+        const pulse = defineComponent({
+            name: "pulse",
+            recipe: {
+                base: { apply: { customTone: "muted" } },
+            },
+        });
+        const config = pureform({
+            components: ({ defaults }) => ({ ...defaults, pulse }),
+            keyframes: {
+                customPulse: {
+                    from: { opacity: unitless(0.4) },
+                    to: { opacity: unitless(1) },
+                },
+            },
+            utilities: {
+                customTone: defineStaticUtility({
+                    values: { muted: { opacity: unitless(0.7) } },
+                }),
+            },
+        });
+        expect(config.keyframes?.customPulse).toBeDefined();
+        expect(config.utilities?.customTone).toBeDefined();
+        expect(config.theme.color.groups).toContain("primary");
+    });
+
+    it("provides contextual, theme-typed helpers to the components callback", () => {
+        const config = pureform({
+            color: materialColor({ customSeeds: { brand: "#6750A4" } }),
+            components: ({ defaults, helpers }) => {
+                const { tokens, ref } = helpers.componentTokens("callout", {
+                    ...helpers.INDICATION_TOKENS,
+                    container: helpers.sys("brandContainer"),
+                    content: helpers.on("brandContainer"),
+                    radius: helpers.radius("medium"),
+                });
+                // @ts-expect-error unknown color role rejected by G
+                helpers.sys("notARole");
+                // @ts-expect-error unknown color group rejected by G
+                helpers.on("notAGroup");
+                // @ts-expect-error unknown shape role rejected
+                helpers.radius("huge");
+                // @ts-expect-error unknown elevation level rejected
+                helpers.surface(ref("container"), ref("content"), "level9");
+
+                return {
+                    ...defaults,
+                    callout: helpers.slotComponent({
+                        name: "callout",
+                        slots: ["root", "label"],
+                        tokens,
+                        recipe: () => ({
+                            base: {
+                                root: {
+                                    ...helpers.indicationRoot(ref),
+                                    ...helpers.surface(
+                                        ref("container"),
+                                        ref("content"),
+                                        "level1",
+                                    ),
+                                    borderRadius: ref("radius"),
+                                    paddingInlineStart: helpers.spacing("4"),
+                                },
+                                label: {
+                                    textStyle: helpers.textStyle("titleMedium"),
+                                },
+                            },
+                            variants: {
+                                color: helpers.colorTokenVariants(),
+                                density: helpers.densityTokenVariant(),
+                            },
+                        }),
+                    }),
+                };
+            },
+        });
+        expect(config.components.callout).toBeDefined();
+        expect(
+            Object.keys(config.components.callout.recipe.variants?.color ?? {}),
+        ).toContain("brand");
     });
 });

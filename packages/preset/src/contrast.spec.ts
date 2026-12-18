@@ -2,8 +2,8 @@ import { defineComponent } from "@pureform/core";
 import { oklchPalette } from "@pureform/theme";
 import { describe, expect, it } from "vitest";
 
-import { COLOR_GROUPS } from "./components/shared";
-import { componentContrastFailures } from "./contrast";
+import { TEXT_CONTRAST, componentContrastFailures } from "./contrast";
+import { COLOR_GROUPS, componentTokens, sys } from "./index";
 import { pureform } from "./pureform";
 
 // A palette whose surface variant content is far too light to read.
@@ -51,5 +51,36 @@ describe("componentContrastFailures", () => {
             config.components,
         ).map((f) => f.source);
         expect(sources).not.toContain("chip");
+    });
+
+    it("checks custom componentContrast pairs when requireComponentContrast is enabled", () => {
+        const { tokens } = componentTokens("banner", {
+            content: sys("onSurfaceVariant"),
+            container: sys("surface"),
+        });
+        const banner = defineComponent({
+            name: "banner",
+            tokens,
+            recipe: { base: {} },
+        });
+        expect(() =>
+            pureform({
+                color: washedOut,
+                requireComponentContrast: true,
+                components: ({ defaults }) => ({
+                    ...defaults,
+                    banner,
+                }),
+                componentContrast: {
+                    banner: [
+                        {
+                            draw: { token: "content" },
+                            on: { token: "container" },
+                            minimum: TEXT_CONTRAST,
+                        },
+                    ],
+                },
+            }),
+        ).toThrow(/banner content on container \(light\)/);
     });
 });

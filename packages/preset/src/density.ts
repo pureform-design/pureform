@@ -1,0 +1,75 @@
+// Density step and offset helpers for Material component specs.
+
+import { add, mul, px, unitless } from "@pureform/core/ast";
+import type { NumericValue, StyleMap } from "@pureform/core/ast";
+import {
+    MATERIAL_DENSITIES,
+    size,
+    spacing,
+    type MaterialDensity,
+} from "@pureform/theme";
+
+import { entriesOf, keysOf } from "./utils";
+
+/** Density steps by name: grid units each adds to a dense component's height. The theme's
+ *  layout declares them; Material's `"0"` to `"-3"` by default. */
+export type Densities<D extends string = string> = Record<D, number>;
+
+export const DEFAULT_DENSITIES: Densities<MaterialDensity> = MATERIAL_DENSITIES;
+
+/** Material's steps, as a factory's default for the step names it's typed by. */
+export const defaultDensities = <D extends string>() =>
+    DEFAULT_DENSITIES as Densities as Densities<D>;
+
+/** A `density` variant's values: `inherit`, then each step's name. */
+export const densitySteps = <D extends string>(
+    densities: Densities<D>,
+): ("inherit" | D)[] => ["inherit", ...keysOf(densities)];
+
+/** The theme's density offset, which `density` on the layout provider sets. */
+export const THEME_DENSITY: NumericValue = size("densityOffset");
+
+/** What a density step adds: a grid unit per step, negative to take it off. */
+export const densityOffset = (units: number): NumericValue =>
+    units === 0 ? px(0) : mul(spacing("1"), unitless(units));
+
+/** A size at the theme's density. */
+export const dense = (value: NumericValue): NumericValue =>
+    add(value, THEME_DENSITY);
+
+type SlotStyles = Record<string, StyleMap>;
+
+/** A component's density token: the offset its sizes add, the theme's unless a `density` step
+ *  sets it. */
+export const DENSITY_TOKEN = { densityOffset: THEME_DENSITY };
+
+/** The `density` variant for a component with the density token: each step sets it, so one
+ *  rule per size reads every step, where sizes set outright would need one per size and
+ *  step. `inherit` sets it back to the theme's, so a component inside a denser one still
+ *  follows the theme rather than inheriting its parent's token. */
+export const densityTokenVariant = <D extends string>(
+    densities: Densities<D>,
+): Record<"inherit" | D, { root: StyleMap }> =>
+    Object.fromEntries([
+        ["inherit", { root: { tokens: { densityOffset: THEME_DENSITY } } }],
+        ...entriesOf(densities).map(([name, units]) => [
+            name,
+            { root: { tokens: { densityOffset: densityOffset(units) } } },
+        ]),
+    ]) as Record<"inherit" | D, { root: StyleMap }>;
+
+/** A `density` variant: `inherit` follows the theme, and each step restates the sized styles
+ *  at its offset. For a component whose sizes depend on no other variant. */
+export const densityVariant = <D extends string>(
+    densities: Densities<D>,
+    sized: (offset: NumericValue) => SlotStyles,
+): Record<"inherit" | D, SlotStyles> =>
+    ({
+        inherit: {},
+        ...Object.fromEntries(
+            entriesOf(densities).map(([name, units]) => [
+                name,
+                sized(densityOffset(units)),
+            ]),
+        ),
+    }) as Record<"inherit" | D, SlotStyles>;

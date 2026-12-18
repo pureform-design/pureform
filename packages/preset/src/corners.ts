@@ -5,14 +5,28 @@
 // each rounded component gets a `corner` token instead, its styles read it, and each theme
 // sets it, so the corner changes with the theme like any token.
 
-import { alias, dynamic } from "@pureform/core/ast";
+import {
+    add,
+    alias,
+    dynamic,
+    min,
+    mul,
+    pct,
+    slot,
+    sub,
+    unitless,
+    when,
+} from "@pureform/core/ast";
 import type {
     CornerShapeKeyword,
     KeywordNode,
+    NumericValue,
     RefNode,
     StyleMap,
+    ValueNode,
 } from "@pureform/core/ast";
 import type { CoreConfig } from "@pureform/core/types";
+import { radius } from "@pureform/theme";
 
 type AnySpec = CoreConfig["components"][string];
 
@@ -154,11 +168,118 @@ export const withCornerToken = <S extends AnySpec>(
     return {
         ...mapped,
         tokens: {
-            ...spec.tokens,
             [CORNER_TOKEN]: dynamic(
                 ["components", spec.name, CORNER_TOKEN],
                 cornerKeyword(corner),
             ),
+            ...spec.tokens,
         },
     };
 };
+
+/** The corners of a shape Material draws as a circle, such as a radio's dot or a handle: a
+ *  circle whatever the theme's corners, which a full radius follows. */
+export const circle = pct(50);
+
+/** `from` while `flag` is 0, `to` while it's 1: a variant sets the flag, so a value can follow
+ *  two variant groups without a compound for each pair of their values. */
+export const blend = (
+    from: NumericValue,
+    to: NumericValue,
+    flag: NumericValue,
+): NumericValue => add(from, mul(sub(to, from), flag));
+
+/** M3 Expressive's corner morph from a component's tokens: `radius` (round) and `squareRadius`
+ *  at rest, swapped while a toggle is on, and `pressedRadius` while pressed (which wins over
+ *  selected, as in Compose's `shapeByInteraction`; from the element or a shared interaction
+ *  source). `square` is the flag the `corner` variant
+ *  sets, so the size sets the radii and the corner picks between them with no compound per
+ *  size and corner. `toggles` is the flag the `toggle` variant sets: `selected` also matches
+ *  `aria-current` and `aria-selected`, so only a toggle swaps its corners when selected. */
+export const cornerRadius = (
+    ref: (
+        token:
+            | "radius"
+            | "squareRadius"
+            | "pressedRadius"
+            | "square"
+            | "toggles",
+    ) => NumericValue,
+) => {
+    const rest = blend(ref("radius"), ref("squareRadius"), ref("square"));
+    const swapped = blend(ref("squareRadius"), ref("radius"), ref("square"));
+    return when()
+        .on(slot("root", "pressed"), ref("pressedRadius"))
+        .on(slot("root", "selected"), blend(rest, swapped, ref("toggles")))
+        .else(rest);
+};
+
+/** A full (pill) radius for a part of `component` `height` tall: its `pillRadius` token, which
+ *  defaults to half the height, or less where the theme's full radius is smaller. The theme's
+ *  full radius is a huge length (9999px) that the browser clamps, so a corner morphing from it
+ *  spends nearly all its spring above the clamp and snaps at the end; half the height
+ *  interpolates over the visible range, as Compose's `RoundedCornerShape(50)` morphs in pixels
+ *  of the shape's size. A theme (or an instance) sets `components.<component>.pillRadius` to
+ *  choose how round "fully round" is; the component declares it with `PILL_RADIUS_TOKEN`. */
+export const pillRadius = (
+    component: string,
+    height: NumericValue,
+): NumericValue =>
+    min(
+        radius("full"),
+        dynamic(
+            ["components", component, "pillRadius"],
+            mul(height, unitless(0.5)),
+        ),
+    );
+
+/** The `pillRadius` token's declaration, for a component that rounds with `pillRadius`. Read
+ *  alone, outside a size that knows the height, it is the theme's full radius. */
+export const PILL_RADIUS_TOKEN = { pillRadius: radius("full") };
+
+/** The round radius's overrideable input and its size-derived fallback. Recipes set only
+ * `defaultRadius`: writing `radius` on the root would mask a theme's inherited override.
+ * Keep `pillRadius` as the input to the derived fallback for existing customizations. */
+export const roundRadiusTokens = (component: string) => ({
+    radius: alias("components", component, "defaultRadius"),
+    defaultRadius: radius("full"),
+    ...PILL_RADIUS_TOKEN,
+});
+
+/** Which corners a corner-morphing component rests in by default. */
+export type RestingCorner = "round" | "square";
+
+/** The tokens `cornerRadius` reads: the round `radius` (full), the given square and pressed
+ *  radii, the `corner` variant's `square` flag (1 when `rest` is square), and the `toggle`
+ *  variant's `toggles` flag. A component spreads them first in its token set. */
+export const cornerMorphTokens = (
+    component: string,
+    rest: RestingCorner,
+    squareRadius: ValueNode,
+    pressedRadius: ValueNode,
+) => ({
+    ...roundRadiusTokens(component),
+    squareRadius,
+    pressedRadius,
+    square: unitless(rest === "square" ? 1 : 0),
+    toggles: unitless(0),
+});
+
+/** The `corner` and `toggle` variant groups that set `cornerMorphTokens`' flags; the resting
+ *  corner's entry stays empty, since the tokens' defaults already name it. */
+export const cornerMorphVariants = (rest: RestingCorner) => ({
+    corner: {
+        round:
+            rest === "round"
+                ? {}
+                : { root: { tokens: { square: unitless(0) } } },
+        square:
+            rest === "square"
+                ? {}
+                : { root: { tokens: { square: unitless(1) } } },
+    },
+    toggle: {
+        false: {},
+        true: { root: { tokens: { toggles: unitless(1) } } },
+    },
+});

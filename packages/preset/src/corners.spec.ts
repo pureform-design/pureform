@@ -1,3 +1,5 @@
+import { defineComponent } from "@pureform/core";
+import { px } from "@pureform/core/ast";
 import { materialShape } from "@pureform/material";
 import { compilePreset } from "@pureform/panda-adapter";
 import { describe, expect, it } from "vitest";
@@ -92,5 +94,36 @@ describe("corner shape per named theme", () => {
             }),
         ).theme?.slotRecipes;
         expect(corner(shared?.button?.base?.root)).toBe("squircle");
+    });
+
+    it("applies the theme's corner and per-theme corner token to custom components", () => {
+        const custom = defineComponent({
+            name: "pill",
+            recipe: { base: { borderRadius: px(12) } },
+        });
+        const single = compilePreset(
+            pureform({
+                shape: materialShape({}, { corner: "squircle" }),
+                components: ({ defaults }) => ({ ...defaults, pill: custom }),
+            }),
+        );
+        expect(corner(single.theme?.recipes?.pill?.base)).toBe("squircle");
+
+        const multi = compilePreset(
+            pureform({
+                shape: materialShape({}, { corner: "squircle" }),
+                themes: {
+                    beveled: { shape: materialShape({}, { corner: "bevel" }) },
+                },
+                components: ({ defaults }) => ({ ...defaults, pill: custom }),
+            }),
+        );
+        expect(corner(multi.theme?.recipes?.pill?.base)).toBe(
+            "var(--components-pill-corner, squircle)",
+        );
+        const css = multi.globalCss as Record<string, Record<string, string>>;
+        expect(css["[data-panda-theme=beveled]"]).toMatchObject({
+            "--components-pill-corner": "bevel",
+        });
     });
 });
