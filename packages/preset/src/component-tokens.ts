@@ -111,10 +111,16 @@ export const sizeTokens = <
     sizes: Record<S, Record<M, ValueNode>>,
     measure: M,
     prefix: P,
-) =>
-    Object.fromEntries(
-        entriesOf(sizes).map(([name, s]) => [
-            sizeTokenName(prefix, name),
-            s[measure],
-        ]),
-    ) as Record<`${P}${Capitalize<S>}`, ValueNode>;
+) => {
+    const out: Record<string, ValueNode> = {};
+    for (const [name, s] of entriesOf(sizes)) {
+        const key = sizeTokenName(prefix, name);
+        if (key in out) {
+            throw new Error(
+                `sizeTokens: duplicate token key "${key}" produced by size "${name}"`,
+            );
+        }
+        out[key] = s[measure];
+    }
+    return out as Record<`${P}${Capitalize<S>}`, ValueNode>;
+};

@@ -390,10 +390,19 @@ export const componentContrastFailures = (
         if ("role" in side) {
             return resolveColor(color, color.roles[side.role], scheme);
         }
-        const node = spec?.tokens?.[side.token] as
-            | { default?: unknown }
-            | undefined;
-        return node && resolveColor(color, node.default, scheme);
+        const raw = spec?.tokens?.[side.token];
+        if (raw === undefined) return undefined;
+        const unwrapped =
+            typeof raw === "object" && raw !== null && "$value" in raw
+                ? (raw as { $value: unknown }).$value
+                : raw;
+        const value =
+            typeof unwrapped === "object" &&
+            unwrapped !== null &&
+            "default" in unwrapped
+                ? (unwrapped as { default?: unknown }).default
+                : unwrapped;
+        return resolveColor(color, value, scheme);
     };
 
     const pairsByComponent = { ...COMPONENT_CONTRAST, ...extraPairs };

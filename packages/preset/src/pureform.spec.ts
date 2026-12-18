@@ -616,4 +616,37 @@ describe("component tokens with typed()", () => {
             Object.keys(config.components.callout.recipe.variants?.color ?? {}),
         ).toContain("brand");
     });
+
+    it("validates standalone helper edge cases", async () => {
+        const {
+            sizeTokens,
+            densitySteps,
+            densityTokenVariant,
+            densityVariant,
+            motionTransition,
+        } = await import("./index");
+        expect(() =>
+            sizeTokens(
+                { small: { height: px(24) }, Small: { height: px(32) } },
+                "height",
+                "height",
+            ),
+        ).toThrow(/duplicate token key "heightSmall"/);
+        expect(() =>
+            densitySteps({ inherit: -2, compact: -1 } as Record<
+                string,
+                number
+            >),
+        ).toThrow(/inherit/);
+        expect(() =>
+            densityTokenVariant({ inherit: -2 } as Record<string, number>),
+        ).toThrow(/inherit/);
+        expect(() =>
+            densityVariant(
+                { inherit: -2 } as Record<string, number>,
+                () => ({}),
+            ),
+        ).toThrow(/inherit/);
+        expect(motionTransition()).toEqual({ type: "literal", value: "none" });
+    });
 });

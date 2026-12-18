@@ -17,14 +17,25 @@ export type Densities<D extends string = string> = Record<D, number>;
 
 export const DEFAULT_DENSITIES: Densities<MaterialDensity> = MATERIAL_DENSITIES;
 
-/** Material's steps, as a factory's default for the step names it's typed by. */
-export const defaultDensities = <D extends string>() =>
-    DEFAULT_DENSITIES as Densities as Densities<D>;
+/** Material's default density steps. */
+export const defaultDensities = (): Densities<MaterialDensity> =>
+    DEFAULT_DENSITIES;
+
+const assertNoInherit = (densities: Densities<string>) => {
+    if (Object.hasOwn(densities, "inherit")) {
+        throw new Error(
+            'density step "inherit" is reserved and cannot be declared',
+        );
+    }
+};
 
 /** A `density` variant's values: `inherit`, then each step's name. */
 export const densitySteps = <D extends string>(
     densities: Densities<D>,
-): ("inherit" | D)[] => ["inherit", ...keysOf(densities)];
+): ("inherit" | D)[] => {
+    assertNoInherit(densities);
+    return ["inherit", ...keysOf(densities)];
+};
 
 /** The theme's density offset, which `density` on the layout provider sets. */
 export const THEME_DENSITY: NumericValue = size("densityOffset");
@@ -49,22 +60,25 @@ export const DENSITY_TOKEN = { densityOffset: THEME_DENSITY };
  *  follows the theme rather than inheriting its parent's token. */
 export const densityTokenVariant = <D extends string>(
     densities: Densities<D>,
-): Record<"inherit" | D, { root: StyleMap }> =>
-    Object.fromEntries([
+): Record<"inherit" | D, { root: StyleMap }> => {
+    assertNoInherit(densities);
+    return Object.fromEntries([
         ["inherit", { root: { tokens: { densityOffset: THEME_DENSITY } } }],
         ...entriesOf(densities).map(([name, units]) => [
             name,
             { root: { tokens: { densityOffset: densityOffset(units) } } },
         ]),
     ]) as Record<"inherit" | D, { root: StyleMap }>;
+};
 
 /** A `density` variant: `inherit` follows the theme, and each step restates the sized styles
  *  at its offset. For a component whose sizes depend on no other variant. */
 export const densityVariant = <D extends string>(
     densities: Densities<D>,
     sized: (offset: NumericValue) => SlotStyles,
-): Record<"inherit" | D, SlotStyles> =>
-    ({
+): Record<"inherit" | D, SlotStyles> => {
+    assertNoInherit(densities);
+    return {
         inherit: {},
         ...Object.fromEntries(
             entriesOf(densities).map(([name, units]) => [
@@ -72,4 +86,5 @@ export const densityVariant = <D extends string>(
                 sized(densityOffset(units)),
             ]),
         ),
-    }) as Record<"inherit" | D, SlotStyles>;
+    } as Record<"inherit" | D, SlotStyles>;
+};

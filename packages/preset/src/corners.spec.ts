@@ -126,4 +126,57 @@ describe("corner shape per named theme", () => {
             "--components-pill-corner": "bevel",
         });
     });
+
+    it("keeps a component's own corner token separate from the generated corner-shape token", () => {
+        const custom = defineComponent({
+            name: "widget",
+            tokens: { corner: px(8) },
+            recipe: { base: { width: px(24), borderRadius: px(12) } },
+        });
+        const config = pureform({
+            shape: materialShape({}, { corner: "squircle" }),
+            themes: {
+                beveled: { shape: materialShape({}, { corner: "bevel" }) },
+            },
+            components: ({ defaults }) => ({ ...defaults, widget: custom }),
+        });
+        expect(config.components.widget.tokens?.corner).toEqual(px(8));
+        expect(config.components.widget.tokens?.cornerShape).toBeDefined();
+        const compiled = compilePreset(config);
+        expect(corner(compiled.theme?.recipes?.widget?.base)).toBe(
+            "var(--components-widget-cornerShape, squircle)",
+        );
+        const css = compiled.globalCss as Record<
+            string,
+            Record<string, string>
+        >;
+        expect(css["[data-panda-theme=beveled]"]).toMatchObject({
+            "--components-widget-cornerShape": "bevel",
+        });
+        expect(css["[data-panda-theme=beveled]"]).not.toHaveProperty(
+            "--components-widget-corner",
+        );
+    });
+
+    it("preserves loadingIndicator round geometry when cloned", () => {
+        const compiled = compilePreset(
+            pureform({
+                shape: materialShape({}, { corner: "squircle" }),
+                components: ({ defaults }) => ({
+                    ...defaults,
+                    loadingIndicator: { ...defaults.loadingIndicator },
+                }),
+            }),
+        );
+        expect(
+            corner(
+                compiled.theme?.slotRecipes?.loadingIndicator?.base?.container,
+            ),
+        ).toBeUndefined();
+        expect(
+            corner(
+                compiled.theme?.slotRecipes?.loadingIndicator?.base?.indicator,
+            ),
+        ).toBeUndefined();
+    });
 });

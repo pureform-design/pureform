@@ -145,8 +145,8 @@ import { createTree } from "./components/tree";
 import { componentContrastFailures } from "./contrast";
 import type { ContrastPair } from "./contrast";
 import {
-    CORNER_TOKEN,
     cornerKeyword,
+    cornerTokenOf,
     withCorner,
     withCornerToken,
 } from "./corners";
@@ -524,17 +524,22 @@ export const pureform = <
         options.components?.({ theme, defaults, helpers }) ?? defaults;
     const cornerToken = Object.keys(corners).length > 0;
     const components: Record<string, AnyComponentSpec> = {};
+    const defaultLoadingRecipe = defaults.loadingIndicator.recipe;
     for (const [name, spec] of Object.entries(chosen)) {
         if (spec === undefined) continue;
         // The built-in loading indicator's geometry is the shape, so the theme's corner leaves
-        // it round. Every other component (built-in or custom) follows the theme's corner.
-        components[name] =
-            name === "loadingIndicator" && spec === defaults.loadingIndicator
-                ? spec
-                : (cornerToken ? withCornerToken : withCorner)(
-                      spec,
-                      theme.shape.corner,
-                  );
+        // it round even when callers clone the spec to adjust tokens or metadata.
+        const keepsBuiltInLoadingGeometry =
+            name === "loadingIndicator" &&
+            (spec.recipe === defaultLoadingRecipe ||
+                ("base" in spec.recipe &&
+                    spec.recipe.base === defaultLoadingRecipe.base));
+        components[name] = keepsBuiltInLoadingGeometry
+            ? spec
+            : (cornerToken ? withCornerToken : withCorner)(
+                  spec,
+                  theme.shape.corner,
+              );
     }
 
     // This derived token belongs to each effective theme, not the base color contract. Keeping
@@ -560,10 +565,17 @@ export const pureform = <
     for (const [name, corner] of Object.entries(corners)) {
         const overrides = Object.fromEntries(
             Object.entries(components)
-                .filter(([, spec]) => spec.tokens?.[CORNER_TOKEN] !== undefined)
-                .map(([component]) => [
+                .map(
+                    ([component, spec]) =>
+                        [component, cornerTokenOf(spec)] as const,
+                )
+                .filter(
+                    (entry): entry is readonly [string, string] =>
+                        entry[1] !== undefined,
+                )
+                .map(([component, tokenName]) => [
                     component,
-                    { tokens: { [CORNER_TOKEN]: cornerKeyword(corner) } },
+                    { tokens: { [tokenName]: cornerKeyword(corner) } },
                 ]),
         );
         themes[name] = {

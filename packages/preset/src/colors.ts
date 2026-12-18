@@ -27,9 +27,8 @@ export type ColorGroup = (typeof COLOR_GROUPS)[number];
  *  default; `pureform()` passes the palette's groups, including custom ones. */
 export type ColorGroups<G extends string = string> = readonly G[];
 
-/** The built-in groups, as a factory's default for the group names it's typed by. */
-export const defaultGroups = <G extends string>() =>
-    COLOR_GROUPS as ColorGroups as ColorGroups<G>;
+/** The built-in Material color groups. */
+export const defaultGroups = (): ColorGroups<ColorGroup> => COLOR_GROUPS;
 
 /** The default color group. A component's base draws it through its tokens, so its `color`
  *  variant entry stays empty and the tokens keep working. */

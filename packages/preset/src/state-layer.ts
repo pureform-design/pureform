@@ -169,10 +169,10 @@ export const slotStateLayer = <S extends string = string>(
     }
     if (selected?.base) layer.on(selected.state, selected.base);
     layer.on(slot(slotName, "disabled"), rest.disabled ?? rest.base);
-    if (selected?.disabled) {
+    if (selected) {
         layer.on(
             [selected.state, slot(slotName, "disabled")],
-            selected.disabled,
+            selected.disabled ?? selected.base ?? rest.disabled ?? rest.base,
         );
     }
     return layer.else(rest.base);

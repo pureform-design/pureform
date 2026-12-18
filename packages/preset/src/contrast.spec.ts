@@ -1,4 +1,4 @@
-import { defineComponent } from "@pureform/core";
+import { defineComponent, meta } from "@pureform/core";
 import { oklchPalette } from "@pureform/theme";
 import { describe, expect, it } from "vitest";
 
@@ -82,5 +82,31 @@ describe("componentContrastFailures", () => {
                 },
             }),
         ).toThrow(/banner content on container \(light\)/);
+    });
+
+    it("resolves direct alias and metadata-wrapped custom tokens in extraPairs", () => {
+        const config = pureform();
+        const badge = defineComponent({
+            name: "flatBadge",
+            tokens: {
+                content: meta(sys("surface"), { description: "Text color" }),
+                container: sys("surface"),
+            },
+            recipe: { base: {} },
+        });
+        const failures = componentContrastFailures(
+            config.theme.color,
+            { flatBadge: badge },
+            {
+                flatBadge: [
+                    {
+                        draw: { token: "content" },
+                        on: { token: "container" },
+                        minimum: TEXT_CONTRAST,
+                    },
+                ],
+            },
+        );
+        expect(failures.map((f) => f.source)).toContain("flatBadge");
     });
 });

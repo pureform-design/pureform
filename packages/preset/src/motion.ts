@@ -2,6 +2,7 @@
 
 import { transitionMoves } from "@pureform/core";
 import {
+    literal,
     none,
     numeric,
     rotate,
@@ -39,6 +40,7 @@ export const stateTransition = transition(...STATE_TWEENS);
 export const motionTransition = (
     ...parts: TransitionPart[]
 ): NonNullable<StyleMap["transition"]> => {
+    if (parts.length === 0) return literal("none");
     const fades = parts.filter((part) => !transitionMoves(part.property));
     if (fades.length === parts.length) return transition(...parts);
     return when(

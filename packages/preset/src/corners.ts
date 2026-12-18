@@ -154,27 +154,47 @@ export const withCorner = <S extends AnySpec>(
     return mapStyles(spec, (map) => shaped(map, value, { rounds: false }));
 };
 
-/** The component reading its corner shape from a `corner` token, which defaults to `corner`,
- *  so a theme or an app can change it. A component that rounds no corner is returned as is,
- *  with no token. */
+const cornerTokens = new WeakMap<AnySpec, string>();
+
+const pickCornerToken = (tokens?: Record<string, unknown>): string => {
+    if (!tokens || !(CORNER_TOKEN in tokens)) return CORNER_TOKEN;
+    let candidate = "cornerShape";
+    let suffix = 2;
+    while (candidate in tokens) {
+        candidate = `cornerShape${suffix++}`;
+    }
+    return candidate;
+};
+
+/** The token name `withCornerToken` generated for `spec`, if any. */
+export const cornerTokenOf = (spec: AnySpec): string | undefined =>
+    cornerTokens.get(spec);
+
+/** The component reading its corner shape from a `corner` token (or a collision-free fallback
+ *  if the component already declares its own `corner` token), which defaults to `corner`, so a
+ *  theme or an app can change it. A component that rounds no corner is returned as is, with no
+ *  token. */
 export const withCornerToken = <S extends AnySpec>(
     spec: S,
     corner: CornerShapeKeyword = "round",
 ): S => {
     const found = { rounds: false };
-    const ref = alias("components", spec.name, CORNER_TOKEN);
+    const tokenName = pickCornerToken(spec.tokens);
+    const ref = alias("components", spec.name, tokenName);
     const mapped = mapStyles(spec, (map) => shaped(map, ref, found));
     if (!found.rounds) return spec;
-    return {
+    const result: S = {
         ...mapped,
         tokens: {
-            [CORNER_TOKEN]: dynamic(
-                ["components", spec.name, CORNER_TOKEN],
+            ...spec.tokens,
+            [tokenName]: dynamic(
+                ["components", spec.name, tokenName],
                 cornerKeyword(corner),
             ),
-            ...spec.tokens,
         },
     };
+    cornerTokens.set(result, tokenName);
+    return result;
 };
 
 /** The corners of a shape Material draws as a circle, such as a radio's dot or a handle: a
