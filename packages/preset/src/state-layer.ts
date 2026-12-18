@@ -13,11 +13,14 @@
 // provider (`materialState(..., { focusRing: "inset" })`) moves the outer offset inside the
 // element, and every component's focus part follows through its `focusIndicatorOuterOffset`.
 
-import { colorMix, when } from "@pureform/core/ast";
+import { colorMix, dynamic, none, slot, solid, when } from "@pureform/core/ast";
 import type {
     AliasNode,
     ColorValue,
+    Condition,
     ConditionalNode,
+    SlotCondition,
+    StyleMap,
     ValueNode,
 } from "@pureform/core/ast";
 import { colorRole, focusIndicator, opacity } from "@pureform/theme";
@@ -87,4 +90,90 @@ export const stateLayer = (
         .on("pressed", tint("pressed"))
         .on("dragged", tint("dragged"))
         .else(base);
+};
+
+/** Reset instance indication values without shadowing inherited component/theme overrides.
+ *  The ripple reads the surface's pressed opacity, below its own explicit opacity override. */
+export const indicationRoot = (ref: IndicationRef): StyleMap => ({
+    tokens: Object.fromEntries(
+        Object.entries(INDICATION_TOKENS).map(([token, value]) => [
+            `indication.${token}`,
+            dynamic(ref(token as IndicationToken).path, value),
+        ]),
+    ),
+    providedTokens: {
+        "components.ripple.surfaceOpacity": ref("statePressedOpacity"),
+    },
+});
+
+/** Container and content colors for an interactive surface: the container takes a state layer
+ *  of the content color, at the opacities `token` reads, and the content stays as given. */
+export const interactiveColors = (
+    token: IndicationRef,
+    container: ColorValue,
+    content: ColorValue,
+): StyleMap => ({
+    backgroundColor: stateLayer(token, { base: container, content }),
+    color: content,
+});
+
+/** Material's focus indicator: a ring of the focus indicator's thickness and color, its outer
+ *  offset outside the element (by default the theme's 3px, secondary, and 2px), shown while
+ *  `focused` holds (keyboard focus by default). `token` reads the component's indication
+ *  tokens. It replaces the browser's own outline, and is drawn with `outline`, so it never
+ *  moves anything. */
+export const focusRing = (
+    token: IndicationRef,
+    focused: Condition | Condition[] = "focusVisible",
+): StyleMap => ({
+    outlineStyle: when(focused, solid, none),
+    outlineWidth: token("focusIndicatorThickness"),
+    outlineColor: token("focusIndicatorColor"),
+    outlineOffset: token("focusIndicatorOuterOffset"),
+});
+
+/** A state layer that follows another slot: `base` tinted with `content` while `slotName` is
+ *  hovered, focused, or pressed, at the opacities `token` reads (the component's indication
+ *  tokens). `selected` gives the colors once a state such as `checked` or `selected` holds: its
+ *  tint color, its container if it fills, and its container while disabled if that differs. A
+ *  disabled slot shows no tint. */
+export const slotStateLayer = <S extends string = string>(
+    token: IndicationRef,
+    slotName: S,
+    rest: { base: ColorValue; content: ColorValue; disabled?: ColorValue },
+    selected?: {
+        state: SlotCondition;
+        base?: ColorValue;
+        content: ColorValue;
+        disabled?: ColorValue;
+    },
+) => {
+    const layer = when();
+    for (const [state, level] of [
+        ["hover", STATE_LAYER_OPACITY.hover],
+        ["focusVisibleWithin", STATE_LAYER_OPACITY.focus],
+        ["pressed", STATE_LAYER_OPACITY.pressed],
+    ] as const) {
+        const condition = slot(slotName, state);
+        layer.on(condition, colorMix(rest.base, rest.content, token(level)));
+        if (selected) {
+            layer.on(
+                [selected.state, condition],
+                colorMix(
+                    selected.base ?? rest.base,
+                    selected.content,
+                    token(level),
+                ),
+            );
+        }
+    }
+    if (selected?.base) layer.on(selected.state, selected.base);
+    layer.on(slot(slotName, "disabled"), rest.disabled ?? rest.base);
+    if (selected) {
+        layer.on(
+            [selected.state, slot(slotName, "disabled")],
+            selected.disabled ?? rest.disabled ?? rest.base,
+        );
+    }
+    return layer.else(rest.base);
 };

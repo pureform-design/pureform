@@ -10,11 +10,12 @@
 // `mergeConfigs`.
 
 import { defineConfig, mergeConfigs } from "@pureform/core";
-import type { CornerShapeKeyword } from "@pureform/core/ast";
+import type { CornerShapeKeyword, StyleMap } from "@pureform/core/ast";
 import type {
     AnyComponentSpec,
     CoreConfig,
     ThemeOverride,
+    UtilityDef,
 } from "@pureform/core/types";
 import {
     materialColor,
@@ -142,20 +143,28 @@ import { tooltip } from "./components/tooltip";
 import { touchTarget } from "./components/touch-target";
 import { createTree } from "./components/tree";
 import { componentContrastFailures } from "./contrast";
+import type { ContrastPair } from "./contrast";
 import {
-    CORNER_TOKEN,
     cornerKeyword,
+    cornerTokenOf,
     withCorner,
     withCornerToken,
 } from "./corners";
+import { createComponentHelpers } from "./helpers";
+import type { ComponentHelpers } from "./helpers";
 
 type ThemeConfig = Theme<string, string, string>["config"];
 
-/** What a `components` function receives: the resolved theme, and pureform's components built
- *  for its color groups. */
-export interface ComponentsContext<G extends string> {
-    theme: ResolvedTheme<G>;
+/** What a `components` function receives: the resolved theme, pureform's default components
+ *  built for its color groups, and contextual `helpers` bound to the theme's vocabulary. */
+export interface ComponentsContext<
+    G extends string,
+    TFont extends string = never,
+    TStyle extends string = never,
+> {
+    theme: Theme<G, TFont, TStyle>;
     defaults: DefaultComponents<G>;
+    helpers: ComponentHelpers<G, TFont, TStyle>;
 }
 
 export interface PureformOptions<
@@ -199,7 +208,16 @@ export interface PureformOptions<
     themes?: Record<string, Partial<ThemeProviders<string, string, string>>>;
     /** Choose the components. Return `defaults` to keep them all, leave some out, or add your
      *  own. Default: every pureform component. */
-    components?: (ctx: ComponentsContext<G>) => TComponents;
+    components?: (ctx: ComponentsContext<G, TFont, TStyle>) => TComponents;
+    /** Extra `@keyframes` rules merged alongside the preset's built-in keyframes, for custom
+     *  components that animate. */
+    keyframes?: Record<string, Record<string, StyleMap>>;
+    /** Extra utilities merged alongside the theme's utilities, for custom components that use
+     *  `apply`. */
+    utilities?: Record<string, UtilityDef>;
+    /** Extra WCAG contrast pairs checked when `requireComponentContrast` is enabled, keyed by
+     *  component name. */
+    componentContrast?: Record<string, ContrastPair<string, G>[]>;
 }
 
 type TokenTiers = Record<string, Record<string, unknown>>;
@@ -307,12 +325,11 @@ export type PureformConfig<
 /** Components by name; `undefined` leaves one out. */
 type ComponentMap = Record<string, AnyComponentSpec | undefined>;
 
-/** pureform's components, built for a theme's color groups, density steps, typescale, and
- *  corner, and the given shapes. */
+/** pureform's components, built for a theme's color groups, density steps, and typescale,
+ *  and the given shapes. */
 const defaultComponents = <G extends string>(
     theme: ResolvedTheme<G, string, string>,
     shapes: Shapes,
-    cornerToken: boolean,
 ) => {
     // Material's steps, typed so their names autocomplete; a layout provider may add its own.
     // The step type goes explicitly, since inferring it from the record widens it to `string`.
@@ -411,13 +428,6 @@ const defaultComponents = <G extends string>(
         touchTarget,
         text: createText(Object.keys(theme.typography.styles)),
     };
-    for (const [name, spec] of Object.entries(components)) {
-        // Its geometry is the shape, so the theme's corner leaves it round.
-        if (name === "loadingIndicator") continue;
-        (components as Record<string, AnyComponentSpec>)[name] = (
-            cornerToken ? withCornerToken : withCorner
-        )(spec, theme.shape.corner);
-    }
     return components;
 };
 
@@ -508,20 +518,29 @@ export const pureform = <
     }
 
     const shapes = options.shapes ?? DEFAULT_SHAPES;
-    // Corners that vary by theme go through each component's corner token.
-    const defaults = defaultComponents(
-        theme,
-        shapes,
-        Object.keys(corners).length > 0,
-    );
+    const defaults = defaultComponents(theme, shapes);
+    const helpers = createComponentHelpers(theme);
     const chosen: ComponentMap =
-        options.components?.({ theme, defaults }) ?? defaults;
-    const components = Object.fromEntries(
-        Object.entries(chosen).filter(
-            (entry): entry is [string, AnyComponentSpec] =>
-                entry[1] !== undefined,
-        ),
-    );
+        options.components?.({ theme, defaults, helpers }) ?? defaults;
+    const cornerToken = Object.keys(corners).length > 0;
+    const components: Record<string, AnyComponentSpec> = {};
+    const defaultLoadingRecipe = defaults.loadingIndicator.recipe;
+    for (const [name, spec] of Object.entries(chosen)) {
+        if (spec === undefined) continue;
+        // The built-in loading indicator's geometry is the shape, so the theme's corner leaves
+        // it round even when callers clone the spec to adjust tokens or metadata.
+        const keepsBuiltInLoadingGeometry =
+            name === "loadingIndicator" &&
+            (spec.recipe === defaultLoadingRecipe ||
+                ("base" in spec.recipe &&
+                    spec.recipe.base === defaultLoadingRecipe.base));
+        components[name] = keepsBuiltInLoadingGeometry
+            ? spec
+            : (cornerToken ? withCornerToken : withCorner)(
+                  spec,
+                  theme.shape.corner,
+              );
+    }
 
     // This derived token belongs to each effective theme, not the base color contract. Keeping
     // it in theme overrides makes CSS/Panda/Tailwind and Native consume the same luminance rule.
@@ -546,10 +565,17 @@ export const pureform = <
     for (const [name, corner] of Object.entries(corners)) {
         const overrides = Object.fromEntries(
             Object.entries(components)
-                .filter(([, spec]) => spec.tokens?.[CORNER_TOKEN] !== undefined)
-                .map(([component]) => [
+                .map(
+                    ([component, spec]) =>
+                        [component, cornerTokenOf(spec)] as const,
+                )
+                .filter(
+                    (entry): entry is readonly [string, string] =>
+                        entry[1] !== undefined,
+                )
+                .map(([component, tokenName]) => [
                     component,
-                    { tokens: { [CORNER_TOKEN]: cornerKeyword(corner) } },
+                    { tokens: { [tokenName]: cornerKeyword(corner) } },
                 ]),
         );
         themes[name] = {
@@ -560,7 +586,11 @@ export const pureform = <
 
     if (options.requireComponentContrast) {
         for (const [where, color] of colors) {
-            const failures = componentContrastFailures(color, components);
+            const failures = componentContrastFailures(
+                color,
+                components,
+                options.componentContrast,
+            );
             if (failures.length > 0) {
                 const list = failures
                     .map(
@@ -591,7 +621,9 @@ export const pureform = <
                     ...APP_BAR_KEYFRAMES,
                     ...FADE_THROUGH_KEYFRAMES,
                     ...SHARED_AXIS_KEYFRAMES,
+                    ...options.keyframes,
                 },
+                ...(options.utilities ? { utilities: options.utilities } : {}),
                 components,
                 ...(Object.keys(themes).length > 0 ? { themes } : {}),
             },

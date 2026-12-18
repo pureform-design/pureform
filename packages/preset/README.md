@@ -15,14 +15,44 @@ export default defineConfig({ presets: [compilePreset(pureform())] });
 
 ## Choosing components
 
-`pureform({ components })` receives the resolved theme and the defaults. Return the defaults
-to keep everything, leave some out, or add your own:
+`pureform({ components })` receives the resolved `theme`, the `defaults`, and contextual
+`helpers` bound to that theme's color groups, font roles, text styles, and densities. Return
+the defaults to keep everything, leave some out, or add your own:
 
 ```ts
 pureform({
-    components: ({ defaults }) => ({ ...defaults, ripple: undefined }),
+    components: ({ defaults, helpers }) => ({
+        ...defaults,
+        ripple: undefined,
+        callout: helpers.component({
+            name: "callout",
+            recipe: () => ({
+                base: {
+                    ...helpers.surface(
+                        helpers.sys("surfaceContainer"),
+                        helpers.sys("onSurface"),
+                        "level1",
+                    ),
+                    borderRadius: helpers.radius("medium"),
+                },
+            }),
+        }),
+    }),
 });
 ```
+
+Custom components returned from `components` automatically follow `theme.shape.corner` (and
+per-theme corner token overrides when named themes differ) for any direct border-radius
+property on the component's styles. Radii applied only through an `apply` utility aren't
+visible to the corner pass, so declare border radii directly on the recipe when a component
+should follow `theme.shape.corner`. If a custom component needs custom `@keyframes`, `apply`
+utilities, or WCAG checks under `requireComponentContrast`, pass `keyframes`, `utilities`, or
+`componentContrast` directly to `pureform()`.
+
+Outside the callback, `createComponentHelpers(theme)` (and `ComponentHelpers`) along with the
+preset's standalone authoring helpers (`componentTokens`, `stateLayer`, `colorTokenVariants`,
+`densityTokenVariant`, `motionTransition`, `pressableRoot`, `surface`, …) are also exported
+from `@pureform/preset`.
 
 Every component token is a CSS var with a default from the theme, for example
 `--components-button-radius`. Set it on the component or any ancestor to restyle it at runtime.
