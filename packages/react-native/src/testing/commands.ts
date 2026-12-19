@@ -17,6 +17,7 @@ import {
     SCRIM_MOTION,
     SHEET_KEYFRAMES,
     SIDE_SHEET_MOTION,
+    SIDE_SHEET_START_MOTION,
 } from "@pureform/preset";
 import { precompute } from "@pureform/rn-adapter";
 import type { PrecomputedStyles } from "@pureform/rn-adapter";
@@ -118,6 +119,7 @@ const overlayMotions: BrowserCommand<[]> = () => ({
         dialog: DIALOG_MOTION,
         bottomSheet: BOTTOM_SHEET_MOTION,
         sideSheet: SIDE_SHEET_MOTION,
+        sideSheetStart: SIDE_SHEET_START_MOTION,
         scrim: SCRIM_MOTION,
         fadeThrough: FADE_THROUGH_MOTION,
     },

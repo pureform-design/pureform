@@ -146,6 +146,7 @@ export {
     SHEET_VELOCITY_THRESHOLD,
     SHEET_PARTIAL_SHARE,
     sideSheetSelection,
+    sideSheetSide,
 } from "./components/sheet";
 export type {
     CloseAsker,
@@ -159,6 +160,7 @@ export type {
     SideSheetContentProps,
     SideSheetPart,
     SideSheetRootOwnProps,
+    SideSheetSide,
     SideSheetVariantProps,
 } from "./components/sheet";
 export {

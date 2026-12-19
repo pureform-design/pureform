@@ -28,7 +28,8 @@ export const decorators: Decorator[] = [
                 { marginTop: "8px" },
             ),
         );
-        row.append(page, el);
+        if (context.args["side"] === "start") row.append(el, page);
+        else row.append(page, el);
         return row;
     },
 ];

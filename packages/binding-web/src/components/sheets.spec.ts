@@ -24,11 +24,17 @@ describe("sheets", () => {
         expect(sideSheetSelection({ coplanar: true })).toEqual({
             modal: true,
             coplanar: false,
+            side: "end",
             tokens: undefined,
         });
         expect(
-            sideSheetSelection({ modal: false, coplanar: true }).coplanar,
-        ).toBe(true);
+            sideSheetSelection({ modal: false, coplanar: true, side: "start" }),
+        ).toEqual({
+            modal: false,
+            coplanar: true,
+            side: "start",
+            tokens: undefined,
+        });
     });
 
     it("trap focus and close on a click outside only while modal", () => {
@@ -59,7 +65,7 @@ describe("sheets", () => {
         expect(bottomSheetPositionerLayout(false, true).hidden).toBe(true);
     });
 
-    it("place a side sheet at the end edge, or in the page's layout when coplanar", () => {
+    it("place a side sheet at the chosen edge, or in the page's layout when coplanar", () => {
         expect(
             sideSheetPositionerLayout(true, true, false).style,
         ).toMatchObject({
@@ -68,8 +74,18 @@ describe("sheets", () => {
             justifyContent: "flex-end",
         });
         expect(
+            sideSheetPositionerLayout(true, true, false, "start").style,
+        ).toMatchObject({
+            position: "fixed",
+            inset: "0",
+            justifyContent: "flex-start",
+        });
+        expect(
             sideSheetPositionerLayout(true, false, false).style,
         ).toMatchObject({ position: "fixed", insetInlineEnd: "0" });
+        expect(
+            sideSheetPositionerLayout(true, false, false, "start").style,
+        ).toMatchObject({ position: "fixed", insetInlineStart: "0" });
         expect(
             sideSheetPositionerLayout(true, false, true).style,
         ).not.toHaveProperty("position");

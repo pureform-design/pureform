@@ -201,6 +201,21 @@ export const OVERLAY_MOTIONS = {
             fade: { spring: "effectsFast" },
         },
     },
+    /** A side sheet on the start edge: comes in from the start edge, and goes back out. */
+    sideSheetStart: {
+        enter: {
+            keyframes: "sideSheetInRtl",
+            rtl: "sideSheetIn",
+            spring: "spatialDefault",
+            fade: { spring: "effectsFast" },
+        },
+        exit: {
+            keyframes: "sideSheetOutRtl",
+            rtl: "sideSheetOut",
+            spring: "effectsFast",
+            fade: { spring: "effectsFast" },
+        },
+    },
     /** The scrim behind a dialog. */
     scrim: {
         enter: { keyframes: "overlayFadeIn", spring: "effectsDefault" },

@@ -203,20 +203,6 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
       "textStyle": "titleLarge",
     },
     "root": {
-      "&[data-state=closed]": {
-        "animation": {
-          "_motionReduce": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
-          "_rtl": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards sideSheetOutRtl, token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
-          "base": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards sideSheetOut, token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
-        },
-      },
-      "&[data-state=open]": {
-        "animation": {
-          "_motionReduce": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
-          "_rtl": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) sideSheetInRtl, token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
-          "base": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) sideSheetIn, token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
-        },
-      },
       "backgroundColor": "var(--components-sideSheet-container, token(colors.surface))",
       "borderWidth": "0px",
       "color": "var(--components-sideSheet-content, token(colors.onSurfaceVariant))",
@@ -239,6 +225,7 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
   "defaultVariants": {
     "coplanar": false,
     "modal": true,
+    "side": "end",
   },
   "jsx": [
     "SideSheet",
@@ -270,11 +257,50 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
       "true": {
         "root": {
           "--components-sideSheet-container": "token(colors.surfaceContainerLow)",
-          "borderEndEndRadius": "0px",
-          "borderEndStartRadius": "var(--components-sideSheet-radius, token(radii.large))",
-          "borderStartEndRadius": "0px",
-          "borderStartStartRadius": "var(--components-sideSheet-radius, token(radii.large))",
+          "borderEndEndRadius": "calc(0px + calc(calc(var(--components-sideSheet-radius, token(radii.large)) - 0px) * var(--components-sideSheet-start, 0)))",
+          "borderEndStartRadius": "calc(var(--components-sideSheet-radius, token(radii.large)) + calc(calc(0px - var(--components-sideSheet-radius, token(radii.large))) * var(--components-sideSheet-start, 0)))",
+          "borderStartEndRadius": "calc(0px + calc(calc(var(--components-sideSheet-radius, token(radii.large)) - 0px) * var(--components-sideSheet-start, 0)))",
+          "borderStartStartRadius": "calc(var(--components-sideSheet-radius, token(radii.large)) + calc(calc(0px - var(--components-sideSheet-radius, token(radii.large))) * var(--components-sideSheet-start, 0)))",
           "shadowElevation": "level1",
+        },
+      },
+    },
+    "side": {
+      "end": {
+        "root": {
+          "&[data-state=closed]": {
+            "animation": {
+              "_motionReduce": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
+              "_rtl": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards sideSheetOutRtl, token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
+              "base": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards sideSheetOut, token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
+            },
+          },
+          "&[data-state=open]": {
+            "animation": {
+              "_motionReduce": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
+              "_rtl": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) sideSheetInRtl, token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
+              "base": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) sideSheetIn, token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
+            },
+          },
+        },
+      },
+      "start": {
+        "root": {
+          "&[data-state=closed]": {
+            "animation": {
+              "_motionReduce": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
+              "_rtl": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards sideSheetOut, token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
+              "base": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards sideSheetOutRtl, token(springs.effectsFast.duration) token(springs.effectsFast.easing) forwards overlayFadeOut",
+            },
+          },
+          "&[data-state=open]": {
+            "animation": {
+              "_motionReduce": "token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
+              "_rtl": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) sideSheetIn, token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
+              "base": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) sideSheetInRtl, token(springs.effectsFast.duration) token(springs.effectsFast.easing) overlayFadeIn",
+            },
+          },
+          "--components-sideSheet-start": "1",
         },
       },
     },

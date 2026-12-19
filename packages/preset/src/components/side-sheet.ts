@@ -1,15 +1,16 @@
-// The pureform side sheet: Material's surface of supplementary content anchored to the end edge
-// of the screen. A header (an optional back button, the headline, and a close button) over the
-// content, and an optional row of actions under a divider.
+// The pureform side sheet: Material's surface of supplementary content anchored to the end (or
+// start) edge of the screen. A header (an optional back button, the headline, and a close button)
+// over the content, and an optional row of actions under a divider.
 //
-// Markup: the binding places it against the end edge. A standard sheet sits on the page at the
-// theme's `raised` layer, without elevation, and the page stays usable. `coplanar` puts it on the
-// page's plane instead, in the layout next to the content it squeezes. `modal` stacks it at the
-// `dialog` layer over a scrim, rounds its start corners, lifts it to level 1 on the low container,
-// and keeps focus inside. `coplanar` applies to a standard sheet only. It slides in from the end
-// edge while Zag's `data-state` is `open`. A touch dragging it toward that edge moves it, and the
-// binding settles it back or closes it (MDC-Android's draggable `SideSheetBehavior`); a coplanar
-// sheet gives its room in the layout up as it moves.
+// Markup: the binding places it against the chosen edge (`side: "end"` by default, or `"start"`).
+// A standard sheet sits on the page at the theme's `raised` layer, without elevation, and the page
+// stays usable. `coplanar` puts it on the page's plane instead, in the layout next to the content
+// it squeezes. `modal` stacks it at the `dialog` layer over a scrim, rounds its inner corners
+// (start corners when on the end edge, end corners when on the start edge), lifts it to level 1 on
+// the low container, and keeps focus inside. `coplanar` applies to a standard sheet only. It slides
+// in from its edge while Zag's `data-state` is `open`. A touch dragging it toward that edge moves
+// it, and the binding settles it back or closes it (MDC-Android's draggable `SideSheetBehavior`);
+// a coplanar sheet gives its room in the layout up as it moves.
 //
 //   <div class={root} role="dialog" aria-labelledby="title">
 //     <div class={header}>
@@ -38,7 +39,11 @@ import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 
 import { overlayMotion } from "./overlay";
 import { blend, componentTokens, surface, sys } from "./shared";
-import { SHEET_SETTLE, SIDE_SHEET_MOTION } from "./sheet";
+import {
+    SHEET_SETTLE,
+    SIDE_SHEET_MOTION,
+    SIDE_SHEET_START_MOTION,
+} from "./sheet";
 import { runCorners } from "./tiles";
 
 const { tokens, ref } = componentTokens("sideSheet", {
@@ -58,6 +63,8 @@ const { tokens, ref } = componentTokens("sideSheet", {
     // plane instead (which wins).
     layer: zIndex("dialog"),
     coplanar: unitless(0),
+    // 1 when anchored to the start edge, flipping which corners a modal sheet rounds.
+    start: unitless(0),
 });
 
 const pf = typed();
@@ -66,7 +73,7 @@ export const sideSheet = pf.slotComponent({
     name: "sideSheet",
     $meta: {
         description:
-            "Material side sheet at the end edge: a header (back button, headline, close button), content, and optional actions. modal stacks it over a scrim; coplanar puts a standard sheet in the page's layout.",
+            "Material side sheet at the end or start edge: a header (back button, headline, close button), content, and optional actions. modal stacks it over a scrim; coplanar puts a standard sheet in the page's layout.",
     },
     tokens,
     slots: [
@@ -82,12 +89,15 @@ export const sideSheet = pf.slotComponent({
         root: ["header", "content", "actions"],
         header: ["backButton", "headline", "closeTrigger"],
     },
-    variants: { modal: ["true", "false"], coplanar: ["true", "false"] },
+    variants: {
+        modal: ["true", "false"],
+        coplanar: ["true", "false"],
+        side: ["start", "end"],
+    },
     recipe: () => ({
         base: {
             root: {
                 ...surface(ref("container"), ref("content"), "level0"),
-                ...overlayMotion(SIDE_SHEET_MOTION),
                 // Settles back on a spring after a drag the binding lets go of.
                 transition: SHEET_SETTLE,
                 display: flex,
@@ -154,7 +164,11 @@ export const sideSheet = pf.slotComponent({
                     root: {
                         tokens: { container: sys("surfaceContainerLow") },
                         apply: { shadowElevation: "level1" },
-                        ...runCorners(ref("radius"), px(0), "inline"),
+                        ...runCorners(
+                            blend(ref("radius"), px(0), ref("start")),
+                            blend(px(0), ref("radius"), ref("start")),
+                            "inline",
+                        ),
                     },
                 },
                 false: { root: { tokens: { layer: zIndex("raised") } } },
@@ -163,7 +177,16 @@ export const sideSheet = pf.slotComponent({
                 true: { root: { tokens: { coplanar: unitless(1) } } },
                 false: {},
             },
+            side: {
+                end: { root: { ...overlayMotion(SIDE_SHEET_MOTION) } },
+                start: {
+                    root: {
+                        tokens: { start: unitless(1) },
+                        ...overlayMotion(SIDE_SHEET_START_MOTION),
+                    },
+                },
+            },
         },
-        defaultVariants: { modal: "true", coplanar: "false" },
+        defaultVariants: { modal: "true", coplanar: "false", side: "end" },
     }),
 });

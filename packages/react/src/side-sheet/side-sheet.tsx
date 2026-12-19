@@ -17,11 +17,13 @@ import {
     sheetModal,
     SIDE_SHEET_ROOT_PROPS,
     sideSheetSelection,
+    sideSheetSide,
 } from "@pureform/binding-core";
 import type {
     SideSheetContentProps,
     SideSheetPart,
     SideSheetRootOwnProps,
+    SideSheetSide,
     Unstyled,
 } from "@pureform/binding-core";
 import {
@@ -88,6 +90,7 @@ const chrome = dialogParts({
             present,
             sheetModal(props),
             sideSheetSelection(props).coplanar === true,
+            sideSheetSide(props),
         ),
     contentLayout: sideSheetContentLayout,
     onClose: (props) => props.onClose,
@@ -129,12 +132,17 @@ function Content(props: SideSheetPartProps): ReactNode {
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
     rtl.current = dir === "rtl";
     const coplanar = useRef(false);
+    const currentSide = sideSheetSide(root);
+    const side = useRef<SideSheetSide>(currentSide);
     const spring = springRoleVar(
         useComponentState().registry,
         "spatialDefault",
     );
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
     coplanar.current = sideSheetSelection(root).coplanar === true;
+    useEffect(() => {
+        side.current = currentSide;
+    }, [currentSide]);
     // After a drag closed it: once that render has committed, a sheet still open (one the app
     // kept open) settles back.
     const [left, setLeft] = useState<{ readonly kept: () => void }>();
@@ -156,6 +164,7 @@ function Content(props: SideSheetPartProps): ReactNode {
             // A coplanar sheet's positioner holds its place in the page's layout.
             () => (coplanar.current ? element.parentElement : undefined),
             spring,
+            () => side.current,
         );
     }, [surface, latestApi, asker, onClose, spring]);
     return <Surface {...props} />;

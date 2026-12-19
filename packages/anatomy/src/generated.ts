@@ -4879,7 +4879,11 @@ export const sideSheetAnatomy = {
             mirror: false,
         },
     },
-    variants: { modal: ["true", "false"], coplanar: ["true", "false"] },
+    variants: {
+        modal: ["true", "false"],
+        coplanar: ["true", "false"],
+        side: ["end", "start"],
+    },
 } as const satisfies ComponentAnatomy;
 
 export const dragHandleAnatomy = {

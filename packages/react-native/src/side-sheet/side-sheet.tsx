@@ -19,12 +19,14 @@ import {
     sheetModal,
     sideSheetRelease,
     sideSheetSelection,
+    sideSheetSide,
     partAsRoot,
 } from "@pureform/binding-core";
 import type {
     ChangeDetails,
     CloseAsker,
     CloseQuestion,
+    SideSheetSide,
     SideSheetVariantProps,
     OverlayCloseProps,
 } from "@pureform/binding-core";
@@ -137,11 +139,15 @@ function SideSheetImpl(
 ): ReactNode {
     const nativeSlots = useNativeSlotReader("sideSheet");
     const engine = useEngine();
+    const side = sideSheetSide(props);
     const { styles: s, views: v } = useComponentSlots<Part>(
         "sideSheet",
         sideSheetSelection(props),
     );
-    const presence = useOverlayPresence(props.open, "sideSheet");
+    const presence = useOverlayPresence(
+        props.open,
+        side === "start" ? "sideSheetStart" : "sideSheet",
+    );
     const id = (part: Part) =>
         testIdOf(sideSheetOverlayAnatomy, KEYS(part) as Key, props.testId);
     const slot = nativeSlots(props, KEYS);
@@ -252,6 +258,7 @@ const SLOP = 8;
  *  closes or settles back as `sideSheetRelease` says. */
 function SideSheetDrag(props: {
     readonly open: boolean;
+    readonly side: SideSheetSide;
     readonly asker: CloseAsker;
     readonly onClose: CloseQuestion | undefined;
     readonly closeNow: () => void;
@@ -260,8 +267,9 @@ function SideSheetDrag(props: {
     const drag = useMemo(() => new Animated.Value(0), []);
     const width = useRef(0);
     const offset = useRef(0);
-    // Toward the edge: right, or left under right to left.
-    const outward = useDirection() === "rtl" ? -1 : 1;
+    // Toward the sheet's edge: right for end/LTR or start/RTL, left for end/RTL or start/LTR.
+    const outward =
+        (useDirection() === "rtl") === (props.side === "start") ? 1 : -1;
     const latestOutward = useRef(outward);
     // oxlint-disable-next-line react/refs -- the latest value for callbacks and gestures that run after render
     latestOutward.current = outward;
@@ -358,10 +366,11 @@ function ModalSideSheet(props: SideSheetProps): ReactNode {
         onClose,
         ...surface
     } = props;
+    const side = sideSheetSide(props);
     const { open, presence, close, closeNow, asker, show } = useModalOverlay(
         "SideSheet",
         props,
-        "sideSheet",
+        side === "start" ? "sideSheetStart" : "sideSheet",
     );
     const given: SideSheetTriggerProps = {
         onPress: show,
@@ -397,11 +406,16 @@ function ModalSideSheet(props: SideSheetProps): ReactNode {
                     open={open}
                     presence={presence}
                     onPressOutside={close}
-                    positionerStyle={styles.positioner}
+                    positionerStyle={
+                        side === "start"
+                            ? styles.positionerStart
+                            : styles.positionerEnd
+                    }
                     surfaceStyle={{ flexDirection: "row" }}
                 >
                     <SideSheetDrag
                         open={open}
+                        side={side}
                         asker={asker}
                         onClose={onClose}
                         closeNow={closeNow}
@@ -414,9 +428,9 @@ function ModalSideSheet(props: SideSheetProps): ReactNode {
     );
 }
 
-// Against the end edge, as the web's positioner does (`sideSheetPositionerLayout`).
+// Against the chosen edge, as the web's positioner does (`sideSheetPositionerLayout`).
 const styles = StyleSheet.create({
-    positioner: {
+    positionerEnd: {
         position: "absolute",
         top: 0,
         right: 0,
@@ -424,6 +438,16 @@ const styles = StyleSheet.create({
         left: 0,
         flexDirection: "row",
         justifyContent: "flex-end",
+        alignItems: "stretch",
+    },
+    positionerStart: {
+        position: "absolute",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        flexDirection: "row",
+        justifyContent: "flex-start",
         alignItems: "stretch",
     },
     // The drag's view around the surface: as wide as the surface, at most the screen.
@@ -475,6 +499,7 @@ function StandardSideSheet(props: SideSheetProps): ReactNode {
             )}
             <SideSheetDrag
                 open={open}
+                side={sideSheetSide(props)}
                 asker={asker}
                 onClose={props.onClose}
                 closeNow={closeNow}

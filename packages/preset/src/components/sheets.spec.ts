@@ -10,6 +10,7 @@ import {
     BOTTOM_SHEET_MOTION,
     SHEET_KEYFRAMES,
     SIDE_SHEET_MOTION,
+    SIDE_SHEET_START_MOTION,
 } from "./sheet";
 import { sideSheet } from "./side-sheet";
 
@@ -89,7 +90,7 @@ describe("sideSheet", () => {
         });
     });
 
-    it("rounds a modal sheet's start corners and lifts it on the low container; a standard one is square", () => {
+    it("rounds a modal sheet's inner corners (start on end edge, end on start edge) and lifts it on the low container; a standard one is square", () => {
         const root = sideSheet.recipe.base!.root as Record<string, unknown>;
         expect(root).not.toHaveProperty("borderStartStartRadius");
         const modal = sideSheet.recipe.variants!.modal!.true!.root as Record<
@@ -102,8 +103,15 @@ describe("sideSheet", () => {
         expect(json(modal.borderStartEndRadius)).toBe(
             json(modal.borderEndEndRadius),
         );
-        expect(json(modal.borderStartEndRadius)).not.toContain("sideSheet");
+        expect(json(modal.borderStartStartRadius)).toContain("start");
+        expect(json(modal.borderStartEndRadius)).toContain("start");
         expect(json(modal.tokens)).toContain("surfaceContainerLow");
+        expect(json(sideSheet.recipe.variants!.side!.start)).toContain("start");
+        expect(sideSheet.recipe.defaultVariants).toEqual({
+            modal: "true",
+            coplanar: "false",
+            side: "end",
+        });
     });
 
     it("puts a coplanar sheet on the page's own layer", () => {
@@ -125,19 +133,25 @@ describe("dragHandle", () => {
 });
 
 describe("sheet motion", () => {
-    it("adds its keyframes to the config, and slides the side sheet the other way under rtl", () => {
+    it("adds its keyframes to the config, and slides the side sheet the other way under rtl or from the start edge", () => {
         const keyframes = pureform().keyframes ?? {};
         for (const name of Object.keys(SHEET_KEYFRAMES)) {
             expect(keyframes).toHaveProperty(name);
         }
-        const root = json(sideSheet.recipe.base!.root);
-        expect(root).toContain("sideSheetInRtl");
-        expect(root).toContain("reducedMotion");
+        const end = json(sideSheet.recipe.variants!.side!.end!.root);
+        expect(end).toContain("sideSheetInRtl");
+        expect(end).toContain("reducedMotion");
+        const start = json(sideSheet.recipe.variants!.side!.start!.root);
+        expect(start).toContain("sideSheetInRtl");
+        expect(start).toContain("sideSheetIn");
     });
 
     it("are overlay motions, fading with the other overlays under reduced motion", () => {
-        expect(sideSheet.recipe.base!.root!.rawRules).toEqual(
+        expect(sideSheet.recipe.variants!.side!.end!.root!.rawRules).toEqual(
             overlayMotion(SIDE_SHEET_MOTION).rawRules,
+        );
+        expect(sideSheet.recipe.variants!.side!.start!.root!.rawRules).toEqual(
+            overlayMotion(SIDE_SHEET_START_MOTION).rawRules,
         );
         expect(bottomSheet.recipe.base!.root!.rawRules).toEqual(
             overlayMotion(BOTTOM_SHEET_MOTION).rawRules,
@@ -149,7 +163,11 @@ describe("sheet motion", () => {
     });
 
     it("slides on spatial springs, fades on the fast effects spring, and settles after a drag on a spring", () => {
-        for (const motion of [BOTTOM_SHEET_MOTION, SIDE_SHEET_MOTION]) {
+        for (const motion of [
+            BOTTOM_SHEET_MOTION,
+            SIDE_SHEET_MOTION,
+            SIDE_SHEET_START_MOTION,
+        ]) {
             expect(motion.enter.spring).toBe("spatialDefault");
             expect(motion.exit.spring).toBe("effectsFast");
             expect(motion.enter.fade).toEqual({ spring: "effectsFast" });
