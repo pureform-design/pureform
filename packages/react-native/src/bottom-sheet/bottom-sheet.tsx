@@ -54,7 +54,7 @@ import type { LayoutChangeEvent } from "react-native";
 
 import { Button } from "../button/button";
 import { DragHandle } from "../drag-handle/drag-handle";
-import { ownText } from "../icon-style";
+import { bodyText } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import {
     testIdOf,
@@ -421,13 +421,13 @@ function BottomSheetImpl(
                         testID={id("content")}
                     >
                         {props.scrollable === false ? (
-                            resolveText(content, v.content, ownText(s.content))
+                            resolveText(content, v.content, bodyText(s.content))
                         ) : (
                             <ScrollView>
                                 {resolveText(
                                     content,
                                     v.content,
-                                    ownText(s.content),
+                                    bodyText(s.content),
                                 )}
                             </ScrollView>
                         )}

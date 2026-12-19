@@ -18,7 +18,7 @@ import type { ReactNode } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 
 import { Button } from "../button/button";
-import { IconSlot, iconSlot, ownText } from "../icon-style";
+import { IconSlot, bodyText, iconSlot } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
@@ -62,7 +62,7 @@ export interface DialogHosts {
     readonly content: "View";
     readonly icon: "View";
     readonly headline: "Text";
-    readonly body: "View";
+    readonly body: "View" | "Text";
     readonly actions: "View";
     readonly backdrop: "View";
 }
@@ -179,13 +179,13 @@ function DialogImpl(props: DialogProps): ReactNode {
                     testID={id("body")}
                 >
                     {props.scrollable === false ? (
-                        resolveText(props.children, v.body, ownText(s.body))
+                        resolveText(props.children, v.body, bodyText(s.body))
                     ) : (
                         <ScrollView>
                             {resolveText(
                                 props.children,
                                 v.body,
-                                ownText(s.body),
+                                bodyText(s.body),
                             )}
                         </ScrollView>
                     )}

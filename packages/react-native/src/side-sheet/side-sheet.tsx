@@ -38,7 +38,7 @@ import { Animated, ScrollView, StyleSheet, View } from "react-native";
 
 import { Button } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
-import { ownText } from "../icon-style";
+import { bodyText } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import {
     testIdOf,
@@ -232,14 +232,14 @@ function SideSheetImpl(
                         resolveText(
                             props.children,
                             v.content,
-                            ownText(s.content),
+                            bodyText(s.content),
                         )
                     ) : (
                         <ScrollView>
                             {resolveText(
                                 props.children,
                                 v.content,
-                                ownText(s.content),
+                                bodyText(s.content),
                             )}
                         </ScrollView>
                     )}
