@@ -208,4 +208,41 @@ describe("sideSheetDragToDismiss", () => {
         sheet.dispatchEvent(pointer("pointerup", 190, 100, 2040));
         expect(dismiss).toHaveBeenCalledOnce();
     });
+
+    it("preserves caller-owned inline margins and clears the previous edge if side changes mid-drag", () => {
+        const holder = document.createElement("div");
+        holder.style.marginInlineStart = "16px";
+        holder.style.marginInlineEnd = "24px";
+        const sheet = document.createElement("div");
+        sheet.style.width = "400px";
+        sheet.setAttribute("data-state", "open");
+        holder.append(sheet);
+        document.body.append(holder);
+        let side: "start" | "end" = "start";
+        stop = sideSheetDragToDismiss(
+            sheet,
+            () => false,
+            () => {},
+            undefined,
+            closeAsker(),
+            () => holder,
+            undefined,
+            () => side,
+        );
+        sheet.dispatchEvent(pointer("pointerdown", 200, 100, 0));
+        sheet.dispatchEvent(pointer("pointermove", 140, 104, 400));
+        expect(holder.style.marginInlineStart).toBe("-60px");
+        expect(holder.style.marginInlineEnd).toBe("24px");
+
+        // Switching side mid-drag restores margin-inline-start before setting margin-inline-end.
+        side = "end";
+        sheet.dispatchEvent(pointer("pointermove", 260, 104, 800));
+        expect(holder.style.marginInlineStart).toBe("16px");
+        expect(holder.style.marginInlineEnd).toBe("-60px");
+
+        // Settling back restores margin-inline-end too.
+        sheet.dispatchEvent(pointer("pointerup", 260, 104, 1200));
+        expect(holder.style.marginInlineStart).toBe("16px");
+        expect(holder.style.marginInlineEnd).toBe("24px");
+    });
 });

@@ -44,24 +44,39 @@ export const sideSheetDragToDismiss = (
     let stopSettle: (() => void) | undefined;
     // Toward the sheet's edge: right for end/LTR or start/RTL, left for end/RTL or start/LTR.
     const outward = () => (rtl() === (side() === "start") ? 1 : -1);
-    const marginProperty = () =>
+    const marginProperty = (): "margin-inline-start" | "margin-inline-end" =>
         side() === "start" ? "margin-inline-start" : "margin-inline-end";
-    const clearMargins = (element: HTMLElement) => {
-        element.style.removeProperty("margin-inline-start");
-        element.style.removeProperty("margin-inline-end");
-    };
-    // The coplanar sheet's place in the layout, while a drag moves it.
+    // The coplanar sheet's place in the layout, while a drag moves it, and whichever margin
+    // property (and caller-owned value) this drag temporarily replaced.
     let holder: HTMLElement | undefined;
+    let activeMargin: "margin-inline-start" | "margin-inline-end" | undefined;
+    let savedMargin = "";
+    const restoreMargin = (element: HTMLElement) => {
+        if (!activeMargin) return;
+        if (savedMargin) element.style.setProperty(activeMargin, savedMargin);
+        else element.style.removeProperty(activeMargin);
+        activeMargin = undefined;
+        savedMargin = "";
+    };
     const place = (at: number) => {
         if (at === 0) sheet.style.removeProperty("translate");
         else sheet.style.translate = `${at * outward()}px 0`;
         if (!holder) return;
-        if (at === 0) clearMargins(holder);
-        else holder.style.setProperty(marginProperty(), `${-at}px`);
+        const property = marginProperty();
+        if (activeMargin && activeMargin !== property) restoreMargin(holder);
+        if (at === 0) {
+            restoreMargin(holder);
+        } else {
+            if (!activeMargin) {
+                savedMargin = holder.style.getPropertyValue(property);
+                activeMargin = property;
+            }
+            holder.style.setProperty(property, `${-at}px`);
+        }
     };
     const release = () => {
         if (!holder) return;
-        clearMargins(holder);
+        restoreMargin(holder);
         holder.style.removeProperty("transition");
         holder = undefined;
     };
@@ -80,7 +95,7 @@ export const sideSheetDragToDismiss = (
         if (settling) {
             // The margin settles on the sheet's own curve.
             const transition = getComputedStyle(sheet).transition;
-            const property = marginProperty();
+            const property = activeMargin ?? marginProperty();
             settling.style.transition = transition.replace(
                 /\btranslate\b/g,
                 property,
@@ -157,8 +172,6 @@ export const sideSheetDragToDismiss = (
             sheet.style.removeProperty("translate");
             sheet.style.removeProperty("transition");
             release();
-            const laid = layout();
-            if (laid) clearMargins(laid);
         }
     });
     opens.observe(sheet, {

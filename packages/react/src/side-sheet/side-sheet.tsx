@@ -132,15 +132,17 @@ function Content(props: SideSheetPartProps): ReactNode {
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
     rtl.current = dir === "rtl";
     const coplanar = useRef(false);
-    const side = useRef<SideSheetSide>("end");
+    const currentSide = sideSheetSide(root);
+    const side = useRef<SideSheetSide>(currentSide);
     const spring = springRoleVar(
         useComponentState().registry,
         "spatialDefault",
     );
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
     coplanar.current = sideSheetSelection(root).coplanar === true;
-    // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
-    side.current = sideSheetSide(root);
+    useEffect(() => {
+        side.current = currentSide;
+    }, [currentSide]);
     // After a drag closed it: once that render has committed, a sheet still open (one the app
     // kept open) settles back.
     const [left, setLeft] = useState<{ readonly kept: () => void }>();
