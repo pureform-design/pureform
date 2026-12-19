@@ -168,4 +168,44 @@ describe("sideSheetDragToDismiss", () => {
         sheet.dispatchEvent(pointer("pointerup", 160, 104, 800));
         expect(holder.style.marginInlineEnd).toBe("");
     });
+
+    it("drags a start-side sheet toward the start edge (left in LTR, right in RTL) and adjusts margin-inline-start when coplanar", () => {
+        const holder = document.createElement("div");
+        const sheet = document.createElement("div");
+        sheet.style.width = "400px";
+        sheet.setAttribute("data-state", "open");
+        holder.append(sheet);
+        document.body.append(holder);
+        let rtl = false;
+        const dismiss = vi.fn<(kept: () => void) => void>();
+        stop = sideSheetDragToDismiss(
+            sheet,
+            () => rtl,
+            dismiss,
+            undefined,
+            closeAsker(),
+            () => holder,
+            undefined,
+            () => "start",
+        );
+        // LTR: drags left toward the start edge, never right past open.
+        sheet.dispatchEvent(pointer("pointerdown", 200, 100, 0));
+        sheet.dispatchEvent(pointer("pointermove", 140, 104, 400));
+        expect(sheet.style.translate).toBe("-60px");
+        expect(holder.style.marginInlineStart).toBe("-60px");
+        sheet.dispatchEvent(pointer("pointermove", 260, 104, 800));
+        expect(sheet.style.translate).toBe("");
+        expect(holder.style.marginInlineStart).toBe("");
+        sheet.dispatchEvent(pointer("pointerup", 260, 104, 1200));
+        expect(dismiss).not.toHaveBeenCalled();
+
+        // RTL: start edge is on the right, so dragging right dismisses it.
+        rtl = true;
+        sheet.dispatchEvent(pointer("pointerdown", 100, 100, 2000));
+        sheet.dispatchEvent(pointer("pointermove", 120, 100, 2010));
+        sheet.dispatchEvent(pointer("pointermove", 180, 100, 2030));
+        expect(sheet.style.translate).toBe("80px");
+        sheet.dispatchEvent(pointer("pointerup", 190, 100, 2040));
+        expect(dismiss).toHaveBeenCalledOnce();
+    });
 });

@@ -29,6 +29,7 @@ export const sideSheet: ComponentCase = {
     },
     opened: {
         plain: { defaultOpen: true },
+        "from start": { defaultOpen: true, side: "start" },
         "with a back button and actions": {
             defaultOpen: true,
             onBack: () => {},

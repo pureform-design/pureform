@@ -9,7 +9,7 @@
 // sits in the page's layout: as it moves out, the element holding its place (`layout()`) gives
 // the room up, so the content beside it widens as MDC's coplanar sheet lets it.
 
-import type { CloseQuestion } from "@pureform/binding-core";
+import type { CloseQuestion, SideSheetSide } from "@pureform/binding-core";
 import { closeAsker, sideSheetRelease } from "@pureform/binding-core";
 import type { CloseAsker } from "@pureform/binding-core";
 
@@ -19,15 +19,16 @@ import { sidewaysDrag } from "./sideways-drag";
 // Moves shorter than this are a press, not a drag.
 const SLOP = 8;
 
-/** Lets touch and pen drags move `sheet` toward the edge it's on (the end edge: the right, or
- *  the left when `rtl()`), calling `dismiss` when a drag should close it. `dismiss` closes the
- *  sheet and, once the binding has rendered that, calls `kept` if the sheet is still open (the
- *  app kept it), which settles it back. Given `onClose`, it asks first, through `asker`: the
- *  sheet holds where it was let go until the answer, then leaves on `true` and settles back on
- *  `false` (or a rejection). Given `layout()` (a coplanar sheet's positioner, in the page's
- *  flow), its end margin follows the sheet out, so what's beside it takes the room. `spring` is the var of
- *  the spring it settles on (`springRoleVar(registry, "spatialDefault")`), so a settle samples
- *  it exactly. Returns what stops it. */
+/** Lets touch and pen drags move `sheet` toward the edge it's on (the end edge by default: right,
+ *  or left when `rtl()`; flipped when `side()` is `"start"`), calling `dismiss` when a drag should
+ *  close it. `dismiss` closes the sheet and, once the binding has rendered that, calls `kept` if
+ *  the sheet is still open (the app kept it), which settles it back. Given `onClose`, it asks
+ *  first, through `asker`: the sheet holds where it was let go until the answer, then leaves on
+ *  `true` and settles back on `false` (or a rejection). Given `layout()` (a coplanar sheet's
+ *  positioner, in the page's flow), its edge margin (`margin-inline-end` or `margin-inline-start`)
+ *  follows the sheet out, so what's beside it takes the room. `spring` is the var of the spring it
+ *  settles on (`springRoleVar(registry, "spatialDefault")`), so a settle samples it exactly.
+ *  Returns what stops it. */
 export const sideSheetDragToDismiss = (
     sheet: HTMLElement,
     rtl: () => boolean,
@@ -36,24 +37,31 @@ export const sideSheetDragToDismiss = (
     asker: CloseAsker = closeAsker(),
     layout: () => HTMLElement | null | undefined = () => undefined,
     spring?: string,
+    side: () => SideSheetSide = () => "end",
 ): (() => void) => {
     // How far toward its edge it is, in pixels.
     let offset = 0;
     let stopSettle: (() => void) | undefined;
-    // Toward the edge: right, or left under right to left.
-    const outward = () => (rtl() ? -1 : 1);
+    // Toward the sheet's edge: right for end/LTR or start/RTL, left for end/RTL or start/LTR.
+    const outward = () => (rtl() === (side() === "start") ? 1 : -1);
+    const marginProperty = () =>
+        side() === "start" ? "margin-inline-start" : "margin-inline-end";
+    const clearMargins = (element: HTMLElement) => {
+        element.style.removeProperty("margin-inline-start");
+        element.style.removeProperty("margin-inline-end");
+    };
     // The coplanar sheet's place in the layout, while a drag moves it.
     let holder: HTMLElement | undefined;
     const place = (at: number) => {
         if (at === 0) sheet.style.removeProperty("translate");
         else sheet.style.translate = `${at * outward()}px 0`;
         if (!holder) return;
-        if (at === 0) holder.style.removeProperty("margin-inline-end");
-        else holder.style.marginInlineEnd = `${-at}px`;
+        if (at === 0) clearMargins(holder);
+        else holder.style.setProperty(marginProperty(), `${-at}px`);
     };
     const release = () => {
         if (!holder) return;
-        holder.style.removeProperty("margin-inline-end");
+        clearMargins(holder);
         holder.style.removeProperty("transition");
         holder = undefined;
     };
@@ -72,9 +80,10 @@ export const sideSheetDragToDismiss = (
         if (settling) {
             // The margin settles on the sheet's own curve.
             const transition = getComputedStyle(sheet).transition;
+            const property = marginProperty();
             settling.style.transition = transition.replace(
                 /\btranslate\b/g,
-                "margin-inline-end",
+                property,
             );
             settling.addEventListener(
                 "transitionend",
@@ -148,7 +157,8 @@ export const sideSheetDragToDismiss = (
             sheet.style.removeProperty("translate");
             sheet.style.removeProperty("transition");
             release();
-            layout()?.style.removeProperty("margin-inline-end");
+            const laid = layout();
+            if (laid) clearMargins(laid);
         }
     });
     opens.observe(sheet, {

@@ -1,4 +1,4 @@
-import type { CloseQuestion } from "@pureform/binding-core";
+import type { CloseQuestion, SideSheetSide } from "@pureform/binding-core";
 import type {
     SharedAxisDirection,
     TransitionPage,
@@ -122,13 +122,14 @@ export const bottomSheetPositionerLayout = (
           } as const),
 });
 /** What the side sheet's positioner adds to Zag's props: hidden once the sheet is gone, and the
- *  sheet against the end edge. A modal sheet's covers the viewport; a standard one's is as wide
- *  as the sheet, fixed to the end edge; a coplanar one's stays in the page's layout, stretched to
- *  the height of the row it's in. */
+ *  sheet against the chosen edge (`"end"` by default, or `"start"`). A modal sheet's covers the
+ *  viewport; a standard one's is as wide as the sheet, fixed to its edge; a coplanar one's stays
+ *  in the page's layout, stretched to the height of the row it's in. */
 export const sideSheetPositionerLayout = (
     present: boolean,
     modal: boolean,
     coplanar: boolean,
+    side: SideSheetSide = "end",
 ) => ({
     hidden: !present,
     style: modal
@@ -137,7 +138,7 @@ export const sideSheetPositionerLayout = (
               inset: "0",
               display: "flex",
               flexDirection: "row",
-              justifyContent: "flex-end",
+              justifyContent: side === "start" ? "flex-start" : "flex-end",
               alignItems: "stretch",
           } as const)
         : coplanar
@@ -146,13 +147,21 @@ export const sideSheetPositionerLayout = (
                 alignSelf: "stretch",
                 boxSizing: "border-box",
             } as const)
-          : ({
-                ...fixed,
-                insetBlock: "0",
-                insetInlineEnd: "0",
-                display: "flex",
-                maxWidth: "100%",
-            } as const),
+          : side === "start"
+            ? ({
+                  ...fixed,
+                  insetBlock: "0",
+                  insetInlineStart: "0",
+                  display: "flex",
+                  maxWidth: "100%",
+              } as const)
+            : ({
+                  ...fixed,
+                  insetBlock: "0",
+                  insetInlineEnd: "0",
+                  display: "flex",
+                  maxWidth: "100%",
+              } as const),
 });
 /** What a sheet's surface adds to Zag's props: presses on it count, inside a standard bottom
  *  sheet's positioner that lets them through. */

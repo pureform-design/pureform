@@ -54,14 +54,20 @@ export interface BottomSheetVariantProps {
     readonly tokens?: InstanceTokens<"bottomSheet"> | undefined;
 }
 
+/** Which inline edge a side sheet opens from: `"end"` (right in LTR, left in RTL) or `"start"`
+ *  (left in LTR, right in RTL). */
+export type SideSheetSide = "start" | "end";
+
 /** The side sheet's variant groups and instance tokens. */
 export interface SideSheetVariantProps {
     /** Over a scrim, with focus kept inside and the page out of reach while it's open. Without,
-     *  a standard sheet over the page's end edge, which stays usable. @default true */
+     *  a standard sheet over the page's edge, which stays usable. @default true */
     readonly modal?: boolean | undefined;
     /** A standard sheet in the page's own layout, squeezing the content next to it rather than
      *  covering it. Ignored on a modal sheet. @default false */
     readonly coplanar?: boolean | undefined;
+    /** Which inline edge the sheet opens from. @default "end" */
+    readonly side?: SideSheetSide | undefined;
     readonly tokens?: InstanceTokens<"sideSheet"> | undefined;
 }
 
@@ -317,6 +323,7 @@ export const BOTTOM_SHEET_ROOT_PROPS = [
 export const SIDE_SHEET_ROOT_PROPS = [
     "modal",
     "coplanar",
+    "side",
     "tokens",
     "onClose",
     ...DIALOG_BEHAVIOR_PROPS,
@@ -391,11 +398,17 @@ export const bottomSheetSelection = (
     tokens: props.tokens,
 });
 
+/** Which edge a side sheet opens from: `"end"` unless `"start"`. */
+export const sideSheetSide = (props: {
+    readonly side?: SideSheetSide | undefined;
+}): SideSheetSide => (props.side === "start" ? "start" : "end");
+
 /** The side sheet's registry selection from Root's props: a modal sheet isn't coplanar. */
 export const sideSheetSelection = (
     props: SideSheetVariantProps,
 ): Selection<"sideSheet"> => ({
     modal: sheetModal(props),
     coplanar: sheetModal(props) ? false : props.coplanar === true,
+    side: sideSheetSide(props),
     tokens: props.tokens,
 });

@@ -90,8 +90,8 @@ export const BOTTOM_SHEET_MOTION = {
     },
 } as const satisfies OverlayMotion;
 
-/** A side sheet's motion: as the bottom sheet's, sliding from the end edge, which is the left
- *  under right to left. */
+/** A side sheet's motion on the end edge: as the bottom sheet's, sliding from the end edge, which
+ *  is the left under right to left. */
 export const SIDE_SHEET_MOTION = {
     enter: {
         keyframes: "sideSheetIn",
@@ -102,6 +102,23 @@ export const SIDE_SHEET_MOTION = {
     exit: {
         keyframes: "sideSheetOut",
         rtl: "sideSheetOutRtl",
+        spring: "effectsFast",
+        fade: { spring: "effectsFast" },
+    },
+} as const satisfies OverlayMotion;
+
+/** A side sheet's motion on the start edge: sliding from the start edge, which is the right under
+ *  right to left. */
+export const SIDE_SHEET_START_MOTION = {
+    enter: {
+        keyframes: "sideSheetInRtl",
+        rtl: "sideSheetIn",
+        spring: "spatialDefault",
+        fade: { spring: "effectsFast" },
+    },
+    exit: {
+        keyframes: "sideSheetOutRtl",
+        rtl: "sideSheetOut",
         spring: "effectsFast",
         fade: { spring: "effectsFast" },
     },

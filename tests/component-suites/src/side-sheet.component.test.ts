@@ -102,4 +102,22 @@ describe("SideSheet, dragged", () => {
         expect(content.getAttribute("data-state")).toBe("open");
         host.remove();
     });
+
+    it("drags a start-side sheet toward the start edge and adjusts margin-inline-start when coplanar", async () => {
+        const { host, content } = await mount({
+            ...sheetCase.opened!.standard!,
+            coplanar: true,
+            side: "start",
+        });
+        const positioner = content.parentElement!;
+        const release = drag(content, -60, 4, 2000);
+        expect(content.style.translate).toBe("-60px");
+        expect(positioner.style.marginInlineStart).toBe("-60px");
+        release();
+        await harness.settle();
+        expect(content.style.translate).toBe("");
+        expect(positioner.style.marginInlineStart).toBe("");
+        expect(content.getAttribute("data-state")).toBe("open");
+        host.remove();
+    });
 });

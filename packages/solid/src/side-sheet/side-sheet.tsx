@@ -16,6 +16,7 @@ import {
     SIDE_SHEET_CONTENT_PROPS,
     SIDE_SHEET_ROOT_PROPS,
     sideSheetSelection,
+    sideSheetSide,
     isPresent,
     sheetModal,
 } from "@pureform/binding-core";
@@ -84,6 +85,7 @@ const chrome = dialogParts({
             present,
             sheetModal(props),
             sideSheetSelection(props).coplanar === true,
+            sideSheetSide(props),
         ),
     contentLayout: sideSheetContentLayout,
     // oxlint-disable-next-line solid/reactivity -- a callback the shared part calls where it tracks, not a component
@@ -145,6 +147,7 @@ function Content(props: SideSheetPartProps): JSX.Element {
                     ? element.parentElement
                     : undefined,
             untrack(() => springRoleVar(state().registry, "spatialDefault")),
+            () => sideSheetSide(root),
         );
     });
     return <Surface {...props} />;
