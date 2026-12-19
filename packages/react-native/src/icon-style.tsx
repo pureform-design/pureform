@@ -36,12 +36,29 @@ const TEXT = [
     "letterSpacing",
 ];
 
+// Typography properties a body/content View forwards to wrapped text nodes.
+const BODY_TEXT = [
+    ...TEXT,
+    "fontStyle",
+    "textAlign",
+    "textDecorationLine",
+    "textTransform",
+];
+
 /** The text properties of a style: what a view would pass to its text, if it did. */
 export const ownText = (
     style: Record<string, unknown> | undefined,
 ): Record<string, unknown> =>
     Object.fromEntries(
         Object.entries(style ?? {}).filter(([key]) => TEXT.includes(key)),
+    );
+
+/** The body typography properties of a style, for text wrapped inside a container View. */
+export const bodyText = (
+    style: Record<string, unknown> | undefined,
+): Record<string, unknown> =>
+    Object.fromEntries(
+        Object.entries(style ?? {}).filter(([key]) => BODY_TEXT.includes(key)),
     );
 
 /** An icon slot's size, color, and fill from its selection. */

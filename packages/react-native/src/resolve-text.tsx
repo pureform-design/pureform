@@ -1,3 +1,4 @@
+import { Fragment, isValidElement } from "react";
 import type { ReactNode } from "react";
 import type { StyleProp, TextStyle } from "react-native";
 
@@ -14,6 +15,16 @@ export const resolveText = (
     style?: StyleProp<TextStyle>,
 ): ReactNode => {
     if (isText(node)) return <views.Text style={style}>{node}</views.Text>;
+    if (
+        isValidElement<{ readonly children?: ReactNode }>(node) &&
+        node.type === Fragment
+    ) {
+        return (
+            <Fragment key={node.key ?? undefined}>
+                {resolveText(node.props.children, views, style)}
+            </Fragment>
+        );
+    }
     if (!Array.isArray(node)) return node;
     return node.map((item: ReactNode, i) =>
         isText(item) ? (

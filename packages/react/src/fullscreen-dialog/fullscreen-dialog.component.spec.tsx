@@ -42,7 +42,9 @@ describe("FullscreenDialog, ready-made", () => {
         );
         await settle();
         const content = byTestId(ids.content);
-        expect(content.className).toBe("fullscreen-dialog");
+        expect(content.className).toBe(
+            "fullscreen-dialog fullscreen-dialog--scrollable-true",
+        );
         expect(content.getAttribute("role")).toBe("dialog");
         expect(content.getAttribute("aria-labelledby")).toBe(
             byTestId(ids.headline).id,

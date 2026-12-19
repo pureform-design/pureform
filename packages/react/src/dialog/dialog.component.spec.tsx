@@ -66,7 +66,9 @@ describe("Dialog, ready-made", () => {
         );
         await settle();
         const content = byTestId(ids.content);
-        expect(content.className).toBe("dialog dialog--icon-true");
+        expect(content.className).toBe(
+            "dialog dialog--icon-true dialog--scrollable-true",
+        );
         expect(content.getAttribute("role")).toBe("dialog");
         expect(content.getAttribute("aria-labelledby")).toBe(
             byTestId(ids.headline).id,
@@ -117,7 +119,25 @@ describe("Dialog, ready-made", () => {
         );
         await settle();
         expect(byTestId("dim").className).toBe("");
-        expect(byTestId(ids.content).className).toBe("dialog");
+        expect(byTestId(ids.content).className).toBe(
+            "dialog dialog--scrollable-true",
+        );
+    });
+
+    it("toggles body scrolling via scrollable={false} without leaking it to the DOM", async () => {
+        withRegistry(
+            <Dialog
+                trigger="Terms"
+                headline="Terms"
+                body="Long text"
+                scrollable={false}
+            />,
+        );
+        await settle();
+        expect(byTestId(ids.content).className).toBe(
+            "dialog dialog--scrollable-false",
+        );
+        expect(byTestId(ids.root).hasAttribute("scrollable")).toBe(false);
     });
 });
 

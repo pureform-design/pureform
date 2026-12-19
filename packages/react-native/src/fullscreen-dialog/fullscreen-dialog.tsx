@@ -23,7 +23,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { Button } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
-import { ownText } from "../icon-style";
+import { bodyText } from "../icon-style";
 import { ModalWindow, modalViewProps, useModalOverlay } from "../modal";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
@@ -194,7 +194,8 @@ function FullscreenDialogImpl(
                     </v.confirmAction.View>
                 ) : null}
             </v.header.View>
-            {typeof props.children === "string" ? (
+            {props.scrollable === false &&
+            typeof props.children === "string" ? (
                 <v.body.Text
                     {...slot.props("body")}
                     style={slot.style("body", s.body)}
@@ -208,9 +209,17 @@ function FullscreenDialogImpl(
                     style={slot.style("body", s.body)}
                     testID={id("body")}
                 >
-                    <ScrollView>
-                        {resolveText(props.children, v.body, ownText(s.body))}
-                    </ScrollView>
+                    {props.scrollable === false ? (
+                        resolveText(props.children, v.body, bodyText(s.body))
+                    ) : (
+                        <ScrollView>
+                            {resolveText(
+                                props.children,
+                                v.body,
+                                bodyText(s.body),
+                            )}
+                        </ScrollView>
+                    )}
                 </v.body.View>
             )}
         </Root.View>

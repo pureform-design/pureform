@@ -93,6 +93,7 @@ export const sideSheet = pf.slotComponent({
         modal: ["true", "false"],
         coplanar: ["true", "false"],
         side: ["start", "end"],
+        scrollable: ["true", "false"],
     },
     recipe: () => ({
         base: {
@@ -139,7 +140,6 @@ export const sideSheet = pf.slotComponent({
                 color: ref("content"),
                 flexGrow: unitless(1),
                 minHeight: px(0),
-                overflow: auto,
                 paddingInlineStart: ref("padding"),
                 paddingInlineEnd: ref("padding"),
             },
@@ -186,7 +186,16 @@ export const sideSheet = pf.slotComponent({
                     },
                 },
             },
+            scrollable: {
+                true: { content: { overflow: auto } },
+                false: {},
+            },
         },
-        defaultVariants: { modal: "true", coplanar: "false", side: "end" },
+        defaultVariants: {
+            modal: "true",
+            coplanar: "false",
+            side: "end",
+            scrollable: "true",
+        },
     }),
 });

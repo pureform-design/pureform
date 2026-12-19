@@ -50,7 +50,9 @@ describe("SearchView, ready-made", () => {
         await settle();
         expect(byTestId(ids.trigger).contains(byTestId(bar.input))).toBe(true);
         const surface = byTestId(ids.surface);
-        expect(surface.className).toBe("search-view");
+        expect(surface.className).toBe(
+            "search-view search-view--scrollable-true",
+        );
         expect(surface.getAttribute("role")).toBe("dialog");
         expect(surface.getAttribute("aria-label")).toBe("Search mail");
         expect(byTestId(ids.header).className).toBe("search-view__header");
@@ -97,7 +99,7 @@ describe("SearchView, ready-made", () => {
         await settle();
         expect(byTestId(ids.positioner).style.position).toBe("absolute");
         expect(byTestId(ids.surface).className).toBe(
-            "search-view search-view--variant-contained",
+            "search-view search-view--variant-contained search-view--scrollable-true",
         );
     });
 

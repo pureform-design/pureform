@@ -1727,7 +1727,10 @@ export const searchViewAnatomy = {
             mirror: false,
         },
     },
-    variants: { variant: ["fullScreen", "docked", "contained"] },
+    variants: {
+        variant: ["fullScreen", "docked", "contained"],
+        scrollable: ["true", "false"],
+    },
 } as const satisfies ComponentAnatomy;
 
 export const selectAnatomy = {
@@ -4690,7 +4693,7 @@ export const dialogAnatomy = {
             mirror: false,
         },
     },
-    variants: { icon: ["true", "false"] },
+    variants: { icon: ["true", "false"], scrollable: ["true", "false"] },
 } as const satisfies ComponentAnatomy;
 
 export const fullscreenDialogAnatomy = {
@@ -4761,7 +4764,7 @@ export const fullscreenDialogAnatomy = {
             mirror: false,
         },
     },
-    variants: {},
+    variants: { scrollable: ["true", "false"] },
 } as const satisfies ComponentAnatomy;
 
 export const bottomSheetAnatomy = {
@@ -4798,7 +4801,11 @@ export const bottomSheetAnatomy = {
             mirror: false,
         },
     },
-    variants: { modal: ["true", "false"], dragHandle: ["true", "false"] },
+    variants: {
+        modal: ["true", "false"],
+        dragHandle: ["true", "false"],
+        scrollable: ["true", "false"],
+    },
 } as const satisfies ComponentAnatomy;
 
 export const sideSheetAnatomy = {
@@ -4883,6 +4890,7 @@ export const sideSheetAnatomy = {
         modal: ["true", "false"],
         coplanar: ["true", "false"],
         side: ["end", "start"],
+        scrollable: ["true", "false"],
     },
 } as const satisfies ComponentAnatomy;
 

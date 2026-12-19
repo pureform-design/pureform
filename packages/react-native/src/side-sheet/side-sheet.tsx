@@ -38,7 +38,7 @@ import { Animated, ScrollView, StyleSheet, View } from "react-native";
 
 import { Button } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
-import { ownText } from "../icon-style";
+import { bodyText } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import {
     testIdOf,
@@ -213,7 +213,8 @@ function SideSheetImpl(
                     />
                 </v.closeTrigger.View>
             </v.header.View>
-            {typeof props.children === "string" ? (
+            {props.scrollable === false &&
+            typeof props.children === "string" ? (
                 <v.content.Text
                     {...slot.props("content")}
                     style={slot.style("content", s.content)}
@@ -227,13 +228,21 @@ function SideSheetImpl(
                     style={slot.style("content", s.content)}
                     testID={id("content")}
                 >
-                    <ScrollView>
-                        {resolveText(
+                    {props.scrollable === false ? (
+                        resolveText(
                             props.children,
                             v.content,
-                            ownText(s.content),
-                        )}
-                    </ScrollView>
+                            bodyText(s.content),
+                        )
+                    ) : (
+                        <ScrollView>
+                            {resolveText(
+                                props.children,
+                                v.content,
+                                bodyText(s.content),
+                            )}
+                        </ScrollView>
+                    )}
                 </v.content.View>
             )}
             {isPresent(props.actions) ? (

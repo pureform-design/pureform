@@ -108,4 +108,28 @@ describe("FullscreenDialog's confirm action on React Native", () => {
         expect(buttons).toHaveLength(1);
         expect(buttons[0]).toBe(byTestId("done-root"));
     });
+
+    it("scrolls its body by default and stops when scrollable is false", async () => {
+        await withRegistry(
+            <>
+                <FullscreenDialog headline="New event" testId="scroll">
+                    Fill in the details.
+                </FullscreenDialog>
+                <FullscreenDialog
+                    headline="New event"
+                    scrollable={false}
+                    testId="static"
+                >
+                    Fill in the details.
+                </FullscreenDialog>
+            </>,
+        );
+        const scrollableBody = byTestId("scroll-body");
+        expect(
+            getComputedStyle(scrollableBody.firstElementChild!).overflowY,
+        ).toBe("auto");
+
+        const staticBody = byTestId("static-body");
+        expect(staticBody.firstElementChild).toBeNull();
+    });
 });

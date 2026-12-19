@@ -29,6 +29,21 @@ describe("resolveText", () => {
         expect(getByTestId("e")).toBeTruthy();
     });
 
+    it("wraps raw text inside fragments with the style", () => {
+        const { getByText, getByTestId } = inView(
+            <>
+                Fragment text
+                <View testID="inner" />
+                {42}
+            </>,
+        );
+        expect(getComputedStyle(getByText("Fragment text")).color).toBe(
+            style.color,
+        );
+        expect(getByTestId("inner")).toBeTruthy();
+        expect(getByText("42")).toBeTruthy();
+    });
+
     it("returns anything else unchanged", () => {
         const el = <View />;
         expect(resolveText(el, views)).toBe(el);

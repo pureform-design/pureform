@@ -66,13 +66,15 @@ interface HostProps {
 export type PartHosts<H = object> = { readonly [P in keyof H]: NativeHost };
 
 /** A part's style: `ViewStyle` or `TextStyle` (or `ImageStyle`) by what it renders as. */
-export type NativePartStyle<H extends NativeHost> = StyleProp<HostStyles[H]>;
+export type NativePartStyle<H extends NativeHost> = H extends NativeHost
+    ? StyleProp<HostStyles[H]>
+    : never;
 
 /** A part's own props: its host's, but for what the component sets itself (`style`, `testID`,
  *  `children`). */
-export type NativePartProps<H extends NativeHost> = Partial<
-    Omit<HostProps[H], "style" | "testID" | "children">
->;
+export type NativePartProps<H extends NativeHost> = H extends NativeHost
+    ? Partial<Omit<HostProps[H], "style" | "testID" | "children">>
+    : never;
 
 /** A ready-made's per-part props on React Native: `style` and `slotProps` keyed by its parts
  *  (`style={{ root: { margin: 8 }, label: { fontWeight: "600" } }}`). */

@@ -15,14 +15,15 @@ import type {
     OverlayCloseProps,
 } from "@pureform/binding-core";
 import type { ReactNode } from "react";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 
 import { Button } from "../button/button";
-import { IconSlot, iconSlot } from "../icon-style";
+import { IconSlot, bodyText, iconSlot } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
 import { useEngine } from "../provider";
+import { resolveText } from "../resolve-text";
 import {
     useNativeScrimSlots,
     useNativeSlotReader,
@@ -61,7 +62,7 @@ export interface DialogHosts {
     readonly content: "View";
     readonly icon: "View";
     readonly headline: "Text";
-    readonly body: "Text";
+    readonly body: "View" | "Text";
     readonly actions: "View";
     readonly backdrop: "View";
 }
@@ -162,13 +163,34 @@ function DialogImpl(props: DialogProps): ReactNode {
                     {props.headline}
                 </v.headline.Text>
             ) : null}
-            <v.body.Text
-                {...slot.props("body")}
-                style={slot.style("body", s.body)}
-                testID={id("body")}
-            >
-                {props.children}
-            </v.body.Text>
+            {props.scrollable === false &&
+            typeof props.children === "string" ? (
+                <v.body.Text
+                    {...slot.props("body")}
+                    style={slot.style("body", s.body)}
+                    testID={id("body")}
+                >
+                    {props.children}
+                </v.body.Text>
+            ) : (
+                <v.body.View
+                    {...slot.props("body")}
+                    style={slot.style("body", s.body)}
+                    testID={id("body")}
+                >
+                    {props.scrollable === false ? (
+                        resolveText(props.children, v.body, bodyText(s.body))
+                    ) : (
+                        <ScrollView>
+                            {resolveText(
+                                props.children,
+                                v.body,
+                                bodyText(s.body),
+                            )}
+                        </ScrollView>
+                    )}
+                </v.body.View>
+            )}
             {isPresent(actions) ? (
                 <v.actions.View
                     {...slot.props("actions")}
