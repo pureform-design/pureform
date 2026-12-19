@@ -41,6 +41,9 @@ export interface SearchViewVariantProps {
     /** `fullScreen` covers the viewport; `docked` and `contained` drop over the search bar's
      *  place, inside Root. @default "fullScreen" */
     readonly variant?: VariantProp<"searchView", "variant">;
+    /** Whether the search view's content scrolls when it overflows. Set `false` when rendering
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+    readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"searchView"> | undefined;
 }
 
@@ -102,6 +105,7 @@ export interface SearchViewRootOwnProps
 /** The keys of `SearchViewRootOwnProps`, which Root keeps off its element. */
 export const SEARCH_VIEW_ROOT_PROPS = [
     "variant",
+    "scrollable",
     "tokens",
     "items",
     "filter",
@@ -154,6 +158,7 @@ export const searchViewSelection = (
     props: SearchViewVariantProps,
 ): Selection<"searchView"> => ({
     variant: props.variant,
+    scrollable: props.scrollable !== false,
     tokens: props.tokens,
 });
 

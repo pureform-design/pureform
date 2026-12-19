@@ -39,6 +39,7 @@ describe("searchView", () => {
         ]);
         expect(searchView.recipe.defaultVariants).toEqual({
             variant: "fullScreen",
+            scrollable: "true",
         });
         expect(searchView.recipe.compoundVariants ?? []).toEqual([]);
     });

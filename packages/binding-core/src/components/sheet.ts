@@ -51,6 +51,9 @@ export interface BottomSheetVariantProps {
      *  padding the handle gave it. A composed sheet without a `DragHandle` sets it `false`.
      *  @default true */
     readonly dragHandle?: boolean | undefined;
+    /** Whether the sheet's body scrolls when its content overflows. Set `false` when rendering
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+    readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"bottomSheet"> | undefined;
 }
 
@@ -68,6 +71,9 @@ export interface SideSheetVariantProps {
     readonly coplanar?: boolean | undefined;
     /** Which inline edge the sheet opens from. @default "end" */
     readonly side?: SideSheetSide | undefined;
+    /** Whether the sheet's body scrolls when its content overflows. Set `false` when rendering
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+    readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"sideSheet"> | undefined;
 }
 
@@ -313,6 +319,7 @@ export const sheetOpeningRest = (props: BottomSheetRestProps): SheetRest =>
 export const BOTTOM_SHEET_ROOT_PROPS = [
     "modal",
     "dragHandle",
+    "scrollable",
     "tokens",
     "onClose",
     ...BOTTOM_SHEET_REST_PROPS,
@@ -324,6 +331,7 @@ export const SIDE_SHEET_ROOT_PROPS = [
     "modal",
     "coplanar",
     "side",
+    "scrollable",
     "tokens",
     "onClose",
     ...DIALOG_BEHAVIOR_PROPS,
@@ -395,6 +403,7 @@ export const bottomSheetSelection = (
 ): Selection<"bottomSheet"> => ({
     modal: sheetModal(props),
     dragHandle: props.dragHandle !== false,
+    scrollable: props.scrollable !== false,
     tokens: props.tokens,
 });
 
@@ -410,5 +419,6 @@ export const sideSheetSelection = (
     modal: sheetModal(props),
     coplanar: sheetModal(props) ? false : props.coplanar === true,
     side: sideSheetSide(props),
+    scrollable: props.scrollable !== false,
     tokens: props.tokens,
 });

@@ -406,8 +406,9 @@ export function SearchView(props: SearchViewProps): ReactNode {
                                 style={slot.style("content", s.content)}
                                 testID={id("content")}
                             >
-                                <ScrollView keyboardShouldPersistTaps="handled">
-                                    {props.children ??
+                                {(() => {
+                                    const content =
+                                        props.children ??
                                         (matches.length > 0 ? (
                                             <MenuItems
                                                 {...searchViewMenuSelection()}
@@ -423,8 +424,15 @@ export function SearchView(props: SearchViewProps): ReactNode {
                                                     select(details.value)
                                                 }
                                             />
-                                        ) : null)}
-                                </ScrollView>
+                                        ) : null);
+                                    return props.scrollable === false ? (
+                                        content
+                                    ) : (
+                                        <ScrollView keyboardShouldPersistTaps="handled">
+                                            {content}
+                                        </ScrollView>
+                                    );
+                                })()}
                             </v.content.View>
                         </v.root.View>
                     </engine.View>

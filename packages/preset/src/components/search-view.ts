@@ -169,7 +169,10 @@ export const searchView = pf.slotComponent({
         root: ["header", "divider", "content"],
         header: ["leading", "input", "trailing"],
     },
-    variants: { variant: ["fullScreen", "docked", "contained"] },
+    variants: {
+        variant: ["fullScreen", "docked", "contained"],
+        scrollable: ["true", "false"],
+    },
     recipe: () => ({
         base: {
             // Reuse the bar's dynamic token, including its default and theme overrides; there
@@ -225,7 +228,6 @@ export const searchView = pf.slotComponent({
                 color: ref("contentColor"),
                 flexGrow: unitless(1),
                 minHeight: px(0),
-                overflow: auto,
             },
         },
         variants: {
@@ -263,7 +265,11 @@ export const searchView = pf.slotComponent({
                     content: { paddingBlockStart: spacing("2") },
                 },
             },
+            scrollable: {
+                true: { content: { overflow: auto } },
+                false: {},
+            },
         },
-        defaultVariants: { variant: "fullScreen" },
+        defaultVariants: { variant: "fullScreen", scrollable: "true" },
     }),
 });

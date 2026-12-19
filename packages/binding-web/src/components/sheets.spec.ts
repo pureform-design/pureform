@@ -15,6 +15,7 @@ describe("sheets", () => {
         expect(bottomSheetSelection({})).toEqual({
             modal: true,
             dragHandle: true,
+            scrollable: true,
             tokens: undefined,
         });
         expect(bottomSheetSelection({ dragHandle: false }).dragHandle).toBe(
@@ -25,6 +26,7 @@ describe("sheets", () => {
             modal: true,
             coplanar: false,
             side: "end",
+            scrollable: true,
             tokens: undefined,
         });
         expect(
@@ -33,6 +35,7 @@ describe("sheets", () => {
             modal: false,
             coplanar: true,
             side: "start",
+            scrollable: true,
             tokens: undefined,
         });
     });

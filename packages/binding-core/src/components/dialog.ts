@@ -23,6 +23,10 @@ export type DialogPart = PartName<typeof dialogOverlayAnatomy> | "backdrop";
  *  ready-made dialog sets it when it renders an icon. */
 export interface DialogVariantProps {
     readonly icon?: boolean | undefined;
+    /** Whether the dialog's body scrolls when its content overflows the viewport. Set `false`
+     *  when rendering your own scroll container (such as a virtualized list) or to avoid clipping.
+     *  @default true */
+    readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"dialog"> | undefined;
 }
 
@@ -105,6 +109,7 @@ export const DIALOG_BEHAVIOR_PROPS = [
 /** The keys of `DialogRootOwnProps`, which Root keeps off its element. */
 export const DIALOG_ROOT_PROPS = [
     "icon",
+    "scrollable",
     "tokens",
     "modal",
     "role",
@@ -143,5 +148,6 @@ export const dialogSelection = (
     props: DialogVariantProps,
 ): Selection<"dialog"> => ({
     icon: props.icon,
+    scrollable: props.scrollable !== false,
     tokens: props.tokens,
 });

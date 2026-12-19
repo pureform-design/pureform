@@ -22,6 +22,7 @@ import {
     column,
     end,
     flex,
+    pct,
     px,
     row,
     unitless,
@@ -58,7 +59,7 @@ export const dialog = pf.slotComponent({
     tokens,
     slots: ["root", "icon", "headline", "body", "actions"],
     structure: { root: ["icon", "headline", "body", "actions"] },
-    variants: { icon: ["true", "false"] },
+    variants: { icon: ["true", "false"], scrollable: ["true", "false"] },
     recipe: () => ({
         base: {
             root: {
@@ -76,26 +77,33 @@ export const dialog = pf.slotComponent({
                 paddingInlineEnd: ref("padding"),
                 minWidth: ref("minWidth"),
                 maxWidth: ref("maxWidth"),
+                maxHeight: pct(100),
+                minHeight: px(0),
             },
             icon: {
                 ...iconBox(ref("iconSize"), {
                     fill: iconFill(ref("iconFill")),
                 }),
                 color: ref("iconColor"),
+                flexShrink: unitless(0),
             },
             headline: {
                 textStyle: textStyle("headlineSmall"),
                 color: ref("headlineColor"),
+                flexShrink: unitless(0),
             },
             body: {
                 textStyle: textStyle("bodyMedium"),
                 color: ref("bodyColor"),
+                flexGrow: unitless(1),
+                minHeight: px(0),
             },
             // Material leaves 24px above the actions: the gap plus this margin.
             actions: {
                 display: flex,
                 flexDirection: row,
                 justifyContent: end,
+                flexShrink: unitless(0),
                 gap: ref("actionsGap"),
                 marginBlockStart: spacing("2"),
             },
@@ -108,7 +116,11 @@ export const dialog = pf.slotComponent({
                 },
                 false: {},
             },
+            scrollable: {
+                true: { body: { overflow: auto } },
+                false: {},
+            },
         },
-        defaultVariants: { icon: "false" },
+        defaultVariants: { icon: "false", scrollable: "true" },
     }),
 });

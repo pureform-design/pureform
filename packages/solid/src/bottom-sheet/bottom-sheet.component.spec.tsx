@@ -37,7 +37,7 @@ describe("BottomSheet, ready-made", () => {
         await settle();
         const content = byTestId(ids.content);
         expect(content.className).toBe(
-            "bottom-sheet bottom-sheet--modal-true bottom-sheet--dragHandle-true",
+            "bottom-sheet bottom-sheet--modal-true bottom-sheet--dragHandle-true bottom-sheet--scrollable-true",
         );
         expect(content.getAttribute("role")).toBe("dialog");
         expect(content.getAttribute("aria-modal")).toBe("true");

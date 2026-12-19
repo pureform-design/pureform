@@ -7,7 +7,6 @@ exports[`searchView > compiles to a stable Panda slot recipe 1`] = `
       "color": "var(--components-searchView-contentColor, token(colors.onSurfaceVariant))",
       "flexGrow": "1",
       "minHeight": "0px",
-      "overflow": "auto",
       "textStyle": "bodyLarge",
     },
     "divider": {
@@ -113,6 +112,7 @@ exports[`searchView > compiles to a stable Panda slot recipe 1`] = `
   "className": "searchView",
   "compoundVariants": [],
   "defaultVariants": {
+    "scrollable": true,
     "variant": "fullScreen",
   },
   "jsx": [
@@ -129,6 +129,14 @@ exports[`searchView > compiles to a stable Panda slot recipe 1`] = `
     "content",
   ],
   "variants": {
+    "scrollable": {
+      "false": {},
+      "true": {
+        "content": {
+          "overflow": "auto",
+        },
+      },
+    },
     "variant": {
       "contained": {
         "content": {

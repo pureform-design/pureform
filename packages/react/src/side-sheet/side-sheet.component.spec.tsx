@@ -43,7 +43,7 @@ describe("SideSheet, ready-made", () => {
         await settle();
         const content = byTestId(ids.content);
         expect(content.className).toBe(
-            "side-sheet side-sheet--modal-true side-sheet--coplanar-false side-sheet--side-end",
+            "side-sheet side-sheet--modal-true side-sheet--coplanar-false side-sheet--side-end side-sheet--scrollable-true",
         );
         expect(content.getAttribute("aria-labelledby")).toBe(
             byTestId(ids.headline).id,
@@ -110,7 +110,7 @@ describe("SideSheet, ready-made", () => {
         );
         await frames();
         expect(byTestId(ids.content).className).toBe(
-            "side-sheet side-sheet--modal-false side-sheet--coplanar-true side-sheet--side-end",
+            "side-sheet side-sheet--modal-false side-sheet--coplanar-true side-sheet--side-end side-sheet--scrollable-true",
         );
         expect(byTestId(ids.positioner).style.position).toBe("");
         expect(

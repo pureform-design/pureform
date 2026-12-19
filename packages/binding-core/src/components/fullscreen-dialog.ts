@@ -23,8 +23,11 @@ export type FullscreenDialogPart = PartName<
     typeof fullscreenDialogOverlayAnatomy
 >;
 
-/** The full-screen dialog's instance tokens; it has no variant groups. */
+/** The full-screen dialog's variant groups and instance tokens. */
 export interface FullscreenDialogVariantProps {
+    /** Whether the dialog's body scrolls when its content overflows. Set `false` when rendering
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+    readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"fullscreenDialog"> | undefined;
 }
 
@@ -43,6 +46,7 @@ export interface FullscreenDialogRootOwnProps
 
 /** The keys of `FullscreenDialogRootOwnProps`, which Root keeps off its element. */
 export const FULLSCREEN_DIALOG_ROOT_PROPS = [
+    "scrollable",
     "tokens",
     "modal",
     "role",
@@ -81,4 +85,7 @@ export const FULLSCREEN_DIALOG_CONTENT_PROPS = [
 /** The full-screen dialog's registry selection from Root's props. */
 export const fullscreenDialogSelection = (
     props: FullscreenDialogVariantProps,
-): Selection<"fullscreenDialog"> => ({ tokens: props.tokens });
+): Selection<"fullscreenDialog"> => ({
+    scrollable: props.scrollable !== false,
+    tokens: props.tokens,
+});

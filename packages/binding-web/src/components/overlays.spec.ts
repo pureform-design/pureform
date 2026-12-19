@@ -179,6 +179,7 @@ describe("overlays", () => {
         expect(ids.description).toBe("b");
         expect(dialogSelection({ icon: true })).toEqual({
             icon: true,
+            scrollable: true,
             tokens: undefined,
         });
         expect(dialogPositionerLayout(false).hidden).toBe(true);
@@ -191,7 +192,10 @@ describe("overlays", () => {
     });
 
     it("lay the full-screen dialog over the viewport and select its tokens", () => {
-        expect(fullscreenDialogSelection({})).toEqual({ tokens: undefined });
+        expect(fullscreenDialogSelection({})).toEqual({
+            scrollable: true,
+            tokens: undefined,
+        });
         expect(fullscreenDialogPositionerLayout(false).hidden).toBe(true);
         expect(fullscreenDialogPositionerLayout(true).style).toMatchObject({
             position: "fixed",

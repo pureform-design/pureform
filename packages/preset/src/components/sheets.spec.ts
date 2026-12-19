@@ -63,6 +63,7 @@ describe("bottomSheet", () => {
         expect(bottomSheet.recipe.defaultVariants).toEqual({
             modal: "true",
             dragHandle: "true",
+            scrollable: "true",
         });
     });
 
@@ -111,6 +112,7 @@ describe("sideSheet", () => {
             modal: "true",
             coplanar: "false",
             side: "end",
+            scrollable: "true",
         });
     });
 

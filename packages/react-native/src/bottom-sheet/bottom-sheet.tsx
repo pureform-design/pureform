@@ -54,7 +54,7 @@ import type { LayoutChangeEvent } from "react-native";
 
 import { Button } from "../button/button";
 import { DragHandle } from "../drag-handle/drag-handle";
-import { ownText } from "../icon-style";
+import { bodyText } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import {
     testIdOf,
@@ -406,7 +406,7 @@ function BottomSheetImpl(
                         />
                     </v.dragHandle.View>
                 )}
-                {typeof content === "string" ? (
+                {props.scrollable === false && typeof content === "string" ? (
                     <v.content.Text
                         {...slot.props("content")}
                         style={slot.style("content", s.content)}
@@ -420,13 +420,17 @@ function BottomSheetImpl(
                         style={slot.style("content", s.content)}
                         testID={id("content")}
                     >
-                        <ScrollView>
-                            {resolveText(
-                                content,
-                                v.content,
-                                ownText(s.content),
-                            )}
-                        </ScrollView>
+                        {props.scrollable === false ? (
+                            resolveText(content, v.content, bodyText(s.content))
+                        ) : (
+                            <ScrollView>
+                                {resolveText(
+                                    content,
+                                    v.content,
+                                    bodyText(s.content),
+                                )}
+                            </ScrollView>
+                        )}
                     </v.content.View>
                 )}
             </Root.View>

@@ -433,14 +433,19 @@ describe("fullscreenDialog", () => {
         });
     });
 
-    it("fills its container with a square surface, and has no variants to count", () => {
+    it("fills its container with a square surface, with scrollable true by default and no compounds", () => {
         const base = fullscreenDialog.recipe.base!.root as Record<
             string,
             unknown
         >;
         expect(base).toHaveProperty("flexGrow");
         expect(base).not.toHaveProperty("borderRadius");
-        expect(fullscreenDialog.recipe.variants ?? {}).toEqual({});
+        expect(Object.keys(fullscreenDialog.recipe.variants ?? {})).toEqual([
+            "scrollable",
+        ]);
+        expect(fullscreenDialog.recipe.defaultVariants).toEqual({
+            scrollable: "true",
+        });
         expect(fullscreenDialog.recipe.compoundVariants ?? []).toEqual([]);
     });
 });
