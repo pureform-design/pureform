@@ -7,7 +7,6 @@ exports[`bottomSheet > compiles to a stable Panda slot recipe 1`] = `
       "color": "var(--components-bottomSheet-content, token(colors.onSurfaceVariant))",
       "flexGrow": "1",
       "minHeight": "0px",
-      "overflow": "auto",
       "paddingBlockEnd": "var(--components-bottomSheet-contentPaddingEnd, token(spacing.6))",
       "paddingInlineEnd": "var(--components-bottomSheet-contentPadding, token(spacing.4))",
       "paddingInlineStart": "var(--components-bottomSheet-contentPadding, token(spacing.4))",
@@ -57,6 +56,7 @@ exports[`bottomSheet > compiles to a stable Panda slot recipe 1`] = `
   "defaultVariants": {
     "dragHandle": true,
     "modal": true,
+    "scrollable": true,
   },
   "jsx": [
     "BottomSheet",
@@ -84,6 +84,14 @@ exports[`bottomSheet > compiles to a stable Panda slot recipe 1`] = `
       "true": {
         "root": {
           "zIndex": "token(zIndex.dialog)",
+        },
+      },
+    },
+    "scrollable": {
+      "false": {},
+      "true": {
+        "content": {
+          "overflow": "auto",
         },
       },
     },
@@ -179,7 +187,6 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
       "color": "var(--components-sideSheet-content, token(colors.onSurfaceVariant))",
       "flexGrow": "1",
       "minHeight": "0px",
-      "overflow": "auto",
       "paddingInlineEnd": "var(--components-sideSheet-padding, token(spacing.6))",
       "paddingInlineStart": "var(--components-sideSheet-padding, token(spacing.6))",
       "textStyle": "bodyMedium",
@@ -225,6 +232,7 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
   "defaultVariants": {
     "coplanar": false,
     "modal": true,
+    "scrollable": true,
     "side": "end",
   },
   "jsx": [
@@ -262,6 +270,14 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
           "borderStartEndRadius": "calc(0px + calc(calc(var(--components-sideSheet-radius, token(radii.large)) - 0px) * var(--components-sideSheet-start, 0)))",
           "borderStartStartRadius": "calc(var(--components-sideSheet-radius, token(radii.large)) + calc(calc(0px - var(--components-sideSheet-radius, token(radii.large))) * var(--components-sideSheet-start, 0)))",
           "shadowElevation": "level1",
+        },
+      },
+    },
+    "scrollable": {
+      "false": {},
+      "true": {
+        "content": {
+          "overflow": "auto",
         },
       },
     },

@@ -213,7 +213,8 @@ function SideSheetImpl(
                     />
                 </v.closeTrigger.View>
             </v.header.View>
-            {typeof props.children === "string" ? (
+            {props.scrollable === false &&
+            typeof props.children === "string" ? (
                 <v.content.Text
                     {...slot.props("content")}
                     style={slot.style("content", s.content)}
@@ -227,13 +228,21 @@ function SideSheetImpl(
                     style={slot.style("content", s.content)}
                     testID={id("content")}
                 >
-                    <ScrollView>
-                        {resolveText(
+                    {props.scrollable === false ? (
+                        resolveText(
                             props.children,
                             v.content,
                             ownText(s.content),
-                        )}
-                    </ScrollView>
+                        )
+                    ) : (
+                        <ScrollView>
+                            {resolveText(
+                                props.children,
+                                v.content,
+                                ownText(s.content),
+                            )}
+                        </ScrollView>
+                    )}
                 </v.content.View>
             )}
             {isPresent(props.actions) ? (

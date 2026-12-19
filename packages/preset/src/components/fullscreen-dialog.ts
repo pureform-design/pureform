@@ -63,6 +63,7 @@ export const fullscreenDialog = pf.slotComponent({
         root: ["header", "body"],
         header: ["closeTrigger", "headline", "confirmAction"],
     },
+    variants: { scrollable: ["true", "false"] },
     recipe: () => ({
         base: {
             root: {
@@ -100,12 +101,18 @@ export const fullscreenDialog = pf.slotComponent({
                 color: ref("bodyColor"),
                 flexGrow: unitless(1),
                 minHeight: px(0),
-                overflow: auto,
                 paddingBlockStart: ref("bodyPadding"),
                 paddingBlockEnd: ref("bodyPadding"),
                 paddingInlineStart: ref("bodyPadding"),
                 paddingInlineEnd: ref("bodyPadding"),
             },
         },
+        variants: {
+            scrollable: {
+                true: { body: { overflow: auto } },
+                false: {},
+            },
+        },
+        defaultVariants: { scrollable: "true" },
     }),
 });

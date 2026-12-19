@@ -194,7 +194,8 @@ function FullscreenDialogImpl(
                     </v.confirmAction.View>
                 ) : null}
             </v.header.View>
-            {typeof props.children === "string" ? (
+            {props.scrollable === false &&
+            typeof props.children === "string" ? (
                 <v.body.Text
                     {...slot.props("body")}
                     style={slot.style("body", s.body)}
@@ -208,9 +209,17 @@ function FullscreenDialogImpl(
                     style={slot.style("body", s.body)}
                     testID={id("body")}
                 >
-                    <ScrollView>
-                        {resolveText(props.children, v.body, ownText(s.body))}
-                    </ScrollView>
+                    {props.scrollable === false ? (
+                        resolveText(props.children, v.body, ownText(s.body))
+                    ) : (
+                        <ScrollView>
+                            {resolveText(
+                                props.children,
+                                v.body,
+                                ownText(s.body),
+                            )}
+                        </ScrollView>
+                    )}
                 </v.body.View>
             )}
         </Root.View>

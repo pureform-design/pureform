@@ -406,7 +406,7 @@ function BottomSheetImpl(
                         />
                     </v.dragHandle.View>
                 )}
-                {typeof content === "string" ? (
+                {props.scrollable === false && typeof content === "string" ? (
                     <v.content.Text
                         {...slot.props("content")}
                         style={slot.style("content", s.content)}
@@ -420,13 +420,17 @@ function BottomSheetImpl(
                         style={slot.style("content", s.content)}
                         testID={id("content")}
                     >
-                        <ScrollView>
-                            {resolveText(
-                                content,
-                                v.content,
-                                ownText(s.content),
-                            )}
-                        </ScrollView>
+                        {props.scrollable === false ? (
+                            resolveText(content, v.content, ownText(s.content))
+                        ) : (
+                            <ScrollView>
+                                {resolveText(
+                                    content,
+                                    v.content,
+                                    ownText(s.content),
+                                )}
+                            </ScrollView>
+                        )}
                     </v.content.View>
                 )}
             </Root.View>

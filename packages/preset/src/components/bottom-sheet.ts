@@ -44,7 +44,11 @@ export const bottomSheet = pf.slotComponent({
     tokens,
     slots: ["root", "dragHandle", "content"],
     structure: { root: ["dragHandle", "content"] },
-    variants: { modal: ["true", "false"], dragHandle: ["true", "false"] },
+    variants: {
+        modal: ["true", "false"],
+        dragHandle: ["true", "false"],
+        scrollable: ["true", "false"],
+    },
     recipe: () => ({
         base: {
             root: {
@@ -70,7 +74,6 @@ export const bottomSheet = pf.slotComponent({
                 color: ref("content"),
                 flexGrow: unitless(1),
                 minHeight: px(0),
-                overflow: auto,
                 paddingInlineStart: ref("contentPadding"),
                 paddingInlineEnd: ref("contentPadding"),
                 paddingBlockEnd: ref("contentPaddingEnd"),
@@ -87,7 +90,15 @@ export const bottomSheet = pf.slotComponent({
                     content: { paddingBlockStart: ref("contentPaddingStart") },
                 },
             },
+            scrollable: {
+                true: { content: { overflow: auto } },
+                false: {},
+            },
         },
-        defaultVariants: { modal: "true", dragHandle: "true" },
+        defaultVariants: {
+            modal: "true",
+            dragHandle: "true",
+            scrollable: "true",
+        },
     }),
 });

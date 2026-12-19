@@ -450,16 +450,20 @@ exports[`dialog > compiles to a stable Panda slot recipe 1`] = `
     "actions": {
       "display": "flex",
       "flexDirection": "row",
+      "flexShrink": "0",
       "gap": "var(--components-dialog-actionsGap, token(spacing.2))",
       "justifyContent": "end",
       "marginBlockStart": "token(spacing.2)",
     },
     "body": {
       "color": "var(--components-dialog-bodyColor, token(colors.onSurfaceVariant))",
+      "flexGrow": "1",
+      "minHeight": "0px",
       "textStyle": "bodyMedium",
     },
     "headline": {
       "color": "var(--components-dialog-headlineColor, token(colors.onSurface))",
+      "flexShrink": "0",
       "textStyle": "headlineSmall",
     },
     "icon": {
@@ -471,6 +475,7 @@ exports[`dialog > compiles to a stable Panda slot recipe 1`] = `
       "alignItems": "center",
       "color": "var(--components-dialog-iconColor, token(colors.secondary))",
       "display": "inline-flex",
+      "flexShrink": "0",
       "fontSize": "var(--components-dialog-iconSize, token(sizes.iconMedium))",
       "fontVariationSettings": ""FILL" var(--components-dialog-iconFill, 0)",
       "height": "var(--components-dialog-iconSize, token(sizes.iconMedium))",
@@ -499,7 +504,9 @@ exports[`dialog > compiles to a stable Panda slot recipe 1`] = `
       "display": "flex",
       "flexDirection": "column",
       "gap": "var(--components-dialog-gap, token(spacing.4))",
+      "maxHeight": "100%",
       "maxWidth": "var(--components-dialog-maxWidth, 560px)",
+      "minHeight": "0px",
       "minWidth": "var(--components-dialog-minWidth, 280px)",
       "paddingBlockEnd": "var(--components-dialog-padding, token(spacing.6))",
       "paddingBlockStart": "var(--components-dialog-padding, token(spacing.6))",
@@ -513,6 +520,7 @@ exports[`dialog > compiles to a stable Panda slot recipe 1`] = `
   "compoundVariants": [],
   "defaultVariants": {
     "icon": false,
+    "scrollable": true,
   },
   "jsx": [
     "Dialog",
@@ -537,6 +545,14 @@ exports[`dialog > compiles to a stable Panda slot recipe 1`] = `
         },
       },
     },
+    "scrollable": {
+      "false": {},
+      "true": {
+        "body": {
+          "overflow": "auto",
+        },
+      },
+    },
   },
 }
 `;
@@ -548,7 +564,6 @@ exports[`fullscreenDialog > compiles to a stable Panda slot recipe 1`] = `
       "color": "var(--components-fullscreenDialog-bodyColor, token(colors.onSurfaceVariant))",
       "flexGrow": "1",
       "minHeight": "0px",
-      "overflow": "auto",
       "paddingBlockEnd": "var(--components-fullscreenDialog-bodyPadding, token(spacing.6))",
       "paddingBlockStart": "var(--components-fullscreenDialog-bodyPadding, token(spacing.6))",
       "paddingInlineEnd": "var(--components-fullscreenDialog-bodyPadding, token(spacing.6))",
@@ -605,7 +620,9 @@ exports[`fullscreenDialog > compiles to a stable Panda slot recipe 1`] = `
   },
   "className": "fullscreenDialog",
   "compoundVariants": [],
-  "defaultVariants": {},
+  "defaultVariants": {
+    "scrollable": true,
+  },
   "jsx": [
     "FullscreenDialog",
   ],
@@ -617,7 +634,16 @@ exports[`fullscreenDialog > compiles to a stable Panda slot recipe 1`] = `
     "confirmAction",
     "body",
   ],
-  "variants": {},
+  "variants": {
+    "scrollable": {
+      "false": {},
+      "true": {
+        "body": {
+          "overflow": "auto",
+        },
+      },
+    },
+  },
 }
 `;
 
