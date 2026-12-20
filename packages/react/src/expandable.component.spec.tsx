@@ -380,4 +380,53 @@ describe("Tree", () => {
             "tree tree--density-compact tree--color-secondary",
         );
     });
+
+    it("supports as on Tree sub-parts", async () => {
+        withRegistry(() => (
+            <Tree.Root items={FILES} defaultExpandedValue={["src"]}>
+                <Tree.Label as="h2">Files</Tree.Label>
+                <Tree.Tree>
+                    <Tree.Branch node={FILES[0]!} indexPath={[0]}>
+                        <Tree.BranchControl as="button">
+                            <Tree.Text>src</Tree.Text>
+                        </Tree.BranchControl>
+                        <Tree.Group>
+                            <Tree.Item
+                                as="a"
+                                node={FILES[0]!.children![0]!}
+                                indexPath={[0, 0]}
+                            >
+                                <Tree.Text>index.ts</Tree.Text>
+                            </Tree.Item>
+                        </Tree.Group>
+                    </Tree.Branch>
+                </Tree.Tree>
+            </Tree.Root>
+        ));
+        await settle();
+        expect(all(t.label!)[0]!.tagName).toBe("H2");
+        expect(all(t.node!)[0]!.tagName).toBe("BUTTON");
+        expect(all(t.node!)[1]!.tagName).toBe("A");
+        expect(all(t.node!)[1]!.hasAttribute("as")).toBe(false);
+    });
+
+    it("supports as on ready-made Tree via slotProps", async () => {
+        withRegistry(() => (
+            <Tree
+                aria-label="Files"
+                items={FILES}
+                defaultExpandedValue={["src"]}
+                slotProps={{
+                    node: (node) => (node.branch ? {} : { as: "a" }),
+                }}
+            />
+        ));
+        await settle();
+        expect(all(t.node!).map((el) => el.tagName)).toEqual([
+            "DIV",
+            "A",
+            "A",
+            "A",
+        ]);
+    });
 });

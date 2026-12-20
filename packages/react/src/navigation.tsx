@@ -203,6 +203,8 @@ export function createNavigation<C extends NavigationComponent>(config: {
                 (typeof unstyled === "object" &&
                     (unstyled as { scrim?: unknown }).scrim === true),
         });
+        const { as: Dialog = "div", ...dialogSlot } = (slots?.dialog ??
+            {}) as PartProps;
         return (
             <>
                 {scrim.render("root", {
@@ -222,7 +224,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                         ),
                     )}
                 >
-                    <div
+                    <Dialog
                         {...(combinePartProps([
                             mergeProps(
                                 api.getContentProps(),
@@ -230,14 +232,12 @@ export function createNavigation<C extends NavigationComponent>(config: {
                                     navigationModalContentLayout(api.open),
                                 ),
                             ),
-                            slots?.dialog as
-                                | Record<string, unknown>
-                                | undefined,
+                            dialogSlot as Record<string, unknown>,
                             { "data-testid": modalId("dialog") },
                         ]) as object)}
                     >
                         {props.children}
-                    </div>
+                    </Dialog>
                 </div>
             </>
         );
@@ -317,6 +317,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                         navigationItemElementProps(
                             own,
                             api.getItemState(item).disabled,
+                            props.as,
                         ),
                     ]),
                     unstyled,

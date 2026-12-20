@@ -22,11 +22,13 @@ export const navigationModalContentLayout = (open: boolean) => ({
 export const navigationItemElement = (item: NavigationItemOwnProps) =>
     item.href === undefined ? ("button" as const) : ("a" as const);
 /** A destination's own element props: a button's `type` and `disabled`. A disabled link keeps its
- *  `href`, marked `aria-disabled`, and the machine stops its click. */
+ *  `href`, marked `aria-disabled`, and the machine stops its click. A custom `as` element or
+ *  component (other than `"button"`) omits `type="button"`. */
 export const navigationItemElementProps = (
     item: NavigationItemOwnProps,
     disabled: boolean,
+    as?: unknown,
 ) =>
-    item.href === undefined
+    (as ?? navigationItemElement(item)) === "button"
         ? { type: "button" as const, disabled: disabled || undefined }
         : {};

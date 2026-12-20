@@ -3,10 +3,13 @@
 
 import { combineProps } from "@pureform/binding-web";
 import type { CombineRules } from "@pureform/binding-web";
-import type { JSX } from "@solidjs/web";
+import type { JSX, ValidComponent } from "@solidjs/web";
 
-/** The props a part takes, as one element's attributes. */
-export type PartProps = JSX.HTMLAttributes<HTMLElement>;
+/** The props a part takes, as one element's attributes, with optional `as`. */
+export type PartProps = JSX.HTMLAttributes<HTMLElement> & {
+    /** Another element or component to render instead of the part's default element. */
+    readonly as?: ValidComponent | undefined;
+};
 
 type StyleObject = Record<string, string | number | undefined>;
 

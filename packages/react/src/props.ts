@@ -3,11 +3,13 @@
 
 import { combineProps, cx } from "@pureform/binding-web";
 import type { ClassValue, CombineRules } from "@pureform/binding-web";
-import type { CSSProperties, HTMLAttributes, Ref } from "react";
+import type { CSSProperties, ElementType, HTMLAttributes, Ref } from "react";
 
-/** The props a part takes, as one element's attributes, with its `ref`. */
+/** The props a part takes, as one element's attributes, with its `ref` and optional `as`. */
 export type PartProps = HTMLAttributes<HTMLElement> & {
     ref?: Ref<HTMLElement> | undefined;
+    /** Another element or component to render instead of the part's default element. */
+    readonly as?: ElementType | undefined;
 };
 
 /** Styles merged in order, later properties winning. */

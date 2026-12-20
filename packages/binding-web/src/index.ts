@@ -33,6 +33,7 @@ export {
     outsideRootMessage,
     partClasses,
     partSources,
+    providerPartAs,
     spreadableProps,
     stateAttributes,
 } from "./parts";

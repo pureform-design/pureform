@@ -31,6 +31,7 @@ import {
     FORWARDED_SLOT_PROPS,
     isForwardedSlotProps,
     partSources,
+    providerPartAs,
     withoutAppearance,
 } from "@pureform/binding-web";
 import { resolveWebSlotCustomization } from "@pureform/binding-web";
@@ -198,16 +199,40 @@ const createPartScope = <A extends ComponentAnatomy>(
         },
         render(part, renderOptions) {
             const user = renderOptions.props as
-                | { children?: JSX.Element; ref?: unknown }
+                | {
+                      children?: JSX.Element;
+                      ref?: unknown;
+                      as?: ValidComponent;
+                  }
                 | undefined;
             const optional = renderOptions.optional === true;
-            // A part without `as` always renders its element: no computation picks it, on the
-            // server as on the client, so hydration finds the same nodes.
+            // A part without a reactive `as` (or provider `slotProps`) takes the static fast path:
+            // no computation picks it, on the server as on the client, so hydration finds the same
+            // nodes.
+            const providerAs = () =>
+                providerPartAs(
+                    anatomy,
+                    part,
+                    state().slotProps,
+                    renderOptions.owner,
+                ) as ValidComponent | undefined;
             const tag = () => {
                 const as = renderOptions.as;
-                return as
-                    ? dynamic(() => as() ?? renderOptions.element)
-                    : dynamic(() => renderOptions.element, { static: true });
+                if (as)
+                    return dynamic(
+                        () => as() ?? providerAs() ?? renderOptions.element,
+                    );
+                if (
+                    untrack(() => providerAs() === undefined) &&
+                    (!user || untrack(() => isStatic(user, "as")))
+                ) {
+                    const resolved = user ? untrack(() => user.as) : undefined;
+                    const element = resolved ?? renderOptions.element;
+                    return dynamic(() => element, { static: true });
+                }
+                return dynamic(
+                    () => user?.as ?? providerAs() ?? renderOptions.element,
+                );
             };
             const Tag = optional ? undefined : tag();
             const roles = indication

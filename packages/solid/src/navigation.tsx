@@ -39,10 +39,12 @@ import {
     navigationModalContentLayout,
     navigationModalMachineProps,
     navigationModalPositionerLayout,
+    spreadableProps,
 } from "@pureform/binding-web";
 import * as dialog from "@pureform/machines/dialog";
 import * as navigation from "@pureform/machines/navigation";
 import type { Selection } from "@pureform/styling";
+import { dynamic } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
@@ -50,6 +52,7 @@ import {
     createMemo,
     createUniqueId,
     For,
+    isStatic,
     omit,
     Show,
     untrack,
@@ -224,6 +227,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                 ),
             ),
         );
+        const dialogSlot = slots?.dialog;
         const content = createMemo(() =>
             combinePartProps([
                 mergeProps(
@@ -232,10 +236,22 @@ export function createNavigation<C extends NavigationComponent>(config: {
                         navigationModalContentLayout(api().open),
                     ),
                 ) as Record<string, unknown>,
-                slots?.dialog as Record<string, unknown> | undefined,
+                spreadableProps(
+                    dialogSlot as Record<string, unknown> | undefined,
+                ),
                 { "data-testid": modalId("dialog") },
             ]),
         );
+        const Dialog =
+            !dialogSlot || untrack(() => isStatic(dialogSlot, "as"))
+                ? (() => {
+                      const element =
+                          (dialogSlot
+                              ? untrack(() => dialogSlot.as)
+                              : undefined) ?? "div";
+                      return dynamic(() => element, { static: true });
+                  })()
+                : dynamic(() => dialogSlot.as ?? "div");
         return (
             <>
                 {scrim.render("root", {
@@ -254,7 +270,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                         : {},
                 })}
                 <div {...positioner()}>
-                    <div {...content()}>{props.children}</div>
+                    <Dialog {...content()}>{props.children}</Dialog>
                 </div>
             </>
         );
@@ -324,7 +340,9 @@ export function createNavigation<C extends NavigationComponent>(config: {
         // A memo, since the render below is read in a tracking scope: reading the props there would
         // make the destination again, dropping its focus, whenever a spread on the component
         // changes.
-        const element = createMemo(() => navigationItemElement(props));
+        const element = createMemo(
+            () => props.as ?? navigationItemElement(props),
+        );
         const source = sources.item(
             () => props.value,
             () => props.interactionSource,
@@ -344,6 +362,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                             navigationItemElementProps(
                                 props,
                                 api().getItemState(item()).disabled,
+                                props.as,
                             ),
                         ]),
                     unstyled: () => props.unstyled,
