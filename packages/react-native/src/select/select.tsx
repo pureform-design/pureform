@@ -37,6 +37,7 @@ import {
     View,
 } from "react-native";
 
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { isTypedKey, MenuKeys, MenuListbox, typeahead } from "../menu/menu";
 import type { MenuProps } from "../menu/menu";
 import { useControllable } from "../parts";
@@ -149,6 +150,7 @@ export function Select(props: SelectProps): ReactNode {
         width: number;
     }>();
     const [expanded, setExpanded] = useState(false);
+    useExclusiveDropdown(expanded, () => setExpanded(false));
     const presence = usePresence(expanded, "popup");
     const container = useRef<Measurable>(null);
     const open = () =>

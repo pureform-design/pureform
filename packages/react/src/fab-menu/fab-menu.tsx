@@ -33,6 +33,7 @@ import {
 } from "react";
 
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { CloseIcon } from "../glyphs";
 import { useItemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
@@ -103,6 +104,9 @@ function Root(props: FabMenuRootProps): ReactNode {
         ...open.machineProps,
     });
     const api = menu.connect(service, normalizeProps);
+    useExclusiveDropdown(api.open, () =>
+        service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(api.open);
     const scope = useComponent(fabMenuAnatomy, {
         selection: fabMenuSelection(props),

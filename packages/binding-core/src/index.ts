@@ -972,6 +972,8 @@ export {
     createChangeReason,
     createControlTracker,
 } from "./controllable";
+export { createDropdownGroup, sharedDropdownGroup } from "./dropdown-group";
+export type { DropdownEntry, DropdownGroup } from "./dropdown-group";
 export type {
     ChangeDetails,
     ChangeName,

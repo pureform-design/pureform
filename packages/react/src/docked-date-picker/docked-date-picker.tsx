@@ -46,6 +46,7 @@ import type {
     CalendarWeekdaysProps,
 } from "../calendar-parts";
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import {
     CalendarIcon,
     ChevronEndIcon,
@@ -147,6 +148,9 @@ function Root(props: DockedDatePickerRootProps): ReactNode {
         ...open.machineProps,
     });
     const picker = datePicker.connect(service, normalizeProps);
+    useExclusiveDropdown(picker.open, () =>
+        service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(picker.open);
     const [typed, setTyped] = useState(false);
     const selected = picker.value.map(datePicker.toISO);

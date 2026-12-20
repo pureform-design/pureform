@@ -51,6 +51,7 @@ import {
 } from "react";
 
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CheckIcon, DropDownArrow } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
@@ -169,6 +170,9 @@ function Root(props: SelectRootProps): ReactNode {
         ...open.machineProps,
     });
     const api = select.connect(service, normalizeProps);
+    useExclusiveDropdown(api.open, () =>
+        service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(api.open);
     useFormReset(hidden, {
         resetsTo: value.resetsTo ?? (props.multiple ? [] : null),

@@ -51,6 +51,7 @@ import {
 } from "solid-js";
 
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
@@ -195,6 +196,10 @@ function Root(props: AutocompleteRootProps): JSX.Element {
         };
     });
     const api = createMemo(() => combobox.connect(service, normalizeProps));
+    useExclusiveDropdown(
+        () => api().open,
+        () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(() => api().open);
     useFormReset(input, {
         resetsTo: () => inputValue.resetsTo() ?? defaultText() ?? "",

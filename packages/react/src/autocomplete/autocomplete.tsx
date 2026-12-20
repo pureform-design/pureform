@@ -49,6 +49,7 @@ import {
 } from "react";
 
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
@@ -209,6 +210,9 @@ function Root(props: AutocompleteRootProps): ReactNode {
         ...open.machineProps,
     });
     const api = combobox.connect(service, normalizeProps);
+    useExclusiveDropdown(api.open, () =>
+        service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(api.open);
     const resetText = () =>
         inputValue.reset(() =>

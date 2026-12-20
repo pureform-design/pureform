@@ -24,6 +24,10 @@ import { type ElementType, type ReactNode, useId } from "react";
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
+import {
+    DropdownParentProvider,
+    useExclusiveDropdown,
+} from "../exclusive-dropdown";
 import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps, asRoot } from "../parts";
@@ -80,6 +84,9 @@ function Root(props: PopoverRootProps): ReactNode {
         ...open.machineProps,
     });
     const api = popover.connect(service, normalizeProps);
+    const dropdownId = useExclusiveDropdown(api.open, () =>
+        service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(api.open);
     const scope = useComponent(popoverOverlayAnatomy, {
         selection: popoverSelection(props),
@@ -88,9 +95,11 @@ function Root(props: PopoverRootProps): ReactNode {
     });
     const { as, ...rest } = omitProps(props, POPOVER_DOM_ROOT_PROPS);
     return (
-        <context.Provider value={{ scope, api, presence }}>
-            {scope.render("root", { element: "div", as, props: rest })}
-        </context.Provider>
+        <DropdownParentProvider id={dropdownId}>
+            <context.Provider value={{ scope, api, presence }}>
+                {scope.render("root", { element: "div", as, props: rest })}
+            </context.Provider>
+        </DropdownParentProvider>
     );
 }
 
