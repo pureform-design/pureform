@@ -2447,8 +2447,13 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
       "height": "var(--components-navigationRail-iconSize, token(sizes.iconMedium))",
       "justifyContent": "center",
       "lineHeight": "1",
+      "marginInlineStart": "0px",
       "minWidth": "var(--components-navigationRail-iconSize, token(sizes.iconMedium))",
       "position": "relative",
+      "transition": {
+        "_motionReduce": "none",
+        "base": "margin-inline-start token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+      },
       "width": "var(--components-navigationRail-iconSize, token(sizes.iconMedium))",
     },
     "indicator": {
@@ -2470,7 +2475,10 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
       "height": "var(--components-navigationRail-indicatorHeight, 32px)",
       "justifyContent": "center",
       "position": "relative",
-      "transition": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard)",
+      "transition": {
+        "_motionReduce": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard)",
+        "base": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard), width token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), height token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+      },
       "width": "var(--components-navigationRail-indicatorWidth, 56px)",
     },
     "item": {
@@ -2498,12 +2506,22 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
         "base": "none",
       },
       "outlineWidth": "var(--components-navigationRail-indication-focusIndicatorThickness, var(--components-navigationRail-focusIndicatorThickness, token(sizes.focusIndicatorThickness)))",
+      "paddingInlineEnd": "0px",
+      "paddingInlineStart": "0px",
       "position": "relative",
-      "transition": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard)",
+      "transition": {
+        "_motionReduce": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard)",
+        "base": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard), padding-inline-start token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), padding-inline-end token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+      },
     },
     "label": {
+      "marginInlineStart": "0px",
       "maxWidth": "100%",
       "textStyle": "labelMedium",
+      "transition": {
+        "_motionReduce": "color token(durations.short3) token(easings.standard)",
+        "base": "margin-inline-start token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), color token(durations.short3) token(easings.standard)",
+      },
     },
     "root": {
       "--components-navigationRail-indication-focusIndicatorColor": "var(--components-navigationRail-focusIndicatorColor, token(colors.secondary))",
@@ -2522,6 +2540,12 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
       "gap": "var(--components-navigationRail-itemGap, token(spacing.3))",
       "paddingBlockEnd": "token(spacing.3)",
       "paddingBlockStart": "token(spacing.3)",
+      "paddingInlineEnd": "0px",
+      "paddingInlineStart": "0px",
+      "transition": {
+        "_motionReduce": "none",
+        "base": "width token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), padding-inline-start token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), padding-inline-end token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+      },
       "width": "var(--components-navigationRail-width, 96px)",
     },
     "sectionLabel": {

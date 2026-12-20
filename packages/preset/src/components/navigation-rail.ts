@@ -18,8 +18,17 @@
 // put it in a dialog over a scrim.
 
 import { typed } from "@pureform/core";
-import { center, column, flex, none, pct, px, start } from "@pureform/core/ast";
-import { radius, spacing, textStyle } from "@pureform/theme";
+import {
+    center,
+    column,
+    flex,
+    none,
+    pct,
+    px,
+    start,
+    tween,
+} from "@pureform/core/ast";
+import { radius, spacing, spring, textStyle } from "@pureform/theme";
 
 import {
     NAV_SLOTS,
@@ -33,9 +42,12 @@ import {
 } from "./navigation";
 import {
     DEFAULT_GROUP,
+    STATE_TWEENS,
     colorVariant,
     defaultGroups,
     indicationRoot,
+    motionTransition,
+    springTweens,
     surface,
     sys,
     variantsOf,
@@ -70,6 +82,31 @@ const { tokens, ref } = navTokens("navigationRail", {
 
 const parts = navParts(ref, ref("indicatorWidth"));
 const horizontal = navHorizontalParts(ref, ref("horizontalIndicatorHeight"));
+
+// M3 Expressive expands and collapses the wide navigation rail on `DefaultSpatial`
+// (`WideNavigationRail` in Compose Material 3). Under reduced motion the spatial parts drop out
+// while color fades keep running.
+const railTransition = springTweens("spatialDefault", [
+    "width",
+    "paddingInlineStart",
+    "paddingInlineEnd",
+]);
+const itemTransition = motionTransition(
+    ...STATE_TWEENS,
+    tween("paddingInlineStart", { spring: spring("spatialDefault") }),
+    tween("paddingInlineEnd", { spring: spring("spatialDefault") }),
+);
+const indicatorTransition = motionTransition(
+    ...STATE_TWEENS,
+    tween("width", { spring: spring("spatialDefault") }),
+    tween("height", { spring: spring("spatialDefault") }),
+);
+const offsetTransition = springTweens("spatialDefault", ["marginInlineStart"]);
+const labelTransition = springTweens(
+    "spatialDefault",
+    ["marginInlineStart"],
+    ["color"],
+);
 
 const SLOTS = [...NAV_SLOTS, "header", "sectionLabel"] as const;
 const STRUCTURE = {
@@ -113,10 +150,13 @@ export const createNavigationRail = <const G extends string = ColorGroup>(
                         alignItems: center,
                         gap: ref("itemGap"),
                         width: ref("width"),
+                        paddingInlineStart: px(0),
+                        paddingInlineEnd: px(0),
                         paddingBlockStart: spacing("3"),
                         paddingBlockEnd: spacing("3"),
                         backgroundColor: ref("container"),
                         color: ref("labelColor"),
+                        transition: railTransition,
                     },
                     // The menu button and the FAB, stacked over the destinations.
                     header: {
@@ -129,11 +169,25 @@ export const createNavigationRail = <const G extends string = ColorGroup>(
                     item: {
                         ...parts.item,
                         minHeight: ref("itemHeight"),
+                        paddingInlineStart: px(0),
+                        paddingInlineEnd: px(0),
+                        transition: itemTransition,
                     },
-                    indicator: parts.indicator,
+                    indicator: {
+                        ...parts.indicator,
+                        transition: indicatorTransition,
+                    },
                     activeIndicator: parts.activeIndicator,
-                    icon: parts.icon,
-                    label: parts.label,
+                    icon: {
+                        ...parts.icon,
+                        marginInlineStart: px(0),
+                        transition: offsetTransition,
+                    },
+                    label: {
+                        ...parts.label,
+                        marginInlineStart: px(0),
+                        transition: labelTransition,
+                    },
                     sectionLabel: { display: none },
                 },
                 variants: {

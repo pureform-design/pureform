@@ -1,6 +1,9 @@
 import { testIds } from "@pureform/anatomy";
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { Pressable, Text } from "react-native";
 import { beforeAll, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { NavigationRail } from ".";
 import { PureformProvider } from "..";
@@ -72,5 +75,37 @@ describe("NavigationBar and NavigationRail on React Native", () => {
         expect(byTestId("rail-dialog").getAttribute("role")).toBe("dialog");
         expect(getComputedStyle(byTestId("rail-dialog")).opacity).toBe("0.75");
         expect(getComputedStyle(byTestId("rail-scrim")).opacity).toBe("0.25");
+    });
+
+    it("transitions width when expanded toggles under full motion", async () => {
+        function Harness() {
+            const [expanded, setExpanded] = useState(false);
+            return (
+                <>
+                    <NavigationRail
+                        items={DESTINATIONS}
+                        expanded={expanded}
+                        testId={{ root: "rail-root" }}
+                    />
+                    <Pressable
+                        testID="toggle-rail"
+                        onPress={() => setExpanded((value) => !value)}
+                    >
+                        <Text>Toggle</Text>
+                    </Pressable>
+                </>
+            );
+        }
+
+        await mount(
+            <PureformProvider registry={registry} motion="full">
+                <Harness />
+            </PureformProvider>,
+        );
+        expect(getComputedStyle(byTestId("rail-root")).width).toBe("96px");
+        await userEvent.click(byTestId("toggle-rail"));
+        await until(() => {
+            expect(getComputedStyle(byTestId("rail-root")).width).toBe("220px");
+        });
     });
 });

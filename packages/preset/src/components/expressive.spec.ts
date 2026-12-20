@@ -282,6 +282,23 @@ describe("M3 Expressive", () => {
         );
     });
 
+    it("expands and collapses the navigation rail on the default spatial spring, dropping movement under reduced motion", () => {
+        const recipe = slotRecipe(navigationRail, "navigationRail");
+        const rootTransition = recipe?.base?.root?.transition as
+            | Record<string, string>
+            | undefined;
+        expect(rootTransition?.base).toContain(
+            "width token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+        );
+        expect(rootTransition?.base).toContain("padding-inline-start");
+        expect(rootTransition?.base).toContain("padding-inline-end");
+        expect(rootTransition?._motionReduce).toBe("none");
+        expect(
+            (recipe?.base?.indicator?.transition as Record<string, string>)
+                ?.base,
+        ).toContain("width token(springs.spatialDefault.duration)");
+    });
+
     it("eases the bar handle's narrowing, and drops it under reduced motion", () => {
         const handle = JSON.stringify(slider.recipe.base?.handle?.transition);
         expect(handle).toContain("width");

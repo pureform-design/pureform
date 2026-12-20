@@ -8,6 +8,7 @@ import { chip } from "./chip";
 import { fabMenu } from "./fab-menu";
 import { iconButton } from "./icon-button";
 import { navigationBar } from "./navigation-bar";
+import { navigationRail } from "./navigation-rail";
 import { slider } from "./slider";
 import { splitButton } from "./split-button";
 import { switchControl } from "./switch";
@@ -43,6 +44,7 @@ const cases: [string, Component, string[]][] = [
     ["FAB menu", fabMenu, ["spatialFast"]],
     ["split button", splitButton, ["effectsDefault", "spatialFast"]],
     ["navigation bar", navigationBar, ["spatialDefault", "effectsDefault"]],
+    ["navigation rail", navigationRail, ["spatialDefault", "effectsDefault"]],
     ["tabs", tabs, ["spatialDefault"]],
     ["switch", switchControl, ["spatialFast"]],
     ["slider", slider, ["spatialFast"]],
