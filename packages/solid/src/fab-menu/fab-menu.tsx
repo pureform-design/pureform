@@ -37,6 +37,7 @@ import {
 } from "solid-js";
 
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { CloseIcon } from "../glyphs";
 import { itemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
@@ -107,6 +108,10 @@ function Root(props: FabMenuRootProps): JSX.Element {
         ...open.machineProps(),
     }));
     const api = createMemo(() => menu.connect(service, normalizeProps));
+    useExclusiveDropdown(
+        () => api().open,
+        () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(() => api().open);
     const scope = useComponent(fabMenuAnatomy, {
         selection: () => fabMenuSelection(props),

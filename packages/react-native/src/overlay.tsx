@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 
+import { useExclusiveDropdown } from "./exclusive-dropdown";
 import {
     locatedView,
     subscribeLocated,
@@ -433,6 +434,7 @@ export function useAnchoredOverlay(
     readonly presence: Presence;
     readonly close: () => void;
     readonly toggle: () => void;
+    readonly dropdownId: symbol;
 } {
     const [open, setOpen] = useControllable(
         component,
@@ -452,12 +454,16 @@ export function useAnchoredOverlay(
         // Focus goes back to the trigger, as the web's menu returns it.
         if (Platform.OS === "web") anchor.focus();
     });
+    const closeWithoutFocus = useStableCallback(() => {
+        if (open) setOpen(false);
+    });
     const toggle = useStableCallback(() => {
         if (open) close();
         else setOpen(true);
     });
     useDismiss(open, close);
-    return { open, source, measured, presence, close, toggle };
+    const dropdownId = useExclusiveDropdown(open, closeWithoutFocus);
+    return { open, source, measured, presence, close, toggle, dropdownId };
 }
 
 /** A text field's popup opened by a button over its trailing icon (the autocomplete's
@@ -480,6 +486,7 @@ export function useFieldPopup(open: boolean, setOpen: (open: boolean) => void) {
         if (open) setOpen(false);
     });
     useDismiss(open, close);
+    useExclusiveDropdown(open, close);
     // Open without `show` (from the start, or by its owner): placed once it's measured.
     useEffect(() => {
         if (!open || anchor) return;

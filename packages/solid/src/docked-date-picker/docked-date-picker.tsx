@@ -47,6 +47,7 @@ import type {
     CalendarTableProps,
 } from "../calendar-parts";
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import {
     CalendarIcon,
     ChevronEndIcon,
@@ -151,6 +152,10 @@ function Root(props: DockedDatePickerRootProps): JSX.Element {
         };
     });
     const api = createMemo(() => datePicker.connect(service, normalizeProps));
+    useExclusiveDropdown(
+        () => api().open,
+        () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(() => api().open);
     const scope = useComponent(dockedDatePickerOverlayAnatomy, {
         selection: () => dockedDatePickerSelection(props),

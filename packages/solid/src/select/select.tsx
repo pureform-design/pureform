@@ -52,6 +52,7 @@ import {
 } from "solid-js";
 
 import { useControllable } from "../controllable";
+import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CheckIcon, DropDownArrow } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
@@ -170,6 +171,10 @@ function Root(props: SelectRootProps): JSX.Element {
         ...open.machineProps(),
     }));
     const api = createMemo(() => select.connect(service, normalizeProps));
+    useExclusiveDropdown(
+        () => api().open,
+        () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(() => api().open);
     const resetsTo = () =>
         value.resetsTo() ?? (props.multiple ? ([] as string[]) : null);

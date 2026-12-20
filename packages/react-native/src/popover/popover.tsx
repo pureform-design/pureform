@@ -18,6 +18,7 @@ import type { MutableInteractionSource } from "@pureform/binding-core/interactio
 import type { ReactNode } from "react";
 
 import { Button } from "../button/button";
+import { DropdownParentProvider } from "../exclusive-dropdown";
 import { ownText } from "../icon-style";
 import { Anchored, useAnchoredOverlay } from "../overlay";
 import { testIdOf, withEngine } from "../parts";
@@ -180,7 +181,7 @@ function PopoverOverlay(props: PopoverProps): ReactNode {
         ...surface
     } = props;
     const engine = useEngine();
-    const { open, source, measured, presence, close, toggle } =
+    const { open, source, measured, presence, close, toggle, dropdownId } =
         useAnchoredOverlay("Popover", {
             open: props.open,
             defaultOpen,
@@ -211,41 +212,43 @@ function PopoverOverlay(props: PopoverProps): ReactNode {
             )}
             {presence.present && measured ? (
                 <Portal layer="menu">
-                    <Anchored
-                        anchor={measured.rect}
-                        positioning={positioning}
-                        placement="bottom-start"
-                        gutter={8}
-                        onPressOutside={
-                            closeOnInteractOutside ? close : undefined
-                        }
-                    >
-                        {(placed) => (
-                            <engine.View
-                                {...presence.props}
-                                style={{
-                                    // A closing popover takes no more presses.
-                                    pointerEvents: open ? "auto" : "none",
-                                    ...(placed
-                                        ? {
-                                              transformOrigin:
-                                                  placed.transformOrigin,
-                                          }
-                                        : {}),
-                                    ...presence.style,
-                                }}
-                            >
-                                <Surface
-                                    {...surface}
-                                    actions={
-                                        typeof actions === "function"
-                                            ? actions({ close })
-                                            : actions
-                                    }
-                                />
-                            </engine.View>
-                        )}
-                    </Anchored>
+                    <DropdownParentProvider id={dropdownId}>
+                        <Anchored
+                            anchor={measured.rect}
+                            positioning={positioning}
+                            placement="bottom-start"
+                            gutter={8}
+                            onPressOutside={
+                                closeOnInteractOutside ? close : undefined
+                            }
+                        >
+                            {(placed) => (
+                                <engine.View
+                                    {...presence.props}
+                                    style={{
+                                        // A closing popover takes no more presses.
+                                        pointerEvents: open ? "auto" : "none",
+                                        ...(placed
+                                            ? {
+                                                  transformOrigin:
+                                                      placed.transformOrigin,
+                                              }
+                                            : {}),
+                                        ...presence.style,
+                                    }}
+                                >
+                                    <Surface
+                                        {...surface}
+                                        actions={
+                                            typeof actions === "function"
+                                                ? actions({ close })
+                                                : actions
+                                        }
+                                    />
+                                </engine.View>
+                            )}
+                        </Anchored>
+                    </DropdownParentProvider>
                 </Portal>
             ) : null}
         </>

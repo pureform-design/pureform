@@ -76,6 +76,10 @@ import {
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
+import {
+    DropdownParentProvider,
+    useExclusiveDropdown,
+} from "../exclusive-dropdown";
 import { ChevronEndIcon, ChevronStartIcon } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
@@ -108,6 +112,7 @@ interface MenuContextValue {
     readonly unstyled: Accessor<MenuRootProps["unstyled"]>;
     /** A submenu's parent menu. */
     readonly parent?: MenuContextValue | undefined;
+    readonly dropdownId: symbol;
 }
 
 type InheritedBehavior = Pick<
@@ -199,6 +204,10 @@ function useMenu(
         ...open.machineProps(),
     }));
     const api = createMemo(() => menu.connect(service, normalizeProps));
+    const dropdownId = useExclusiveDropdown(
+        () => api().open,
+        () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(() => api().open);
     // A submenu draws as its parent does, unless told otherwise; it isn't grouped.
     const variants = (): MenuVariantProps => {
@@ -238,6 +247,7 @@ function useMenu(
         testId,
         unstyled,
         parent,
+        dropdownId,
     };
 }
 
@@ -246,13 +256,15 @@ function Root(props: MenuRootProps): JSX.Element {
     const value = useMenu(props);
     const rest = omit(props, "as", ...MENU_ROOT_PROPS);
     return (
-        <context.Provider value={value}>
-            {value.scope.render("root", {
-                element: "div",
-                as: () => props.as,
-                props: rest,
-            })}
-        </context.Provider>
+        <DropdownParentProvider id={value.dropdownId}>
+            <context.Provider value={value}>
+                {value.scope.render("root", {
+                    element: "div",
+                    as: () => props.as,
+                    props: rest,
+                })}
+            </context.Provider>
+        </DropdownParentProvider>
     );
 }
 
@@ -263,13 +275,15 @@ function Submenu(props: MenuRootProps): JSX.Element {
     const value = useMenu(props, parent);
     const rest = omit(props, "as", ...MENU_ROOT_PROPS);
     return (
-        <context.Provider value={value}>
-            {value.scope.render("root", {
-                element: "div",
-                as: () => props.as,
-                props: rest,
-            })}
-        </context.Provider>
+        <DropdownParentProvider id={value.dropdownId}>
+            <context.Provider value={value}>
+                {value.scope.render("root", {
+                    element: "div",
+                    as: () => props.as,
+                    props: rest,
+                })}
+            </context.Provider>
+        </DropdownParentProvider>
     );
 }
 

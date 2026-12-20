@@ -34,6 +34,10 @@ import {
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
+import {
+    DropdownParentProvider,
+    useExclusiveDropdown,
+} from "../exclusive-dropdown";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
@@ -90,6 +94,10 @@ function Root(props: PopoverRootProps): JSX.Element {
         ...open.machineProps(),
     }));
     const api = createMemo(() => popover.connect(service, normalizeProps));
+    const dropdownId = useExclusiveDropdown(
+        () => api().open,
+        () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(() => api().open);
     const scope = useComponent(popoverOverlayAnatomy, {
         selection: () => popoverSelection(props),
@@ -98,13 +106,15 @@ function Root(props: PopoverRootProps): JSX.Element {
     });
     const rest = omit(props, "as", ...POPOVER_DOM_ROOT_PROPS);
     return (
-        <context.Provider value={{ scope, api, presence }}>
-            {scope.render("root", {
-                element: "div",
-                as: () => props.as,
-                props: rest,
-            })}
-        </context.Provider>
+        <DropdownParentProvider id={dropdownId}>
+            <context.Provider value={{ scope, api, presence }}>
+                {scope.render("root", {
+                    element: "div",
+                    as: () => props.as,
+                    props: rest,
+                })}
+            </context.Provider>
+        </DropdownParentProvider>
     );
 }
 
