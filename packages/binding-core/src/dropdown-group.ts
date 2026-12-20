@@ -37,15 +37,32 @@ export function createDropdownGroup(): DropdownGroup {
         return keep;
     };
 
+    const isDescendantOf = (
+        entry: DropdownEntry,
+        ancestorId: symbol,
+    ): boolean => {
+        const seen = new Set<symbol>([entry.id]);
+        let current = entry.parentId;
+        while (current !== undefined && !seen.has(current)) {
+            if (current === ancestorId) return true;
+            seen.add(current);
+            current = active.get(current)?.parentId;
+        }
+        return false;
+    };
+
     return {
         open(entry) {
             active.set(entry.id, entry);
             const keep = ancestorsOf(entry);
             // Snapshot in reverse insertion order so nested children close before their parents
-            // and synchronous `close(id)` calls can't disturb iteration.
+            // and synchronous `close(id)` calls can't disturb iteration. Keep both ancestors and
+            // already-registered descendants (e.g. when a child effect registers before its parent).
             const toClose: DropdownEntry[] = [];
             for (const other of active.values()) {
-                if (!keep.has(other.id)) toClose.push(other);
+                if (!keep.has(other.id) && !isDescendantOf(other, entry.id)) {
+                    toClose.push(other);
+                }
             }
             for (let i = toClose.length - 1; i >= 0; i -= 1) {
                 toClose[i]?.close();

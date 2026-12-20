@@ -78,6 +78,25 @@ describe("createDropdownGroup", () => {
         expect(requestClose).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps already-registered descendants open when their ancestor opens", () => {
+        const group = createDropdownGroup();
+        const outside = Symbol("outside");
+        const parent = Symbol("parent");
+        const child = Symbol("child");
+        const closeOutside = vi.fn<() => void>(() => group.close(outside));
+        const closeParent = vi.fn<() => void>(() => group.close(parent));
+        const closeChild = vi.fn<() => void>(() => group.close(child));
+
+        group.open({ id: outside, close: closeOutside });
+        // Child effect runs before parent effect on initial mount (e.g. React useLayoutEffect).
+        group.open({ id: child, parentId: parent, close: closeChild });
+        group.open({ id: parent, close: closeParent });
+
+        expect(closeOutside).toHaveBeenCalledTimes(1);
+        expect(closeChild).not.toHaveBeenCalled();
+        expect(closeParent).not.toHaveBeenCalled();
+    });
+
     it("does not close an already-unregistered dropdown", () => {
         const group = createDropdownGroup();
         const a = Symbol("a");

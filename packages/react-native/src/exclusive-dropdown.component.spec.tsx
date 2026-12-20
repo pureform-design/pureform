@@ -42,19 +42,14 @@ describe("Exclusive dropdowns (React Native)", () => {
                 />
             </>,
         );
-        await until(
-            () =>
-                byTestId("menu-1-trigger").getAttribute("aria-expanded") ===
-                    "false" &&
-                byTestId("menu-2-trigger").getAttribute("aria-expanded") ===
-                    "true",
-        );
-        expect(byTestId("menu-1-trigger").getAttribute("aria-expanded")).toBe(
-            "false",
-        );
-        expect(byTestId("menu-2-trigger").getAttribute("aria-expanded")).toBe(
-            "true",
-        );
+        await until(() => {
+            expect(
+                byTestId("menu-1-trigger").getAttribute("aria-expanded"),
+            ).toBe("false");
+            expect(
+                byTestId("menu-2-trigger").getAttribute("aria-expanded"),
+            ).toBe("true");
+        });
     });
 
     it("keeps a Popover open when a nested Popover opens inside it, and closes both when an outside Menu opens", async () => {
@@ -94,33 +89,31 @@ describe("Exclusive dropdowns (React Native)", () => {
         }
 
         await render(<Harness />);
-        await until(
-            () =>
-                byTestId("pop-trigger").getAttribute("aria-expanded") ===
+        await until(() => {
+            expect(byTestId("pop-trigger").getAttribute("aria-expanded")).toBe(
                 "true",
-        );
+            );
+        });
 
         await userEvent.click(byTestId("inner-trigger"));
-        await until(
-            () =>
-                byTestId("inner-trigger").getAttribute("aria-expanded") ===
-                "true",
-        );
+        await until(() => {
+            expect(
+                byTestId("inner-trigger").getAttribute("aria-expanded"),
+            ).toBe("true");
+        });
         expect(byTestId("pop-trigger").getAttribute("aria-expanded")).toBe(
             "true",
         );
 
         await userEvent.click(byTestId("open-outside"));
-        await until(
-            () =>
-                byTestId("outside-trigger").getAttribute("aria-expanded") ===
-                    "true" &&
-                byTestId("pop-trigger").getAttribute("aria-expanded") ===
-                    "false",
-        );
-        expect(byTestId("pop-trigger").getAttribute("aria-expanded")).toBe(
-            "false",
-        );
+        await until(() => {
+            expect(
+                byTestId("outside-trigger").getAttribute("aria-expanded"),
+            ).toBe("true");
+            expect(byTestId("pop-trigger").getAttribute("aria-expanded")).toBe(
+                "false",
+            );
+        });
     });
 
     it("requests close on a controlled Popover without overriding its open prop", async () => {
@@ -161,12 +154,11 @@ describe("Exclusive dropdowns (React Native)", () => {
         ).toBe("true");
 
         await userEvent.click(byTestId("uncontrolled-trigger"));
-        await until(
-            () =>
-                byTestId("uncontrolled-trigger").getAttribute(
-                    "aria-expanded",
-                ) === "true",
-        );
+        await until(() => {
+            expect(
+                byTestId("uncontrolled-trigger").getAttribute("aria-expanded"),
+            ).toBe("true");
+        });
         expect(onControlledChange).toHaveBeenCalledWith({ open: false });
         expect(
             byTestId("controlled-trigger").getAttribute("aria-expanded"),
