@@ -29,6 +29,6 @@ export const navigationItemElementProps = (
     disabled: boolean,
     as?: unknown,
 ) =>
-    item.href === undefined && (as === undefined || as === "button")
+    (as ?? navigationItemElement(item)) === "button"
         ? { type: "button" as const, disabled: disabled || undefined }
         : {};

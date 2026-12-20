@@ -26,6 +26,7 @@ import {
     outsideRootMessage,
     partClasses,
     partSources,
+    providerPartAs,
     spreadableProps,
     stateAttributes,
 } from "./parts";
@@ -253,6 +254,28 @@ describe("partSources", () => {
                 slotProps,
             })[5],
         ).toBeUndefined();
+    });
+
+    it("resolves provider `as` (owner over component) and strips `as` from provider sources", () => {
+        const provider = {
+            scrim: { root: { as: "section", title: "scrim" } },
+            dialog: { backdrop: { as: "aside", lang: "en" } },
+        };
+        expect(providerPartAs(dialogBackdropAnatomy, "root", provider)).toBe(
+            "aside",
+        );
+        expect(
+            providerPartAs(dialogBackdropAnatomy, "root", {
+                scrim: { root: { as: "section" } },
+            }),
+        ).toBe("section");
+        const sources = partSources({
+            anatomy: dialogBackdropAnatomy,
+            part: "root",
+            slotProps: provider,
+        });
+        expect(sources[4]).toEqual({ title: "scrim" });
+        expect(sources[5]).toEqual({ lang: "en" });
     });
 
     it("drops the registry's classes for an unstyled part, from Root or its own", () => {

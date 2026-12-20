@@ -31,6 +31,7 @@ import {
     FORWARDED_SLOT_PROPS,
     isForwardedSlotProps,
     partSources,
+    providerPartAs,
     withoutAppearance,
 } from "@pureform/binding-web";
 import type { ClassValue } from "@pureform/binding-web";
@@ -291,7 +292,17 @@ const createPartScope = <A extends ComponentAnatomy>(
                       as?: ElementType;
                   }
                 | undefined;
-            const tag = renderOptions.as ?? user?.as ?? renderOptions.element;
+            const providerAs = providerPartAs(
+                anatomy,
+                part,
+                slotProps,
+                renderOptions.owner,
+            ) as ElementType | undefined;
+            const tag =
+                renderOptions.as ??
+                user?.as ??
+                providerAs ??
+                renderOptions.element;
             const roles = indication
                 ? indicationRoles(indication.entries, part)
                 : [];

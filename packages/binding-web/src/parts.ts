@@ -108,6 +108,32 @@ export interface PartSourcesInput<A extends ComponentAnatomy> {
     readonly warn?: ((message: string) => void) | undefined;
 }
 
+/** A provider's `as` override for a part, with the owner entry taking precedence over the
+ *  component's own (matching `partSources`). */
+export const providerPartAs = <A extends ComponentAnatomy>(
+    anatomy: A,
+    part: PartName<A>,
+    slotProps: object | undefined,
+    owner?: { readonly component: string; readonly part: string },
+): unknown => {
+    const provider = slotProps as
+        | Readonly<
+              Record<
+                  string,
+                  Readonly<Record<string, Dict | undefined>> | undefined
+              >
+          >
+        | undefined;
+    if (!provider) return undefined;
+    const resolvedOwner =
+        owner ?? (part === anatomy.root ? anatomy.owner : undefined);
+    return (
+        (resolvedOwner
+            ? provider[resolvedOwner.component]?.[resolvedOwner.part]?.as
+            : undefined) ?? provider[anatomy.name]?.[part]?.as
+    );
+};
+
 /** A part's props sources, in the order they merge: the machine's part props (but its `style`),
  *  the anatomy's `data-scope`/`data-pf-part`/`data-testid`, the `data-pf-*` state attributes, the
  *  registry's class and token style (unless unstyled), the provider's `slotProps` for the part,
@@ -147,7 +173,7 @@ export const partSources = <A extends ComponentAnatomy>(
                     "the provider's slotProps",
                 ),
             );
-        return kept;
+        return spreadableProps(kept);
     };
     return [
         machine.rest,

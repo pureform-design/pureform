@@ -193,6 +193,16 @@ describe("navigation", () => {
             type: "button",
             disabled: true,
         });
+        expect(
+            navigationItemElementProps(
+                { value: "a", href: "/a" },
+                true,
+                "button",
+            ),
+        ).toEqual({
+            type: "button",
+            disabled: true,
+        });
         expect(navigationItemElementProps({ value: "a" }, true, "a")).toEqual(
             {},
         );

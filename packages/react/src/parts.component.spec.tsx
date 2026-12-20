@@ -225,6 +225,22 @@ describe("parts", () => {
         );
     });
 
+    it("honor `as` from provider slotProps without leaking it to the DOM, with instance `as` taking precedence", () => {
+        withRegistry(
+            <Root>
+                <Label>Save</Label>
+            </Root>,
+            {
+                slotProps: {
+                    button: { label: { as: "em" } },
+                },
+            },
+        );
+        const label = screen.getByTestId("pf-button-label");
+        expect(label.tagName).toBe("EM");
+        expect(label.getAttribute("as")).toBeNull();
+    });
+
     it("pass the direction to the machine", async () => {
         withRegistry(<Root>Save</Root>, { dir: "rtl" });
         await settle();
