@@ -128,9 +128,14 @@ describe("slot-keyed props", () => {
 });
 
 describe("spreadableProps", () => {
-    it("leaves out children and ref", () => {
+    it("leaves out children, ref and as", () => {
         expect(
-            spreadableProps({ id: "a", children: "x", ref: () => {} }),
+            spreadableProps({
+                id: "a",
+                children: "x",
+                ref: () => {},
+                as: "a",
+            }),
         ).toEqual({ id: "a" });
         expect(spreadableProps(undefined)).toBeUndefined();
     });

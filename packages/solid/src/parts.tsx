@@ -198,16 +198,24 @@ const createPartScope = <A extends ComponentAnatomy>(
         },
         render(part, renderOptions) {
             const user = renderOptions.props as
-                | { children?: JSX.Element; ref?: unknown }
+                | {
+                      children?: JSX.Element;
+                      ref?: unknown;
+                      as?: ValidComponent;
+                  }
                 | undefined;
             const optional = renderOptions.optional === true;
-            // A part without `as` always renders its element: no computation picks it, on the
-            // server as on the client, so hydration finds the same nodes.
+            // A part without a reactive `as` takes the static fast path: no computation picks it,
+            // on the server as on the client, so hydration finds the same nodes.
             const tag = () => {
                 const as = renderOptions.as;
-                return as
-                    ? dynamic(() => as() ?? renderOptions.element)
-                    : dynamic(() => renderOptions.element, { static: true });
+                if (as) return dynamic(() => as() ?? renderOptions.element);
+                if (!user || untrack(() => isStatic(user, "as"))) {
+                    const resolved = user ? untrack(() => user.as) : undefined;
+                    const element = resolved ?? renderOptions.element;
+                    return dynamic(() => element, { static: true });
+                }
+                return dynamic(() => user.as ?? renderOptions.element);
             };
             const Tag = optional ? undefined : tag();
             const roles = indication

@@ -116,7 +116,33 @@ describe("parts", () => {
         const root = byTestId("pf-button-root");
         expect(root.tagName).toBe("A");
         expect(root.getAttribute("href")).toBe("#save");
+        expect(root.hasAttribute("as")).toBe(false);
         expect(root.className).toContain("button");
+    });
+
+    it("render sub-parts as static or reactive as without leaking as", () => {
+        const [tag, setTag] = createSignal<"em" | "strong">("em");
+        function Custom(props: Record<string, unknown>) {
+            return <b data-custom="yes" {...props} />;
+        }
+        withRegistry(() => (
+            <Root>
+                <Label as={tag()}>Save</Label>
+                <Icon as={Custom}>★</Icon>
+            </Root>
+        ));
+        expect(byTestId("pf-button-label").tagName).toBe("EM");
+        expect(byTestId("pf-button-label").hasAttribute("as")).toBe(false);
+        expect(byTestId("pf-button-icon").tagName).toBe("B");
+        expect(byTestId("pf-button-icon").getAttribute("data-custom")).toBe(
+            "yes",
+        );
+        expect(byTestId("pf-button-icon").hasAttribute("as")).toBe(false);
+
+        setTag("strong");
+        flush();
+        expect(byTestId("pf-button-label").tagName).toBe("STRONG");
+        expect(byTestId("pf-button-label").hasAttribute("as")).toBe(false);
     });
 
     it("run the machine's handlers and the user's, and pass the user's ref", async () => {

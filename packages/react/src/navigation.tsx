@@ -317,6 +317,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                         navigationItemElementProps(
                             own,
                             api.getItemState(item).disabled,
+                            props.as,
                         ),
                     ]),
                     unstyled,

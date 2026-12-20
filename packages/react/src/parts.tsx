@@ -285,15 +285,20 @@ const createPartScope = <A extends ComponentAnatomy>(
         },
         render(part, renderOptions) {
             const user = renderOptions.props as
-                | { children?: ReactNode; ref?: Ref<HTMLElement> }
+                | {
+                      children?: ReactNode;
+                      ref?: Ref<HTMLElement>;
+                      as?: ElementType;
+                  }
                 | undefined;
+            const tag = renderOptions.as ?? user?.as ?? renderOptions.element;
             const roles = indication
                 ? indicationRoles(indication.entries, part)
                 : [];
             if (indication && roles.length > 0) {
                 return (
                     <IndicatedPartElement
-                        tag={renderOptions.as ?? renderOptions.element}
+                        tag={tag}
                         props={scope.part(part, renderOptions)}
                         icon={isIconPart(anatomy, part)}
                         ownRef={renderOptions.ref}
@@ -315,7 +320,7 @@ const createPartScope = <A extends ComponentAnatomy>(
             }
             return (
                 <PartElement
-                    tag={renderOptions.as ?? renderOptions.element}
+                    tag={tag}
                     props={scope.part(part, renderOptions)}
                     icon={isIconPart(anatomy, part)}
                     ownRef={renderOptions.ref}

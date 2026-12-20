@@ -126,7 +126,29 @@ describe("parts", () => {
         const root = screen.getByTestId("pf-button-root");
         expect(root.tagName).toBe("A");
         expect(root.getAttribute("href")).toBe("#save");
+        expect(root.hasAttribute("as")).toBe(false);
         expect(root.className).toContain("button");
+    });
+
+    it("render sub-parts as another element or component without leaking as", () => {
+        function Custom(props: Record<string, unknown>) {
+            return <strong data-custom="yes" {...props} />;
+        }
+        withRegistry(
+            <Root>
+                <Label as="em">Save</Label>
+                <Icon as={Custom}>★</Icon>
+            </Root>,
+        );
+        const label = screen.getByTestId("pf-button-label");
+        expect(label.tagName).toBe("EM");
+        expect(label.hasAttribute("as")).toBe(false);
+        expect(label.className).toContain("button__label");
+
+        const icon = screen.getByTestId("pf-button-icon");
+        expect(icon.tagName).toBe("STRONG");
+        expect(icon.getAttribute("data-custom")).toBe("yes");
+        expect(icon.hasAttribute("as")).toBe(false);
     });
 
     it("run the machine's handlers and the user's, and pass the user's ref", async () => {

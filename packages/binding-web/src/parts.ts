@@ -42,9 +42,9 @@ export const outsideRootMessage = (
 ): string =>
     `pureform: <${component}.${part}> must be inside <${component}.${root}>, which shares the machine and classes with its parts.`;
 
-const NOT_SPREAD = new Set(["children", "ref"]);
+const NOT_SPREAD = new Set(["children", "ref", "as"]);
 
-/** A part's user props without `children` and `ref`, which the binding places itself. */
+/** A part's user props without `children`, `ref` and `as`, which the binding places itself. */
 export const spreadableProps = (
     props: object | undefined,
 ): Dict | undefined => {

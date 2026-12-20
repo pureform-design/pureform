@@ -324,7 +324,9 @@ export function createNavigation<C extends NavigationComponent>(config: {
         // A memo, since the render below is read in a tracking scope: reading the props there would
         // make the destination again, dropping its focus, whenever a spread on the component
         // changes.
-        const element = createMemo(() => navigationItemElement(props));
+        const element = createMemo(
+            () => props.as ?? navigationItemElement(props),
+        );
         const source = sources.item(
             () => props.value,
             () => props.interactionSource,
@@ -344,6 +346,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                             navigationItemElementProps(
                                 props,
                                 api().getItemState(item()).disabled,
+                                props.as,
                             ),
                         ]),
                     unstyled: () => props.unstyled,

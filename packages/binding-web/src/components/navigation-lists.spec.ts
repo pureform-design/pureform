@@ -187,6 +187,18 @@ describe("navigation", () => {
         expect(
             navigationItemElementProps({ value: "a", href: "/a" }, true),
         ).toEqual({});
+        expect(
+            navigationItemElementProps({ value: "a" }, true, "button"),
+        ).toEqual({
+            type: "button",
+            disabled: true,
+        });
+        expect(navigationItemElementProps({ value: "a" }, true, "a")).toEqual(
+            {},
+        );
+        expect(
+            navigationItemElementProps({ value: "a" }, true, () => null),
+        ).toEqual({});
     });
 });
 
