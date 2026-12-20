@@ -223,7 +223,7 @@ const createPartScope = <A extends ComponentAnatomy>(
                         () => as() ?? providerAs() ?? renderOptions.element,
                     );
                 if (
-                    untrack(() => state().slotProps === undefined) &&
+                    untrack(() => providerAs() === undefined) &&
                     (!user || untrack(() => isStatic(user, "as")))
                 ) {
                     const resolved = user ? untrack(() => user.as) : undefined;
