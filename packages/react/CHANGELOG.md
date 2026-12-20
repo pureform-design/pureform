@@ -1,3 +1,11 @@
+## [v0.1.0-rc.4] - 2026-12-20
+
+#### Features
+- (**side-sheet**) add side prop to open from start or end edge (#69) - (d6f1d1f) - Clarence Delmacio Manuel
+- (**overlays**) add scrollable prop to dialogs, sheets, and search view (#70) - (66fb850) - Clarence Delmacio Manuel
+- (**dropdowns**) make anchored dropdowns mutually exclusive (#71) - (cc3999a) - Clarence Delmacio Manuel
+- (**web**) support as prop across all web parts (#73) - (12d61f0) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.3] - 2026-12-18
 
 ## [v0.1.0-rc.2] - 2026-12-16
