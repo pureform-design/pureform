@@ -127,7 +127,7 @@
     },
     "packages/anatomy": {
       "name": "@pureform/anatomy",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
       },
@@ -144,7 +144,7 @@
     },
     "packages/animate-core": {
       "name": "@pureform/animate-core",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
       },
@@ -160,7 +160,7 @@
     },
     "packages/animate-react-native": {
       "name": "@pureform/animate-react-native",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/animate-core": "workspace:^",
         "@pureform/core": "workspace:^",
@@ -178,7 +178,7 @@
     },
     "packages/animate-web": {
       "name": "@pureform/animate-web",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/animate-core": "workspace:^",
         "@pureform/core": "workspace:^",
@@ -195,7 +195,7 @@
     },
     "packages/binding-core": {
       "name": "@pureform/binding-core",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/core": "workspace:^",
@@ -214,7 +214,7 @@
     },
     "packages/binding-web": {
       "name": "@pureform/binding-web",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/animate-web": "workspace:^",
@@ -240,7 +240,7 @@
     },
     "packages/bundler": {
       "name": "@pureform/bundler",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/binding-core": "workspace:^",
@@ -272,7 +272,7 @@
     },
     "packages/cli": {
       "name": "@pureform/cli",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "bin": {
         "pureform": "./dist/pureform.mjs",
       },
@@ -293,7 +293,7 @@
     },
     "packages/component-cases": {
       "name": "@pureform/component-cases",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/binding-core": "workspace:^",
@@ -308,7 +308,7 @@
     },
     "packages/core": {
       "name": "@pureform/core",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/type-utils": "workspace:^",
@@ -322,7 +322,7 @@
     },
     "packages/css-adapter": {
       "name": "@pureform/css-adapter",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "@pureform/css-lowering": "workspace:^",
@@ -344,7 +344,7 @@
     },
     "packages/css-lowering": {
       "name": "@pureform/css-lowering",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "@pureform/web-contracts": "workspace:^",
@@ -361,7 +361,7 @@
     },
     "packages/generate": {
       "name": "@pureform/generate",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "jiti": "catalog:",
@@ -380,7 +380,7 @@
     },
     "packages/icons-iconify": {
       "name": "@pureform/icons-iconify",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
         "@pureform/react": "workspace:^",
@@ -429,7 +429,7 @@
     },
     "packages/icons-lucide": {
       "name": "@pureform/icons-lucide",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
         "@pureform/react": "workspace:^",
@@ -475,7 +475,7 @@
     },
     "packages/icons-material-symbols": {
       "name": "@pureform/icons-material-symbols",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
         "@pureform/react": "workspace:^",
@@ -521,7 +521,7 @@
     },
     "packages/icons-phosphor": {
       "name": "@pureform/icons-phosphor",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
         "@pureform/react": "workspace:^",
@@ -567,7 +567,7 @@
     },
     "packages/js-effects": {
       "name": "@pureform/js-effects",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -581,7 +581,7 @@
     },
     "packages/machines": {
       "name": "@pureform/machines",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@internationalized/date": "catalog:",
         "@pureform/binding-core": "workspace:^",
@@ -640,7 +640,7 @@
     },
     "packages/material": {
       "name": "@pureform/material",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@material/material-color-utilities": "catalog:",
         "@pureform/core": "workspace:^",
@@ -680,7 +680,7 @@
     },
     "packages/panda-adapter": {
       "name": "@pureform/panda-adapter",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "@pureform/css-lowering": "workspace:^",
@@ -702,7 +702,7 @@
     },
     "packages/preset": {
       "name": "@pureform/preset",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "@pureform/material": "workspace:^",
@@ -721,7 +721,7 @@
     },
     "packages/react": {
       "name": "@pureform/react",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/binding-core": "workspace:^",
@@ -761,7 +761,7 @@
     },
     "packages/react-native": {
       "name": "@pureform/react-native",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/animate-react-native": "workspace:^",
@@ -828,7 +828,7 @@
     },
     "packages/rn-adapter": {
       "name": "@pureform/rn-adapter",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/animate-react-native": "workspace:^",
         "@pureform/core": "workspace:^",
@@ -880,7 +880,7 @@
     },
     "packages/solid": {
       "name": "@pureform/solid",
-      "version": "0.1.0-rc.2",
+      "version": "0.1.0-rc.3",
       "dependencies": {
         "@pureform/anatomy": "workspace:^",
         "@pureform/binding-core": "workspace:^",
@@ -920,7 +920,7 @@
     },
     "packages/styling": {
       "name": "@pureform/styling",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
       },
@@ -936,7 +936,7 @@
     },
     "packages/styling-web": {
       "name": "@pureform/styling-web",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "@pureform/css-lowering": "workspace:^",
@@ -954,7 +954,7 @@
     },
     "packages/tailwind-adapter": {
       "name": "@pureform/tailwind-adapter",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
         "@pureform/css-adapter": "workspace:^",
@@ -980,7 +980,7 @@
     },
     "packages/theme": {
       "name": "@pureform/theme",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
       },
@@ -1009,7 +1009,7 @@
     },
     "packages/type-utils": {
       "name": "@pureform/type-utils",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -1022,7 +1022,7 @@
     },
     "packages/utils": {
       "name": "@pureform/utils",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/type-utils": "workspace:^",
       },
@@ -1063,7 +1063,7 @@
     },
     "packages/web-contracts": {
       "name": "@pureform/web-contracts",
-      "version": "0.1.0-rc.3",
+      "version": "0.1.0-rc.4",
       "dependencies": {
         "@pureform/core": "workspace:^",
       },
