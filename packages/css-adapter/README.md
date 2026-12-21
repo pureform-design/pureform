@@ -205,6 +205,7 @@ export const button: ClassFactory<"button"> = (s) =>
 | `classPrefix`    | none         | The class prefix: `pf` gives `.pf-button`. Pass it to `classesFor` too |
 | `themeAttribute` | `data-theme` | The attribute that switches named themes: `[data-theme=teal]`          |
 | `layer`          | `pureform`   | The cascade layer everything sits in, or `false` for none              |
+| `reset`          | `false`      | `"components"` to emit a reset scoped to pureform's component classes  |
 
 `DEFAULT_THEME_ATTRIBUTE` and `themeAttributeOf(options)` give the theme attribute in effect.
 
@@ -230,15 +231,44 @@ The class name runtime, `componentClasses`, lives in [`@pureform/styling-web`](.
 
 ## Reset
 
-The adapter emits no reset. Import the one it ships, or use your own:
+By default, `compileCss` emits no reset. You have two options:
 
-```ts
-import "@pureform/css-adapter/reset.css";
-```
+1. **Page-wide reset (`reset.css`)** — for apps that don't bring their own reset:
 
-It sits in the `pureform.reset` layer and keeps what the components rely on (borders drawn by
-width alone, border-box sizing, form controls inheriting the font), matching Panda's preflight.
-It works with the Panda adapter too, if you turn Panda's preflight off.
+    ```ts
+    import "@pureform/css-adapter/reset.css";
+    ```
+
+    It sits in the `pureform.reset` layer and keeps what the components rely on (borders drawn by
+    width alone, border-box sizing, form controls inheriting the font), matching Panda's preflight.
+    It works with the Panda adapter too, if you turn Panda's preflight off.
+
+2. **Component-scoped reset (`reset: "components"`)** — for apps that already have their own CSS
+   reset and don't want pureform to touch non-pureform elements:
+
+    ```ts
+    const css = compileCss(config, {
+        classPrefix: "pf",
+        reset: "components",
+    });
+    // Or generate it as its own stylesheet:
+    const resetCss = compileComponentReset(config, { classPrefix: "pf" });
+    ```
+
+    It emits the component-critical rules inside `@layer pureform.reset` (or `@layer reset` ahead
+    of `base, variants, compounds` when `layer: false`), scoped strictly to pureform's generated
+    component and slot classes via `:is(.pf-button, ...)`.
+
+    **Cascade notes:**
+    - **Layers beat specificity:** `:is(.pf-button, ...)` carries class specificity `(0, 1, 0)`, so
+      it beats lower-specificity universal/element rules in the same or earlier cascade layers while
+      still yielding to `pureform.components` by layer order. However, an **unlayered** host reset
+      still overrides layered pureform styles — put the host reset in an earlier `@layer` (for
+      example `@layer host-reset, pureform.reset, pureform.tokens, pureform.components;`) if it
+      conflicts.
+    - **Self-only scoping:** Rules match only pureform's component and slot elements, not arbitrary
+      user children placed inside containers like `Card` or `Dialog`. Page-level defaults (`html`,
+      `body`, `min-height: 100dvh`) stay in the separate `reset.css`.
 
 ## Older browsers and Lightning CSS
 
