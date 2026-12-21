@@ -287,6 +287,31 @@ describe("compilePreset (theme component tokens)", () => {
     });
 });
 
+describe("compilePreset (component-scoped reset)", () => {
+    it("emits reset rules scoped to Panda recipe classes into globalCss when requested", () => {
+        const preset = compilePreset(buttonConfig, {
+            pandaPrefix: "pf",
+            reset: "components",
+        });
+        const selector =
+            ":is(.pf-btn__root, .pf-btn__label, .pf-btn__leadingIcon, .pf-btn__trailingIcon)";
+        const resetRule = obj(obj(preset.globalCss)[selector]);
+        expect(resetRule.boxSizing).toBe("border-box");
+        expect(resetRule.border).toBe("0 solid");
+        expect(resetRule.margin).toBe("0");
+        expect(resetRule.padding).toBe("0");
+    });
+
+    it("omits component reset rules from globalCss by default", () => {
+        const preset = compilePreset(buttonConfig);
+        expect(
+            Object.keys(obj(preset.globalCss)).some((key) =>
+                key.startsWith(":is("),
+            ),
+        ).toBe(false);
+    });
+});
+
 describe("compilePreset (typed component tokens)", () => {
     it("registers them as global vars, so they transition", () => {
         const meter = defineComponent({

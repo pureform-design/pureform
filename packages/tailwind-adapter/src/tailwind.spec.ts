@@ -198,6 +198,18 @@ describe("compileTailwind", () => {
         );
     });
 
+    it("emits a component-scoped reset inside components > pureform.reset when requested", async () => {
+        const withReset = compileTailwind(config, {
+            classPrefix: "pf",
+            reset: "components",
+        });
+        expect(withReset).toContain("@layer pureform.reset {");
+        expect(withReset).toContain(".pf-button__root");
+        const out = await build(withReset, ["bg-primary"]);
+        expect(out).toContain("@layer pureform.reset");
+        expect(out).toContain("border: 0 solid");
+    });
+
     it("replaces both Tailwind motion variants with provider-aware conditions", async () => {
         const out = await build(css, [
             "motion-reduce:transition-none",

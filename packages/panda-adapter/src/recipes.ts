@@ -23,10 +23,15 @@ interface PandaHints {
     jsx?: string[];
 }
 
+export const recipeClassName = (spec: AnyComponentSpec): string => {
+    const h = spec.$meta?.platformHints?.panda as PandaHints | undefined;
+    return h?.className ?? spec.name;
+};
+
 const hints = (spec: AnyComponentSpec): PandaHints => {
     const h = spec.$meta?.platformHints?.panda as PandaHints | undefined;
     return {
-        className: h?.className ?? spec.name,
+        className: recipeClassName(spec),
         jsx: h?.jsx ?? [capitalize(spec.name)],
     };
 };

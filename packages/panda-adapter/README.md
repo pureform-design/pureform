@@ -55,11 +55,16 @@ export default defineConfig({
 });
 ```
 
-| Export          | What it does                                                                                    |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| `compilePreset` | `(config, options?) => Preset`. Options: `name`, `prefix` (var prefix), `target`, `pandaPrefix` |
-| `pandaContext`  | The lowering context `compilePreset` uses, for lowering a style map on its own                  |
-| re-exports      | `compileValue`, `compileStyleMap`, `conditionKey`, `themeVars`, … from `@pureform/css-lowering` |
+| Export          | What it does                                                                                             |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `compilePreset` | `(config, options?) => Preset`. Options: `name`, `prefix` (var prefix), `target`, `pandaPrefix`, `reset` |
+| `pandaContext`  | The lowering context `compilePreset` uses, for lowering a style map on its own                           |
+| re-exports      | `compileValue`, `compileStyleMap`, `conditionKey`, `themeVars`, … from `@pureform/css-lowering`          |
+
+Pass `reset: "components"` to emit component-critical reset rules into `globalCss` (`@layer base`,
+ahead of `@layer recipes` and `@layer utilities`), scoped strictly to pureform's recipe and slot
+classes (`:is(.pf-button__root, ...)`). This lets an app disable Panda's global `preflight: false`
+to avoid interfering with another reset while keeping pureform components intact.
 
 ### `@pureform/panda-adapter/codegen`
 

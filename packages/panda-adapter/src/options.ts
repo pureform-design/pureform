@@ -17,6 +17,10 @@ export interface CompileOptions {
     /** The `prefix` in your Panda config, if any. Panda prefixes recipe class names with it,
      *  and slot conditions select slots by class. Default none. */
     pandaPrefix?: string;
+    /** Emit a reset scoped to pureform's component and slot classes in `globalCss` (`@layer base`,
+     *  ahead of `@layer recipes` and `@layer utilities`), or omit it (`false`). Default `false`;
+     *  useful when Panda's `preflight` is disabled to avoid interfering with another reset. */
+    reset?: "components" | false;
 }
 
 export type CompileCtx = LowerCtx;
