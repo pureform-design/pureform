@@ -33,7 +33,9 @@ export const componentResetRules = (
     );
 };
 
-/** Compile a standalone component-scoped reset stylesheet for `config.components`. */
+/** Compile a standalone component-scoped reset stylesheet for `config.components`.
+ *  When `layer: false`, load this stylesheet before `compileCss`'s output (or predeclare
+ *  `@layer reset, base, variants, compounds;`) so `reset` stays below component rules. */
 export const compileComponentReset = (
     config: Pick<CoreConfig, "components">,
     options: Pick<CssOptions, "classPrefix" | "layer"> = {},

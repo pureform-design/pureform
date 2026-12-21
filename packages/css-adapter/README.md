@@ -266,9 +266,15 @@ By default, `compileCss` emits no reset. You have two options:
       still overrides layered pureform styles — put the host reset in an earlier `@layer` (for
       example `@layer host-reset, pureform.reset, pureform.tokens, pureform.components;`) if it
       conflicts.
-    - **Self-only scoping:** Rules match only pureform's component and slot elements, not arbitrary
-      user children placed inside containers like `Card` or `Dialog`. Page-level defaults (`html`,
-      `body`, `min-height: 100dvh`) stay in the separate `reset.css`.
+    - **Standalone `layer: false` load order:** When using `compileComponentReset` separately with
+      `layer: false`, import the reset stylesheet _before_ `compileCss`'s stylesheet (or predeclare
+      `@layer reset, base, variants, compounds;`) so `@layer reset` is established ahead of
+      component layers.
+    - **Class namespace & self-only scoping:** Rules match pureform's component and slot class
+      names on the element itself (not arbitrary user children inside `Card` or `Dialog`). If your
+      host app already uses unprefixed class names matching configured components (such as
+      `.button`), set `classPrefix` so the reset matches only pureform's namespace. Page-level
+      defaults (`html`, `body`, `min-height: 100dvh`) stay in the separate `reset.css`.
 
 ## Older browsers and Lightning CSS
 
