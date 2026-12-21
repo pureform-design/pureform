@@ -47,6 +47,80 @@ exports[`compilePreset (canonical button) > produces a stable Panda preset shape
     },
   },
   "globalCss": {
+    ":is(.btn__root, .btn__label, .btn__leadingIcon, .btn__trailingIcon)": {
+      "&::-webkit-inner-spin-button, &::-webkit-outer-spin-button": {
+        "height": "auto",
+      },
+      "&::-webkit-search-decoration": {
+        "appearance": "none",
+      },
+      "&::before, &::after, &::backdrop, &::file-selector-button": {
+        "border": "0 solid",
+        "boxSizing": "border-box",
+        "margin": "0",
+        "padding": "0",
+      },
+      "&::placeholder": {
+        "color": "color-mix(in oklab, currentcolor 50%, transparent)",
+        "opacity": "1",
+      },
+      "&:is(a)": {
+        "color": "inherit",
+        "textDecoration": "inherit",
+      },
+      "&:is(button, input, optgroup, select, textarea), &::file-selector-button": {
+        "background": "transparent",
+        "color": "inherit",
+        "font": "inherit",
+        "letterSpacing": "inherit",
+      },
+      "&:is(button, input:where([type="button"], [type="reset"], [type="submit"])), &::file-selector-button": {
+        "appearance": "button",
+      },
+      "&:is(dialog)": {
+        "padding": "0",
+      },
+      "&:is(h1, h2, h3, h4, h5, h6)": {
+        "fontSize": "inherit",
+        "fontWeight": "inherit",
+        "overflowWrap": "break-word",
+        "textWrap": "balance",
+      },
+      "&:is(hr)": {
+        "borderTopWidth": "1px",
+        "color": "inherit",
+        "height": "0",
+      },
+      "&:is(img, picture, svg, video, canvas, audio, iframe, embed, object)": {
+        "display": "block",
+        "verticalAlign": "middle",
+      },
+      "&:is(img, picture, video)": {
+        "height": "auto",
+        "maxWidth": "100%",
+      },
+      "&:is(ol, ul, menu)": {
+        "listStyle": "none",
+      },
+      "&:is(summary)": {
+        "display": "list-item",
+      },
+      "&:is(table)": {
+        "borderCollapse": "collapse",
+        "borderColor": "inherit",
+        "textIndent": "0",
+      },
+      "&:is(textarea)": {
+        "resize": "vertical",
+      },
+      "&[hidden]:where(:not([hidden="until-found"]))": {
+        "display": "none !important",
+      },
+      "border": "0 solid",
+      "boxSizing": "border-box",
+      "margin": "0",
+      "padding": "0",
+    },
     "[data-pf-motion=full]": {
       "--pf-motion": "full",
     },

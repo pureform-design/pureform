@@ -87,9 +87,10 @@ Named themes are scoped by `themeAttribute` (default `data-theme`), the attribut
 its element, so components and utilities switch together. Utilities override a component
 through its slot classes (`class={{ root: "rounded-none" }}`), since they sit in a later layer.
 
-Options are the CSS adapter's, plus `palette` (map the raw palette too), `replace` (clear
-Tailwind's defaults in the namespaces pureform fills), and `themeVariant` (a named theme's
-variant name, `theme-<name>` by default).
+Options are the CSS adapter's (including `reset: "components"`, enabled by default, which emits a
+component-scoped reset inside `@layer components > pureform.reset`; pass `reset: false` to omit it),
+plus `palette` (map the raw palette too), `replace` (clear Tailwind's defaults in the namespaces
+pureform fills), and `themeVariant` (a named theme's variant name, `theme-<name>` by default).
 
 ## Codegen
 

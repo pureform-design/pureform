@@ -8,6 +8,7 @@ import {
     REDUCED_MOTION_RULES,
     MOTION_SAFE_RULES,
     MOTION_STYLES,
+    componentResetStyles,
     componentTokenVars,
     registeredProperties,
     usesColorScheme,
@@ -15,7 +16,7 @@ import {
 
 import { THEME_ATTRIBUTE, pandaContext, tokenCurly } from "./options";
 import type { CompileCtx, CompileOptions } from "./options";
-import { compileRecipes } from "./recipes";
+import { compileRecipes, recipeClassName } from "./recipes";
 import {
     compileBreakpoints,
     compileKeyframes,
@@ -182,6 +183,14 @@ export const compilePreset = (
         },
         globalCss: (() => {
             const css = {
+                ...(options.reset !== false
+                    ? componentResetStyles(config, {
+                          ...(options.pandaPrefix
+                              ? { classPrefix: options.pandaPrefix }
+                              : {}),
+                          classNameOf: recipeClassName,
+                      })
+                    : undefined),
                 ...MOTION_STYLES,
                 ...colorSchemeCss(config),
                 ...themeComponentVars(config, ctx),

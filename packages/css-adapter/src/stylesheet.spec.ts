@@ -50,6 +50,28 @@ describe("compileCss", () => {
         expect(css).not.toContain("@layer pureform");
         expect(css).toContain("@layer base, variants, compounds;");
     });
+
+    it("emits a component-scoped reset inside pureform.reset by default", () => {
+        const css = compileCss(buttonConfig, { classPrefix: "pf" });
+        expect(css).toMatch(
+            /^@layer pureform\.reset, pureform\.tokens, pureform\.components;\n\n@layer pureform\.reset \{\n\s+:is\(\.pf-button__root, \.pf-button__label, \.pf-button__leadingIcon, \.pf-button__trailingIcon\) \{/,
+        );
+        expect(css).toContain("border: 0 solid;");
+    });
+
+    it("omits the component reset when reset is false", () => {
+        const css = compileCss(buttonConfig, { reset: false });
+        expect(css).not.toContain("@layer pureform.reset {");
+    });
+
+    it("orders the component reset ahead of component sub-layers when layer is false", () => {
+        const css = compileCss(buttonConfig, { layer: false });
+        expect(css).not.toContain("@layer pureform");
+        const resetIdx = css.indexOf("@layer reset {");
+        const baseIdx = css.indexOf("@layer base, variants, compounds;");
+        expect(resetIdx).toBeGreaterThan(-1);
+        expect(baseIdx).toBeGreaterThan(resetIdx);
+    });
 });
 
 describe("compileCss (full pureform config)", () => {

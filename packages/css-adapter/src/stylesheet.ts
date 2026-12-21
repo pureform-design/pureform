@@ -27,6 +27,7 @@ import type { LowerCtx } from "@pureform/css-lowering";
 
 import { className, cssContext, themeAttributeOf } from "./options";
 import type { CssOptions } from "./options";
+import { componentResetRules } from "./reset";
 import { ROOT_SCHEMES, addStyle, block, printRule } from "./serialize";
 import type { Block, SchemeRules } from "./serialize";
 
@@ -293,7 +294,11 @@ const componentRules = (ctx: LowerCtx, options: CssOptions): string[] => {
 const inLayer = (name: string | false, lines: string[]): string[] =>
     name === false || lines.length === 0
         ? lines
-        : [`@layer ${name} {`, ...lines.map((line) => `    ${line}`), "}"];
+        : [
+              `@layer ${name} {`,
+              ...lines.map((line) => (line === "" ? "" : `    ${line}`)),
+              "}",
+          ];
 
 /** Compile a `CoreConfig` to a stylesheet. Validation runs first, so a bad config fails
  *  before any output. */
@@ -306,6 +311,8 @@ export const compileCss = (
     const layer = options.layer ?? "pureform";
     const sub = (name: string) =>
         layer === false ? false : `${layer}.${name}`;
+    const resetLines =
+        options.reset !== false ? componentResetRules(config, options) : [];
     const lines = [
         ...(layer === false
             ? []
@@ -313,9 +320,15 @@ export const compileCss = (
                   `@layer ${layer}.reset, ${layer}.tokens, ${layer}.components;`,
                   "",
               ]),
+        ...(resetLines.length > 0 && layer !== false
+            ? [...inLayer(sub("reset"), resetLines), ""]
+            : []),
         ...properties(config, ctx),
         ...inLayer(sub("tokens"), tokenRules(config, ctx, options)),
         "",
+        ...(resetLines.length > 0 && layer === false
+            ? [...inLayer("reset", resetLines), ""]
+            : []),
         ...inLayer(sub("components"), componentRules(ctx, options)),
     ];
     return `${lines.join("\n")}\n`;
