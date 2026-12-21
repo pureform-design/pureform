@@ -18,8 +18,8 @@ export interface CompileOptions {
      *  and slot conditions select slots by class. Default none. */
     pandaPrefix?: string;
     /** Emit a reset scoped to pureform's component and slot classes in `globalCss` (`@layer base`,
-     *  ahead of `@layer recipes` and `@layer utilities`), or omit it (`false`). Default `false`;
-     *  useful when Panda's `preflight` is disabled to avoid interfering with another reset. */
+     *  ahead of `@layer recipes` and `@layer utilities`), or omit it (`false`). Default
+     *  `"components"`; pass `false` to omit it. */
     reset?: "components" | false;
 }
 

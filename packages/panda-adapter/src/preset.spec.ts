@@ -288,11 +288,8 @@ describe("compilePreset (theme component tokens)", () => {
 });
 
 describe("compilePreset (component-scoped reset)", () => {
-    it("emits reset rules scoped to Panda recipe classes into globalCss when requested", () => {
-        const preset = compilePreset(buttonConfig, {
-            pandaPrefix: "pf",
-            reset: "components",
-        });
+    it("emits reset rules scoped to Panda recipe classes into globalCss by default", () => {
+        const preset = compilePreset(buttonConfig, { pandaPrefix: "pf" });
         const selector =
             ":is(.pf-btn__root, .pf-btn__label, .pf-btn__leadingIcon, .pf-btn__trailingIcon)";
         const resetRule = obj(obj(preset.globalCss)[selector]);
@@ -302,8 +299,8 @@ describe("compilePreset (component-scoped reset)", () => {
         expect(resetRule.padding).toBe("0");
     });
 
-    it("omits component reset rules from globalCss by default", () => {
-        const preset = compilePreset(buttonConfig);
+    it("omits component reset rules from globalCss when reset is false", () => {
+        const preset = compilePreset(buttonConfig, { reset: false });
         expect(
             Object.keys(obj(preset.globalCss)).some((key) =>
                 key.startsWith(":is("),

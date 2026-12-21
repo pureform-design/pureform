@@ -312,9 +312,7 @@ export const compileCss = (
     const sub = (name: string) =>
         layer === false ? false : `${layer}.${name}`;
     const resetLines =
-        options.reset === "components"
-            ? componentResetRules(config, options)
-            : [];
+        options.reset !== false ? componentResetRules(config, options) : [];
     const lines = [
         ...(layer === false
             ? []

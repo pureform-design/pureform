@@ -183,7 +183,7 @@ export const compilePreset = (
         },
         globalCss: (() => {
             const css = {
-                ...(options.reset === "components"
+                ...(options.reset !== false
                     ? componentResetStyles(config, {
                           ...(options.pandaPrefix
                               ? { classPrefix: options.pandaPrefix }
