@@ -15,6 +15,14 @@ projections:
   - source: local
     id: skills
     path: omni/projections/skills
+  - id: swe-docs
+    source: git
+    uri: https://github.com/cs-clarence/swe-docs
+    rev: main
+  - id: swe-skills
+    source: git
+    uri: https://github.com/cs-clarence/swe-skills
+    rev: main
 
 ignore:
   files:

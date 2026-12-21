@@ -17,6 +17,7 @@ dist
 !/.omni/sources/lock.json
 /.omni/sources/lock.json.lock
 /.omni/trace/**
+/worktree.omni.*
 /.agents/skills/blast-radius
 /.agents/skills/bro
 /.agents/skills/figure-it-out
@@ -26,6 +27,19 @@ dist
 /.agents/skills/how
 /.agents/skills/interrogate
 /.agents/skills/show-me-your-work
+/.agents/skills/swe-assess
+/.agents/skills/swe-author
+/.agents/skills/swe-change-description
+/.agents/skills/swe-debug
+/.agents/skills/swe-docs-write
+/.agents/skills/swe-execute
+/.agents/skills/swe-init
+/.agents/skills/swe-orchestrate
+/.agents/skills/swe-plan
+/.agents/skills/swe-release
+/.agents/skills/swe-review
+/.agents/skills/swe-self-review
+/.agents/skills/swe-user-docs
 /.agents/skills/teach
 /.agents/skills/technical-writing
 /.agents/skills/to-questionnaire
@@ -33,6 +47,12 @@ dist
 /.agents/skills/wait-what
 /.agents/skills/why
 /.agents/skills/writing-for-agents
-# @@omni-managed:end 6faad3bd
+/docs/guidelines/CHANGELOG.md
+/docs/guidelines/README.md
+/docs/guidelines/authoring
+/docs/guidelines/core
+/docs/guidelines/planning
+/docs/guidelines/reviewing
+# @@omni-managed:end aed014dd
 
 .pureform
