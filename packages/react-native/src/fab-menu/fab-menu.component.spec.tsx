@@ -14,7 +14,6 @@ import {
     interact,
     mount,
     outside,
-    settle,
     startClock,
     stepClock,
     until,

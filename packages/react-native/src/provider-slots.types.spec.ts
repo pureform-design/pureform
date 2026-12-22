@@ -50,5 +50,6 @@ it("types provider style slots by their Native host", () => {
         // Native has no wrapper to address as `root`
         dialog: { root: { style: { padding: 4 } } },
     };
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
     void [inputOnLabel, imageOnInput, cssStyle, slotKey];
 });

@@ -59,8 +59,9 @@ export const keyPlay =
     ): Play =>
     async ({ args, canvasElement, globals }) => {
         const host = await mounted(c, canvasElement);
-        const { focusable, focused } = c.keyboard!;
-        const element = focusable(host);
+        const keyboard = c.keyboard!;
+        const { focused } = keyboard;
+        const element = keyboard.focusable(host);
         // A component that opens on focus does so for the keyboard only: a key press first, as
         // the case's own focus does, so a pointer from an earlier story doesn't leave it closed.
         if (focused !== undefined) {

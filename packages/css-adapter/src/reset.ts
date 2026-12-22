@@ -15,19 +15,14 @@ import { addStyle, block, printRule } from "./serialize";
 export const componentSelectors = (
     config: Pick<CoreConfig, "components">,
     options: Pick<CssOptions, "classPrefix"> = {},
-): string[] =>
-    componentResetSelectors(config, {
-        ...(options.classPrefix ? { classPrefix: options.classPrefix } : {}),
-    });
+): string[] => componentResetSelectors(config, options);
 
 /** The targeted reset rules (without an enclosing `@layer`) for `config.components`. */
 export const componentResetRules = (
     config: Pick<CoreConfig, "components">,
     options: Pick<CssOptions, "classPrefix"> = {},
 ): string[] => {
-    const styles = componentResetStyles(config, {
-        ...(options.classPrefix ? { classPrefix: options.classPrefix } : {}),
-    });
+    const styles = componentResetStyles(config, options);
     return Object.entries(styles).flatMap(([selector, style]) =>
         printRule(selector, addStyle(block(), style)),
     );

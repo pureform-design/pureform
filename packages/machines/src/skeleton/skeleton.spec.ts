@@ -52,7 +52,8 @@ describe("skeleton machine", () => {
     });
 
     it("transitions between loading and loaded via actions and notifies onLoadingChange", async () => {
-        const onLoadingChange = vi.fn();
+        const onLoadingChange =
+            vi.fn<(details: { readonly loading: boolean }) => void>();
         const { api, root, placeholder, content } = mount({
             onLoadingChange,
         });

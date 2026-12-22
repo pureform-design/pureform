@@ -73,6 +73,7 @@ describe("registered components", () => {
         const bad: Variants<"button"> = { variant: "tonal" };
         // @ts-expect-error a group the component doesn't have
         const extra: Variants<"button"> = { size: "small" };
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         void [ok, bad, extra];
     });
 
@@ -125,6 +126,7 @@ describe("registered components", () => {
         };
         // @ts-expect-error a token the component doesn't have
         const bad: Selection<"button"> = { tokens: { value: 1 } };
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         void [selection, bad];
     });
 
@@ -148,6 +150,7 @@ describe("registered components", () => {
         const unknown: Selection<"button"> = { tokens: { move: "bouncy" } };
         // @ts-expect-error a plain value on a spring token
         const plain: Selection<"button"> = { tokens: { move: 200 } };
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         void [springs, role, misplaced, unknown, plain];
     });
 

@@ -800,9 +800,11 @@ function DrillMotion(props: {
         useComponentState().registry,
         "spatialDefault",
     );
+    // oxlint-disable-next-line react/immutability -- the content id and the drill snapshot are refs the drill step reads as it runs
     contentId.current = api.getContentProps().id;
     useLayoutEffect(() => {
         const snapshot = from.current;
+        // oxlint-disable-next-line react/immutability -- the content id and the drill snapshot are refs the drill step reads as it runs
         from.current = undefined;
         if (!snapshot || !contentId.current) return;
         const content = document.getElementById(contentId.current);

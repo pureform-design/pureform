@@ -9,6 +9,7 @@ import {
     createContext,
     createEffect,
     createMemo,
+    untrack,
     useContext,
 } from "solid-js";
 
@@ -36,7 +37,9 @@ export function useExclusiveDropdown(
     close: () => void,
 ): symbol {
     const id = Symbol("dropdown");
-    const parentId = useContext(DropdownParentContext)?.();
+    const parentContext = useContext(DropdownParentContext);
+    // An ancestor's id never changes, so reading it once, untracked, is correct.
+    const parentId = parentContext ? untrack(parentContext) : undefined;
     // Memoize so the effect only reacts to actual open/closed transitions rather than every
     // unrelated `api()` recomputation (e.g. highlight or placement updates while open).
     const isOpen = createMemo(open);

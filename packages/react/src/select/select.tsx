@@ -469,6 +469,7 @@ function ReadyMadeContent({ own }: { readonly own: SelectProps }): ReactNode {
                 <Content {...menuSlot("root")}>
                     {selectItemGroups(items).map(({ group, items: run }) => {
                         const options = run.map((item) => {
+                            // oxlint-disable-next-line react/immutability -- counts the options drawn in this render, to index them in order
                             const index = drawn++;
                             const copy = each ? { index, item } : undefined;
                             return (

@@ -235,6 +235,7 @@ function InsetIcon({ unstyled, ...props }: SliderPartProps): ReactNode {
         setMeasures((last) => (sameSliderInsetIcon(read, last) ? last : read));
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the percents' key, not the array's identity
     }, [length, overflowing, percentsKey, vertical, root.centered, measures]);
+    // oxlint-disable-next-line react/refs -- the icon ref is read inside the effect, not during render
     return scope.render("insetIcon", {
         element: "span",
         ref: measure,

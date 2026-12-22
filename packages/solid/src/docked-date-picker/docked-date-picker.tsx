@@ -27,6 +27,7 @@ import * as datePicker from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -202,21 +203,40 @@ function Container(props: DockedDatePickerPartProps): JSX.Element {
     });
 }
 
+// Zag's initial text goes out as `defaultValue`: in the server markup, and not written over typing.
+const asDefaultValue = ({ value, ...rest }: Record<string, unknown>) => ({
+    ...rest,
+    defaultValue: value,
+});
+
 /** The date as text, in the locale's format: Zag reads it once the field loses focus, or on
  *  Enter. */
 function Input(props: DockedDatePickerPartProps): JSX.Element {
     const { scope, api, setText } = context.use("Input");
-    let element: HTMLInputElement | undefined;
-    const read = () => setText(element?.value ?? "");
+    const [element, setElement] = createSignal<HTMLInputElement | undefined>(
+        undefined,
+        { ownedWrite: true },
+    );
+    const read = () => setText(element()?.value ?? "");
     const rest = omit(props, "unstyled");
+    // The field's text is the user's until Zag reads it, so it is set here when the date changes,
+    // not through a bound `value` that would write the old date back over typing.
+    createEffect(
+        () => [element(), api().valueAsString[0] ?? ""] as const,
+        ([node, text]) => {
+            if (node && node.value !== text) node.value = text;
+        },
+    );
     return scope.render("input", {
         element: "input",
         ref: (node) => {
-            element = node as HTMLInputElement;
+            setElement(node as HTMLInputElement);
         },
         machine: () =>
             combinePartProps([
-                api().getInputProps() as Record<string, unknown>,
+                asDefaultValue(
+                    api().getInputProps() as Record<string, unknown>,
+                ),
                 { onInput: read, onFocusOut: () => setTimeout(read) },
             ]),
         unstyled: () => props.unstyled,
@@ -332,7 +352,9 @@ const viewButton = (
                     : props["label"];
             },
             get secondaryIcon() {
+                // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
                 if (!props.as) return props["secondaryIcon"];
+                // oxlint-disable-next-line solid/components-return-once -- same getter
                 return props.children == null
                     ? (props["secondaryIcon"] ?? <DropDownArrow />)
                     : undefined;

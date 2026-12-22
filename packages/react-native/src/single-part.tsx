@@ -447,6 +447,7 @@ function MediaImpl(props: MediaProps): ReactNode {
     const slot = nativeSlots(props);
     const Drawing = engine.Drawing;
     if (isDev && !warnedBoth && props.source != null && props.src != null) {
+        // oxlint-disable-next-line react/globals -- warns once for the module, not once per render
         warnedBoth = true;
         console.warn("Media: both `source` and `src` are set; `source` wins.");
     }

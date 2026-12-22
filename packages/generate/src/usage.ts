@@ -5,7 +5,7 @@
 import type { AnyComponentSpec, CoreConfig } from "@pureform/core/types";
 
 import type { ComponentShape } from "./adapter";
-import { countTokens, pruneConfigTokens } from "./tokens";
+import { pruneConfigTokens } from "./tokens";
 import type { TokenPruning } from "./tokens";
 
 export type { TokenPruning } from "./tokens";

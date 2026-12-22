@@ -40,6 +40,7 @@ export function Expanding(props: ExpandingProps): ReactNode {
         latest.current = next;
         setPhase(next);
     };
+    // oxlint-disable-next-line react/refs -- an Animated value held in a ref for the component's life; it is never reassigned
     const height = useRef(new Animated.Value(0)).current;
     // The content's own height, from its last layout.
     const natural = useRef(0);
@@ -68,6 +69,7 @@ export function Expanding(props: ExpandingProps): ReactNode {
             return;
         }
         const was = latest.current;
+        // oxlint-disable-next-line react/set-state-in-effect -- the phase follows `open` and starts its spring, which only an effect can do
         if (!spring) return go(props.open ? "open" : "closed");
         if (props.open) {
             if (was === "open" || was === "opening") return;

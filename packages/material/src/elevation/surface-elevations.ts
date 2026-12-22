@@ -33,28 +33,6 @@ export class SurfaceElevations<
         return new SurfaceElevations(colorScheme, args);
     }
 
-    private static setAlpha(argb: number, alpha: number): number {
-        return (argb & 0x00ffffff) | (alpha << 24);
-    }
-
-    private static argb(a: number, r: number, g: number, b: number): number {
-        return (a << 24) | (r << 16) | (g << 8) | b;
-    }
-
-    private static compositeComponent(
-        fgC: number,
-        bgC: number,
-        fgA: number,
-        bgA: number,
-        a: number,
-    ): number {
-        if (a === 0) {
-            return 0;
-        }
-
-        return (fgC * fgA + bgC * bgA * (1 - fgA)) / a;
-    }
-
     private throwIfInvalidElevation(
         elevation: BaseElevation | TCustomElevation,
     ) {

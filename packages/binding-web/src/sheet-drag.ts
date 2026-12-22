@@ -155,6 +155,7 @@ export const dragToDismiss = (
             );
             surface.style.transition = "none";
             place(surface, restOffset(surface));
+            // oxlint-disable-next-line typescript/no-meaningless-void-operator -- forces a style recalculation, which the read result isn't needed for
             void getComputedStyle(surface).translate;
             surface.style.removeProperty("transition");
         };
@@ -193,6 +194,7 @@ export const dragToDismiss = (
         stopSettle?.();
         surface.style.transition = "none";
         place(surface, restOffset(surface));
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- forces a style recalculation, which the read result isn't needed for
         void getComputedStyle(surface).translate;
         surface.style.removeProperty("transition");
     };

@@ -314,6 +314,7 @@ function SliderImpl(props: SliderProps): ReactNode {
         },
     );
     useEffect(() => {
+        // oxlint-disable-next-line react/set-state-in-effect -- measures follow the styles' values; the same values bail out of the update
         setMeasures((last) =>
             sameSliderInsetIcon(measured, last) ? last : measured,
         );
@@ -420,6 +421,7 @@ function SliderImpl(props: SliderProps): ReactNode {
             onResponderGrant={slot.on(
                 "root",
                 "onResponderGrant",
+                // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                 (event: GestureResponderEvent) => {
                     interaction.press(event);
                     interaction.dragStart();
@@ -462,11 +464,14 @@ function SliderImpl(props: SliderProps): ReactNode {
             onResponderMove={slot.on(
                 "root",
                 "onResponderMove",
+                // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                 (event: GestureResponderEvent) => move(event),
             )}
+            // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
             onResponderRelease={slot.on("root", "onResponderRelease", () =>
                 end(false),
             )}
+            // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
             onResponderTerminate={slot.on("root", "onResponderTerminate", () =>
                 end(true),
             )}

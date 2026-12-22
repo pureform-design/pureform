@@ -34,6 +34,7 @@ export function usePresence(
     // shows.
     const shown = api.present;
     const show = useRef(onShow);
+    // oxlint-disable-next-line react/refs -- the latest onShow is kept in a ref, which the layout effect calls
     show.current = onShow;
     useLayoutEffect(() => {
         if (!shown || !node.current) return;

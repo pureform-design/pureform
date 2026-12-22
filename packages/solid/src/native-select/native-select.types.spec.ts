@@ -39,11 +39,13 @@ it("keeps ready-made and composed values, defaults and callbacks mode-dependent"
     };
     // @ts-expect-error single callbacks receive strings
     const arrayCallback: NativeSelectProps = {
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         onValueChange: (details: { value: readonly string[] }) => void details,
     };
     // @ts-expect-error multiple callbacks receive arrays
     const scalarCallback: NativeSelectProps = {
         multiple: true,
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         onValueChange: (details: { value: string }) => void details,
     };
     // @ts-expect-error composed single mode also rejects arrays
@@ -53,6 +55,7 @@ it("keeps ready-made and composed values, defaults and callbacks mode-dependent"
         multiple: true,
         defaultValue: "s",
     };
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
     void [
         arrayValue,
         arrayDefault,

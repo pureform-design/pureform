@@ -102,6 +102,7 @@ function useReveal(
     const spring = reducedMotion
         ? undefined
         : themeSpring("spatialFast", tokens, timeScale);
+    // oxlint-disable-next-line react/refs -- an Animated value held in a ref for the component's life; it is never reassigned
     const progress = useRef(new Animated.Value(spring ? 0 : 1)).current;
     useEffect(() => {
         if (!size) return undefined;

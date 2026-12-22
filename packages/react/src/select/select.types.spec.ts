@@ -46,6 +46,7 @@ it("keeps ready-made and composed values, defaults and callbacks mode-dependent"
     const rootArray: SelectRootProps = { value: ["s"] };
     // @ts-expect-error the composed root types its value the same way
     const rootScalar: SelectRootProps = { multiple: true, value: "s" };
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
     void [
         arrayValue,
         arrayDefault,
