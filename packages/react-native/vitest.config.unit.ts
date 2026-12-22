@@ -8,4 +8,7 @@ import { mergeConfig } from "vitest/config";
 import baseConfig from "./vite.config.ts";
 import browser from "./vitest.config.browser.ts";
 
-export default mergeConfig(mergeConfig(baseConfig, unitTestConfig), browser);
+export default mergeConfig(mergeConfig(baseConfig, unitTestConfig), {
+    ...browser,
+    cacheDir: "node_modules/.vite/unit",
+});
