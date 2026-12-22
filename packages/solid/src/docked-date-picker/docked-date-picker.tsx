@@ -27,6 +27,7 @@ import * as datePicker from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -202,6 +203,8 @@ function Container(props: DockedDatePickerPartProps): JSX.Element {
     });
 }
 
+const omitValue = ({ value: _value, ...rest }: Record<string, unknown>) => rest;
+
 /** The date as text, in the locale's format: Zag reads it once the field loses focus, or on
  *  Enter. */
 function Input(props: DockedDatePickerPartProps): JSX.Element {
@@ -209,6 +212,14 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
     let element: HTMLInputElement | undefined;
     const read = () => setText(element?.value ?? "");
     const rest = omit(props, "unstyled");
+    // The field's text is the user's until Zag reads it, so it is set here when the date changes,
+    // not through a bound `value` that would write the old date back over typing.
+    createEffect(
+        () => api().valueAsString[0] ?? "",
+        (text) => {
+            if (element && element.value !== text) element.value = text;
+        },
+    );
     return scope.render("input", {
         element: "input",
         ref: (node) => {
@@ -216,7 +227,7 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         },
         machine: () =>
             combinePartProps([
-                api().getInputProps() as Record<string, unknown>,
+                omitValue(api().getInputProps() as Record<string, unknown>),
                 { onInput: read, onFocusOut: () => setTimeout(read) },
             ]),
         unstyled: () => props.unstyled,
@@ -327,12 +338,15 @@ const viewButton = (
         // content before.
         const content = {
             get label() {
+                // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
                 return props.as
                     ? (props.children ?? props["label"] ?? text())
                     : props["label"];
             },
             get secondaryIcon() {
+                // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
                 if (!props.as) return props["secondaryIcon"];
+                // oxlint-disable-next-line solid/components-return-once -- same getter
                 return props.children == null
                     ? (props["secondaryIcon"] ?? <DropDownArrow />)
                     : undefined;

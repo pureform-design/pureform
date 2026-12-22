@@ -32,6 +32,7 @@ import * as colorPicker from "@pureform/machines/color-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -140,6 +141,14 @@ function Root(props: ColorPickerRootProps): JSX.Element {
         undefined,
         { ownedWrite: true },
     );
+    // Zag also writes this input; setting it here, not through a bound `value`, keeps Solid from
+    // writing the value back over such an edit.
+    createEffect(
+        () => [input(), hex()] as const,
+        ([element, text]) => {
+            if (element && element.value !== text) element.value = text;
+        },
+    );
     useFormReset(input, {
         resetsTo: () =>
             colorPickerHexOf(
@@ -162,8 +171,11 @@ function Root(props: ColorPickerRootProps): JSX.Element {
     };
     // The form submits the value as hex, rather than Zag's own format.
     const hidden = () => {
-        const { defaultValue: _default, ...rest } =
-            api().getHiddenInputProps() as Record<string, unknown>;
+        const {
+            defaultValue: _default,
+            value: _value,
+            ...rest
+        } = api().getHiddenInputProps() as Record<string, unknown>;
         return rest;
     };
     const merged = merge(
@@ -177,7 +189,6 @@ function Root(props: ColorPickerRootProps): JSX.Element {
                             {...hidden()}
                             ref={setInput}
                             form={props.form}
-                            value={hex()}
                             readonly
                         />
                     </>

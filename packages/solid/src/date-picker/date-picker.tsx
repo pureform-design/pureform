@@ -324,6 +324,7 @@ function ViewTrigger(props: DatePickerTriggerProps): JSX.Element {
     // replace them: the label, without the arrow, as they replaced the whole content before.
     const content = {
         get label() {
+            // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
             return props.as
                 ? (props.children ??
                       props["label"] ??
@@ -331,7 +332,9 @@ function ViewTrigger(props: DatePickerTriggerProps): JSX.Element {
                 : props["label"];
         },
         get secondaryIcon() {
+            // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
             if (!props.as) return props["secondaryIcon"];
+            // oxlint-disable-next-line solid/components-return-once -- same getter
             return props.children == null
                 ? (props["secondaryIcon"] ?? <DropDownArrow />)
                 : undefined;
