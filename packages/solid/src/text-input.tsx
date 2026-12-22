@@ -38,8 +38,8 @@ import { useFormReset } from "./form";
 import { normalizeProps, useMachine } from "./internal/zag";
 import type { PropTypes } from "./internal/zag";
 import { createPartContext } from "./part-context";
-import { createSlotProps, useComponent } from "./parts";
-import type { ComponentScope, SlotKeyedProps } from "./parts";
+import { createIconSlot, createSlotProps, useComponent } from "./parts";
+import type { ComponentScope, IconSlot, SlotKeyedProps } from "./parts";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
 import { useDirection } from "./provider";
@@ -342,8 +342,8 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
     function Content(props: {
         readonly own: ReadyMadeProps;
         readonly slots: (part: string) => PartProps;
-        readonly leadingIcon: Accessor<JSX.Element>;
-        readonly trailingIcon: Accessor<JSX.Element>;
+        readonly leadingIcon: IconSlot;
+        readonly trailingIcon: IconSlot;
         readonly prefixText: Accessor<JSX.Element>;
         readonly suffixText: Accessor<JSX.Element>;
     }): JSX.Element {
@@ -385,12 +385,13 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
         return (
             <>
                 <Container {...container}>
-                    <Show when={isPresent(props.leadingIcon())}>
+                    <Show when={isPresent(props.leadingIcon.content())}>
                         <LeadingIcon
                             mirror={own.mirrorLeadingIcon}
                             {...leadingIcon}
+                            ref={props.leadingIcon.ref(leadingIcon)}
                         >
-                            {props.leadingIcon()}
+                            {props.leadingIcon.content()}
                         </LeadingIcon>
                     </Show>
                     <Show
@@ -409,13 +410,18 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
                         </SuffixText>
                     </Show>
                     <Label {...label}>{own.label}</Label>
-                    <Show when={isPresent(props.trailingIcon()) || secure()}>
+                    <Show
+                        when={
+                            isPresent(props.trailingIcon.content()) || secure()
+                        }
+                    >
                         <TrailingIcon
                             mirror={own.mirrorTrailingIcon}
                             {...trailingIcon}
+                            ref={props.trailingIcon.ref(trailingIcon)}
                         >
-                            {isPresent(props.trailingIcon()) ? (
-                                props.trailingIcon()
+                            {isPresent(props.trailingIcon.content()) ? (
+                                props.trailingIcon.content()
                             ) : (
                                 <VisibilityIcon off={api().revealed} />
                             )}
@@ -440,8 +446,8 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
         ) as RootProps;
         // The root's slot props are an element's, whose `id` also takes `false`.
         const root = slots("root") as object;
-        const leadingIcon = createMemo(() => props.leadingIcon);
-        const trailingIcon = createMemo(() => props.trailingIcon);
+        const leadingIcon = createIconSlot(() => props.leadingIcon);
+        const trailingIcon = createIconSlot(() => props.trailingIcon);
         const prefixText = createMemo(() =>
             config.affixes ? props.prefixText : undefined,
         );
@@ -451,9 +457,11 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
         return (
             <Root
                 {...own}
-                leadingIcon={isPresent(leadingIcon()) || undefined}
+                leadingIcon={isPresent(leadingIcon.content()) || undefined}
                 trailingIcon={
-                    isPresent(trailingIcon()) || !!props.secure || undefined
+                    isPresent(trailingIcon.content()) ||
+                    !!props.secure ||
+                    undefined
                 }
                 prefixText={
                     (config.affixes && isPresent(prefixText())) || undefined

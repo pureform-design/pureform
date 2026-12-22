@@ -223,7 +223,10 @@ function Item(props: FabMenuItemProps): JSX.Element {
 }
 
 /** An item's icon, hidden from assistive technology. */
-function ItemIcon(props: FabMenuIconProps): JSX.Element {
+function renderItemIcon(
+    props: FabMenuIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("ItemIcon");
     const rest = omit(props, "unstyled", "mirror");
     return scope.render("itemIcon", {
@@ -232,7 +235,16 @@ function ItemIcon(props: FabMenuIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function ItemIcon(props: FabMenuIconProps): JSX.Element {
+    return renderItemIcon(props, false);
+}
+
+function OptionalItemIcon(props: FabMenuIconProps): JSX.Element {
+    return renderItemIcon(props, true);
 }
 
 /** An item's label. */
@@ -311,26 +323,21 @@ function ReadyMade(props: FabMenuProps): JSX.Element {
                                           ),
                                       })}
                             >
-                                <Present value={item().icon}>
-                                    {(icon) => (
-                                        <ItemIcon
-                                            mirror={item().mirrorIcon}
-                                            {...slots("itemIcon", copy)}
-                                            {...(item().testId === undefined
-                                                ? {}
-                                                : {
-                                                      "data-testid":
-                                                          fabMenuItemTestId(
-                                                              item(),
-                                                              "itemIcon",
-                                                              props.testId,
-                                                          ),
-                                                  })}
-                                        >
-                                            {icon()}
-                                        </ItemIcon>
-                                    )}
-                                </Present>
+                                <OptionalItemIcon
+                                    mirror={item().mirrorIcon}
+                                    {...slots("itemIcon", copy)}
+                                    {...(item().testId === undefined
+                                        ? {}
+                                        : {
+                                              "data-testid": fabMenuItemTestId(
+                                                  item(),
+                                                  "itemIcon",
+                                                  props.testId,
+                                              ),
+                                          })}
+                                >
+                                    {item().icon}
+                                </OptionalItemIcon>
                                 <ItemLabel
                                     {...slots("itemLabel", copy)}
                                     {...(item().testId === undefined

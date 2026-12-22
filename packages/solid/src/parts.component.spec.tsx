@@ -1,11 +1,20 @@
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, untrack } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { PureformProvider, useIconStyle } from ".";
 import { Button, Icon, Label, Root } from "./__fixtures__/button";
-import { fakeRegistry } from "./__fixtures__/registry";
+import {
+    fakeRegistry,
+    overlaysRegistry,
+    textInputsRegistry,
+    toolbarRegistry,
+} from "./__fixtures__/registry";
+import { Dialog } from "./dialog";
+import { SearchBar } from "./search-bar";
 import { byTestId, mount, settle } from "./testing/mount";
+import { TextField } from "./text-field";
+import { Toolbar } from "./toolbar";
 
 const neverLoads = () => new Promise<never>(() => {});
 
@@ -367,5 +376,99 @@ describe("useIconStyle", () => {
         );
         expect(glyph.dataset.size).toBe("24");
         style.remove();
+    });
+
+    it("measures the icon slot in ready-made components without double-evaluating the icon", async () => {
+        const style = document.createElement("style");
+        style.textContent = `
+            [data-scope="dialog"][data-pf-part="icon"] { font-size: 28px; color: rgb(11, 22, 33); font-variation-settings: "FILL" 1; }
+            [data-scope="text-field"][data-pf-part="leading-icon"] { font-size: 22px; }
+            [data-scope="text-field"][data-pf-part="trailing-icon"] { font-size: 19px; }
+            [data-scope="search-bar"][data-pf-part="leading"] { font-size: 26px; }
+            [data-scope="icon-button"][data-pf-part="icon"] { font-size: 30px; }
+        `;
+        document.head.append(style);
+        const builds: Record<string, number> = {};
+        function MeasuredGlyph(props: { readonly id: string }) {
+            untrack(() => {
+                builds[props.id] = (builds[props.id] ?? 0) + 1;
+            });
+            const icon = useIconStyle();
+            return (
+                <i
+                    data-testid={`glyph-${props.id}`}
+                    data-size={String(icon().size)}
+                    data-color={icon().color}
+                    data-filled={String(icon().filled)}
+                />
+            );
+        }
+        let dialogIconEl: HTMLElement | undefined;
+        mount(() => (
+            <>
+                <PureformProvider registry={overlaysRegistry()}>
+                    <Dialog
+                        defaultOpen
+                        headline="Title"
+                        icon={<MeasuredGlyph id="dialog" />}
+                        slotProps={{
+                            icon: {
+                                ref: (el: HTMLElement) => {
+                                    dialogIconEl = el;
+                                },
+                            },
+                        }}
+                    />
+                    <SearchBar
+                        aria-label="Search"
+                        leading={<MeasuredGlyph id="search-leading" />}
+                    />
+                </PureformProvider>
+                <PureformProvider registry={textInputsRegistry()}>
+                    <TextField
+                        label="Email"
+                        leadingIcon={<MeasuredGlyph id="field-leading" />}
+                        trailingIcon={<MeasuredGlyph id="field-trailing" />}
+                    />
+                </PureformProvider>
+                <PureformProvider registry={toolbarRegistry()}>
+                    <Toolbar
+                        aria-label="Tools"
+                        items={[
+                            {
+                                value: "edit",
+                                label: "Edit",
+                                get icon() {
+                                    return <MeasuredGlyph id="toolbar" />;
+                                },
+                            },
+                        ]}
+                    />
+                </PureformProvider>
+            </>
+        ));
+        await settle();
+        try {
+            const dialogGlyph = byTestId("glyph-dialog");
+            expect(dialogGlyph.dataset.size).toBe("28");
+            expect(dialogGlyph.dataset.color).toBe("rgb(11, 22, 33)");
+            expect(dialogGlyph.dataset.filled).toBe("true");
+            expect(dialogIconEl).toBe(byTestId("pf-dialog-icon"));
+
+            expect(byTestId("glyph-field-leading").dataset.size).toBe("22");
+            expect(byTestId("glyph-field-trailing").dataset.size).toBe("19");
+            expect(byTestId("glyph-search-leading").dataset.size).toBe("26");
+            expect(byTestId("glyph-toolbar").dataset.size).toBe("30");
+
+            expect(builds).toEqual({
+                dialog: 1,
+                "field-leading": 1,
+                "field-trailing": 1,
+                "search-leading": 1,
+                toolbar: 1,
+            });
+        } finally {
+            style.remove();
+        }
     });
 });

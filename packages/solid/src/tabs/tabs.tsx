@@ -253,7 +253,7 @@ function Tab(props: TabsTabProps): JSX.Element {
 }
 
 /** A tab's icon, hidden from assistive technology. Turn on Root's `icon` with it. */
-function Icon(props: TabsIconProps): JSX.Element {
+function renderIcon(props: TabsIconProps, optional: boolean): JSX.Element {
     const { scope } = context.use("Icon");
     tabContext.use("Icon");
     const rest = omit(props, "unstyled", "mirror");
@@ -263,7 +263,16 @@ function Icon(props: TabsIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function Icon(props: TabsIconProps): JSX.Element {
+    return renderIcon(props, false);
+}
+
+function OptionalIcon(props: TabsIconProps): JSX.Element {
+    return renderIcon(props, true);
 }
 
 /** A tab's label. */
@@ -418,16 +427,12 @@ function ReadyMadeTabs(
                                 tabContentProps={slots("tabContent", tab)}
                                 {...slots("tab", tab)}
                             >
-                                <Present value={item().icon}>
-                                    {(icon) => (
-                                        <Icon
-                                            mirror={item().mirrorIcon}
-                                            {...slots("icon", tab)}
-                                        >
-                                            {icon()}
-                                        </Icon>
-                                    )}
-                                </Present>
+                                <OptionalIcon
+                                    mirror={item().mirrorIcon}
+                                    {...slots("icon", tab)}
+                                >
+                                    {item().icon}
+                                </OptionalIcon>
                                 <Present value={item().label}>
                                     {(label) => (
                                         <Label {...slots("label", tab)}>

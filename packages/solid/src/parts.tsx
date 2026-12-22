@@ -597,6 +597,35 @@ export function iconParts<A extends ComponentAnatomy, P extends IconPartProps>(
     };
 }
 
+/** A single-evaluation icon slot whose content runs inside an `IconPartContext` bound to the
+ *  icon part element via `ref`. */
+export interface IconSlot {
+    readonly content: Accessor<JSX.Element>;
+    readonly ref: (part?: { readonly ref?: unknown }) => JSX.Ref<HTMLElement>;
+}
+
+/** Captures a JSX icon prop once inside an `IconPartContext` bound to `ref`, so a ready-made can
+ *  read presence (e.g. for Root's variant flag) without evaluating the icon outside its icon
+ *  part's context or evaluating it twice. Pass the slot's part props to `ref(part)` on the icon
+ *  part element so any user `ref` is preserved without tracking. */
+export function createIconSlot(read: () => JSX.Element): IconSlot {
+    const [element, setElement] = createSignal<Element | undefined>();
+    const content = IconPartContext({
+        value: element,
+        get children() {
+            return read();
+        },
+    }) as unknown as Accessor<JSX.Element>;
+    return {
+        content,
+        ref: (part) =>
+            [
+                setElement as (el: HTMLElement) => void,
+                part ? untrack(() => part.ref) : undefined,
+            ] as unknown as JSX.Ref<HTMLElement>,
+    };
+}
+
 /** Evaluates `props.value` once in the current owner/context and renders `props.children` (or the
  *  value itself) only while `isPresent(value)`. */
 export function Present<T>(props: {

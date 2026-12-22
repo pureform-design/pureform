@@ -52,7 +52,7 @@ import { useOwnInteractionSource } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent } from "../parts";
+import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -189,7 +189,10 @@ const ActiveTrack = drawn("activeTrack", "ActiveTrack", (api) =>
 /** An icon inside the active track, at its start (medium sliders and up): put the icon in its
  *  children. Where the active track is too short for it, it's marked `overflowing` and sits at
  *  the start of the inactive track. */
-function InsetIcon(props: SliderPartProps): JSX.Element {
+function renderInsetIcon(
+    props: SliderPartProps,
+    optional: boolean,
+): JSX.Element {
     const { scope, api, props: root } = context.use("InsetIcon");
     // The root's length along the axis, kept by an observer on the icon's parent (the root).
     const [length, setLength] = createSignal(0);
@@ -234,6 +237,7 @@ function InsetIcon(props: SliderPartProps): JSX.Element {
     const rest = omit(props, "unstyled");
     return scope.render("insetIcon", {
         element: "span",
+        optional,
         ref: (element: HTMLElement) => {
             setIcon(element);
             observer?.disconnect();
@@ -259,6 +263,14 @@ function InsetIcon(props: SliderPartProps): JSX.Element {
         unstyled: () => props.unstyled,
         props: rest,
     });
+}
+
+function InsetIcon(props: SliderPartProps): JSX.Element {
+    return renderInsetIcon(props, false);
+}
+
+function OptionalInsetIcon(props: SliderPartProps): JSX.Element {
+    return renderInsetIcon(props, true);
 }
 /** Holds the stops (`Marker`). */
 const MarkerGroup = drawn("markerGroup", "MarkerGroup", (api) =>
@@ -452,11 +464,9 @@ function ReadyMade<V extends SliderValue = number>(
             <StartTrack {...slots("startTrack")} />
             <Track {...slots("track")} />
             <ActiveTrack {...slots("activeTrack")} />
-            <Present value={props.insetIcon}>
-                {(icon) => (
-                    <InsetIcon {...slots("insetIcon")}>{icon()}</InsetIcon>
-                )}
-            </Present>
+            <OptionalInsetIcon {...slots("insetIcon")}>
+                {props.insetIcon}
+            </OptionalInsetIcon>
             <Show when={stops().length > 0}>
                 <MarkerGroup {...slots("markerGroup")}>
                     <For each={stops()}>

@@ -60,8 +60,18 @@ import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
-import { createSlotProps, Present, useComponent } from "../parts";
-import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
+import {
+    createIconSlot,
+    createSlotProps,
+    Present,
+    useComponent,
+} from "../parts";
+import type {
+    ComponentScope,
+    IconSlot,
+    MenuScopeProps,
+    SlotKeyedProps,
+} from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -390,7 +400,7 @@ const READY_MADE_PROPS = [
 function ReadyMadeContent(props: {
     readonly own: AutocompleteProps;
     readonly slots: (part: PartName<Anatomy>) => PartProps;
-    readonly leadingIcon: Accessor<JSX.Element>;
+    readonly leadingIcon: IconSlot;
     readonly prefixText: Accessor<JSX.Element>;
     readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
@@ -466,9 +476,12 @@ function ReadyMadeContent(props: {
     return (
         <>
             <Container {...container}>
-                <Show when={isPresent(props.leadingIcon())}>
-                    <LeadingIcon {...leadingIcon}>
-                        {props.leadingIcon()}
+                <Show when={isPresent(props.leadingIcon.content())}>
+                    <LeadingIcon
+                        {...leadingIcon}
+                        ref={props.leadingIcon.ref(leadingIcon)}
+                    >
+                        {props.leadingIcon.content()}
                     </LeadingIcon>
                 </Show>
                 <Show when={isPresent(props.prefixText())}>
@@ -541,13 +554,13 @@ function ReadyMade(props: AutocompleteProps): JSX.Element {
     const slots = createSlotProps(props);
     const own = omit(props, ...READY_MADE_PROPS) as AutocompleteRootProps;
     const root = slots("root") as object;
-    const leadingIcon = createMemo(() => props.leadingIcon);
+    const leadingIcon = createIconSlot(() => props.leadingIcon);
     const prefixText = createMemo(() => props.prefixText);
     const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(leadingIcon()) || undefined}
+            leadingIcon={isPresent(leadingIcon.content()) || undefined}
             prefixText={isPresent(prefixText()) || undefined}
             suffixText={isPresent(suffixText()) || undefined}
             {...root}

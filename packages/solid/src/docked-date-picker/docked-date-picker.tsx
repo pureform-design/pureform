@@ -63,10 +63,16 @@ import {
     createSlotProps,
     plainParts,
     Present,
+    createIconSlot,
     useComponent,
     asRoot,
 } from "../parts";
-import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
+import type {
+    ComponentScope,
+    IconSlot,
+    SlotKeyedProps,
+    SlotPropsOf,
+} from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { combinePartProps } from "../props";
@@ -458,7 +464,7 @@ const READY_MADE_PROPS = [
 function ReadyMadeContent(props: {
     readonly own: DockedDatePickerProps;
     readonly slots: SlotPropsOf<PartName<Anatomy> | "cell", CalendarInstances>;
-    readonly leadingIcon: Accessor<JSX.Element>;
+    readonly leadingIcon: IconSlot;
     readonly prefixText: Accessor<JSX.Element>;
     readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
@@ -471,9 +477,12 @@ function ReadyMadeContent(props: {
     return (
         <>
             <Container {...slots("container")}>
-                <Show when={isPresent(props.leadingIcon())}>
-                    <LeadingIcon {...slots("leadingIcon")}>
-                        {props.leadingIcon()}
+                <Show when={isPresent(props.leadingIcon.content())}>
+                    <LeadingIcon
+                        {...slots("leadingIcon")}
+                        ref={props.leadingIcon.ref(slots("leadingIcon"))}
+                    >
+                        {props.leadingIcon.content()}
                     </LeadingIcon>
                 </Show>
                 <Show when={isPresent(props.prefixText())}>
@@ -588,13 +597,13 @@ function ReadyMadeContent(props: {
 function ReadyMade(props: DockedDatePickerProps): JSX.Element {
     const slots = createSlotProps<Anatomy, "cell", CalendarInstances>(props);
     const own = omit(props, ...READY_MADE_PROPS) as DockedDatePickerRootProps;
-    const leadingIcon = createMemo(() => props.leadingIcon);
+    const leadingIcon = createIconSlot(() => props.leadingIcon);
     const prefixText = createMemo(() => props.prefixText);
     const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(leadingIcon()) || undefined}
+            leadingIcon={isPresent(leadingIcon.content()) || undefined}
             prefixText={isPresent(prefixText()) || undefined}
             suffixText={isPresent(suffixText()) || undefined}
             {...(slots("root") as object)}

@@ -426,7 +426,10 @@ export function createNavigation<C extends NavigationComponent>(config: {
 
     /** The destination's icon, hidden from assistive technology; an icon font draws it filled
      *  while the destination is current. */
-    function Icon(props: NavigationIconProps): JSX.Element {
+    function renderIcon(
+        props: NavigationIconProps,
+        optional: boolean,
+    ): JSX.Element {
         const { scope, api } = context.use("Icon");
         itemContext.use("Icon");
         const rest = omit(props, "unstyled", "mirror");
@@ -436,7 +439,16 @@ export function createNavigation<C extends NavigationComponent>(config: {
             states: () => ({ mirrored: props.mirror }),
             unstyled: () => props.unstyled,
             props: rest,
+            optional,
         });
+    }
+
+    function Icon(props: NavigationIconProps): JSX.Element {
+        return renderIcon(props, false);
+    }
+
+    function OptionalIcon(props: NavigationIconProps): JSX.Element {
+        return renderIcon(props, true);
     }
 
     /** The destination's label, which names it. */
@@ -491,16 +503,12 @@ export function createNavigation<C extends NavigationComponent>(config: {
             >
                 <Indicator {...slots("indicator", copy)}>
                     <ActiveIndicator {...slots("activeIndicator", copy)} />
-                    <Present value={item().icon}>
-                        {(icon) => (
-                            <Icon
-                                mirror={item().mirrorIcon}
-                                {...slots("icon", copy)}
-                            >
-                                {icon()}
-                            </Icon>
-                        )}
-                    </Present>
+                    <OptionalIcon
+                        mirror={item().mirrorIcon}
+                        {...slots("icon", copy)}
+                    >
+                        {item().icon}
+                    </OptionalIcon>
                 </Indicator>
                 <Label {...slots("label", copy)}>{item().label}</Label>
             </Item>

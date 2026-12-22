@@ -26,11 +26,11 @@ import {
 } from "@pureform/binding-web";
 import type { DialogFocusProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, omit, Show } from "solid-js";
+import { omit, Show } from "solid-js";
 
 import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
-import { createSlotProps, asRoot, Present } from "../parts";
+import { createIconSlot, createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 
@@ -173,9 +173,13 @@ function ReadyMade(props: DialogProps): JSX.Element {
     const headline = slots("headline");
     const body = slots("body");
     const actions = slots("actions");
-    const iconContent = createMemo(() => props.icon);
+    const iconSlot = createIconSlot(() => props.icon);
     return (
-        <Root {...own} icon={isPresent(iconContent()) || undefined} {...root}>
+        <Root
+            {...own}
+            icon={isPresent(iconSlot.content()) || undefined}
+            {...root}
+        >
             <Present value={props.trigger}>
                 {(label) => (
                     <Trigger as={Button} label={label()} {...asRoot(trigger)} />
@@ -184,9 +188,13 @@ function ReadyMade(props: DialogProps): JSX.Element {
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>
-                    <Show when={isPresent(iconContent())}>
-                        <Icon mirror={props.mirrorIcon} {...icon}>
-                            {iconContent()}
+                    <Show when={isPresent(iconSlot.content())}>
+                        <Icon
+                            mirror={props.mirrorIcon}
+                            {...icon}
+                            ref={iconSlot.ref(icon)}
+                        >
+                            {iconSlot.content()}
                         </Icon>
                     </Show>
                     <Present value={props.headline}>

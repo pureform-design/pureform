@@ -44,10 +44,16 @@ import {
     createSlotProps,
     plainParts,
     Present,
+    createIconSlot,
     useComponent,
     asRoot,
 } from "../parts";
-import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
+import type {
+    ComponentScope,
+    IconSlot,
+    InnerPropsOf,
+    SlotKeyedProps,
+} from "../parts";
 import { pickerAction } from "../picker-actions";
 import type { PickerActionProps } from "../picker-actions";
 import type { PartProps } from "../props";
@@ -346,8 +352,8 @@ const READY_MADE_PROPS = [
 function ReadyMadeContent(props: {
     readonly own: DateInputProps;
     readonly slots: (part: PartName<Anatomy>) => PartProps;
-    readonly leadingIcon: Accessor<JSX.Element>;
-    readonly trailingIcon: Accessor<JSX.Element>;
+    readonly leadingIcon: IconSlot;
+    readonly trailingIcon: IconSlot;
     readonly prefixText: Accessor<JSX.Element>;
     readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
@@ -384,13 +390,19 @@ function ReadyMadeContent(props: {
             <Divider {...slots("divider")} />
             <Field {...slots("field")}>
                 <Container {...slots("container")}>
-                    <Show when={isPresent(props.leadingIcon())}>
-                        <LeadingIcon
-                            mirror={own.mirrorLeadingIcon}
-                            {...slots("leadingIcon")}
-                        >
-                            {props.leadingIcon()}
-                        </LeadingIcon>
+                    <Show when={isPresent(props.leadingIcon.content())}>
+                        {(() => {
+                            const leadingIcon = slots("leadingIcon");
+                            return (
+                                <LeadingIcon
+                                    mirror={own.mirrorLeadingIcon}
+                                    {...leadingIcon}
+                                    ref={props.leadingIcon.ref(leadingIcon)}
+                                >
+                                    {props.leadingIcon.content()}
+                                </LeadingIcon>
+                            );
+                        })()}
                     </Show>
                     <Show when={isPresent(props.prefixText())}>
                         <PrefixText {...slots("prefixText")}>
@@ -430,13 +442,19 @@ function ReadyMadeContent(props: {
                     <Label {...slots("label")}>
                         <Present value={own.label} fallback="Date" />
                     </Label>
-                    <Show when={isPresent(props.trailingIcon())}>
-                        <TrailingIcon
-                            mirror={own.mirrorTrailingIcon}
-                            {...slots("trailingIcon")}
-                        >
-                            {props.trailingIcon()}
-                        </TrailingIcon>
+                    <Show when={isPresent(props.trailingIcon.content())}>
+                        {(() => {
+                            const trailingIcon = slots("trailingIcon");
+                            return (
+                                <TrailingIcon
+                                    mirror={own.mirrorTrailingIcon}
+                                    {...trailingIcon}
+                                    ref={props.trailingIcon.ref(trailingIcon)}
+                                >
+                                    {props.trailingIcon.content()}
+                                </TrailingIcon>
+                            );
+                        })()}
                     </Show>
                 </Container>
                 <SupportingText {...slots("supportingText")}>
@@ -471,15 +489,15 @@ function ReadyMadeContent(props: {
 function ReadyMade(props: DateInputProps): JSX.Element {
     const slots = createSlotProps(props);
     const own = omit(props, ...READY_MADE_PROPS) as DateInputRootProps;
-    const leadingIcon = createMemo(() => props.leadingIcon);
-    const trailingIcon = createMemo(() => props.trailingIcon);
+    const leadingIcon = createIconSlot(() => props.leadingIcon);
+    const trailingIcon = createIconSlot(() => props.trailingIcon);
     const prefixText = createMemo(() => props.prefixText);
     const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(leadingIcon()) || undefined}
-            trailingIcon={isPresent(trailingIcon()) || undefined}
+            leadingIcon={isPresent(leadingIcon.content()) || undefined}
+            trailingIcon={isPresent(trailingIcon.content()) || undefined}
             prefixText={isPresent(prefixText()) || undefined}
             suffixText={isPresent(suffixText()) || undefined}
             {...(slots("root") as object)}

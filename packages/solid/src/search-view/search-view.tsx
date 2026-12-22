@@ -69,7 +69,12 @@ import type { ItemInteractionSources } from "../interaction";
 import { mergeProps, normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent } from "../parts";
+import {
+    createIconSlot,
+    createSlotProps,
+    Present,
+    useComponent,
+} from "../parts";
 import type {
     ComponentScope,
     InnerPropsOf,
@@ -581,7 +586,8 @@ function ReadyMadeContent(props: {
         MenuScopeInstances<SearchViewItem>
     >);
     const triggerContent = createMemo(() => own.trigger);
-    const trailingContent = createMemo(() => own.trailing);
+    const trailing = createIconSlot(() => own.trailing);
+    const trailingSlot = slots("trailing");
     return (
         <>
             <Trigger
@@ -625,13 +631,16 @@ function ReadyMadeContent(props: {
                         <Input {...slots("input")} />
                         <Show
                             when={
-                                isPresent(trailingContent()) ||
+                                isPresent(trailing.content()) ||
                                 query().inputValue !== ""
                             }
                         >
-                            <Trailing {...slots("trailing")}>
-                                {isPresent(trailingContent()) ? (
-                                    trailingContent()
+                            <Trailing
+                                {...trailingSlot}
+                                ref={trailing.ref(trailingSlot)}
+                            >
+                                {isPresent(trailing.content()) ? (
+                                    trailing.content()
                                 ) : (
                                     <IconButton
                                         {...own.clearButtonProps}

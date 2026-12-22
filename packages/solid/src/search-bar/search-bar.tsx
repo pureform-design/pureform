@@ -33,7 +33,7 @@ import { useFormReset } from "../form";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent } from "../parts";
+import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
@@ -117,7 +117,10 @@ function Root(props: SearchBarRootProps): JSX.Element {
 }
 
 /** An icon before the input, such as a magnifier, hidden from assistive technology. */
-function Leading(props: SearchBarIconProps): JSX.Element {
+function renderLeading(
+    props: SearchBarIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("Leading");
     const rest = omit(props, "unstyled", "mirror");
     return scope.render("leading", {
@@ -126,7 +129,16 @@ function Leading(props: SearchBarIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function Leading(props: SearchBarIconProps): JSX.Element {
+    return renderLeading(props, false);
+}
+
+function OptionalLeading(props: SearchBarIconProps): JSX.Element {
+    return renderLeading(props, true);
 }
 
 /** The native search input: it takes the typing and submits with the form. Name it here
@@ -162,7 +174,10 @@ function Input(props: SearchBarPartProps): JSX.Element {
 
 /** Icons, icon buttons, or an avatar after the input. Hide a decorative icon in it yourself
  *  (`aria-hidden`); an action in it stays reachable. */
-function Trailing(props: SearchBarIconProps): JSX.Element {
+function renderTrailing(
+    props: SearchBarIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("Trailing");
     const rest = omit(props, "unstyled", "mirror");
     return scope.render("trailing", {
@@ -170,7 +185,16 @@ function Trailing(props: SearchBarIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function Trailing(props: SearchBarIconProps): JSX.Element {
+    return renderTrailing(props, false);
+}
+
+function OptionalTrailing(props: SearchBarIconProps): JSX.Element {
+    return renderTrailing(props, true);
 }
 
 /** The ready-made search bar's props: Root's, with `class`, `style`, and `slotProps` keyed by
@@ -208,21 +232,13 @@ function ReadyMade(props: SearchBarProps): JSX.Element {
     const trailing = slots("trailing");
     return (
         <Root {...own} {...root}>
-            <Present value={props.leading}>
-                {(content) => (
-                    <Leading mirror={props.mirrorLeading} {...leading}>
-                        {content()}
-                    </Leading>
-                )}
-            </Present>
+            <OptionalLeading mirror={props.mirrorLeading} {...leading}>
+                {props.leading}
+            </OptionalLeading>
             <Input {...inputProps()} {...input} />
-            <Present value={props.trailing}>
-                {(content) => (
-                    <Trailing mirror={props.mirrorTrailing} {...trailing}>
-                        {content()}
-                    </Trailing>
-                )}
-            </Present>
+            <OptionalTrailing mirror={props.mirrorTrailing} {...trailing}>
+                {props.trailing}
+            </OptionalTrailing>
         </Root>
     );
 }

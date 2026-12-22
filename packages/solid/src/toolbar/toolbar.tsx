@@ -9,6 +9,7 @@ import type {
     menuOverlayAnatomy,
 } from "@pureform/anatomy";
 import {
+    isPresent,
     isUnstyled,
     TOOLBAR_CONTENT_PROPS,
     TOOLBAR_OVERFLOW_LABEL,
@@ -43,7 +44,13 @@ import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
 import { Menu } from "../menu";
 import { MENU_TRIGGER_ATTRIBUTES } from "../menu/menu";
-import { asRoot, createSlotProps, Present, useComponent } from "../parts";
+import {
+    asRoot,
+    createIconSlot,
+    createSlotProps,
+    Present,
+    useComponent,
+} from "../parts";
 import type { InnerPropsOf, MenuScopeProps, SlotKeyedProps } from "../parts";
 import { mergeStyles } from "../props";
 import type { PartProps } from "../props";
@@ -194,9 +201,26 @@ function Element(props: {
     });
     const shared = (defaults: object | undefined) =>
         overDefaults(defaults as ReturnType<typeof own> | undefined, own());
+    const icon = createIconSlot(() => props.item.icon);
+    const iconButtonProps = () => {
+        const merged = shared(
+            props.iconButtonProps,
+        ) as Partial<IconButtonProps>;
+        const iconSlot = merged.slotProps?.icon;
+        return {
+            ...merged,
+            slotProps: {
+                ...merged.slotProps,
+                icon: {
+                    ...iconSlot,
+                    ref: icon.ref(iconSlot),
+                },
+            },
+        };
+    };
     return (
-        <Present
-            value={props.item.icon}
+        <Show
+            when={isPresent(icon.content())}
             fallback={
                 <Button
                     {...(shared(props.buttonProps) as object)}
@@ -205,14 +229,12 @@ function Element(props: {
                 />
             }
         >
-            {(icon) => (
-                <IconButton
-                    {...(shared(props.iconButtonProps) as object)}
-                    aria-label={props.item.label}
-                    icon={icon()}
-                />
-            )}
-        </Present>
+            <IconButton
+                {...(iconButtonProps() as object)}
+                aria-label={props.item.label}
+                icon={icon.content()}
+            />
+        </Show>
     );
 }
 

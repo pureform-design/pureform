@@ -466,7 +466,10 @@ function TriggerItem(props: MenuPartProps): JSX.Element {
 }
 
 /** An icon before an item's label, hidden from assistive technology. */
-function ItemLeading(props: MenuIconProps): JSX.Element {
+function renderItemLeading(
+    props: MenuIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("ItemLeading");
     itemContext.use("ItemLeading");
     const rest = omit(props, "unstyled", "mirror");
@@ -476,7 +479,16 @@ function ItemLeading(props: MenuIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function ItemLeading(props: MenuIconProps): JSX.Element {
+    return renderItemLeading(props, false);
+}
+
+function OptionalItemLeading(props: MenuIconProps): JSX.Element {
+    return renderItemLeading(props, true);
 }
 
 /** An item's text: its label and supporting text. */
@@ -516,7 +528,10 @@ function ItemLabel(props: MenuPartProps): JSX.Element {
 }
 
 /** An icon after an item's label, hidden from assistive technology. */
-function ItemTrailing(props: MenuIconProps): JSX.Element {
+function renderItemTrailing(
+    props: MenuIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("ItemTrailing");
     itemContext.use("ItemTrailing");
     const rest = omit(props, "unstyled", "mirror");
@@ -526,7 +541,16 @@ function ItemTrailing(props: MenuIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function ItemTrailing(props: MenuIconProps): JSX.Element {
+    return renderItemTrailing(props, false);
+}
+
+function OptionalItemTrailing(props: MenuIconProps): JSX.Element {
+    return renderItemTrailing(props, true);
 }
 
 /** Text after an item's label, such as a keyboard shortcut. */
@@ -609,16 +633,12 @@ function Items(props: MenuItemsProps): JSX.Element {
         trailing?: JSX.Element,
     ) => (
         <>
-            <Present value={item().leadingIcon}>
-                {(icon) => (
-                    <ItemLeading
-                        mirror={item().mirrorLeadingIcon}
-                        {...slot("itemLeading", row)}
-                    >
-                        {icon()}
-                    </ItemLeading>
-                )}
-            </Present>
+            <OptionalItemLeading
+                mirror={item().mirrorLeadingIcon}
+                {...slot("itemLeading", row)}
+            >
+                {item().leadingIcon}
+            </OptionalItemLeading>
             <ItemContent {...slot("itemContent", row)}>
                 <ItemLabel {...slot("itemLabel", row)}>
                     {item().label}
@@ -633,16 +653,12 @@ function Items(props: MenuItemsProps): JSX.Element {
                     )}
                 </Present>
             </ItemContent>
-            <Present value={item().trailingIcon}>
-                {(icon) => (
-                    <ItemTrailing
-                        mirror={item().mirrorTrailingIcon}
-                        {...slot("itemTrailing", row)}
-                    >
-                        {icon()}
-                    </ItemTrailing>
-                )}
-            </Present>
+            <OptionalItemTrailing
+                mirror={item().mirrorTrailingIcon}
+                {...slot("itemTrailing", row)}
+            >
+                {item().trailingIcon}
+            </OptionalItemTrailing>
             <Present value={item().trailingText}>
                 {(text) => (
                     <ItemTrailingText {...slot("itemTrailingText", row)}>
