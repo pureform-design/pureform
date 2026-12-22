@@ -1,3 +1,12 @@
+## [v0.1.0-rc.5] - 2026-12-22
+
+#### Bug Fixes
+- (**skeleton**) address CodeRabbit review feedback - (b044052) - Clarence Manuel
+
+#### Features
+- (**adapters**) enable component-scoped CSS reset by default (#75) - (e9d78ac) - Clarence Delmacio Manuel
+- (**skeleton**) add Zag.js Skeleton component across Solid, React, and React Native - (8b81401) - Clarence Manuel
+
 ## [v0.1.0-rc.4] - 2026-12-20
 
 #### Features
