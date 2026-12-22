@@ -1,6 +1,6 @@
 {
     "name": "@pureform/rn-adapter",
-    "version": "0.1.0-rc.4",
+    "version": "0.1.0-rc.5",
     "description": "Compiles a pureform CoreConfig to React Native styles",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
