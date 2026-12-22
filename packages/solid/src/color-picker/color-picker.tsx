@@ -189,6 +189,7 @@ function Root(props: ColorPickerRootProps): JSX.Element {
                             {...hidden()}
                             ref={setInput}
                             form={props.form}
+                            defaultValue={hex()}
                             readonly
                         />
                     </>
