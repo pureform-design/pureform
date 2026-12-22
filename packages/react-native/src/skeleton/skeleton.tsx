@@ -12,6 +12,7 @@ import type {
 import type { ReactNode } from "react";
 
 import { testIdOf, useControllable, withEngine } from "../parts";
+import { useEngine } from "../provider";
 import { useNativeSlotReader } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -35,6 +36,7 @@ export interface SkeletonProps
 
 function SkeletonImpl(props: SkeletonProps): ReactNode {
     const nativeSlots = useNativeSlotReader("skeleton");
+    const engine = useEngine();
     const [loading] = useControllable(
         "Skeleton",
         "loading",
@@ -43,10 +45,15 @@ function SkeletonImpl(props: SkeletonProps): ReactNode {
         props.onLoadingChange,
         true,
     );
-    const { styles: s, views: v } = useComponentSlots<SkeletonPart>(
+    const {
+        selected,
+        styles: s,
+        views: v,
+    } = useComponentSlots<SkeletonPart>(
         "skeleton",
         skeletonSelection(props, loading) as Record<string, unknown>,
     );
+    const Drawing = engine.Drawing;
     const id = (part: SkeletonPart) =>
         testIdOf(skeletonAnatomy, part, props.testId);
     const slot = nativeSlots(props);
@@ -73,7 +80,11 @@ function SkeletonImpl(props: SkeletonProps): ReactNode {
                     importantForAccessibility="no-hide-descendants"
                     style={slot.style("shimmer", s.shimmer)}
                     testID={id("shimmer")}
-                />
+                >
+                    {Drawing && selected.drawings.shimmer ? (
+                        <Drawing drawing={selected.drawings.shimmer} />
+                    ) : null}
+                </v.shimmer.View>
             </v.placeholder.View>
             <v.content.View
                 {...slot.props("content")}

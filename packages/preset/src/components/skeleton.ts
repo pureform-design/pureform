@@ -20,13 +20,16 @@ import {
     column,
     flex,
     hidden,
+    linearGradient,
     none,
     numeric,
     pct,
     px,
     relative,
+    stop,
     transform,
     translateX,
+    transparent,
     unitless,
     when,
 } from "@pureform/core/ast";
@@ -46,11 +49,11 @@ export const SKELETON_KEYFRAMES: Record<string, Record<string, StyleMap>> = {
     },
     skeletonShimmer: {
         from: { transform: transform(translateX(pct(-100))) },
-        to: { transform: transform(translateX(pct(250))) },
+        to: { transform: transform(translateX(pct(100))) },
     },
     skeletonShimmerRtl: {
         from: { transform: transform(translateX(pct(100))) },
-        to: { transform: transform(translateX(pct(-250))) },
+        to: { transform: transform(translateX(pct(-100))) },
     },
 };
 
@@ -61,9 +64,9 @@ const { tokens, ref } = componentTokens("skeleton", {
     textHeight: px(16),
     width: pct(100),
     circleSize: px(40),
-    shimmerWidth: pct(40),
+    shimmerWidth: pct(100),
     pulseDuration: numeric(1500, "ms"),
-    shimmerDuration: numeric(1500, "ms"),
+    shimmerDuration: numeric(1600, "ms"),
 });
 
 const pulseAnimation = animation({
@@ -119,7 +122,14 @@ export const skeleton = pf.slotComponent({
                 insetInlineStart: px(0),
                 width: ref("shimmerWidth"),
                 height: pct(100),
-                backgroundColor: ref("shimmerColor"),
+                backgroundImage: linearGradient(
+                    [
+                        stop(transparent, pct(0)),
+                        stop(ref("shimmerColor"), pct(50)),
+                        stop(transparent, pct(100)),
+                    ],
+                    numeric(90, "deg"),
+                ),
                 opacity: unitless(0),
                 pointerEvents: none,
             },
@@ -161,7 +171,7 @@ export const skeleton = pf.slotComponent({
                 },
                 shimmer: {
                     shimmer: {
-                        opacity: unitless(0.65),
+                        opacity: unitless(0.85),
                         animation: when(
                             "reducedMotion",
                             none,
