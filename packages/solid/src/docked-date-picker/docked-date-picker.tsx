@@ -338,7 +338,6 @@ const viewButton = (
         // content before.
         const content = {
             get label() {
-                // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
                 return props.as
                     ? (props.children ?? props["label"] ?? text())
                     : props["label"];
