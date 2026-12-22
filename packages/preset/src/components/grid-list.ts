@@ -46,7 +46,7 @@ import {
 import type { StyleMap } from "@pureform/core/ast";
 import { radius, spacing, textStyle } from "@pureform/theme";
 
-import { componentTokens, dense, sys } from "./shared";
+import { componentTokens, dense, densePadding, sys } from "./shared";
 
 const { tokens, ref } = componentTokens("gridList", {
     // How many tiles share a row.
@@ -79,8 +79,8 @@ const caption = (edge: "insetBlockStart" | "insetBlockEnd"): StyleMap => ({
     minHeight: dense(ref("captionSize")),
     paddingInlineStart: ref("captionPadding"),
     paddingInlineEnd: ref("captionPadding"),
-    paddingBlockStart: spacing("2"),
-    paddingBlockEnd: spacing("2"),
+    paddingBlockStart: densePadding(spacing("2")),
+    paddingBlockEnd: densePadding(spacing("2")),
     textStyle: textStyle("titleSmall"),
     color: ref("captionContent"),
     backgroundColor: colorMix(

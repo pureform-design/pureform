@@ -49,6 +49,7 @@ import {
     defaultDensities,
     defaultGroups,
     dense,
+    densePadding,
     densitySteps,
     densityVariant,
     indicationRoot,
@@ -163,8 +164,8 @@ export const createMenu = <
                         minHeight: dense(ref("itemHeight")),
                         paddingInlineStart: ref("itemPaddingInline"),
                         paddingInlineEnd: ref("itemPaddingInline"),
-                        paddingBlockStart: spacing("2"),
-                        paddingBlockEnd: spacing("2"),
+                        paddingBlockStart: densePadding(spacing("2")),
+                        paddingBlockEnd: densePadding(spacing("2")),
                         borderWidth: px(0),
                         justifyContent: start,
                     },
@@ -198,7 +199,14 @@ export const createMenu = <
                 },
                 variants: {
                     density: densityVariant(densities, (offset) => ({
-                        item: { minHeight: add(ref("itemHeight"), offset) },
+                        item: {
+                            minHeight: add(ref("itemHeight"), offset),
+                            paddingBlockStart: densePadding(
+                                spacing("2"),
+                                offset,
+                            ),
+                            paddingBlockEnd: densePadding(spacing("2"), offset),
+                        },
                     })),
                     color: colorVariant(groups, (g) => {
                         const c = rowGroupColors(ref, "item", g, CHOSEN);

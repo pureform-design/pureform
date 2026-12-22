@@ -61,6 +61,7 @@ import { INDICATION_TOKENS, stateLayer } from "../state-layer";
 import {
     componentTokens,
     defaultDensities,
+    densePadding,
     DENSITY_TOKEN,
     densitySteps,
     densityTokenVariant,
@@ -153,8 +154,8 @@ const cellStyle = (style: string): StyleMap => ({
     minWidth: px(0),
     paddingInlineStart: ref("cellPaddingInline"),
     paddingInlineEnd: ref("cellPaddingInline"),
-    paddingBlockStart: spacing("2"),
-    paddingBlockEnd: spacing("2"),
+    paddingBlockStart: densePadding(spacing("2"), ref("densityOffset")),
+    paddingBlockEnd: densePadding(spacing("2"), ref("densityOffset")),
     textStyle: textStyle(style),
     textAlign: start,
 });

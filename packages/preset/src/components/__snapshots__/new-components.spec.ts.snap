@@ -1548,8 +1548,8 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
         "base": "none",
       },
       "outlineWidth": "var(--components-menu-indication-focusIndicatorThickness, var(--components-menu-focusIndicatorThickness, token(sizes.focusIndicatorThickness)))",
-      "paddingBlockEnd": "token(spacing.2)",
-      "paddingBlockStart": "token(spacing.2)",
+      "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(token(sizes.densityOffset) / 2)))",
+      "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(token(sizes.densityOffset) / 2)))",
       "paddingInlineEnd": "var(--components-menu-itemPaddingInline, token(spacing.3))",
       "paddingInlineStart": "var(--components-menu-itemPaddingInline, token(spacing.3))",
       "position": "relative",
@@ -1994,21 +1994,29 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
       "-1": {
         "item": {
           "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -1))",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -1) / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -1) / 2)))",
         },
       },
       "-2": {
         "item": {
           "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -2))",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -2) / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -2) / 2)))",
         },
       },
       "-3": {
         "item": {
           "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -3))",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -3) / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -3) / 2)))",
         },
       },
       "0": {
         "item": {
           "minHeight": "calc(var(--components-menu-itemHeight, 48px) + 0px)",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(0px / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(0px / 2)))",
         },
       },
       "inherit": {},
@@ -2177,7 +2185,7 @@ exports[`navigationBar > compiles to a stable Panda slot recipe 1`] = `
       "color": "var(--components-navigationBar-labelColor, token(colors.onSurfaceVariant))",
       "display": "flex",
       "flexDirection": "row",
-      "height": "var(--components-navigationBar-height, 64px)",
+      "minHeight": "var(--components-navigationBar-height, 64px)",
       "shadowElevation": "level2",
     },
   },

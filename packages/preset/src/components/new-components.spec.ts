@@ -118,10 +118,21 @@ describe("rows", () => {
             string,
             Record<string, unknown>
         >;
-        expect(menuBase.item?.paddingBlockStart).toBe("token(spacing.2)");
-        expect(menuBase.item?.paddingBlockEnd).toBe("token(spacing.2)");
+        expect(menuBase.item?.paddingBlockStart).toBe(
+            "max(0px, calc(token(spacing.2) + calc(token(sizes.densityOffset) / 2)))",
+        );
+        expect(menuBase.item?.paddingBlockEnd).toBe(
+            "max(0px, calc(token(spacing.2) + calc(token(sizes.densityOffset) / 2)))",
+        );
         expect(menuBase.itemContent?.paddingBlockStart).toBeUndefined();
         expect(menuBase.itemContent?.paddingBlockEnd).toBeUndefined();
+
+        const barBase = compiled?.navigationBar?.base as Record<
+            string,
+            Record<string, unknown>
+        >;
+        expect(barBase.root?.height).toBeUndefined();
+        expect(barBase.root?.minHeight).toBeDefined();
 
         const barHorizontal = (
             compiled?.navigationBar?.variants?.itemLayout as Record<

@@ -34,6 +34,7 @@ import {
     column,
     div,
     flex,
+    max,
     pct,
     px,
     relative,
@@ -53,6 +54,7 @@ import {
     collapseTransition,
     componentTokens,
     defaultDensities,
+    densePadding,
     DENSITY_TOKEN,
     densitySteps,
     densityTokenVariant,
@@ -176,8 +178,14 @@ export const createStepper = <D extends string = MaterialDensity>(
                         minHeight: headerHeight,
                         paddingInlineStart: ref("paddingInline"),
                         paddingInlineEnd: ref("paddingInline"),
-                        paddingBlockStart: spacing("2"),
-                        paddingBlockEnd: spacing("2"),
+                        paddingBlockStart: densePadding(
+                            spacing("2"),
+                            ref("densityOffset"),
+                        ),
+                        paddingBlockEnd: densePadding(
+                            spacing("2"),
+                            ref("densityOffset"),
+                        ),
                         borderRadius: ref("radius"),
                         backgroundColor: stateLayer(ref, {
                             base: ref("container"),
@@ -272,6 +280,23 @@ export const createStepper = <D extends string = MaterialDensity>(
                                 minHeight: add(
                                     headerHeight,
                                     ref("connectorLength"),
+                                ),
+                            },
+                            trigger: {
+                                alignItems: start,
+                                paddingBlockStart: max(
+                                    px(0),
+                                    sub(
+                                        div(headerHeight, unitless(2)),
+                                        div(ref("indicatorSize"), unitless(2)),
+                                    ),
+                                ),
+                                paddingBlockEnd: max(
+                                    px(0),
+                                    sub(
+                                        div(headerHeight, unitless(2)),
+                                        div(ref("indicatorSize"), unitless(2)),
+                                    ),
                                 ),
                             },
                             separator: {
