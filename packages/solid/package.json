@@ -288,6 +288,11 @@
             "solid": "./dist/loading-indicator.jsx",
             "import": "./dist/loading-indicator.jsx"
         },
+        "./skeleton": {
+            "types": "./dist/skeleton/index.d.ts",
+            "solid": "./dist/skeleton.jsx",
+            "import": "./dist/skeleton.jsx"
+        },
         "./icon": {
             "types": "./dist/icon/index.d.ts",
             "solid": "./dist/icon.jsx",

@@ -49,6 +49,7 @@ import { LinearProgress } from "@pureform/solid/linear-progress";
 import { List } from "@pureform/solid/list";
 import { ListItem } from "@pureform/solid/list-item";
 import { LoadingIndicator } from "@pureform/solid/loading-indicator";
+import { Skeleton } from "@pureform/solid/skeleton";
 import { Media } from "@pureform/solid/media";
 import { Menu } from "@pureform/solid/menu";
 import { NativeSelect } from "@pureform/solid/native-select";
@@ -181,6 +182,7 @@ export const components: Record<ComponentName, ValidComponent> = {
     SelectionList,
     CircularProgress,
     LoadingIndicator,
+    Skeleton,
     Dialog,
     DragHandle,
     Splitter,

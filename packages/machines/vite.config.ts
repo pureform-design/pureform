@@ -26,6 +26,7 @@ export default createConfig({
                     "button-group": "src/button-group.ts",
                     "selection-list": "src/selection-list.ts",
                     navigation: "src/navigation/index.ts",
+                    skeleton: "src/skeleton/index.ts",
                     snackbar: "src/snackbar/index.ts",
                     stepper: "src/stepper/index.ts",
                     ripple: "src/ripple/index.ts",

@@ -1,0 +1,94 @@
+// The skeleton: a loading placeholder view with pulse, shimmer, or static animation and
+// rectangle, text, or circle shapes, revealing its children once `loading` becomes false.
+
+import { skeletonAnatomy } from "@pureform/anatomy";
+import type { TestIdOverride } from "@pureform/anatomy";
+import { skeletonSelection } from "@pureform/binding-core";
+import type {
+    SkeletonBehaviorProps,
+    SkeletonPart,
+    SkeletonVariantProps,
+} from "@pureform/binding-core";
+import type { ReactNode } from "react";
+
+import { testIdOf, useControllable, withEngine } from "../parts";
+import { useNativeSlotReader } from "../slot-props";
+import type { NativeSlotProps } from "../slot-props";
+import { useComponentSlots } from "../styles";
+
+/** What each part renders as, for its keyed `style` and `slotProps`. */
+export interface SkeletonHosts {
+    readonly root: "View";
+    readonly placeholder: "View";
+    readonly shimmer: "View";
+    readonly content: "View";
+}
+
+export interface SkeletonProps
+    extends
+        SkeletonVariantProps,
+        Omit<SkeletonBehaviorProps, "ids">,
+        NativeSlotProps<SkeletonHosts> {
+    readonly children?: ReactNode;
+    readonly testId?: TestIdOverride<SkeletonPart> | undefined;
+}
+
+function SkeletonImpl(props: SkeletonProps): ReactNode {
+    const nativeSlots = useNativeSlotReader("skeleton");
+    const [loading] = useControllable(
+        "Skeleton",
+        "loading",
+        props.loading,
+        props.defaultLoading,
+        props.onLoadingChange,
+        true,
+    );
+    const { styles: s, views: v } = useComponentSlots<SkeletonPart>(
+        "skeleton",
+        skeletonSelection(props, loading) as Record<string, unknown>,
+    );
+    const id = (part: SkeletonPart) =>
+        testIdOf(skeletonAnatomy, part, props.testId);
+    const slot = nativeSlots(props);
+    return (
+        <v.root.View
+            {...slot.props("root")}
+            accessibilityState={{ busy: loading }}
+            {...(loading && props.label
+                ? { role: "status" as const, "aria-label": props.label }
+                : {})}
+            style={slot.style("root", s.root)}
+            testID={id("root")}
+        >
+            <v.placeholder.View
+                {...slot.props("placeholder")}
+                aria-hidden
+                importantForAccessibility="no-hide-descendants"
+                style={slot.style("placeholder", s.placeholder)}
+                testID={id("placeholder")}
+            >
+                <v.shimmer.View
+                    {...slot.props("shimmer")}
+                    aria-hidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={slot.style("shimmer", s.shimmer)}
+                    testID={id("shimmer")}
+                />
+            </v.placeholder.View>
+            <v.content.View
+                {...slot.props("content")}
+                aria-hidden={loading || undefined}
+                importantForAccessibility={
+                    loading ? "no-hide-descendants" : "auto"
+                }
+                style={slot.style("content", s.content)}
+                testID={id("content")}
+            >
+                {props.children}
+            </v.content.View>
+        </v.root.View>
+    );
+}
+
+/** Loading placeholder: `<Skeleton shape="text" />` or `<Skeleton loading={busy}>...</Skeleton>`. */
+export const Skeleton = withEngine(SkeletonImpl, "Skeleton");

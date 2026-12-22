@@ -8,6 +8,19 @@ export {
     BUTTON_ROOT_PROPS,
     buttonSelection,
 } from "./components/button";
+export {
+    SKELETON_ROOT_PROPS,
+    skeletonMachineProps,
+    skeletonSelection,
+} from "./components/skeleton";
+export type {
+    SkeletonBehaviorProps,
+    SkeletonElementIds,
+    SkeletonLoadingChangeDetails,
+    SkeletonPart,
+    SkeletonRootOwnProps,
+    SkeletonVariantProps,
+} from "./components/skeleton";
 export type {
     ButtonBehaviorProps,
     ButtonContentProps,

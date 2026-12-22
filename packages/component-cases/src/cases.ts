@@ -34,6 +34,7 @@ import { gridList } from "./cases/grid-list";
 import { iconButton } from "./cases/icon-button";
 import { expandableListItem, list, listItem } from "./cases/list";
 import { loadingIndicator } from "./cases/loading-indicator";
+import { skeleton } from "./cases/skeleton";
 import { menu } from "./cases/menu";
 import { nativeSelect, nativeSelectMultiple } from "./cases/native-select";
 import { navigationBar, navigationRail } from "./cases/navigation";
@@ -95,6 +96,7 @@ export const COMPONENTS: readonly ComponentCase[] = [
     chipSet,
     circularProgress,
     loadingIndicator,
+    skeleton,
     dialog,
     dragHandle,
     splitter,

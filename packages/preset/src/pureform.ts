@@ -118,6 +118,7 @@ import { SEARCH_VIEW_KEYFRAMES, searchView } from "./components/search-view";
 import { createSelect } from "./components/select";
 import { separator } from "./components/separator";
 import { DEFAULT_SHAPES } from "./components/shaped";
+import { SKELETON_KEYFRAMES, skeleton } from "./components/skeleton";
 import type { Shapes } from "./components/shaped";
 import type { Densities } from "./components/shared";
 import { SHEET_KEYFRAMES } from "./components/sheet";
@@ -383,6 +384,7 @@ const defaultComponents = <G extends string>(
         linearProgress: createLinearProgress(theme.color.groups),
         circularProgress: createCircularProgress(theme.color.groups),
         loadingIndicator: createLoadingIndicator(theme.color.groups),
+        skeleton,
         separator,
         field,
         label,
@@ -614,6 +616,7 @@ export const pureform = <
                 keyframes: {
                     ...PROGRESS_KEYFRAMES,
                     ...LOADING_INDICATOR_KEYFRAMES,
+                    ...SKELETON_KEYFRAMES,
                     ...OVERLAY_KEYFRAMES,
                     ...FAB_MENU_KEYFRAMES,
                     ...SHEET_KEYFRAMES,

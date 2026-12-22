@@ -25,6 +25,7 @@ export const COMPONENT_NAMES = [
     "SelectionList",
     "CircularProgress",
     "LoadingIndicator",
+    "Skeleton",
     "Dialog",
     "DragHandle",
     "Fab",

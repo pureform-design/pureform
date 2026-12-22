@@ -3500,6 +3500,56 @@ export const loadingIndicatorAnatomy = {
     },
 } as const satisfies ComponentAnatomy;
 
+export const skeletonAnatomy = {
+    name: "skeleton",
+    scope: "skeleton",
+    root: "root",
+    partNames: ["root", "placeholder", "shimmer", "content"],
+    parts: {
+        root: {
+            name: "root",
+            attribute: "root",
+            testId: "pf-skeleton-root",
+            parent: null,
+            children: ["placeholder", "content"],
+            styled: true,
+            mirror: false,
+        },
+        placeholder: {
+            name: "placeholder",
+            attribute: "placeholder",
+            testId: "pf-skeleton-placeholder",
+            parent: "root",
+            children: ["shimmer"],
+            styled: true,
+            mirror: false,
+        },
+        shimmer: {
+            name: "shimmer",
+            attribute: "shimmer",
+            testId: "pf-skeleton-shimmer",
+            parent: "placeholder",
+            children: [],
+            styled: true,
+            mirror: false,
+        },
+        content: {
+            name: "content",
+            attribute: "content",
+            testId: "pf-skeleton-content",
+            parent: "root",
+            children: [],
+            styled: true,
+            mirror: false,
+        },
+    },
+    variants: {
+        shape: ["rectangle", "text", "circle"],
+        animation: ["pulse", "shimmer", "none"],
+        loading: ["true", "false"],
+    },
+} as const satisfies ComponentAnatomy;
+
 export const separatorAnatomy = {
     name: "separator",
     scope: "separator",
@@ -6669,6 +6719,7 @@ export const anatomy = {
     linearProgress: linearProgressAnatomy,
     circularProgress: circularProgressAnatomy,
     loadingIndicator: loadingIndicatorAnatomy,
+    skeleton: skeletonAnatomy,
     separator: separatorAnatomy,
     field: fieldAnatomy,
     label: labelAnatomy,
@@ -7025,6 +7076,12 @@ export const testIds = {
         root: "pf-loading-indicator-root",
         container: "pf-loading-indicator-container",
         indicator: "pf-loading-indicator-indicator",
+    },
+    skeleton: {
+        root: "pf-skeleton-root",
+        placeholder: "pf-skeleton-placeholder",
+        shimmer: "pf-skeleton-shimmer",
+        content: "pf-skeleton-content",
     },
     separator: { root: "pf-separator-root" },
     field: { root: "pf-field-root" },

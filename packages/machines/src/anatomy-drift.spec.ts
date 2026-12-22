@@ -19,6 +19,7 @@ import {
     paginatorAnatomy,
     ratingAnatomy,
     searchViewAnatomy,
+    skeletonAnatomy,
     sliderAnatomy,
     splitterAnatomy,
     colorPickerAnatomy,
@@ -59,6 +60,7 @@ import { anatomy as numberInput } from "./number-input/number-input.anatomy";
 import { anatomy as paginator } from "./paginator/paginator.anatomy";
 import { anatomy as pinInput } from "./pin-input/pin-input.anatomy";
 import { anatomy as rating } from "./rating-group";
+import { anatomy as skeleton } from "./skeleton/skeleton.anatomy";
 import { anatomy as slider } from "./slider/slider.anatomy";
 import { anatomy as snackbar } from "./snackbar/snackbar.anatomy";
 import { anatomy as splitter } from "./splitter/splitter.anatomy";
@@ -104,6 +106,7 @@ const pairs: Record<string, Pair> = {
     paginator: { machine: paginator, preset: paginatorAnatomy },
     rating: { machine: rating, preset: ratingAnatomy },
     searchView: { machine: searchView, preset: searchViewAnatomy },
+    skeleton: { machine: skeleton, preset: skeletonAnatomy },
     slider: { machine: slider, preset: sliderAnatomy },
     snackbar: { machine: snackbar, preset: snackbarAnatomy },
     stepper: { machine: stepper, preset: stepperAnatomy },

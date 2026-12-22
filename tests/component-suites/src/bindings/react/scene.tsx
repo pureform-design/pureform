@@ -51,6 +51,7 @@ import { LinearProgress } from "@pureform/react/linear-progress";
 import { List } from "@pureform/react/list";
 import { ListItem } from "@pureform/react/list-item";
 import { LoadingIndicator } from "@pureform/react/loading-indicator";
+import { Skeleton } from "@pureform/react/skeleton";
 import { Media } from "@pureform/react/media";
 import { Menu } from "@pureform/react/menu";
 import { NativeSelect } from "@pureform/react/native-select";
@@ -192,6 +193,7 @@ export const components: Record<ComponentName, ComponentType<never>> = {
     SelectionList,
     CircularProgress,
     LoadingIndicator,
+    Skeleton,
     Dialog,
     DragHandle,
     Splitter,

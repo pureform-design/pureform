@@ -67,6 +67,7 @@ interface ComponentHosts {
     linearProgress: import("./progress").LinearProgressHosts;
     circularProgress: import("./progress").CircularProgressHosts;
     loadingIndicator: import("./loading-indicator/loading-indicator").LoadingIndicatorHosts;
+    skeleton: import("./skeleton/skeleton").SkeletonHosts;
     dateInput: import("./date-input/date-input").DateInputHosts;
     datePicker: import("./date-picker/date-picker").DatePickerHosts;
     calendarCell: { readonly root: "View"; readonly trigger: "Pressable" };

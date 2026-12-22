@@ -90,6 +90,10 @@
             "types": "./dist/snackbar/index.d.ts",
             "import": "./dist/snackbar.mjs"
         },
+        "./skeleton": {
+            "types": "./dist/skeleton/index.d.ts",
+            "import": "./dist/skeleton.mjs"
+        },
         "./stepper": {
             "types": "./dist/stepper/index.d.ts",
             "import": "./dist/stepper.mjs"

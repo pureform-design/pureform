@@ -21,6 +21,7 @@ export default createConfig({
                     chip: "src/chip/index.ts",
                     "circular-progress": "src/circular-progress/index.ts",
                     "loading-indicator": "src/loading-indicator/index.ts",
+                    skeleton: "src/skeleton/index.ts",
                     "date-picker": "src/date-picker/index.ts",
                     "docked-date-picker": "src/docked-date-picker/index.ts",
                     "date-input": "src/date-input/index.ts",

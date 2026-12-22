@@ -181,6 +181,9 @@ export const COMPONENT_USAGE = {
     "loading-indicator": {
         entries: { loadingIndicator: same("variant", "color") },
     },
+    skeleton: {
+        entries: { skeleton: same("shape", "animation") },
+    },
     // A `ul` around list items; the ready-made renders a list item per entry, in the list's
     // density, color, and leading type. A segmented list sets each item's position.
     list: {

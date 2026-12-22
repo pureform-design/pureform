@@ -574,6 +574,8 @@ describe("generate with the CSS target", () => {
                     "linearProgressWaveRtl",
                     "searchViewFromEnd",
                     "searchViewFromStart",
+                    "skeletonShimmer",
+                    "skeletonShimmerRtl",
                 ]);
                 expect(pruned.length).toBeLessThan(full.length);
             },
