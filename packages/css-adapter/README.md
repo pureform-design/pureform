@@ -205,7 +205,7 @@ export const button: ClassFactory<"button"> = (s) =>
 | `classPrefix`    | none           | The class prefix: `pf` gives `.pf-button`. Pass it to `classesFor` too |
 | `themeAttribute` | `data-theme`   | The attribute that switches named themes: `[data-theme=teal]`          |
 | `layer`          | `pureform`     | The cascade layer everything sits in, or `false` for none              |
-| `reset`          | `"components"` | `"components"` to emit a reset scoped to component classes, or `false` |
+| `reset`          | `"components"` | `"components"` to emit a reset scoped to pureform parts, or `false`    |
 
 `DEFAULT_THEME_ATTRIBUTE` and `themeAttributeOf(options)` give the theme attribute in effect.
 
@@ -235,14 +235,14 @@ By default, `compileCss` emits a **component-scoped reset** (`reset: "components
 `reset: false` to omit it.
 
 1. **Component-scoped reset (`reset: "components"`, default)** — scopes component-critical rules
-   strictly to pureform's generated component and slot classes via `:is(.pf-button, ...)` inside
+   strictly to pureform component parts via `:where([data-pf-part])` inside
    `@layer pureform.reset` (or `@layer reset` ahead of `base, variants, compounds` when
-   `layer: false`), so pureform coexists with an existing CSS reset:
+   `layer: false`), so pureform coexists with an existing CSS reset without selector bloat:
 
     ```ts
     const css = compileCss(config, { classPrefix: "pf" });
     // Or generate it as its own stylesheet:
-    const resetCss = compileComponentReset(config, { classPrefix: "pf" });
+    const resetCss = compileComponentReset(config);
     // Or disable it:
     const bareCss = compileCss(config, { reset: false });
     ```
@@ -259,21 +259,21 @@ By default, `compileCss` emits a **component-scoped reset** (`reset: "components
     It works with the Panda adapter too, if you turn Panda's preflight off.
 
     **Cascade notes:**
-    - **Layers beat specificity:** `:is(.pf-button, ...)` carries class specificity `(0, 1, 0)`, so
-      it beats lower-specificity universal/element rules in the same or earlier cascade layers while
-      still yielding to `pureform.components` by layer order. However, an **unlayered** host reset
-      still overrides layered pureform styles — put the host reset in an earlier `@layer` (for
-      example `@layer host-reset, pureform.reset, pureform.tokens, pureform.components;`) if it
-      conflicts.
+    - **Zero specificity & layer order:** `:where([data-pf-part])` (and its `&:where(...)`
+      sub-rules) carry `(0, 0, 0)` specificity and sit in `@layer pureform.reset`, so component
+      rules and user utility classes always win. However, an **unlayered** host reset still
+      overrides layered pureform styles — put the host reset in an earlier `@layer` (for example
+      `@layer host-reset, pureform.reset, pureform.tokens, pureform.components;`) if it conflicts.
     - **Standalone `layer: false` load order:** When using `compileComponentReset` separately with
       `layer: false`, import the reset stylesheet _before_ `compileCss`'s stylesheet (or predeclare
       `@layer reset, base, variants, compounds;`) so `@layer reset` is established ahead of
       component layers.
-    - **Class namespace & self-only scoping:** Rules match pureform's component and slot class
-      names on the element itself (not arbitrary user children inside `Card` or `Dialog`). If your
-      host app already uses unprefixed class names matching configured components (such as
-      `.button`), set `classPrefix` so the reset matches only pureform's namespace. Page-level
-      defaults (`html`, `body`, `min-height: 100dvh`) stay in the separate `reset.css`.
+    - **Self-only scoping & headless HTML:** Every component part rendered by `@pureform/solid` and
+      `@pureform/react` carries `data-pf-part`, so rules match pureform parts themselves (never
+      arbitrary user children inside `Card` or `Dialog`). If you use `classesFor` in plain HTML
+      without a pureform binding, either add `data-pf-part` to those elements or import the
+      page-wide `reset.css`. Page-level defaults (`html`, `body`, `min-height: 100dvh`) stay in
+      the separate `reset.css`.
 
 ## Older browsers and Lightning CSS
 

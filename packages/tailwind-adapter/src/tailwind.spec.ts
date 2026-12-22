@@ -201,7 +201,7 @@ describe("compileTailwind", () => {
     it("emits a component-scoped reset inside components > pureform.reset by default", async () => {
         const withReset = compileTailwind(config, { classPrefix: "pf" });
         expect(withReset).toContain("@layer pureform.reset {");
-        expect(withReset).toContain(".pf-button__root");
+        expect(withReset).toContain(":where([data-pf-part]) {");
         const out = await build(withReset, ["bg-primary"]);
         expect(out).toContain("@layer pureform.reset");
         expect(out).toContain("border: 0 solid");

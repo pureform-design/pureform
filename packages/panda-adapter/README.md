@@ -63,10 +63,12 @@ export default defineConfig({
 
 By default (`reset: "components"`), `compilePreset` emits component-critical reset rules into
 `globalCss` (`@layer base`, ahead of `@layer recipes` and `@layer utilities`), scoped strictly to
-pureform's recipe and slot classes (`:is(.pf-button__root, ...)`). Pass `reset: false` to omit it.
-Set `pandaPrefix` if your host app uses unprefixed class names that collide with component names.
-This lets an app disable Panda's global `preflight: false` to avoid interfering with another reset
-while keeping pureform components intact.
+pureform component parts via `:where([data-pf-part])`. Pass `reset: false` to omit it.
+Every component part rendered by `@pureform/solid` and `@pureform/react` carries `data-pf-part`,
+letting an app disable Panda's global `preflight: false` to avoid interfering with another reset
+while keeping pureform components intact and avoiding selector bloat. If you apply Panda recipe
+classes directly to plain HTML without a pureform binding, either add `data-pf-part` to those
+elements or keep `preflight: true`.
 
 ### `@pureform/panda-adapter/codegen`
 

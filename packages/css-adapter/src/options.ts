@@ -19,9 +19,9 @@ export interface CssOptions {
     themeAttribute?: string;
     /** The cascade layer everything sits in, or `false` for none. Default `pureform`. */
     layer?: string | false;
-    /** Emit a reset scoped to pureform's component and slot classes (`"components"`), or omit it
-     *  (`false`). Default `"components"`; import `@pureform/css-adapter/reset.css` for a page-wide
-     *  reset. */
+    /** Emit a reset scoped to pureform component parts (`:where([data-pf-part])`) (`"components"`),
+     *  or omit it (`false`). Default `"components"`; import `@pureform/css-adapter/reset.css` for a
+     *  page-wide reset. */
     reset?: "components" | false;
     /** The target id read from `platform(...)` nodes and `rawRules`. Default `css`. */
     target?: string;

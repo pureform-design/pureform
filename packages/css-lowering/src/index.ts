@@ -30,7 +30,11 @@ export {
     MOTION_SAFE_RULES,
     MOTION_STYLES,
 } from "./motion";
-export { componentResetSelectors, componentResetStyles } from "./reset";
+export {
+    COMPONENT_RESET_SELECTOR,
+    componentResetSelectors,
+    componentResetStyles,
+} from "./reset";
 export type { ComponentResetOptions } from "./reset";
 export { themeVars } from "./runtime";
 export {
