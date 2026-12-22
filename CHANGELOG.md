@@ -1,3 +1,8 @@
+## [v0.1.0-rc.7] - 2026-12-22
+
+#### Performance
+- (**adapters**) scope component reset via [data-pf-part] (#84) - (722ba85) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.6] - 2026-12-22
 
 #### Bug Fixes

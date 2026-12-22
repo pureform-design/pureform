@@ -1,6 +1,6 @@
 {
     "name": "@pureform/icons-material-symbols",
-    "version": "0.1.0-rc.6",
+    "version": "0.1.0-rc.7",
     "description": "Material Symbols icon integration for Pureform (React, Solid, React Native)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
