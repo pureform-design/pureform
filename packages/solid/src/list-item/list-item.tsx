@@ -458,19 +458,17 @@ const partUnstyled = (
  *  `swipeAction` when it's created, in a frame with it. */
 function ReadyMade(props: ListItemProps): JSX.Element {
     const slots = createSlotProps(props);
-    const regionContent =
-        "region" in props
-            ? // oxlint-disable-next-line solid/reactivity -- only allocates a memo when the prop key is present, keeping plain rows within the reactive-node budget
-              createMemo(() => props.region)
-            : undefined;
+    const regionContent = untrack(() => "region" in props)
+        ? // oxlint-disable-next-line solid/reactivity -- only allocates a memo when the prop key is present, keeping plain rows within the reactive-node budget
+          createMemo(() => props.region)
+        : undefined;
     const expandable =
         regionContent !== undefined &&
         untrack(() => isPresent(regionContent()));
-    const swipeActionContent =
-        "swipeAction" in props
-            ? // oxlint-disable-next-line solid/reactivity -- only allocates a memo when the prop key is present, keeping plain rows within the reactive-node budget
-              createMemo(() => props.swipeAction)
-            : undefined;
+    const swipeActionContent = untrack(() => "swipeAction" in props)
+        ? // oxlint-disable-next-line solid/reactivity -- only allocates a memo when the prop key is present, keeping plain rows within the reactive-node budget
+          createMemo(() => props.swipeAction)
+        : undefined;
     const swipeable =
         swipeActionContent !== undefined &&
         untrack(() => isPresent(swipeActionContent()));
