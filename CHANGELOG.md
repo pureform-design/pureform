@@ -1,3 +1,14 @@
+## [v0.1.0-rc.6] - 2026-12-22
+
+#### Bug Fixes
+- (**preset**) add M3 vertical padding to Tree and row-based components - (c9e8436) - Clarence Manuel
+- (**preset**) make row vertical padding density-aware and anchor vertical stepper trigger - (51fc4b0) - Clarence Manuel
+- (**preset**) align vertical stepper indicator with alignSelf so labels stay centered - (b437c88) - Clarence Manuel
+- (**solid**) clear reactivity warnings - (01fa665) - Clarence Manuel
+- (**solid**) drop an unused lint suppression from the date pickers - (440f17a) - Clarence Manuel
+- (**solid**) keep initial input values in server markup and on replaced inputs - (f574709) - Clarence Manuel
+- clear non-React lint warnings - (bc31cad) - Clarence Manuel
+
 ## [v0.1.0-rc.5] - 2026-12-22
 
 #### Bug Fixes

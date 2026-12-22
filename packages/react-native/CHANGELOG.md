@@ -1,3 +1,8 @@
+## [v0.1.0-rc.6] - 2026-12-22
+
+#### Bug Fixes
+- clear non-React lint warnings - (bc31cad) - Clarence Manuel
+
 ## [v0.1.0-rc.5] - 2026-12-22
 
 #### Bug Fixes
