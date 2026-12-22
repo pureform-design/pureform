@@ -51,7 +51,7 @@ describe("Skeleton", () => {
         await render(<Skeleton shape="circle" animation="shimmer" />);
         expect(computed("pf-skeleton-root").width).toBe("40px");
         expect(computed("pf-skeleton-root").height).toBe("40px");
-        expect(computed("pf-skeleton-shimmer").opacity).toBe("0.65");
+        expect(computed("pf-skeleton-shimmer").opacity).toBe("0.85");
     });
 
     it("hides placeholder and reveals content when loading becomes false", async () => {
