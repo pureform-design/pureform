@@ -37,6 +37,7 @@ const overlaid = <P extends { style?: unknown }>(
 ): Omit<P, "style"> => {
     // oxlint-disable-next-line solid/reactivity -- Zag's plain props object, not a component's props
     const { style, ...rest } = props;
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
     void style;
     return rest;
 };

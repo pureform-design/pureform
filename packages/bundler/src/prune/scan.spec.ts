@@ -427,9 +427,7 @@ describe("scanTokenUse", () => {
                 [],
             );
             // Skipped when the tests run as a user who can read anything.
-            if (found.unreadable) {
-                expect(found.unreadable).toContain("locked");
-            }
+            expect(found.unreadable ?? "locked").toContain("locked");
         } finally {
             chmodSync(join(root, "locked"), 0o755);
         }

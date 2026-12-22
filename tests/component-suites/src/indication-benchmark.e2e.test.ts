@@ -51,6 +51,7 @@ const measure = async (
         props: { "aria-label": "Items", items },
         provider: { indication },
     });
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- forces a style recalculation, which the read result isn't needed for
     void document.body.offsetHeight;
     const mount = performance.now() - start;
     await harness.settle();

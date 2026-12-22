@@ -317,6 +317,7 @@ describe("wired into Zag's checkbox", () => {
                 spread(root, api.getRootProps());
                 // Without Zag's visually hidden style, so the pointer can reach it.
                 const { style, ...inputProps } = api.getHiddenInputProps();
+                // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
                 void style;
                 spread(input, inputProps);
                 // After Zag's props, which write the current state as the default.

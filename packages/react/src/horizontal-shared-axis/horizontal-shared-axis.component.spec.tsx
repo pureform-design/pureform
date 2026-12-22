@@ -97,6 +97,7 @@ describe("HorizontalSharedAxis", () => {
         ).toBe(false);
         // Let the browser see the page at rest, as a frame would, so its next animation is a new
         // one rather than the finished one with the same name.
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- forces a style recalculation, which the read result isn't needed for
         for (const page of pages()) void getComputedStyle(page).animationName;
         await index.set(1);
         await settle();

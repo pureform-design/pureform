@@ -39,6 +39,7 @@ describe("the web factory", () => {
         });
         // @ts-expect-error states aren't in a web selection
         button({ pressed: true });
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         void partial;
     });
 

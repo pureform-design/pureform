@@ -66,6 +66,7 @@ function Checkbox(props: CheckboxProps) {
     });
     const hiddenInput = () => {
         const { style, ...rest } = api().getHiddenInputProps();
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
         void style;
         return rest;
     };

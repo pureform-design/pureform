@@ -4,8 +4,8 @@
 // Narrow a run by project and story: `bunx vitest run -c vitest.config.storybook.ts
 // --project storybook/native -t Button`.
 
-import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { zagOptimizeDeps } from "@pureform/vitest-config/zag";
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 

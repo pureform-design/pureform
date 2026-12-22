@@ -52,6 +52,7 @@ it("keeps ready-made and composed values, defaults and callbacks mode-dependent"
         multiple: true,
         onValueChange: ({ value }: { value: string | null }) => value,
     };
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- marks the value used, for the type check
     void [
         arrayValue,
         arrayDefault,

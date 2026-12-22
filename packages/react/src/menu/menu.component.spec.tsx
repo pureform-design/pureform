@@ -587,6 +587,7 @@ describe("Menu, submenus", () => {
         const content = () => contents()[0]!;
         // A user event can take seconds on a loaded machine, longer than a drill step's motion, so
         // each animation holds where it starts until the test is done looking.
+        // oxlint-disable-next-line typescript/unbound-method -- called back with the element's `this`
         const animate = Element.prototype.animate;
         const holding = vi
             .spyOn(Element.prototype, "animate")

@@ -39,7 +39,7 @@ describe("reset.css", () => {
     });
 
     it("balances its braces", () => {
-        checkBalancedBraces(reset);
+        expect(() => checkBalancedBraces(reset)).not.toThrow();
     });
 });
 
