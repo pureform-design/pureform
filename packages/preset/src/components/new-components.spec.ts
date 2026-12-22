@@ -111,6 +111,57 @@ describe("rows", () => {
         expect(css).toContain("tertiaryContainer");
         expect(menu.recipe.compoundVariants ?? []).toEqual([]);
     });
+
+    it("pad menu items on the row itself and keep horizontal nav items minHeight-based", () => {
+        const compiled = compilePreset(pureform()).theme?.slotRecipes;
+        const menuBase = compiled?.menu?.base as Record<
+            string,
+            Record<string, unknown>
+        >;
+        expect(menuBase.item?.paddingBlockStart).toBe(
+            "max(0px, calc(token(spacing.2) + calc(token(sizes.densityOffset) / 2)))",
+        );
+        expect(menuBase.item?.paddingBlockEnd).toBe(
+            "max(0px, calc(token(spacing.2) + calc(token(sizes.densityOffset) / 2)))",
+        );
+        expect(menuBase.itemContent?.paddingBlockStart).toBeUndefined();
+        expect(menuBase.itemContent?.paddingBlockEnd).toBeUndefined();
+
+        const barBase = compiled?.navigationBar?.base as Record<
+            string,
+            Record<string, unknown>
+        >;
+        expect(barBase.root?.height).toBeUndefined();
+        expect(barBase.root?.minHeight).toBeDefined();
+
+        const barHorizontal = (
+            compiled?.navigationBar?.variants?.itemLayout as Record<
+                string,
+                Record<string, Record<string, unknown>>
+            >
+        )?.horizontal?.item;
+        expect(barHorizontal?.height).toBeUndefined();
+        expect(barHorizontal?.minHeight).toBeDefined();
+        expect(barHorizontal?.paddingBlockStart).toBe("token(spacing.2)");
+        expect(barHorizontal?.paddingBlockEnd).toBe("token(spacing.2)");
+
+        const railExpanded = (
+            compiled?.navigationRail?.variants?.expanded as Record<
+                string,
+                Record<string, Record<string, unknown>>
+            >
+        )?.true;
+        expect(railExpanded?.item?.height).toBeUndefined();
+        expect(railExpanded?.item?.minHeight).toBeDefined();
+        expect(railExpanded?.item?.paddingBlockStart).toBe("token(spacing.2)");
+        expect(railExpanded?.item?.paddingBlockEnd).toBe("token(spacing.2)");
+        expect(railExpanded?.sectionLabel?.paddingBlockStart).toBe(
+            "token(spacing.2)",
+        );
+        expect(railExpanded?.sectionLabel?.paddingBlockEnd).toBe(
+            "token(spacing.2)",
+        );
+    });
 });
 
 describe("tabs", () => {

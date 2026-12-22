@@ -269,19 +269,18 @@ export const navParts = (
  *  stays the item's. `height` is the pill's. */
 export const navHorizontalParts = (
     ref: (token: NavToken) => AliasNode,
-    height: ValueNode & StyleMap["height"],
+    height: ValueNode & StyleMap["minHeight"],
 ) => ({
     item: {
         position: relative,
         flexDirection: row,
         alignItems: center,
         justifyContent: start,
-        height,
         minHeight: height,
         paddingInlineStart: ref("horizontalPadding"),
         paddingInlineEnd: ref("horizontalPadding"),
-        paddingBlockStart: px(0),
-        paddingBlockEnd: px(0),
+        paddingBlockStart: spacing("2"),
+        paddingBlockEnd: spacing("2"),
         gap: px(0),
         borderRadius: radius("full"),
         states: {

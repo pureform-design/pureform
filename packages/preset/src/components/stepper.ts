@@ -34,6 +34,7 @@ import {
     column,
     div,
     flex,
+    max,
     pct,
     px,
     relative,
@@ -53,6 +54,7 @@ import {
     collapseTransition,
     componentTokens,
     defaultDensities,
+    densePadding,
     DENSITY_TOKEN,
     densitySteps,
     densityTokenVariant,
@@ -176,6 +178,14 @@ export const createStepper = <D extends string = MaterialDensity>(
                         minHeight: headerHeight,
                         paddingInlineStart: ref("paddingInline"),
                         paddingInlineEnd: ref("paddingInline"),
+                        paddingBlockStart: densePadding(
+                            spacing("2"),
+                            ref("densityOffset"),
+                        ),
+                        paddingBlockEnd: densePadding(
+                            spacing("2"),
+                            ref("densityOffset"),
+                        ),
                         borderRadius: ref("radius"),
                         backgroundColor: stateLayer(ref, {
                             base: ref("container"),
@@ -272,6 +282,23 @@ export const createStepper = <D extends string = MaterialDensity>(
                                     ref("connectorLength"),
                                 ),
                             },
+                            trigger: {
+                                paddingBlockStart: max(
+                                    px(0),
+                                    sub(
+                                        div(headerHeight, unitless(2)),
+                                        div(ref("indicatorSize"), unitless(2)),
+                                    ),
+                                ),
+                                paddingBlockEnd: max(
+                                    px(0),
+                                    sub(
+                                        div(headerHeight, unitless(2)),
+                                        div(ref("indicatorSize"), unitless(2)),
+                                    ),
+                                ),
+                            },
+                            indicator: { alignSelf: start },
                             separator: {
                                 position: absolute,
                                 insetBlockStart: add(

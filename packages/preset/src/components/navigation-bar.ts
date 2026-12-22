@@ -87,7 +87,7 @@ export const createNavigationBar = <const G extends string = ColorGroup>(
                         ),
                         display: flex,
                         flexDirection: row,
-                        height: ref("height"),
+                        minHeight: ref("height"),
                     },
                     item: parts.item,
                     indicator: parts.indicator,

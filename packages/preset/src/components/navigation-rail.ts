@@ -219,6 +219,8 @@ export const createNavigationRail = <const G extends string = ColorGroup>(
                                 paddingInlineEnd: ref(
                                     "sectionLabelPaddingInline",
                                 ),
+                                paddingBlockStart: spacing("2"),
+                                paddingBlockEnd: spacing("2"),
                                 textStyle: textStyle("titleSmall"),
                                 color: ref("sectionLabelColor"),
                             },

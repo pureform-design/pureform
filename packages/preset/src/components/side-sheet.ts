@@ -119,6 +119,8 @@ export const sideSheet = pf.slotComponent({
                 minHeight: ref("headerHeight"),
                 paddingInlineStart: ref("padding"),
                 paddingInlineEnd: ref("buttonInset"),
+                paddingBlockStart: spacing("2"),
+                paddingBlockEnd: spacing("2"),
             },
             // An icon button, pulled toward the start edge, so it sits `buttonInset` from it as
             // the close button does from the end.

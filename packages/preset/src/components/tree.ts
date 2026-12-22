@@ -58,6 +58,7 @@ import {
     DEFAULT_GROUP,
     defaultDensities,
     defaultGroups,
+    densePadding,
     DENSITY_TOKEN,
     densitySteps,
     disabledColor,
@@ -202,6 +203,14 @@ export const createTree = <
                         gap: ref("gap"),
                         paddingInlineStart: ref("paddingInline"),
                         paddingInlineEnd: ref("paddingInline"),
+                        paddingBlockStart: densePadding(
+                            spacing("2"),
+                            ref("densityOffset"),
+                        ),
+                        paddingBlockEnd: densePadding(
+                            spacing("2"),
+                            ref("densityOffset"),
+                        ),
                         borderRadius: ref("nodeRadius"),
                         rawRules: { css: branchRow },
                     },

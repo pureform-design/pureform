@@ -144,4 +144,16 @@ describe("tree", () => {
         );
         expect(JSON.stringify(base.indicator)).toContain("rotate(180deg)");
     });
+
+    it("gives nodes vertical padding and minHeight so wrapped labels keep breathing room", () => {
+        const node = recipe("tree").base.node!;
+        expect(node.paddingBlockStart).toBe(
+            "max(0px, calc(token(spacing.2) + calc(var(--components-tree-densityOffset, token(sizes.densityOffset)) / 2)))",
+        );
+        expect(node.paddingBlockEnd).toBe(
+            "max(0px, calc(token(spacing.2) + calc(var(--components-tree-densityOffset, token(sizes.densityOffset)) / 2)))",
+        );
+        expect(node.minHeight).toBeDefined();
+        expect(node.height).toBeUndefined();
+    });
 });

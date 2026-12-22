@@ -87,6 +87,8 @@ export const fullscreenDialog = pf.slotComponent({
                 minHeight: ref("headerHeight"),
                 paddingInlineStart: ref("headerPadding"),
                 paddingInlineEnd: ref("headerPadding"),
+                paddingBlockStart: spacing("2"),
+                paddingBlockEnd: spacing("2"),
             },
             closeTrigger: { flexShrink: unitless(0) },
             headline: {

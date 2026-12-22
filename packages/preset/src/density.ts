@@ -1,6 +1,6 @@
 // Density step and offset helpers for Material component specs.
 
-import { add, mul, px, unitless } from "@pureform/core/ast";
+import { add, div, max, mul, px, unitless } from "@pureform/core/ast";
 import type { NumericValue, StyleMap } from "@pureform/core/ast";
 import {
     MATERIAL_DENSITIES,
@@ -47,6 +47,13 @@ export const densityOffset = (units: number): NumericValue =>
 /** A size at the theme's density. */
 export const dense = (value: NumericValue): NumericValue =>
     add(value, THEME_DENSITY);
+
+/** Vertical padding that scales down by half the density offset per side (clamped at 0) so dense
+ *  single-line steps keep their exact `minHeight` while wrapped labels retain breathing room. */
+export const densePadding = (
+    value: NumericValue,
+    offset: NumericValue = THEME_DENSITY,
+): NumericValue => max(px(0), add(value, div(offset, unitless(2))));
 
 type SlotStyles = Record<string, StyleMap>;
 
