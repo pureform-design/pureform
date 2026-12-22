@@ -1,3 +1,10 @@
+## [v0.1.0-rc.6] - 2026-12-22
+
+#### Bug Fixes
+- (**preset**) add M3 vertical padding to Tree and row-based components - (c9e8436) - Clarence Manuel
+- (**preset**) make row vertical padding density-aware and anchor vertical stepper trigger - (51fc4b0) - Clarence Manuel
+- (**preset**) align vertical stepper indicator with alignSelf so labels stay centered - (b437c88) - Clarence Manuel
+
 ## [v0.1.0-rc.5] - 2026-12-22
 
 #### Bug Fixes
