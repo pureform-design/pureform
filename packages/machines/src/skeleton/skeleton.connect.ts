@@ -70,6 +70,7 @@ export function connect<T extends PropTypes>(
                 id: dom.getContentId(scope),
                 dir: prop("dir"),
                 "aria-hidden": loading ? true : undefined,
+                inert: loading ? true : undefined,
             });
         },
     };

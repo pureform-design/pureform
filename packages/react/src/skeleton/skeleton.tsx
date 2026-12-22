@@ -123,7 +123,11 @@ function ReadyMade(props: SkeletonProps): ReactNode {
     } = props;
     const slot = useSlotProps(props);
     return (
-        <Root {...rootProps} {...(slot("root") as object)}>
+        <Root
+            {...rootProps}
+            {...(slot("root") as object)}
+            unstyled={rootProps.unstyled}
+        >
             <Placeholder {...slot("placeholder")}>
                 <Shimmer {...slot("shimmer")} />
             </Placeholder>

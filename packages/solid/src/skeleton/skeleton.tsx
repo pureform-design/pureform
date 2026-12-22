@@ -134,7 +134,7 @@ function ReadyMade(props: SkeletonProps): JSX.Element {
     const shimmer = slots("shimmer");
     const content = slots("content");
     return (
-        <Root {...own} {...root}>
+        <Root {...own} {...root} unstyled={props.unstyled}>
             <Placeholder {...placeholder}>
                 <Shimmer {...shimmer} />
             </Placeholder>

@@ -48,6 +48,7 @@ describe("skeleton machine", () => {
         expect(placeholder.hidden).toBe(false);
         expect(placeholder.getAttribute("aria-hidden")).toBe("true");
         expect(content.getAttribute("aria-hidden")).toBe("true");
+        expect(content.hasAttribute("inert")).toBe(true);
     });
 
     it("transitions between loading and loaded via actions and notifies onLoadingChange", async () => {
@@ -66,6 +67,7 @@ describe("skeleton machine", () => {
         expect(root.hasAttribute("role")).toBe(false);
         expect(placeholder.hidden).toBe(true);
         expect(content.hasAttribute("aria-hidden")).toBe(false);
+        expect(content.hasAttribute("inert")).toBe(false);
         expect(onLoadingChange).toHaveBeenCalledWith({ loading: false });
 
         api().toggleLoading();

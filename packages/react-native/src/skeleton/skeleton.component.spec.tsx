@@ -52,6 +52,9 @@ describe("Skeleton", () => {
         expect(computed("pf-skeleton-root").width).toBe("40px");
         expect(computed("pf-skeleton-root").height).toBe("40px");
         expect(computed("pf-skeleton-shimmer").opacity).toBe("0.85");
+        expect(computed("pf-skeleton-shimmer").backgroundColor).not.toBe(
+            "rgba(0, 0, 0, 0)",
+        );
     });
 
     it("hides placeholder and reveals content when loading becomes false", async () => {

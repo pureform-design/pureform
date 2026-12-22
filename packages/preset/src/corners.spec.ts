@@ -29,13 +29,16 @@ describe("corner shape", () => {
     });
 
     it("adds nothing for round corners", () => {
-        const { timePicker, ...plain } =
+        const { timePicker, skeleton, ...plain } =
             compilePreset(pureform()).theme?.slotRecipes ?? {};
         expect(JSON.stringify(plain)).not.toContain("cornerShape");
-        // The time picker's dial keeps its own round corner whatever the theme's.
+        // The time picker's dial and skeleton's circle keep their own round corners whatever the theme's.
         expect(JSON.stringify(timePicker?.base?.root)).not.toContain(
             "cornerShape",
         );
+        expect(
+            JSON.stringify(skeleton?.variants?.shape?.rectangle),
+        ).not.toContain("cornerShape");
     });
 
     it("rejects an unknown corner", () => {

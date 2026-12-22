@@ -36,6 +36,7 @@ import {
 import type { StyleMap } from "@pureform/core/ast";
 import { easing, radius } from "@pureform/theme";
 
+import { cornerKeyword } from "../corners";
 import { circle, componentTokens, sys } from "./shared";
 
 const pf = typed();
@@ -48,12 +49,24 @@ export const SKELETON_KEYFRAMES: Record<string, Record<string, StyleMap>> = {
         "100%": { opacity: unitless(1) },
     },
     skeletonShimmer: {
-        from: { transform: transform(translateX(pct(-100))) },
-        to: { transform: transform(translateX(pct(100))) },
+        from: {
+            insetInlineStart: pct(0),
+            transform: transform(translateX(pct(-100))),
+        },
+        to: {
+            insetInlineStart: pct(100),
+            transform: transform(translateX(pct(0))),
+        },
     },
     skeletonShimmerRtl: {
-        from: { transform: transform(translateX(pct(100))) },
-        to: { transform: transform(translateX(pct(-100))) },
+        from: {
+            insetInlineStart: pct(0),
+            transform: transform(translateX(pct(100))),
+        },
+        to: {
+            insetInlineStart: pct(100),
+            transform: transform(translateX(pct(0))),
+        },
     },
 };
 
@@ -160,6 +173,7 @@ export const skeleton = pf.slotComponent({
                         width: ref("circleSize"),
                         height: ref("circleSize"),
                         borderRadius: circle,
+                        cornerShape: cornerKeyword("round"),
                     },
                 },
             },

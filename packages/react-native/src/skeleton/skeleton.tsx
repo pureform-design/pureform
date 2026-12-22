@@ -9,6 +9,7 @@ import type {
     SkeletonPart,
     SkeletonVariantProps,
 } from "@pureform/binding-core";
+import { useTokens } from "@pureform/rn-adapter/react";
 import type { ReactNode } from "react";
 
 import { testIdOf, useControllable, withEngine } from "../parts";
@@ -52,8 +53,18 @@ function SkeletonImpl(props: SkeletonProps): ReactNode {
     } = useComponentSlots<SkeletonPart>(
         "skeleton",
         skeletonSelection(props, loading) as Record<string, unknown>,
+        undefined,
+        undefined,
+        { keyframes: loading },
     );
+    const tokens = useTokens();
     const Drawing = engine.Drawing;
+    const hasDrawing = Boolean(Drawing && selected.drawings.shimmer);
+    const shimmerFallback = !hasDrawing
+        ? (props.tokens?.shimmerColor ??
+          tokens["skeleton.shimmerColor"] ??
+          tokens["colors.surfaceContainerLow"])
+        : undefined;
     const id = (part: SkeletonPart) =>
         testIdOf(skeletonAnatomy, part, props.testId);
     const slot = nativeSlots(props);
@@ -78,7 +89,12 @@ function SkeletonImpl(props: SkeletonProps): ReactNode {
                     {...slot.props("shimmer")}
                     aria-hidden
                     importantForAccessibility="no-hide-descendants"
-                    style={slot.style("shimmer", s.shimmer)}
+                    style={slot.style(
+                        "shimmer",
+                        typeof shimmerFallback === "string"
+                            ? [s.shimmer, { backgroundColor: shimmerFallback }]
+                            : s.shimmer,
+                    )}
                     testID={id("shimmer")}
                 >
                     {Drawing && selected.drawings.shimmer ? (
