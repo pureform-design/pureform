@@ -7,13 +7,13 @@ import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { mergeConfig, type UserWorkspaceConfig } from "vitest/config";
 
-import { commands } from "./src/testing/commands.ts";
+import { closeSsrServer, commands } from "./src/testing/commands.ts";
 import baseConfig from "./vite.config.ts";
 
 const executablePath = process.env.CHROMIUM_PATH;
 
 export default mergeConfig(mergeConfig(baseConfig, componentTestConfig), {
-    plugins: [react()],
+    plugins: [react(), closeSsrServer],
     // Optimized up front, so Vite doesn't reload a test when it finds them.
     optimizeDeps: {
         include: [
