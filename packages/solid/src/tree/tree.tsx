@@ -49,6 +49,7 @@ import {
     createSlotProps,
     iconParts,
     optionalPart,
+    Present,
     useComponent,
 } from "../parts";
 import type {
@@ -438,9 +439,9 @@ function ReadyMade(props: TreeProps): JSX.Element {
 
     return (
         <Root {...own} items={items()} {...root}>
-            <Show when={props.label !== undefined}>
-                <Label {...label}>{props.label}</Label>
-            </Show>
+            <Present value={props.label}>
+                {(content) => <Label {...label}>{content()}</Label>}
+            </Present>
             <TreeElement
                 aria-label={props["aria-label"]}
                 aria-labelledby={props["aria-labelledby"]}

@@ -458,12 +458,28 @@ const partUnstyled = (
  *  `swipeAction` when it's created, in a frame with it. */
 function ReadyMade(props: ListItemProps): JSX.Element {
     const slots = createSlotProps(props);
-    const expandable = untrack(() => isPresent(props.region));
-    const swipeable = untrack(() => isPresent(props.swipeAction));
+    const regionContent =
+        "region" in props
+            ? // oxlint-disable-next-line solid/reactivity -- only allocates a memo when the prop key is present, keeping plain rows within the reactive-node budget
+              createMemo(() => props.region)
+            : undefined;
+    const expandable =
+        regionContent !== undefined &&
+        untrack(() => isPresent(regionContent()));
+    const swipeActionContent =
+        "swipeAction" in props
+            ? // oxlint-disable-next-line solid/reactivity -- only allocates a memo when the prop key is present, keeping plain rows within the reactive-node budget
+              createMemo(() => props.swipeAction)
+            : undefined;
+    const swipeable =
+        swipeActionContent !== undefined &&
+        untrack(() => isPresent(swipeActionContent()));
     // Made where it's placed, inside the providers around it.
     const framed = () =>
         swipeable
-            ? inFrame(props, slots, () => row(props, slots, expandable))
+            ? inFrame(props, slots, swipeActionContent!, () =>
+                  row(props, slots, expandable),
+              )
             : row(props, slots, expandable);
     // oxlint-disable-next-line solid/components-return-once -- `expandable` is read once at setup (untracked); a Show would add a row's memo
     if (!expandable) return framed();
@@ -477,7 +493,7 @@ function ReadyMade(props: ListItemProps): JSX.Element {
         >
             {framed()}
             <Region {...region} unstyled={partUnstyled(props, "region")}>
-                {props.region}
+                {regionContent!()}
             </Region>
         </Expandable>
     );
@@ -487,6 +503,7 @@ function ReadyMade(props: ListItemProps): JSX.Element {
 function inFrame(
     props: ListItemProps,
     slots: (part: PartName<Anatomy>) => PartProps,
+    swipeAction: Accessor<JSX.Element>,
     row: () => JSX.Element,
 ): JSX.Element {
     const frame = slots("frame");
@@ -505,7 +522,7 @@ function inFrame(
         >
             {row()}
             <Action {...action} unstyled={partUnstyled(props, "action")}>
-                {props.swipeAction}
+                {swipeAction()}
             </Action>
         </Frame>
     );

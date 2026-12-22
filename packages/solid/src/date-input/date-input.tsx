@@ -40,7 +40,13 @@ import { IconButton } from "../icon-button";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, plainParts, useComponent, asRoot } from "../parts";
+import {
+    createSlotProps,
+    plainParts,
+    Present,
+    useComponent,
+    asRoot,
+} from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
 import { pickerAction } from "../picker-actions";
 import type { PickerActionProps } from "../picker-actions";
@@ -340,6 +346,10 @@ const READY_MADE_PROPS = [
 function ReadyMadeContent(props: {
     readonly own: DateInputProps;
     readonly slots: (part: PartName<Anatomy>) => PartProps;
+    readonly leadingIcon: Accessor<JSX.Element>;
+    readonly trailingIcon: Accessor<JSX.Element>;
+    readonly prefixText: Accessor<JSX.Element>;
+    readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
     const { api, value, locale, supportingTextId } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
@@ -351,13 +361,15 @@ function ReadyMadeContent(props: {
         <>
             <Header {...slots("header")}>
                 <Headline {...slots("headline")}>
-                    {isPresent(own.headline) ? own.headline : "Select date"}
+                    <Present value={own.headline} fallback="Select date" />
                 </Headline>
                 <SelectedDate {...slots("selectedDate")}>
-                    {selectedDateText(value(), locale()) ??
-                        (isPresent(own.placeholder)
-                            ? own.placeholder
-                            : "Enter date")}
+                    {selectedDateText(value(), locale()) ?? (
+                        <Present
+                            value={own.placeholder}
+                            fallback="Enter date"
+                        />
+                    )}
                 </SelectedDate>
                 <Show when={own.onModeToggle}>
                     <ModeToggle
@@ -372,17 +384,17 @@ function ReadyMadeContent(props: {
             <Divider {...slots("divider")} />
             <Field {...slots("field")}>
                 <Container {...slots("container")}>
-                    <Show when={isPresent(own.leadingIcon)}>
+                    <Show when={isPresent(props.leadingIcon())}>
                         <LeadingIcon
                             mirror={own.mirrorLeadingIcon}
                             {...slots("leadingIcon")}
                         >
-                            {own.leadingIcon}
+                            {props.leadingIcon()}
                         </LeadingIcon>
                     </Show>
-                    <Show when={isPresent(own.prefixText)}>
+                    <Show when={isPresent(props.prefixText())}>
                         <PrefixText {...slots("prefixText")}>
-                            {own.prefixText}
+                            {props.prefixText()}
                         </PrefixText>
                     </Show>
                     <For each={indexes()} keyed={false}>
@@ -410,27 +422,28 @@ function ReadyMadeContent(props: {
                             </Input>
                         )}
                     </For>
-                    <Show when={isPresent(own.suffixText)}>
+                    <Show when={isPresent(props.suffixText())}>
                         <SuffixText {...slots("suffixText")}>
-                            {own.suffixText}
+                            {props.suffixText()}
                         </SuffixText>
                     </Show>
                     <Label {...slots("label")}>
-                        {isPresent(own.label) ? own.label : "Date"}
+                        <Present value={own.label} fallback="Date" />
                     </Label>
-                    <Show when={isPresent(own.trailingIcon)}>
+                    <Show when={isPresent(props.trailingIcon())}>
                         <TrailingIcon
                             mirror={own.mirrorTrailingIcon}
                             {...slots("trailingIcon")}
                         >
-                            {own.trailingIcon}
+                            {props.trailingIcon()}
                         </TrailingIcon>
                     </Show>
                 </Container>
                 <SupportingText {...slots("supportingText")}>
-                    {isPresent(own.supportingText)
-                        ? own.supportingText
-                        : dateFormatHint(locale())}
+                    <Present
+                        value={own.supportingText}
+                        fallback={dateFormatHint(locale())}
+                    />
                 </SupportingText>
             </Field>
             <Actions {...slots("actions")}>
@@ -439,16 +452,14 @@ function ReadyMadeContent(props: {
                     as={Button}
                     variant="text"
                     label={
-                        isPresent(own.cancelLabel) ? own.cancelLabel : "Cancel"
+                        <Present value={own.cancelLabel} fallback="Cancel" />
                     }
                 />
                 <ConfirmTrigger
                     {...own.confirmButtonProps}
                     as={Button}
                     variant="text"
-                    label={
-                        isPresent(own.confirmLabel) ? own.confirmLabel : "OK"
-                    }
+                    label={<Present value={own.confirmLabel} fallback="OK" />}
                 />
             </Actions>
         </>
@@ -460,16 +471,27 @@ function ReadyMadeContent(props: {
 function ReadyMade(props: DateInputProps): JSX.Element {
     const slots = createSlotProps(props);
     const own = omit(props, ...READY_MADE_PROPS) as DateInputRootProps;
+    const leadingIcon = createMemo(() => props.leadingIcon);
+    const trailingIcon = createMemo(() => props.trailingIcon);
+    const prefixText = createMemo(() => props.prefixText);
+    const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(props.leadingIcon) || undefined}
-            trailingIcon={isPresent(props.trailingIcon) || undefined}
-            prefixText={isPresent(props.prefixText) || undefined}
-            suffixText={isPresent(props.suffixText) || undefined}
+            leadingIcon={isPresent(leadingIcon()) || undefined}
+            trailingIcon={isPresent(trailingIcon()) || undefined}
+            prefixText={isPresent(prefixText()) || undefined}
+            suffixText={isPresent(suffixText()) || undefined}
             {...(slots("root") as object)}
         >
-            <ReadyMadeContent own={props} slots={slots} />
+            <ReadyMadeContent
+                own={props}
+                slots={slots}
+                leadingIcon={leadingIcon}
+                trailingIcon={trailingIcon}
+                prefixText={prefixText}
+                suffixText={suffixText}
+            />
         </Root>
     );
 }

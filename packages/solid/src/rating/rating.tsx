@@ -36,7 +36,7 @@ import { StarIcon } from "../glyphs";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -248,9 +248,9 @@ function ReadyMade(props: RatingProps): JSX.Element {
     const root = slots("root") as object;
     return (
         <Root {...own} {...root}>
-            <Show when={props.label !== undefined}>
-                <Label {...slots("label")}>{props.label}</Label>
-            </Show>
+            <Present value={props.label}>
+                {(label) => <Label {...slots("label")}>{label()}</Label>}
+            </Present>
             <Control {...slots("control")}>
                 <Stars icon={props.icon ?? <StarIcon />} slots={slots} />
             </Control>

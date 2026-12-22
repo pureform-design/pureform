@@ -152,7 +152,8 @@ const READY_MADE_PROPS = [
 /** The ready-made FAB: Root, its touch target, and the container holding the icon and, when
  *  given, the label, which makes it extended. */
 function ReadyMade(props: FabProps): JSX.Element {
-    const hasLabel = createMemo(() => isPresent(props.label));
+    const labelContent = createMemo(() => props.label);
+    const hasLabel = () => isPresent(labelContent());
     if (
         isDev &&
         !untrack(hasLabel) &&
@@ -176,7 +177,7 @@ function ReadyMade(props: FabProps): JSX.Element {
                     {props.icon}
                 </Icon>
                 <Show when={hasLabel()}>
-                    <Label {...label}>{props.label}</Label>
+                    <Label {...label}>{labelContent()}</Label>
                 </Show>
             </Container>
         </Root>

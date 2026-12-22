@@ -34,7 +34,7 @@ import { Input } from "../input/input";
 import type { InputProps } from "../input/input";
 import { Label } from "../label/label";
 import type { LabelProps } from "../label/label";
-import { useComponent } from "../parts";
+import { Present, useComponent } from "../parts";
 import type { PartProps } from "../props";
 import { FieldContext } from "./context";
 import type { FieldDescribed } from "./context";
@@ -73,12 +73,18 @@ export function Field(props: FieldProps): JSX.Element {
         { description: false, error: false },
         { ownedWrite: true },
     );
+    const descriptionContent = createMemo(() =>
+        readyMade() ? props.description : undefined,
+    );
+    const errorContent = createMemo(() =>
+        readyMade() ? props.error : undefined,
+    );
     // The ready-made pieces are known from the props, so the server renders their ids too.
     const described = (): FieldDescribed => ({
         description:
             mounted().description ||
-            (readyMade() && isPresent(props.description)),
-        error: mounted().error || (readyMade() && isPresent(props.error)),
+            (readyMade() && isPresent(descriptionContent())),
+        error: mounted().error || (readyMade() && isPresent(errorContent())),
     });
     const state = createMemo(() => fieldState(props, ids(), described()));
     const describe = (piece: keyof FieldDescribed, present: boolean) =>
@@ -108,18 +114,20 @@ export function Field(props: FieldProps): JSX.Element {
                 // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
                 return readyMade() ? (
                     <>
-                        <Show when={isPresent(props.label)}>
-                            <Label {...props.labelProps}>{props.label}</Label>
-                        </Show>
+                        <Present value={props.label}>
+                            {(label) => (
+                                <Label {...props.labelProps}>{label()}</Label>
+                            )}
+                        </Present>
                         <Input {...props.inputProps} />
-                        <Show when={isPresent(props.description)}>
+                        <Show when={isPresent(descriptionContent())}>
                             <Description {...props.descriptionProps}>
-                                {props.description}
+                                {descriptionContent()}
                             </Description>
                         </Show>
-                        <Show when={isPresent(props.error)}>
+                        <Show when={isPresent(errorContent())}>
                             <ErrorText {...props.errorTextProps}>
-                                {props.error}
+                                {errorContent()}
                             </ErrorText>
                         </Show>
                     </>

@@ -38,7 +38,7 @@ import { useFieldsetDisabled } from "../form";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -190,11 +190,12 @@ function Content(props: {
     const { api, error } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
     const own = props.own;
+    const supportingTextContent = createMemo(() => own.supportingText);
     return (
         <>
-            <Show when={isPresent(own.label)}>
-                <Label {...props.slots("label")}>{own.label}</Label>
-            </Show>
+            <Present value={own.label}>
+                {(label) => <Label {...props.slots("label")}>{label()}</Label>}
+            </Present>
             <Control {...props.slots("control")}>
                 <For each={api().items}>
                     {(index) => (
@@ -208,9 +209,13 @@ function Content(props: {
                     )}
                 </For>
             </Control>
-            <Show when={isPresent(own.supportingText) || error() !== undefined}>
+            <Show
+                when={
+                    isPresent(supportingTextContent()) || error() !== undefined
+                }
+            >
                 <SupportingText {...props.slots("supportingText")}>
-                    {own.supportingText}
+                    {supportingTextContent()}
                 </SupportingText>
             </Show>
         </>

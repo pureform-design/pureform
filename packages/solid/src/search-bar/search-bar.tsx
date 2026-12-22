@@ -4,7 +4,6 @@
 
 import { searchBarAnatomy } from "@pureform/anatomy";
 import {
-    isPresent,
     SEARCH_BAR_CONTENT_PROPS,
     SEARCH_BAR_INPUT_PROPS,
     SEARCH_BAR_ROOT_PROPS,
@@ -26,7 +25,6 @@ import {
     createUniqueId,
     flush,
     omit,
-    Show,
     untrack,
 } from "solid-js";
 
@@ -35,7 +33,7 @@ import { useFormReset } from "../form";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
@@ -210,17 +208,21 @@ function ReadyMade(props: SearchBarProps): JSX.Element {
     const trailing = slots("trailing");
     return (
         <Root {...own} {...root}>
-            <Show when={isPresent(props.leading)}>
-                <Leading mirror={props.mirrorLeading} {...leading}>
-                    {props.leading}
-                </Leading>
-            </Show>
+            <Present value={props.leading}>
+                {(content) => (
+                    <Leading mirror={props.mirrorLeading} {...leading}>
+                        {content()}
+                    </Leading>
+                )}
+            </Present>
             <Input {...inputProps()} {...input} />
-            <Show when={isPresent(props.trailing)}>
-                <Trailing mirror={props.mirrorTrailing} {...trailing}>
-                    {props.trailing}
-                </Trailing>
-            </Show>
+            <Present value={props.trailing}>
+                {(content) => (
+                    <Trailing mirror={props.mirrorTrailing} {...trailing}>
+                        {content()}
+                    </Trailing>
+                )}
+            </Present>
         </Root>
     );
 }

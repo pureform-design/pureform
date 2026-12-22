@@ -8,7 +8,6 @@
 import { timePickerAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
-    isPresent,
     TIME_CONTENT_PROPS,
     TIME_PICKER_HEADLINE,
     TIME_PICKER_ROOT_PROPS,
@@ -28,7 +27,7 @@ import { type Accessor, For, merge, omit, Show } from "solid-js";
 import { useMachineButton } from "../interaction";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, machinePart, useComponent } from "../parts";
+import { createSlotProps, machinePart, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useTimeMachine } from "../time";
@@ -346,9 +345,10 @@ function ReadyMadeParts(
     return (
         <>
             <Headline {...props.slots("headline")}>
-                {isPresent(props.headline)
-                    ? props.headline
-                    : TIME_PICKER_HEADLINE}
+                <Present
+                    value={props.headline}
+                    fallback={TIME_PICKER_HEADLINE}
+                />
             </Headline>
             <Body {...props.slots("body")}>
                 <HourSelector
@@ -367,9 +367,11 @@ function ReadyMadeParts(
             <Show when={mode() === "dial"}>
                 <Dial {...props.slots("dial")} slots={props.slots} />
             </Show>
-            <Show when={isPresent(props.actions)}>
-                <Actions {...props.slots("actions")}>{props.actions}</Actions>
-            </Show>
+            <Present value={props.actions}>
+                {(actions) => (
+                    <Actions {...props.slots("actions")}>{actions()}</Actions>
+                )}
+            </Present>
         </>
     );
 }

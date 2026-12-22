@@ -59,7 +59,13 @@ import { IconButton } from "../icon-button";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, plainParts, useComponent, asRoot } from "../parts";
+import {
+    createSlotProps,
+    plainParts,
+    Present,
+    useComponent,
+    asRoot,
+} from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -452,6 +458,9 @@ const READY_MADE_PROPS = [
 function ReadyMadeContent(props: {
     readonly own: DockedDatePickerProps;
     readonly slots: SlotPropsOf<PartName<Anatomy> | "cell", CalendarInstances>;
+    readonly leadingIcon: Accessor<JSX.Element>;
+    readonly prefixText: Accessor<JSX.Element>;
+    readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
     const { api, supportingTextId, locale } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
@@ -462,14 +471,14 @@ function ReadyMadeContent(props: {
     return (
         <>
             <Container {...slots("container")}>
-                <Show when={isPresent(own.leadingIcon)}>
+                <Show when={isPresent(props.leadingIcon())}>
                     <LeadingIcon {...slots("leadingIcon")}>
-                        {own.leadingIcon}
+                        {props.leadingIcon()}
                     </LeadingIcon>
                 </Show>
-                <Show when={isPresent(own.prefixText)}>
+                <Show when={isPresent(props.prefixText())}>
                     <PrefixText {...slots("prefixText")}>
-                        {own.prefixText}
+                        {props.prefixText()}
                     </PrefixText>
                 </Show>
                 <Input
@@ -480,9 +489,9 @@ function ReadyMadeContent(props: {
                     }
                     {...slots("input")}
                 />
-                <Show when={isPresent(own.suffixText)}>
+                <Show when={isPresent(props.suffixText())}>
                     <SuffixText {...slots("suffixText")}>
-                        {own.suffixText}
+                        {props.suffixText()}
                     </SuffixText>
                 </Show>
                 <Label {...slots("label")}>{own.label}</Label>
@@ -492,9 +501,10 @@ function ReadyMadeContent(props: {
                 />
             </Container>
             <SupportingText {...slots("supportingText")}>
-                {isPresent(own.supportingText)
-                    ? own.supportingText
-                    : dateFormatHint(locale())}
+                <Present
+                    value={own.supportingText}
+                    fallback={dateFormatHint(locale())}
+                />
             </SupportingText>
             <Positioner {...slots("positioner")}>
                 <Content {...slots("content")}>
@@ -561,9 +571,11 @@ function ReadyMadeContent(props: {
                             <calendar.DayCalendar slots={slots} />
                         </Match>
                     </Switch>
-                    <Show when={isPresent(own.actions)}>
-                        <Actions {...slots("actions")}>{own.actions}</Actions>
-                    </Show>
+                    <Present value={own.actions}>
+                        {(actions) => (
+                            <Actions {...slots("actions")}>{actions()}</Actions>
+                        )}
+                    </Present>
                 </Content>
             </Positioner>
         </>
@@ -576,15 +588,24 @@ function ReadyMadeContent(props: {
 function ReadyMade(props: DockedDatePickerProps): JSX.Element {
     const slots = createSlotProps<Anatomy, "cell", CalendarInstances>(props);
     const own = omit(props, ...READY_MADE_PROPS) as DockedDatePickerRootProps;
+    const leadingIcon = createMemo(() => props.leadingIcon);
+    const prefixText = createMemo(() => props.prefixText);
+    const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(props.leadingIcon) || undefined}
-            prefixText={isPresent(props.prefixText) || undefined}
-            suffixText={isPresent(props.suffixText) || undefined}
+            leadingIcon={isPresent(leadingIcon()) || undefined}
+            prefixText={isPresent(prefixText()) || undefined}
+            suffixText={isPresent(suffixText()) || undefined}
             {...(slots("root") as object)}
         >
-            <ReadyMadeContent own={props} slots={slots} />
+            <ReadyMadeContent
+                own={props}
+                slots={slots}
+                leadingIcon={leadingIcon}
+                prefixText={prefixText}
+                suffixText={suffixText}
+            />
         </Root>
     );
 }

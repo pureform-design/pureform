@@ -69,7 +69,7 @@ import type { ItemInteractionSources } from "../interaction";
 import { mergeProps, normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type {
     ComponentScope,
     InnerPropsOf,
@@ -580,18 +580,20 @@ function ReadyMadeContent(props: {
         never,
         MenuScopeInstances<SearchViewItem>
     >);
+    const triggerContent = createMemo(() => own.trigger);
+    const trailingContent = createMemo(() => own.trailing);
     return (
         <>
             <Trigger
                 style={
-                    isPresent(own.trigger)
+                    isPresent(triggerContent())
                         ? { "max-width": "none" }
                         : searchViewBarSizing(barRoot.style)
                 }
                 {...slots("trigger")}
             >
-                {isPresent(own.trigger) ? (
-                    own.trigger
+                {isPresent(triggerContent()) ? (
+                    triggerContent()
                 ) : (
                     <SearchBar
                         {...own.searchBarProps}
@@ -612,11 +614,10 @@ function ReadyMadeContent(props: {
                                 {...own.backButtonProps}
                                 aria-label={own.backLabel ?? "Back"}
                                 icon={
-                                    isPresent(own.leading) ? (
-                                        own.leading
-                                    ) : (
-                                        <BackIcon />
-                                    )
+                                    <Present
+                                        value={own.leading}
+                                        fallback={<BackIcon />}
+                                    />
                                 }
                                 onClick={() => view().setOpen(false)}
                             />
@@ -624,13 +625,13 @@ function ReadyMadeContent(props: {
                         <Input {...slots("input")} />
                         <Show
                             when={
-                                isPresent(own.trailing) ||
+                                isPresent(trailingContent()) ||
                                 query().inputValue !== ""
                             }
                         >
                             <Trailing {...slots("trailing")}>
-                                {isPresent(own.trailing) ? (
-                                    own.trailing
+                                {isPresent(trailingContent()) ? (
+                                    trailingContent()
                                 ) : (
                                     <IconButton
                                         {...own.clearButtonProps}
@@ -650,55 +651,61 @@ function ReadyMadeContent(props: {
                     </Header>
                     <Divider {...slots("divider")} />
                     <Content {...slots("content")}>
-                        {isPresent(own.children) ? (
-                            own.children
-                        ) : (
-                            <For
-                                each={matches()}
-                                keyed={(item: SearchViewItem) => item.value}
-                            >
-                                {(item, index) => {
-                                    const copy = () => ({
-                                        index: index(),
-                                        item: item(),
-                                    });
-                                    return (
-                                        <Item
-                                            item={item()}
-                                            {...menuSlots("item", copy)}
-                                        >
-                                            <ItemContent
-                                                {...menuSlots(
-                                                    "itemContent",
-                                                    copy,
-                                                )}
+                        <Present
+                            value={own.children}
+                            fallback={
+                                <For
+                                    each={matches()}
+                                    keyed={(item: SearchViewItem) => item.value}
+                                >
+                                    {(item, index) => {
+                                        const copy = () => ({
+                                            index: index(),
+                                            item: item(),
+                                        });
+                                        return (
+                                            <Item
+                                                item={item()}
+                                                {...menuSlots("item", copy)}
                                             >
-                                                <ItemLabel
+                                                <ItemContent
                                                     {...menuSlots(
-                                                        "itemLabel",
+                                                        "itemContent",
                                                         copy,
                                                     )}
                                                 >
-                                                    {item().label}
-                                                </ItemLabel>
-                                                <Show
-                                                    when={item().supportingText}
-                                                >
-                                                    <ItemSupportingText
+                                                    <ItemLabel
                                                         {...menuSlots(
-                                                            "itemSupportingText",
+                                                            "itemLabel",
                                                             copy,
                                                         )}
                                                     >
-                                                        {item().supportingText}
-                                                    </ItemSupportingText>
-                                                </Show>
-                                            </ItemContent>
-                                        </Item>
-                                    );
-                                }}
-                            </For>
-                        )}
+                                                        {item().label}
+                                                    </ItemLabel>
+                                                    <Present
+                                                        value={
+                                                            item()
+                                                                .supportingText
+                                                        }
+                                                    >
+                                                        {(text) => (
+                                                            <ItemSupportingText
+                                                                {...menuSlots(
+                                                                    "itemSupportingText",
+                                                                    copy,
+                                                                )}
+                                                            >
+                                                                {text()}
+                                                            </ItemSupportingText>
+                                                        )}
+                                                    </Present>
+                                                </ItemContent>
+                                            </Item>
+                                        );
+                                    }}
+                                </For>
+                            }
+                        />
                     </Content>
                 </Surface>
             </Positioner>

@@ -55,7 +55,7 @@ import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -418,19 +418,23 @@ function ReadyMadeTabs(
                                 tabContentProps={slots("tabContent", tab)}
                                 {...slots("tab", tab)}
                             >
-                                <Show when={isPresent(item().icon)}>
-                                    <Icon
-                                        mirror={item().mirrorIcon}
-                                        {...slots("icon", tab)}
-                                    >
-                                        {item().icon}
-                                    </Icon>
-                                </Show>
-                                <Show when={isPresent(item().label)}>
-                                    <Label {...slots("label", tab)}>
-                                        {item().label}
-                                    </Label>
-                                </Show>
+                                <Present value={item().icon}>
+                                    {(icon) => (
+                                        <Icon
+                                            mirror={item().mirrorIcon}
+                                            {...slots("icon", tab)}
+                                        >
+                                            {icon()}
+                                        </Icon>
+                                    )}
+                                </Present>
+                                <Present value={item().label}>
+                                    {(label) => (
+                                        <Label {...slots("label", tab)}>
+                                            {label()}
+                                        </Label>
+                                    )}
+                                </Present>
                                 <Indicator {...slots("indicator", tab)} />
                             </Tab>
                         );
@@ -444,16 +448,20 @@ function ReadyMadeTabs(
                 }
                 fallback={
                     <For
-                        each={items().filter((item) => isPresent(item.content))}
+                        each={items()}
                         keyed={(item: TabsItem<JSX.Element>) => item.value}
                     >
                         {(item) => (
-                            <Content
-                                value={item().value}
-                                {...slots("content", tabOf(item))}
-                            >
-                                {item().content}
-                            </Content>
+                            <Present value={item().content}>
+                                {(content) => (
+                                    <Content
+                                        value={item().value}
+                                        {...slots("content", tabOf(item))}
+                                    >
+                                        {content()}
+                                    </Content>
+                                )}
+                            </Present>
                         )}
                     </For>
                 }
@@ -487,9 +495,10 @@ function TransitionPanels(props: {
     );
     const panel = (at: PageKey) => {
         const item = untrack(() => props.items()[Number(at)]);
-        return item && isPresent(item.content) ? (
+        const content = item?.content;
+        return item && isPresent(content) ? (
             <Content value={item.value} {...props.panel(() => item)}>
-                {item.content}
+                {content}
             </Content>
         ) : null;
     };

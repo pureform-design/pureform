@@ -6,7 +6,6 @@
 import { richTooltipOverlayAnatomy } from "@pureform/anatomy";
 import {
     isInteractiveRichTooltip,
-    isPresent,
     RICH_TOOLTIP_CONTENT_PROPS,
     RICH_TOOLTIP_ROOT_PROPS,
     richTooltipSelection,
@@ -37,7 +36,7 @@ import { useControllable } from "../controllable";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -268,26 +267,30 @@ function ReadyMade(props: RichTooltipProps): JSX.Element {
     const actions = slots("actions");
     return (
         <Root {...own} {...root}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(trigger)}
-                />
-            </Show>
+            <Present value={props.trigger}>
+                {(label) => (
+                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
+                )}
+            </Present>
             <Positioner {...positioner}>
                 <Content {...content}>
-                    <Show when={isPresent(props.subhead)}>
-                        <Subhead {...subhead}>{props.subhead}</Subhead>
-                    </Show>
-                    <Show when={isPresent(props.supportingText)}>
-                        <SupportingText {...supportingText}>
-                            {props.supportingText}
-                        </SupportingText>
-                    </Show>
-                    <Show when={isPresent(props.actions)}>
-                        <Actions {...actions}>{props.actions}</Actions>
-                    </Show>
+                    <Present value={props.subhead}>
+                        {(content) => (
+                            <Subhead {...subhead}>{content()}</Subhead>
+                        )}
+                    </Present>
+                    <Present value={props.supportingText}>
+                        {(content) => (
+                            <SupportingText {...supportingText}>
+                                {content()}
+                            </SupportingText>
+                        )}
+                    </Present>
+                    <Present value={props.actions}>
+                        {(content) => (
+                            <Actions {...actions}>{content()}</Actions>
+                        )}
+                    </Present>
                 </Content>
                 <Show when={props.caret}>
                     <Caret {...caret} />

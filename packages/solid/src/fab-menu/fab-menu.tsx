@@ -9,7 +9,6 @@ import {
     fabMenuItemProps,
     fabMenuItemTestId,
     fabMenuSelection,
-    isPresent,
 } from "@pureform/binding-core";
 import type {
     FabMenuContentProps,
@@ -45,7 +44,7 @@ import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -312,24 +311,26 @@ function ReadyMade(props: FabMenuProps): JSX.Element {
                                           ),
                                       })}
                             >
-                                <Show when={isPresent(item().icon)}>
-                                    <ItemIcon
-                                        mirror={item().mirrorIcon}
-                                        {...slots("itemIcon", copy)}
-                                        {...(item().testId === undefined
-                                            ? {}
-                                            : {
-                                                  "data-testid":
-                                                      fabMenuItemTestId(
-                                                          item(),
-                                                          "itemIcon",
-                                                          props.testId,
-                                                      ),
-                                              })}
-                                    >
-                                        {item().icon}
-                                    </ItemIcon>
-                                </Show>
+                                <Present value={item().icon}>
+                                    {(icon) => (
+                                        <ItemIcon
+                                            mirror={item().mirrorIcon}
+                                            {...slots("itemIcon", copy)}
+                                            {...(item().testId === undefined
+                                                ? {}
+                                                : {
+                                                      "data-testid":
+                                                          fabMenuItemTestId(
+                                                              item(),
+                                                              "itemIcon",
+                                                              props.testId,
+                                                          ),
+                                                  })}
+                                        >
+                                            {icon()}
+                                        </ItemIcon>
+                                    )}
+                                </Present>
                                 <ItemLabel
                                     {...slots("itemLabel", copy)}
                                     {...(item().testId === undefined
@@ -364,9 +365,7 @@ function FabIcon(props: {
     const { api } = context.use("CloseTrigger");
     return (
         <Show when={api().open} fallback={props.icon}>
-            <Show when={isPresent(props.closeIcon)} fallback={<CloseIcon />}>
-                {props.closeIcon}
-            </Show>
+            <Present value={props.closeIcon} fallback={<CloseIcon />} />
         </Show>
     );
 }

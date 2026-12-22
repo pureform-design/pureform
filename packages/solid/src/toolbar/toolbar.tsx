@@ -9,7 +9,6 @@ import type {
     menuOverlayAnatomy,
 } from "@pureform/anatomy";
 import {
-    isPresent,
     isUnstyled,
     TOOLBAR_CONTENT_PROPS,
     TOOLBAR_OVERFLOW_LABEL,
@@ -44,7 +43,7 @@ import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
 import { Menu } from "../menu";
 import { MENU_TRIGGER_ATTRIBUTES } from "../menu/menu";
-import { asRoot, createSlotProps, useComponent } from "../parts";
+import { asRoot, createSlotProps, Present, useComponent } from "../parts";
 import type { InnerPropsOf, MenuScopeProps, SlotKeyedProps } from "../parts";
 import { mergeStyles } from "../props";
 import type { PartProps } from "../props";
@@ -196,8 +195,8 @@ function Element(props: {
     const shared = (defaults: object | undefined) =>
         overDefaults(defaults as ReturnType<typeof own> | undefined, own());
     return (
-        <Show
-            when={isPresent(props.item.icon)}
+        <Present
+            value={props.item.icon}
             fallback={
                 <Button
                     {...(shared(props.buttonProps) as object)}
@@ -206,12 +205,14 @@ function Element(props: {
                 />
             }
         >
-            <IconButton
-                {...(shared(props.iconButtonProps) as object)}
-                aria-label={props.item.label}
-                icon={props.item.icon}
-            />
-        </Show>
+            {(icon) => (
+                <IconButton
+                    {...(shared(props.iconButtonProps) as object)}
+                    aria-label={props.item.label}
+                    icon={icon()}
+                />
+            )}
+        </Present>
     );
 }
 
@@ -322,11 +323,10 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
                             props.overflowLabel ?? TOOLBAR_OVERFLOW_LABEL
                         }
                         icon={
-                            isPresent(props.overflowIcon) ? (
-                                props.overflowIcon
-                            ) : (
-                                <MoreIcon />
-                            )
+                            <Present
+                                value={props.overflowIcon}
+                                fallback={<MoreIcon />}
+                            />
                         }
                         testId={toolbarOverflowTestId(props.testId)}
                         {...asRoot(menuSlots("trigger"))}

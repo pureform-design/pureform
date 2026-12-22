@@ -18,7 +18,6 @@ import {
     BOTTOM_SHEET_CONTENT_PROPS,
     BOTTOM_SHEET_ROOT_PROPS,
     bottomSheetSelection,
-    isPresent,
     sheetDragHandleLabel,
     sheetModal,
     sheetOpeningRest,
@@ -60,7 +59,7 @@ import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { DragHandle as DragHandleComponent } from "../drag-handle";
 import { mergeProps, normalizeProps } from "../internal/zag";
-import { createSlotProps, asRoot } from "../parts";
+import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { usePureform } from "../provider";
@@ -281,13 +280,11 @@ function ReadyMade(props: BottomSheetProps): JSX.Element {
     const body = slots("body");
     return (
         <Root {...own} {...root}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(trigger)}
-                />
-            </Show>
+            <Present value={props.trigger}>
+                {(label) => (
+                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
+                )}
+            </Present>
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>
@@ -299,9 +296,9 @@ function ReadyMade(props: BottomSheetProps): JSX.Element {
                             {...dragHandle}
                         />
                     </Show>
-                    <Show when={isPresent(props.body)}>
-                        <Body {...body}>{props.body}</Body>
-                    </Show>
+                    <Present value={props.body}>
+                        {(content) => <Body {...body}>{content()}</Body>}
+                    </Present>
                 </Content>
             </Positioner>
         </Root>

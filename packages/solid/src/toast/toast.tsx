@@ -7,7 +7,6 @@
 
 import { toastAnatomy } from "@pureform/anatomy";
 import {
-    isPresent,
     isToastType,
     TOASTER_PROPS,
     toastSelection,
@@ -41,7 +40,7 @@ import { useMachineButton } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -309,16 +308,20 @@ function Toaster(props: ToasterProps): JSX.Element {
                         <Icon {...slots("icon", toast)}>
                             <ToastIcon type={type()} />
                         </Icon>
-                        <Show when={isPresent(item().title)}>
-                            <Title {...slots("title", toast)}>
-                                {item().title}
-                            </Title>
-                        </Show>
-                        <Show when={isPresent(item().description)}>
-                            <Description {...slots("description", toast)}>
-                                {item().description}
-                            </Description>
-                        </Show>
+                        <Present value={item().title}>
+                            {(content) => (
+                                <Title {...slots("title", toast)}>
+                                    {content()}
+                                </Title>
+                            )}
+                        </Present>
+                        <Present value={item().description}>
+                            {(content) => (
+                                <Description {...slots("description", toast)}>
+                                    {content()}
+                                </Description>
+                            )}
+                        </Present>
                         <Show when={item().action}>
                             <ActionTrigger {...slots("actionTrigger", toast)}>
                                 {item().action?.label}

@@ -48,7 +48,7 @@ import {
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
@@ -417,6 +417,8 @@ const READY_MADE_PROPS = [
 function Content(props: {
     readonly own: TagsInputProps;
     readonly slots: (part: string) => PartProps;
+    readonly leadingIcon: Accessor<JSX.Element>;
+    readonly trailingIcon: Accessor<JSX.Element>;
 }): JSX.Element {
     const { api, error } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
@@ -440,54 +442,62 @@ function Content(props: {
     const chipIconPart = chip("icon");
     const chipLabel = chip("label");
     const chipRemove = chip("remove");
+    const supportingTextContent = createMemo(() => own.supportingText);
     return (
         <>
             <Container {...props.slots("container")}>
-                <Show when={isPresent(own.leadingIcon)}>
+                <Show when={isPresent(props.leadingIcon())}>
                     <LeadingIcon {...props.slots("leadingIcon")}>
-                        {own.leadingIcon}
+                        {props.leadingIcon()}
                     </LeadingIcon>
                 </Show>
                 <For each={api().value}>
                     {(value, index) => (
                         <Chip {...chipRoot} value={value} index={index()}>
                             <ChipTouchTarget {...chipTouchTarget} />
-                            <Show
-                                when={isPresent(avatar(value))}
+                            <Present
+                                value={avatar(value)}
                                 fallback={
-                                    <Show when={isPresent(chipIcon(value))}>
-                                        <ChipIcon {...chipIconPart}>
-                                            {chipIcon(value)}
-                                        </ChipIcon>
-                                    </Show>
+                                    <Present value={chipIcon(value)}>
+                                        {(icon) => (
+                                            <ChipIcon {...chipIconPart}>
+                                                {icon()}
+                                            </ChipIcon>
+                                        )}
+                                    </Present>
                                 }
                             >
-                                <ChipAvatar {...chipAvatar}>
-                                    {avatar(value)}
-                                </ChipAvatar>
-                            </Show>
+                                {(content) => (
+                                    <ChipAvatar {...chipAvatar}>
+                                        {content()}
+                                    </ChipAvatar>
+                                )}
+                            </Present>
                             <ChipLabel {...chipLabel} />
                             <ChipRemove {...chipRemove}>
-                                {isPresent(own.removeIcon) ? (
-                                    own.removeIcon
-                                ) : (
-                                    <CloseIcon />
-                                )}
+                                <Present
+                                    value={own.removeIcon}
+                                    fallback={<CloseIcon />}
+                                />
                             </ChipRemove>
                         </Chip>
                     )}
                 </For>
                 <Input {...props.slots("input")} />
                 <Label {...props.slots("label")}>{own.label}</Label>
-                <Show when={isPresent(own.trailingIcon)}>
+                <Show when={isPresent(props.trailingIcon())}>
                     <TrailingIcon {...props.slots("trailingIcon")}>
-                        {own.trailingIcon}
+                        {props.trailingIcon()}
                     </TrailingIcon>
                 </Show>
             </Container>
-            <Show when={isPresent(own.supportingText) || error() !== undefined}>
+            <Show
+                when={
+                    isPresent(supportingTextContent()) || error() !== undefined
+                }
+            >
                 <SupportingText {...props.slots("supportingText")}>
-                    {own.supportingText}
+                    {supportingTextContent()}
                 </SupportingText>
             </Show>
         </>
@@ -501,14 +511,21 @@ function ReadyMade(props: TagsInputProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as TagsInputRootProps;
     // The root's slot props are an element's, whose `id` also takes `false`.
     const root = slots("root") as object;
+    const leadingIcon = createMemo(() => props.leadingIcon);
+    const trailingIcon = createMemo(() => props.trailingIcon);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(props.leadingIcon) || undefined}
-            trailingIcon={isPresent(props.trailingIcon) || undefined}
+            leadingIcon={isPresent(leadingIcon()) || undefined}
+            trailingIcon={isPresent(trailingIcon()) || undefined}
             {...root}
         >
-            <Content own={props} slots={slots} />
+            <Content
+                own={props}
+                slots={slots}
+                leadingIcon={leadingIcon}
+                trailingIcon={trailingIcon}
+            />
         </Root>
     );
 }

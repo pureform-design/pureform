@@ -17,7 +17,6 @@ import {
     DATE_PICKER_CONTENT_PROPS,
     DATE_PICKER_ROOT_PROPS,
     datePickerSelection,
-    isPresent,
     pickerLocale,
     selectedDateText,
 } from "@pureform/binding-core";
@@ -67,7 +66,7 @@ import { IconButton } from "../icon-button";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, plainParts, asRoot } from "../parts";
+import { createSlotProps, plainParts, Present, asRoot } from "../parts";
 import type {
     ComponentScope,
     InnerPropsOf,
@@ -450,13 +449,15 @@ function ReadyMadeContent(props: {
         <>
             <Header {...slots("header")}>
                 <Headline {...slots("headline")}>
-                    {isPresent(own.headline) ? own.headline : "Select date"}
+                    <Present value={own.headline} fallback="Select date" />
                 </Headline>
                 <SelectedDate {...slots("selectedDate")}>
-                    {selectedDateText(draft(), locale()) ??
-                        (isPresent(own.placeholder)
-                            ? own.placeholder
-                            : "Selected date")}
+                    {selectedDateText(draft(), locale()) ?? (
+                        <Present
+                            value={own.placeholder}
+                            fallback="Selected date"
+                        />
+                    )}
                 </SelectedDate>
                 <Show when={own.onModeToggle}>
                     <ModeToggle
@@ -508,16 +509,14 @@ function ReadyMadeContent(props: {
                     as={Button}
                     variant="text"
                     label={
-                        isPresent(own.cancelLabel) ? own.cancelLabel : "Cancel"
+                        <Present value={own.cancelLabel} fallback="Cancel" />
                     }
                 />
                 <ConfirmTrigger
                     {...own.confirmButtonProps}
                     as={Button}
                     variant="text"
-                    label={
-                        isPresent(own.confirmLabel) ? own.confirmLabel : "OK"
-                    }
+                    label={<Present value={own.confirmLabel} fallback="OK" />}
                 />
             </Actions>
         </>
@@ -532,13 +531,15 @@ function ReadyMade(props: DatePickerProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as DatePickerRootProps;
     return (
         <Root {...own} {...(slots("root") as object)}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(slots("trigger"))}
-                />
-            </Show>
+            <Present value={props.trigger}>
+                {(trigger) => (
+                    <Trigger
+                        as={Button}
+                        label={trigger()}
+                        {...asRoot(slots("trigger"))}
+                    />
+                )}
+            </Present>
             <Backdrop {...backdrop} />
             <Positioner {...slots("positioner")}>
                 <Content {...slots("content")}>

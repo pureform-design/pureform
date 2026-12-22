@@ -26,11 +26,11 @@ import {
 } from "@pureform/binding-web";
 import type { DialogFocusProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { omit, Show } from "solid-js";
+import { createMemo, omit, Show } from "solid-js";
 
 import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
-import { createSlotProps, asRoot } from "../parts";
+import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 
@@ -173,32 +173,35 @@ function ReadyMade(props: DialogProps): JSX.Element {
     const headline = slots("headline");
     const body = slots("body");
     const actions = slots("actions");
+    const iconContent = createMemo(() => props.icon);
     return (
-        <Root {...own} icon={isPresent(props.icon) || undefined} {...root}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(trigger)}
-                />
-            </Show>
+        <Root {...own} icon={isPresent(iconContent()) || undefined} {...root}>
+            <Present value={props.trigger}>
+                {(label) => (
+                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
+                )}
+            </Present>
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>
-                    <Show when={isPresent(props.icon)}>
+                    <Show when={isPresent(iconContent())}>
                         <Icon mirror={props.mirrorIcon} {...icon}>
-                            {props.icon}
+                            {iconContent()}
                         </Icon>
                     </Show>
-                    <Show when={isPresent(props.headline)}>
-                        <Headline {...headline}>{props.headline}</Headline>
-                    </Show>
-                    <Show when={isPresent(props.body)}>
-                        <Body {...body}>{props.body}</Body>
-                    </Show>
-                    <Show when={isPresent(props.actions)}>
-                        <Actions {...actions}>{props.actions}</Actions>
-                    </Show>
+                    <Present value={props.headline}>
+                        {(content) => (
+                            <Headline {...headline}>{content()}</Headline>
+                        )}
+                    </Present>
+                    <Present value={props.body}>
+                        {(content) => <Body {...body}>{content()}</Body>}
+                    </Present>
+                    <Present value={props.actions}>
+                        {(content) => (
+                            <Actions {...actions}>{content()}</Actions>
+                        )}
+                    </Present>
                 </Content>
             </Positioner>
         </Root>

@@ -50,7 +50,7 @@ import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
 import { normalizeProps, useMachine } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type {
     ComponentScope,
     InnerPropsOf,
@@ -550,9 +550,11 @@ function ReadyMade(props: ColorPickerProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as ColorPickerRootProps;
     return (
         <Root {...own} {...(slots("root") as object)}>
-            <Show when={props.label !== undefined}>
-                <Label {...(slots("label") as object)}>{props.label}</Label>
-            </Show>
+            <Present value={props.label}>
+                {(label) => (
+                    <Label {...(slots("label") as object)}>{label()}</Label>
+                )}
+            </Present>
             <Content {...(slots("content") as object)}>
                 <Show when={props.area !== false}>
                     <Area {...(slots("area") as object)} slots={slots} />

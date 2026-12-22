@@ -52,7 +52,7 @@ import { useOwnInteractionSource } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -452,9 +452,11 @@ function ReadyMade<V extends SliderValue = number>(
             <StartTrack {...slots("startTrack")} />
             <Track {...slots("track")} />
             <ActiveTrack {...slots("activeTrack")} />
-            <Show when={props.insetIcon}>
-                <InsetIcon {...slots("insetIcon")}>{props.insetIcon}</InsetIcon>
-            </Show>
+            <Present value={props.insetIcon}>
+                {(icon) => (
+                    <InsetIcon {...slots("insetIcon")}>{icon()}</InsetIcon>
+                )}
+            </Present>
             <Show when={stops().length > 0}>
                 <MarkerGroup {...slots("markerGroup")}>
                     <For each={stops()}>

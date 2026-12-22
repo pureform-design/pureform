@@ -9,7 +9,6 @@ import { menuOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
     hasSubmenu,
-    isPresent,
     MENU_BACK_VALUE,
     MENU_CONTENT_PROPS,
     MENU_ITEM_PROPS,
@@ -86,7 +85,7 @@ import type { ItemInteractionSources } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -610,37 +609,47 @@ function Items(props: MenuItemsProps): JSX.Element {
         trailing?: JSX.Element,
     ) => (
         <>
-            <Show when={isPresent(item().leadingIcon)}>
-                <ItemLeading
-                    mirror={item().mirrorLeadingIcon}
-                    {...slot("itemLeading", row)}
-                >
-                    {item().leadingIcon}
-                </ItemLeading>
-            </Show>
+            <Present value={item().leadingIcon}>
+                {(icon) => (
+                    <ItemLeading
+                        mirror={item().mirrorLeadingIcon}
+                        {...slot("itemLeading", row)}
+                    >
+                        {icon()}
+                    </ItemLeading>
+                )}
+            </Present>
             <ItemContent {...slot("itemContent", row)}>
                 <ItemLabel {...slot("itemLabel", row)}>
                     {item().label}
                 </ItemLabel>
-                <Show when={isPresent(item().supportingText)}>
-                    <ItemSupportingText {...slot("itemSupportingText", row)}>
-                        {item().supportingText}
-                    </ItemSupportingText>
-                </Show>
+                <Present value={item().supportingText}>
+                    {(text) => (
+                        <ItemSupportingText
+                            {...slot("itemSupportingText", row)}
+                        >
+                            {text()}
+                        </ItemSupportingText>
+                    )}
+                </Present>
             </ItemContent>
-            <Show when={isPresent(item().trailingIcon)}>
-                <ItemTrailing
-                    mirror={item().mirrorTrailingIcon}
-                    {...slot("itemTrailing", row)}
-                >
-                    {item().trailingIcon}
-                </ItemTrailing>
-            </Show>
-            <Show when={isPresent(item().trailingText)}>
-                <ItemTrailingText {...slot("itemTrailingText", row)}>
-                    {item().trailingText}
-                </ItemTrailingText>
-            </Show>
+            <Present value={item().trailingIcon}>
+                {(icon) => (
+                    <ItemTrailing
+                        mirror={item().mirrorTrailingIcon}
+                        {...slot("itemTrailing", row)}
+                    >
+                        {icon()}
+                    </ItemTrailing>
+                )}
+            </Present>
+            <Present value={item().trailingText}>
+                {(text) => (
+                    <ItemTrailingText {...slot("itemTrailingText", row)}>
+                        {text()}
+                    </ItemTrailingText>
+                )}
+            </Present>
             {trailing}
         </>
     );
@@ -1038,18 +1047,22 @@ function ReadyMade(props: MenuProps): JSX.Element {
                 }
                 {...root}
             >
-                <Show when={isPresent(props.trigger)}>
-                    <Trigger
-                        as={Button}
-                        label={props.trigger}
-                        {...asRoot(trigger)}
-                    />
-                </Show>
-                <Show when={isPresent(props.contextTrigger)}>
-                    <ContextTrigger {...contextTrigger}>
-                        {props.contextTrigger}
-                    </ContextTrigger>
-                </Show>
+                <Present value={props.trigger}>
+                    {(content) => (
+                        <Trigger
+                            as={Button}
+                            label={content()}
+                            {...asRoot(trigger)}
+                        />
+                    )}
+                </Present>
+                <Present value={props.contextTrigger}>
+                    {(content) => (
+                        <ContextTrigger {...contextTrigger}>
+                            {content()}
+                        </ContextTrigger>
+                    )}
+                </Present>
                 <Positioner {...positioner}>
                     <Content {...content}>
                         <Show when={drill()}>
@@ -1114,15 +1127,17 @@ function ReadyMade(props: MenuProps): JSX.Element {
                         >
                             {(group) => (
                                 <ItemGroup {...itemGroup} id={group().id}>
-                                    <Show when={isPresent(group().label)}>
-                                        <ItemGroupLabel
-                                            // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                            htmlFor={group().id}
-                                            {...itemGroupLabel}
-                                        >
-                                            {group().label}
-                                        </ItemGroupLabel>
-                                    </Show>
+                                    <Present value={group().label}>
+                                        {(label) => (
+                                            <ItemGroupLabel
+                                                // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                htmlFor={group().id}
+                                                {...itemGroupLabel}
+                                            >
+                                                {label()}
+                                            </ItemGroupLabel>
+                                        )}
+                                    </Present>
                                     <Items
                                         items={group().items}
                                         slot={slots}
