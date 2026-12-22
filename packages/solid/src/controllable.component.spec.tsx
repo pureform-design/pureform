@@ -12,7 +12,7 @@ import {
 } from ".";
 import type { ChangeDetails, Controllable } from ".";
 import { normalizeProps, useMachine } from "./internal/zag";
-import { byTestId, mount, settle } from "./testing/mount";
+import { byTestId, mount, settle, until } from "./testing/mount";
 
 // The preset's `input` slot: a native input stretched invisibly over the control.
 const OVERLAY = {
@@ -327,7 +327,7 @@ describe("useReducedMotion", () => {
         await commands.emulateReducedMotion("reduce");
         await new Promise((resolve) => requestAnimationFrame(resolve));
         await settle();
-        expect(read()).toBe("true");
+        await until(() => expect(read()).toBe("true"));
         setMotion(undefined);
         flush();
         expect(read()).toBe("false");
@@ -358,6 +358,8 @@ describe("useReducedMotion", () => {
         await commands.emulateReducedMotion("reduce");
         await new Promise((resolve) => requestAnimationFrame(resolve));
         await settle();
-        expect(read()).toEqual(["true", "true", "true", "false"]);
+        await until(() =>
+            expect(read()).toEqual(["true", "true", "true", "false"]),
+        );
     });
 });
