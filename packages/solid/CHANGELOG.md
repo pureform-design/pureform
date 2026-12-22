@@ -1,3 +1,11 @@
+## [v0.1.0-rc.6] - 2026-12-22
+
+#### Bug Fixes
+- (**solid**) clear reactivity warnings - (01fa665) - Clarence Manuel
+- (**solid**) drop an unused lint suppression from the date pickers - (440f17a) - Clarence Manuel
+- (**solid**) keep initial input values in server markup and on replaced inputs - (f574709) - Clarence Manuel
+- clear non-React lint warnings - (bc31cad) - Clarence Manuel
+
 ## [v0.1.0-rc.5] - 2026-12-22
 
 #### Bug Fixes

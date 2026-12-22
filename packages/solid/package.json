@@ -1,6 +1,6 @@
 {
     "name": "@pureform/solid",
-    "version": "0.1.0-rc.5",
+    "version": "0.1.0-rc.6",
     "description": "Solid 2 bindings for pureform",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
