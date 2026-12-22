@@ -16,7 +16,7 @@ import {
 
 import { THEME_ATTRIBUTE, pandaContext, tokenCurly } from "./options";
 import type { CompileCtx, CompileOptions } from "./options";
-import { compileRecipes, recipeClassName } from "./recipes";
+import { compileRecipes } from "./recipes";
 import {
     compileBreakpoints,
     compileKeyframes,
@@ -184,12 +184,7 @@ export const compilePreset = (
         globalCss: (() => {
             const css = {
                 ...(options.reset !== false
-                    ? componentResetStyles(config, {
-                          ...(options.pandaPrefix
-                              ? { classPrefix: options.pandaPrefix }
-                              : {}),
-                          classNameOf: recipeClassName,
-                      })
+                    ? componentResetStyles(config)
                     : undefined),
                 ...MOTION_STYLES,
                 ...colorSchemeCss(config),

@@ -288,11 +288,9 @@ describe("compilePreset (theme component tokens)", () => {
 });
 
 describe("compilePreset (component-scoped reset)", () => {
-    it("emits reset rules scoped to Panda recipe classes into globalCss by default", () => {
+    it("emits reset rules scoped to pureform parts into globalCss by default", () => {
         const preset = compilePreset(buttonConfig, { pandaPrefix: "pf" });
-        const selector =
-            ":is(.pf-btn__root, .pf-btn__label, .pf-btn__leadingIcon, .pf-btn__trailingIcon)";
-        const resetRule = obj(obj(preset.globalCss)[selector]);
+        const resetRule = obj(obj(preset.globalCss)[":where([data-pf-part])"]);
         expect(resetRule.boxSizing).toBe("border-box");
         expect(resetRule.border).toBe("0 solid");
         expect(resetRule.margin).toBe("0");
@@ -301,11 +299,7 @@ describe("compilePreset (component-scoped reset)", () => {
 
     it("omits component reset rules from globalCss when reset is false", () => {
         const preset = compilePreset(buttonConfig, { reset: false });
-        expect(
-            Object.keys(obj(preset.globalCss)).some((key) =>
-                key.startsWith(":is("),
-            ),
-        ).toBe(false);
+        expect(obj(preset.globalCss)[":where([data-pf-part])"]).toBeUndefined();
     });
 });
 

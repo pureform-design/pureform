@@ -63,10 +63,9 @@ export default defineConfig({
 
 By default (`reset: "components"`), `compilePreset` emits component-critical reset rules into
 `globalCss` (`@layer base`, ahead of `@layer recipes` and `@layer utilities`), scoped strictly to
-pureform's recipe and slot classes (`:is(.pf-button__root, ...)`). Pass `reset: false` to omit it.
-Set `pandaPrefix` if your host app uses unprefixed class names that collide with component names.
+pureform component parts via `:where([data-pf-part])`. Pass `reset: false` to omit it.
 This lets an app disable Panda's global `preflight: false` to avoid interfering with another reset
-while keeping pureform components intact.
+while keeping pureform components intact and avoiding selector bloat.
 
 ### `@pureform/panda-adapter/codegen`
 

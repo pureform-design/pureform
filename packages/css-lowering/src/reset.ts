@@ -1,18 +1,24 @@
 // Component-scoped reset: the component-critical rules from `reset.css` (border-box sizing,
 // borders drawn by width alone, form controls inheriting font and color, list/link/media resets),
-// scoped strictly to pureform's generated component and slot classes via `:is(...)`.
+// scoped strictly to pureform component parts via `:where([data-pf-part])`.
 //
 // Shared by `@pureform/css-adapter` (into `@layer pureform.reset`), `@pureform/tailwind-adapter`
 // (via `compileCss` inside `@layer components`), and `@pureform/panda-adapter` (into `globalCss`,
 // `@layer base`, ahead of `@layer recipes` and `@layer utilities`).
 
 import type { AnyComponentSpec, CoreConfig } from "@pureform/core/types";
+import { PART_ATTRIBUTE } from "@pureform/web-contracts";
+
+/** Default selector scoping the component reset to pureform component parts with zero specificity. */
+export const COMPONENT_RESET_SELECTOR = `:where([${PART_ATTRIBUTE}])`;
 
 export interface ComponentResetOptions {
-    /** Prefix added to every class name (e.g. `"pf"` → `.pf-button__root`). */
+    /** Prefix added to every class name by `componentResetSelectors` (e.g. `"pf"` → `.pf-button__root`). */
     classPrefix?: string;
-    /** Derive a component's base class name before prefixing (defaults to `spec.name`). */
+    /** Derive a component's base class name before prefixing in `componentResetSelectors` (defaults to `spec.name`). */
     classNameOf?: (spec: AnyComponentSpec) => string;
+    /** Override the selector scoping the reset rules (defaults to `:where([data-pf-part])`). */
+    selector?: string;
 }
 
 const COMPONENT_RESET_BODY: Record<string, unknown> = {
@@ -26,59 +32,59 @@ const COMPONENT_RESET_BODY: Record<string, unknown> = {
         padding: "0",
         border: "0 solid",
     },
-    "&:is(h1, h2, h3, h4, h5, h6)": {
+    "&:where(h1, h2, h3, h4, h5, h6)": {
         fontSize: "inherit",
         fontWeight: "inherit",
         textWrap: "balance",
         overflowWrap: "break-word",
     },
-    "&:is(ol, ul, menu)": {
+    "&:where(ol, ul, menu)": {
         listStyle: "none",
     },
-    "&:is(a)": {
+    "&:where(a)": {
         color: "inherit",
         textDecoration: "inherit",
     },
-    "&:is(img, picture, svg, video, canvas, audio, iframe, embed, object)": {
+    "&:where(img, picture, svg, video, canvas, audio, iframe, embed, object)": {
         display: "block",
         verticalAlign: "middle",
     },
-    "&:is(img, picture, video)": {
+    "&:where(img, picture, video)": {
         maxWidth: "100%",
         height: "auto",
     },
-    "&:is(button, input, optgroup, select, textarea), &::file-selector-button":
+    "&:where(button, input, optgroup, select, textarea), &::file-selector-button":
         {
             font: "inherit",
             letterSpacing: "inherit",
             color: "inherit",
             background: "transparent",
         },
-    '&:is(button, input:where([type="button"], [type="reset"], [type="submit"])), &::file-selector-button':
+    '&:where(button, input:where([type="button"], [type="reset"], [type="submit"])), &::file-selector-button':
         {
             appearance: "button",
         },
-    "&:is(textarea)": {
+    "&:where(textarea)": {
         resize: "vertical",
     },
     "&::placeholder": {
         opacity: "1",
         color: "color-mix(in oklab, currentcolor 50%, transparent)",
     },
-    "&:is(table)": {
+    "&:where(table)": {
         borderCollapse: "collapse",
         borderColor: "inherit",
         textIndent: "0",
     },
-    "&:is(hr)": {
+    "&:where(hr)": {
         height: "0",
         color: "inherit",
         borderTopWidth: "1px",
     },
-    "&:is(dialog)": {
+    "&:where(dialog)": {
         padding: "0",
     },
-    "&:is(summary)": {
+    "&:where(summary)": {
         display: "list-item",
     },
     "&::-webkit-inner-spin-button, &::-webkit-outer-spin-button": {
@@ -113,14 +119,14 @@ export const componentResetSelectors = (
     return selectors;
 };
 
-/** Nested CSS style object scoping component-critical reset rules to `config.components`. */
+/** Nested CSS style object scoping component-critical reset rules to pureform component parts. */
 export const componentResetStyles = (
     config: Pick<CoreConfig, "components">,
     options: ComponentResetOptions = {},
 ): Record<string, Record<string, unknown>> => {
-    const selectors = componentResetSelectors(config, options);
-    if (selectors.length === 0) return {};
+    if (Object.keys(config.components).length === 0) return {};
+    const selector = options.selector ?? COMPONENT_RESET_SELECTOR;
     return {
-        [`:is(${selectors.join(", ")})`]: COMPONENT_RESET_BODY,
+        [selector]: COMPONENT_RESET_BODY,
     };
 };

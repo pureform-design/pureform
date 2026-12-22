@@ -54,7 +54,7 @@ describe("compileCss", () => {
     it("emits a component-scoped reset inside pureform.reset by default", () => {
         const css = compileCss(buttonConfig, { classPrefix: "pf" });
         expect(css).toMatch(
-            /^@layer pureform\.reset, pureform\.tokens, pureform\.components;\n\n@layer pureform\.reset \{\n\s+:is\(\.pf-button__root, \.pf-button__label, \.pf-button__leadingIcon, \.pf-button__trailingIcon\) \{/,
+            /^@layer pureform\.reset, pureform\.tokens, pureform\.components;\n\n@layer pureform\.reset \{\n\s+:where\(\[data-pf-part\]\) \{/,
         );
         expect(css).toContain("border: 0 solid;");
     });

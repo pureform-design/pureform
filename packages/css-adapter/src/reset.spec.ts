@@ -80,12 +80,11 @@ describe("compileComponentReset", () => {
         ]);
     });
 
-    it("scopes reset rules strictly to component classes inside pureform.reset", () => {
-        const css = compileComponentReset(mixedConfig, { classPrefix: "pf" });
+    it("scopes reset rules strictly to pureform parts inside pureform.reset", () => {
+        const css = compileComponentReset(mixedConfig);
         expect(css).toMatch(/^@layer pureform\.reset \{\n/);
-        expect(css).toContain(
-            ":is(.pf-button__root, .pf-button__label, .pf-button__leadingIcon, .pf-button__trailingIcon, .pf-card__root, .pf-card__title, .pf-badge) {",
-        );
+        expect(css).toContain(":where([data-pf-part]) {");
+        expect(css).not.toContain(".button__root");
         expect(css).toContain("border: 0 solid;");
         expect(css).toContain("box-sizing: border-box;");
         expect(css).not.toMatch(/^\s*\*\s*,/m);
@@ -100,6 +99,12 @@ describe("compileComponentReset", () => {
         );
         expect(compileComponentReset(buttonConfig, { layer: false })).toMatch(
             /^@layer reset \{/,
+        );
+    });
+
+    it("keeps output size constant regardless of component count", () => {
+        expect(compileComponentReset(mixedConfig)).toBe(
+            compileComponentReset(buttonConfig),
         );
     });
 

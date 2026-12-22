@@ -1,6 +1,6 @@
 // Component-scoped reset: serializes `@pureform/css-lowering`'s `componentResetStyles` into
-// `@layer pureform.reset` (or `@layer reset` when `layer: false`), scoped strictly to pureform's
-// generated component and slot classes via `:is(...)`.
+// `@layer pureform.reset` (or `@layer reset` when `layer: false`), scoped strictly to pureform
+// component parts via `:where([data-pf-part])`.
 
 import type { CoreConfig } from "@pureform/core/types";
 import {
