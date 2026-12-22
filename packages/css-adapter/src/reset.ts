@@ -7,6 +7,7 @@ import {
     componentResetSelectors,
     componentResetStyles,
 } from "@pureform/css-lowering";
+import type { ComponentResetOptions } from "@pureform/css-lowering";
 
 import type { CssOptions } from "./options";
 import { addStyle, block, printRule } from "./serialize";
@@ -20,7 +21,8 @@ export const componentSelectors = (
 /** The targeted reset rules (without an enclosing `@layer`) for `config.components`. */
 export const componentResetRules = (
     config: Pick<CoreConfig, "components">,
-    options: Pick<CssOptions, "classPrefix"> = {},
+    options: Pick<CssOptions, "classPrefix"> &
+        Pick<ComponentResetOptions, "selector"> = {},
 ): string[] => {
     const styles = componentResetStyles(config, options);
     return Object.entries(styles).flatMap(([selector, style]) =>
@@ -33,7 +35,8 @@ export const componentResetRules = (
  *  `@layer reset, base, variants, compounds;`) so `reset` stays below component rules. */
 export const compileComponentReset = (
     config: Pick<CoreConfig, "components">,
-    options: Pick<CssOptions, "classPrefix" | "layer"> = {},
+    options: Pick<CssOptions, "classPrefix" | "layer"> &
+        Pick<ComponentResetOptions, "selector"> = {},
 ): string => {
     const rules = componentResetRules(config, options);
     if (rules.length === 0) return "";

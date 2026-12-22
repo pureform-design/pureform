@@ -108,6 +108,14 @@ describe("compileComponentReset", () => {
         );
     });
 
+    it("supports a custom selector override", () => {
+        const css = compileComponentReset(buttonConfig, {
+            selector: ":where(.pf-reset)",
+        });
+        expect(css).toContain(":where(.pf-reset) {");
+        expect(css).not.toContain("data-pf-part");
+    });
+
     it("returns an empty string when there are no components", () => {
         expect(compileComponentReset({ components: {} })).toBe("");
     });
