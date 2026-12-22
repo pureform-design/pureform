@@ -176,6 +176,8 @@ export const createStepper = <D extends string = MaterialDensity>(
                         minHeight: headerHeight,
                         paddingInlineStart: ref("paddingInline"),
                         paddingInlineEnd: ref("paddingInline"),
+                        paddingBlockStart: spacing("2"),
+                        paddingBlockEnd: spacing("2"),
                         borderRadius: ref("radius"),
                         backgroundColor: stateLayer(ref, {
                             base: ref("container"),

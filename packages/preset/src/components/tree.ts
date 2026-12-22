@@ -202,6 +202,8 @@ export const createTree = <
                         gap: ref("gap"),
                         paddingInlineStart: ref("paddingInline"),
                         paddingInlineEnd: ref("paddingInline"),
+                        paddingBlockStart: spacing("2"),
+                        paddingBlockEnd: spacing("2"),
                         borderRadius: ref("nodeRadius"),
                         rawRules: { css: branchRow },
                     },

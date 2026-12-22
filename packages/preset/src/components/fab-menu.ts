@@ -312,6 +312,8 @@ export const createFabMenu = <const G extends string = ColorGroup>(
                         gap: ref("itemGap"),
                         paddingInlineStart: ref("itemPaddingInline"),
                         paddingInlineEnd: ref("itemPaddingInline"),
+                        paddingBlockStart: spacing("2"),
+                        paddingBlockEnd: spacing("2"),
                         borderRadius: ref("itemRadius"),
                         textStyle: textStyle("titleMedium"),
                     },

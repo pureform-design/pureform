@@ -163,6 +163,8 @@ export const createMenu = <
                         minHeight: dense(ref("itemHeight")),
                         paddingInlineStart: ref("itemPaddingInline"),
                         paddingInlineEnd: ref("itemPaddingInline"),
+                        paddingBlockStart: spacing("2"),
+                        paddingBlockEnd: spacing("2"),
                         borderWidth: px(0),
                         justifyContent: start,
                     },
@@ -181,8 +183,6 @@ export const createMenu = <
                         display: flex,
                         flexDirection: column,
                         width: pct(100),
-                        paddingBlockStart: spacing("2"),
-                        paddingBlockEnd: spacing("2"),
                     },
                     itemSupportingText: {
                         ...parts.supportingText,

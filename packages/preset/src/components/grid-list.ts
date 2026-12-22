@@ -79,6 +79,8 @@ const caption = (edge: "insetBlockStart" | "insetBlockEnd"): StyleMap => ({
     minHeight: dense(ref("captionSize")),
     paddingInlineStart: ref("captionPadding"),
     paddingInlineEnd: ref("captionPadding"),
+    paddingBlockStart: spacing("2"),
+    paddingBlockEnd: spacing("2"),
     textStyle: textStyle("titleSmall"),
     color: ref("captionContent"),
     backgroundColor: colorMix(

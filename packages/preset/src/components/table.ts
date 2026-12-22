@@ -153,6 +153,8 @@ const cellStyle = (style: string): StyleMap => ({
     minWidth: px(0),
     paddingInlineStart: ref("cellPaddingInline"),
     paddingInlineEnd: ref("cellPaddingInline"),
+    paddingBlockStart: spacing("2"),
+    paddingBlockEnd: spacing("2"),
     textStyle: textStyle(style),
     textAlign: start,
 });

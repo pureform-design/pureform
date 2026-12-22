@@ -198,6 +198,8 @@ exports[`sideSheet > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "gap": "var(--components-sideSheet-gap, token(spacing.3))",
       "minHeight": "var(--components-sideSheet-headerHeight, 72px)",
+      "paddingBlockEnd": "token(spacing.2)",
+      "paddingBlockStart": "token(spacing.2)",
       "paddingInlineEnd": "var(--components-sideSheet-buttonInset, token(spacing.3))",
       "paddingInlineStart": "var(--components-sideSheet-padding, token(spacing.6))",
     },

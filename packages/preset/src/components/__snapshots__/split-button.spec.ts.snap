@@ -75,6 +75,8 @@ exports[`FAB menu > compiles to a stable Panda slot recipe 1`] = `
         "base": "none",
       },
       "outlineWidth": "var(--components-fabMenu-indication-focusIndicatorThickness, var(--components-fabMenu-focusIndicatorThickness, token(sizes.focusIndicatorThickness)))",
+      "paddingBlockEnd": "token(spacing.2)",
+      "paddingBlockStart": "token(spacing.2)",
       "paddingInlineEnd": "var(--components-fabMenu-itemPaddingInline, token(spacing.6))",
       "paddingInlineStart": "var(--components-fabMenu-itemPaddingInline, token(spacing.6))",
       "position": "relative",
