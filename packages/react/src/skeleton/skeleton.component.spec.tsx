@@ -46,6 +46,7 @@ describe("Skeleton", () => {
         expect(content.parentElement).toBe(root);
         expect(placeholder.hidden).toBe(false);
         expect(content.getAttribute("aria-hidden")).toBe("true");
+        expect(content.inert).toBe(true);
         expect(root.className).toContain("skeleton--loading-true");
     });
 
@@ -80,6 +81,7 @@ describe("Skeleton", () => {
         expect(byTestId(ids.root).hasAttribute("aria-busy")).toBe(false);
         expect(byTestId(ids.placeholder).hidden).toBe(true);
         expect(byTestId(ids.content).hasAttribute("aria-hidden")).toBe(false);
+        expect(byTestId(ids.content).inert).toBe(false);
         expect(byTestId(ids.root).className).toContain(
             "skeleton--loading-false",
         );
