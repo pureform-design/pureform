@@ -341,11 +341,13 @@ function CarouselImpl(props: CarouselProps): ReactNode {
                 onMomentumScrollEnd={slot.on(
                     "itemGroup",
                     "onMomentumScrollEnd",
+                    // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                     onSettle,
                 )}
                 onScrollEndDrag={slot.on(
                     "itemGroup",
                     "onScrollEndDrag",
+                    // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                     onSettle,
                 )}
                 onLayout={(event: LayoutChangeEvent) =>

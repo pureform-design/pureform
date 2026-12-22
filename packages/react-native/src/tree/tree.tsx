@@ -363,6 +363,7 @@ function TreeImpl(props: TreeProps): ReactNode {
     const rtl = useDirection() === "rtl";
     const shown = shownRows(props.items, expanded);
     const [focusedValue, setFocused] = useState<string>();
+    // oxlint-disable-next-line react/refs -- the rows' registry is a Map held in a ref for the tree's life; each row registers itself in it
     const rows = useRef(new Map<string, Focusable>()).current;
     // A row to move focus to once it's shown (a branch's first child, as it expands).
     const [focusTo, setFocusTo] = useState<string>();
@@ -495,6 +496,7 @@ function TreeImpl(props: TreeProps): ReactNode {
                 {...(Platform.OS === "web" ? ({ onKeyDown } as object) : {})}
                 testID={id("tree")}
             >
+                {/* oxlint-disable-next-line react/refs -- the rows' registry is a Map held in a ref for the tree's life; each row registers itself in it */}
                 {props.items.map((node, index, all) => (
                     <Row
                         key={node.value}

@@ -421,11 +421,13 @@ function Dial(props: {
             onResponderGrant={slot.on(
                 "dial",
                 "onResponderGrant",
+                // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                 (event: GestureResponderEvent) => at(event, false),
             )}
             onResponderMove={slot.on(
                 "dial",
                 "onResponderMove",
+                // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                 (event: GestureResponderEvent) => at(event, true),
             )}
             onResponderRelease={slot.on("dial", "onResponderRelease", () => {

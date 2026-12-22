@@ -132,6 +132,7 @@ function Root(props: RadioGroupRootProps): ReactNode {
     const [firstInput, setFirstInput] = useState<HTMLInputElement | null>(null);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- follows the first radio after every render; the same element bails out of the update
     useLayoutEffect(() => {
+        // oxlint-disable-next-line react/set-state-in-effect -- follows the first radio after every render; the same element bails out of the update
         setFirstInput(radioInputs(root)[0] ?? null);
     });
     useFormReset(firstInput, {

@@ -185,6 +185,7 @@ function Root(props: AutocompleteRootProps): ReactNode {
         dir,
         collection,
         ...autocompleteMachineProps(props, fieldsetDisabled),
+        // oxlint-disable-next-line react/refs -- the reset marker is read in the machine's callback, not during render
         ...selectValueProps({
             ...value.machineProps,
             // A reset reports its change itself (Zag sets the value a microtask later, past the
@@ -481,6 +482,7 @@ function ReadyMadeContent({
                 <Content {...menuSlot("root")}>
                     {selectItemGroups(matches).map(({ group, items: run }) => {
                         const options = run.map((item) => {
+                            // oxlint-disable-next-line react/immutability -- counts the options drawn in this render, to index them in order
                             const index = drawn++;
                             const copy = each ? { index, item } : undefined;
                             return (

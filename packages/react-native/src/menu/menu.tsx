@@ -469,6 +469,7 @@ function DrillSize(props: {
 }): ReactNode {
     const spring = useSpatialSpring();
     const { width: windowWidth } = useWindowDimensions();
+    // oxlint-disable-next-line react/refs -- an Animated value held in a ref for the component's life; it is never reassigned
     const size = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
     const natural = useRef({ width: 0, height: 0 });
     const pending = useRef(false);
@@ -490,8 +491,10 @@ function DrillSize(props: {
     return (
         <Animated.View
             style={
+                // oxlint-disable-next-line react/refs -- reads the size Animated value held in a ref, which is never reassigned
                 moving
-                    ? { width: size.x, height: size.y, overflow: "hidden" }
+                    ? // oxlint-disable-next-line react/refs -- reads the size Animated value held in a ref, which is never reassigned
+                      { width: size.x, height: size.y, overflow: "hidden" }
                     : undefined
             }
         >
@@ -538,6 +541,7 @@ function DrillSize(props: {
 // spring the size moves on.
 function FadeIn(props: { readonly children: ReactNode }): ReactNode {
     const spring = useSpatialSpring();
+    // oxlint-disable-next-line react/refs -- an Animated value held in a ref for the component's life; it is never reassigned
     const opacity = useRef(new Animated.Value(spring ? 0 : 1)).current;
     useLayoutEffect(() => {
         if (!spring) return;
@@ -582,6 +586,7 @@ function Flip(props: {
             ref={view}
             style={{
                 opacity: placed ? 1 : 0,
+                // oxlint-disable-next-line react/refs -- reads the offset Animated value held in a ref, which is never reassigned
                 transform: offset.getTranslateTransform(),
             }}
         >
@@ -624,6 +629,7 @@ function MenuImpl(
     // fails; they're kept in refs, so caching them renders nothing.
     const box = useRef<{ left: number; right: number } | undefined>(undefined);
     const cachedFrame = useRef(props.containerFrame ?? inherited);
+    // oxlint-disable-next-line react/refs -- the latest frame is kept in a ref so measuring callbacks read it without a render
     cachedFrame.current = props.containerFrame ?? inherited;
     const cacheBox = () =>
         surface.current?.measureInWindow((x, _y, width) => {
@@ -890,6 +896,7 @@ function MenuImpl(
     // Out of any submenu once it closes.
     useEffect(() => {
         if (!visible) {
+            // oxlint-disable-next-line react/set-state-in-effect -- the menu's measure and submenu path reset once it closes
             setMeasuring(undefined);
             setPath([]);
             setFlip(undefined);
@@ -901,6 +908,7 @@ function MenuImpl(
     // The cascaded submenu grows in and fades out as the menu does: the last one shown stays
     // while it goes.
     const lastBeside = useRef(beside);
+    // oxlint-disable-next-line react/refs -- remembers the last submenu shown, so it stays drawn while it fades out
     if (beside) lastBeside.current = beside;
     const cascade = useOverlayPresence(
         visible && beside !== undefined,
@@ -910,6 +918,7 @@ function MenuImpl(
     const id = (part: Part) =>
         testIdOf(menuOverlayAnatomy, KEYS(part) as Key, props.testId);
     const slot = nativeSlots(props, KEYS);
+    // oxlint-disable-next-line react/refs -- reads the last submenu shown, which stays drawn while it fades out
     const shownBeside = lastBeside.current;
     // During a drill step, the row its label moves into takes it (`flip`), and the others fade
     // in (`FadeIn`, remounted for each step's level).
@@ -1084,6 +1093,7 @@ function MenuImpl(
                 // outside both.
                 <Portal layer="menu">
                     <Anchored
+                        // oxlint-disable-next-line react/refs -- reads the last submenu shown, which stays drawn while it fades out
                         anchor={shownBeside.row}
                         positioning={submenuPositioning(rtl ? "rtl" : "ltr")}
                         placement="right-start"

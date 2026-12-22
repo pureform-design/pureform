@@ -519,6 +519,7 @@ export function useOverlayPresence(
     const held = useRef<{ phase: PresencePhase; size: OverlaySize }>(undefined);
     if (
         measured &&
+        // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
         (held.current === undefined || held.current.phase !== phase)
     )
         held.current = { phase, size: measured };
@@ -527,6 +528,7 @@ export function useOverlayPresence(
         tokens,
         reducedMotion,
         timeScale,
+        // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
         held.current?.size ?? window,
         rtl,
         delay,
@@ -540,7 +542,7 @@ export function useOverlayPresence(
         );
     }, []);
     // Kept while it's the same, so a render doesn't start a step over.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- kept while the motion is the same by value, so a render doesn't restart a step
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/use-memo -- kept while the motion is the same by value, so a render doesn't restart a step
     const resolved = useMemo(() => computed, [JSON.stringify(computed)]);
     const moves = open !== undefined;
     const driver = useMemo<PresenceDriver | undefined>(
@@ -563,8 +565,10 @@ export function useOverlayPresence(
     }, []);
     // A sized motion's enter waits for its first measure, unseen meanwhile; then the engine's
     // view takes over from its first frame.
+    // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     const measuring = sized && phase === "enter" && held.current === undefined;
     useLayoutEffect(() => {
+        // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
         if (!shown || measuring) return;
         if (!driver) {
             done(phase);
@@ -575,10 +579,13 @@ export function useOverlayPresence(
         const step = resolved[phase];
         if (Math.max(step.duration, step.fade?.duration ?? 0) <= 0) done(phase);
         return stop;
+        // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     }, [driver, resolved, phase, shown, measuring, done]);
     if (!driver) return { present: shownNow, style: STILL, props: STILL };
+    // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     if (measuring)
         return { present: shown, style: UNSEEN, props: { onLayout } };
+    // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     const view = driver.view(phase, resolved, done);
     return {
         present: shown,
