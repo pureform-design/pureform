@@ -122,6 +122,7 @@ import type { Shapes } from "./components/shaped";
 import type { Densities } from "./components/shared";
 import { SHEET_KEYFRAMES } from "./components/sheet";
 import { sideSheet } from "./components/side-sheet";
+import { SKELETON_KEYFRAMES, skeleton } from "./components/skeleton";
 import { createSlider } from "./components/slider";
 import { snackbar } from "./components/snackbar";
 import { createSplitButton } from "./components/split-button";
@@ -383,6 +384,7 @@ const defaultComponents = <G extends string>(
         linearProgress: createLinearProgress(theme.color.groups),
         circularProgress: createCircularProgress(theme.color.groups),
         loadingIndicator: createLoadingIndicator(theme.color.groups),
+        skeleton,
         separator,
         field,
         label,
@@ -614,6 +616,7 @@ export const pureform = <
                 keyframes: {
                     ...PROGRESS_KEYFRAMES,
                     ...LOADING_INDICATOR_KEYFRAMES,
+                    ...SKELETON_KEYFRAMES,
                     ...OVERLAY_KEYFRAMES,
                     ...FAB_MENU_KEYFRAMES,
                     ...SHEET_KEYFRAMES,

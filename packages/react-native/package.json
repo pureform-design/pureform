@@ -66,6 +66,10 @@
             "types": "./dist/loading-indicator/index.d.ts",
             "import": "./dist/loading-indicator.mjs"
         },
+        "./skeleton": {
+            "types": "./dist/skeleton/index.d.ts",
+            "import": "./dist/skeleton.mjs"
+        },
         "./date-picker": {
             "types": "./dist/date-picker/index.d.ts",
             "import": "./dist/date-picker.mjs"

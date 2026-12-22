@@ -49,6 +49,7 @@ import { searchView } from "./cases/search-view";
 import { select } from "./cases/select";
 import { selectionList } from "./cases/selection-list";
 import { sideSheet } from "./cases/side-sheet";
+import { skeleton } from "./cases/skeleton";
 import { slider } from "./cases/slider";
 import { snackbar } from "./cases/snackbar";
 import { splitButton } from "./cases/split-button";
@@ -95,6 +96,7 @@ export const COMPONENTS: readonly ComponentCase[] = [
     chipSet,
     circularProgress,
     loadingIndicator,
+    skeleton,
     dialog,
     dragHandle,
     splitter,

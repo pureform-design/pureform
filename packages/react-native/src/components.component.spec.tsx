@@ -43,6 +43,7 @@ import { SearchView } from "./search-view";
 import { Select } from "./select";
 import { Separator } from "./separator";
 import { SideSheet } from "./side-sheet";
+import { Skeleton } from "./skeleton";
 import { Slider } from "./slider";
 import { Snackbar } from "./snackbar";
 import { Splitter } from "./splitter";
@@ -88,6 +89,7 @@ const COMPONENTS = [
     "linearProgress",
     "circularProgress",
     "loadingIndicator",
+    "skeleton",
     "scrim",
     "supportingText",
     "media",
@@ -171,6 +173,7 @@ describe("every component", () => {
                 <LinearProgress value={40} />
                 <CircularProgress />
                 <LoadingIndicator aria-label="Loading" variant="contained" />
+                <Skeleton label="Loading" />
                 <Scrim />
                 <SupportingText>Help</SupportingText>
                 <Media source={{ uri: "data:," }} />
@@ -234,6 +237,7 @@ describe("every component", () => {
             "pf-linear-progress-indicator",
             "pf-circular-progress-end-arc",
             "pf-loading-indicator-indicator",
+            "pf-skeleton-root",
             "pf-scrim-root",
             "pf-supporting-text-root",
             "pf-media-root",

@@ -485,6 +485,12 @@ export const displayRegistry = () =>
             "container",
             "indicator",
         ]),
+        skeleton: named("skeleton", [
+            "root",
+            "placeholder",
+            "shimmer",
+            "content",
+        ]),
         slider: ((s: Selection<ComponentShape>) =>
             withTokenStyle(
                 named("slider", [

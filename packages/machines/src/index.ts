@@ -22,6 +22,7 @@ export * as clipboard from "./clipboard";
 export * as ratingGroup from "./rating-group";
 export * as select from "./select";
 export * as selectionList from "./selection-list";
+export * as skeleton from "./skeleton";
 export * as slider from "./slider";
 export * as snackbar from "./snackbar";
 export * as splitter from "./splitter";

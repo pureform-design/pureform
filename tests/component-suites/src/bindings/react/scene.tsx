@@ -70,6 +70,7 @@ import { Select } from "@pureform/react/select";
 import { SelectionList } from "@pureform/react/selection-list";
 import { Separator } from "@pureform/react/separator";
 import { SideSheet } from "@pureform/react/side-sheet";
+import { Skeleton } from "@pureform/react/skeleton";
 import { Slider } from "@pureform/react/slider";
 import { Snackbar } from "@pureform/react/snackbar";
 import { SplitButton } from "@pureform/react/split-button";
@@ -192,6 +193,7 @@ export const components: Record<ComponentName, ComponentType<never>> = {
     SelectionList,
     CircularProgress,
     LoadingIndicator,
+    Skeleton,
     Dialog,
     DragHandle,
     Splitter,

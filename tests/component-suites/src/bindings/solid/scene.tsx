@@ -68,6 +68,7 @@ import { Select } from "@pureform/solid/select";
 import { SelectionList } from "@pureform/solid/selection-list";
 import { Separator } from "@pureform/solid/separator";
 import { SideSheet } from "@pureform/solid/side-sheet";
+import { Skeleton } from "@pureform/solid/skeleton";
 import { Slider } from "@pureform/solid/slider";
 import { Snackbar } from "@pureform/solid/snackbar";
 import { SplitButton } from "@pureform/solid/split-button";
@@ -181,6 +182,7 @@ export const components: Record<ComponentName, ValidComponent> = {
     SelectionList,
     CircularProgress,
     LoadingIndicator,
+    Skeleton,
     Dialog,
     DragHandle,
     Splitter,

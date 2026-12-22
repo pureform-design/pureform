@@ -230,6 +230,10 @@
             "types": "./dist/loading-indicator/index.d.ts",
             "import": "./dist/loading-indicator.mjs"
         },
+        "./skeleton": {
+            "types": "./dist/skeleton/index.d.ts",
+            "import": "./dist/skeleton.mjs"
+        },
         "./icon": {
             "types": "./dist/icon/index.d.ts",
             "import": "./dist/icon.mjs"

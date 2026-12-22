@@ -43,6 +43,7 @@ export * from "./components/navigation-rail";
 export * from "./components/overlay";
 export * from "./components/progress";
 export * from "./components/loading-indicator";
+export * from "./components/skeleton";
 export * from "./components/shape-paths";
 export * from "./components/app-bar";
 export * from "./components/time-picker";
