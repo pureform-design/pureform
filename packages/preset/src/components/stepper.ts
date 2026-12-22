@@ -283,7 +283,6 @@ export const createStepper = <D extends string = MaterialDensity>(
                                 ),
                             },
                             trigger: {
-                                alignItems: start,
                                 paddingBlockStart: max(
                                     px(0),
                                     sub(
@@ -299,6 +298,7 @@ export const createStepper = <D extends string = MaterialDensity>(
                                     ),
                                 ),
                             },
+                            indicator: { alignSelf: start },
                             separator: {
                                 position: absolute,
                                 insetBlockStart: add(
