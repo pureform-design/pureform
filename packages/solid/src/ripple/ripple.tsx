@@ -11,6 +11,7 @@ import {
     RIPPLE_DOM_ROOT_PROPS,
     rippleDomMachineProps,
     styleRippleElement,
+    syncRippleWeb,
 } from "@pureform/binding-web";
 import type { RippleDomRootOwnProps } from "@pureform/binding-web";
 import {
@@ -70,9 +71,17 @@ function Root(props: RippleProps): JSX.Element {
         };
     });
     const layerRef = partRef(service, "layer");
+    let getSurfaceEl: ((layer: HTMLElement) => HTMLElement | null) | undefined;
     createEffect(
-        () => ({ service, getSurfaceEl: props.getSurfaceEl }),
-        ({ service: s, getSurfaceEl }) =>
+        () => props.getSurfaceEl,
+        (fn) => {
+            getSurfaceEl = fn;
+            syncRippleWeb(service);
+        },
+    );
+    createEffect(
+        () => service,
+        (s) =>
             attachRippleWeb(s, {
                 decorateElement: (element) =>
                     styleRippleElement(element, inkProps),

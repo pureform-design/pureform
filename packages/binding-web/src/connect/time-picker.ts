@@ -315,6 +315,9 @@ export function connectTimePickerWeb(
                                 type: "DIAL.POINTER_MOVE",
                                 point: at,
                             });
+                            if (!service.state.matches("dragging")) {
+                                cleanup();
+                            }
                         }
                     };
                     const up = (e: PointerEvent) => {

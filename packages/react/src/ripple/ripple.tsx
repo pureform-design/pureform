@@ -11,6 +11,7 @@ import {
     RIPPLE_DOM_ROOT_PROPS,
     rippleDomMachineProps,
     styleRippleElement,
+    syncRippleWeb,
 } from "@pureform/binding-web";
 import type { RippleDomRootOwnProps } from "@pureform/binding-web";
 import {
@@ -78,6 +79,8 @@ function Root(props: RippleProps): ReactNode {
         ...machineProps,
     });
     const serviceRef = useRef(service);
+    const layerRef = usePartRef(service, "layer");
+    const { parts } = service;
     useIsoLayoutEffect(() => {
         decorateRef.current = (element: HTMLElement) => {
             styleRippleElement(
@@ -89,9 +92,8 @@ function Root(props: RippleProps): ReactNode {
         };
         surfaceRef.current = props.getSurfaceEl;
         serviceRef.current = service;
+        syncRippleWeb({ parts });
     });
-    const layerRef = usePartRef(service, "layer");
-    const { parts } = service;
     useIsoLayoutEffect(
         () =>
             attachRippleWeb(() => serviceRef.current, {

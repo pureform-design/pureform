@@ -386,6 +386,13 @@ export function createRipple(
         if (!layer) return;
         end();
         if (
+            typeof options.disabled === "function"
+                ? options.disabled()
+                : options.disabled
+        ) {
+            return;
+        }
+        if (
             options.respectReducedMotion !== false &&
             globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         ) {

@@ -127,11 +127,27 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
         },
         dragging: {
             on: {
-                "DIAL.POINTER_MOVE": { actions: ["setValue", "setDragTurn"] },
-                "DIAL.POINTER_UP": {
-                    target: "idle",
-                    actions: ["setValue", "clearDragTurn", "moveToMinutes"],
-                },
+                "DIAL.POINTER_MOVE": [
+                    {
+                        guard: ({ computed }) => computed("interactive"),
+                        actions: ["setValue", "setDragTurn"],
+                    },
+                    {
+                        target: "idle",
+                        actions: ["clearDragTurn"],
+                    },
+                ],
+                "DIAL.POINTER_UP": [
+                    {
+                        guard: ({ computed }) => computed("interactive"),
+                        target: "idle",
+                        actions: ["setValue", "clearDragTurn", "moveToMinutes"],
+                    },
+                    {
+                        target: "idle",
+                        actions: ["clearDragTurn"],
+                    },
+                ],
                 "DIAL.POINTER_CANCEL": {
                     target: "idle",
                     actions: ["clearDragTurn"],

@@ -37,6 +37,14 @@ export function connectRippleWeb(
     };
 }
 
+const syncByParts = new WeakMap<object, () => void>();
+
+/** Re-resolves the ripple surface for an attached service, rebinding only when the surface
+ *  element actually changes so active presses and touch timers are preserved. */
+export function syncRippleWeb(service: Pick<ripple.Service, "parts">): void {
+    syncByParts.get(service.parts)?.();
+}
+
 /** Attaches `@pureform/js-effects`'s press ripple driver to the service's `"layer"` part. */
 export function attachRippleWeb(
     serviceOrGetter: ripple.Service | (() => ripple.Service),
@@ -48,15 +56,52 @@ export function attachRippleWeb(
             : () => serviceOrGetter;
     const { parts } = getService();
     let detach: (() => void) | null = null;
+    let boundLayer: HTMLElement | null = null;
+    let boundSurface: HTMLElement | null = null;
+    let rafId: number | null = null;
+
+    const cancelRetry = () => {
+        if (rafId !== null && typeof cancelAnimationFrame === "function") {
+            cancelAnimationFrame(rafId);
+        }
+        rafId = null;
+    };
 
     const bind = (layer: HTMLElement | null) => {
-        detach?.();
-        detach = null;
-        if (!layer) return;
+        cancelRetry();
+        if (!layer) {
+            detach?.();
+            detach = null;
+            boundLayer = null;
+            boundSurface = null;
+            return;
+        }
         const getSurface =
             options?.getSurfaceEl ?? getService().prop("getSurfaceEl");
         const surface = getSurface?.(layer) ?? layer.parentElement;
-        if (!surface) return;
+        if (!surface) {
+            detach?.();
+            detach = null;
+            boundLayer = null;
+            boundSurface = null;
+            if (
+                !layer.isConnected &&
+                typeof requestAnimationFrame === "function"
+            ) {
+                rafId = requestAnimationFrame(() => {
+                    rafId = null;
+                    bind(parts.get<HTMLElement>("layer"));
+                });
+            }
+            return;
+        }
+        if (layer === boundLayer && surface === boundSurface && detach) {
+            return;
+        }
+        detach?.();
+        detach = null;
+        boundLayer = layer;
+        boundSurface = surface;
         const jsOptions = {
             getRippleLayer: () => parts.get<HTMLElement>("layer"),
             disabled: () => !getService().computed("active"),
@@ -95,14 +140,25 @@ export function attachRippleWeb(
         detach = attachJsRipple(surface, jsOptions);
     };
 
+    const sync = () => {
+        bind(parts.get<HTMLElement>("layer"));
+    };
+    syncByParts.set(parts, sync);
+
     const unsub = parts.subscribe("layer", (el) => {
         bind(el as HTMLElement | null);
     });
-    bind(parts.get<HTMLElement>("layer"));
+    sync();
 
     return () => {
+        if (syncByParts.get(parts) === sync) {
+            syncByParts.delete(parts);
+        }
+        cancelRetry();
         unsub();
         detach?.();
         detach = null;
+        boundLayer = null;
+        boundSurface = null;
     };
 }

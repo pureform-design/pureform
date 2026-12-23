@@ -543,7 +543,11 @@ export {
     connectNavigationWeb,
 } from "./connect/navigation";
 export type { NavigationWebApi } from "./connect/navigation";
-export { attachRippleWeb, connectRippleWeb } from "./connect/ripple";
+export {
+    attachRippleWeb,
+    connectRippleWeb,
+    syncRippleWeb,
+} from "./connect/ripple";
 export type { RippleWebApi, RippleWebAttachOptions } from "./connect/ripple";
 export { connectSkeletonWeb } from "./connect/skeleton";
 export type { SkeletonWebApi } from "./connect/skeleton";
