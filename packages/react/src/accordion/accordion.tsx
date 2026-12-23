@@ -22,11 +22,12 @@ import type {
 import {
     accordionMachineProps,
     connectAccordionWeb,
+    endItemInteractions,
 } from "@pureform/binding-web";
 import type { AccordionWebApi } from "@pureform/binding-web";
 import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as accordion from "@pureform/machines/accordion";
-import { type ElementType, type ReactNode, useId } from "react";
+import { type ElementType, type ReactNode, useEffect, useId } from "react";
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
@@ -109,6 +110,7 @@ function Root(props: AccordionRootProps): ReactNode {
         ...value.machineProps,
     });
     const api = connectAccordionWeb(service, normalizeReactProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
     const scope = useComponent(accordionAnatomy, {
         selection: accordionSelection(props),
         testId: props.testId,

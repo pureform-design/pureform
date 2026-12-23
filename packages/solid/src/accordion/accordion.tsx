@@ -22,6 +22,7 @@ import type {
 import {
     accordionMachineProps,
     connectAccordionWeb,
+    endItemInteractions,
 } from "@pureform/binding-web";
 import type { AccordionWebApi } from "@pureform/binding-web";
 import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
@@ -34,6 +35,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     untrack,
 } from "solid-js";
 
@@ -125,6 +127,7 @@ function Root(props: AccordionRootProps): JSX.Element {
     const api = createMemo(() =>
         connectAccordionWeb(service, normalizeSolidProps),
     );
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(accordionAnatomy, {
         selection: () => accordionSelection(props),
         testId: () => props.testId,

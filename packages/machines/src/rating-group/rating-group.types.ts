@@ -133,6 +133,7 @@ export type RatingGroupAction =
     | "setHome"
     | "setEnd"
     | "setFromSpace"
+    | "roundValue"
     | "syncFieldsetDisabled";
 
 export type RatingGroupGuard = "isInteractive";

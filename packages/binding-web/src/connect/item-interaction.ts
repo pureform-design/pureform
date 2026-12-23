@@ -12,6 +12,7 @@ import {
     pointerKind,
     tryClaimEvent,
 } from "@pureform/fsm-web";
+import { allocatePressId } from "@pureform/machines/interaction";
 
 interface ItemSurface {
     press: { id: number; pointer: PointerKind } | undefined;
@@ -21,9 +22,9 @@ interface ItemSurface {
     clickPending: boolean;
     clickTimer: ReturnType<typeof setTimeout> | undefined;
     disabledScheduled: boolean;
+    getSource: () => MutableInteractionSource | undefined;
 }
 
-let lastPressId = 0;
 const surfacesByService = new WeakMap<object, Map<string, ItemSurface>>();
 
 function serviceKey(service: object): object {
@@ -31,7 +32,11 @@ function serviceKey(service: object): object {
     return refs ?? service;
 }
 
-function getSurface(service: object, key: string): ItemSurface {
+function getSurface(
+    service: object,
+    key: string,
+    getSource: () => MutableInteractionSource | undefined,
+): ItemSurface {
     const owner = serviceKey(service);
     let map = surfacesByService.get(owner);
     if (!map) {
@@ -48,10 +53,36 @@ function getSurface(service: object, key: string): ItemSurface {
             clickPending: false,
             clickTimer: undefined,
             disabledScheduled: false,
+            getSource,
         };
         map.set(key, surface);
+    } else {
+        surface.getSource = getSource;
     }
     return surface;
+}
+
+/** Emits end events (`cancel`, `blur`, `hoverExit`) for all active item surfaces of a service
+ *  and clears its tracking state. Call on component unmount so shared interaction sources never
+ *  retain stale hovered/focused/pressed flags. */
+export function endItemInteractions(service: object): void {
+    const owner = serviceKey(service);
+    const map = surfacesByService.get(owner);
+    if (!map) return;
+    for (const surface of map.values()) {
+        clearTimeout(surface.clickTimer);
+        surface.clickPending = false;
+        endPress(surface, surface.getSource, "cancel", undefined);
+        if (surface.focused !== undefined) {
+            surface.focused = undefined;
+            surface.getSource()?.emit({ type: "blur" }, undefined);
+        }
+        if (surface.hovered) {
+            surface.hovered = false;
+            surface.getSource()?.emit({ type: "hoverExit" }, undefined);
+        }
+    }
+    surfacesByService.delete(owner);
 }
 
 const isPressKey = (key: string) => key === "Enter" || key === " ";
@@ -88,7 +119,7 @@ function startPress(
         clearTimeout(surface.clickTimer);
         surface.clickPending = true;
     }
-    const id = ++lastPressId;
+    const id = allocatePressId();
     surface.press = { id, pointer };
     source()?.emit({ type: "press", id, origin, pointer }, element);
 }
@@ -115,7 +146,7 @@ export function itemInteractionHandlers(options: {
     readonly getSource: () => MutableInteractionSource | undefined;
 }): Record<string, unknown> {
     const { service, key, disabled, getSource } = options;
-    const surface = getSurface(service, key);
+    const surface = getSurface(service, key, getSource);
 
     if (
         disabled &&
@@ -221,6 +252,7 @@ export function itemInteractionHandlers(options: {
                 clearTimeout(surface.clickTimer);
                 return;
             }
+            if (surface.press) return;
             startPress(
                 surface,
                 getSource,

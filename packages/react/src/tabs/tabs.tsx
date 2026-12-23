@@ -25,6 +25,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     connectTabsWeb,
+    endItemInteractions,
     revealInRow,
     slideIndicator,
     tabsMachineProps,
@@ -37,6 +38,7 @@ import {
     type ElementType,
     type ReactNode,
     useCallback,
+    useEffect,
     useId,
     useLayoutEffect,
     useRef,
@@ -130,6 +132,7 @@ function Root(props: TabsRootProps): ReactNode {
         ...value.machineProps,
     });
     const api = connectTabsWeb(service, normalizeReactProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
     const scope = useComponent(tabsCompositeAnatomy, {
         selection: tabsSelection(props),
         testId: props.testId,

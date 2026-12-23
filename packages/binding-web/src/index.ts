@@ -584,5 +584,6 @@ export { connectTabsWeb } from "./connect/tabs";
 export type { TabsWebApi } from "./connect/tabs";
 export { connectAccordionWeb } from "./connect/accordion";
 export type { AccordionWebApi } from "./connect/accordion";
+export { endItemInteractions } from "./connect/item-interaction";
 export { connectStepperWeb } from "./connect/stepper";
 export type { StepperWebApi } from "./connect/stepper";

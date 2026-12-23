@@ -21,7 +21,11 @@ import type {
     StepperRootOwnProps,
     StepperStepInstance,
 } from "@pureform/binding-core";
-import { connectStepperWeb, stepperMachineProps } from "@pureform/binding-web";
+import {
+    connectStepperWeb,
+    endItemInteractions,
+    stepperMachineProps,
+} from "@pureform/binding-web";
 import type { StepperWebApi } from "@pureform/binding-web";
 import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as stepper from "@pureform/machines/stepper";
@@ -29,6 +33,7 @@ import {
     type ElementType,
     type MouseEvent,
     type ReactNode,
+    useEffect,
     useId,
 } from "react";
 
@@ -127,6 +132,7 @@ function Root(props: StepperRootProps): ReactNode {
         ...step.machineProps,
     });
     const api = connectStepperWeb(service, normalizeReactProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
     const scope = useComponent(stepperAnatomy, {
         selection: stepperSelection(props),
         testId: props.testId,

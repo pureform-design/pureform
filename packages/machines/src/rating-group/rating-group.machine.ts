@@ -82,6 +82,15 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
         },
     },
 
+    watch({ track, prop, action }) {
+        track(
+            () => [prop("allowHalf")],
+            () => {
+                action(["roundValue"]);
+            },
+        );
+    },
+
     effects: ["trackFormControl"],
 
     states: {
@@ -102,23 +111,23 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
                 },
                 "ITEM.ARROW_PREV": {
                     guard: "isInteractive",
-                    actions: ["stepPrev"],
+                    actions: ["clearHover", "stepPrev"],
                 },
                 "ITEM.ARROW_NEXT": {
                     guard: "isInteractive",
-                    actions: ["stepNext"],
+                    actions: ["clearHover", "stepNext"],
                 },
                 "ITEM.HOME": {
                     guard: "isInteractive",
-                    actions: ["setHome"],
+                    actions: ["clearHover", "setHome"],
                 },
                 "ITEM.END": {
                     guard: "isInteractive",
-                    actions: ["setEnd"],
+                    actions: ["clearHover", "setEnd"],
                 },
                 "ITEM.SPACE": {
                     guard: "isInteractive",
-                    actions: ["setFromSpace"],
+                    actions: ["clearHover", "setFromSpace"],
                 },
                 "FIELDSET.DISABLED_CHANGE": {
                     actions: ["syncFieldsetDisabled"],
@@ -174,7 +183,7 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
                 const allowHalf = prop("allowHalf");
                 const step = allowHalf ? 0.5 : 1;
                 const current = context.get("value");
-                const next = Math.max(step, current - step);
+                const next = Math.max(0, current - step);
                 context.set(
                     "value",
                     clampValue(next, prop("count"), allowHalf),
@@ -208,6 +217,16 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
                             prop("count"),
                             prop("allowHalf"),
                         ),
+                    );
+                }
+            },
+            roundValue({ context, prop }) {
+                if (prop("allowHalf")) return;
+                const current = context.get("value");
+                if (!Number.isInteger(current)) {
+                    context.set(
+                        "value",
+                        clampValue(current, prop("count"), false),
                     );
                 }
             },

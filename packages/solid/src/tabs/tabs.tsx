@@ -28,6 +28,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     connectTabsWeb,
+    endItemInteractions,
     revealInRow,
     slideIndicator,
     tabsMachineProps,
@@ -136,6 +137,7 @@ function Root(props: TabsRootProps): JSX.Element {
         ...value.machineProps(),
     }));
     const api = createMemo(() => connectTabsWeb(service, normalizeSolidProps));
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(tabsCompositeAnatomy, {
         selection: () => tabsSelection(props),
         testId: () => props.testId,

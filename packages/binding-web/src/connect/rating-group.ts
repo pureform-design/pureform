@@ -194,7 +194,7 @@ export function connectRatingGroupWeb(
                     const computeNextFocus = (isNext: boolean) => {
                         const target = isNext
                             ? Math.min(api.count, api.value + step)
-                            : Math.max(step, api.value - step);
+                            : Math.max(0, api.value - step);
                         return target > 0 ? Math.ceil(target) : 1;
                     };
                     switch (event.key) {

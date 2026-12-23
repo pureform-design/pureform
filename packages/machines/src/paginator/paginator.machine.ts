@@ -116,9 +116,9 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
         },
     },
 
-    watch({ track, prop, action }) {
+    watch({ track, prop, context, action }) {
         track(
-            () => [prop("count")],
+            () => [prop("count"), context.get("pageSize")],
             () => {
                 action(["clampPageToCount"]);
             },
@@ -176,9 +176,14 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
                 const total = computed("totalPages");
                 context.set("page", Math.max(1, total));
             },
-            goToPrevPage({ context, computed }) {
+            goToPrevPage({ context, computed, prop }) {
                 const prev = computed("previousPage");
-                if (prev !== null) context.set("page", prev);
+                if (prev !== null) {
+                    context.set(
+                        "page",
+                        clampPage(prev, prop("count"), context.get("pageSize")),
+                    );
+                }
             },
             goToNextPage({ context, computed }) {
                 const next = computed("nextPage");

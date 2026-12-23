@@ -25,7 +25,11 @@ import type {
     StepperRootOwnProps,
     StepperStepInstance,
 } from "@pureform/binding-core";
-import { connectStepperWeb, stepperMachineProps } from "@pureform/binding-web";
+import {
+    connectStepperWeb,
+    endItemInteractions,
+    stepperMachineProps,
+} from "@pureform/binding-web";
 import type { StepperWebApi } from "@pureform/binding-web";
 import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as stepper from "@pureform/machines/stepper";
@@ -36,6 +40,7 @@ import {
     createUniqueId,
     For,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -135,6 +140,7 @@ function Root(props: StepperRootProps): JSX.Element {
     const api = createMemo(() =>
         connectStepperWeb(service, normalizeSolidProps),
     );
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(stepperAnatomy, {
         selection: () => stepperSelection(props),
         testId: () => props.testId,

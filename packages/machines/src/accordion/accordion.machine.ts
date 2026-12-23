@@ -102,9 +102,13 @@ export const machine: AccordionMachine = createMachine<AccordionSchema>({
             blurItem({ context }) {
                 context.set("focusedValue", null);
             },
-            setValue({ context, event }) {
+            setValue({ context, event, prop }) {
                 if (event.type !== "VALUE.SET") return;
-                context.set("value", [...event.value]);
+                const next =
+                    !prop("multiple") && event.value.length > 1
+                        ? event.value.slice(0, 1)
+                        : [...event.value];
+                context.set("value", next);
             },
         },
     },
