@@ -24,9 +24,17 @@ import {
 const useIsomorphicLayoutEffect =
     typeof document !== "undefined" ? useLayoutEffect : useEffect;
 
+export interface ReactHostContext {
+    /** Schedules `callback` to run once after the next React DOM commit (`useLayoutEffect`). */
+    readonly afterCommit: (callback: () => void) => () => void;
+}
+
 export interface UseReactMachineOptions<T extends MachineSchema> {
     readonly createHost?:
-        | ((parts: PartRegistry) => Partial<SchemaHost<T>>)
+        | ((
+              parts: PartRegistry,
+              context: ReactHostContext,
+          ) => Partial<SchemaHost<T>>)
         | undefined;
 }
 
@@ -87,8 +95,18 @@ function createHolder<T extends MachineSchema>(
         }
     };
 
+    const commitListeners = new Set<() => void>();
+    const afterCommit = (callback: () => void): (() => void) => {
+        commitListeners.add(callback);
+        return () => {
+            commitListeners.delete(callback);
+        };
+    };
+
     const parts = createPartRegistry<SchemaPart<T>>();
-    const host = options?.createHost?.(parts as unknown as PartRegistry);
+    const host = options?.createHost?.(parts as unknown as PartRegistry, {
+        afterCommit,
+    });
     const service = createService(machine, {
         props: initialProps,
         getProps: () => activeProps,
@@ -110,6 +128,13 @@ function createHolder<T extends MachineSchema>(
             committedProps = next;
             activeProps = next;
             service.flushWatch();
+            if (commitListeners.size > 0) {
+                const pending = [...commitListeners];
+                commitListeners.clear();
+                for (const callback of pending) {
+                    callback();
+                }
+            }
         },
         createRenderService(renderProps) {
             return {

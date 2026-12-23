@@ -288,4 +288,51 @@ describe("Web presence host", () => {
             window.requestAnimationFrame = origRaf;
         }
     });
+
+    it("waits for afterCommit even across long delays and without data-state", async () => {
+        const parts = createPartRegistry();
+        const el = document.createElement("div");
+        parts.bind("content", el);
+
+        let resolveExit!: () => void;
+        const exitAnim = {
+            playState: "running",
+            animationName: "fade-out",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveExit = r;
+            }),
+        } as unknown as Animation;
+
+        let committed = false;
+        el.getAnimations = () => (committed ? [exitAnim] : []);
+
+        const commitRef: { flush: (() => void) | null } = { flush: null };
+        const presence = createWebPresence(parts, {
+            afterCommit(cb) {
+                commitRef.flush = cb;
+                return () => {
+                    commitRef.flush = null;
+                };
+            },
+        });
+
+        const onExitComplete = vi.fn();
+        const cancel = presence.waitForExit("content", onExitComplete);
+
+        // Even after >70ms without any `data-state` attribute, waitForExit waits for `afterCommit`.
+        await new Promise((r) => setTimeout(r, 70));
+        expect(onExitComplete).not.toHaveBeenCalled();
+
+        committed = true;
+        commitRef.flush?.();
+        expect(onExitComplete).not.toHaveBeenCalled();
+
+        resolveExit();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        cancel();
+    });
 });

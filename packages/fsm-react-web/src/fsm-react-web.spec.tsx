@@ -143,7 +143,7 @@ describe("@pureform/fsm-react-web", () => {
                 );
             }
 
-            const { getByTestId } = render(<Panel />);
+            const { getByTestId, unmount } = render(<Panel />);
             expect(getByTestId("panel").dataset.state).toBe("open");
 
             act(() => {
@@ -165,15 +165,40 @@ describe("@pureform/fsm-react-web", () => {
                 await Promise.resolve();
             });
             expect(getByTestId("panel").dataset.state).toBe("closed");
+            unmount();
         } finally {
             window.requestAnimationFrame = origRaf;
         }
     });
 
-    it("waits for a delayed commit when the animation frame runs before data-state updates", async () => {
-        const parts = document.createElement("div");
-        parts.dataset.state = "open";
-        document.body.appendChild(parts);
+    it("uses React's commit hook (afterCommit) even without data-state before checking exit animations", async () => {
+        const presenceMachine = createMachine<{
+            event: { type: "CLOSE" } | { type: "EXIT_DONE" };
+            state: "open" | "closing" | "closed";
+            host: {
+                presence: {
+                    waitForExit: (
+                        part: string,
+                        onExitComplete: () => void,
+                    ) => () => void;
+                };
+            };
+        }>({
+            initialState: () => "open",
+            states: {
+                open: { on: { CLOSE: { target: "closing" } } },
+                closing: {
+                    effects: [
+                        ({ host, send }) =>
+                            host.presence.waitForExit("panel", () =>
+                                send({ type: "EXIT_DONE" }),
+                            ),
+                    ],
+                    on: { EXIT_DONE: { target: "closed" } },
+                },
+                closed: {},
+            },
+        });
 
         let resolveExit!: () => void;
         const exitAnim = {
@@ -185,45 +210,60 @@ describe("@pureform/fsm-react-web", () => {
             }),
         } as unknown as Animation;
 
-        parts.getAnimations = () =>
-            parts.dataset.state === "closing" ? [exitAnim] : [];
+        function Panel() {
+            const service = useMachine(presenceMachine);
+            const panelRef = usePartRef(service, "panel");
+            const state = service.state.get();
+            return (
+                <div>
+                    <button
+                        type="button"
+                        data-testid="close-no-data-state"
+                        onClick={() => service.send({ type: "CLOSE" })}
+                    >
+                        close
+                    </button>
+                    {/* Intentionally omit `data-state` to prove commit synchronization uses `afterCommit`. */}
+                    <div
+                        ref={(node) => {
+                            panelRef(node);
+                            if (node) {
+                                node.getAnimations = () =>
+                                    node.className === "is-closing"
+                                        ? [exitAnim]
+                                        : [];
+                            }
+                        }}
+                        data-testid="panel"
+                        className={
+                            state === "closing" ? "is-closing" : "is-idle"
+                        }
+                    >
+                        {state}
+                    </div>
+                </div>
+            );
+        }
 
-        const rafQueue: FrameRequestCallback[] = [];
-        const origRaf = window.requestAnimationFrame;
-        window.requestAnimationFrame = (cb) => {
-            rafQueue.push(cb);
-            return rafQueue.length;
-        };
+        const { getByTestId, unmount } = render(<Panel />);
+        expect(getByTestId("panel").textContent).toBe("open");
 
-        try {
-            const { createWebPresence } = await import("@pureform/fsm-web");
-            const { createPartRegistry } = await import("@pureform/fsm-core");
-            const registry = createPartRegistry();
-            registry.bind("panel", parts);
+        act(() => {
+            fireEvent.click(getByTestId("close-no-data-state"));
+        });
 
-            const onExitComplete = vi.fn<() => void>();
-            const presence = createWebPresence(registry);
-            const cancel = presence.waitForExit("panel", onExitComplete);
+        // React committed `className="is-closing"`, and `afterCommit` observed `exitAnim`.
+        await new Promise((r) => setTimeout(r, 70));
+        expect(getByTestId("panel").textContent).toBe("closing");
 
-            // RAF fires BEFORE React commits `data-state="closing"`.
-            for (const cb of rafQueue.splice(0)) cb(16);
-            expect(onExitComplete).not.toHaveBeenCalled();
-
-            // Delayed commit updates `data-state` to "closing", starting `exitAnim`.
-            parts.dataset.state = "closing";
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(onExitComplete).not.toHaveBeenCalled();
-
+        // Finishing the exit animation completes the exit transition.
+        await act(async () => {
             resolveExit();
             await Promise.resolve();
             await Promise.resolve();
-            expect(onExitComplete).toHaveBeenCalledTimes(1);
+        });
+        expect(getByTestId("panel").textContent).toBe("closed");
 
-            cancel();
-        } finally {
-            window.requestAnimationFrame = origRaf;
-            parts.remove();
-        }
+        unmount();
     });
 });

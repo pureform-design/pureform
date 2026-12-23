@@ -18,8 +18,10 @@ export function useMachine<T extends MachineSchema>(
     props: MachineProps<T> = {},
 ): Service<T> {
     return useBaseMachine(machine, props, {
-        createHost: (parts) =>
-            createWebHost(parts) as unknown as Partial<SchemaHost<T>>,
+        createHost: (parts, { afterCommit }) =>
+            createWebHost(parts, {
+                afterCommit,
+            }) as unknown as Partial<SchemaHost<T>>,
     });
 }
 

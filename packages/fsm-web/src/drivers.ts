@@ -157,10 +157,19 @@ function isNamedExitAnimation(animation: Animation): boolean {
     return typeof name === "string" && EXIT_ANIMATION_NAME_RE.test(name);
 }
 
+export interface WebPresenceOptions {
+    /** Optional framework commit hook; when provided, `waitForExit` waits for
+     *  the next framework DOM commit before inspecting exit animations. */
+    readonly afterCommit?: ((callback: () => void) => () => void) | undefined;
+}
+
 /** Tracks exit animations strictly without being fooled by an enter `animationcancel`,
  *  pre-existing finite decoration animations, or infinite animations, deferring the
  *  no-animation check past framework commit. */
-export function createWebPresence(parts: PartRegistry): Presence {
+export function createWebPresence(
+    parts: PartRegistry,
+    options?: WebPresenceOptions,
+): Presence {
     return {
         waitForExit(partOrTarget, onExitComplete) {
             const target =
@@ -181,6 +190,7 @@ export function createWebPresence(parts: PartRegistry): Presence {
 
             let cancelled = false;
             let rafId: number | null = null;
+            let unsubCommit: (() => void) | null = null;
             let observer: MutationObserver | null = null;
             let observerTimerId: ReturnType<
                 typeof globalThis.setTimeout
@@ -261,7 +271,12 @@ export function createWebPresence(parts: PartRegistry): Presence {
             };
 
             const win = target.ownerDocument?.defaultView ?? globalThis;
-            if (typeof win.requestAnimationFrame === "function") {
+            if (options?.afterCommit) {
+                unsubCommit = options.afterCommit(() => {
+                    unsubCommit = null;
+                    check(false);
+                });
+            } else if (typeof win.requestAnimationFrame === "function") {
                 rafId = win.requestAnimationFrame(() => check(true));
             } else {
                 check(true);
@@ -269,6 +284,8 @@ export function createWebPresence(parts: PartRegistry): Presence {
 
             return () => {
                 cancelled = true;
+                unsubCommit?.();
+                unsubCommit = null;
                 stopObserver();
                 if (
                     rafId !== null &&
@@ -355,7 +372,10 @@ export function createWebScrollLock(): ScrollLock {
 }
 
 /** Creates the standard set of browser effect host bound to a `PartRegistry`. */
-export function createWebHost(parts: PartRegistry): FsmHost {
+export function createWebHost(
+    parts: PartRegistry,
+    options?: WebPresenceOptions,
+): FsmHost {
     return {
         focus: createWebFocus(parts),
         dismissLayer: createWebDismissLayer(parts),
@@ -365,7 +385,7 @@ export function createWebHost(parts: PartRegistry): FsmHost {
         pointerCapture: createWebPointerCapture(parts),
         formControl: createWebFormControl(parts),
         clipboard: createWebClipboard(),
-        presence: createWebPresence(parts),
+        presence: createWebPresence(parts, options),
         liveAnnounce: createWebLiveAnnounce(),
         scrollLock: createWebScrollLock(),
     };
