@@ -343,11 +343,7 @@ describe("useReducedMotion", () => {
         await settle();
         expect(read()).toBe("false");
         await act(() => commands.emulateReducedMotion("reduce"));
-        await act(
-            () => new Promise((resolve) => requestAnimationFrame(resolve)),
-        );
-        await settle();
-        expect(read()).toBe("true");
+        await expect.poll(read).toBe("true");
         await motion.set(undefined);
         expect(read()).toBe("false");
     });
@@ -375,10 +371,6 @@ describe("useReducedMotion", () => {
         expect(read()).toEqual(["false", "true", "false", "false"]);
 
         await act(() => commands.emulateReducedMotion("reduce"));
-        await act(
-            () => new Promise((resolve) => requestAnimationFrame(resolve)),
-        );
-        await settle();
-        expect(read()).toEqual(["true", "true", "true", "false"]);
+        await expect.poll(read).toEqual(["true", "true", "true", "false"]);
     });
 });

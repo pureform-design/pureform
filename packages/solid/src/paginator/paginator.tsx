@@ -21,9 +21,12 @@ import type {
     PaginatorRootOwnProps,
 } from "@pureform/binding-core";
 import {
+    connectPaginatorWeb,
     paginatorMachineProps,
     paginatorTriggerProps,
 } from "@pureform/binding-web";
+import type { PaginatorWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as paginator from "@pureform/machines/paginator";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -43,8 +46,6 @@ import {
     LastPageIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button/icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, machinePart, useComponent, asRoot } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -54,7 +55,7 @@ import { Select } from "../select/select";
 import type { SelectProps } from "../select/select";
 
 type Anatomy = typeof paginatorAnatomy;
-type Api = paginator.Api<PropTypes>;
+type Api = PaginatorWebApi;
 
 /** What Root shares with its parts. */
 interface PaginatorContextValue {
@@ -109,7 +110,9 @@ function Root(props: PaginatorRootProps): JSX.Element {
         ...size.machineProps(),
         defaultPageSize: size.defaultValue ?? DEFAULT_PAGE_SIZE,
     }));
-    const api = createMemo(() => paginator.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectPaginatorWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(paginatorAnatomy, {
         selection: () => paginatorSelection(props),
         testId: () => props.testId,

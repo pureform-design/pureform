@@ -28,6 +28,7 @@ import type {
 } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import {
+    connectAccordionWeb,
     LIST_ITEM_EXPAND_VALUE,
     listItemExpandMachineProps,
     listItemElement,
@@ -35,9 +36,9 @@ import {
     isInteractiveListItem,
     listItemSelection,
 } from "@pureform/binding-web";
+import type { AccordionWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as accordion from "@pureform/machines/accordion";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     createContext,
     type ElementType,
@@ -53,7 +54,6 @@ import {
     useInteractionHandlers,
     useOwnInteractionSource,
 } from "../interaction";
-import { useMachine } from "../machine";
 import { collapsible } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -85,7 +85,7 @@ const frameContext = createPartContext<FrameContextValue>("ListItem", "Frame");
  *  machine's header emits to, as an accordion header's. */
 interface ExpandContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: accordion.Api<PropTypes>;
+    readonly api: AccordionWebApi;
     readonly root: { current: MutableInteractionSource | undefined };
 }
 
@@ -292,7 +292,7 @@ function Expandable(props: ListItemExpandableProps): ReactNode {
         itemInteractionSource: () => root.current as MutableInteractionSource,
         ...listItemExpandMachineProps(controllable.machineProps),
     });
-    const api = accordion.connect(service, normalizeProps);
+    const api = connectAccordionWeb(service, normalizeReactProps);
     const scope = useComponent(listItemAnatomy, {
         selection: listItemSelection(listItemVariants(list, {}), "button"),
         testId: props.testId,

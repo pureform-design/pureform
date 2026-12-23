@@ -26,8 +26,16 @@ import type {
     TabsRootOwnProps,
     TabsTabInstance,
 } from "@pureform/binding-core";
-import { tabsMachineProps, tabsTriggerProps } from "@pureform/binding-web";
-import { revealInRow, slideIndicator } from "@pureform/binding-web";
+import {
+    connectTabsWeb,
+    endItemInteractions,
+    revealInRow,
+    slideIndicator,
+    tabsMachineProps,
+    tabsTriggerProps,
+} from "@pureform/binding-web";
+import type { TabsWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as tabs from "@pureform/machines/tabs";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -50,8 +58,6 @@ import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-share
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
@@ -64,7 +70,7 @@ type Anatomy = typeof tabsCompositeAnatomy;
 /** What Root shares with its parts. */
 interface TabsContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<tabs.Api<PropTypes>>;
+    readonly api: Accessor<TabsWebApi>;
     readonly disabled: Accessor<boolean | undefined>;
     readonly sources: ItemInteractionSources;
     /** Each tab's indicator element, with its tab's value. */
@@ -130,7 +136,8 @@ function Root(props: TabsRootProps): JSX.Element {
         ...tabsMachineProps(props),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => tabs.connect(service, normalizeProps));
+    const api = createMemo(() => connectTabsWeb(service, normalizeSolidProps));
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(tabsCompositeAnatomy, {
         selection: () => tabsSelection(props),
         testId: () => props.testId,

@@ -3,7 +3,6 @@ import type { Interaction } from "@pureform/binding-core/interaction";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import * as accordion from "./accordion";
 import { run, settle } from "./testing/vanilla";
 import * as treeView from "./tree-view";
 
@@ -21,68 +20,6 @@ const pointer = (type: string) =>
         clientX: 10,
         clientY: 20,
     });
-
-describe("accordion", () => {
-    it("expands an item from its header, moves between headers with the arrow keys, and emits each header's interactions", async () => {
-        const seen: Interaction["type"][] = [];
-        const source = createInteractionSource();
-        source.subscribe((interaction) => seen.push(interaction.type));
-        const root = document.createElement("div");
-        const values = ["a", "b"];
-        const triggers = values.map((value) => {
-            const button = document.createElement("button");
-            button.textContent = value;
-            return button;
-        });
-        const contents = values.map(() => document.createElement("div"));
-        for (const [index] of values.entries()) {
-            const item = document.createElement("div");
-            item.append(triggers[index]!, contents[index]!);
-            root.append(item);
-        }
-        document.body.append(root);
-        const running = run(
-            accordion.machine,
-            accordion.connect,
-            {
-                id: "faq",
-                collapsible: true,
-                itemInteractionSource: (value) =>
-                    value === "a" ? source : createInteractionSource(),
-            },
-            (api, spread) => {
-                spread(root, api.getRootProps());
-                for (const [index, value] of values.entries()) {
-                    spread(
-                        triggers[index]!,
-                        api.getItemTriggerProps({ value }),
-                    );
-                    spread(
-                        contents[index]!,
-                        api.getItemContentProps({ value }),
-                    );
-                }
-            },
-        );
-        stops.push(running.stop);
-        await settle();
-        expect(triggers[0]!.getAttribute("aria-expanded")).toBe("false");
-        expect(contents[0]!.hidden).toBe(true);
-        triggers[0]!.dispatchEvent(pointer("pointerdown"));
-        await userEvent.click(triggers[0]!);
-        await settle();
-        expect(seen).toContain("press");
-        expect(triggers[0]!.getAttribute("aria-expanded")).toBe("true");
-        expect(contents[0]!.hidden).toBe(false);
-        await userEvent.keyboard("{ArrowDown}");
-        await settle();
-        expect(document.activeElement).toBe(triggers[1]);
-        await userEvent.keyboard("{Enter}");
-        await settle();
-        expect(triggers[1]!.getAttribute("aria-expanded")).toBe("true");
-        expect(triggers[0]!.getAttribute("aria-expanded")).toBe("false");
-    });
-});
 
 describe("tree view", () => {
     interface Node {

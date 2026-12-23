@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import * as ratingGroup from "./rating-group";
+import * as slider from "./slider";
 import { run, settle } from "./testing/vanilla";
 
 afterEach(() => {
@@ -8,20 +8,20 @@ afterEach(() => {
 });
 
 describe("withFieldsetRule on Zag machines", () => {
-    const mountRating = (markup: string) => {
+    const mountSlider = (markup: string) => {
         document.body.innerHTML = markup;
-        const input = document.querySelector<HTMLInputElement>("input")!;
+        const root = document.querySelector<HTMLDivElement>("[data-root]")!;
         return run(
-            ratingGroup.machine,
-            ratingGroup.connect,
-            { id: "stars", count: 5, defaultValue: 3 },
-            (api, spread) => spread(input, api.getHiddenInputProps()),
+            slider.machine,
+            slider.connect,
+            { id: "vol", defaultValue: [30] },
+            (api, spread) => spread(root, api.getRootProps()),
         );
     };
 
     it("is disabled inside a disabled fieldset", async () => {
-        const control = mountRating(
-            `<fieldset disabled><input id="rating-group:stars:input"></fieldset>`,
+        const control = mountSlider(
+            `<fieldset disabled><div data-root id="slider:vol"></div></fieldset>`,
         );
         await settle();
         expect(control.service.computed("isDisabled")).toBe(true);
@@ -29,8 +29,8 @@ describe("withFieldsetRule on Zag machines", () => {
     });
 
     it("stays enabled in the first legend of a disabled fieldset, which Zag's own misses", async () => {
-        const control = mountRating(
-            `<fieldset disabled><legend><input id="rating-group:stars:input"></legend></fieldset>`,
+        const control = mountSlider(
+            `<fieldset disabled><legend><div data-root id="slider:vol"></div></legend></fieldset>`,
         );
         await settle();
         expect(control.service.computed("isDisabled")).toBe(false);
@@ -38,14 +38,14 @@ describe("withFieldsetRule on Zag machines", () => {
     });
 
     it("leaves a form reset to the binding", async () => {
-        const control = mountRating(
-            `<form><fieldset><input id="rating-group:stars:input"></fieldset></form>`,
+        const control = mountSlider(
+            `<form><fieldset><div data-root id="slider:vol"></div></fieldset></form>`,
         );
-        control.api().setValue(4);
+        control.api().setValue([40]);
         await settle();
         document.querySelector("form")!.reset();
         await settle();
-        expect(control.api().value).toBe(4);
+        expect(control.api().value).toEqual([40]);
         document.querySelector("fieldset")!.disabled = true;
         await settle();
         expect(control.service.computed("isDisabled")).toBe(true);

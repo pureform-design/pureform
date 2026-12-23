@@ -30,6 +30,7 @@ import type {
 } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import {
+    connectAccordionWeb,
     LIST_ITEM_EXPAND_VALUE,
     listItemExpandMachineProps,
     listItemElement,
@@ -37,6 +38,8 @@ import {
     isInteractiveListItem,
     listItemSelection,
 } from "@pureform/binding-web";
+import type { AccordionWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as accordion from "@pureform/machines/accordion";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -56,8 +59,6 @@ import {
     useInteractionHandlers,
     useOwnInteractionSource,
 } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { useCollapsible } from "../motion";
 import { createPartContext } from "../part-context";
 import {
@@ -95,7 +96,7 @@ const frameContext = createPartContext<FrameContextValue>("ListItem", "Frame");
  *  machine's header emits to, as an accordion header's. */
 interface ExpandContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<accordion.Api<PropTypes>>;
+    readonly api: Accessor<AccordionWebApi>;
     readonly root: { source?: Accessor<MutableInteractionSource | undefined> };
 }
 
@@ -391,7 +392,9 @@ function Expandable(props: ListItemExpandableProps): JSX.Element {
             untrack(() => root.source?.()) as MutableInteractionSource,
         ...listItemExpandMachineProps(controllable.machineProps()),
     }));
-    const api = createMemo(() => accordion.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectAccordionWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(listItemAnatomy, {
         selection: () =>
             listItemSelection(listItemVariants(list?.(), {}), "button"),

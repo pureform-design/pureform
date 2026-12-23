@@ -19,7 +19,13 @@ import type {
     AccordionRootOwnProps,
     InteractionSourceProps,
 } from "@pureform/binding-core";
-import { accordionMachineProps } from "@pureform/binding-web";
+import {
+    accordionMachineProps,
+    connectAccordionWeb,
+    endItemInteractions,
+} from "@pureform/binding-web";
+import type { AccordionWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as accordion from "@pureform/machines/accordion";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -29,6 +35,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     untrack,
 } from "solid-js";
 
@@ -36,8 +43,6 @@ import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { useCollapsible } from "../motion";
 import { createPartContext } from "../part-context";
 import {
@@ -63,7 +68,7 @@ type Anatomy = typeof accordionAnatomy;
 /** What Root shares with its parts. */
 interface AccordionContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<accordion.Api<PropTypes>>;
+    readonly api: Accessor<AccordionWebApi>;
     readonly disabled: Accessor<boolean | undefined>;
     readonly sources: ItemInteractionSources;
 }
@@ -119,7 +124,10 @@ function Root(props: AccordionRootProps): JSX.Element {
         ...accordionMachineProps(props),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => accordion.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectAccordionWeb(service, normalizeSolidProps),
+    );
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(accordionAnatomy, {
         selection: () => accordionSelection(props),
         testId: () => props.testId,

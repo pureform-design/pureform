@@ -16,16 +16,18 @@ import type {
     RatingRootOwnProps,
     RatingStarInstance,
 } from "@pureform/binding-core";
-import { ratingMachineProps } from "@pureform/binding-web";
+import {
+    connectRatingGroupWeb,
+    ratingMachineProps,
+} from "@pureform/binding-web";
+import type { RatingGroupWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as ratingGroup from "@pureform/machines/rating-group";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId, useState } from "react";
 
 import { useControllable } from "../controllable";
-import { useFormReset } from "../form";
+import { useFieldsetDisabled, useFormReset } from "../form";
 import { StarIcon } from "../glyphs";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -38,7 +40,7 @@ type Anatomy = typeof ratingAnatomy;
 /** What Root shares with its parts. */
 interface RatingContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: ratingGroup.Api<PropTypes>;
+    readonly api: RatingGroupWebApi;
 }
 
 const context = createPartContext<RatingContextValue>("Rating");
@@ -70,22 +72,23 @@ function Root(props: RatingRootProps): ReactNode {
     const dir = useDirection();
     const value = useControllable<"value", number>("Rating", "value", props);
     const [input, setInput] = useState<HTMLInputElement | null>(null);
+    const fieldsetDisabled = useFieldsetDisabled(input);
     const service = useMachine(ratingGroup.machine, {
         id: props.id ?? id,
         dir,
         ...ratingMachineProps(props),
+        disabled: Boolean(props.disabled || fieldsetDisabled),
         ...value.machineProps,
-        // Zag's none is -1; the rating's is 0, which the hidden input and a reset show too.
         defaultValue: value.machineProps.defaultValue ?? 0,
     });
-    const api = ratingGroup.connect(service, normalizeProps);
+    const api = connectRatingGroupWeb(service, normalizeReactProps);
     useFormReset(input, {
         resetsTo: value.resetsTo ?? 0,
         onBeforeReset: value.beforeReset,
         onReset: () =>
             value.reset(() =>
                 service.send({
-                    type: "SET_VALUE",
+                    type: "VALUE.SET",
                     value: value.defaultValue ?? 0,
                 }),
             ),

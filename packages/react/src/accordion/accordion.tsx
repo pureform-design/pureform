@@ -19,17 +19,20 @@ import type {
     AccordionRootOwnProps,
     InteractionSourceProps,
 } from "@pureform/binding-core";
-import { accordionMachineProps } from "@pureform/binding-web";
+import {
+    accordionMachineProps,
+    connectAccordionWeb,
+    endItemInteractions,
+} from "@pureform/binding-web";
+import type { AccordionWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as accordion from "@pureform/machines/accordion";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
-import { type ElementType, type ReactNode, useId } from "react";
+import { type ElementType, type ReactNode, useEffect, useId } from "react";
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { collapsible } from "../motion";
 import { createPartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps } from "../parts";
@@ -48,7 +51,7 @@ type Anatomy = typeof accordionAnatomy;
 /** What Root shares with its parts. */
 interface AccordionContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: accordion.Api<PropTypes>;
+    readonly api: AccordionWebApi;
     readonly disabled: boolean | undefined;
     readonly sources: ItemInteractionSources;
 }
@@ -106,7 +109,8 @@ function Root(props: AccordionRootProps): ReactNode {
         ...accordionMachineProps(props),
         ...value.machineProps,
     });
-    const api = accordion.connect(service, normalizeProps);
+    const api = connectAccordionWeb(service, normalizeReactProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
     const scope = useComponent(accordionAnatomy, {
         selection: accordionSelection(props),
         testId: props.testId,

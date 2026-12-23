@@ -1,4 +1,3 @@
-import * as zagAccordion from "@zag-js/accordion";
 import * as zagCarousel from "@zag-js/carousel";
 import * as zagColorPicker from "@zag-js/color-picker";
 import * as zagCombobox from "@zag-js/combobox";
@@ -10,10 +9,7 @@ import * as zagListbox from "@zag-js/listbox";
 import * as zagMenu from "@zag-js/menu";
 import * as zagNumberInput from "@zag-js/number-input";
 import * as zagPinInput from "@zag-js/pin-input";
-import * as zagRatingGroup from "@zag-js/rating-group";
 import * as zagSplitter from "@zag-js/splitter";
-import * as zagSteps from "@zag-js/steps";
-import * as zagTabs from "@zag-js/tabs";
 import * as zagTagsInput from "@zag-js/tags-input";
 import * as zagTooltip from "@zag-js/tooltip";
 import * as zagTreeView from "@zag-js/tree-view";
@@ -38,17 +34,12 @@ describe("@pureform/machines", () => {
         );
     });
 
-    it("re-exports Zag's rating group with the fieldset rule, unrated semantics and preset parts", () => {
-        expect(machines.ratingGroup.machine.states).toBe(
-            zagRatingGroup.machine.states,
-        );
-        expect(machines.ratingGroup.machine).not.toBe(zagRatingGroup.machine);
-        expect(machines.ratingGroup.connect).not.toBe(zagRatingGroup.connect);
+    it("exports rating group's preset parts", () => {
         expect(machines.ratingGroup.anatomy.keys()).toEqual([
             "root",
             "label",
-            "item",
             "control",
+            "item",
             "icon",
             "fill",
             "halfFill",
@@ -131,13 +122,10 @@ describe("@pureform/machines", () => {
 
     it("keeps Zag's states and transitions for the machines that emit to an interaction source", () => {
         const zag = {
-            accordion: zagAccordion,
             carousel: zagCarousel,
             combobox: zagCombobox,
             menu: zagMenu,
             selectionList: zagListbox,
-            stepper: zagSteps,
-            tabs: zagTabs,
             tagsInput: zagTagsInput,
             treeView: zagTreeView,
         };
@@ -157,19 +145,24 @@ describe("@pureform/machines", () => {
 
     it("gives every pure FSM machine PureForm's shape", () => {
         for (const name of [
+            "accordion",
             "avatar",
             "button",
             "buttonGroup",
             "checkbox",
             "clipboard",
             "navigation",
+            "paginator",
             "radioGroup",
+            "ratingGroup",
             "ripple",
             "select",
             "skeleton",
             "snackbar",
+            "stepper",
             "switchControl",
             "table",
+            "tabs",
             "textField",
             "timePicker",
         ] as const) {
@@ -185,8 +178,6 @@ describe("@pureform/machines", () => {
             "menu",
             "selectionList",
             "slider",
-            "stepper",
-            "tabs",
             "tooltip",
         ] as const) {
             const machine = machines[name];

@@ -1,4 +1,5 @@
 export {
+    allocatePressId,
     claimEvent,
     InteractionEmitter,
     InteractionEmitters,

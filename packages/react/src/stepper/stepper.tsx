@@ -21,14 +21,19 @@ import type {
     StepperRootOwnProps,
     StepperStepInstance,
 } from "@pureform/binding-core";
-import { stepperMachineProps } from "@pureform/binding-web";
+import {
+    connectStepperWeb,
+    endItemInteractions,
+    stepperMachineProps,
+} from "@pureform/binding-web";
+import type { StepperWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as stepper from "@pureform/machines/stepper";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type MouseEvent,
     type ReactNode,
+    useEffect,
     useId,
 } from "react";
 
@@ -40,7 +45,6 @@ import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-share
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { collapsible } from "../motion";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
@@ -56,7 +60,7 @@ type Anatomy = typeof stepperAnatomy;
 /** What Root shares with its parts. */
 interface StepperContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: stepper.Api<PropTypes>;
+    readonly api: StepperWebApi;
     readonly sources: ItemInteractionSources;
 }
 
@@ -127,7 +131,8 @@ function Root(props: StepperRootProps): ReactNode {
         ...stepperMachineProps(props),
         ...step.machineProps,
     });
-    const api = stepper.connect(service, normalizeProps);
+    const api = connectStepperWeb(service, normalizeReactProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
     const scope = useComponent(stepperAnatomy, {
         selection: stepperSelection(props),
         testId: props.testId,
