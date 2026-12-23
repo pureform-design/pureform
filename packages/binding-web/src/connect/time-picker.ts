@@ -315,6 +315,9 @@ export function connectTimePickerWeb(
                         if (activeDragCleanups.get(parts) === cleanup) {
                             activeDragCleanups.delete(parts);
                         }
+                        if (service.refs.get("dragCleanup") === cleanup) {
+                            service.refs.set("dragCleanup", null);
+                        }
                     };
                     const move = (e: PointerEvent) => {
                         if (e.pointerId !== pointerId) return;
@@ -345,6 +348,7 @@ export function connectTimePickerWeb(
                     doc.addEventListener("pointermove", move);
                     doc.addEventListener("pointerup", up);
                     doc.addEventListener("pointercancel", cancel);
+                    service.refs.set("dragCleanup", cleanup);
                     activeDragCleanups.set(parts, cleanup);
                 },
             });

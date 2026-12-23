@@ -40,6 +40,10 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
 
     initialState: () => "idle",
 
+    refs: () => ({
+        dragCleanup: null,
+    }),
+
     context({ prop, bindable }) {
         return {
             value: bindable<Time>(() => ({
@@ -134,6 +138,7 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
             },
         },
         dragging: {
+            exit: ["cleanupDrag"],
             on: {
                 "DIAL.POINTER_MOVE": [
                     {
@@ -214,6 +219,11 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
             },
             clearDragTurn({ context }) {
                 context.set("dragTurn", null);
+            },
+            cleanupDrag({ refs }) {
+                const cleanup = refs.get("dragCleanup");
+                refs.set("dragCleanup", null);
+                cleanup?.();
             },
             setView({ context, event }) {
                 if (event.type !== "VIEW.SET") return;

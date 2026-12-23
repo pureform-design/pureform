@@ -189,72 +189,75 @@ describe("connectTimePickerWeb", () => {
         service.stop();
     });
 
-    it("removes document drag listeners immediately when disabled mid-drag", () => {
-        const service = createService(timePicker.machine, {
-            props: { id: "tp-disable-mid-drag", defaultValue: "10:00" },
-        });
-        service.start();
-        const detach = attachTimePickerWeb(service);
-        const api = connectTimePickerWeb(service);
+    it.each(["disabled", "readOnly"] as const)(
+        "removes document drag listeners immediately when %s becomes true mid-drag without reconnecting",
+        (prop) => {
+            const service = createService(timePicker.machine, {
+                props: { id: `tp-${prop}-mid-drag`, defaultValue: "10:00" },
+            });
+            service.start();
+            const detach = attachTimePickerWeb(service);
+            const api = connectTimePickerWeb(service);
 
-        const listeners = new Map<string, Set<EventListener>>();
-        const fakeDoc = {
-            addEventListener: vi.fn<(type: string, fn: EventListener) => void>(
-                (type, fn) => {
+            const listeners = new Map<string, Set<EventListener>>();
+            const fakeDoc = {
+                addEventListener: vi.fn<
+                    (type: string, fn: EventListener) => void
+                >((type, fn) => {
                     let set = listeners.get(type);
                     if (!set) {
                         set = new Set();
                         listeners.set(type, set);
                     }
                     set.add(fn);
-                },
-            ),
-            removeEventListener: vi.fn<
-                (type: string, fn: EventListener) => void
-            >((type, fn) => {
-                listeners.get(type)?.delete(fn);
-            }),
-        };
-
-        const dialProps = api.getDialProps() as {
-            onPointerDown?: (event: unknown) => void;
-        };
-
-        dialProps.onPointerDown?.({
-            button: 0,
-            pointerId: 1,
-            clientX: 100,
-            clientY: 50,
-            preventDefault: vi.fn<() => void>(),
-            currentTarget: {
-                ownerDocument: fakeDoc,
-                focus: vi.fn<() => void>(),
-                getBoundingClientRect: () => ({
-                    left: 0,
-                    top: 0,
-                    width: 200,
-                    height: 200,
                 }),
-            },
-        });
-        expect(listeners.get("pointermove")?.size).toBe(1);
-        expect(service.state.matches("dragging")).toBe(true);
+                removeEventListener: vi.fn<
+                    (type: string, fn: EventListener) => void
+                >((type, fn) => {
+                    listeners.get(type)?.delete(fn);
+                }),
+            };
 
-        service.updateProps({
-            id: "tp-disable-mid-drag",
-            defaultValue: "10:00",
-            disabled: true,
-        });
-        expect(service.state.matches("idle")).toBe(true);
-        connectTimePickerWeb(service);
+            const dialProps = api.getDialProps() as {
+                onPointerDown?: (event: unknown) => void;
+            };
 
-        expect(listeners.get("pointermove")?.size).toBe(0);
-        expect(listeners.get("pointerup")?.size).toBe(0);
-        expect(listeners.get("pointercancel")?.size).toBe(0);
+            dialProps.onPointerDown?.({
+                button: 0,
+                pointerId: 1,
+                clientX: 100,
+                clientY: 50,
+                preventDefault: vi.fn<() => void>(),
+                currentTarget: {
+                    ownerDocument: fakeDoc,
+                    focus: vi.fn<() => void>(),
+                    getBoundingClientRect: () => ({
+                        left: 0,
+                        top: 0,
+                        width: 200,
+                        height: 200,
+                    }),
+                },
+            });
+            expect(listeners.get("pointermove")?.size).toBe(1);
+            expect(service.state.matches("dragging")).toBe(true);
 
-        detach();
-        service.stop();
-    });
+            service.updateProps({
+                id: `tp-${prop}-mid-drag`,
+                defaultValue: "10:00",
+                [prop]: true,
+            });
+            expect(service.state.matches("idle")).toBe(true);
+
+            // Listeners must already be removed before any reconnect or pointer event.
+            expect(listeners.get("pointermove")?.size).toBe(0);
+            expect(listeners.get("pointerup")?.size).toBe(0);
+            expect(listeners.get("pointercancel")?.size).toBe(0);
+
+            detach();
+            service.stop();
+        },
+    );
 
     it("does not install drag listeners if onValueChange disposes the picker on pointerdown", () => {
         let detach: (() => void) | undefined;

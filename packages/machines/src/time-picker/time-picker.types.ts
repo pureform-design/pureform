@@ -124,6 +124,7 @@ export type TimePickerAction =
     | "setDragTurn"
     | "turnHandToValue"
     | "clearDragTurn"
+    | "cleanupDrag"
     | "setView"
     | "moveToMinutes"
     | "setPeriod"
@@ -137,7 +138,9 @@ export interface TimePickerSchema extends MachineSchema {
     readonly effect: never;
     readonly props: ResolvedTimePickerProps;
     readonly context: TimePickerContext;
-    readonly refs: Record<string, never>;
+    readonly refs: {
+        dragCleanup: (() => void) | null;
+    };
     readonly computed: TimePickerComputed;
     readonly event: TimePickerEvent;
     readonly host: Record<string, never>;
