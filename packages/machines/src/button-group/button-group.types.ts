@@ -67,11 +67,17 @@ export type ButtonGroupEvent =
           readonly disabled?: boolean | undefined;
       }
     | { readonly type: "ITEM.FOCUS"; readonly value: string }
-    | { readonly type: "ITEM.BLUR"; readonly value?: string | undefined };
+    | { readonly type: "ITEM.BLUR"; readonly value?: string | undefined }
+    | {
+          readonly type: "ITEM.DISABLED";
+          readonly value: string;
+          readonly disabled: boolean;
+      };
 
 export type ButtonGroupContext = {
     value: string[];
     focusedValue: string | null;
+    disabledValues: string[];
 };
 
 export type ButtonGroupRefs = Record<string, never>;

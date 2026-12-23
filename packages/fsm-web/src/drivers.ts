@@ -96,10 +96,16 @@ export function createWebPointerCapture(parts: PartRegistry): PointerCapture {
             };
         },
         trackGlobalRelease(onRelease, onCancel, target) {
+            const ownerDoc =
+                target &&
+                typeof target === "object" &&
+                "ownerDocument" in target
+                    ? (target as { ownerDocument?: Document | null })
+                          .ownerDocument
+                    : null;
             const win =
-                (target instanceof Element
-                    ? target.ownerDocument.defaultView
-                    : null) ?? (typeof window !== "undefined" ? window : null);
+                ownerDoc?.defaultView ??
+                (typeof window !== "undefined" ? window : null);
             if (!win) return () => {};
             win.addEventListener("pointerup", onRelease, true);
             win.addEventListener("pointercancel", onCancel, true);

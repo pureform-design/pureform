@@ -62,6 +62,10 @@ export const machine = createMachine<ButtonGroupSchema>({
             focusedValue: bindable<string | null>(() => ({
                 defaultValue: null,
             })),
+            disabledValues: bindable<string[]>(() => ({
+                defaultValue: [],
+                isEqual: sameValues,
+            })),
         };
     },
 
@@ -122,6 +126,33 @@ export const machine = createMachine<ButtonGroupSchema>({
                     if (event.type !== "ITEM.BLUR") return;
                     if (
                         event.value === undefined ||
+                        context.get("focusedValue") === event.value
+                    ) {
+                        context.set("focusedValue", null);
+                    }
+                },
+            ],
+        },
+
+        "ITEM.DISABLED": {
+            actions: [
+                ({ event, context }) => {
+                    if (event.type !== "ITEM.DISABLED") return;
+                    const current = context.get("disabledValues");
+                    const has = current.includes(event.value);
+                    if (event.disabled && !has) {
+                        context.set("disabledValues", [
+                            ...current,
+                            event.value,
+                        ]);
+                    } else if (!event.disabled && has) {
+                        context.set(
+                            "disabledValues",
+                            current.filter((v) => v !== event.value),
+                        );
+                    }
+                    if (
+                        event.disabled &&
                         context.get("focusedValue") === event.value
                     ) {
                         context.set("focusedValue", null);

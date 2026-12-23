@@ -48,6 +48,7 @@ function endPress(
 ): void {
     const id = params.refs.get("pressId");
     const pointer = params.refs.get("pressPointer");
+    params.refs.set("pressTarget", undefined);
     if (id === null) return;
     params.refs.set("pressId", null);
     params.refs.set("pressPointer", null);
@@ -136,6 +137,7 @@ export const machine = createMachine<SwitchSchema>({
     refs() {
         return {
             pressSource: null,
+            pressTarget: undefined,
             pressId: null,
             pressPointer: null,
             hovered: false,
@@ -354,7 +356,7 @@ export const machine = createMachine<SwitchSchema>({
                 return host.pointerCapture?.trackGlobalRelease?.(
                     () => send({ type: "PRESS.END", source: "pointer" }),
                     () => send({ type: "PRESS.CANCEL" }),
-                    parts.get("root"),
+                    refs.get("pressTarget") ?? parts.get("root"),
                 );
             },
         },
@@ -363,6 +365,7 @@ export const machine = createMachine<SwitchSchema>({
             startPress({ event, prop, refs, parts }) {
                 if (event.type !== "PRESS.START") return;
                 refs.set("pressSource", event.source);
+                refs.set("pressTarget", event.target);
                 if (refs.get("pressId") !== null) return;
                 if (event.pointer !== "virtual") {
                     refs.get("clickTimerCleanup")?.();

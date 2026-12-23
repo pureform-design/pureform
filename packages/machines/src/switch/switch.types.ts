@@ -102,6 +102,7 @@ export type SwitchContext = {
 
 export type SwitchRefs = {
     pressSource: PressSource | null;
+    pressTarget: unknown;
     pressId: number | null;
     pressPointer: PointerKind | null;
     hovered: boolean;

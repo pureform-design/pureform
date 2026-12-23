@@ -73,25 +73,38 @@ export function connectButtonGroupWeb(
 
         getItemProps(item) {
             const state = api.getItemState(item);
+            const itemDisabled = Boolean(item.disabled);
             let disabledValues = disabledItemsByService.get(service);
             if (!disabledValues) {
                 disabledValues = new Set();
                 disabledItemsByService.set(service, disabledValues);
             }
-            if (state.disabled) {
+            if (itemDisabled) {
                 disabledValues.add(item.value);
             } else {
                 disabledValues.delete(item.value);
             }
 
+            const persistedDisabled = service.context.get("disabledValues");
+            const isPersisted = persistedDisabled.includes(item.value);
+            if (itemDisabled !== isPersisted) {
+                queueMicrotask(() => {
+                    service.send({
+                        type: "ITEM.DISABLED",
+                        value: item.value,
+                        disabled: itemDisabled,
+                    });
+                });
+            }
+
+            const isItemDisabled = (v: string): boolean =>
+                disabledValues.has(v) || persistedDisabled.includes(v);
+
             const effectiveFocused =
-                api.focusedValue !== null &&
-                !disabledValues.has(api.focusedValue)
+                api.focusedValue !== null && !isItemDisabled(api.focusedValue)
                     ? api.focusedValue
                     : null;
-            const preferredSelected = api.value.find(
-                (v) => !disabledValues.has(v),
-            );
+            const preferredSelected = api.value.find((v) => !isItemDisabled(v));
             const isTabbable =
                 !api.rovingFocus ||
                 effectiveFocused === item.value ||

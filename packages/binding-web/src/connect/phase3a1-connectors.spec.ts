@@ -171,20 +171,25 @@ describe("Phase 3A-1 web connectors", () => {
         service.stop();
     });
 
-    it("connectButtonGroupWeb keeps an enabled item tabbable when the selected item is disabled", () => {
+    it("connectButtonGroupWeb keeps an enabled item tabbable when the selected item is disabled", async () => {
         const service = createService(buttonGroup.machine, {
             props: { id: "bg-disabled-selected", defaultValue: ["a"] },
         });
         service.start();
 
         const api = connectButtonGroupWeb(service);
-        const itemA = api.getItemProps({ value: "a", disabled: true });
-        const itemB = api.getItemProps({ value: "b" });
-        const itemC = api.getItemProps({ value: "c" });
+        // Render enabled items before the disabled selected item.
+        api.getItemProps({ value: "b" });
+        api.getItemProps({ value: "c" });
+        api.getItemProps({ value: "a", disabled: true });
+        await Promise.resolve();
 
-        expect(itemA.tabIndex).toBeUndefined();
-        expect(itemB.tabIndex).toBe(0);
-        expect(itemC.tabIndex).toBe(0);
+        const nextApi = connectButtonGroupWeb(service);
+        expect(nextApi.getItemProps({ value: "b" }).tabIndex).toBe(0);
+        expect(nextApi.getItemProps({ value: "c" }).tabIndex).toBe(0);
+        expect(
+            nextApi.getItemProps({ value: "a", disabled: true }).tabIndex,
+        ).toBeUndefined();
 
         service.updateProps({
             id: "bg-disabled-selected",
