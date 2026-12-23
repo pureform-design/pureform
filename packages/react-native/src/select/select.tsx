@@ -10,11 +10,15 @@
 import { selectAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
 import {
+    fromSelectList,
     isPresent,
+    SELECT_COLLECTION,
+    selectGroupedItems,
     selectItemGroups,
     selectMenuSelection,
     selectSelection,
     selectSummary,
+    toSelectList,
 } from "@pureform/binding-core";
 import type {
     ChangeDetails,
@@ -26,6 +30,8 @@ import type {
     SelectVariantProps,
     TextFieldAffixProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as select from "@pureform/machines/select";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -58,22 +64,6 @@ interface Measurable {
         ) => void,
     ) => void;
 }
-
-// The picked item's label. An item that leaves `items` while it's picked keeps its label until
-// the value changes, as Zag's select keeps it on the web; a value that's in no item shows none.
-const useShownLabel = (
-    items: readonly SelectItem[],
-    value: string | null,
-): string => {
-    const kept = useRef<SelectItem | null>(null);
-    const found = items.find((item) => item.value === value);
-    // oxlint-disable-next-line react/refs -- keeps a picked item's label while it's out of the items, until the value changes
-    if (found) kept.current = found;
-    // oxlint-disable-next-line react/refs -- keeps a picked item's label while it's out of the items, until the value changes
-    else if (kept.current?.value !== value) kept.current = null;
-    // oxlint-disable-next-line react/refs -- keeps a picked item's label while it's out of the items, until the value changes
-    return kept.current?.label ?? "";
-};
 
 interface SelectBaseProps
     extends
@@ -119,6 +109,8 @@ export function Select(props: SelectProps): ReactNode {
     const name =
         ariaLabel ??
         (typeof props.label === "string" ? props.label : undefined);
+    const machineId = useId();
+    const dir = useDirection();
     const [chosen, setChosen] = useControllable<"value", SelectValue>(
         "Select",
         "value",
@@ -129,49 +121,51 @@ export function Select(props: SelectProps): ReactNode {
             | undefined,
         multiple ? [] : null,
     );
-    const many =
-        chosen !== null && typeof chosen !== "string" ? chosen : undefined;
-    // The one value, where one is picked; none (`null`) with `multiple`.
-    const value = many ? null : (chosen as string | null);
-    const setValue = (next: string | null) => setChosen(next);
-    // Picking adds to the end, as the web's does.
-    const toggle = (picked: string) => {
-        const now = many ?? [];
-        setChosen(
-            now.includes(picked)
-                ? now.filter((entry) => entry !== picked)
-                : [...now, picked],
-        );
-    };
+    const collection = useMemo(
+        () =>
+            select.collection<SelectItem>({
+                items: selectGroupedItems(items),
+                ...SELECT_COLLECTION,
+            }),
+        [items],
+    );
+    const service = useMachine(select.machine, {
+        id: machineId,
+        dir,
+        collection,
+        multiple: Boolean(multiple),
+        disabled: Boolean(props.disabled),
+        value: toSelectList(chosen) ?? [],
+        onValueChange(details) {
+            setChosen(fromSelectList(details.value, multiple));
+        },
+    }) as select.Service<SelectItem>;
+    const api = select.createApi(service);
+    const many = multiple ? api.value : undefined;
+    const value = multiple ? null : (api.value[0] ?? null);
+    const expanded = api.open;
     const engine = useEngine();
     const [menu, setMenu] = useState<{
         left: number;
         top: number;
         width: number;
     }>();
-    const [expanded, setExpanded] = useState(false);
-    useExclusiveDropdown(expanded, () => setExpanded(false));
+    useExclusiveDropdown(expanded, () =>
+        service.send({ type: "CLOSE", restoreFocus: false }),
+    );
     const presence = usePresence(expanded, "popup");
     const container = useRef<Measurable>(null);
     const open = () =>
         container.current?.measureInWindow((left, top, width, height) => {
             setMenu({ left, top: top + height, width });
-            setExpanded(true);
+            service.send({ type: "OPEN" });
         });
     const combobox = useRef<{ focus?(): void }>(null);
     // On the web, focus goes back to the field once the list is gone.
     const refocus = useRef(false);
     const close = () => {
-        setExpanded(false);
+        service.send({ type: "CLOSE", restoreFocus: false });
         refocus.current = Platform.OS === "web";
-    };
-    const rtl = useDirection() === "rtl";
-    // The enabled options in order, for the keys that choose without opening the list.
-    const choosable = items.filter((item) => !item.disabled);
-    const chooseAt = (at: (index: number) => number) => {
-        const index = choosable.findIndex((item) => item.value === value);
-        const next = choosable[at(index)];
-        if (next && next.value !== value) setValue(next.value);
     };
     // Typed on the field: the list opens on the first option starting with it (WAI-ARIA APG's
     // select-only combobox).
@@ -194,17 +188,22 @@ export function Select(props: SelectProps): ReactNode {
             open();
             return;
         }
-        const forward = rtl ? "ArrowLeft" : "ArrowRight";
-        const back = rtl ? "ArrowRight" : "ArrowLeft";
         if (key === " " || key === "ArrowDown" || key === "ArrowUp") {
             setSearch(undefined);
             open();
-        } else if (key === forward)
-            chooseAt((index) => Math.min(index + 1, choosable.length - 1));
-        else if (key === back) chooseAt((index) => Math.max(index - 1, 0));
-        else if (key === "Home") chooseAt(() => 0);
-        else if (key === "End") chooseAt(() => choosable.length - 1);
-        else return;
+        } else if (key === "ArrowRight") {
+            service.send({ type: "TRIGGER.FOCUS" });
+            service.send({ type: "TRIGGER.ARROW_RIGHT" });
+        } else if (key === "ArrowLeft") {
+            service.send({ type: "TRIGGER.FOCUS" });
+            service.send({ type: "TRIGGER.ARROW_LEFT" });
+        } else if (key === "Home") {
+            service.send({ type: "TRIGGER.FOCUS" });
+            service.send({ type: "TRIGGER.HOME" });
+        } else if (key === "End") {
+            service.send({ type: "TRIGGER.FOCUS" });
+            service.send({ type: "TRIGGER.END" });
+        } else return;
         event.preventDefault();
     };
     useEffect(() => {
@@ -222,15 +221,9 @@ export function Select(props: SelectProps): ReactNode {
         });
         return () => cancelAnimationFrame(frame);
     }, [presence.present]);
-    const single = useShownLabel(items, value);
-    const shown = many
-        ? selectSummary(
-              many.flatMap((entry) =>
-                  items.filter((item) => item.value === entry),
-              ),
-              summary,
-          )
-        : single;
+    const shown = summary
+        ? selectSummary(api.selectedItems, summary)
+        : api.valueAsString;
     // The options by group: a run outside any group goes unlabelled.
     const groups = useMemo(
         () =>
@@ -358,10 +351,10 @@ export function Select(props: SelectProps): ReactNode {
                                     ? { values: many ?? [] }
                                     : { value })}
                                 onSelect={(details) => {
-                                    if (multiple) return toggle(details.value);
-                                    if (details.value !== value)
-                                        setValue(details.value);
-                                    close();
+                                    api.selectValue(details.value);
+                                    if (!multiple) {
+                                        refocus.current = Platform.OS === "web";
+                                    }
                                 }}
                             />
                         </MenuKeys>

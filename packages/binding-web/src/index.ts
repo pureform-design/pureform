@@ -529,3 +529,9 @@ export type {
     RippleDomRootOwnProps,
 } from "./components";
 export { SNACKBAR_ANNOUNCEMENT_STYLE } from "./snackbar-announcement";
+export { connectButtonWeb } from "./connect/button";
+export type { ButtonWebApi, WebNormalizeProps } from "./connect/button";
+export { connectCheckboxWeb } from "./connect/checkbox";
+export type { CheckboxWebApi } from "./connect/checkbox";
+export { connectSelectWeb } from "./connect/select";
+export type { SelectWebApi } from "./connect/select";

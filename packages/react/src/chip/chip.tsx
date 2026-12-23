@@ -12,9 +12,8 @@ import type {
     ChipContentProps,
     ChipRootOwnProps,
 } from "@pureform/binding-core";
+import type { ButtonWebApi } from "@pureform/binding-web";
 import { buttonMachineProps } from "@pureform/binding-web";
-import type * as button from "@pureform/machines/button";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, ReactNode } from "react";
 
 import { createPartContext } from "../part-context";
@@ -29,7 +28,7 @@ type Anatomy = typeof chipAnatomy;
 /** What Root shares with its parts. */
 interface ChipContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: button.Api<PropTypes>;
+    readonly api: ButtonWebApi;
 }
 
 const context = createPartContext<ChipContextValue>("Chip");
@@ -56,7 +55,7 @@ export interface ChipIconProps extends ChipPartProps {
  *  filter chip, given `selected` or `defaultSelected`, toggles and reports it with
  *  `aria-pressed`. */
 function Root(props: ChipRootProps): ReactNode {
-    const { api, source } = usePressable(
+    const { api, source, rootRef } = usePressable(
         "Chip",
         props,
         buttonMachineProps(props),
@@ -74,6 +73,7 @@ function Root(props: ChipRootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
+                ref: rootRef,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

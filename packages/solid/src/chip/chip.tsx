@@ -13,12 +13,11 @@ import type {
     ChipContentProps,
     ChipRootOwnProps,
 } from "@pureform/binding-core";
+import type { ButtonWebApi } from "@pureform/binding-web";
 import { buttonMachineProps } from "@pureform/binding-web";
-import type * as button from "@pureform/machines/button";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, omit } from "solid-js";
 
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createSlotProps,
@@ -35,7 +34,7 @@ type Anatomy = typeof chipAnatomy;
 /** What Root shares with its parts. */
 interface ChipContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<button.Api<PropTypes>>;
+    readonly api: Accessor<ButtonWebApi>;
 }
 
 const context = createPartContext<ChipContextValue>("Chip");
@@ -62,7 +61,7 @@ export interface ChipIconProps extends ChipPartProps {
  *  filter chip, given `selected` or `defaultSelected`, toggles and reports it with
  *  `aria-pressed`. */
 function Root(props: ChipRootProps): JSX.Element {
-    const { api, source } = usePressable("Chip", props, () =>
+    const { api, source, rootRef } = usePressable("Chip", props, () =>
         buttonMachineProps(props),
     );
     const scope = useComponent(chipAnatomy, {
@@ -78,6 +77,7 @@ function Root(props: ChipRootProps): JSX.Element {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
+                ref: rootRef,
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

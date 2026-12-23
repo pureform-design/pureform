@@ -16,9 +16,8 @@ import type {
     IconButtonRootOwnProps,
     IconOnlyName,
 } from "@pureform/binding-core";
+import type { ButtonWebApi } from "@pureform/binding-web";
 import { buttonMachineProps } from "@pureform/binding-web";
-import type * as button from "@pureform/machines/button";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, ReactNode } from "react";
 
 import { isDev } from "../env";
@@ -34,7 +33,7 @@ type Anatomy = typeof iconButtonAnatomy;
 /** What Root shares with its parts. */
 interface IconButtonContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: button.Api<PropTypes>;
+    readonly api: ButtonWebApi;
 }
 
 const context = createPartContext<IconButtonContextValue>("IconButton");
@@ -67,7 +66,7 @@ function Root(props: IconButtonRootProps): ReactNode {
     if (isDev && !hasAccessibleName(props)) {
         warnOnce(missingNameMessage("IconButton"));
     }
-    const { api, source } = usePressable(
+    const { api, source, rootRef } = usePressable(
         "IconButton",
         props,
         buttonMachineProps(props),
@@ -85,6 +84,7 @@ function Root(props: IconButtonRootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
+                ref: rootRef,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

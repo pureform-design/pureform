@@ -17,13 +17,12 @@ import type {
     FabRootOwnProps,
     IconOnlyName,
 } from "@pureform/binding-core";
+import type { ButtonWebApi } from "@pureform/binding-web";
 import { fabMachineProps } from "@pureform/binding-web";
-import type * as button from "@pureform/machines/button";
 import { isDev } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, createMemo, omit, Show, untrack } from "solid-js";
 
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -35,7 +34,7 @@ type Anatomy = typeof fabAnatomy;
 /** What Root shares with its parts. */
 interface FabContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<button.Api<PropTypes>>;
+    readonly api: Accessor<ButtonWebApi>;
 }
 
 const context = createPartContext<FabContextValue>("Fab");
@@ -60,7 +59,7 @@ export interface FabIconProps extends FabPartProps {
 
 /** The FAB's root: a native `<button>` that runs the machine and shares it with its parts. */
 function Root(props: FabRootProps): JSX.Element {
-    const { api, source } = usePressable("Fab", props, () =>
+    const { api, source, rootRef } = usePressable("Fab", props, () =>
         fabMachineProps(props),
     );
     const scope = useComponent(fabAnatomy, {
@@ -76,6 +75,7 @@ function Root(props: FabRootProps): JSX.Element {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
+                ref: rootRef,
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

@@ -6,15 +6,14 @@ import type {
     InteractionSourceProps,
 } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
+import { connectButtonWeb } from "@pureform/binding-web";
+import type { ButtonWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine, usePartRef } from "@pureform/fsm-react-web";
 import * as button from "@pureform/machines/button";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
-import { useId } from "react";
+import { type RefCallback, useId } from "react";
 
 import { useControllable } from "./controllable";
 import { useOwnInteractionSource } from "./interaction";
-import { useMachine } from "./machine";
-import type { MachineProps } from "./machine";
 import { useDirection } from "./provider";
 
 /** Runs the button machine for a Root: `machineProps` are the contract's (`buttonMachineProps`,
@@ -27,10 +26,11 @@ export function usePressable(
         "selected" | "defaultSelected" | "onSelectedChange"
     > &
         InteractionSourceProps,
-    machineProps: MachineProps<button.Schema>,
+    machineProps: Partial<button.Props>,
 ): {
-    readonly api: button.Api<PropTypes>;
+    readonly api: ButtonWebApi;
     readonly source: MutableInteractionSource | undefined;
+    readonly rootRef: RefCallback<HTMLElement>;
 } {
     const id = useId();
     const dir = useDirection();
@@ -47,5 +47,10 @@ export function usePressable(
         ...machineProps,
         ...selected.machineProps,
     });
-    return { api: button.connect(service, normalizeProps), source };
+    const rootRef = usePartRef(service, "root") as RefCallback<HTMLElement>;
+    return {
+        api: connectButtonWeb(service, normalizeReactProps),
+        source,
+        rootRef,
+    };
 }

@@ -17,6 +17,9 @@ dependencies:
     - "@pureform/animate-web"
     - "@pureform/js-effects"
     - "@pureform/binding-core"
+    - "@pureform/fsm-core"
+    - "@pureform/fsm-web"
+    - "@pureform/machines"
     - "@pureform/web-contracts"
 
 tasks:

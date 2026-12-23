@@ -13,19 +13,25 @@ import type {
     CheckedState,
 } from "@pureform/binding-core";
 import {
-    checkboxNativeDefault,
-    checkboxResetState,
-} from "@pureform/binding-web";
-import {
     checkboxInputProps,
     checkboxMachineProps,
     checkboxMarkProps,
+    checkboxNativeDefault,
+    checkboxResetState,
+    connectCheckboxWeb,
+    syncCheckedInput,
+    type CheckboxWebApi,
 } from "@pureform/binding-web";
-import { syncCheckedInput } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as checkbox from "@pureform/machines/checkbox";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -37,8 +43,6 @@ import {
 import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { useOwnInteractionSource } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -51,7 +55,7 @@ type Anatomy = typeof checkboxAnatomy;
 /** What Root shares with its parts. */
 interface CheckboxContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<checkbox.Api<PropTypes>>;
+    readonly api: Accessor<CheckboxWebApi>;
     readonly readOnly: Accessor<boolean | undefined>;
     readonly setInput: (input: HTMLInputElement) => void;
 }
@@ -89,7 +93,21 @@ function Root(props: CheckboxRootProps): JSX.Element {
         ...checkboxMachineProps(props, fieldsetDisabled()),
         ...checked.machineProps(),
     }));
-    const api = createMemo(() => checkbox.connect(service, normalizeProps));
+    const rootRef = partRef(service, "root");
+    const inputPartRef = partRef(service, "input");
+    const bindInput = (element: HTMLInputElement) => {
+        setInput(element);
+        inputPartRef(element);
+    };
+    const api = createMemo(() =>
+        connectCheckboxWeb(service, normalizeSolidProps),
+    );
+    createEffect(
+        () => [input(), api().checkedState] as const,
+        ([el, state]) => {
+            if (el) syncCheckedInput(el, state);
+        },
+    );
     useFormReset(input, {
         resetsTo: () => checkboxNativeDefault(checked.resetsTo()),
         onBeforeReset: checked.beforeReset,
@@ -116,15 +134,16 @@ function Root(props: CheckboxRootProps): JSX.Element {
                 scope,
                 api,
                 readOnly: () => props.readOnly,
-                setInput,
+                setInput: bindInput,
             }}
         >
             {scope.render("root", {
                 element: "label",
                 as: () => props.as,
                 machine: () => api().getRootProps(),
+                ref: rootRef,
                 states: () => ({
-                    pressed: service.context.get("active") as boolean,
+                    pressed: api().pressed,
                 }),
                 props: rest,
             })}

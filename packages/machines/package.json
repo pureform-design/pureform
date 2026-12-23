@@ -193,6 +193,10 @@
     "dependencies": {
         "@internationalized/date": "catalog:",
         "@pureform/binding-core": "workspace:^",
+        "@pureform/fsm-collections": "workspace:^",
+        "@pureform/fsm-behaviors": "workspace:^",
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-host": "workspace:^",
         "@pureform/js-effects": "workspace:^",
         "@zag-js/accordion": "catalog:",
         "@zag-js/anatomy": "catalog:",

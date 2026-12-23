@@ -1,8 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTestMachine } from "@pureform/fsm-core/testing";
+import { describe, expect, it, vi } from "vitest";
 
 import * as select from "./select";
-import { run, settle } from "./testing/vanilla";
-import type { MachineCallback } from "./testing/vanilla";
 
 interface Item {
     readonly value: string;
@@ -13,24 +12,19 @@ const SMALL = { value: "s", label: "Small" };
 const MEDIUM = { value: "m", label: "Medium" };
 const MID = { value: "m", label: "Mid" };
 
-const collection = (...items: Item[]) => select.collection({ items });
+const collection = (...items: Item[]) => select.collection<Item>({ items });
 
-const mount = (props: select.Props | Partial<select.Props>) => {
-    document.body.innerHTML = `<select id="select:size:select"></select>`;
-    const hidden = document.querySelector("select")!;
-    let current = { id: "size", ...props };
-    const control = run(
-        select.machine,
-        select.connect,
-        current,
-        (api, spread) => spread(hidden, api.getHiddenSelectProps()),
-    );
+const mount = (props: Partial<select.Props<unknown>>) => {
+    let current: Partial<select.Props<unknown>> = { id: "size", ...props };
+    const { service } = createTestMachine(select.machine, current);
     return {
-        ...control,
-        update(next: Partial<select.Props>) {
+        service,
+        api: () => select.createApi(service),
+        update(next: Partial<select.Props<unknown>>) {
             current = { ...current, ...next };
-            control.setProps(current);
+            service.updateProps(current);
         },
+        stop: () => service.stop(),
     };
 };
 
@@ -39,17 +33,12 @@ const selected = (control: { service: select.Service }) => ({
     text: control.service.computed("valueAsString"),
 });
 
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
 describe("select.machine's selected items", () => {
-    it("follow a controlled value as soon as it changes", async () => {
+    it("follow a controlled value as soon as it changes", () => {
         const control = mount({
             value: ["s"],
             collection: collection(SMALL, MEDIUM),
         });
-        await settle();
         expect(selected(control)).toEqual({ items: [SMALL], text: "Small" });
         control.update({ value: ["m"] });
         expect(selected(control)).toEqual({ items: [MEDIUM], text: "Medium" });
@@ -58,12 +47,11 @@ describe("select.machine's selected items", () => {
         control.stop();
     });
 
-    it("follow the collection as items are added, relabelled, and removed", async () => {
+    it("follow the collection as items are added, relabelled, and removed", () => {
         const control = mount({
             defaultValue: ["m"],
             collection: collection(SMALL),
         });
-        await settle();
         expect(selected(control)).toEqual({ items: [], text: "" });
         control.update({ collection: collection(SMALL, MEDIUM) });
         expect(selected(control)).toEqual({ items: [MEDIUM], text: "Medium" });
@@ -72,47 +60,38 @@ describe("select.machine's selected items", () => {
         control.stop();
     });
 
-    it("keep a selected item that leaves the collection, until it's no longer selected", async () => {
+    it("keep a selected item that leaves the collection, until it's no longer selected", () => {
         const control = mount({
             defaultValue: ["m"],
             collection: collection(SMALL, MEDIUM),
         });
-        await settle();
         control.update({ collection: collection(SMALL, MID) });
-        await settle();
         control.update({ collection: collection(SMALL) });
         expect(selected(control)).toEqual({ items: [MID], text: "Mid" });
-        await settle();
-        expect(selected(control)).toEqual({ items: [MID], text: "Mid" });
+        control.api().setOpen(true);
         control.api().selectValue("s");
-        await settle();
         expect(selected(control)).toEqual({ items: [SMALL], text: "Small" });
         control.api().setValue(["m"]);
-        await settle();
         expect(selected(control)).toEqual({ items: [], text: "" });
         control.stop();
     });
 
-    it("are reported with a chosen value, and kept for a controlled value", async () => {
-        const onValueChange =
-            vi.fn<MachineCallback<select.Schema, "onValueChange">>();
+    it("are reported with a chosen value, and kept for a controlled value", () => {
+        const onValueChange = vi.fn();
         const control = mount({
             value: ["m"],
             collection: collection(SMALL, MEDIUM),
             onValueChange,
         });
-        await settle();
         control.update({ collection: collection(SMALL) });
-        await settle();
+        control.api().setOpen(true);
         control.api().selectValue("s");
-        await settle();
         expect(onValueChange).toHaveBeenCalledExactlyOnceWith({
             value: ["s"],
             items: [SMALL],
         });
         expect(selected(control)).toEqual({ items: [MEDIUM], text: "Medium" });
         control.update({ value: ["s"] });
-        await settle();
         expect(selected(control)).toEqual({ items: [SMALL], text: "Small" });
         control.stop();
     });

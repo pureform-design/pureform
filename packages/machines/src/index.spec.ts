@@ -15,7 +15,6 @@ import * as zagNumberInput from "@zag-js/number-input";
 import * as zagPinInput from "@zag-js/pin-input";
 import * as zagRadioGroup from "@zag-js/radio-group";
 import * as zagRatingGroup from "@zag-js/rating-group";
-import * as zagSelect from "@zag-js/select";
 import * as zagSplitter from "@zag-js/splitter";
 import * as zagSteps from "@zag-js/steps";
 import * as zagSwitch from "@zag-js/switch";
@@ -159,11 +158,9 @@ describe("@pureform/machines", () => {
         const zag = {
             accordion: zagAccordion,
             carousel: zagCarousel,
-            checkbox: zagCheckbox,
             combobox: zagCombobox,
             menu: zagMenu,
             radioGroup: zagRadioGroup,
-            select: zagSelect,
             selectionList: zagListbox,
             stepper: zagSteps,
             switchControl: zagSwitch,
@@ -179,46 +176,14 @@ describe("@pureform/machines", () => {
             expect(ours.machine.on, name).toBe(own.machine.on);
             expect(ours.machine, name).not.toBe(own.machine);
             expect(ours.connect, name).not.toBe(own.connect);
-        }
-        // The select's context leaves its selected items to a computed value.
-        for (const [name, own, ours] of named.filter(
-            ([name]) => name !== "select",
-        )) {
             expect(ours.machine.states, name).toBe(own.machine.states);
             expect(ours.machine.context, name).toBe(own.machine.context);
         }
-        // The select's closed field opens on typing (APG), its one change of state.
-        const { focused, ...rest } = machines.select.machine.states as Record<
-            string,
-            { on?: Record<string, unknown> }
-        >;
-        const zagStates = zagSelect.machine.states as Record<
-            string,
-            { on?: Record<string, unknown> }
-        >;
-        for (const [state, node] of Object.entries(rest))
-            expect(node, state).toBe(zagStates[state]);
-        const { "TRIGGER.TYPEAHEAD": typed, ...on } = focused!.on!;
-        expect(on).toEqual(
-            Object.fromEntries(
-                Object.entries(zagStates.focused!.on!).filter(
-                    ([event]) => event !== "TRIGGER.TYPEAHEAD",
-                ),
-            ),
-        );
-        expect(JSON.stringify(typed)).toContain('"target":"open"');
         expect(machines.radioGroup.itemProps).toBe(zagRadioGroup.itemProps);
-        expect(machines.select.collection).toBe(zagSelect.collection);
         expect(machines.selectionList.collection).toBe(zagListbox.collection);
     });
 
-    it("swaps the form rules of the switch, radio group, and select", () => {
-        expect(
-            machines.select.machine.implementations?.effects
-                ?.trackFormControlState,
-        ).not.toBe(
-            zagSelect.machine.implementations?.effects?.trackFormControlState,
-        );
+    it("swaps the form rules of the switch and radio group", () => {
         expect(
             machines.radioGroup.machine.implementations?.effects
                 ?.trackFormControlState,
@@ -226,24 +191,23 @@ describe("@pureform/machines", () => {
             zagRadioGroup.machine.implementations?.effects
                 ?.trackFormControlState,
         );
-        expect(
-            machines.checkbox.machine.implementations?.effects
-                ?.trackFormControlState,
-        ).toBe(
-            zagCheckbox.machine.implementations?.effects?.trackFormControlState,
-        );
     });
 
-    it("gives every machine Zag's shape", () => {
+    it("gives every pure FSM machine PureForm's shape", () => {
+        for (const name of ["button", "checkbox", "select"] as const) {
+            const machine = machines[name];
+            expect(typeof machine.machine.initialState, name).toBe("function");
+            expect(typeof machine.createApi, name).toBe("function");
+        }
+    });
+
+    it("gives every remaining Zag machine Zag's shape", () => {
         for (const name of [
-            "button",
-            "checkbox",
             "dialog",
             "menu",
             "navigation",
             "radioGroup",
             "ripple",
-            "select",
             "selectionList",
             "slider",
             "snackbar",
