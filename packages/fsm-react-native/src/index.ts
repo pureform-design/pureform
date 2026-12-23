@@ -126,34 +126,27 @@ export function measureNativeView(
 }
 
 export function createNativeMeasure(parts: PartRegistry): Measure {
-    const cache = new Map<
-        string,
-        { handle: NativeMeasurableHandle; rect: Rect }
-    >();
+    const cache = new WeakMap<NativeMeasurableHandle, Rect>();
 
     return {
         measure(partOrTarget) {
-            if (typeof partOrTarget !== "string") return null;
-            const handle = parts.get<NativeMeasurableHandle>(partOrTarget);
-            if (!handle) {
-                cache.delete(partOrTarget);
-                return null;
-            }
-            const cached = cache.get(partOrTarget);
-            if (cached && cached.handle !== handle) {
-                cache.delete(partOrTarget);
-            }
+            const handle =
+                typeof partOrTarget === "string"
+                    ? parts.get<NativeMeasurableHandle>(partOrTarget)
+                    : partOrTarget && typeof partOrTarget === "object"
+                      ? (partOrTarget as NativeMeasurableHandle)
+                      : null;
+            if (!handle) return null;
+
             handle.measureInWindow?.((x, y, width, height) => {
                 if (
+                    typeof partOrTarget !== "string" ||
                     parts.get<NativeMeasurableHandle>(partOrTarget) === handle
                 ) {
-                    cache.set(partOrTarget, {
-                        handle,
-                        rect: { x, y, width, height },
-                    });
+                    cache.set(handle, { x, y, width, height });
                 }
             });
-            return cache.get(partOrTarget)?.rect ?? null;
+            return cache.get(handle) ?? null;
         },
     };
 }
@@ -177,11 +170,13 @@ export function createNativePresence(): Presence {
     };
 }
 
+export interface NativeHostOptions {
+    readonly accessibility?: NativeAccessibilityAdapter | undefined;
+}
+
 export function createNativeHost(
     parts: PartRegistry,
-    options?: {
-        readonly accessibility?: NativeAccessibilityAdapter | undefined;
-    },
+    options?: NativeHostOptions,
 ): FsmHost {
     return {
         focus: createNativeFocus(parts),
@@ -197,10 +192,13 @@ export function createNativeHost(
 export function useMachine<T extends MachineSchema>(
     machine: Machine<T>,
     props: MachineProps<T> = {},
+    options?: NativeHostOptions,
 ): Service<T> {
     return useBaseMachine(machine, props, {
         createHost: (parts) =>
-            createNativeHost(parts) as unknown as Partial<SchemaHost<T>>,
+            createNativeHost(parts, options) as unknown as Partial<
+                SchemaHost<T>
+            >,
     });
 }
 

@@ -333,10 +333,16 @@ describe("portable packages compile without DOM types", () => {
         const own = new Set(sources);
         const unknownNames = ts
             .getPreEmitDiagnostics(program)
-            // 2304/2552 are "Cannot find name"; 2503 is a missing namespace (`JSX`, `DOM`).
+            // 2304/2552 are "Cannot find name"; 2503 is a missing namespace (`JSX`, `DOM`);
+            // 2584 is a missing DOM global like `document` (exempt `typeof document`).
             .filter(
                 (diagnostic) =>
-                    [2304, 2503, 2552].includes(diagnostic.code) &&
+                    ([2304, 2503, 2552].includes(diagnostic.code) ||
+                        (diagnostic.code === 2584 &&
+                            diagnostic.file !== undefined &&
+                            !/typeof\s+$/.test(
+                                diagnostic.file.text.slice(0, diagnostic.start),
+                            ))) &&
                     diagnostic.file !== undefined &&
                     own.has(diagnostic.file.fileName),
             )
