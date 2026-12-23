@@ -127,7 +127,9 @@ function createHolder<T extends MachineSchema>(
         commitProps(next) {
             committedProps = next;
             activeProps = next;
-            service.flushWatch();
+            // Drain listeners registered before this commit BEFORE flushing
+            // prop watchers so any transition triggered by a watcher waits for
+            // its own subsequent React commit.
             if (commitListeners.size > 0) {
                 const pending = [...commitListeners];
                 commitListeners.clear();
@@ -135,6 +137,7 @@ function createHolder<T extends MachineSchema>(
                     callback();
                 }
             }
+            service.flushWatch();
         },
         createRenderService(renderProps) {
             return {

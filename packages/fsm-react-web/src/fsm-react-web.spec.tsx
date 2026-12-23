@@ -266,4 +266,104 @@ describe("@pureform/fsm-react-web", () => {
 
         unmount();
     });
+
+    it("defers waitForExit until React commits a prop-watcher-driven closing state", async () => {
+        const controlledMachine = createMachine<{
+            props: { open: boolean };
+            state: "open" | "closing" | "closed";
+            event: { type: "CLOSE" } | { type: "EXIT_DONE" };
+            parts: "panel";
+            host: {
+                presence: {
+                    waitForExit: (
+                        part: string,
+                        onExitComplete: () => void,
+                    ) => () => void;
+                };
+            };
+        }>({
+            props: ({ props }) => ({ open: true, ...props }),
+            initialState: () => "open",
+            watch({ track, prop, send }) {
+                track(
+                    () => [prop("open")],
+                    () => {
+                        if (!prop("open")) {
+                            send({ type: "CLOSE" });
+                        }
+                    },
+                );
+            },
+            states: {
+                open: { on: { CLOSE: { target: "closing" } } },
+                closing: {
+                    effects: [
+                        ({ host, send }) =>
+                            host.presence.waitForExit("panel", () =>
+                                send({ type: "EXIT_DONE" }),
+                            ),
+                    ],
+                    on: { EXIT_DONE: { target: "closed" } },
+                },
+                closed: {},
+            },
+        });
+
+        let resolveExit!: () => void;
+        const exitAnim = {
+            playState: "running",
+            animationName: "panel-exit",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveExit = r;
+            }),
+        } as unknown as Animation;
+
+        const observedClassNames: string[] = [];
+
+        function Panel({ open }: { open: boolean }) {
+            const service = useMachine(controlledMachine, { open });
+            const panelRef = usePartRef(service, "panel");
+            const state = service.state.get();
+            return (
+                <div
+                    ref={(node) => {
+                        panelRef(node);
+                        if (node) {
+                            node.getAnimations = () => {
+                                observedClassNames.push(node.className);
+                                return node.className === "is-closing"
+                                    ? [exitAnim]
+                                    : [];
+                            };
+                        }
+                    }}
+                    data-testid="controlled-panel"
+                    className={state === "closing" ? "is-closing" : "is-idle"}
+                >
+                    {state}
+                </div>
+            );
+        }
+
+        const { getByTestId, rerender, unmount } = render(<Panel open={true} />);
+        expect(getByTestId("controlled-panel").textContent).toBe("open");
+
+        act(() => {
+            rerender(<Panel open={false} />);
+        });
+
+        // waitForExit must not have resolved early before the closing render committed.
+        expect(getByTestId("controlled-panel").textContent).toBe("closing");
+        expect(observedClassNames).toContain("is-closing");
+
+        await act(async () => {
+            resolveExit();
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+        expect(getByTestId("controlled-panel").textContent).toBe("closed");
+
+        unmount();
+    });
 });
