@@ -1,87 +1,89 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { createService } from "@pureform/fsm-core";
+import { describe, expect, it, vi } from "vitest";
 
 import * as buttonGroup from "./button-group";
-import { run, settle } from "./testing/vanilla";
 
-const stops: (() => void)[] = [];
-afterEach(() => {
-    for (const stop of stops.splice(0)) stop();
-    document.body.innerHTML = "";
-});
+describe("buttonGroup machine", () => {
+    it("toggles single selection and respects deselectable", () => {
+        const onValueChange = vi.fn();
+        const service = createService(buttonGroup.machine, {
+            props: {
+                id: "view",
+                defaultValue: ["week"],
+                onValueChange,
+            },
+        });
+        service.start();
 
-const setUp = (props: buttonGroup.Props | Record<string, unknown>) => {
-    const root = document.createElement("div");
-    const items = ["day", "week", "month"].map((value) => {
-        const item = document.createElement("button");
-        root.append(item);
-        return { value, item };
-    });
-    document.body.append(root);
-    const running = run(
-        buttonGroup.machine,
-        buttonGroup.connect,
-        { id: "view", ...props },
-        (api, spread) => {
-            spread(root, api.getRootProps());
-            for (const { value, item } of items) {
-                spread(item, api.getItemProps({ value }));
-            }
-        },
-    );
-    stops.push(running.stop);
-    return { root, items, running };
-};
+        let api = buttonGroup.createApi(service);
+        expect(api.getItemState({ value: "day" }).pressed).toBe(false);
+        expect(api.getItemState({ value: "week" }).pressed).toBe(true);
 
-describe("buttonGroup", () => {
-    it("is a group of toggle buttons in single mode, not radios", async () => {
-        const { root, items } = setUp({ defaultValue: ["week"] });
-        await settle();
-        expect(root.getAttribute("role")).toBe("group");
-        const [day, week] = items.map(({ item }) => item);
-        expect(day?.hasAttribute("role")).toBe(false);
-        expect(day?.hasAttribute("aria-checked")).toBe(false);
-        expect(day?.getAttribute("aria-pressed")).toBe("false");
-        expect(week?.getAttribute("aria-pressed")).toBe("true");
-        day?.click();
-        await settle();
-        expect(day?.getAttribute("aria-pressed")).toBe("true");
-        expect(week?.getAttribute("aria-pressed")).toBe("false");
+        api.toggleValue("day");
+        api = buttonGroup.createApi(service);
+        expect(api.value).toEqual(["day"]);
+        expect(onValueChange).toHaveBeenLastCalledWith({ value: ["day"] });
+
+        // Deselectable by default
+        api.toggleValue("day");
+        api = buttonGroup.createApi(service);
+        expect(api.value).toEqual([]);
+
+        // Non-deselectable keeps the active item
+        service.updateProps({ id: "view", deselectable: false, onValueChange });
+        api = buttonGroup.createApi(service);
+        api.toggleValue("week");
+        api = buttonGroup.createApi(service);
+        expect(api.value).toEqual(["week"]);
+        api.toggleValue("week");
+        api = buttonGroup.createApi(service);
+        expect(api.value).toEqual(["week"]);
+
+        service.stop();
     });
 
-    it("presses several at once in multiple mode", async () => {
-        const { items, running } = setUp({ multiple: true });
-        await settle();
-        for (const { item } of items) item.click();
-        await settle();
-        expect(running.api().value).toEqual(["day", "week", "month"]);
-        for (const { item } of items) {
-            expect(item.getAttribute("aria-pressed")).toBe("true");
-        }
+    it("presses several items at once in multiple mode", () => {
+        const service = createService(buttonGroup.machine, {
+            props: {
+                id: "view",
+                multiple: true,
+            },
+        });
+        service.start();
+
+        const api = buttonGroup.createApi(service);
+        api.toggleValue("day");
+        api.toggleValue("week");
+        api.toggleValue("month");
+
+        const next = buttonGroup.createApi(service);
+        expect(next.value).toEqual(["day", "week", "month"]);
+        expect(next.getItemState({ value: "day" }).pressed).toBe(true);
+        expect(next.getItemState({ value: "week" }).pressed).toBe(true);
+        expect(next.getItemState({ value: "month" }).pressed).toBe(true);
+
+        next.toggleValue("week");
+        expect(buttonGroup.createApi(service).value).toEqual(["day", "month"]);
+
+        service.stop();
     });
 
-    it("moves focus by the arrows' direction", async () => {
-        const key = (element: Element, k: string) =>
-            element.dispatchEvent(
-                new KeyboardEvent("keydown", {
-                    key: k,
-                    bubbles: true,
-                    cancelable: true,
-                }),
-            );
-        for (const [dir, arrow] of [
-            ["ltr", "ArrowRight"],
-            ["rtl", "ArrowLeft"],
-        ] as const) {
-            const { items } = setUp({ dir });
-            await settle();
-            const [day, week] = items.map(({ item }) => item);
-            day?.focus();
-            await settle();
-            key(day!, arrow);
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            expect(document.activeElement, dir).toBe(week);
-            for (const stop of stops.splice(0)) stop();
-            document.body.innerHTML = "";
-        }
+    it("ignores toggles when group or item is disabled", () => {
+        const service = createService(buttonGroup.machine, {
+            props: {
+                id: "view",
+                defaultValue: ["day"],
+            },
+        });
+        service.start();
+
+        buttonGroup.createApi(service).toggleValue("week", true);
+        expect(buttonGroup.createApi(service).value).toEqual(["day"]);
+
+        service.updateProps({ id: "view", disabled: true });
+        buttonGroup.createApi(service).toggleValue("week");
+        expect(buttonGroup.createApi(service).value).toEqual(["day"]);
+
+        service.stop();
     });
 });

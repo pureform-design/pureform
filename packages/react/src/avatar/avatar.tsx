@@ -1,5 +1,5 @@
-// The avatar: Root on Zag's avatar machine, its `image` (the picture, shown once loaded) and
-// `fallback` (initials or an icon, shown until then and when the picture fails), and the
+// The avatar: Root on `@pureform/machines/avatar`, its `image` (the picture, shown once loaded)
+// and `fallback` (initials or an icon, shown until then and when the picture fails), and the
 // ready-made Avatar over them. `label` names it; without one it's decorative.
 
 import { avatarAnatomy } from "@pureform/anatomy";
@@ -12,14 +12,17 @@ import type {
     AvatarContentProps,
     AvatarRootOwnProps,
 } from "@pureform/binding-core";
-import { avatarMachineProps } from "@pureform/binding-web";
+import {
+    avatarMachineProps,
+    connectAvatarWeb,
+    syncAvatarImageWeb,
+} from "@pureform/binding-web";
+import type { AvatarWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as avatar from "@pureform/machines/avatar";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, ReactNode } from "react";
-import { useId } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -32,7 +35,8 @@ type Anatomy = typeof avatarAnatomy;
 /** What Root shares with its parts. */
 interface AvatarContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: avatar.Api<PropTypes>;
+    readonly service: avatar.Service;
+    readonly api: AvatarWebApi;
 }
 
 const context = createPartContext<AvatarContextValue>("Avatar");
@@ -63,7 +67,7 @@ function Root(props: AvatarRootProps): ReactNode {
         dir,
         ...avatarMachineProps({ id: generated, ...props }),
     });
-    const api = avatar.connect(service, normalizeProps);
+    const api = connectAvatarWeb(service, normalizeReactProps);
     const scope = useComponent(avatarAnatomy, {
         selection: avatarSelection(props),
         testId: props.testId,
@@ -71,7 +75,7 @@ function Root(props: AvatarRootProps): ReactNode {
     });
     const { as, ...rest } = omitProps(props, AVATAR_ROOT_PROPS);
     return (
-        <context.Provider value={{ scope, api }}>
+        <context.Provider value={{ scope, service, api }}>
             {scope.render("root", {
                 element: "span",
                 as,
@@ -87,10 +91,24 @@ function Root(props: AvatarRootProps): ReactNode {
 
 /** The picture, which shows once it has loaded. It is decorative: the root names the avatar. */
 function Image({ unstyled, ...props }: AvatarImageProps): ReactNode {
-    const { scope, api } = context.use("Image");
+    const { scope, service, api } = context.use("Image");
+    const [img, setImg] = useState<HTMLImageElement | null>(null);
+    useLayoutEffect(() => {
+        if (img) syncAvatarImageWeb(img, service);
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- `service.parts` is the stable identity for `service`
+    }, [img, props.src, service.parts]);
+    useEffect(() => {
+        return () => {
+            if (service.state.get() !== "loading") {
+                service.send({ type: "SRC.CHANGE" });
+            }
+        };
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- `service.parts` is the stable identity for `service`
+    }, [service.parts]);
     return scope.render("image", {
         element: "img",
         machine: { ...api.getImageProps(), alt: "" },
+        ref: setImg as (element: HTMLElement | null) => void,
         unstyled,
         props,
     });

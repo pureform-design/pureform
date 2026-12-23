@@ -1,7 +1,7 @@
-// The radio group: Root on Zag's radio group machine (an unstyled element around the radios), each
-// radio as the preset draws it (Item, a `<label>` around a native radio laid over its ring and
-// dot), and the ready-made RadioGroup over them. The binding owns the form reset and the fieldset
-// rule rather than Zag.
+// The radio group: Root on `@pureform/machines/radio-group` (an unstyled element around the
+// radios), each radio as the preset draws it (Item, a `<label>` around a native radio laid over
+// its ring and dot), and the ready-made RadioGroup over them. The binding owns the form reset and
+// the fieldset rule.
 
 import { radioAnatomy, radioGroupAnatomy } from "@pureform/anatomy";
 import {
@@ -17,20 +17,22 @@ import type {
     RadioOwnProps,
     RadioGroupVariantProps,
 } from "@pureform/binding-core";
-import { overDefaults, radioGroupResetValue } from "@pureform/binding-web";
 import {
+    connectRadioGroupWeb,
+    overDefaults,
     radioGroupMachineProps,
+    radioGroupResetValue,
     radioGroupRootProps,
     radioInputProps,
+    radioInputs,
     radioItemProps,
     radioRingProps,
-} from "@pureform/binding-web";
-import {
-    radioInputs,
     setRadioDefaults,
     syncRadioInputs,
 } from "@pureform/binding-web";
+import type { RadioGroupWebApi } from "@pureform/binding-web";
 import type { Indication } from "@pureform/binding-web/indication";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as radioGroup from "@pureform/machines/radio-group";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -48,8 +50,6 @@ import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -59,7 +59,7 @@ import { useDirection, usePureform } from "../provider";
 
 /** What Root shares with its radios. */
 interface RadioGroupContextValue {
-    readonly api: Accessor<radioGroup.Api<PropTypes>>;
+    readonly api: Accessor<RadioGroupWebApi>;
     /** The group's variants, every radio's defaults. */
     readonly variants: Accessor<RadioGroupVariantProps>;
     /** The group's element, whose radios a controlled click puts back. */
@@ -127,7 +127,9 @@ function Root(props: RadioGroupRootProps): JSX.Element {
         orientation: orientation(),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => radioGroup.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectRadioGroupWeb(service, normalizeSolidProps),
+    );
     // The form follows the first radio, which also names a form outside the group's.
     const firstInput = createMemo(() => radioInputs(root())[0]);
     useFormReset(firstInput, {

@@ -1,8 +1,5 @@
 import * as zagAccordion from "@zag-js/accordion";
-import * as zagAvatar from "@zag-js/avatar";
 import * as zagCarousel from "@zag-js/carousel";
-import * as zagCheckbox from "@zag-js/checkbox";
-import * as zagClipboard from "@zag-js/clipboard";
 import * as zagColorPicker from "@zag-js/color-picker";
 import * as zagCombobox from "@zag-js/combobox";
 import * as zagDateInput from "@zag-js/date-input";
@@ -13,11 +10,9 @@ import * as zagListbox from "@zag-js/listbox";
 import * as zagMenu from "@zag-js/menu";
 import * as zagNumberInput from "@zag-js/number-input";
 import * as zagPinInput from "@zag-js/pin-input";
-import * as zagRadioGroup from "@zag-js/radio-group";
 import * as zagRatingGroup from "@zag-js/rating-group";
 import * as zagSplitter from "@zag-js/splitter";
 import * as zagSteps from "@zag-js/steps";
-import * as zagSwitch from "@zag-js/switch";
 import * as zagTabs from "@zag-js/tabs";
 import * as zagTagsInput from "@zag-js/tags-input";
 import * as zagTooltip from "@zag-js/tooltip";
@@ -43,25 +38,7 @@ describe("@pureform/machines", () => {
         );
     });
 
-    it("re-exports Zag's clipboard with safe copying, and its rating group with the fieldset rule, unrated semantics and preset parts", () => {
-        expect(machines.clipboard.machine.states.idle).toBe(
-            zagClipboard.machine.states.idle,
-        );
-        expect(
-            (machines.clipboard.machine.on as Record<string, unknown>)["COPY"],
-        ).toEqual({
-            actions: ["copyToClipboard"],
-        });
-        expect(
-            (machines.clipboard.machine.on as Record<string, unknown>)[
-                "COPY.WRITTEN"
-            ],
-        ).toEqual({
-            target: "copied",
-            actions: ["invokeOnCopy"],
-        });
-        expect(machines.clipboard.machine).not.toBe(zagClipboard.machine);
-        expect(machines.clipboard.connect).toBe(zagClipboard.connect);
+    it("re-exports Zag's rating group with the fieldset rule, unrated semantics and preset parts", () => {
         expect(machines.ratingGroup.machine.states).toBe(
             zagRatingGroup.machine.states,
         );
@@ -78,9 +55,7 @@ describe("@pureform/machines", () => {
         ]);
     });
 
-    it("re-exports Zag's avatar unchanged, with the parts the preset draws", () => {
-        expect(machines.avatar.machine).toBe(zagAvatar.machine);
-        expect(machines.avatar.connect).toBe(zagAvatar.connect);
+    it("exports avatar's preset parts", () => {
         expect(machines.avatar.anatomy.keys()).toEqual([
             "root",
             "image",
@@ -160,10 +135,8 @@ describe("@pureform/machines", () => {
             carousel: zagCarousel,
             combobox: zagCombobox,
             menu: zagMenu,
-            radioGroup: zagRadioGroup,
             selectionList: zagListbox,
             stepper: zagSteps,
-            switchControl: zagSwitch,
             tabs: zagTabs,
             tagsInput: zagTagsInput,
             treeView: zagTreeView,
@@ -179,29 +152,23 @@ describe("@pureform/machines", () => {
             expect(ours.machine.states, name).toBe(own.machine.states);
             expect(ours.machine.context, name).toBe(own.machine.context);
         }
-        expect(machines.radioGroup.itemProps).toBe(zagRadioGroup.itemProps);
         expect(machines.selectionList.collection).toBe(zagListbox.collection);
-    });
-
-    it("swaps the form rules of the switch and radio group", () => {
-        expect(
-            machines.radioGroup.machine.implementations?.effects
-                ?.trackFormControlState,
-        ).not.toBe(
-            zagRadioGroup.machine.implementations?.effects
-                ?.trackFormControlState,
-        );
     });
 
     it("gives every pure FSM machine PureForm's shape", () => {
         for (const name of [
+            "avatar",
             "button",
+            "buttonGroup",
             "checkbox",
+            "clipboard",
             "navigation",
+            "radioGroup",
             "ripple",
             "select",
             "skeleton",
             "snackbar",
+            "switchControl",
             "table",
             "textField",
             "timePicker",
@@ -216,11 +183,9 @@ describe("@pureform/machines", () => {
         for (const name of [
             "dialog",
             "menu",
-            "radioGroup",
             "selectionList",
             "slider",
             "stepper",
-            "switchControl",
             "tabs",
             "tooltip",
         ] as const) {

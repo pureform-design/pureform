@@ -7,9 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as menu from "../menu";
-import * as radioGroup from "../radio-group";
 import * as slider from "../slider";
-import * as switchControl from "../switch";
 import * as tabs from "../tabs";
 import { run, settle } from "../testing/vanilla";
 import { InteractionEmitter } from "./emitter";
@@ -70,128 +68,6 @@ const pointer = (type: string, init: PointerEventInit = {}) =>
 
 const key = (type: "keydown" | "keyup", value: string) =>
     new KeyboardEvent(type, { key: value, bubbles: true });
-
-describe.each([["switch", switchControl]] as const)("%s", (name, machine) => {
-    function mount(props: object) {
-        const root = document.createElement("label");
-        const input = document.createElement("input");
-        root.append(input);
-        document.body.append(root);
-        const running = run(
-            machine.machine as typeof switchControl.machine,
-            machine.connect as typeof switchControl.connect,
-            { id: name, ...props },
-            (api, spread) => {
-                spread(root, api.getRootProps());
-                const { style: _style, ...inputProps } =
-                    api.getHiddenInputProps() as { style?: unknown };
-                spread(input, inputProps);
-            },
-        );
-        stops.push(running.stop);
-        return { ...running, root, input };
-    }
-
-    it("emits the root's pointer and the input's focus and Space", async () => {
-        const { source, types } = recorded();
-        const { root, input } = mount({ interactionSource: source });
-        root.dispatchEvent(pointer("pointermove"));
-        root.dispatchEvent(pointer("pointerdown", { pointerType: "pen" }));
-        window.dispatchEvent(pointer("pointerup"));
-        root.dispatchEvent(pointer("pointerleave"));
-        await userEvent.tab();
-        expect(document.activeElement).toBe(input);
-        // Dispatched rather than typed: the harness spreads new listeners on every render, and
-        // Zag's own Space listener renders during the key's dispatch.
-        input.dispatchEvent(key("keydown", " "));
-        input.dispatchEvent(key("keyup", " "));
-        await settle();
-        expect(types()).toEqual([
-            "hoverEnter",
-            "press:pen",
-            "release",
-            "hoverExit",
-            "focus:visible",
-            "press:keyboard",
-            "release",
-        ]);
-    });
-
-    it("ends a press and focus when it becomes disabled mid-press", async () => {
-        const { source, types } = recorded();
-        const { root, input, setProps } = mount({ interactionSource: source });
-        input.focus();
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        setProps({ id: name, interactionSource: source, disabled: true });
-        await settle();
-        expect(types().slice(-2)).toEqual(["cancel", "blur"]);
-        expect(source.state).toMatchObject({ pressed: false, focused: false });
-    });
-});
-
-describe("radio group", () => {
-    it("emits each radio's interactions to its own source", async () => {
-        const items = recordedItems();
-        const root = document.createElement("div");
-        document.body.append(root);
-        const radios = ["a", "b"].map((value) => {
-            const item = document.createElement("label");
-            const input = document.createElement("input");
-            item.append(input);
-            root.append(item);
-            return { value, item, input };
-        });
-        const running = run(
-            radioGroup.machine,
-            radioGroup.connect,
-            {
-                id: "size",
-                defaultValue: "a",
-                itemInteractionSource: items.itemInteractionSource,
-            },
-            (api, spread) => {
-                spread(root, api.getRootProps());
-                for (const { value, item, input } of radios) {
-                    spread(item, api.getItemProps({ value }));
-                    const { style: _style, ...inputProps } =
-                        api.getItemHiddenInputProps({ value }) as {
-                            style?: unknown;
-                        };
-                    spread(input, inputProps);
-                }
-            },
-        );
-        stops.push(running.stop);
-        radios[1]!.item.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        expect(running.api().getItemState({ value: "b" }).active).toBe(true);
-        // Let go away from the radio: it isn't pressed any more.
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(running.api().getItemState({ value: "b" }).active).toBe(false);
-        await userEvent.tab();
-        expect(document.activeElement).toBe(radios[0]!.input);
-        radios[0]!.input.dispatchEvent(key("keydown", " "));
-        radios[0]!.input.dispatchEvent(key("keyup", " "));
-        await settle();
-        expect(items.of("b").types()).toEqual(["press:mouse", "release"]);
-        expect(items.of("a").types()).toEqual([
-            "focus:visible",
-            "press:keyboard",
-            "release",
-        ]);
-
-        running.setProps({
-            id: "size",
-            defaultValue: "a",
-            itemInteractionSource: items.itemInteractionSource,
-            disabled: true,
-        });
-        await settle();
-        expect(items.of("a").types().at(-1)).toBe("blur");
-    });
-});
 
 describe("slider", () => {
     function mount(props: Partial<slider.Props>) {

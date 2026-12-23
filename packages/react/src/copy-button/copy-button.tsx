@@ -1,6 +1,6 @@
-// The copy button: the ready-made icon button, running Zag's clipboard machine beside it. A press
-// copies `value`; once written, for `timeout` ms the icon is a check, the accessible name says it
-// copied, and a hidden live region beside the button announces it. A denied write calls
+// The copy button: the ready-made icon button, running `@pureform/machines/clipboard` beside it. A
+// press copies `value`; once written, for `timeout` ms the icon is a check, the accessible name
+// says it copied, and a hidden live region beside the button announces it. A denied write calls
 // `onCopyError` instead. It's drawn by the `iconButton` registry entry.
 
 import {
@@ -14,16 +14,17 @@ import type {
 } from "@pureform/binding-core";
 import {
     COPY_ANNOUNCEMENT_STYLE,
+    connectClipboardWeb,
     copyButtonMachineProps,
+    copyTextWeb,
 } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as clipboard from "@pureform/machines/clipboard";
-import { normalizeProps } from "@zag-js/react";
 import { type ReactNode, useId } from "react";
 
 import { CheckIcon, CopyIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
-import { useMachine } from "../machine";
 import { omitProps } from "../props";
 
 /** The copy button's props: the icon button's, except what a copy button sets itself (the name,
@@ -50,16 +51,21 @@ export function CopyButton(props: CopyButtonProps): ReactNode {
     const id = useId();
     const service = useMachine(clipboard.machine, {
         id,
+        copy: copyTextWeb,
         ...copyButtonMachineProps(props),
     });
-    const api = clipboard.connect(service, normalizeProps);
+    const api = connectClipboardWeb(service, normalizeReactProps);
     const { onClick, ...rest } = omitProps(props, COPY_BUTTON_OWN_PROPS);
     const trigger = api.getTriggerProps();
+    const triggerLabel =
+        typeof trigger["aria-label"] === "string"
+            ? trigger["aria-label"]
+            : COPY_LABEL;
     return (
         <>
             <IconButton
                 {...rest}
-                aria-label={trigger["aria-label"] ?? COPY_LABEL}
+                aria-label={triggerLabel}
                 data-copied={api.copied ? "" : undefined}
                 icon={
                     api.copied

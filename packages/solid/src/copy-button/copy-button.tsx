@@ -1,6 +1,6 @@
-// The copy button: the ready-made icon button, running Zag's clipboard machine beside it. A press
-// copies `value`; once written, for `timeout` ms the icon is a check, the accessible name says it
-// copied, and a hidden live region beside the button announces it. A denied write calls
+// The copy button: the ready-made icon button, running `@pureform/machines/clipboard` beside it. A
+// press copies `value`; once written, for `timeout` ms the icon is a check, the accessible name
+// says it copied, and a hidden live region beside the button announces it. A denied write calls
 // `onCopyError` instead. It's drawn by the `iconButton` registry entry.
 
 import {
@@ -14,8 +14,11 @@ import type {
 } from "@pureform/binding-core";
 import {
     COPY_ANNOUNCEMENT_STYLE,
+    connectClipboardWeb,
     copyButtonMachineProps,
+    copyTextWeb,
 } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as clipboard from "@pureform/machines/clipboard";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createUniqueId, merge, omit } from "solid-js";
@@ -23,7 +26,6 @@ import { createMemo, createUniqueId, merge, omit } from "solid-js";
 import { CheckIcon, CopyIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
 
 /** The copy button's props: the icon button's, except what a copy button sets itself (the name,
  *  the icon, the toggle and its group `position`), with the value to copy and the icons. */
@@ -49,13 +51,17 @@ export function CopyButton(props: CopyButtonProps): JSX.Element {
     const id = createUniqueId();
     const service = useMachine(clipboard.machine, () => ({
         id,
+        copy: copyTextWeb,
         ...copyButtonMachineProps(props),
     }));
-    const api = createMemo(() => clipboard.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectClipboardWeb(service, normalizeSolidProps),
+    );
     const rest = omit(props, ...COPY_BUTTON_OWN_PROPS, "onClick");
     const button = merge(rest, {
         get "aria-label"() {
-            return api().getTriggerProps()["aria-label"] ?? COPY_LABEL;
+            const label = api().getTriggerProps()["aria-label"];
+            return typeof label === "string" ? label : COPY_LABEL;
         },
         get "data-copied"() {
             return api().copied ? "" : undefined;
