@@ -1,3 +1,8 @@
+## [v0.1.0-rc.8] - 2026-12-23
+
+#### Bug Fixes
+- (**solid**) evaluate JSX element props once to prevent Solid 2 SSR hydration misses (#86) - (b2d0768) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.7] - 2026-12-22
 
 #### Performance

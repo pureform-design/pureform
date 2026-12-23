@@ -1,6 +1,6 @@
 {
     "name": "@pureform/css-lowering",
-    "version": "0.1.0-rc.7",
+    "version": "0.1.0-rc.8",
     "description": "Target-neutral CSS lowering shared by pureform's adapters",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

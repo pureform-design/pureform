@@ -1,6 +1,6 @@
 {
     "name": "@pureform/react",
-    "version": "0.1.0-rc.7",
+    "version": "0.1.0-rc.8",
     "description": "React bindings for pureform",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
