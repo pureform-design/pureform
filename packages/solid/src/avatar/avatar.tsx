@@ -109,7 +109,9 @@ function Image(props: AvatarImageProps): JSX.Element {
             },
         }),
     }));
-    const api = createMemo(() => connectAvatarWeb(service, normalizeSolidProps));
+    const api = createMemo(() =>
+        connectAvatarWeb(service, normalizeSolidProps),
+    );
     createEffect(
         () => api().loaded,
         (isLoaded) => {
