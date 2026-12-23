@@ -76,8 +76,13 @@ export function createRadioGroupApi(
             });
         },
 
-        itemPressEnd(itemValue, target) {
-            service.send({ type: "ITEM.PRESS.END", value: itemValue, target });
+        itemPressEnd(itemValue, target, source) {
+            service.send({
+                type: "ITEM.PRESS.END",
+                value: itemValue,
+                source,
+                target,
+            });
         },
 
         itemPressCancel(itemValue, target) {

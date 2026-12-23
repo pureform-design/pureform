@@ -72,4 +72,46 @@ describe("switch machine", () => {
 
         service.stop();
     });
+
+    it("matches press release source and restores press state after stop and restart", () => {
+        const source = createInteractionSource();
+        let releaseGlobal: (() => void) | undefined;
+        const service = createService(machine, {
+            props: {
+                id: "sw",
+                interactionSource: source,
+            },
+            host: {
+                pointerCapture: {
+                    capture: () => () => {},
+                    trackGlobalRelease(onEnd) {
+                        releaseGlobal = onEnd;
+                        return () => {
+                            releaseGlobal = undefined;
+                        };
+                    },
+                },
+            },
+        });
+        service.start();
+
+        createApi(service).pressStart("pointer", "center", "mouse");
+        expect(createApi(service).pressed).toBe(true);
+
+        createApi(service).pressEnd(undefined, "keyboard");
+        expect(createApi(service).pressed).toBe(true);
+
+        releaseGlobal?.();
+        expect(createApi(service).pressed).toBe(false);
+
+        createApi(service).pressStart("keyboard", "center", "keyboard");
+        expect(createApi(service).pressed).toBe(true);
+        service.stop();
+        service.start();
+
+        createApi(service).pressStart("pointer", "center", "mouse");
+        expect(createApi(service).pressed).toBe(true);
+
+        service.stop();
+    });
 });

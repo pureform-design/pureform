@@ -17,7 +17,6 @@ const nextSelection = (
     const selected = current.includes(target);
     if (multiple) {
         if (selected) {
-            if (!deselectable && current.length === 1) return [...current];
             return current.filter((item) => item !== target);
         }
         return [...current, target];

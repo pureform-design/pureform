@@ -29,6 +29,7 @@ function endPress(
     params.context.set("activeValue", null);
     params.refs.set("pressSource", null);
     params.refs.set("pressValue", null);
+    params.refs.set("pressTarget", undefined);
     if (id === null) return;
     params.refs.set("pressId", null);
     params.refs.set("pressPointer", null);
@@ -132,6 +133,7 @@ export const machine = createMachine<RadioGroupSchema>({
         return {
             pressSource: null,
             pressValue: null,
+            pressTarget: undefined,
             pressId: null,
             pressPointer: null,
             hoveredValue: null,
@@ -327,6 +329,10 @@ export const machine = createMachine<RadioGroupSchema>({
             effects: ["trackPointerRelease"],
             on: {
                 "ITEM.PRESS.END": {
+                    guard: ({ event, refs }) =>
+                        event.type === "ITEM.PRESS.END" &&
+                        (!event.source ||
+                            refs.get("pressSource") === event.source),
                     target: "idle",
                     actions: ["releasePress"],
                 },
@@ -370,11 +376,16 @@ export const machine = createMachine<RadioGroupSchema>({
                 };
             },
 
-            trackPointerRelease({ refs, host, send }) {
+            trackPointerRelease({ refs, parts, host, send }) {
+                if (refs.get("pressId") === null) {
+                    send({ type: "ITEM.PRESS.CANCEL" });
+                    return;
+                }
                 if (refs.get("pressSource") !== "pointer") return;
                 return host.pointerCapture?.trackGlobalRelease?.(
-                    () => send({ type: "ITEM.PRESS.END" }),
+                    () => send({ type: "ITEM.PRESS.END", source: "pointer" }),
                     () => send({ type: "ITEM.PRESS.CANCEL" }),
+                    refs.get("pressTarget") ?? parts.get("root"),
                 );
             },
         },
@@ -384,6 +395,7 @@ export const machine = createMachine<RadioGroupSchema>({
                 if (event.type !== "ITEM.PRESS.START") return;
                 refs.set("pressSource", event.source);
                 refs.set("pressValue", event.value);
+                refs.set("pressTarget", event.target);
                 context.set("activeValue", event.value);
                 if (refs.get("pressId") !== null) return;
                 if (event.pointer !== "virtual") {

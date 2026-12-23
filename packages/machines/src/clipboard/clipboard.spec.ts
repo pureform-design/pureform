@@ -103,4 +103,33 @@ describe("clipboard machine", () => {
 
         service.stop();
     });
+
+    it("reports the captured value when a pending copy rejects after setValue", async () => {
+        let rejectCopy!: (error: unknown) => void;
+        const onCopyError = vi.fn();
+        const service = createService(machine, {
+            props: {
+                id: "cb",
+                value: "A",
+                copy: () =>
+                    new Promise<void>((_resolve, reject) => {
+                        rejectCopy = reject;
+                    }),
+                onCopyError,
+            },
+        });
+        service.start();
+
+        createApi(service).copy();
+        createApi(service).setValue("B");
+
+        const error = new Error("denied");
+        rejectCopy(error);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(onCopyError).toHaveBeenCalledWith({ value: "A", error });
+
+        service.stop();
+    });
 });

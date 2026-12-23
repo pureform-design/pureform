@@ -305,6 +305,10 @@ export const machine = createMachine<SwitchSchema>({
             effects: ["trackPointerRelease"],
             on: {
                 "PRESS.END": {
+                    guard: ({ event, refs }) =>
+                        event.type === "PRESS.END" &&
+                        (!event.source ||
+                            refs.get("pressSource") === event.source),
                     target: "idle",
                     actions: ["releasePress"],
                 },
@@ -341,11 +345,16 @@ export const machine = createMachine<SwitchSchema>({
                 };
             },
 
-            trackPointerRelease({ refs, host, send }) {
+            trackPointerRelease({ refs, parts, host, send }) {
+                if (refs.get("pressId") === null) {
+                    send({ type: "PRESS.CANCEL" });
+                    return;
+                }
                 if (refs.get("pressSource") !== "pointer") return;
                 return host.pointerCapture?.trackGlobalRelease?.(
-                    () => send({ type: "PRESS.END" }),
+                    () => send({ type: "PRESS.END", source: "pointer" }),
                     () => send({ type: "PRESS.CANCEL" }),
+                    parts.get("root"),
                 );
             },
         },

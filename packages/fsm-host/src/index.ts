@@ -100,8 +100,12 @@ export interface Position<P extends string = string> {
 
 export interface PointerCapture<P extends string = string> {
     capture(partOrTarget: PartTarget<P>, pointerId: number): VoidFn;
-    /** Tracks global pointerup / pointercancel anywhere in the window (for pressables). */
-    trackGlobalRelease?(onRelease: VoidFn, onCancel: VoidFn): VoidFn;
+    /** Tracks global pointerup / pointercancel anywhere in the target's window (for pressables). */
+    trackGlobalRelease?(
+        onRelease: VoidFn,
+        onCancel: VoidFn,
+        target?: unknown,
+    ): VoidFn;
 }
 
 export interface FormControlOptions<P extends string = string> {

@@ -121,7 +121,11 @@ export const machine = createMachine<ClipboardSchema>({
                 try {
                     result = writer(value);
                 } catch (cause) {
-                    send({ type: "COPY.FAILED", error: asError(cause) });
+                    send({
+                        type: "COPY.FAILED",
+                        value,
+                        error: asError(cause),
+                    });
                     return;
                 }
                 if (
@@ -148,6 +152,7 @@ export const machine = createMachine<ClipboardSchema>({
                             }
                             send({
                                 type: "COPY.FAILED",
+                                value,
                                 error: asError(cause),
                             });
                         },
@@ -165,10 +170,10 @@ export const machine = createMachine<ClipboardSchema>({
                 prop("onStatusChange")?.({ copied: false });
             },
 
-            notifyError({ event, prop, context }) {
+            notifyError({ event, prop }) {
                 if (event.type !== "COPY.FAILED") return;
                 prop("onCopyError")?.({
-                    value: context.get("value"),
+                    value: event.value,
                     error: event.error,
                 });
             },

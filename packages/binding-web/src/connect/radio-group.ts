@@ -201,7 +201,11 @@ export function connectRadioGroupWeb(
                 },
                 onKeyUp(event: KeyboardEvent) {
                     if (event.key !== " ") return;
-                    api.itemPressEnd(item.value, event.currentTarget);
+                    api.itemPressEnd(
+                        item.value,
+                        event.currentTarget,
+                        "keyboard",
+                    );
                 },
                 onFocus(event: FocusEvent) {
                     if (event.target !== event.currentTarget) return;

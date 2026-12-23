@@ -153,7 +153,7 @@ export function connectSwitchWeb(
                 },
                 onKeyUp(event: KeyboardEvent) {
                     if (event.key !== " ") return;
-                    api.pressEnd(event.currentTarget);
+                    api.pressEnd(event.currentTarget, "keyboard");
                 },
                 onFocus(event: FocusEvent) {
                     if (event.target !== event.currentTarget) return;

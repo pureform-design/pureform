@@ -6,6 +6,7 @@ import * as buttonGroup from "@pureform/machines/button-group";
 import type { WebNormalizeProps } from "./button";
 
 const identityNormalize: WebNormalizeProps = (props) => props;
+const disabledItemsByService = new WeakMap<buttonGroup.Service, Set<string>>();
 
 export interface ButtonGroupWebApi extends buttonGroup.Api {
     readonly getRootProps: () => Record<string, unknown>;
@@ -72,11 +73,31 @@ export function connectButtonGroupWeb(
 
         getItemProps(item) {
             const state = api.getItemState(item);
+            let disabledValues = disabledItemsByService.get(service);
+            if (!disabledValues) {
+                disabledValues = new Set();
+                disabledItemsByService.set(service, disabledValues);
+            }
+            if (state.disabled) {
+                disabledValues.add(item.value);
+            } else {
+                disabledValues.delete(item.value);
+            }
+
+            const effectiveFocused =
+                api.focusedValue !== null &&
+                !disabledValues.has(api.focusedValue)
+                    ? api.focusedValue
+                    : null;
+            const preferredSelected = api.value.find(
+                (v) => !disabledValues.has(v),
+            );
             const isTabbable =
                 !api.rovingFocus ||
-                api.focusedValue === item.value ||
-                (api.focusedValue === null &&
-                    (api.value.length === 0 || api.value[0] === item.value));
+                effectiveFocused === item.value ||
+                (effectiveFocused === null &&
+                    (preferredSelected === undefined ||
+                        preferredSelected === item.value));
 
             return normalize({
                 id: state.id,

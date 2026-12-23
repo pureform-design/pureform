@@ -51,7 +51,11 @@ export type ResolvedClipboardProps = ClipboardProps & {
 export type ClipboardEvent =
     | { readonly type: "COPY" }
     | { readonly type: "COPY.WRITTEN" }
-    | { readonly type: "COPY.FAILED"; readonly error: Error }
+    | {
+          readonly type: "COPY.FAILED";
+          readonly value: string;
+          readonly error: Error;
+      }
     | { readonly type: "VALUE.SET"; readonly value: string }
     | { readonly type: "TIMEOUT" };
 

@@ -93,6 +93,7 @@ export type RadioGroupEvent =
     | {
           readonly type: "ITEM.PRESS.END";
           readonly value?: string | undefined;
+          readonly source?: PressSource | undefined;
           readonly target?: unknown;
       }
     | {
@@ -146,6 +147,7 @@ export type RadioGroupContext = {
 export type RadioGroupRefs = {
     pressSource: PressSource | null;
     pressValue: string | null;
+    pressTarget: unknown;
     pressId: number | null;
     pressPointer: PointerKind | null;
     hoveredValue: string | null;
@@ -215,7 +217,11 @@ export interface RadioGroupApi {
         disabled?: boolean,
         target?: unknown,
     ) => void;
-    readonly itemPressEnd: (value?: string, target?: unknown) => void;
+    readonly itemPressEnd: (
+        value?: string,
+        target?: unknown,
+        source?: PressSource,
+    ) => void;
     readonly itemPressCancel: (value?: string, target?: unknown) => void;
     readonly itemHoverEnter: (
         value: string,

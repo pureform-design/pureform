@@ -68,6 +68,23 @@ describe("buttonGroup machine", () => {
         service.stop();
     });
 
+    it("applies deselectable only to single selection", () => {
+        const service = createService(buttonGroup.machine, {
+            props: {
+                id: "view",
+                multiple: true,
+                deselectable: false,
+                defaultValue: ["day"],
+            },
+        });
+        service.start();
+
+        buttonGroup.createApi(service).toggleValue("day");
+        expect(buttonGroup.createApi(service).value).toEqual([]);
+
+        service.stop();
+    });
+
     it("ignores toggles when group or item is disabled", () => {
         const service = createService(buttonGroup.machine, {
             props: {

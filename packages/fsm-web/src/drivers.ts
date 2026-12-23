@@ -95,13 +95,17 @@ export function createWebPointerCapture(parts: PartRegistry): PointerCapture {
                 }
             };
         },
-        trackGlobalRelease(onRelease, onCancel) {
-            if (typeof window === "undefined") return () => {};
-            window.addEventListener("pointerup", onRelease, true);
-            window.addEventListener("pointercancel", onCancel, true);
+        trackGlobalRelease(onRelease, onCancel, target) {
+            const win =
+                (target instanceof Element
+                    ? target.ownerDocument.defaultView
+                    : null) ?? (typeof window !== "undefined" ? window : null);
+            if (!win) return () => {};
+            win.addEventListener("pointerup", onRelease, true);
+            win.addEventListener("pointercancel", onCancel, true);
             return () => {
-                window.removeEventListener("pointerup", onRelease, true);
-                window.removeEventListener("pointercancel", onCancel, true);
+                win.removeEventListener("pointerup", onRelease, true);
+                win.removeEventListener("pointercancel", onCancel, true);
             };
         },
     };

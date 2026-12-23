@@ -72,7 +72,11 @@ export type SwitchEvent =
           readonly pointer: PointerKind;
           readonly target?: unknown;
       }
-    | { readonly type: "PRESS.END"; readonly target?: unknown }
+    | {
+          readonly type: "PRESS.END";
+          readonly source?: PressSource | undefined;
+          readonly target?: unknown;
+      }
     | { readonly type: "PRESS.CANCEL"; readonly target?: unknown }
     | { readonly type: "HOVER.ENTER"; readonly target?: unknown }
     | { readonly type: "HOVER.EXIT"; readonly target?: unknown }
@@ -179,7 +183,7 @@ export interface SwitchApi {
         pointer: PointerKind,
         target?: unknown,
     ) => void;
-    readonly pressEnd: (target?: unknown) => void;
+    readonly pressEnd: (target?: unknown, source?: PressSource) => void;
     readonly pressCancel: (target?: unknown) => void;
     readonly hoverEnter: (target?: unknown) => void;
     readonly hoverExit: (target?: unknown) => void;

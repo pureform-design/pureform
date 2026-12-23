@@ -87,4 +87,72 @@ describe("radio-group machine", () => {
 
         service.stop();
     });
+
+    it("ignores mismatched release sources, forwards press target, and recovers after restart", () => {
+        const sourceA = createInteractionSource();
+        const pressedTarget = { node: "item-a" };
+        let releaseGlobal: (() => void) | undefined;
+        const trackGlobalRelease = vi.fn((onEnd: () => void) => {
+            releaseGlobal = onEnd;
+            return () => {
+                releaseGlobal = undefined;
+            };
+        });
+        const service = createService(machine, {
+            props: {
+                id: "rg",
+                itemInteractionSource: (v) => (v === "a" ? sourceA : undefined),
+            },
+            host: {
+                pointerCapture: {
+                    capture: () => () => {},
+                    trackGlobalRelease,
+                },
+            },
+        });
+        service.start();
+
+        createApi(service).itemPressStart(
+            "a",
+            "pointer",
+            "center",
+            "mouse",
+            false,
+            pressedTarget,
+        );
+        expect(trackGlobalRelease).toHaveBeenCalledWith(
+            expect.any(Function),
+            expect.any(Function),
+            pressedTarget,
+        );
+
+        createApi(service).itemPressEnd("a", pressedTarget, "keyboard");
+        expect(createApi(service).getItemState({ value: "a" }).active).toBe(
+            true,
+        );
+        expect(sourceA.state.pressed).toBe(true);
+
+        releaseGlobal?.();
+        expect(createApi(service).getItemState({ value: "a" }).active).toBe(
+            false,
+        );
+
+        createApi(service).itemPressStart(
+            "a",
+            "keyboard",
+            "center",
+            "keyboard",
+        );
+        expect(sourceA.state.pressed).toBe(true);
+        service.stop();
+        service.start();
+
+        createApi(service).itemPressStart("a", "pointer", "center", "mouse");
+        expect(createApi(service).getItemState({ value: "a" }).active).toBe(
+            true,
+        );
+        expect(sourceA.state.pressed).toBe(true);
+
+        service.stop();
+    });
 });

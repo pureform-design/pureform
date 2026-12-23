@@ -47,8 +47,8 @@ export function createSwitchApi(service: Service<SwitchSchema>): SwitchApi {
             });
         },
 
-        pressEnd(target) {
-            service.send({ type: "PRESS.END", target });
+        pressEnd(target, source) {
+            service.send({ type: "PRESS.END", source, target });
         },
 
         pressCancel(target) {
