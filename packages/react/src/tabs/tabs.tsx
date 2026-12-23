@@ -23,11 +23,16 @@ import type {
     TabsRootOwnProps,
     TabsTabInstance,
 } from "@pureform/binding-core";
-import { tabsMachineProps, tabsTriggerProps } from "@pureform/binding-web";
-import { revealInRow, slideIndicator } from "@pureform/binding-web";
+import {
+    connectTabsWeb,
+    revealInRow,
+    slideIndicator,
+    tabsMachineProps,
+    tabsTriggerProps,
+} from "@pureform/binding-web";
+import type { TabsWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as tabs from "@pureform/machines/tabs";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type ReactNode,
@@ -45,7 +50,6 @@ import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-share
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -59,7 +63,7 @@ type Anatomy = typeof tabsCompositeAnatomy;
 /** What Root shares with its parts. */
 interface TabsContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: tabs.Api<PropTypes>;
+    readonly api: TabsWebApi;
     readonly disabled: boolean | undefined;
     readonly sources: ItemInteractionSources;
     /** Each tab's indicator element, with its tab's value. */
@@ -125,7 +129,7 @@ function Root(props: TabsRootProps): ReactNode {
         ...tabsMachineProps(props),
         ...value.machineProps,
     });
-    const api = tabs.connect(service, normalizeProps);
+    const api = connectTabsWeb(service, normalizeReactProps);
     const scope = useComponent(tabsCompositeAnatomy, {
         selection: tabsSelection(props),
         testId: props.testId,

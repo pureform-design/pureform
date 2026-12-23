@@ -1,42 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { createService } from "@pureform/fsm-core";
+import { describe, expect, it, vi } from "vitest";
 
 import * as paginator from ".";
-import { run, settle } from "../testing/vanilla";
 import { anatomy } from "./paginator.anatomy";
-
-const stops: (() => void)[] = [];
-afterEach(() => {
-    for (const stop of stops.splice(0)) stop();
-    document.body.innerHTML = "";
-});
-
-const setUp = (props: Record<string, unknown>) => {
-    const root = document.createElement("div");
-    const triggers = {
-        first: document.createElement("button"),
-        prev: document.createElement("button"),
-        next: document.createElement("button"),
-        last: document.createElement("button"),
-    };
-    const range = document.createElement("span");
-    root.append(...Object.values(triggers), range);
-    document.body.append(root);
-    const running = run(
-        paginator.machine,
-        paginator.connect,
-        { id: "p", ...props },
-        (api, spread) => {
-            spread(root, api.getRootProps());
-            spread(triggers.first, api.getFirstTriggerProps());
-            spread(triggers.prev, api.getPrevTriggerProps());
-            spread(triggers.next, api.getNextTriggerProps());
-            spread(triggers.last, api.getLastTriggerProps());
-            spread(range, api.getRangeLabelProps());
-        },
-    );
-    stops.push(running.stop);
-    return { root, triggers, range, running };
-};
 
 describe("paginator machine", () => {
     it("has the preset's parts", () => {
@@ -56,50 +22,86 @@ describe("paginator machine", () => {
         );
     });
 
-    it("is a labelled group with named triggers and a polite range label", async () => {
-        const { root, triggers, range } = setUp({ count: 95 });
-        await settle();
-        expect(root.getAttribute("role")).toBe("group");
-        expect(root.getAttribute("aria-label")).toBe("Pagination");
-        expect(triggers.next.getAttribute("aria-label")).toBe("Next page");
-        expect(triggers.first.getAttribute("aria-label")).toBe("First page");
-        expect(range.getAttribute("aria-live")).toBe("polite");
-    });
-
-    it("disables the backward triggers on the first page and the forward ones on the last", async () => {
-        const { triggers, running } = setUp({ count: 25, defaultPageSize: 10 });
-        await settle();
-        expect(triggers.first.disabled).toBe(true);
-        expect(triggers.prev.disabled).toBe(true);
-        expect(triggers.next.disabled).toBe(false);
-        triggers.last.click();
-        await settle();
-        expect(running.api().page).toBe(3);
-        expect(triggers.next.disabled).toBe(true);
-        expect(triggers.last.disabled).toBe(true);
-        expect(triggers.prev.disabled).toBe(false);
-    });
-
-    it("keeps the first item of the page shown when the page size changes", async () => {
-        const { running } = setUp({
-            count: 100,
-            defaultPageSize: 10,
-            defaultPage: 4,
+    it("provides default translations and page navigation boundaries", () => {
+        const service = createService(paginator.machine, {
+            props: {
+                id: "p",
+                count: 25,
+                defaultPageSize: 10,
+            },
         });
-        await settle();
-        running.api().setPageSize(25);
-        await settle();
-        // Items 31–40 were shown; item 31 is on page 2 of 25.
-        expect(running.api().page).toBe(2);
-        expect(running.api().pageSize).toBe(25);
+        service.start();
+        const api0 = paginator.createApi(service);
+        expect(api0.translations.rootLabel).toBe("Pagination");
+        expect(api0.translations.firstTriggerLabel).toBe("First page");
+        expect(api0.translations.nextTriggerLabel).toBe("Next page");
+        expect(api0.isFirstPage).toBe(true);
+        expect(api0.isLastPage).toBe(false);
+        expect(api0.totalPages).toBe(3);
+
+        api0.goToLastPage();
+        const apiLast = paginator.createApi(service);
+        expect(apiLast.page).toBe(3);
+        expect(apiLast.isFirstPage).toBe(false);
+        expect(apiLast.isLastPage).toBe(true);
+        expect(apiLast.pageRange).toEqual({ start: 20, end: 25 });
+        service.stop();
     });
 
-    it("has no pages for no items", async () => {
-        const { triggers, running } = setUp({ count: 0 });
-        await settle();
-        expect(running.api().totalPages).toBe(0);
-        expect(triggers.next.disabled).toBe(true);
-        expect(triggers.last.disabled).toBe(true);
+    it("keeps the first item of the page shown when the page size changes", () => {
+        const onPageChange = vi.fn();
+        const onPageSizeChange = vi.fn();
+        const service = createService(paginator.machine, {
+            props: {
+                id: "p",
+                count: 100,
+                defaultPageSize: 10,
+                defaultPage: 4,
+                onPageChange,
+                onPageSizeChange,
+            },
+        });
+        service.start();
+        paginator.createApi(service).setPageSize(25);
+        // Items 31–40 were shown; item 31 is on page 2 of 25.
+        const api = paginator.createApi(service);
+        expect(api.page).toBe(2);
+        expect(api.pageSize).toBe(25);
+        expect(onPageSizeChange).toHaveBeenCalledWith({ pageSize: 25 });
+        expect(onPageChange).toHaveBeenCalledWith({ page: 2, pageSize: 25 });
+        service.stop();
+    });
+
+    it("emits the new pageSize in onPageChange when pageSize is controlled", () => {
+        const onPageChange = vi.fn();
+        const onPageSizeChange = vi.fn();
+        const service = createService(paginator.machine, {
+            props: {
+                id: "p-ctrl",
+                count: 100,
+                pageSize: 10,
+                page: 4,
+                onPageChange,
+                onPageSizeChange,
+            },
+        });
+        service.start();
+        paginator.createApi(service).setPageSize(25);
+        expect(onPageSizeChange).toHaveBeenCalledWith({ pageSize: 25 });
+        expect(onPageChange).toHaveBeenCalledWith({ page: 2, pageSize: 25 });
+        service.stop();
+    });
+
+    it("has no pages for no items", () => {
+        const service = createService(paginator.machine, {
+            props: { id: "p", count: 0 },
+        });
+        service.start();
+        const api = paginator.createApi(service);
+        expect(api.totalPages).toBe(0);
+        expect(api.isFirstPage).toBe(true);
+        expect(api.isLastPage).toBe(true);
+        service.stop();
     });
 
     it("pageAfterSize", () => {

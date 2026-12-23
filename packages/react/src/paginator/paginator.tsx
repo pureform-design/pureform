@@ -21,12 +21,13 @@ import type {
     PaginatorRootOwnProps,
 } from "@pureform/binding-core";
 import {
+    connectPaginatorWeb,
     paginatorMachineProps,
     paginatorTriggerProps,
 } from "@pureform/binding-web";
+import type { PaginatorWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as paginator from "@pureform/machines/paginator";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { useId } from "react";
 import type { ElementType, ReactNode } from "react";
 
@@ -38,7 +39,6 @@ import {
     LastPageIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button/icon-button";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { machinePart, useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -49,7 +49,7 @@ import { Select } from "../select/select";
 import type { SelectProps } from "../select/select";
 
 type Anatomy = typeof paginatorAnatomy;
-type Api = paginator.Api<PropTypes>;
+type Api = PaginatorWebApi;
 
 /** What Root shares with its parts. */
 interface PaginatorContextValue {
@@ -104,7 +104,7 @@ function Root(props: PaginatorRootProps): ReactNode {
         ...size.machineProps,
         defaultPageSize: size.defaultValue ?? DEFAULT_PAGE_SIZE,
     });
-    const api = paginator.connect(service, normalizeProps);
+    const api = connectPaginatorWeb(service, normalizeReactProps);
     const scope = useComponent(paginatorAnatomy, {
         selection: paginatorSelection(props),
         testId: props.testId,

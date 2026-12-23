@@ -25,7 +25,9 @@ import type {
     StepperRootOwnProps,
     StepperStepInstance,
 } from "@pureform/binding-core";
-import { stepperMachineProps } from "@pureform/binding-web";
+import { connectStepperWeb, stepperMachineProps } from "@pureform/binding-web";
+import type { StepperWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as stepper from "@pureform/machines/stepper";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -46,8 +48,6 @@ import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-share
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { useCollapsible } from "../motion";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
@@ -62,7 +62,7 @@ type Anatomy = typeof stepperAnatomy;
 /** What Root shares with its parts. */
 interface StepperContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<stepper.Api<PropTypes>>;
+    readonly api: Accessor<StepperWebApi>;
     readonly sources: ItemInteractionSources;
 }
 
@@ -132,7 +132,9 @@ function Root(props: StepperRootProps): JSX.Element {
         ...stepperMachineProps(props),
         ...step.machineProps(),
     }));
-    const api = createMemo(() => stepper.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectStepperWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(stepperAnatomy, {
         selection: () => stepperSelection(props),
         testId: () => props.testId,
@@ -348,7 +350,7 @@ type Slots = SlotPropsOf<PartName<Anatomy>, StepperInstances<JSX.Element>>;
 // A step's state for a function of the copy in a per-step key.
 const stepInstance =
     (
-        api: Accessor<stepper.Api<PropTypes>>,
+        api: Accessor<StepperWebApi>,
         entry: Accessor<StepperItem<JSX.Element>>,
         index: number,
     ) =>

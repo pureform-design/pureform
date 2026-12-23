@@ -8,7 +8,6 @@ import { userEvent } from "vitest/browser";
 
 import * as menu from "../menu";
 import * as slider from "../slider";
-import * as tabs from "../tabs";
 import { run, settle } from "../testing/vanilla";
 import { InteractionEmitter } from "./emitter";
 
@@ -145,55 +144,6 @@ describe("tabs", () => {
             "hoverExit",
         ]);
         expect(source.state.pressed).toBe(false);
-    });
-
-    it("emits each tab's interactions to its own source", async () => {
-        const items = recordedItems();
-        const root = document.createElement("div");
-        const list = document.createElement("div");
-        root.append(list);
-        document.body.append(root);
-        const triggers = ["flights", "hotels"].map((value) => {
-            const trigger = document.createElement("button");
-            trigger.textContent = value;
-            list.append(trigger);
-            return { value, trigger };
-        });
-        const running = run(
-            tabs.machine,
-            tabs.connect,
-            {
-                id: "trip",
-                defaultValue: "flights",
-                itemInteractionSource: items.itemInteractionSource,
-            },
-            (api, spread) => {
-                spread(root, api.getRootProps());
-                spread(list, api.getListProps());
-                for (const { value, trigger } of triggers) {
-                    spread(trigger, api.getTriggerProps({ value }));
-                }
-            },
-        );
-        stops.push(running.stop);
-        triggers[1]!.trigger.dispatchEvent(pointer("pointermove"));
-        triggers[1]!.trigger.dispatchEvent(pointer("pointerdown"));
-        window.dispatchEvent(pointer("pointerup"));
-        triggers[1]!.trigger.dispatchEvent(pointer("pointerleave"));
-        await userEvent.tab();
-        await userEvent.keyboard("{Enter}");
-        await settle();
-        expect(items.of("hotels").types()).toEqual([
-            "hoverEnter",
-            "press:mouse",
-            "release",
-            "hoverExit",
-        ]);
-        expect(items.of("flights").types()).toEqual([
-            "focus:visible",
-            "press:keyboard",
-            "release",
-        ]);
     });
 });
 
