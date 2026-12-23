@@ -7,7 +7,6 @@
 import { tabsCompositeAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
-    isPresent,
     TABS_CONTENT_PROPS,
     TABS_LIST_LABEL_PROPS,
     TABS_ROOT_PROPS,
@@ -500,11 +499,14 @@ function TransitionPanels(props: {
     );
     const panel = (at: PageKey) => {
         const item = untrack(() => props.items()[Number(at)]);
-        const content = item?.content;
-        return item && isPresent(content) ? (
-            <Content value={item.value} {...props.panel(() => item)}>
-                {content}
-            </Content>
+        return item ? (
+            <Present value={item.content}>
+                {(content) => (
+                    <Content value={item.value} {...props.panel(() => item)}>
+                        {content()}
+                    </Content>
+                )}
+            </Present>
         ) : null;
     };
     return (

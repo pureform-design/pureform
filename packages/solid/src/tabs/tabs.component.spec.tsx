@@ -238,6 +238,33 @@ describe("Tabs, ready-made", () => {
             "hotels",
         ]);
     });
+
+    it("keeps transition panel content reactive when backed by a getter", async () => {
+        const [label, setLabel] = createSignal("First");
+        const items = [
+            {
+                value: "a",
+                label: "A",
+                get content() {
+                    return <p>{label()}</p>;
+                },
+            },
+            { value: "b", label: "B", content: <p>B</p> },
+        ];
+        withRegistry(() => (
+            <Tabs
+                aria-label="Letters"
+                defaultValue="a"
+                transition="fadeThrough"
+                items={items}
+            />
+        ));
+        await settle();
+        expect(panels()[0]!.textContent).toBe("First");
+        setLabel("Updated");
+        await settle();
+        expect(panels()[0]!.textContent).toBe("Updated");
+    });
 });
 
 describe("Tabs, composed", () => {

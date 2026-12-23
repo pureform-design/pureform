@@ -7,6 +7,7 @@
 import { sliderAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    isPresent,
     SLIDER_INPUT_LABEL_PROPS,
     SLIDER_ROOT_PROPS,
     sameSliderInsetIcon,
@@ -52,7 +53,7 @@ import { useOwnInteractionSource } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createIconSlot, createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -189,15 +190,16 @@ const ActiveTrack = drawn("activeTrack", "ActiveTrack", (api) =>
 /** An icon inside the active track, at its start (medium sliders and up): put the icon in its
  *  children. Where the active track is too short for it, it's marked `overflowing` and sits at
  *  the start of the inactive track. */
-function renderInsetIcon(
-    props: SliderPartProps,
-    optional: boolean,
-): JSX.Element {
+function InsetIcon(props: SliderPartProps): JSX.Element {
     const { scope, api, props: root } = context.use("InsetIcon");
     // The root's length along the axis, kept by an observer on the icon's parent (the root).
     const [length, setLength] = createSignal(0);
     let observer: ResizeObserver | undefined;
-    onCleanup(() => observer?.disconnect());
+    let disposed = false;
+    onCleanup(() => {
+        disposed = true;
+        observer?.disconnect();
+    });
     // The theme's `insetIconSize`, `insetIconPadding` and `handleClearance`, read from the
     // layout once it's drawn.
     const [measures, setMeasures] = createSignal<SliderInsetIconMeasures>();
@@ -237,12 +239,12 @@ function renderInsetIcon(
     const rest = omit(props, "unstyled");
     return scope.render("insetIcon", {
         element: "span",
-        optional,
         ref: (element: HTMLElement) => {
             setIcon(element);
             observer?.disconnect();
             // The ref runs before the element is placed; its parent is there a turn later.
             queueMicrotask(() => {
+                if (disposed) return;
                 const parent = element.parentElement;
                 if (!parent) return;
                 const read = () => {
@@ -263,14 +265,6 @@ function renderInsetIcon(
         unstyled: () => props.unstyled,
         props: rest,
     });
-}
-
-function InsetIcon(props: SliderPartProps): JSX.Element {
-    return renderInsetIcon(props, false);
-}
-
-function OptionalInsetIcon(props: SliderPartProps): JSX.Element {
-    return renderInsetIcon(props, true);
 }
 /** Holds the stops (`Marker`). */
 const MarkerGroup = drawn("markerGroup", "MarkerGroup", (api) =>
@@ -453,6 +447,8 @@ function ReadyMade<V extends SliderValue = number>(
     );
     const own = omit(props, ...READY_MADE_PROPS) as SliderRootProps;
     const root = slots("root") as object;
+    const insetIcon = createIconSlot(() => props.insetIcon);
+    const insetIconSlot = slots("insetIcon");
     const thumbs = createMemo(() => {
         const given = props.value ?? props.defaultValue;
         const count = typeof given === "object" ? given.length : 1;
@@ -464,9 +460,14 @@ function ReadyMade<V extends SliderValue = number>(
             <StartTrack {...slots("startTrack")} />
             <Track {...slots("track")} />
             <ActiveTrack {...slots("activeTrack")} />
-            <OptionalInsetIcon {...slots("insetIcon")}>
-                {props.insetIcon}
-            </OptionalInsetIcon>
+            <Show when={isPresent(insetIcon.content())}>
+                <InsetIcon
+                    {...insetIconSlot}
+                    ref={insetIcon.ref(insetIconSlot)}
+                >
+                    {insetIcon.content()}
+                </InsetIcon>
+            </Show>
             <Show when={stops().length > 0}>
                 <MarkerGroup {...slots("markerGroup")}>
                     <For each={stops()}>

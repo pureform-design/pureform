@@ -208,6 +208,33 @@ describe("Slider", () => {
         ).toBeNull();
     });
 
+    it("disconnects the inset icon's ResizeObserver when the icon is removed", async () => {
+        const disconnect = vi.spyOn(ResizeObserver.prototype, "disconnect");
+        try {
+            const [icon, setIcon] = createSignal<string | undefined>("♪");
+            withRegistry(() => (
+                <Slider
+                    aria-label="Volume"
+                    size="large"
+                    defaultValue={40}
+                    insetIcon={icon()}
+                />
+            ));
+            await settle();
+            expect(byTestId(ids.insetIcon).textContent).toBe("♪");
+            disconnect.mockClear();
+            setIcon(undefined);
+            flush();
+            await settle();
+            expect(
+                document.querySelector(`[data-testid="${ids.insetIcon}"]`),
+            ).toBeNull();
+            expect(disconnect).toHaveBeenCalledTimes(1);
+        } finally {
+            disconnect.mockRestore();
+        }
+    });
+
     it("takes a function of each thumb and marker in their keys", async () => {
         withRegistry(() => (
             <Slider
