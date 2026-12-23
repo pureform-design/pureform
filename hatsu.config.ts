@@ -129,6 +129,12 @@ export default defineConfig(githubActions(), {
                         "packages/fsm-collections/**",
                         "packages/fsm-core/**",
                         "packages/fsm-host/**",
+                        "packages/fsm-react/**",
+                        "packages/fsm-react-native/**",
+                        "packages/fsm-react-web/**",
+                        "packages/fsm-solid/**",
+                        "packages/fsm-solid-web/**",
+                        "packages/fsm-web/**",
                         // @anchor:new-core-trigger
                     ],
                 },
@@ -231,6 +237,27 @@ export default defineConfig(githubActions(), {
                         path: "packages/fsm-host/package.json",
                         kind: "manifest",
                     },
+                    {
+                        path: "packages/fsm-react/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-react-native/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-react-web/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-solid/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-solid-web/package.json",
+                        kind: "manifest",
+                    },
+                    { path: "packages/fsm-web/package.json", kind: "manifest" },
                     // @anchor:new-core-manifest
                     {
                         path: "packages/cli/src/package-version.ts",
@@ -492,6 +519,27 @@ export default defineConfig(githubActions(), {
                             name: "@pureform/fsm-host",
                             dir: "packages/fsm-host",
                         },
+                        {
+                            name: "@pureform/fsm-react",
+                            dir: "packages/fsm-react",
+                        },
+                        {
+                            name: "@pureform/fsm-react-native",
+                            dir: "packages/fsm-react-native",
+                        },
+                        {
+                            name: "@pureform/fsm-react-web",
+                            dir: "packages/fsm-react-web",
+                        },
+                        {
+                            name: "@pureform/fsm-solid",
+                            dir: "packages/fsm-solid",
+                        },
+                        {
+                            name: "@pureform/fsm-solid-web",
+                            dir: "packages/fsm-solid-web",
+                        },
+                        { name: "@pureform/fsm-web", dir: "packages/fsm-web" },
                         // @anchor:new-core-npm-package
                     ],
                 },

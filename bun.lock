@@ -418,6 +418,150 @@
         "vitest": "catalog:",
       },
     },
+    "packages/fsm-react": {
+      "name": "@pureform/fsm-react",
+      "version": "0.1.0-rc.8",
+      "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+      },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@testing-library/react": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "jsdom": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+    },
+    "packages/fsm-react-native": {
+      "name": "@pureform/fsm-react-native",
+      "version": "0.1.0-rc.8",
+      "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-host": "workspace:^",
+        "@pureform/fsm-react": "workspace:^",
+      },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "react": "catalog:",
+        "react-native": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+        "react-native": "*",
+      },
+    },
+    "packages/fsm-react-web": {
+      "name": "@pureform/fsm-react-web",
+      "version": "0.1.0-rc.8",
+      "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-react": "workspace:^",
+        "@pureform/fsm-web": "workspace:^",
+      },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@testing-library/react": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "jsdom": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+      },
+    },
+    "packages/fsm-solid": {
+      "name": "@pureform/fsm-solid",
+      "version": "0.1.0-rc.8",
+      "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+      },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@solidjs/web": "catalog:",
+        "@types/node": "catalog:",
+        "jsdom": "catalog:",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "@solidjs/web": "^2.0.0",
+        "solid-js": "^2.0.0",
+      },
+    },
+    "packages/fsm-solid-web": {
+      "name": "@pureform/fsm-solid-web",
+      "version": "0.1.0-rc.8",
+      "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-solid": "workspace:^",
+        "@pureform/fsm-web": "workspace:^",
+      },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@solidjs/web": "catalog:",
+        "@types/node": "catalog:",
+        "jsdom": "catalog:",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+      "peerDependencies": {
+        "@solidjs/web": "^2.0.0",
+        "solid-js": "^2.0.0",
+      },
+    },
+    "packages/fsm-web": {
+      "name": "@pureform/fsm-web",
+      "version": "0.1.0-rc.8",
+      "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-host": "workspace:^",
+      },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "jsdom": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/generate": {
       "name": "@pureform/generate",
       "version": "0.1.0-rc.8",
@@ -1894,6 +2038,18 @@
     "@pureform/fsm-core": ["@pureform/fsm-core@workspace:packages/fsm-core"],
 
     "@pureform/fsm-host": ["@pureform/fsm-host@workspace:packages/fsm-host"],
+
+    "@pureform/fsm-react": ["@pureform/fsm-react@workspace:packages/fsm-react"],
+
+    "@pureform/fsm-react-native": ["@pureform/fsm-react-native@workspace:packages/fsm-react-native"],
+
+    "@pureform/fsm-react-web": ["@pureform/fsm-react-web@workspace:packages/fsm-react-web"],
+
+    "@pureform/fsm-solid": ["@pureform/fsm-solid@workspace:packages/fsm-solid"],
+
+    "@pureform/fsm-solid-web": ["@pureform/fsm-solid-web@workspace:packages/fsm-solid-web"],
+
+    "@pureform/fsm-web": ["@pureform/fsm-web@workspace:packages/fsm-web"],
 
     "@pureform/generate": ["@pureform/generate@workspace:packages/generate"],
 

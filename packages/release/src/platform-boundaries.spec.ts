@@ -130,6 +130,9 @@ describe("platform production dependencies", () => {
                     "tailwind-adapter",
                     "react",
                     "solid",
+                    "fsm-web",
+                    "fsm-react-web",
+                    "fsm-solid-web",
                 ),
                 "react-dom",
                 "@solidjs/web",
@@ -304,6 +307,8 @@ describe("portable packages compile without DOM types", () => {
         "fsm-core",
         "fsm-host",
         "fsm-behaviors",
+        "fsm-react",
+        "fsm-solid",
     ])("%s has no DOM global in its source", (name) => {
         const directory = join(root, pkg(`@pureform/${name}`).path, "src");
         const globals = join(directory, "platform-globals.d.ts");
