@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-react-utils",
-    "version": "0.1.0-rc.8",
+    "version": "0.0.0",
     "description": "Zero-DOM shared React useMachine runner for @pureform/fsm-core (React 19 StrictMode safe)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

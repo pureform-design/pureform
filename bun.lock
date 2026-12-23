@@ -364,7 +364,7 @@
     },
     "packages/fsm-core": {
       "name": "@pureform/fsm-core",
-      "version": "0.1.0-rc.8",
+      "version": "0.0.0",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -377,7 +377,7 @@
     },
     "packages/fsm-react": {
       "name": "@pureform/fsm-react",
-      "version": "0.1.0-rc.8",
+      "version": "0.0.0",
       "dependencies": {
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-react-utils": "workspace:^",
@@ -405,7 +405,7 @@
     },
     "packages/fsm-react-native": {
       "name": "@pureform/fsm-react-native",
-      "version": "0.1.0-rc.8",
+      "version": "0.0.0",
       "dependencies": {
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-react-utils": "workspace:^",
@@ -429,7 +429,7 @@
     },
     "packages/fsm-react-utils": {
       "name": "@pureform/fsm-react-utils",
-      "version": "0.1.0-rc.8",
+      "version": "0.0.0",
       "dependencies": {
         "@pureform/fsm-core": "workspace:^",
       },
@@ -454,7 +454,7 @@
     },
     "packages/fsm-solid": {
       "name": "@pureform/fsm-solid",
-      "version": "0.1.0-rc.8",
+      "version": "0.0.0",
       "dependencies": {
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-web": "workspace:^",
@@ -478,7 +478,7 @@
     },
     "packages/fsm-web": {
       "name": "@pureform/fsm-web",
-      "version": "0.1.0-rc.8",
+      "version": "0.0.0",
       "dependencies": {
         "@pureform/fsm-core": "workspace:^",
       },

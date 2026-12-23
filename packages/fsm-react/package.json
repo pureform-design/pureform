@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-react",
-    "version": "0.1.0-rc.8",
+    "version": "0.0.0",
     "description": "React Web FSM runner wired to @pureform/fsm-web and React DOM JSX prop normalizer",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
