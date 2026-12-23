@@ -351,7 +351,10 @@ export function Select(props: SelectProps): ReactNode {
                                     ? { values: many ?? [] }
                                     : { value })}
                                 onSelect={(details) => {
-                                    api.selectValue(details.value);
+                                    service.send({
+                                        type: "ITEM.CLICK",
+                                        value: details.value,
+                                    });
                                     if (!multiple) {
                                         refocus.current = Platform.OS === "web";
                                     }
