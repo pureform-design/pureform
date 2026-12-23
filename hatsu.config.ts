@@ -40,6 +40,26 @@ const INDEPENDENT_NPM_GROUPS: ReadonlyArray<{
     group: string;
     dir: string;
 }> = [
+    {
+        id: "npm-collections",
+        group: "@pureform/collections",
+        dir: "packages/collections",
+    },
+    {
+        id: "npm-fsm-core",
+        group: "@pureform/fsm-core",
+        dir: "packages/fsm-core",
+    },
+    {
+        id: "npm-fsm-host",
+        group: "@pureform/fsm-host",
+        dir: "packages/fsm-host",
+    },
+    {
+        id: "npm-fsm-behaviors",
+        group: "@pureform/fsm-behaviors",
+        dir: "packages/fsm-behaviors",
+    },
     // @anchor:new-independent-npm-package
 ];
 
@@ -344,6 +364,31 @@ export default defineConfig(githubActions(), {
                     rollup: true,
                 },
             },
+            ...Object.fromEntries(
+                INDEPENDENT_NPM_GROUPS.map((entry) => [
+                    entry.group,
+                    {
+                        role: "driver" as const,
+                        versionSource: `${entry.dir}/package.json`,
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        trigger: {
+                            from: "paths" as const,
+                            include: [`${entry.dir}/**`],
+                        },
+                        files: [
+                            {
+                                path: `${entry.dir}/package.json`,
+                                kind: "manifest" as const,
+                            },
+                        ],
+                        changelog: {
+                            path: `${entry.dir}/CHANGELOG.md`,
+                            scope: [`${entry.dir}/**`],
+                            rollup: true,
+                        },
+                    },
+                ]),
+            ),
             // @anchor:new-follower-package
             // @anchor:new-binding-package
             // @anchor:new-tooling-package

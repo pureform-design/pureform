@@ -215,7 +215,16 @@ const isWebRuntime = (specifier: string) =>
 describe("platform source imports", () => {
     // Manifests prove declared edges; these prove what the code (and a tsconfig path or hoisted
     // install that would hide an undeclared edge) actually reaches.
-    test.each(["core", "anatomy", "styling", "binding-core"])(
+    test.each([
+        "core",
+        "anatomy",
+        "styling",
+        "binding-core",
+        "collections",
+        "fsm-core",
+        "fsm-host",
+        "fsm-behaviors",
+    ])(
         "%s source and tests import no web package, web runtime, or UI framework",
         (name) => {
             expect(
@@ -286,46 +295,52 @@ describe("platform source imports", () => {
 describe("portable packages compile without DOM types", () => {
     // `lib` is ESNext and no ambient `types` load, so a DOM type or API (`HTMLElement`,
     // `document`, `window`) is an unknown name rather than silently available.
-    test.each(["core", "anatomy", "styling", "binding-core"])(
-        "%s has no DOM global in its source",
-        (name) => {
-            const directory = join(root, pkg(`@pureform/${name}`).path, "src");
-            const globals = join(directory, "platform-globals.d.ts");
-            const options: ts.CompilerOptions = {
-                lib: ["lib.esnext.d.ts"],
-                types: [],
-                target: ts.ScriptTarget.ESNext,
-                module: ts.ModuleKind.ESNext,
-                moduleResolution: ts.ModuleResolutionKind.Bundler,
-                customConditions: ["development"],
-                noEmit: true,
-                skipLibCheck: true,
-                strict: true,
-            };
-            const sources = packageSources(name, false).filter(
-                (file) => !file.endsWith(".d.ts"),
+    test.each([
+        "core",
+        "anatomy",
+        "styling",
+        "binding-core",
+        "collections",
+        "fsm-core",
+        "fsm-host",
+        "fsm-behaviors",
+    ])("%s has no DOM global in its source", (name) => {
+        const directory = join(root, pkg(`@pureform/${name}`).path, "src");
+        const globals = join(directory, "platform-globals.d.ts");
+        const options: ts.CompilerOptions = {
+            lib: ["lib.esnext.d.ts"],
+            types: [],
+            target: ts.ScriptTarget.ESNext,
+            module: ts.ModuleKind.ESNext,
+            moduleResolution: ts.ModuleResolutionKind.Bundler,
+            customConditions: ["development"],
+            noEmit: true,
+            skipLibCheck: true,
+            strict: true,
+        };
+        const sources = packageSources(name, false).filter(
+            (file) => !file.endsWith(".d.ts"),
+        );
+        const program = ts.createProgram(
+            [...sources, ...(existsSync(globals) ? [globals] : [])],
+            options,
+        );
+        const own = new Set(sources);
+        const unknownNames = ts
+            .getPreEmitDiagnostics(program)
+            // 2304/2552 are "Cannot find name"; 2503 is a missing namespace (`JSX`, `DOM`).
+            .filter(
+                (diagnostic) =>
+                    [2304, 2503, 2552].includes(diagnostic.code) &&
+                    diagnostic.file !== undefined &&
+                    own.has(diagnostic.file.fileName),
+            )
+            .map(
+                (diagnostic) =>
+                    `${relative(root, diagnostic.file!.fileName)}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
             );
-            const program = ts.createProgram(
-                [...sources, ...(existsSync(globals) ? [globals] : [])],
-                options,
-            );
-            const own = new Set(sources);
-            const unknownNames = ts
-                .getPreEmitDiagnostics(program)
-                // 2304/2552 are "Cannot find name"; 2503 is a missing namespace (`JSX`, `DOM`).
-                .filter(
-                    (diagnostic) =>
-                        [2304, 2503, 2552].includes(diagnostic.code) &&
-                        diagnostic.file !== undefined &&
-                        own.has(diagnostic.file.fileName),
-                )
-                .map(
-                    (diagnostic) =>
-                        `${relative(root, diagnostic.file!.fileName)}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
-                );
-            expect(unknownNames).toEqual([]);
-        },
-    );
+        expect(unknownNames).toEqual([]);
+    });
 });
 
 describe("Native's mixed-package entrypoint", () => {
