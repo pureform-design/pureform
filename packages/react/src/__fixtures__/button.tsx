@@ -6,7 +6,11 @@ import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import { buttonAnatomy } from "@pureform/anatomy";
 import { connectButtonWeb } from "@pureform/binding-web";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { normalizeReactProps, useMachine, usePartRef } from "@pureform/fsm-react-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as button from "@pureform/machines/button";
 import {
     createContext,

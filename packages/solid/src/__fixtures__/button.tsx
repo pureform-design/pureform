@@ -6,7 +6,11 @@ import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import { buttonAnatomy } from "@pureform/anatomy";
 import { connectButtonWeb } from "@pureform/binding-web";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { normalizeSolidProps, partRef, useMachine } from "@pureform/fsm-solid-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as button from "@pureform/machines/button";
 import type { ValidComponent } from "@solidjs/web";
 import {

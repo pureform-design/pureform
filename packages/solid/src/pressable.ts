@@ -8,7 +8,11 @@ import type {
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import { connectButtonWeb } from "@pureform/binding-web";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { normalizeSolidProps, partRef, useMachine } from "@pureform/fsm-solid-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as button from "@pureform/machines/button";
 import { type Accessor, createMemo, createUniqueId } from "solid-js";
 

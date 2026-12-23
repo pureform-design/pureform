@@ -8,7 +8,11 @@ import type {
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import { connectButtonWeb } from "@pureform/binding-web";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { normalizeReactProps, useMachine, usePartRef } from "@pureform/fsm-react-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as button from "@pureform/machines/button";
 import { type RefCallback, useId } from "react";
 
