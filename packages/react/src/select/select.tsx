@@ -35,6 +35,7 @@ import {
     selectInputProps,
     selectMachineProps,
     selectValueProps,
+    stackPositioner,
     toZagValue,
 } from "@pureform/binding-web";
 import type { SelectWebApi } from "@pureform/binding-web";
@@ -179,7 +180,10 @@ function Root(props: SelectRootProps): ReactNode {
     useExclusiveDropdown(api.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );
-    const presence = usePresence(api.open);
+    const presence = usePresence(api.open, (surface) => {
+        const positioner = service.parts.get<HTMLElement>("positioner");
+        return positioner ? stackPositioner(positioner, surface) : undefined;
+    });
     useFormReset(hidden, {
         resetsTo: value.resetsTo ?? (props.multiple ? [] : null),
         onBeforeReset: value.beforeReset,

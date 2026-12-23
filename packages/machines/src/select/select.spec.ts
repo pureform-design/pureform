@@ -64,9 +64,7 @@ describe("select machine (headless)", () => {
         harness.send({ type: "TRIGGER.CLICK" });
         expect(harness.state).toBe("open");
         expect(select.createApi(harness.service).open).toBe(true);
-        expect(select.createApi(harness.service).highlightedValue).toBe(
-            "apple",
-        );
+        expect(select.createApi(harness.service).highlightedValue).toBeNull();
         expect(onOpenChange).toHaveBeenCalledWith({ open: true });
 
         harness.send({ type: "ITEM.CLICK", value: "banana" });
@@ -84,7 +82,8 @@ describe("select machine (headless)", () => {
 
     it("skips disabled items during keyboard navigation", () => {
         const harness = setup();
-        harness.send({ type: "TRIGGER.CLICK" });
+        harness.send({ type: "TRIGGER.FOCUS" });
+        harness.send({ type: "TRIGGER.ARROW_DOWN" });
         expect(select.createApi(harness.service).highlightedValue).toBe(
             "apple",
         );
@@ -183,6 +182,10 @@ describe("select machine (headless)", () => {
         });
 
         harness.send({ type: "TRIGGER.CLICK" });
+        expect(appleSource.state.hovered).toBe(false);
+        expect(bananaSource.state.hovered).toBe(false);
+
+        harness.send({ type: "CONTENT.ARROW_DOWN" });
         expect(appleSource.state.hovered).toBe(true);
         expect(bananaSource.state.hovered).toBe(false);
 

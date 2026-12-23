@@ -95,17 +95,12 @@ function requestOpen(
     params: Params<SelectSchema>,
     initialHighlight?: string | null,
 ): void {
-    const collection = params.prop("collection");
     const highlight =
         initialHighlight !== undefined
             ? initialHighlight
-            : (params.context.get("value")[0] ?? collection.firstValue);
+            : (params.context.get("value")[0] ?? null);
     params.context.set("highlightedValue", highlight);
-    if (params.prop("open") !== undefined) {
-        params.prop("onOpenChange")?.({ open: true });
-    } else {
-        params.prop("onOpenChange")?.({ open: true });
-    }
+    params.prop("onOpenChange")?.({ open: true });
 }
 
 function requestClose(
@@ -253,10 +248,32 @@ export const machine = createMachine<SelectSchema>({
         track(
             () => [context.get("value"), prop("collection")],
             () => {
+                const collection = prop("collection");
                 refs.get("selectionMemory").remember(
-                    prop("collection"),
+                    collection,
                     context.get("value"),
                 );
+                const pressed = refs.get("itemPressValue");
+                if (pressed !== null) {
+                    const item = collection.find(pressed);
+                    if (!item || collection.getItemDisabled(item)) {
+                        endItemPress("cancel", { prop, refs });
+                    }
+                }
+                const hovered = refs.get("hoveredItemValue");
+                if (hovered !== null) {
+                    const item = collection.find(hovered);
+                    if (!item || collection.getItemDisabled(item)) {
+                        syncItemHover(null, { prop, refs });
+                    }
+                }
+                const highlighted = context.get("highlightedValue");
+                if (highlighted !== null) {
+                    const item = collection.find(highlighted);
+                    if (!item || collection.getItemDisabled(item)) {
+                        context.set("highlightedValue", null);
+                    }
+                }
             },
         );
 
