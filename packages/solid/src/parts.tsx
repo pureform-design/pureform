@@ -610,12 +610,22 @@ export interface IconSlot {
  *  part element so any user `ref` is preserved without tracking. */
 export function createIconSlot(read: () => JSX.Element): IconSlot {
     const [element, setElement] = createSignal<Element | undefined>();
-    const content = IconPartContext({
+    const scoped: unknown = IconPartContext({
         value: element,
         get children() {
             return read();
         },
-    }) as unknown as Accessor<JSX.Element>;
+    });
+    // Unwrap zero-argument reactive accessors (matching Solid's `flatten()` / `insert()`) so
+    // `isPresent(content())` sees the resolved value (`undefined` when absent) rather than an
+    // intermediate memo accessor during hydration.
+    const content = createMemo<JSX.Element>(() => {
+        let value = scoped;
+        while (typeof value === "function" && value.length === 0) {
+            value = (value as () => unknown)();
+        }
+        return value as JSX.Element;
+    });
     return {
         content,
         ref: (part) =>

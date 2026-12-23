@@ -113,4 +113,25 @@ describe("SSR hydration with JSX element props", () => {
             host.querySelector('[data-testid="counted-body"]')?.textContent,
         ).toBe("Your changes will be lost.");
     });
+
+    it("hydrates Dialog without an icon slot cleanly across consecutive hydrations", async () => {
+        const { host, serverCounts, clientCounts, warnings, errors } =
+            await hydrateFixture("dialog-no-icon");
+
+        expect(serverCounts).toEqual({
+            headline: 1,
+            body: 1,
+            actions: 1,
+        });
+        expect(clientCounts).toEqual({
+            headline: 1,
+            body: 1,
+            actions: 1,
+        });
+        expect(warnings).toEqual([]);
+        expect(errors).toEqual([]);
+        expect(
+            host.querySelector('[data-testid="counted-body"]')?.textContent,
+        ).toBe("Your changes will be lost.");
+    });
 });

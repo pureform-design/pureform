@@ -8,7 +8,7 @@ import { Button } from "../button";
 import { Dialog } from "../dialog";
 import { SideSheet } from "../side-sheet";
 
-export type SsrFixtureName = "side-sheet" | "dialog";
+export type SsrFixtureName = "side-sheet" | "dialog" | "dialog-no-icon";
 
 const bump = (counts: Record<string, number>, key: string): void => {
     counts[key] = (counts[key] ?? 0) + 1;
@@ -90,13 +90,41 @@ export function SsrFixture(props: {
                         />
                     }
                 />
-            ) : (
+            ) : props.name === "dialog" ? (
                 <Dialog
                     open
                     trigger="Discard"
                     icon={
                         <Counted counts={props.counts} name="icon" tag="svg" />
                     }
+                    headline={
+                        <Counted
+                            counts={props.counts}
+                            name="headline"
+                            tag="span"
+                            text="Discard draft?"
+                        />
+                    }
+                    body={
+                        <Counted
+                            counts={props.counts}
+                            name="body"
+                            tag="div"
+                            text="Your changes will be lost."
+                        />
+                    }
+                    actions={
+                        <CountedButton
+                            counts={props.counts}
+                            name="actions"
+                            label="Discard"
+                        />
+                    }
+                />
+            ) : (
+                <Dialog
+                    open
+                    trigger="Discard"
                     headline={
                         <Counted
                             counts={props.counts}
