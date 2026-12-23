@@ -7,6 +7,7 @@ import {
     createWebDismissLayer,
     createWebFocus,
     createWebFormControl,
+    createWebPresence,
     createWebScrollLock,
     isEventClaimed,
     isFieldsetDisabled,
@@ -164,5 +165,68 @@ describe("Web scrollLock host", () => {
         expect(document.documentElement.style.overflow).toBe("hidden");
         unlock2();
         expect(document.documentElement.style.overflow).toBe("");
+    });
+});
+
+describe("Web presence host", () => {
+    it("ignores pre-existing longer finite decorations and waits only for the exit animation", async () => {
+        const parts = createPartRegistry();
+        const el = document.createElement("div");
+        parts.bind("content", el);
+
+        let resolveDecoration!: () => void;
+        let resolveExit!: () => void;
+
+        const decorationAnim = {
+            playState: "running",
+            animationName: "shimmer",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveDecoration = r;
+            }),
+        } as unknown as Animation;
+
+        const exitAnim = {
+            playState: "running",
+            animationName: "fade-out",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveExit = r;
+            }),
+        } as unknown as Animation;
+
+        const active: Animation[] = [decorationAnim];
+        el.getAnimations = () => [...active];
+
+        const rafQueue: FrameRequestCallback[] = [];
+        const origRaf = window.requestAnimationFrame;
+        window.requestAnimationFrame = (cb) => {
+            rafQueue.push(cb);
+            return rafQueue.length;
+        };
+
+        try {
+            const presence = createWebPresence(parts);
+            const onExitComplete = vi.fn();
+
+            const cancel = presence.waitForExit("content", onExitComplete);
+            // Exit styles commit before the next animation frame and start the exit animation.
+            active.push(exitAnim);
+
+            expect(onExitComplete).not.toHaveBeenCalled();
+            for (const cb of rafQueue.splice(0)) cb(16);
+            expect(onExitComplete).not.toHaveBeenCalled();
+
+            // Finishing only the exit animation completes presence even while decorationAnim is still running.
+            resolveExit();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+            resolveDecoration();
+            cancel();
+        } finally {
+            window.requestAnimationFrame = origRaf;
+        }
     });
 });

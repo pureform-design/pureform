@@ -86,4 +86,98 @@ describe("@pureform/fsm-solid-web", () => {
         expect(result.for).toBe("id-1");
         expect(result["data-state"]).toBe("open");
     });
+
+    it("defers presence waitForExit past Solid reactive commit so exit animations are observed", async () => {
+        const presenceMachine = createMachine<{
+            event: { type: "CLOSE" } | { type: "EXIT_DONE" };
+            state: "open" | "closing" | "closed";
+            host: {
+                presence: {
+                    waitForExit: (
+                        part: string,
+                        onExitComplete: () => void,
+                    ) => () => void;
+                };
+            };
+        }>({
+            initialState: () => "open",
+            states: {
+                open: { on: { CLOSE: { target: "closing" } } },
+                closing: {
+                    effects: [
+                        ({ host, send }) =>
+                            host.presence.waitForExit("panel", () =>
+                                send({ type: "EXIT_DONE" }),
+                            ),
+                    ],
+                    on: { EXIT_DONE: { target: "closed" } },
+                },
+                closed: {},
+            },
+        });
+
+        let resolveExit!: () => void;
+        const exitAnim = {
+            playState: "running",
+            animationName: "panel-exit",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveExit = r;
+            }),
+        } as unknown as Animation;
+
+        const rafQueue: FrameRequestCallback[] = [];
+        const origRaf = window.requestAnimationFrame;
+        window.requestAnimationFrame = (cb) => {
+            rafQueue.push(cb);
+            return rafQueue.length;
+        };
+
+        try {
+            let disposeRoot!: () => void;
+            let stateGetter!: () => string;
+            let sendClose!: () => void;
+
+            createRoot((dispose) => {
+                disposeRoot = dispose;
+                const service = useMachine(presenceMachine);
+                service.start();
+
+                const el = document.createElement("div");
+                el.getAnimations = () =>
+                    el.dataset.state === "closing" ? [exitAnim] : [];
+                service.parts.bind("panel", el);
+
+                createEffect(
+                    () => service.state.get(),
+                    (nextState) => {
+                        el.dataset.state = nextState;
+                    },
+                );
+                flush();
+
+                stateGetter = () => service.state.get();
+                sendClose = () => service.send({ type: "CLOSE" });
+            });
+
+            expect(stateGetter()).toBe("open");
+            sendClose();
+            flush();
+            expect(stateGetter()).toBe("closing");
+
+            for (const cb of rafQueue.splice(0)) cb(16);
+            await Promise.resolve();
+            expect(stateGetter()).toBe("closing");
+
+            resolveExit();
+            await Promise.resolve();
+            await Promise.resolve();
+            flush();
+            expect(stateGetter()).toBe("closed");
+
+            disposeRoot();
+        } finally {
+            window.requestAnimationFrame = origRaf;
+        }
+    });
 });

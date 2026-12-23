@@ -144,8 +144,16 @@ function isFiniteRunningAnimation(animation: Animation): boolean {
     return true;
 }
 
-/** Tracks exit animations strictly without being fooled by an enter `animationcancel`
- *  or infinite decoration animations, deferring the no-animation check past commit. */
+const EXIT_ANIMATION_NAME_RE = /exit|out|close|leave|hide/i;
+
+function isNamedExitAnimation(animation: Animation): boolean {
+    const name = (animation as { animationName?: unknown }).animationName;
+    return typeof name === "string" && EXIT_ANIMATION_NAME_RE.test(name);
+}
+
+/** Tracks exit animations strictly without being fooled by an enter `animationcancel`,
+ *  pre-existing finite decoration animations, or infinite animations, deferring the
+ *  no-animation check past framework commit. */
 export function createWebPresence(parts: PartRegistry): Presence {
     return {
         waitForExit(partOrTarget, onExitComplete) {
@@ -158,25 +166,39 @@ export function createWebPresence(parts: PartRegistry): Presence {
                 return () => {};
             }
 
+            const preExisting = new Set<Animation>(
+                typeof target.getAnimations === "function"
+                    ? target.getAnimations()
+                    : [],
+            );
+
             let cancelled = false;
             let rafId: number | null = null;
 
             const check = () => {
                 rafId = null;
                 if (cancelled) return;
-                const animations =
+                const current =
                     typeof target.getAnimations === "function"
                         ? target
                               .getAnimations()
                               .filter(isFiniteRunningAnimation)
                         : [];
 
-                if (animations.length === 0) {
+                // Prefer animations newly started after exit began so pre-existing
+                // longer finite decorations cannot delay exit completion.
+                const started = current.filter((a) => !preExisting.has(a));
+                const exitAnimations =
+                    started.length > 0
+                        ? started
+                        : current.filter(isNamedExitAnimation);
+
+                if (exitAnimations.length === 0) {
                     onExitComplete();
                     return;
                 }
 
-                Promise.allSettled(animations.map((a) => a.finished)).then(
+                Promise.allSettled(exitAnimations.map((a) => a.finished)).then(
                     () => {
                         if (!cancelled) onExitComplete();
                     },
