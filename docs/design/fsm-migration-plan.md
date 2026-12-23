@@ -25,9 +25,10 @@ Audited across `packages/machines` (31 specs), `tests/component-suites` (30 cros
 | **React Native (`packages/react-native/src`)** | **Partially sufficient** | 62 specs including grouped suites (`components` 84 tests, `overlays` 48, `date-pickers` 27, `a11y-roles` 13, `selection-components` 10, `no-dom.spec.ts`). **`tests/component-suites` does NOT run against React Native.** | Before migrating each batch, add missing behavioral/interaction/a11y specs for lightly-covered RN components (`checkbox`, `switch`, `radio-group`, `popover`, `tooltip`, `toast`, `file-upload`, `tags-input`, `splitter`, `select`, `combobox`, `pin-input`) so RN has parity protection before deleting its ad-hoc hooks. |
 
 ### Pre-Migration Test Rule (Applied to Every Machine in Phases 1–4)
-1. **Baseline first**: Verify existing React/Solid (`tests/component-suites`) and RN specs pass on the current Zag/RN implementation; if RN lacks behavioral tests for that component, add them *before* refactoring so they prove behavioral preservation.
+1. **Baseline first**: Verify existing React/Solid (`tests/component-suites`) and `packages/react-native` specs pass on the current Zag/RN implementation; if RN lacks behavioral tests for that component, add them *before* refactoring so they prove behavioral preservation.
 2. **Headless machine suite**: Write pure-Node `fsm-core` unit tests covering all states, guards, controllable props, and port calls.
-3. **Swap & verify**: Switch React, Solid, and React Native to the new machine and re-run headless, `tests/component-suites`, RN, and `platform-boundaries.spec.ts`.
+3. **Update machine identity & harness specs**: When migrating a Zag-wrapped machine, replace its Zag object-identity assertions in `packages/machines/src/index.spec.ts` with behavioral checks (while retaining identity checks for machines not yet migrated), and port its `packages/machines/src/testing/vanilla.ts` specs to the headless `fsm-core` runner.
+4. **Swap & verify**: Switch React, Solid, and React Native to the new machine and re-run headless machine specs, `tests/component-suites` (React + Solid), `packages/react-native` specs, and `platform-boundaries.spec.ts`.
 
 ## 3. Phases
 
@@ -44,13 +45,13 @@ Migrate 3 representative machines end-to-end across React, Solid, and React Nati
 1. **`checkbox`** — controllable form control + `InteractionSource` + web fieldset/reset + RN `Pressable`.
 2. **`button`** — already custom-authored; validates `InteractionEmitter` and press/hover/focus/toggle parity.
 3. **`select`** — complex overlay + collection + highlight/typeahead + floating web menu + RN `Modal` (eliminates the largest Zag monkey-patch in `packages/machines/src/select.ts`).
-- **Validation gate**: All existing `tests/component-suites` specs for `checkbox`, `button`, and `select` pass identically across React, Solid, and React Native (CSS/Panda/Tailwind + RN).
+- **Validation gate**: All existing `tests/component-suites` specs for `checkbox`, `button`, and `select` pass identically across React and Solid (CSS/Panda/Tailwind), `packages/react-native` specs for the same components pass on React Native, and `packages/machines/src/index.spec.ts` replaces the `checkbox`/`select` Zag identity assertions with behavioral checks while retaining identity checks for unmigrated machines.
 
 ### Phase 2: Remaining 7 Custom-Authored Machines
 Migrate pureform's own machines off `@zag-js/core` and separate `.dom.ts` into `fsm-web` / `binding-web`:
 - `table`, `skeleton`, `navigation`, `snackbar`, `text-field`, `time-picker`, `ripple`.
 - Wire React Native components to these shared machines (replacing ad-hoc RN hooks where duplicated).
-- **Validation gate**: Headless machine unit tests + `tests/component-suites` across all 3 adapters.
+- **Validation gate**: Headless machine unit tests, `tests/component-suites` (React and Solid), and `packages/react-native` specs all pass.
 
 ### Phase 3: Simple & Medium Zag-Wrapped Machines (18 Machines)
 Migrate in two focused batches, one PR per machine or small group:
@@ -59,20 +60,21 @@ Migrate in two focused batches, one PR per machine or small group:
 - **Batch 3B — Overlays, Presence, Lists & Inputs (8)**:
   `presence`, `dialog`, `popover`, `tooltip`, `toast`, `selection-list`, `pin-input`, `tags-input`.
 - Per-machine workflow:
-  1. Write agnostic machine + semantic API + headless Node unit specs.
+  1. Write agnostic machine + semantic API + headless Node unit specs, and replace the machine's Zag identity assertions in `packages/machines/src/index.spec.ts`.
   2. Wire web connector (`binding-web`) and switch `@pureform/react` + `@pureform/solid`.
   3. Switch `@pureform/react-native` to the shared machine and delete duplicated RN state logic.
   4. Remove that machine's `@zag-js/*` dependency from `packages/machines/package.json`.
-- **Validation gate**: `tests/component-suites` parity across React, Solid, and React Native for each migrated component.
+- **Validation gate**: Headless machine specs, `tests/component-suites` (React and Solid), and `packages/react-native` specs pass for each migrated component.
 
 ### Phase 4: Complex Zag-Wrapped Machines (11 Machines)
 Tackle after all shared port drivers are battle-tested in Phases 1–3:
 - **Overlays & Menus (2)**: `menu` (submenus, context trigger), `combobox` (autocomplete + search view).
 - **Pointer / Drag / Layout (3)**: `slider`, `splitter`, `carousel`.
 - **Rich Inputs & Trees (6)**: `number-input`, `file-upload`, `tree-view`, `color-picker`, `date-input`, `date-picker` (continuing to use `@internationalized/date`).
-- **Validation gate**: `tests/component-suites` parity across all 3 adapters, including Playwright keyboard/pointer/RTL tests.
+- **Validation gate**: Headless machine specs, `tests/component-suites` (React and Solid, including Playwright keyboard/pointer/RTL suites), and `packages/react-native` specs pass.
 
 ### Phase 5: Decommission Zag & Harden Platform Boundaries
+- Port or retire every remaining spec importing `packages/machines/src/testing/vanilla.ts` (including shared-helper specs such as `form`, `interaction`, and `zag-form`) and remove `@zag-js/vanilla` from `packages/machines/package.json` and Vitest config before deleting the vanilla harness.
 - Remove all remaining `@zag-js/*` entries from `packages/machines`, `packages/react`, `packages/solid`, and root `package.json` catalog.
 - Delete obsolete Zag glue:
   - `packages/solid/src/internal/zag/`
@@ -83,7 +85,7 @@ Tackle after all shared port drivers are battle-tested in Phases 1–3:
   - Add `fsm-core` and `machines` to the strictly portable zero-DOM package checks.
   - Add `fsm-react-utils` to zero-DOM / no-web checks.
   - Add `fsm-web`, `fsm-solid`, `fsm-react` to the web-forbidden set for `react-native` and `rn-adapter`.
-  - Remove `@zag-js/*` from `webRuntimes` (or keep it forbidden globally to prevent re-introduction).
+  - Add a **workspace-wide prohibition** checking every workspace package (both manifests and source imports, including web packages) so `@zag-js/*` cannot be reintroduced anywhere in the repo.
 - Update `docs/design/component-architecture.md` and `packages/machines/README.md`.
 
 ## 4. Risks & Mitigations
