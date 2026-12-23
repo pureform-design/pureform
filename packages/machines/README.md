@@ -25,7 +25,20 @@ form helpers (native defaults, reset, fieldsets) ────┘                
 machine ──emit──► InteractionSource (props.interactionSource / itemInteractionSource(value))
 ```
 
-Every machine, Zag's or ours, is a namespace with the same members:
+Migrated FSM machines (`button`, `checkbox`, `select`) are built on `@pureform/fsm-core` and
+export:
+
+| Member            | What it is                                                            |
+| ----------------- | --------------------------------------------------------------------- |
+| `machine`         | the platform-agnostic FSM (`createMachine` from `@pureform/fsm-core`) |
+| `createApi`       | `(service) => Api`: platform-agnostic state and semantic actions      |
+| `Props`, `Api`, … | the types: `Props`, `Api`, `Machine`, `Service`, `Schema`, and others |
+
+Web bindings pair migrated machines with `@pureform/binding-web`'s connectors (such as
+`connectButtonWeb`), and React Native pairs them with `@pureform/fsm-react-native` and
+`createApi`.
+
+Remaining Zag machines, Zag's or ours, are namespaces with the Zag contract:
 
 | Member                | What it is                                                                |
 | --------------------- | ------------------------------------------------------------------------- |

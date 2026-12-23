@@ -30,9 +30,17 @@ function getTypeahead(params: Pick<Params<SelectSchema>, "refs" | "host">) {
     return controller;
 }
 
+function clearItemClickPending(
+    params: Pick<Params<SelectSchema>, "refs">,
+): void {
+    params.refs.get("itemClickTimerCleanup")?.();
+    params.refs.set("itemClickTimerCleanup", null);
+    params.refs.set("itemClickPendingValue", null);
+}
+
 function endItemPress(
     kind: "release" | "cancel",
-    params: Pick<Params<SelectSchema>, "prop" | "refs">,
+    params: Pick<Params<SelectSchema>, "prop" | "refs" | "host">,
     target?: unknown,
 ): void {
     const cleanup = params.refs.get("itemReleaseCleanup");
@@ -48,6 +56,32 @@ function endItemPress(
     params
         .prop("itemInteractionSource")?.(value)
         ?.emit({ type: kind, id }, target);
+    if (
+        kind === "release" &&
+        params.refs.get("itemClickPendingValue") === value
+    ) {
+        params.refs.get("itemClickTimerCleanup")?.();
+        const timerCleanup =
+            params.host.timer?.setTimeout(() => {
+                params.refs.set("itemClickPendingValue", null);
+                params.refs.set("itemClickTimerCleanup", null);
+            }, 0) ?? null;
+        params.refs.set("itemClickTimerCleanup", timerCleanup);
+    } else if (kind === "cancel") {
+        clearItemClickPending(params);
+    }
+}
+
+function emitSyntheticItemPress(
+    value: string,
+    pointer: "keyboard" | "virtual",
+    params: Pick<Params<SelectSchema>, "prop">,
+): void {
+    const source = params.prop("itemInteractionSource")?.(value);
+    if (!source) return;
+    const id = allocatePressId();
+    source.emit({ type: "press", id, origin: { x: 0.5, y: 0.5 }, pointer });
+    source.emit({ type: "release", id });
 }
 
 function syncItemHover(
@@ -67,19 +101,20 @@ function syncItemHover(
 }
 
 function endAllItemInteractions(
-    params: Pick<Params<SelectSchema>, "prop" | "refs">,
+    params: Pick<Params<SelectSchema>, "prop" | "refs" | "host">,
 ): void {
     endItemPress("cancel", params);
+    clearItemClickPending(params);
     syncItemHover(null, params);
 }
 
 function toggleOrSelect(
     value: string,
     params: Pick<Params<SelectSchema>, "prop" | "context">,
-): void {
+): boolean {
     const collection = params.prop("collection");
     const item = collection.find(value);
-    if (item === null || collection.getItemDisabled(item)) return;
+    if (item === null || collection.getItemDisabled(item)) return false;
     const current = params.context.get("value");
     if (params.prop("multiple")) {
         const next = current.includes(value)
@@ -88,6 +123,32 @@ function toggleOrSelect(
         params.context.set("value", next);
     } else {
         params.context.set("value", [value]);
+    }
+    return true;
+}
+
+function activateKeyboardItem(
+    value: string,
+    params: Pick<Params<SelectSchema>, "prop" | "context">,
+): void {
+    if (toggleOrSelect(value, params)) {
+        emitSyntheticItemPress(value, "keyboard", params);
+    }
+}
+
+function activateClickItem(
+    value: string,
+    params: Pick<Params<SelectSchema>, "prop" | "context" | "refs">,
+): void {
+    if (!toggleOrSelect(value, params)) return;
+    const fromPointer =
+        params.refs.get("itemPressValue") === value ||
+        params.refs.get("itemClickPendingValue") === value;
+    if (params.refs.get("itemClickPendingValue") === value) {
+        clearItemClickPending(params);
+    }
+    if (!fromPointer) {
+        emitSyntheticItemPress(value, "virtual", params);
     }
 }
 
@@ -219,6 +280,8 @@ export const machine = createMachine<SelectSchema>({
             itemPressId: null,
             itemPressValue: null,
             itemReleaseCleanup: null,
+            itemClickPendingValue: null,
+            itemClickTimerCleanup: null,
             pendingRestoreFocus: false,
         };
     },
@@ -244,7 +307,7 @@ export const machine = createMachine<SelectSchema>({
             prop("collection").find(context.get("highlightedValue")),
     },
 
-    watch({ track, prop, context, computed, refs, state, send }) {
+    watch({ track, prop, context, computed, refs, state, host, send }) {
         track(
             () => [context.get("value"), prop("collection")],
             () => {
@@ -256,21 +319,21 @@ export const machine = createMachine<SelectSchema>({
                 const pressed = refs.get("itemPressValue");
                 if (pressed !== null) {
                     const item = collection.find(pressed);
-                    if (!item || collection.getItemDisabled(item)) {
-                        endItemPress("cancel", { prop, refs });
+                    if (item === null || collection.getItemDisabled(item)) {
+                        endItemPress("cancel", { prop, refs, host });
                     }
                 }
                 const hovered = refs.get("hoveredItemValue");
                 if (hovered !== null) {
                     const item = collection.find(hovered);
-                    if (!item || collection.getItemDisabled(item)) {
+                    if (item === null || collection.getItemDisabled(item)) {
                         syncItemHover(null, { prop, refs });
                     }
                 }
                 const highlighted = context.get("highlightedValue");
                 if (highlighted !== null) {
                     const item = collection.find(highlighted);
-                    if (!item || collection.getItemDisabled(item)) {
+                    if (item === null || collection.getItemDisabled(item)) {
                         context.set("highlightedValue", null);
                     }
                 }
@@ -308,7 +371,7 @@ export const machine = createMachine<SelectSchema>({
             () => [computed("isDisabled")],
             () => {
                 if (!computed("isDisabled")) return;
-                endAllItemInteractions({ prop, refs });
+                endAllItemInteractions({ prop, refs, host });
                 if (state.hasTag("open")) {
                     send({ type: "CLOSE", restoreFocus: false });
                 }
@@ -359,10 +422,14 @@ export const machine = createMachine<SelectSchema>({
             actions: [
                 ({ event, prop, refs, host, send }) => {
                     if (event.type !== "ITEM.PRESS.START") return;
-                    endItemPress("cancel", { prop, refs });
+                    endItemPress("cancel", { prop, refs, host });
+                    clearItemClickPending({ refs });
                     const id = allocatePressId();
                     refs.set("itemPressId", id);
                     refs.set("itemPressValue", event.value);
+                    if (event.pointer !== "virtual") {
+                        refs.set("itemClickPendingValue", event.value);
+                    }
                     const releaseTarget = event.target;
                     const cleanup = host.pointerCapture?.trackGlobalRelease?.(
                         () => {
@@ -394,24 +461,24 @@ export const machine = createMachine<SelectSchema>({
 
         "ITEM.PRESS.END": {
             actions: [
-                ({ event, prop, refs }) => {
+                ({ event, prop, refs, host }) => {
                     const target =
                         event.type === "ITEM.PRESS.END"
                             ? event.target
                             : undefined;
-                    endItemPress("release", { prop, refs }, target);
+                    endItemPress("release", { prop, refs, host }, target);
                 },
             ],
         },
 
         "ITEM.PRESS.CANCEL": {
             actions: [
-                ({ event, prop, refs }) => {
+                ({ event, prop, refs, host }) => {
                     const target =
                         event.type === "ITEM.PRESS.CANCEL"
                             ? event.target
                             : undefined;
-                    endItemPress("cancel", { prop, refs }, target);
+                    endItemPress("cancel", { prop, refs, host }, target);
                 },
             ],
         },
@@ -791,7 +858,7 @@ export const machine = createMachine<SelectSchema>({
                                 const highlighted =
                                     params.context.get("highlightedValue");
                                 if (highlighted !== null) {
-                                    toggleOrSelect(highlighted, params);
+                                    activateKeyboardItem(highlighted, params);
                                 }
                                 requestClose(params, true);
                             },
@@ -808,7 +875,7 @@ export const machine = createMachine<SelectSchema>({
                                 const highlighted =
                                     params.context.get("highlightedValue");
                                 if (highlighted !== null) {
-                                    toggleOrSelect(highlighted, params);
+                                    activateKeyboardItem(highlighted, params);
                                 }
                                 requestClose(params, true);
                             },
@@ -821,7 +888,7 @@ export const machine = createMachine<SelectSchema>({
                                 const highlighted =
                                     params.context.get("highlightedValue");
                                 if (highlighted !== null) {
-                                    toggleOrSelect(highlighted, params);
+                                    activateKeyboardItem(highlighted, params);
                                 }
                             },
                         ],
@@ -839,7 +906,7 @@ export const machine = createMachine<SelectSchema>({
                                 const highlighted =
                                     params.context.get("highlightedValue");
                                 if (highlighted !== null) {
-                                    toggleOrSelect(highlighted, params);
+                                    activateKeyboardItem(highlighted, params);
                                 }
                                 requestClose(params, true);
                             },
@@ -856,7 +923,7 @@ export const machine = createMachine<SelectSchema>({
                                 const highlighted =
                                     params.context.get("highlightedValue");
                                 if (highlighted !== null) {
-                                    toggleOrSelect(highlighted, params);
+                                    activateKeyboardItem(highlighted, params);
                                 }
                                 requestClose(params, true);
                             },
@@ -869,7 +936,7 @@ export const machine = createMachine<SelectSchema>({
                                 const highlighted =
                                     params.context.get("highlightedValue");
                                 if (highlighted !== null) {
-                                    toggleOrSelect(highlighted, params);
+                                    activateKeyboardItem(highlighted, params);
                                 }
                             },
                         ],
@@ -881,7 +948,10 @@ export const machine = createMachine<SelectSchema>({
                             if (event.type !== "ITEM.POINTER_MOVE") return;
                             const collection = prop("collection");
                             const item = collection.find(event.value);
-                            if (item && !collection.getItemDisabled(item)) {
+                            if (
+                                item !== null &&
+                                !collection.getItemDisabled(item)
+                            ) {
                                 context.set("highlightedValue", event.value);
                             }
                         },
@@ -913,7 +983,7 @@ export const machine = createMachine<SelectSchema>({
                         actions: [
                             (params) => {
                                 if (params.event.type !== "ITEM.CLICK") return;
-                                toggleOrSelect(params.event.value, params);
+                                activateClickItem(params.event.value, params);
                                 requestClose(params, true);
                             },
                         ],
@@ -934,7 +1004,7 @@ export const machine = createMachine<SelectSchema>({
                         actions: [
                             (params) => {
                                 if (params.event.type !== "ITEM.CLICK") return;
-                                toggleOrSelect(params.event.value, params);
+                                activateClickItem(params.event.value, params);
                                 requestClose(params, true);
                             },
                         ],
@@ -943,7 +1013,7 @@ export const machine = createMachine<SelectSchema>({
                         actions: [
                             (params) => {
                                 if (params.event.type !== "ITEM.CLICK") return;
-                                toggleOrSelect(params.event.value, params);
+                                activateClickItem(params.event.value, params);
                             },
                         ],
                     },
@@ -963,9 +1033,9 @@ export const machine = createMachine<SelectSchema>({
                 });
             },
 
-            cleanupInteractions({ prop, refs }) {
+            cleanupInteractions({ prop, refs, host }) {
                 return () => {
-                    endAllItemInteractions({ prop, refs });
+                    endAllItemInteractions({ prop, refs, host });
                     refs.get("typeahead")?.clear();
                 };
             },

@@ -156,6 +156,8 @@ export type SelectRefs<T = unknown> = {
     itemPressId: number | null;
     itemPressValue: string | null;
     itemReleaseCleanup: (() => void) | null;
+    itemClickPendingValue: string | null;
+    itemClickTimerCleanup: (() => void) | null;
     pendingRestoreFocus: boolean;
 };
 

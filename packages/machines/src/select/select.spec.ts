@@ -208,4 +208,91 @@ describe("select machine (headless)", () => {
         expect(select.createApi(harness.service).open).toBe(false);
         harness.stop();
     });
+
+    it("synthesizes item press/release for keyboard and virtual clicks while deduplicating pointer clicks", () => {
+        const appleSource = createInteractionSource();
+        const events: string[] = [];
+        appleSource.subscribe((event) => {
+            if (event.type === "press" || event.type === "release") {
+                events.push(
+                    event.type === "press"
+                        ? `press:${event.pointer}`
+                        : "release",
+                );
+            }
+        });
+
+        const harness = setup({
+            closeOnSelect: false,
+            itemInteractionSource: (v) =>
+                v === "apple" ? appleSource : undefined,
+        });
+        harness.send({ type: "TRIGGER.CLICK" });
+        harness.send({ type: "CONTENT.ARROW_DOWN" });
+
+        // Enter emits a keyboard press/release pair
+        harness.send({ type: "CONTENT.ENTER" });
+        expect(events).toEqual(["press:keyboard", "release"]);
+
+        // Space emits a keyboard press/release pair
+        events.length = 0;
+        harness.send({ type: "CONTENT.SPACE" });
+        expect(events).toEqual(["press:keyboard", "release"]);
+
+        // Click without preceding pointer press emits a virtual press/release pair
+        events.length = 0;
+        harness.send({ type: "ITEM.CLICK", value: "apple" });
+        expect(events).toEqual(["press:virtual", "release"]);
+
+        // Physical pointer press -> release -> click emits only one pair
+        events.length = 0;
+        harness.send({
+            type: "ITEM.PRESS.START",
+            value: "apple",
+            origin: { x: 0.5, y: 0.5 },
+            pointer: "mouse",
+        });
+        harness.send({ type: "ITEM.PRESS.END" });
+        harness.send({ type: "ITEM.CLICK", value: "apple" });
+        expect(events).toEqual(["press:mouse", "release"]);
+
+        harness.stop();
+    });
+
+    it("preserves falsy items such as 0 during pointer move and collection updates", () => {
+        const zeroSource = createInteractionSource();
+        const makeNumeric = (items: number[]) =>
+            select.collection<unknown>({
+                items,
+                itemToValue: (item) => String(item),
+                itemToString: (item) => String(item),
+            });
+
+        const harness = setup({
+            id: "select-numeric",
+            collection: makeNumeric([0, 1]),
+            itemInteractionSource: (v) => (v === "0" ? zeroSource : undefined),
+        });
+
+        harness.send({ type: "TRIGGER.CLICK" });
+        harness.send({ type: "ITEM.POINTER_MOVE", value: "0" });
+        expect(select.createApi(harness.service).highlightedValue).toBe("0");
+
+        harness.send({
+            type: "ITEM.PRESS.START",
+            value: "0",
+            origin: { x: 0.5, y: 0.5 },
+            pointer: "mouse",
+        });
+        expect(zeroSource.state.pressed).toBe(true);
+
+        // Updating the collection while keeping 0 must not cancel highlight, hover, or press.
+        harness.setProps({
+            collection: makeNumeric([0, 1, 2]),
+        });
+        expect(select.createApi(harness.service).highlightedValue).toBe("0");
+        expect(zeroSource.state.pressed).toBe(true);
+
+        harness.stop();
+    });
 });

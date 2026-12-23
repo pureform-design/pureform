@@ -52,6 +52,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -198,10 +199,21 @@ function Root(props: SelectRootProps): ReactNode {
                     value: nextValue,
                 }),
             );
-            // Browser form.reset() selects option 0 when no option has defaultSelected; if the
-            // machine value is already empty, the value effect won't re-run to clear it.
-            if (hidden && nextValue.length === 0) {
-                hidden.selectedIndex = -1;
+            // Browser form.reset() selects option 0 when no option has defaultSelected; sync the
+            // hidden select to the effective value so controlled selections retained by the owner
+            // stay intact while genuinely empty resets clear selectedIndex.
+            if (hidden) {
+                const effective = service.context.get("value");
+                if (effective.length === 0) {
+                    hidden.selectedIndex = -1;
+                } else if (!props.multiple) {
+                    hidden.value = effective[0] ?? "";
+                } else {
+                    const selected = new Set(effective);
+                    for (const option of hidden.options) {
+                        option.selected = selected.has(option.value);
+                    }
+                }
             }
         },
     });
@@ -209,13 +221,13 @@ function Root(props: SelectRootProps): ReactNode {
     useEffect(() => {
         hidden?.setCustomValidity(props.error ?? "");
     }, [hidden, props.error]);
-    // Clear selectedIndex when value empties, since React's value="" on a <select> without a
-    // blank option leaves the first option selected in browsers.
-    useEffect(() => {
+    // Clear selectedIndex after every commit while empty, since React reapplying value="" on a
+    // <select> without a blank option leaves the first option selected in browsers.
+    useLayoutEffect(() => {
         if (hidden && api.value.length === 0) {
             hidden.selectedIndex = -1;
         }
-    }, [hidden, api.value]);
+    });
     const scope = useComponent(selectAnatomy, {
         selection: selectSelection(props),
         testId: props.testId,

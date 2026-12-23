@@ -220,11 +220,22 @@ function Root(props: SelectRootProps): JSX.Element {
                     value: nextValue,
                 }),
             );
-            // Browser form.reset() selects option 0 when no option has defaultSelected; if the
-            // machine value is already empty, the value effect won't re-run to clear it.
+            // Browser form.reset() selects option 0 when no option has defaultSelected; sync the
+            // hidden select to the effective value so controlled selections retained by the owner
+            // stay intact while genuinely empty resets clear selectedIndex.
             const element = hidden();
-            if (element && nextValue.length === 0) {
-                element.selectedIndex = -1;
+            if (element) {
+                const effective = service.context.get("value");
+                if (effective.length === 0) {
+                    element.selectedIndex = -1;
+                } else if (!props.multiple) {
+                    element.value = effective[0] ?? "";
+                } else {
+                    const selected = new Set(effective);
+                    for (const option of element.options) {
+                        option.selected = selected.has(option.value);
+                    }
+                }
             }
         },
     });

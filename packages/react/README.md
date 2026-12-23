@@ -952,7 +952,9 @@ function Icon({ unstyled, mirror, ...props }: ButtonIconProps) {
 }
 ```
 
-`useMachine` is `machine.ts`'s, which lets each machine prop be `undefined`; `omitProps` is in
+`useMachine`, `usePartRef`, and `normalizeReactProps` come from `@pureform/fsm-react-web` for
+migrated FSM machines (`button`, `checkbox`, `select`); unmigrated Zag machines still use
+`machine.ts`'s `useMachine`, which lets each machine prop be `undefined`. `omitProps` is in
 `props.ts`. `src/__fixtures__/button.tsx` is a smaller example the core specs use.
 
 - `scope.part(part, options)` returns the merged props to spread yourself; `scope.render` also
