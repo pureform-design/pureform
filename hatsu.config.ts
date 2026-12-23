@@ -125,6 +125,10 @@ export default defineConfig(githubActions(), {
                         "packages/icons-lucide/**",
                         "packages/icons-phosphor/**",
                         "packages/icons-iconify/**",
+                        "packages/fsm-behaviors/**",
+                        "packages/fsm-collections/**",
+                        "packages/fsm-core/**",
+                        "packages/fsm-host/**",
                         // @anchor:new-core-trigger
                     ],
                 },
@@ -209,6 +213,22 @@ export default defineConfig(githubActions(), {
                     { path: "packages/utils/package.json", kind: "manifest" },
                     {
                         path: "packages/web-contracts/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-behaviors/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-collections/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-core/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-host/package.json",
                         kind: "manifest",
                     },
                     // @anchor:new-core-manifest
@@ -455,6 +475,22 @@ export default defineConfig(githubActions(), {
                         {
                             name: "@pureform/web-contracts",
                             dir: "packages/web-contracts",
+                        },
+                        {
+                            name: "@pureform/fsm-behaviors",
+                            dir: "packages/fsm-behaviors",
+                        },
+                        {
+                            name: "@pureform/fsm-collections",
+                            dir: "packages/fsm-collections",
+                        },
+                        {
+                            name: "@pureform/fsm-core",
+                            dir: "packages/fsm-core",
+                        },
+                        {
+                            name: "@pureform/fsm-host",
+                            dir: "packages/fsm-host",
                         },
                         // @anchor:new-core-npm-package
                     ],
