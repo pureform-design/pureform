@@ -6,13 +6,18 @@ import type {
     InteractionSourceProps,
 } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
+import { connectButtonWeb } from "@pureform/binding-web";
+import type { ButtonWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as button from "@pureform/machines/button";
 import { type Accessor, createMemo, createUniqueId } from "solid-js";
 
 import { useControllable } from "./controllable";
 import { useOwnInteractionSource } from "./interaction";
-import { normalizeProps, useMachine } from "./internal/zag";
-import type { MachineProps, PropTypes } from "./internal/zag";
 import { useDirection } from "./provider";
 
 /** Runs the button machine for a Root: `machineProps` are the contract's (`buttonMachineProps`,
@@ -25,10 +30,11 @@ export function usePressable(
         "selected" | "defaultSelected" | "onSelectedChange"
     > &
         InteractionSourceProps,
-    machineProps: () => MachineProps<button.Schema>,
+    machineProps: () => Partial<button.Props>,
 ): {
-    readonly api: Accessor<button.Api<PropTypes>>;
+    readonly api: Accessor<ButtonWebApi>;
     readonly source: Accessor<MutableInteractionSource | undefined>;
+    readonly rootRef: (el: HTMLElement) => void;
 } {
     const id = createUniqueId();
     const dir = useDirection();
@@ -45,6 +51,9 @@ export function usePressable(
         ...machineProps(),
         ...selected.machineProps(),
     }));
-    const api = createMemo(() => button.connect(service, normalizeProps));
-    return { api, source };
+    const api = createMemo(() =>
+        connectButtonWeb(service, normalizeSolidProps),
+    );
+    const rootRef = partRef(service, "root") as (el: HTMLElement) => void;
+    return { api, source, rootRef };
 }

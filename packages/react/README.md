@@ -918,7 +918,8 @@ function Root(props: ButtonRootProps) {
         ...buttonMachineProps(props), // binding-core: the contract Solid shares
         ...selected.machineProps,
     });
-    const api = button.connect(service, normalizeProps);
+    const rootRef = usePartRef(service, "root");
+    const api = connectButtonWeb(service, normalizeReactProps);
     const scope = useComponent(buttonAnatomy, {
         selection: buttonSelection(props),
         testId: props.testId,
@@ -931,6 +932,7 @@ function Root(props: ButtonRootProps) {
                 element: "button",
                 as,
                 machine: api.getRootProps(),
+                ref: rootRef,
                 states: { pressed: api.pressed },
                 props: rest,
             })}
@@ -950,7 +952,9 @@ function Icon({ unstyled, mirror, ...props }: ButtonIconProps) {
 }
 ```
 
-`useMachine` is `machine.ts`'s, which lets each machine prop be `undefined`; `omitProps` is in
+`useMachine`, `usePartRef`, and `normalizeReactProps` come from `@pureform/fsm-react-web` for
+migrated FSM machines (`button`, `checkbox`, `select`); unmigrated Zag machines still use
+`machine.ts`'s `useMachine`, which lets each machine prop be `undefined`. `omitProps` is in
 `props.ts`. `src/__fixtures__/button.tsx` is a smaller example the core specs use.
 
 - `scope.part(part, options)` returns the merged props to spread yourself; `scope.render` also

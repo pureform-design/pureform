@@ -1,0 +1,152 @@
+import { createPartRegistry, createService } from "@pureform/fsm-core";
+import { createWebPosition } from "@pureform/fsm-web";
+import * as select from "@pureform/machines/select";
+import { describe, expect, it } from "vitest";
+
+import { connectSelectWeb, scrollHighlightedOptionIntoView } from "./select";
+
+const identity = <T extends Record<string, unknown>>(props: T) => props;
+
+describe("connectSelectWeb", () => {
+    it("preserves empty-string option identities in active-descendant attributes", () => {
+        const collection = select.collection({
+            items: [
+                { value: "", label: "None" },
+                { value: "a", label: "Alpha" },
+            ],
+        });
+        const service = createService(select.machine, {
+            props: { id: "sel", collection },
+        });
+        service.start();
+        service.send({ type: "TRIGGER.CLICK" });
+        service.send({ type: "ITEM.POINTER_MOVE", value: "" });
+
+        const api = connectSelectWeb(service, identity);
+        const contentProps = api.getContentProps();
+        const itemProps = api.getItemProps({
+            item: { value: "", label: "None" },
+        });
+        expect(contentProps["aria-activedescendant"]).toBe(itemProps.id);
+        expect(contentProps["data-activedescendant"]).toBe(itemProps.id);
+        service.stop();
+    });
+
+    it("blocks option click when the select is readOnly", () => {
+        const collection = select.collection({
+            items: [{ value: "a", label: "Alpha" }],
+        });
+        const service = createService(select.machine, {
+            props: { id: "sel-ro", collection, readOnly: true },
+        });
+        service.start();
+        service.send({ type: "OPEN" });
+
+        const api = connectSelectWeb(service, identity);
+        const itemProps = api.getItemProps({
+            item: { value: "a", label: "Alpha" },
+        });
+        (itemProps.onClick as () => void)();
+        expect(service.context.get("value")).toEqual([]);
+        service.stop();
+    });
+
+    it("re-syncs the hidden select when a controlled owner rejects a native change", () => {
+        const collection = select.collection({
+            items: [
+                { value: "a", label: "Alpha" },
+                { value: "b", label: "Beta" },
+            ],
+        });
+        const service = createService(select.machine, {
+            props: { id: "sel-ctrl", collection, value: ["a"] },
+        });
+        service.start();
+
+        const api = connectSelectWeb(service, identity);
+        const hiddenProps = api.getHiddenSelectProps();
+        const fakeSelect = {
+            value: "b",
+            selectedIndex: 1,
+            options: [
+                { value: "a", selected: false },
+                { value: "b", selected: true },
+            ],
+            selectedOptions: [{ value: "b" }],
+        };
+        (
+            hiddenProps.onChange as (event: {
+                currentTarget: typeof fakeSelect;
+            }) => void
+        )({ currentTarget: fakeSelect });
+
+        expect(fakeSelect.value).toBe("a");
+        service.stop();
+    });
+
+    it("scrolls only the listbox container when the highlighted option is out of view", () => {
+        const content = document.createElement("div");
+        content.style.height = "100px";
+        content.style.overflow = "auto";
+        const spacer = document.createElement("div");
+        spacer.style.height = "200px";
+        const item = document.createElement("div");
+        item.id = "sel:item:z";
+        item.style.height = "40px";
+        content.setAttribute("aria-activedescendant", item.id);
+        content.append(spacer, item);
+        document.body.appendChild(content);
+
+        expect(content.scrollTop).toBe(0);
+        scrollHighlightedOptionIntoView(content);
+        expect(content.scrollTop).toBeGreaterThan(0);
+
+        content.remove();
+    });
+
+    it("aligns absolute select positioning to a bordered offset parent in a real browser", () => {
+        const container = document.createElement("div");
+        container.style.position = "relative";
+        container.style.border = "10px solid transparent";
+        container.style.padding = "12px";
+        container.style.margin = "20px";
+
+        const anchor = document.createElement("button");
+        anchor.style.display = "block";
+        anchor.style.width = "100px";
+        anchor.style.height = "32px";
+
+        const floating = document.createElement("div");
+        floating.style.width = "100px";
+        floating.style.height = "40px";
+
+        container.append(anchor, floating);
+        document.body.appendChild(container);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const position = createWebPosition(parts);
+        const stop = position.track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "bottom-start",
+            strategy: "absolute",
+            offset: 4,
+            flip: false,
+            shift: false,
+        });
+
+        const anchorRect = anchor.getBoundingClientRect();
+        const floatingRect = floating.getBoundingClientRect();
+        expect(floating.style.position).toBe("absolute");
+        expect(Math.round(floatingRect.left)).toBe(Math.round(anchorRect.left));
+        expect(Math.round(floatingRect.top)).toBe(
+            Math.round(anchorRect.bottom + 4),
+        );
+
+        stop();
+        container.remove();
+    });
+});

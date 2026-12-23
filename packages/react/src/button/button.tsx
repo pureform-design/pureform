@@ -11,15 +11,18 @@ import type {
     ButtonContentProps,
     ButtonRootOwnProps,
 } from "@pureform/binding-core";
-import { buttonMachineProps } from "@pureform/binding-web";
+import { buttonMachineProps, connectButtonWeb } from "@pureform/binding-web";
+import type { ButtonWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as button from "@pureform/machines/button";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { useControllable } from "../controllable";
 import { useOwnInteractionSource } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -32,7 +35,7 @@ type Anatomy = typeof buttonAnatomy;
 /** What Root shares with its parts. */
 interface ButtonContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: button.Api<PropTypes>;
+    readonly api: ButtonWebApi;
 }
 
 const context = createPartContext<ButtonContextValue>("Button");
@@ -68,7 +71,8 @@ function Root(props: ButtonRootProps): ReactNode {
         ...buttonMachineProps(props),
         ...selected.machineProps,
     });
-    const api = button.connect(service, normalizeProps);
+    const rootRef = usePartRef(service, "root");
+    const api = connectButtonWeb(service, normalizeReactProps);
     const scope = useComponent(buttonAnatomy, {
         selection: buttonSelection(props),
         testId: props.testId,
@@ -82,6 +86,7 @@ function Root(props: ButtonRootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
+                ref: rootRef,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

@@ -25,7 +25,20 @@ form helpers (native defaults, reset, fieldsets) ────┘                
 machine ──emit──► InteractionSource (props.interactionSource / itemInteractionSource(value))
 ```
 
-Every machine, Zag's or ours, is a namespace with the same members:
+Migrated FSM machines (`button`, `checkbox`, `select`) are built on `@pureform/fsm-core` and
+export:
+
+| Member            | What it is                                                            |
+| ----------------- | --------------------------------------------------------------------- |
+| `machine`         | the platform-agnostic FSM (`createMachine` from `@pureform/fsm-core`) |
+| `createApi`       | `(service) => Api`: platform-agnostic state and semantic actions      |
+| `Props`, `Api`, … | the types: `Props`, `Api`, `Machine`, `Service`, `Schema`, and others |
+
+Web bindings pair migrated machines with `@pureform/binding-web`'s connectors (such as
+`connectButtonWeb`), and React Native pairs them with `@pureform/fsm-react-native` and
+`createApi`.
+
+Remaining Zag machines, Zag's or ours, are namespaces with the Zag contract:
 
 | Member                | What it is                                                                |
 | --------------------- | ------------------------------------------------------------------------- |
@@ -121,16 +134,23 @@ callback reports user actions only, with a details object.
 | `@pureform/machines/interaction`    | `InteractionEmitter`, `InteractionEmitters`, `claimEvent`, `pointerKind`, `isFocusVisible`, `withInteraction`, `chainProps`, `emittersOf`, `rovingIndex`: emitting to an interaction source from a machine of your own (or React Native's `Pressable`) |
 
 ```ts
-import { button } from "@pureform/machines";
 // or: import * as button from "@pureform/machines/button";
+import { connectButtonWeb } from "@pureform/binding-web";
+import {
+    useMachine,
+    usePartRef,
+    normalizeReactProps,
+} from "@pureform/fsm-react-web";
+import { button } from "@pureform/machines";
 
 const service = useMachine(button.machine, {
     id,
     defaultSelected: false,
     onSelectedChange: ({ selected }) => save(selected),
 });
-const api = button.connect(service, normalizeProps);
-// <button {...api.getRootProps()}><span {...api.getIconProps()} /><span {...api.getLabelProps()} /></button>
+const rootRef = usePartRef(service, "root");
+const api = connectButtonWeb(service, normalizeReactProps);
+// <button ref={rootRef} {...api.getRootProps()}><span {...api.getIconProps()} /><span {...api.getLabelProps()} /></button>
 ```
 
 The switch's namespace is `switchControl`, since `switch` can't be an import name; it matches

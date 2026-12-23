@@ -29,15 +29,23 @@ import type {
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    connectSelectWeb,
+    presentProps,
+    scrollHighlightedOptionIntoView,
     selectHiddenSelectProps,
     selectInputProps,
     selectMachineProps,
     selectValueProps,
+    stackPositioner,
     toZagValue,
 } from "@pureform/binding-web";
+import type { SelectWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as select from "@pureform/machines/select";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     Fragment,
@@ -45,6 +53,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -56,7 +65,6 @@ import { useFieldsetDisabled, useFormReset } from "../form";
 import { CheckIcon, DropDownArrow } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -76,7 +84,8 @@ type MenuAnatomy = typeof selectMenuAnatomy;
 interface SelectContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly api: select.Api<PropTypes>;
+    readonly service: select.Service<SelectItem>;
+    readonly api: SelectWebApi<SelectItem>;
     readonly dir: Direction;
     readonly items: readonly SelectItem[];
     /** The supporting text's id, and the message it shows instead of its own. */
@@ -168,29 +177,64 @@ function Root(props: SelectRootProps): ReactNode {
         ...selectMachineProps(props, fieldsetDisabled),
         ...selectValueProps(value.machineProps, props.multiple),
         ...open.machineProps,
-    });
-    const api = select.connect(service, normalizeProps);
+    }) as select.Service<SelectItem>;
+    const api = connectSelectWeb(service, normalizeReactProps);
     useExclusiveDropdown(api.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );
-    const presence = usePresence(api.open);
+    const presence = usePresence(api.open, (surface) => {
+        const positioner = service.parts.get<HTMLElement>("positioner");
+        return positioner ? stackPositioner(positioner, surface) : undefined;
+    });
     useFormReset(hidden, {
         resetsTo: value.resetsTo ?? (props.multiple ? [] : null),
         onBeforeReset: value.beforeReset,
-        onReset: () =>
+        onReset: () => {
+            const nextValue =
+                toZagValue(
+                    value.defaultValue ?? (props.multiple ? [] : null),
+                ) ?? [];
             value.reset(() =>
                 service.send({
                     type: "VALUE.SET",
-                    value: toZagValue(
-                        value.defaultValue ?? (props.multiple ? [] : null),
-                    ),
+                    value: nextValue,
                 }),
-            ),
+            );
+            // Browser form.reset() selects option 0 when no option has defaultSelected; sync the
+            // hidden select to the effective value so controlled selections retained by the owner
+            // stay intact while genuinely empty resets clear selectedIndex.
+            if (hidden) {
+                const effective = service.context.get("value");
+                if (effective.length === 0) {
+                    hidden.selectedIndex = -1;
+                } else if (!props.multiple) {
+                    hidden.value = effective[0] ?? "";
+                } else {
+                    const selected = new Set(effective);
+                    for (const option of hidden.options) {
+                        option.selected = selected.has(option.value);
+                    }
+                }
+            }
+        },
     });
     // An error blocks submitting, as the hidden select's custom validity.
     useEffect(() => {
         hidden?.setCustomValidity(props.error ?? "");
     }, [hidden, props.error]);
+    // Clear selectedIndex after every commit while empty, since React reapplying value="" on a
+    // <select> without a blank option leaves the first option selected in browsers.
+    useLayoutEffect(() => {
+        if (hidden && api.value.length === 0) {
+            hidden.selectedIndex = -1;
+        }
+    });
+    useEffect(() => {
+        if (!api.open || api.highlightedValue === null) return;
+        scrollHighlightedOptionIntoView(
+            service.parts.get<HTMLElement>("content"),
+        );
+    }, [api.open, api.highlightedValue, service]);
     const scope = useComponent(selectAnatomy, {
         selection: selectSelection(props),
         testId: props.testId,
@@ -218,6 +262,7 @@ function Root(props: SelectRootProps): ReactNode {
             value={{
                 scope,
                 menu,
+                service,
                 api,
                 dir,
                 items,
@@ -243,10 +288,12 @@ function Root(props: SelectRootProps): ReactNode {
 
 /** The filled or outlined box holding the icons, the input, and the label. */
 function Container({ unstyled, ...props }: SelectPartProps): ReactNode {
-    const { scope, api } = context.use("Container");
+    const { scope, service, api } = context.use("Container");
+    const controlRef = usePartRef(service, "control");
     return scope.render("container", {
         element: "div",
         machine: api.getControlProps(),
+        ref: controlRef,
         unstyled,
         props,
     });
@@ -255,10 +302,13 @@ function Container({ unstyled, ...props }: SelectPartProps): ReactNode {
 /** The combobox: a read-only `<input>` showing the chosen option, which opens the list on a
  *  click, Enter, Space, or an arrow key, and changes the value with the arrow keys sideways. */
 function Input({ unstyled, ...props }: SelectPartProps): ReactNode {
-    const { scope, api, dir, valueText } = context.use("Input");
+    const { scope, service, api, valueText } = context.use("Input");
+    const triggerRef = usePartRef(service, "trigger");
+    // RTL direction is handled natively by the select machine.
     return scope.render("input", {
         element: "input",
-        machine: selectInputProps(api.getTriggerProps(), valueText, dir),
+        machine: selectInputProps(api.getTriggerProps(), valueText, undefined),
+        ref: triggerRef,
         unstyled,
         props,
     });
@@ -286,10 +336,37 @@ const SupportingText: (props: SelectPartProps) => ReactNode =
 
 /** Places the list under the field; hidden once it's closed and its exit animation is over. The
  *  registry doesn't style it. */
-const Positioner: (props: SelectPartProps) => ReactNode = field.Positioner;
+function Positioner({ unstyled, ...props }: SelectPartProps): ReactNode {
+    const { menu, service, api, presence } = context.use("Positioner");
+    const positionerRef = usePartRef(service, "positioner");
+    return menu.render("positioner", {
+        element: "div",
+        machine: presentProps(api.getPositionerProps(), presence.present),
+        ref: positionerRef,
+        unstyled,
+        props,
+    });
+}
 
 /** The list of options, drawn as a menu. It stays while its exit animation runs. */
-const Content: (props: SelectPartProps) => ReactNode = field.Content;
+function Content({ unstyled, ...props }: SelectPartProps): ReactNode {
+    const { menu, service, api, presence } = context.use("Content");
+    const contentRef = usePartRef(service, "content");
+    const ref = useCallback(
+        (element: HTMLElement | null) => {
+            contentRef(element);
+            presence.ref(element);
+        },
+        [contentRef, presence],
+    );
+    return menu.render("root", {
+        element: "div",
+        ref,
+        machine: presentProps(api.getContentProps(), presence.present),
+        unstyled,
+        props,
+    });
+}
 
 /** The arrow at the end, which turns over while the list is open. */
 function TrailingIcon({
@@ -310,11 +387,13 @@ function TrailingIcon({
 /** The hidden native `<select>`, with an option per item: it submits the value, resets, validates
  *  `required`, and takes autofill. The registry doesn't style it. */
 function HiddenSelect({ unstyled, ...props }: SelectPartProps): ReactNode {
-    const { scope, api, items, setHiddenSelect } = context.use("HiddenSelect");
-    // A select shows its first option until told otherwise, and Zag's machine only clears it once
-    // it starts; with no value, nothing is selected from the start, so `required` holds. The
-    // callback reads the value through a ref: a new callback would detach and reattach the select
-    // as the value empties or fills, setting Root's state and rendering it again.
+    const { scope, service, api, items, setHiddenSelect } =
+        context.use("HiddenSelect");
+    const hiddenRef = usePartRef(service, "hiddenSelect");
+    // A select shows its first option until told otherwise; with no value, nothing is selected
+    // from the start, so `required` holds. The callback reads the value through a ref: a new
+    // callback would detach and reattach the select as the value empties or fills, setting Root's
+    // state and rendering it again.
     const empty = useRef(false);
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering (the hidden select's callback ref)
     empty.current = api.value.length === 0;
@@ -323,10 +402,11 @@ function HiddenSelect({ unstyled, ...props }: SelectPartProps): ReactNode {
         (element: HTMLElement | null) => {
             if (element instanceof HTMLSelectElement && empty.current)
                 element.selectedIndex = -1;
+            hiddenRef(element);
             setHiddenSelect(element as HTMLSelectElement | null);
         },
         // oxlint-disable-next-line react/preserve-manual-memoization -- the package isn't built with React Compiler; this callback ref is memoized by hand
-        [setHiddenSelect],
+        [hiddenRef, setHiddenSelect],
     );
     // oxlint-disable-next-line react/refs -- the callback reads the ref when it runs, after render
     return scope.render("hiddenSelect", {

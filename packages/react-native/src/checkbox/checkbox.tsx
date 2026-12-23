@@ -12,11 +12,13 @@ import type {
     CheckedState,
     InteractiveProps,
 } from "@pureform/binding-core";
-import type { ReactNode } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as checkbox from "@pureform/machines/checkbox";
+import { type ReactNode, useId } from "react";
 
 import { useCheckKeys } from "../check-keys";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -55,19 +57,23 @@ export interface CheckboxProps
 
 function CheckboxImpl(props: CheckboxProps): ReactNode {
     const nativeSlots = useNativeSlotReader("checkbox");
-    const [checked, setChecked] = useControllable<"checked", CheckedState>(
-        "Checkbox",
-        "checked",
-        props.checked,
-        props.defaultChecked,
-        props.onCheckedChange,
-        false,
-    );
-    const indeterminate = checked === "indeterminate";
+    const machineId = useId();
+    const service = useMachine(checkbox.machine, {
+        id: machineId,
+        checked: props.checked,
+        defaultChecked: props.defaultChecked,
+        onCheckedChange: props.onCheckedChange,
+        disabled: props.disabled,
+        invalid: props.invalid,
+        readOnly: props.readOnly,
+    });
+    const api = checkbox.createApi(service);
+    const checked = api.checkedState;
+    const indeterminate = api.indeterminate;
     const indication = useSurfaceIndication(INDICATION!, {
         indication: props.indication,
         interactionSource: props.interactionSource,
-        disabled: props.disabled,
+        disabled: api.disabled,
     });
     const {
         styles: s,
@@ -77,11 +83,11 @@ function CheckboxImpl(props: CheckboxProps): ReactNode {
         "checkbox",
         indication.select(checkboxSelection(props)),
         indication.states({
-            checked: checked === true,
+            checked: api.checked,
             ...(indeterminate ? { indeterminate: true } : {}),
-            ...(props.disabled ? { disabled: true } : {}),
-            ...(props.invalid ? { invalid: true } : {}),
-            ...(props.readOnly ? { readOnly: true } : {}),
+            ...(api.disabled ? { disabled: true } : {}),
+            ...(api.invalid ? { invalid: true } : {}),
+            ...(api.readOnly ? { readOnly: true } : {}),
         }),
     );
     const id = (part: CheckboxPart) =>
@@ -89,9 +95,9 @@ function CheckboxImpl(props: CheckboxProps): ReactNode {
     const slot = nativeSlots(props);
     const keys = useCheckKeys(
         () => {
-            if (!props.readOnly) setChecked(checked !== true);
+            api.toggleChecked();
         },
-        props.disabled,
+        api.disabled,
         indication.handlers.onPressIn,
     );
     const slop = touchTargetSlopOf(s.root ?? {}, s.touchTarget);

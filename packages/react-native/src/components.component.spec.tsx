@@ -485,6 +485,11 @@ describe("controlled and uncontrolled state", () => {
         expect((byTestId("pf-select-input") as HTMLInputElement).value).toBe(
             "Large",
         );
+        expect(
+            document
+                .querySelector('[role="combobox"]')!
+                .getAttribute("aria-expanded"),
+        ).toBe("false");
     });
 
     it("toggles a multiple select's options without closing, showing them selected and summarised", async () => {

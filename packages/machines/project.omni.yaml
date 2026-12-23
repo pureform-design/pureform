@@ -11,6 +11,10 @@ dependencies:
     - "@pureform/vitest-config"
     - "@pureform/js-effects"
     - "@pureform/binding-core"
+    - "@pureform/fsm-collections"
+    - "@pureform/fsm-behaviors"
+    - "@pureform/fsm-core"
+    - "@pureform/fsm-host"
 
 tasks:
   test:unit:

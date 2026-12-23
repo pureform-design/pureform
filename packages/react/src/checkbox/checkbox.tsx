@@ -9,18 +9,21 @@ import type {
     CheckedState,
 } from "@pureform/binding-core";
 import {
-    checkboxNativeDefault,
-    checkboxResetState,
-} from "@pureform/binding-web";
-import {
     checkboxInputProps,
     checkboxMachineProps,
     checkboxMarkProps,
+    checkboxNativeDefault,
+    checkboxResetState,
+    connectCheckboxWeb,
+    syncCheckedInput,
+    type CheckboxWebApi,
 } from "@pureform/binding-web";
-import { syncCheckedInput } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as checkbox from "@pureform/machines/checkbox";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type MouseEvent,
@@ -35,7 +38,6 @@ import {
 import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { useOwnInteractionSource } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -48,7 +50,7 @@ type Anatomy = typeof checkboxAnatomy;
 /** What Root shares with its parts. */
 interface CheckboxContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: checkbox.Api<PropTypes>;
+    readonly api: CheckboxWebApi;
     readonly readOnly: boolean | undefined;
     readonly setInput: (input: HTMLInputElement | null) => void;
     /** Puts the input back to the controlled value after a click; see `Input`. Stable. */
@@ -85,7 +87,19 @@ function Root(props: CheckboxRootProps): ReactNode {
         ...checkboxMachineProps(props, fieldsetDisabled),
         ...checked.machineProps,
     });
-    const api = checkbox.connect(service, normalizeProps);
+    const rootRef = usePartRef(service, "root");
+    const inputPartRef = usePartRef(service, "input");
+    const bindInput = useCallback(
+        (element: HTMLInputElement | null) => {
+            setInput(element);
+            inputPartRef(element);
+        },
+        [inputPartRef],
+    );
+    const api = connectCheckboxWeb(service, normalizeReactProps);
+    useLayoutEffect(() => {
+        if (input) syncCheckedInput(input, api.checkedState);
+    }, [input, api.checkedState]);
     useFormReset(input, {
         resetsTo: checkboxNativeDefault(checked.resetsTo),
         onBeforeReset: checked.beforeReset,
@@ -127,7 +141,7 @@ function Root(props: CheckboxRootProps): ReactNode {
                 scope,
                 api,
                 readOnly: props.readOnly,
-                setInput,
+                setInput: bindInput,
                 restoreInput,
             }}
         >
@@ -135,7 +149,8 @@ function Root(props: CheckboxRootProps): ReactNode {
                 element: "label",
                 as,
                 machine: api.getRootProps(),
-                states: { pressed: service.context.get("active") as boolean },
+                ref: rootRef,
+                states: { pressed: api.pressed },
                 props: rest,
             })}
         </context.Provider>

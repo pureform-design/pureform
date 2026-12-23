@@ -16,9 +16,8 @@ import type {
     FabRootOwnProps,
     IconOnlyName,
 } from "@pureform/binding-core";
+import type { ButtonWebApi } from "@pureform/binding-web";
 import { fabMachineProps } from "@pureform/binding-web";
-import type * as button from "@pureform/machines/button";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, ReactNode } from "react";
 
 import { isDev } from "../env";
@@ -34,7 +33,7 @@ type Anatomy = typeof fabAnatomy;
 /** What Root shares with its parts. */
 interface FabContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: button.Api<PropTypes>;
+    readonly api: ButtonWebApi;
 }
 
 const context = createPartContext<FabContextValue>("Fab");
@@ -59,7 +58,7 @@ export interface FabIconProps extends FabPartProps {
 
 /** The FAB's root: a native `<button>` that runs the machine and shares it with its parts. */
 function Root(props: FabRootProps): ReactNode {
-    const { api, source } = usePressable(
+    const { api, source, rootRef } = usePressable(
         "Fab",
         { interactionSource: props.interactionSource },
         fabMachineProps(props),
@@ -77,6 +76,7 @@ function Root(props: FabRootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
+                ref: rootRef,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

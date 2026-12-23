@@ -38,7 +38,10 @@
         "@pureform/binding-core": "workspace:^",
         "@pureform/core": "workspace:^",
         "@pureform/css-lowering": "workspace:^",
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-web": "workspace:^",
         "@pureform/js-effects": "workspace:^",
+        "@pureform/machines": "workspace:^",
         "@pureform/styling": "workspace:^",
         "@pureform/styling-web": "workspace:^",
         "@pureform/web-contracts": "workspace:^"

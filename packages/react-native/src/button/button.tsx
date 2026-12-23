@@ -11,12 +11,15 @@ import type {
     ChangeDetails,
     InteractiveProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as button from "@pureform/machines/button";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import type { GestureResponderEvent } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -82,16 +85,20 @@ const pick = <P extends object, K extends keyof P>(
 
 function ButtonImpl(props: ButtonProps): ReactNode {
     const nativeSlots = useNativeSlotReader("button");
-    const disabled = props.disabled ?? false;
+    const machineId = useId();
     const toggle = isToggle(props);
-    const [on, setOn] = useControllable(
-        "Button",
-        "selected",
-        props.selected,
-        props.defaultSelected,
-        props.onSelectedChange,
-        false,
-    );
+    const service = useMachine(button.machine, {
+        id: machineId,
+        disabled: props.disabled,
+        toggle,
+        selected: props.selected,
+        defaultSelected: props.defaultSelected,
+        onSelectedChange: props.onSelectedChange,
+        interactionSource: props.interactionSource,
+    });
+    const api = button.createApi(service);
+    const disabled = api.disabled;
+    const on = api.selected;
     const indication = useSurfaceIndication(INDICATION!, {
         indication: props.indication,
         interactionSource: props.interactionSource,
@@ -142,7 +149,7 @@ function ButtonImpl(props: ButtonProps): ReactNode {
                 "root",
                 "onPress",
                 (event: GestureResponderEvent) => {
-                    if (toggle) setOn(!on);
+                    if (toggle) api.toggleSelected();
                     props.onPress?.(event);
                 },
             )}
