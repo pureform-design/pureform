@@ -271,7 +271,8 @@ function SelectionCell(props: TablePartProps): JSX.Element {
     };
     const merged = merge(omit(props, "unstyled"), {
         get children() {
-            return isPresent(props.children) ? props.children : box();
+            const children = props.children;
+            return isPresent(children) ? children : box();
         },
     });
     return scope.render("selectionCell", {

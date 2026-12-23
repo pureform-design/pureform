@@ -61,8 +61,18 @@ import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
-import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
+import {
+    createIconSlot,
+    createSlotProps,
+    Present,
+    useComponent,
+} from "../parts";
+import type {
+    ComponentScope,
+    IconSlot,
+    MenuScopeProps,
+    SlotKeyedProps,
+} from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -440,6 +450,9 @@ const READY_MADE_PROPS = [
 function ReadyMadeContent(props: {
     readonly own: SelectProps;
     readonly slots: (part: PartName<Anatomy>) => PartProps;
+    readonly leadingIcon: IconSlot;
+    readonly prefixText: Accessor<JSX.Element>;
+    readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
     const { items, supportingTextId, errorText } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
@@ -506,19 +519,25 @@ function ReadyMadeContent(props: {
             }}
         </For>
     );
+    const supportingTextContent = createMemo(() => own.supportingText);
     const showsSupporting = createMemo(
-        () => isPresent(own.supportingText) || errorText() !== undefined,
+        () => isPresent(supportingTextContent()) || errorText() !== undefined,
     );
     return (
         <>
             <Container {...container}>
-                <Show when={isPresent(own.leadingIcon)}>
-                    <LeadingIcon {...leadingIcon}>
-                        {own.leadingIcon}
+                <Show when={isPresent(props.leadingIcon.content())}>
+                    <LeadingIcon
+                        {...leadingIcon}
+                        ref={props.leadingIcon.ref(leadingIcon)}
+                    >
+                        {props.leadingIcon.content()}
                     </LeadingIcon>
                 </Show>
-                <Show when={isPresent(own.prefixText)}>
-                    <PrefixText {...prefixText}>{own.prefixText}</PrefixText>
+                <Show when={isPresent(props.prefixText())}>
+                    <PrefixText {...prefixText}>
+                        {props.prefixText()}
+                    </PrefixText>
                 </Show>
                 <Input
                     aria-label={own["aria-label"]}
@@ -529,21 +548,22 @@ function ReadyMadeContent(props: {
                     }
                     {...input}
                 />
-                <Show when={isPresent(own.suffixText)}>
-                    <SuffixText {...suffixText}>{own.suffixText}</SuffixText>
+                <Show when={isPresent(props.suffixText())}>
+                    <SuffixText {...suffixText}>
+                        {props.suffixText()}
+                    </SuffixText>
                 </Show>
                 <Label {...label}>{own.label}</Label>
                 <TrailingIcon {...trailingIcon}>
-                    {isPresent(own.trailingIcon) ? (
-                        own.trailingIcon
-                    ) : (
-                        <DropDownArrow />
-                    )}
+                    <Present
+                        value={own.trailingIcon}
+                        fallback={<DropDownArrow />}
+                    />
                 </TrailingIcon>
             </Container>
             <Show when={showsSupporting()}>
                 <SupportingText {...supportingText}>
-                    {own.supportingText}
+                    {supportingTextContent()}
                 </SupportingText>
             </Show>
             <HiddenSelect {...hiddenSelect} />
@@ -586,15 +606,24 @@ function ReadyMade(props: SelectProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as SelectRootProps;
     // The root's slot props are an element's, whose `id` also takes `false`.
     const root = slots("root") as object;
+    const leadingIcon = createIconSlot(() => props.leadingIcon);
+    const prefixText = createMemo(() => props.prefixText);
+    const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(props.leadingIcon) || undefined}
-            prefixText={isPresent(props.prefixText) || undefined}
-            suffixText={isPresent(props.suffixText) || undefined}
+            leadingIcon={isPresent(leadingIcon.content()) || undefined}
+            prefixText={isPresent(prefixText()) || undefined}
+            suffixText={isPresent(suffixText()) || undefined}
             {...root}
         >
-            <ReadyMadeContent own={props} slots={slots} />
+            <ReadyMadeContent
+                own={props}
+                slots={slots}
+                leadingIcon={leadingIcon}
+                prefixText={prefixText}
+                suffixText={suffixText}
+            />
         </Root>
     );
 }

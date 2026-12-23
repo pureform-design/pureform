@@ -5,7 +5,6 @@
 
 import { switchControlAnatomy } from "@pureform/anatomy";
 import {
-    isPresent,
     SWITCH_CONTENT_PROPS,
     SWITCH_INPUT_LABEL_PROPS,
     SWITCH_ROOT_PROPS,
@@ -27,7 +26,6 @@ import {
     createUniqueId,
     flush,
     omit,
-    Show,
     untrack,
 } from "solid-js";
 
@@ -37,7 +35,7 @@ import { useOwnInteractionSource } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
@@ -239,7 +237,6 @@ const READY_MADE_PROPS = [
 
 /** The ready-made switch: every part, in the preset's structure; the icon only when given. */
 function ReadyMade(props: SwitchProps): JSX.Element {
-    const hasIcon = createMemo(() => isPresent(props.icon));
     const slots = createSlotProps(props);
     const own = omit(props, ...READY_MADE_PROPS) as SwitchRootProps;
     // The root's slot props are an element's, whose `id` also takes `false`.
@@ -262,9 +259,9 @@ function ReadyMade(props: SwitchProps): JSX.Element {
             <Track {...track}>
                 <StateLayer {...stateLayer} />
                 <Handle {...handle}>
-                    <Show when={hasIcon()}>
-                        <Icon {...icon}>{props.icon}</Icon>
-                    </Show>
+                    <Present value={props.icon}>
+                        {(content) => <Icon {...icon}>{content()}</Icon>}
+                    </Present>
                 </Handle>
             </Track>
         </Root>

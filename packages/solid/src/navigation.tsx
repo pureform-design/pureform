@@ -13,7 +13,6 @@ import type {
     TestIdOverride,
 } from "@pureform/anatomy";
 import {
-    isPresent,
     NAVIGATION_CONTENT_PROPS,
     NAVIGATION_ITEM_PROPS,
     NAVIGATION_ROOT_PROPS,
@@ -65,7 +64,7 @@ import type { ItemInteractionSources } from "./interaction";
 import { mergeProps, normalizeProps, useMachine } from "./internal/zag";
 import type { PropTypes } from "./internal/zag";
 import { createPartContext } from "./part-context";
-import { createSlotProps, useComponent } from "./parts";
+import { createSlotProps, Present, useComponent } from "./parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
@@ -427,7 +426,10 @@ export function createNavigation<C extends NavigationComponent>(config: {
 
     /** The destination's icon, hidden from assistive technology; an icon font draws it filled
      *  while the destination is current. */
-    function Icon(props: NavigationIconProps): JSX.Element {
+    function renderIcon(
+        props: NavigationIconProps,
+        optional: boolean,
+    ): JSX.Element {
         const { scope, api } = context.use("Icon");
         itemContext.use("Icon");
         const rest = omit(props, "unstyled", "mirror");
@@ -437,7 +439,16 @@ export function createNavigation<C extends NavigationComponent>(config: {
             states: () => ({ mirrored: props.mirror }),
             unstyled: () => props.unstyled,
             props: rest,
+            optional,
         });
+    }
+
+    function Icon(props: NavigationIconProps): JSX.Element {
+        return renderIcon(props, false);
+    }
+
+    function OptionalIcon(props: NavigationIconProps): JSX.Element {
+        return renderIcon(props, true);
     }
 
     /** The destination's label, which names it. */
@@ -492,14 +503,12 @@ export function createNavigation<C extends NavigationComponent>(config: {
             >
                 <Indicator {...slots("indicator", copy)}>
                     <ActiveIndicator {...slots("activeIndicator", copy)} />
-                    <Show when={isPresent(item().icon)}>
-                        <Icon
-                            mirror={item().mirrorIcon}
-                            {...slots("icon", copy)}
-                        >
-                            {item().icon}
-                        </Icon>
-                    </Show>
+                    <OptionalIcon
+                        mirror={item().mirrorIcon}
+                        {...slots("icon", copy)}
+                    >
+                        {item().icon}
+                    </OptionalIcon>
                 </Indicator>
                 <Label {...slots("label", copy)}>{item().label}</Label>
             </Item>
@@ -534,8 +543,12 @@ export function createNavigation<C extends NavigationComponent>(config: {
         return (
             <ModalSlots value={modal}>
                 <Root {...own} {...root}>
-                    <Show when={hasHeader && isPresent(props.header)}>
-                        <Header {...header}>{props.header}</Header>
+                    <Show when={hasHeader}>
+                        <Present value={props.header}>
+                            {(content) => (
+                                <Header {...header}>{content()}</Header>
+                            )}
+                        </Present>
                     </Show>
                     <For each={sections()} keyed={false}>
                         {(section) => (

@@ -13,7 +13,6 @@ import {
     appBarDrawnState,
     appBarScrollState,
     appBarSelection,
-    isPresent,
 } from "@pureform/binding-core";
 import type {
     AppBarContentProps,
@@ -33,7 +32,7 @@ import {
 } from "solid-js";
 
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { SearchBar } from "../search-bar/search-bar";
@@ -230,16 +229,20 @@ function ReadyMadeParts(
                 when={props.searchBarProps}
                 fallback={
                     <>
-                        <Show when={isPresent(props.headline)}>
-                            <Headline {...props.slots("headline")}>
-                                {props.headline}
-                            </Headline>
-                        </Show>
-                        <Show when={isPresent(props.subtitle)}>
-                            <Subtitle {...props.slots("subtitle")}>
-                                {props.subtitle}
-                            </Subtitle>
-                        </Show>
+                        <Present value={props.headline}>
+                            {(content) => (
+                                <Headline {...props.slots("headline")}>
+                                    {content()}
+                                </Headline>
+                            )}
+                        </Present>
+                        <Present value={props.subtitle}>
+                            {(content) => (
+                                <Subtitle {...props.slots("subtitle")}>
+                                    {content()}
+                                </Subtitle>
+                            )}
+                        </Present>
                     </>
                 }
             >

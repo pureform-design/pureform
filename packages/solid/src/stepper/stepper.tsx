@@ -51,7 +51,7 @@ import type { PropTypes } from "../internal/zag";
 import { useCollapsible } from "../motion";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
-import { createSlotProps, plainParts, useComponent } from "../parts";
+import { createSlotProps, plainParts, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { pickerAction } from "../picker-actions";
 import type { PartProps } from "../props";
@@ -370,10 +370,11 @@ function StepIndicator(props: {
     readonly slot: object;
 }): JSX.Element {
     const { api } = context.use("Indicator");
+    const iconContent = createMemo(() => props.item.icon);
     const kind = () =>
         stepperIndicator(props.item, {
             completed: api().getItemState({ index: props.index }).completed,
-            hasIcon: isPresent(props.item.icon),
+            hasIcon: isPresent(iconContent()),
         });
     return (
         <Indicator {...props.slot}>
@@ -382,7 +383,7 @@ function StepIndicator(props: {
             ) : kind() === "check" ? (
                 <ToastIcon type="success" />
             ) : kind() === "icon" ? (
-                props.item.icon
+                iconContent()
             ) : (
                 props.index + 1
             )}
@@ -397,11 +398,13 @@ function StepContent(props: {
     readonly slot: object;
 }): JSX.Element {
     return (
-        <Show when={isPresent(props.entry().content)}>
-            <Content index={props.index} {...props.slot}>
-                {props.entry().content}
-            </Content>
-        </Show>
+        <Present value={props.entry().content}>
+            {(content) => (
+                <Content index={props.index} {...props.slot}>
+                    {content()}
+                </Content>
+            )}
+        </Present>
     );
 }
 
@@ -471,16 +474,22 @@ function Steps(
                                         item={entry()}
                                         slot={slots("indicator", step)}
                                     />
-                                    <Show when={isPresent(entry().label)}>
-                                        <Label {...slots("label", step)}>
-                                            {entry().label}
-                                        </Label>
-                                    </Show>
-                                    <Show when={isPresent(entry().caption)}>
-                                        <Caption {...slots("caption", step)}>
-                                            {entry().caption}
-                                        </Caption>
-                                    </Show>
+                                    <Present value={entry().label}>
+                                        {(label) => (
+                                            <Label {...slots("label", step)}>
+                                                {label()}
+                                            </Label>
+                                        )}
+                                    </Present>
+                                    <Present value={entry().caption}>
+                                        {(caption) => (
+                                            <Caption
+                                                {...slots("caption", step)}
+                                            >
+                                                {caption()}
+                                            </Caption>
+                                        )}
+                                    </Present>
                                 </Trigger>
                                 <Show when={index < props.items.length - 1}>
                                     <Separator {...slots("separator", step)} />

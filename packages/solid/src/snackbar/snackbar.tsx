@@ -40,7 +40,7 @@ import { useMachineButton } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { PartProps } from "../props";
@@ -239,23 +239,23 @@ function ReadyMade(props: SnackbarProps): JSX.Element {
     const actions = slots("actions");
     const action = slots("action");
     const close = slots("close");
+    const actionContent = createMemo(() => props.action);
     return (
         <Root {...own} {...root}>
             <SupportingText {...supportingText}>
                 {props.supportingText}
             </SupportingText>
-            <Show when={isPresent(props.action) || props.closeLabel}>
+            <Show when={isPresent(actionContent()) || props.closeLabel}>
                 <Actions {...actions}>
-                    <Show when={isPresent(props.action)}>
-                        <Action {...action}>{props.action}</Action>
+                    <Show when={isPresent(actionContent())}>
+                        <Action {...action}>{actionContent()}</Action>
                     </Show>
                     <Show when={props.closeLabel}>
                         <Close aria-label={props.closeLabel} {...close}>
-                            {isPresent(props.closeIcon) ? (
-                                props.closeIcon
-                            ) : (
-                                <CloseIcon />
-                            )}
+                            <Present
+                                value={props.closeIcon}
+                                fallback={<CloseIcon />}
+                            />
                         </Close>
                     </Show>
                 </Actions>

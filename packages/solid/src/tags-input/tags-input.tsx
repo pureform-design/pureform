@@ -48,8 +48,18 @@ import {
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
-import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
+import {
+    createIconSlot,
+    createSlotProps,
+    Present,
+    useComponent,
+} from "../parts";
+import type {
+    ComponentScope,
+    IconSlot,
+    InnerPropsOf,
+    SlotKeyedProps,
+} from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -337,7 +347,7 @@ function ChipTouchTarget(props: TagsInputPartProps): JSX.Element {
     });
 }
 
-const decoration = (part: "avatar" | "icon", name: string) =>
+const decoration = (part: "avatar" | "icon", name: string, optional = false) =>
     function Decoration(props: TagsInputIconProps): JSX.Element {
         const { chips, api } = context.use(name);
         const rest = omit(props, "unstyled", "mirror");
@@ -347,6 +357,7 @@ const decoration = (part: "avatar" | "icon", name: string) =>
             states: () => ({ mirrored: props.mirror }),
             unstyled: () => props.unstyled,
             props: rest,
+            optional,
         });
     };
 
@@ -354,6 +365,7 @@ const decoration = (part: "avatar" | "icon", name: string) =>
 const ChipAvatar = decoration("avatar", "ChipAvatar");
 /** A chip's leading icon, when it has no avatar. Render it only when there's one. */
 const ChipIcon = decoration("icon", "ChipIcon");
+const OptionalChipIcon = decoration("icon", "ChipIcon", true);
 
 /** A chip's text: its value, unless given other children. */
 function ChipLabel(props: TagsInputPartProps): JSX.Element {
@@ -417,6 +429,8 @@ const READY_MADE_PROPS = [
 function Content(props: {
     readonly own: TagsInputProps;
     readonly slots: (part: string) => PartProps;
+    readonly leadingIcon: IconSlot;
+    readonly trailingIcon: IconSlot;
 }): JSX.Element {
     const { api, error } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
@@ -440,54 +454,66 @@ function Content(props: {
     const chipIconPart = chip("icon");
     const chipLabel = chip("label");
     const chipRemove = chip("remove");
+    const supportingTextContent = createMemo(() => own.supportingText);
     return (
         <>
             <Container {...props.slots("container")}>
-                <Show when={isPresent(own.leadingIcon)}>
-                    <LeadingIcon {...props.slots("leadingIcon")}>
-                        {own.leadingIcon}
+                <Show when={isPresent(props.leadingIcon.content())}>
+                    <LeadingIcon
+                        {...props.slots("leadingIcon")}
+                        ref={props.leadingIcon.ref(props.slots("leadingIcon"))}
+                    >
+                        {props.leadingIcon.content()}
                     </LeadingIcon>
                 </Show>
                 <For each={api().value}>
                     {(value, index) => (
                         <Chip {...chipRoot} value={value} index={index()}>
                             <ChipTouchTarget {...chipTouchTarget} />
-                            <Show
-                                when={isPresent(avatar(value))}
+                            <Present
+                                value={avatar(value)}
                                 fallback={
-                                    <Show when={isPresent(chipIcon(value))}>
-                                        <ChipIcon {...chipIconPart}>
-                                            {chipIcon(value)}
-                                        </ChipIcon>
-                                    </Show>
+                                    <OptionalChipIcon {...chipIconPart}>
+                                        {chipIcon(value)}
+                                    </OptionalChipIcon>
                                 }
                             >
-                                <ChipAvatar {...chipAvatar}>
-                                    {avatar(value)}
-                                </ChipAvatar>
-                            </Show>
+                                {(content) => (
+                                    <ChipAvatar {...chipAvatar}>
+                                        {content()}
+                                    </ChipAvatar>
+                                )}
+                            </Present>
                             <ChipLabel {...chipLabel} />
                             <ChipRemove {...chipRemove}>
-                                {isPresent(own.removeIcon) ? (
-                                    own.removeIcon
-                                ) : (
-                                    <CloseIcon />
-                                )}
+                                <Present
+                                    value={own.removeIcon}
+                                    fallback={<CloseIcon />}
+                                />
                             </ChipRemove>
                         </Chip>
                     )}
                 </For>
                 <Input {...props.slots("input")} />
                 <Label {...props.slots("label")}>{own.label}</Label>
-                <Show when={isPresent(own.trailingIcon)}>
-                    <TrailingIcon {...props.slots("trailingIcon")}>
-                        {own.trailingIcon}
+                <Show when={isPresent(props.trailingIcon.content())}>
+                    <TrailingIcon
+                        {...props.slots("trailingIcon")}
+                        ref={props.trailingIcon.ref(
+                            props.slots("trailingIcon"),
+                        )}
+                    >
+                        {props.trailingIcon.content()}
                     </TrailingIcon>
                 </Show>
             </Container>
-            <Show when={isPresent(own.supportingText) || error() !== undefined}>
+            <Show
+                when={
+                    isPresent(supportingTextContent()) || error() !== undefined
+                }
+            >
                 <SupportingText {...props.slots("supportingText")}>
-                    {own.supportingText}
+                    {supportingTextContent()}
                 </SupportingText>
             </Show>
         </>
@@ -501,14 +527,21 @@ function ReadyMade(props: TagsInputProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as TagsInputRootProps;
     // The root's slot props are an element's, whose `id` also takes `false`.
     const root = slots("root") as object;
+    const leadingIcon = createIconSlot(() => props.leadingIcon);
+    const trailingIcon = createIconSlot(() => props.trailingIcon);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(props.leadingIcon) || undefined}
-            trailingIcon={isPresent(props.trailingIcon) || undefined}
+            leadingIcon={isPresent(leadingIcon.content()) || undefined}
+            trailingIcon={isPresent(trailingIcon.content()) || undefined}
             {...root}
         >
-            <Content own={props} slots={slots} />
+            <Content
+                own={props}
+                slots={slots}
+                leadingIcon={leadingIcon}
+                trailingIcon={trailingIcon}
+            />
         </Root>
     );
 }

@@ -25,7 +25,7 @@ import { type Accessor, merge, omit, Show } from "solid-js";
 import { useMachineButton } from "../interaction";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, machinePart, useComponent } from "../parts";
+import { createSlotProps, machinePart, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useTimeMachine } from "../time";
@@ -114,8 +114,9 @@ const field = (of: TimePickerView, name: string) =>
                         omit(props.labelProps ?? {}, "unstyled"),
                         {
                             get children() {
-                                return isPresent(props.label)
-                                    ? props.label
+                                const label = props.label;
+                                return isPresent(label)
+                                    ? label
                                     : api().translations[of];
                             },
                         },
@@ -216,9 +217,10 @@ function ReadyMadeParts(
     return (
         <>
             <Headline {...slots("headline")}>
-                {isPresent(props.headline)
-                    ? props.headline
-                    : TIME_INPUT_HEADLINE}
+                <Present
+                    value={props.headline}
+                    fallback={TIME_INPUT_HEADLINE}
+                />
             </Headline>
             <Body {...slots("body")}>
                 <HourField
@@ -243,9 +245,11 @@ function ReadyMadeParts(
                     </PeriodSelector>
                 </Show>
             </Body>
-            <Show when={isPresent(props.actions)}>
-                <Actions {...slots("actions")}>{props.actions}</Actions>
-            </Show>
+            <Present value={props.actions}>
+                {(actions) => (
+                    <Actions {...slots("actions")}>{actions()}</Actions>
+                )}
+            </Present>
         </>
     );
 }

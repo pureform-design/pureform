@@ -38,8 +38,8 @@ import { useFormReset } from "./form";
 import { normalizeProps, useMachine } from "./internal/zag";
 import type { PropTypes } from "./internal/zag";
 import { createPartContext } from "./part-context";
-import { createSlotProps, useComponent } from "./parts";
-import type { ComponentScope, SlotKeyedProps } from "./parts";
+import { createIconSlot, createSlotProps, useComponent } from "./parts";
+import type { ComponentScope, IconSlot, SlotKeyedProps } from "./parts";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
 import { useDirection } from "./provider";
@@ -342,6 +342,10 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
     function Content(props: {
         readonly own: ReadyMadeProps;
         readonly slots: (part: string) => PartProps;
+        readonly leadingIcon: IconSlot;
+        readonly trailingIcon: IconSlot;
+        readonly prefixText: Accessor<JSX.Element>;
+        readonly suffixText: Accessor<JSX.Element>;
     }): JSX.Element {
         const { api, secure } = context.use("Root");
         // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
@@ -357,9 +361,11 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
         const label = slots("label");
         const trailingIcon = slots("trailingIcon");
         const supportingText = slots("supportingText");
+        const supportingTextContent = createMemo(() => own.supportingText);
         const showsSupporting = createMemo(
             () =>
-                isPresent(own.supportingText) || api().errorText !== undefined,
+                isPresent(supportingTextContent()) ||
+                api().errorText !== undefined,
         );
         const inputProps = () => {
             const picked: Record<string, unknown> = {};
@@ -372,40 +378,50 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
         const supporting = () => (
             <Show when={showsSupporting()}>
                 <SupportingText {...supportingText}>
-                    {own.supportingText}
+                    {supportingTextContent()}
                 </SupportingText>
             </Show>
         );
         return (
             <>
                 <Container {...container}>
-                    <Show when={isPresent(own.leadingIcon)}>
+                    <Show when={isPresent(props.leadingIcon.content())}>
                         <LeadingIcon
                             mirror={own.mirrorLeadingIcon}
                             {...leadingIcon}
+                            ref={props.leadingIcon.ref(leadingIcon)}
                         >
-                            {own.leadingIcon}
+                            {props.leadingIcon.content()}
                         </LeadingIcon>
                     </Show>
-                    <Show when={config.affixes && isPresent(own.prefixText)}>
+                    <Show
+                        when={config.affixes && isPresent(props.prefixText())}
+                    >
                         <PrefixText {...prefixText}>
-                            {own.prefixText}
+                            {props.prefixText()}
                         </PrefixText>
                     </Show>
                     <Input {...inputProps()} {...input} />
-                    <Show when={config.affixes && isPresent(own.suffixText)}>
+                    <Show
+                        when={config.affixes && isPresent(props.suffixText())}
+                    >
                         <SuffixText {...suffixText}>
-                            {own.suffixText}
+                            {props.suffixText()}
                         </SuffixText>
                     </Show>
                     <Label {...label}>{own.label}</Label>
-                    <Show when={isPresent(own.trailingIcon) || secure()}>
+                    <Show
+                        when={
+                            isPresent(props.trailingIcon.content()) || secure()
+                        }
+                    >
                         <TrailingIcon
                             mirror={own.mirrorTrailingIcon}
                             {...trailingIcon}
+                            ref={props.trailingIcon.ref(trailingIcon)}
                         >
-                            {isPresent(own.trailingIcon) ? (
-                                own.trailingIcon
+                            {isPresent(props.trailingIcon.content()) ? (
+                                props.trailingIcon.content()
                             ) : (
                                 <VisibilityIcon off={api().revealed} />
                             )}
@@ -430,22 +446,39 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
         ) as RootProps;
         // The root's slot props are an element's, whose `id` also takes `false`.
         const root = slots("root") as object;
+        const leadingIcon = createIconSlot(() => props.leadingIcon);
+        const trailingIcon = createIconSlot(() => props.trailingIcon);
+        const prefixText = createMemo(() =>
+            config.affixes ? props.prefixText : undefined,
+        );
+        const suffixText = createMemo(() =>
+            config.affixes ? props.suffixText : undefined,
+        );
         return (
             <Root
                 {...own}
-                leadingIcon={isPresent(props.leadingIcon) || undefined}
+                leadingIcon={isPresent(leadingIcon.content()) || undefined}
                 trailingIcon={
-                    isPresent(props.trailingIcon) || !!props.secure || undefined
+                    isPresent(trailingIcon.content()) ||
+                    !!props.secure ||
+                    undefined
                 }
                 prefixText={
-                    (config.affixes && isPresent(props.prefixText)) || undefined
+                    (config.affixes && isPresent(prefixText())) || undefined
                 }
                 suffixText={
-                    (config.affixes && isPresent(props.suffixText)) || undefined
+                    (config.affixes && isPresent(suffixText())) || undefined
                 }
                 {...root}
             >
-                <Content own={props} slots={slots} />
+                <Content
+                    own={props}
+                    slots={slots}
+                    leadingIcon={leadingIcon}
+                    trailingIcon={trailingIcon}
+                    prefixText={prefixText}
+                    suffixText={suffixText}
+                />
             </Root>
         );
     }

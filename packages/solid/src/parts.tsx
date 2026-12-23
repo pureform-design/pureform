@@ -597,17 +597,82 @@ export function iconParts<A extends ComponentAnatomy, P extends IconPartProps>(
     };
 }
 
-/** A part shown only while its children are there (`isPresent`), for text whose double read
- *  costs nothing; an icon part takes `optional` instead, to build its content once. */
+/** A single-evaluation icon slot whose content runs inside an `IconPartContext` bound to the
+ *  icon part element via `ref`. */
+export interface IconSlot {
+    readonly content: Accessor<JSX.Element>;
+    readonly ref: (part?: { readonly ref?: unknown }) => JSX.Ref<HTMLElement>;
+}
+
+/** Captures a JSX icon prop once inside an `IconPartContext` bound to `ref`, so a ready-made can
+ *  read presence (e.g. for Root's variant flag) without evaluating the icon outside its icon
+ *  part's context or evaluating it twice. Pass the slot's part props to `ref(part)` on the icon
+ *  part element so any user `ref` is preserved without tracking. */
+export function createIconSlot(read: () => JSX.Element): IconSlot {
+    const [element, setElement] = createSignal<Element | undefined>();
+    const scoped: unknown = IconPartContext({
+        value: element,
+        get children() {
+            return read();
+        },
+    });
+    // Unwrap zero-argument reactive accessors (matching Solid's `flatten()` / `insert()`) so
+    // `isPresent(content())` sees the resolved value (`undefined` when absent) rather than an
+    // intermediate memo accessor during hydration.
+    const content = createMemo<JSX.Element>(() => {
+        let value = scoped;
+        while (typeof value === "function" && value.length === 0) {
+            value = (value as () => unknown)();
+        }
+        return value as JSX.Element;
+    });
+    return {
+        content,
+        ref: (part) =>
+            [
+                setElement as (el: HTMLElement) => void,
+                part ? untrack(() => part.ref) : undefined,
+            ] as unknown as JSX.Ref<HTMLElement>,
+    };
+}
+
+/** Evaluates `props.value` once in the current owner/context and renders `props.children` (or the
+ *  value itself) only while `isPresent(value)`. */
+export function Present<T>(props: {
+    readonly value: T;
+    readonly fallback?: JSX.Element;
+    readonly children?: (value: Accessor<T>) => JSX.Element;
+}): JSX.Element {
+    return (
+        <Show
+            when={(() => {
+                const value = props.value;
+                return isPresent(value) ? { value } : false;
+            })()}
+            fallback={props.fallback}
+        >
+            {(box) =>
+                props.children
+                    ? props.children(() => box().value)
+                    : ((() => box().value) as unknown as JSX.Element)
+            }
+        </Show>
+    );
+}
+
+/** A part shown only while its children are there (`isPresent`), evaluating its children once. */
 export const whenPresent =
     <P extends { readonly children?: JSX.Element }>(
         Part: (props: P) => JSX.Element,
     ) =>
-    (props: P): JSX.Element => (
-        <Show when={isPresent(props.children)}>
-            <Part {...props} />
-        </Show>
-    );
+    (props: P): JSX.Element => {
+        const rest = omit(props, "children") as P;
+        return (
+            <Present value={props.children}>
+                {(content) => <Part {...rest}>{content()}</Part>}
+            </Present>
+        );
+    };
 
 /** A plain part's props: the element's own, and the part's `unstyled`. */
 export interface PlainPartProps extends PartProps {

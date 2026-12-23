@@ -7,6 +7,7 @@
 import { sliderAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    isPresent,
     SLIDER_INPUT_LABEL_PROPS,
     SLIDER_ROOT_PROPS,
     sameSliderInsetIcon,
@@ -52,7 +53,7 @@ import { useOwnInteractionSource } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createIconSlot, createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -194,7 +195,11 @@ function InsetIcon(props: SliderPartProps): JSX.Element {
     // The root's length along the axis, kept by an observer on the icon's parent (the root).
     const [length, setLength] = createSignal(0);
     let observer: ResizeObserver | undefined;
-    onCleanup(() => observer?.disconnect());
+    let disposed = false;
+    onCleanup(() => {
+        disposed = true;
+        observer?.disconnect();
+    });
     // The theme's `insetIconSize`, `insetIconPadding` and `handleClearance`, read from the
     // layout once it's drawn.
     const [measures, setMeasures] = createSignal<SliderInsetIconMeasures>();
@@ -239,6 +244,7 @@ function InsetIcon(props: SliderPartProps): JSX.Element {
             observer?.disconnect();
             // The ref runs before the element is placed; its parent is there a turn later.
             queueMicrotask(() => {
+                if (disposed) return;
                 const parent = element.parentElement;
                 if (!parent) return;
                 const read = () => {
@@ -441,6 +447,8 @@ function ReadyMade<V extends SliderValue = number>(
     );
     const own = omit(props, ...READY_MADE_PROPS) as SliderRootProps;
     const root = slots("root") as object;
+    const insetIcon = createIconSlot(() => props.insetIcon);
+    const insetIconSlot = slots("insetIcon");
     const thumbs = createMemo(() => {
         const given = props.value ?? props.defaultValue;
         const count = typeof given === "object" ? given.length : 1;
@@ -452,8 +460,13 @@ function ReadyMade<V extends SliderValue = number>(
             <StartTrack {...slots("startTrack")} />
             <Track {...slots("track")} />
             <ActiveTrack {...slots("activeTrack")} />
-            <Show when={props.insetIcon}>
-                <InsetIcon {...slots("insetIcon")}>{props.insetIcon}</InsetIcon>
+            <Show when={isPresent(insetIcon.content())}>
+                <InsetIcon
+                    {...insetIconSlot}
+                    ref={insetIcon.ref(insetIconSlot)}
+                >
+                    {insetIcon.content()}
+                </InsetIcon>
             </Show>
             <Show when={stops().length > 0}>
                 <MarkerGroup {...slots("markerGroup")}>

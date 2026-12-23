@@ -6,7 +6,6 @@
 
 import { popoverOverlayAnatomy } from "@pureform/anatomy";
 import {
-    isPresent,
     POPOVER_CONTENT_PROPS,
     popoverSelection,
 } from "@pureform/binding-core";
@@ -41,7 +40,7 @@ import {
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -267,24 +266,24 @@ function ReadyMade(props: PopoverProps): JSX.Element {
     const actions = slots("actions");
     return (
         <Root {...own} {...root}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(trigger)}
-                />
-            </Show>
+            <Present value={props.trigger}>
+                {(label) => (
+                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
+                )}
+            </Present>
             <Positioner {...positioner}>
                 <Content {...content}>
-                    <Show when={isPresent(props.heading)}>
-                        <Title {...title}>{props.heading}</Title>
-                    </Show>
-                    <Show when={isPresent(props.body)}>
-                        <Body {...body}>{props.body}</Body>
-                    </Show>
-                    <Show when={isPresent(props.actions)}>
-                        <Actions {...actions}>{props.actions}</Actions>
-                    </Show>
+                    <Present value={props.heading}>
+                        {(content) => <Title {...title}>{content()}</Title>}
+                    </Present>
+                    <Present value={props.body}>
+                        {(content) => <Body {...body}>{content()}</Body>}
+                    </Present>
+                    <Present value={props.actions}>
+                        {(content) => (
+                            <Actions {...actions}>{content()}</Actions>
+                        )}
+                    </Present>
                 </Content>
                 <Show when={props.caret}>
                     <Caret {...caret} />

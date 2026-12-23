@@ -9,7 +9,6 @@ import { menuOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
     hasSubmenu,
-    isPresent,
     MENU_BACK_VALUE,
     MENU_CONTENT_PROPS,
     MENU_ITEM_PROPS,
@@ -86,7 +85,7 @@ import type { ItemInteractionSources } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -467,7 +466,10 @@ function TriggerItem(props: MenuPartProps): JSX.Element {
 }
 
 /** An icon before an item's label, hidden from assistive technology. */
-function ItemLeading(props: MenuIconProps): JSX.Element {
+function renderItemLeading(
+    props: MenuIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("ItemLeading");
     itemContext.use("ItemLeading");
     const rest = omit(props, "unstyled", "mirror");
@@ -477,7 +479,16 @@ function ItemLeading(props: MenuIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function ItemLeading(props: MenuIconProps): JSX.Element {
+    return renderItemLeading(props, false);
+}
+
+function OptionalItemLeading(props: MenuIconProps): JSX.Element {
+    return renderItemLeading(props, true);
 }
 
 /** An item's text: its label and supporting text. */
@@ -517,7 +528,10 @@ function ItemLabel(props: MenuPartProps): JSX.Element {
 }
 
 /** An icon after an item's label, hidden from assistive technology. */
-function ItemTrailing(props: MenuIconProps): JSX.Element {
+function renderItemTrailing(
+    props: MenuIconProps,
+    optional: boolean,
+): JSX.Element {
     const { scope } = context.use("ItemTrailing");
     itemContext.use("ItemTrailing");
     const rest = omit(props, "unstyled", "mirror");
@@ -527,7 +541,16 @@ function ItemTrailing(props: MenuIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function ItemTrailing(props: MenuIconProps): JSX.Element {
+    return renderItemTrailing(props, false);
+}
+
+function OptionalItemTrailing(props: MenuIconProps): JSX.Element {
+    return renderItemTrailing(props, true);
 }
 
 /** Text after an item's label, such as a keyboard shortcut. */
@@ -610,37 +633,39 @@ function Items(props: MenuItemsProps): JSX.Element {
         trailing?: JSX.Element,
     ) => (
         <>
-            <Show when={isPresent(item().leadingIcon)}>
-                <ItemLeading
-                    mirror={item().mirrorLeadingIcon}
-                    {...slot("itemLeading", row)}
-                >
-                    {item().leadingIcon}
-                </ItemLeading>
-            </Show>
+            <OptionalItemLeading
+                mirror={item().mirrorLeadingIcon}
+                {...slot("itemLeading", row)}
+            >
+                {item().leadingIcon}
+            </OptionalItemLeading>
             <ItemContent {...slot("itemContent", row)}>
                 <ItemLabel {...slot("itemLabel", row)}>
                     {item().label}
                 </ItemLabel>
-                <Show when={isPresent(item().supportingText)}>
-                    <ItemSupportingText {...slot("itemSupportingText", row)}>
-                        {item().supportingText}
-                    </ItemSupportingText>
-                </Show>
+                <Present value={item().supportingText}>
+                    {(text) => (
+                        <ItemSupportingText
+                            {...slot("itemSupportingText", row)}
+                        >
+                            {text()}
+                        </ItemSupportingText>
+                    )}
+                </Present>
             </ItemContent>
-            <Show when={isPresent(item().trailingIcon)}>
-                <ItemTrailing
-                    mirror={item().mirrorTrailingIcon}
-                    {...slot("itemTrailing", row)}
-                >
-                    {item().trailingIcon}
-                </ItemTrailing>
-            </Show>
-            <Show when={isPresent(item().trailingText)}>
-                <ItemTrailingText {...slot("itemTrailingText", row)}>
-                    {item().trailingText}
-                </ItemTrailingText>
-            </Show>
+            <OptionalItemTrailing
+                mirror={item().mirrorTrailingIcon}
+                {...slot("itemTrailing", row)}
+            >
+                {item().trailingIcon}
+            </OptionalItemTrailing>
+            <Present value={item().trailingText}>
+                {(text) => (
+                    <ItemTrailingText {...slot("itemTrailingText", row)}>
+                        {text()}
+                    </ItemTrailingText>
+                )}
+            </Present>
             {trailing}
         </>
     );
@@ -1038,18 +1063,22 @@ function ReadyMade(props: MenuProps): JSX.Element {
                 }
                 {...root}
             >
-                <Show when={isPresent(props.trigger)}>
-                    <Trigger
-                        as={Button}
-                        label={props.trigger}
-                        {...asRoot(trigger)}
-                    />
-                </Show>
-                <Show when={isPresent(props.contextTrigger)}>
-                    <ContextTrigger {...contextTrigger}>
-                        {props.contextTrigger}
-                    </ContextTrigger>
-                </Show>
+                <Present value={props.trigger}>
+                    {(content) => (
+                        <Trigger
+                            as={Button}
+                            label={content()}
+                            {...asRoot(trigger)}
+                        />
+                    )}
+                </Present>
+                <Present value={props.contextTrigger}>
+                    {(content) => (
+                        <ContextTrigger {...contextTrigger}>
+                            {content()}
+                        </ContextTrigger>
+                    )}
+                </Present>
                 <Positioner {...positioner}>
                     <Content {...content}>
                         <Show when={drill()}>
@@ -1114,15 +1143,17 @@ function ReadyMade(props: MenuProps): JSX.Element {
                         >
                             {(group) => (
                                 <ItemGroup {...itemGroup} id={group().id}>
-                                    <Show when={isPresent(group().label)}>
-                                        <ItemGroupLabel
-                                            // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                            htmlFor={group().id}
-                                            {...itemGroupLabel}
-                                        >
-                                            {group().label}
-                                        </ItemGroupLabel>
-                                    </Show>
+                                    <Present value={group().label}>
+                                        {(label) => (
+                                            <ItemGroupLabel
+                                                // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                htmlFor={group().id}
+                                                {...itemGroupLabel}
+                                            >
+                                                {label()}
+                                            </ItemGroupLabel>
+                                        )}
+                                    </Present>
                                     <Items
                                         items={group().items}
                                         slot={slots}

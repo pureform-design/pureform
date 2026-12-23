@@ -12,7 +12,6 @@ import {
     FULLSCREEN_DIALOG_CONTENT_PROPS,
     FULLSCREEN_DIALOG_ROOT_PROPS,
     fullscreenDialogSelection,
-    isPresent,
 } from "@pureform/binding-core";
 import type {
     FullscreenDialogContentProps,
@@ -26,13 +25,13 @@ import {
 } from "@pureform/binding-web";
 import type { DialogFocusProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { omit, Show } from "solid-js";
+import { omit } from "solid-js";
 
 import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { createSlotProps, asRoot } from "../parts";
+import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 
@@ -161,13 +160,11 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
     const body = slots("body");
     return (
         <Root {...own} {...root}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(trigger)}
-                />
-            </Show>
+            <Present value={props.trigger}>
+                {(label) => (
+                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
+                )}
+            </Present>
             <Positioner {...positioner}>
                 <Content {...content}>
                     <Header {...header}>
@@ -175,29 +172,32 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
                             as={IconButton}
                             aria-label={props.closeLabel ?? "Close"}
                             icon={
-                                isPresent(props.closeIcon) ? (
-                                    props.closeIcon
-                                ) : (
-                                    <CloseIcon />
-                                )
+                                <Present
+                                    value={props.closeIcon}
+                                    fallback={<CloseIcon />}
+                                />
                             }
                             {...asRoot(closeTrigger)}
                         />
-                        <Show when={isPresent(props.headline)}>
-                            <Headline {...headline}>{props.headline}</Headline>
-                        </Show>
-                        <Show when={isPresent(props.confirmAction)}>
-                            <ConfirmAction
-                                as={Button}
-                                variant="text"
-                                label={props.confirmAction}
-                                {...asRoot(confirmAction)}
-                            />
-                        </Show>
+                        <Present value={props.headline}>
+                            {(content) => (
+                                <Headline {...headline}>{content()}</Headline>
+                            )}
+                        </Present>
+                        <Present value={props.confirmAction}>
+                            {(label) => (
+                                <ConfirmAction
+                                    as={Button}
+                                    variant="text"
+                                    label={label()}
+                                    {...asRoot(confirmAction)}
+                                />
+                            )}
+                        </Present>
                     </Header>
-                    <Show when={isPresent(props.body)}>
-                        <Body {...body}>{props.body}</Body>
-                    </Show>
+                    <Present value={props.body}>
+                        {(content) => <Body {...body}>{content()}</Body>}
+                    </Present>
                 </Content>
             </Positioner>
         </Root>

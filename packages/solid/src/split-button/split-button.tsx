@@ -7,7 +7,6 @@
 import { splitButtonAnatomy } from "@pureform/anatomy";
 import type { menuOverlayAnatomy } from "@pureform/anatomy";
 import {
-    isPresent,
     SPLIT_BUTTON_CONTENT_PROPS,
     SPLIT_BUTTON_MENU_LABEL,
     SPLIT_BUTTON_ROOT_PROPS,
@@ -33,7 +32,7 @@ import {
 import { Menu } from "../menu";
 import { MENU_TRIGGER_ATTRIBUTES } from "../menu/menu";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
@@ -263,11 +262,10 @@ function ReadyMade(props: SplitButtonProps): JSX.Element {
                 {...trailingButton}
             >
                 <TrailingIcon {...trailingIcon}>
-                    {isPresent(props.trailingIcon) ? (
-                        props.trailingIcon
-                    ) : (
-                        <DropDownArrow />
-                    )}
+                    <Present
+                        value={props.trailingIcon}
+                        fallback={<DropDownArrow />}
+                    />
                 </TrailingIcon>
             </TrailingButton>
             <Menu.Positioner {...menuSlots("positioner")}>

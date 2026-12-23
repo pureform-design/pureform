@@ -7,7 +7,6 @@
 import { tabsCompositeAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
-    isPresent,
     TABS_CONTENT_PROPS,
     TABS_LIST_LABEL_PROPS,
     TABS_ROOT_PROPS,
@@ -55,7 +54,7 @@ import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { useTransitionPage } from "../page-transition";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -253,7 +252,7 @@ function Tab(props: TabsTabProps): JSX.Element {
 }
 
 /** A tab's icon, hidden from assistive technology. Turn on Root's `icon` with it. */
-function Icon(props: TabsIconProps): JSX.Element {
+function renderIcon(props: TabsIconProps, optional: boolean): JSX.Element {
     const { scope } = context.use("Icon");
     tabContext.use("Icon");
     const rest = omit(props, "unstyled", "mirror");
@@ -263,7 +262,16 @@ function Icon(props: TabsIconProps): JSX.Element {
         states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: rest,
+        optional,
     });
+}
+
+function Icon(props: TabsIconProps): JSX.Element {
+    return renderIcon(props, false);
+}
+
+function OptionalIcon(props: TabsIconProps): JSX.Element {
+    return renderIcon(props, true);
 }
 
 /** A tab's label. */
@@ -418,19 +426,19 @@ function ReadyMadeTabs(
                                 tabContentProps={slots("tabContent", tab)}
                                 {...slots("tab", tab)}
                             >
-                                <Show when={isPresent(item().icon)}>
-                                    <Icon
-                                        mirror={item().mirrorIcon}
-                                        {...slots("icon", tab)}
-                                    >
-                                        {item().icon}
-                                    </Icon>
-                                </Show>
-                                <Show when={isPresent(item().label)}>
-                                    <Label {...slots("label", tab)}>
-                                        {item().label}
-                                    </Label>
-                                </Show>
+                                <OptionalIcon
+                                    mirror={item().mirrorIcon}
+                                    {...slots("icon", tab)}
+                                >
+                                    {item().icon}
+                                </OptionalIcon>
+                                <Present value={item().label}>
+                                    {(label) => (
+                                        <Label {...slots("label", tab)}>
+                                            {label()}
+                                        </Label>
+                                    )}
+                                </Present>
                                 <Indicator {...slots("indicator", tab)} />
                             </Tab>
                         );
@@ -444,16 +452,20 @@ function ReadyMadeTabs(
                 }
                 fallback={
                     <For
-                        each={items().filter((item) => isPresent(item.content))}
+                        each={items()}
                         keyed={(item: TabsItem<JSX.Element>) => item.value}
                     >
                         {(item) => (
-                            <Content
-                                value={item().value}
-                                {...slots("content", tabOf(item))}
-                            >
-                                {item().content}
-                            </Content>
+                            <Present value={item().content}>
+                                {(content) => (
+                                    <Content
+                                        value={item().value}
+                                        {...slots("content", tabOf(item))}
+                                    >
+                                        {content()}
+                                    </Content>
+                                )}
+                            </Present>
                         )}
                     </For>
                 }
@@ -487,10 +499,14 @@ function TransitionPanels(props: {
     );
     const panel = (at: PageKey) => {
         const item = untrack(() => props.items()[Number(at)]);
-        return item && isPresent(item.content) ? (
-            <Content value={item.value} {...props.panel(() => item)}>
-                {item.content}
-            </Content>
+        return item ? (
+            <Present value={item.content}>
+                {(content) => (
+                    <Content value={item.value} {...props.panel(() => item)}>
+                        {content()}
+                    </Content>
+                )}
+            </Present>
         ) : null;
     };
     return (

@@ -17,7 +17,6 @@ import {
     SIDE_SHEET_ROOT_PROPS,
     sideSheetSelection,
     sideSheetSide,
-    isPresent,
     sheetModal,
 } from "@pureform/binding-core";
 import type {
@@ -42,7 +41,7 @@ import { dialogParts } from "../dialog-parts";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { normalizeProps } from "../internal/zag";
-import { createSlotProps, asRoot } from "../parts";
+import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection, usePureform } from "../provider";
@@ -237,13 +236,11 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
     const actions = slots("actions");
     return (
         <Root {...own} {...root}>
-            <Show when={isPresent(props.trigger)}>
-                <Trigger
-                    as={Button}
-                    label={props.trigger}
-                    {...asRoot(trigger)}
-                />
-            </Show>
+            <Present value={props.trigger}>
+                {(label) => (
+                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
+                )}
+            </Present>
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>
@@ -253,39 +250,41 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                                 as={IconButton}
                                 aria-label={props.backLabel ?? "Back"}
                                 icon={
-                                    isPresent(props.backIcon) ? (
-                                        props.backIcon
-                                    ) : (
-                                        <BackIcon />
-                                    )
+                                    <Present
+                                        value={props.backIcon}
+                                        fallback={<BackIcon />}
+                                    />
                                 }
                                 mirrorIcon
                                 onClick={() => props.onBack?.()}
                                 {...asRoot(backButton)}
                             />
                         </Show>
-                        <Show when={isPresent(props.headline)}>
-                            <Headline {...headline}>{props.headline}</Headline>
-                        </Show>
+                        <Present value={props.headline}>
+                            {(content) => (
+                                <Headline {...headline}>{content()}</Headline>
+                            )}
+                        </Present>
                         <CloseTrigger
                             as={IconButton}
                             aria-label={props.closeLabel ?? "Close"}
                             icon={
-                                isPresent(props.closeIcon) ? (
-                                    props.closeIcon
-                                ) : (
-                                    <CloseIcon />
-                                )
+                                <Present
+                                    value={props.closeIcon}
+                                    fallback={<CloseIcon />}
+                                />
                             }
                             {...asRoot(closeTrigger)}
                         />
                     </Header>
-                    <Show when={isPresent(props.body)}>
-                        <Body {...body}>{props.body}</Body>
-                    </Show>
-                    <Show when={isPresent(props.actions)}>
-                        <Actions {...actions}>{props.actions}</Actions>
-                    </Show>
+                    <Present value={props.body}>
+                        {(content) => <Body {...body}>{content()}</Body>}
+                    </Present>
+                    <Present value={props.actions}>
+                        {(content) => (
+                            <Actions {...actions}>{content()}</Actions>
+                        )}
+                    </Present>
                 </Content>
             </Positioner>
         </Root>

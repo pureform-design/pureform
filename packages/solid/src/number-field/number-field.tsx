@@ -37,8 +37,13 @@ import type { MachineButtonProps } from "../interaction";
 import { normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
-import type { ComponentScope, SlotKeyedProps } from "../parts";
+import {
+    createIconSlot,
+    createSlotProps,
+    Present,
+    useComponent,
+} from "../parts";
+import type { ComponentScope, IconSlot, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 
@@ -265,53 +270,60 @@ const READY_MADE_PROPS = [
 function Content(props: {
     readonly own: NumberFieldProps;
     readonly slots: (part: string) => PartProps;
+    readonly leadingIcon: IconSlot;
+    readonly prefixText: Accessor<JSX.Element>;
+    readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
     const { error } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
     const own = props.own;
+    const supportingTextContent = createMemo(() => own.supportingText);
     return (
         <>
             <Container {...props.slots("container")}>
-                <Show when={isPresent(own.leadingIcon)}>
+                <Show when={isPresent(props.leadingIcon.content())}>
                     <LeadingIcon
                         mirror={own.mirrorLeadingIcon}
                         {...props.slots("leadingIcon")}
+                        ref={props.leadingIcon.ref(props.slots("leadingIcon"))}
                     >
-                        {own.leadingIcon}
+                        {props.leadingIcon.content()}
                     </LeadingIcon>
                 </Show>
-                <Show when={isPresent(own.prefixText)}>
+                <Show when={isPresent(props.prefixText())}>
                     <PrefixText {...props.slots("prefixText")}>
-                        {own.prefixText}
+                        {props.prefixText()}
                     </PrefixText>
                 </Show>
                 <Input {...props.slots("input")} />
-                <Show when={isPresent(own.suffixText)}>
+                <Show when={isPresent(props.suffixText())}>
                     <SuffixText {...props.slots("suffixText")}>
-                        {own.suffixText}
+                        {props.suffixText()}
                     </SuffixText>
                 </Show>
                 <Label {...props.slots("label")}>{own.label}</Label>
                 <Control {...props.slots("control")}>
                     <DecrementTrigger {...props.slots("decrementTrigger")}>
-                        {isPresent(own.decrementIcon) ? (
-                            own.decrementIcon
-                        ) : (
-                            <RemoveIcon />
-                        )}
+                        <Present
+                            value={own.decrementIcon}
+                            fallback={<RemoveIcon />}
+                        />
                     </DecrementTrigger>
                     <IncrementTrigger {...props.slots("incrementTrigger")}>
-                        {isPresent(own.incrementIcon) ? (
-                            own.incrementIcon
-                        ) : (
-                            <AddIcon />
-                        )}
+                        <Present
+                            value={own.incrementIcon}
+                            fallback={<AddIcon />}
+                        />
                     </IncrementTrigger>
                 </Control>
             </Container>
-            <Show when={isPresent(own.supportingText) || error() !== undefined}>
+            <Show
+                when={
+                    isPresent(supportingTextContent()) || error() !== undefined
+                }
+            >
                 <SupportingText {...props.slots("supportingText")}>
-                    {own.supportingText}
+                    {supportingTextContent()}
                 </SupportingText>
             </Show>
         </>
@@ -325,15 +337,24 @@ function ReadyMade(props: NumberFieldProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as NumberFieldRootProps;
     // The root's slot props are an element's, whose `id` also takes `false`.
     const root = slots("root") as object;
+    const leadingIcon = createIconSlot(() => props.leadingIcon);
+    const prefixText = createMemo(() => props.prefixText);
+    const suffixText = createMemo(() => props.suffixText);
     return (
         <Root
             {...own}
-            leadingIcon={isPresent(props.leadingIcon) || undefined}
-            prefixText={isPresent(props.prefixText) || undefined}
-            suffixText={isPresent(props.suffixText) || undefined}
+            leadingIcon={isPresent(leadingIcon.content()) || undefined}
+            prefixText={isPresent(prefixText()) || undefined}
+            suffixText={isPresent(suffixText()) || undefined}
             {...root}
         >
-            <Content own={props} slots={slots} />
+            <Content
+                own={props}
+                slots={slots}
+                leadingIcon={leadingIcon}
+                prefixText={prefixText}
+                suffixText={suffixText}
+            />
         </Root>
     );
 }

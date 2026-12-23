@@ -61,7 +61,7 @@ import type { PropTypes } from "../internal/zag";
 import { LinearProgress } from "../linear-progress";
 import { ListItem } from "../list-item";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type {
     ComponentScope,
     InnerPropsOf,
@@ -484,11 +484,13 @@ function Content(props: {
     const own = props.own;
     // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
     const slots = props.slots;
+    const supportingTextContent = createMemo(() => own.supportingText);
+    const triggerContent = createMemo(() => own.trigger);
     return (
         <>
-            <Show when={isPresent(own.label)}>
-                <Label {...slots("label")}>{own.label}</Label>
-            </Show>
+            <Present value={own.label}>
+                {(label) => <Label {...slots("label")}>{label()}</Label>}
+            </Present>
             <Dropzone {...slots("dropzone")}>
                 <Icon {...slots("icon")}>{own.icon ?? <UploadIcon />}</Icon>
                 <Headline {...slots("headline")}>
@@ -496,19 +498,19 @@ function Content(props: {
                 </Headline>
                 <Show
                     when={
-                        isPresent(own.supportingText) ||
+                        isPresent(supportingTextContent()) ||
                         root.error !== undefined
                     }
                 >
                     <SupportingText {...slots("supportingText")}>
-                        {own.supportingText}
+                        {supportingTextContent()}
                     </SupportingText>
                 </Show>
-                <Show when={own.trigger !== null}>
+                <Show when={triggerContent() !== null}>
                     <Trigger
                         {...own.buttonProps}
                         variant="outlined"
-                        label={own.trigger ?? "Choose files"}
+                        label={triggerContent() ?? "Choose files"}
                     />
                 </Show>
             </Dropzone>
