@@ -171,11 +171,18 @@ export function createWebPresence(parts: PartRegistry): Presence {
                     ? target.getAnimations()
                     : [],
             );
+            const initialStateAttr = target.getAttribute("data-state");
 
             let cancelled = false;
             let rafId: number | null = null;
+            let observer: MutationObserver | null = null;
 
-            const check = () => {
+            const stopObserver = () => {
+                observer?.disconnect();
+                observer = null;
+            };
+
+            const check = (allowWaitForCommit: boolean) => {
                 rafId = null;
                 if (cancelled) return;
                 const current =
@@ -185,35 +192,65 @@ export function createWebPresence(parts: PartRegistry): Presence {
                               .filter(isFiniteRunningAnimation)
                         : [];
 
-                // Prefer animations newly started after exit began so pre-existing
-                // longer finite decorations cannot delay exit completion.
+                // Prefer newly started exit-named animations so neither pre-existing
+                // nor simultaneously started finite decorations delay completion.
                 const started = current.filter((a) => !preExisting.has(a));
+                const namedStarted = started.filter(isNamedExitAnimation);
                 const exitAnimations =
-                    started.length > 0
-                        ? started
-                        : current.filter(isNamedExitAnimation);
+                    namedStarted.length > 0
+                        ? namedStarted
+                        : started.length > 0
+                          ? started
+                          : current.filter(isNamedExitAnimation);
 
-                if (exitAnimations.length === 0) {
-                    onExitComplete();
+                if (exitAnimations.length > 0) {
+                    stopObserver();
+                    Promise.allSettled(
+                        exitAnimations.map((a) => a.finished),
+                    ).then(() => {
+                        if (!cancelled) onExitComplete();
+                    });
                     return;
                 }
 
-                Promise.allSettled(exitAnimations.map((a) => a.finished)).then(
-                    () => {
-                        if (!cancelled) onExitComplete();
-                    },
-                );
+                // If the host element tracks `data-state` and it has not mutated yet,
+                // wait for the framework to commit the closing state before completing.
+                if (
+                    allowWaitForCommit &&
+                    initialStateAttr !== null &&
+                    target.getAttribute("data-state") === initialStateAttr &&
+                    typeof MutationObserver !== "undefined"
+                ) {
+                    observer = new MutationObserver(() => {
+                        if (
+                            target.getAttribute("data-state") !==
+                            initialStateAttr
+                        ) {
+                            stopObserver();
+                            check(false);
+                        }
+                    });
+                    observer.observe(target, {
+                        attributes: true,
+                        attributeFilter: ["data-state"],
+                    });
+                    return;
+                }
+
+                stopObserver();
+                onExitComplete();
             };
 
             const win = target.ownerDocument?.defaultView ?? globalThis;
             if (typeof win.requestAnimationFrame === "function") {
-                rafId = win.requestAnimationFrame(check);
+                rafId = win.requestAnimationFrame(() => check(true));
             } else {
-                check();
+                check(true);
             }
 
             return () => {
                 cancelled = true;
+                stopObserver();
                 if (
                     rafId !== null &&
                     typeof win.cancelAnimationFrame === "function"

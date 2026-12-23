@@ -169,4 +169,61 @@ describe("@pureform/fsm-react-web", () => {
             window.requestAnimationFrame = origRaf;
         }
     });
+
+    it("waits for a delayed commit when the animation frame runs before data-state updates", async () => {
+        const parts = document.createElement("div");
+        parts.dataset.state = "open";
+        document.body.appendChild(parts);
+
+        let resolveExit!: () => void;
+        const exitAnim = {
+            playState: "running",
+            animationName: "panel-exit",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveExit = r;
+            }),
+        } as unknown as Animation;
+
+        parts.getAnimations = () =>
+            parts.dataset.state === "closing" ? [exitAnim] : [];
+
+        const rafQueue: FrameRequestCallback[] = [];
+        const origRaf = window.requestAnimationFrame;
+        window.requestAnimationFrame = (cb) => {
+            rafQueue.push(cb);
+            return rafQueue.length;
+        };
+
+        try {
+            const { createWebPresence } = await import("@pureform/fsm-web");
+            const { createPartRegistry } = await import("@pureform/fsm-core");
+            const registry = createPartRegistry();
+            registry.bind("panel", parts);
+
+            const onExitComplete = vi.fn<() => void>();
+            const presence = createWebPresence(registry);
+            const cancel = presence.waitForExit("panel", onExitComplete);
+
+            // RAF fires BEFORE React commits `data-state="closing"`.
+            for (const cb of rafQueue.splice(0)) cb(16);
+            expect(onExitComplete).not.toHaveBeenCalled();
+
+            // Delayed commit updates `data-state` to "closing", starting `exitAnim`.
+            parts.dataset.state = "closing";
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onExitComplete).not.toHaveBeenCalled();
+
+            resolveExit();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+            cancel();
+        } finally {
+            window.requestAnimationFrame = origRaf;
+            parts.remove();
+        }
+    });
 });

@@ -229,4 +229,63 @@ describe("Web presence host", () => {
             window.requestAnimationFrame = origRaf;
         }
     });
+
+    it("ignores a longer finite decoration even when both animations start after waitForExit", async () => {
+        const parts = createPartRegistry();
+        const el = document.createElement("div");
+        parts.bind("content", el);
+
+        let resolveDecoration!: () => void;
+        let resolveExit!: () => void;
+
+        const decorationAnim = {
+            playState: "running",
+            animationName: "shimmer",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveDecoration = r;
+            }),
+        } as unknown as Animation;
+
+        const exitAnim = {
+            playState: "running",
+            animationName: "fade-out",
+            effect: { getComputedTiming: () => ({ iterations: 1 }) },
+            finished: new Promise<void>((r) => {
+                resolveExit = r;
+            }),
+        } as unknown as Animation;
+
+        const active: Animation[] = [];
+        el.getAnimations = () => [...active];
+
+        const rafQueue: FrameRequestCallback[] = [];
+        const origRaf = window.requestAnimationFrame;
+        window.requestAnimationFrame = (cb) => {
+            rafQueue.push(cb);
+            return rafQueue.length;
+        };
+
+        try {
+            const presence = createWebPresence(parts);
+            const onExitComplete = vi.fn();
+
+            const cancel = presence.waitForExit("content", onExitComplete);
+            // Both a longer finite decoration and the exit animation start after waitForExit.
+            active.push(decorationAnim, exitAnim);
+
+            for (const cb of rafQueue.splice(0)) cb(16);
+            expect(onExitComplete).not.toHaveBeenCalled();
+
+            resolveExit();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+            resolveDecoration();
+            cancel();
+        } finally {
+            window.requestAnimationFrame = origRaf;
+        }
+    });
 });
