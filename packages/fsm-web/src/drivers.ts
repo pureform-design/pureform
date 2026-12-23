@@ -6,6 +6,7 @@ import type {
     FsmHost,
     LiveAnnounce,
     Measure,
+    PartTarget,
     PointerCapture,
     Presence,
     ScrollLock,
@@ -41,7 +42,7 @@ export function createWebTimer(): Timer {
 }
 
 export function createWebMeasure(parts: PartRegistry): Measure {
-    const resolve = (partOrTarget: string | unknown): Element | null => {
+    const resolve = (partOrTarget: PartTarget): Element | null => {
         const target =
             typeof partOrTarget === "string"
                 ? parts.get(partOrTarget)

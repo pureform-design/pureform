@@ -9,6 +9,7 @@ import {
     type MachineSchema,
     type PartRegistry,
     type SchemaHost,
+    type SchemaPart,
     type Service,
 } from "@pureform/fsm-core";
 import {
@@ -49,8 +50,8 @@ function createHolder<T extends MachineSchema>(
         }
     };
 
-    const parts = createPartRegistry();
-    const host = options?.createHost?.(parts);
+    const parts = createPartRegistry<SchemaPart<T>>();
+    const host = options?.createHost?.(parts as unknown as PartRegistry);
     const service = createService(machine, {
         props: initialProps,
         host,
@@ -110,7 +111,7 @@ export function useBaseMachine<T extends MachineSchema>(
 /** Returns a stable callback ref that binds/unbinds a semantic part in `service.parts`. */
 export function usePartRef<T extends MachineSchema, E = unknown>(
     service: Service<T>,
-    part: string,
+    part: SchemaPart<T>,
 ): (node: E | null) => void {
     const lastNodeRef = useRef<E | null>(null);
     return useCallback(

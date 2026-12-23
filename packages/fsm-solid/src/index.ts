@@ -11,6 +11,7 @@ import {
     type MachineSchema,
     type PartRegistry,
     type SchemaHost,
+    type SchemaPart,
     type SchemaProps,
     type Service,
 } from "@pureform/fsm-core";
@@ -112,8 +113,8 @@ export function useBaseMachine<T extends MachineSchema>(
         );
     });
 
-    const parts = createPartRegistry();
-    const host = options?.createHost?.(parts) ?? {};
+    const parts = createPartRegistry<SchemaPart<T>>();
+    const host = options?.createHost?.(parts as unknown as PartRegistry) ?? {};
 
     const service = untrack(() =>
         createService(machine, {
@@ -146,7 +147,7 @@ export function useBaseMachine<T extends MachineSchema>(
 /** Creates a callback ref that binds a Solid element/node to `service.parts`. */
 export function partRef<T extends MachineSchema, E = unknown>(
     service: Service<T>,
-    part: string,
+    part: SchemaPart<T>,
 ): (node: E) => void {
     let bound: E | null = null;
     onCleanup(() => {

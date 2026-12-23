@@ -16,6 +16,7 @@ import type {
     FsmHost,
     LiveAnnounce,
     Measure,
+    PartTarget,
     Presence,
     Rect,
     Timer,
@@ -66,7 +67,7 @@ export function createNativeDismissLayer(): DismissLayer {
 
 export function createNativeFocus(parts: PartRegistry): Focus {
     const resolve = (
-        partOrTarget: string | unknown,
+        partOrTarget: PartTarget,
     ): NativeFocusableHandle | null => {
         const target =
             typeof partOrTarget === "string"

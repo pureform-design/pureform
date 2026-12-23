@@ -1,7 +1,7 @@
 // Spec-compliant <fieldset disabled><legend> and form reset host driver for @pureform/fsm-web.
 
 import type { PartRegistry } from "@pureform/fsm-core";
-import type { FormControl } from "@pureform/fsm-host";
+import type { FormControl, PartTarget } from "@pureform/fsm-host";
 
 const firstLegend = (fieldset: HTMLFieldSetElement) => {
     for (const child of fieldset.children) {
@@ -100,7 +100,7 @@ export function trackFormReset(
 }
 
 export function createWebFormControl(parts: PartRegistry): FormControl {
-    const resolve = (partOrTarget: string | unknown): Element | null => {
+    const resolve = (partOrTarget: PartTarget): Element | null => {
         if (typeof partOrTarget === "string") {
             return parts.get<Element>(partOrTarget);
         }
@@ -114,7 +114,7 @@ export function createWebFormControl(parts: PartRegistry): FormControl {
         track(options) {
             let cleanups: Array<() => void> = [];
 
-            const attach = (target: unknown | null) => {
+            const attach = (target: unknown) => {
                 for (const fn of cleanups) fn();
                 cleanups = [];
                 if (!(target instanceof Element)) return;
