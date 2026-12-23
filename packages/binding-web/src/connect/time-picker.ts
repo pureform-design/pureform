@@ -96,10 +96,6 @@ export function connectTimePickerWeb(
         dragging,
     } = api;
 
-    if (!interactive || !dragging) {
-        activeDragCleanups.get(service.parts)?.();
-    }
-
     const rootId = ids?.root ?? `time-picker:${id}`;
     const headlineId = ids?.headline ?? `time-picker:${id}:headline`;
     const dialId = ids?.dial ?? `time-picker:${id}:dial`;

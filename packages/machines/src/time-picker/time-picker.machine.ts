@@ -40,6 +40,8 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
 
     initialState: () => "idle",
 
+    exit: ["cleanupDrag"],
+
     refs: () => ({
         dragCleanup: null,
     }),

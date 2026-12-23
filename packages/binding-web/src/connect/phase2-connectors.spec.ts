@@ -305,6 +305,61 @@ describe("connectTimePickerWeb", () => {
 
         expect(fakeDoc.addEventListener).not.toHaveBeenCalled();
     });
+
+    it("removes document drag listeners when service.stop() is called mid-drag without detach", () => {
+        const service = createService(timePicker.machine, {
+            props: { id: "tp-stop-mid-drag", defaultValue: "10:00" },
+        });
+        service.start();
+        const api = connectTimePickerWeb(service);
+
+        const listeners = new Map<string, Set<EventListener>>();
+        const fakeDoc = {
+            addEventListener: vi.fn<(type: string, fn: EventListener) => void>(
+                (type, fn) => {
+                    let set = listeners.get(type);
+                    if (!set) {
+                        set = new Set();
+                        listeners.set(type, set);
+                    }
+                    set.add(fn);
+                },
+            ),
+            removeEventListener: vi.fn<
+                (type: string, fn: EventListener) => void
+            >((type, fn) => {
+                listeners.get(type)?.delete(fn);
+            }),
+        };
+
+        const dialProps = api.getDialProps() as {
+            onPointerDown?: (event: unknown) => void;
+        };
+        dialProps.onPointerDown?.({
+            button: 0,
+            pointerId: 1,
+            clientX: 100,
+            clientY: 50,
+            preventDefault: vi.fn<() => void>(),
+            currentTarget: {
+                ownerDocument: fakeDoc,
+                focus: vi.fn<() => void>(),
+                getBoundingClientRect: () => ({
+                    left: 0,
+                    top: 0,
+                    width: 200,
+                    height: 200,
+                }),
+            },
+        });
+        expect(listeners.get("pointermove")?.size).toBe(1);
+
+        service.stop();
+
+        expect(listeners.get("pointermove")?.size).toBe(0);
+        expect(listeners.get("pointerup")?.size).toBe(0);
+        expect(listeners.get("pointercancel")?.size).toBe(0);
+    });
 });
 
 describe("attachRippleWeb", () => {
