@@ -10,6 +10,7 @@ import {
     type PartRegistry,
     type SchemaHost,
     type SchemaPart,
+    type SchemaProps,
     type Service,
 } from "@pureform/fsm-core";
 import {
@@ -31,9 +32,31 @@ export interface UseReactMachineOptions<T extends MachineSchema> {
 
 interface MachineHolder<T extends MachineSchema> {
     readonly service: Service<T>;
-    readonly notify: () => void;
     readonly subscribe: (listener: () => void) => () => void;
     readonly getSnapshot: () => number;
+    readonly commitProps: (next: SchemaProps<T>) => void;
+    readonly createRenderService: (renderProps: SchemaProps<T>) => Service<T>;
+}
+
+function compactProps<P extends Record<string, unknown>>(props: P): Partial<P> {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(props)) {
+        if (value !== undefined) result[key] = value;
+    }
+    return result as Partial<P>;
+}
+
+function resolveMachineProps<T extends MachineSchema>(
+    machine: Machine<T>,
+    rawProps: MachineProps<T>,
+): SchemaProps<T> {
+    return (
+        machine.props?.({
+            props: compactProps(
+                rawProps as Record<string, unknown>,
+            ) as MachineProps<T>,
+        }) ?? (rawProps as SchemaProps<T>)
+    );
 }
 
 function createHolder<T extends MachineSchema>(
@@ -51,10 +74,24 @@ function createHolder<T extends MachineSchema>(
         }
     };
 
+    let committedProps = resolveMachineProps(machine, initialProps);
+    let activeProps = committedProps;
+
+    const withProps = <R>(props: SchemaProps<T>, fn: () => R): R => {
+        const prev = activeProps;
+        activeProps = props;
+        try {
+            return fn();
+        } finally {
+            activeProps = prev;
+        }
+    };
+
     const parts = createPartRegistry<SchemaPart<T>>();
     const host = options?.createHost?.(parts as unknown as PartRegistry);
     const service = createService(machine, {
         props: initialProps,
+        getProps: () => activeProps,
         host,
         parts,
         onChange: notify,
@@ -62,7 +99,6 @@ function createHolder<T extends MachineSchema>(
 
     return {
         service,
-        notify,
         subscribe(listener) {
             listeners.add(listener);
             return () => {
@@ -70,21 +106,59 @@ function createHolder<T extends MachineSchema>(
             };
         },
         getSnapshot: () => version,
+        commitProps(next) {
+            committedProps = next;
+            activeProps = next;
+            service.flushWatch();
+        },
+        createRenderService(renderProps) {
+            return {
+                state: service.state,
+                context: {
+                    get(key) {
+                        return withProps(renderProps, () =>
+                            service.context.get(key),
+                        );
+                    },
+                    set(key, value) {
+                        service.context.set(key, value);
+                    },
+                    initial(key) {
+                        return service.context.initial(key);
+                    },
+                    hash(key) {
+                        return withProps(renderProps, () =>
+                            service.context.hash(key),
+                        );
+                    },
+                },
+                computed(key) {
+                    return withProps(renderProps, () => service.computed(key));
+                },
+                refs: service.refs,
+                prop(key) {
+                    return renderProps[key];
+                },
+                host: service.host,
+                parts: service.parts,
+                send: service.send,
+                get event() {
+                    return service.event;
+                },
+                getStatus: () => service.getStatus(),
+                start: () => service.start(),
+                stop: () => service.stop(),
+                updateProps(nextRaw, updateOptions) {
+                    committedProps = resolveMachineProps(machine, nextRaw);
+                    activeProps = committedProps;
+                    if (updateOptions?.flushWatch !== false) {
+                        service.flushWatch();
+                    }
+                },
+                flushWatch: () => service.flushWatch(),
+            };
+        },
     };
-}
-
-function shallowEqualProps(
-    a: Record<string, unknown>,
-    b: Record<string, unknown>,
-): boolean {
-    if (Object.is(a, b)) return true;
-    const keysA = Object.keys(a);
-    const keysB = Object.keys(b);
-    if (keysA.length !== keysB.length) return false;
-    for (const key of keysA) {
-        if (!Object.is(a[key], b[key])) return false;
-    }
-    return true;
 }
 
 /** Runs an `@pureform/fsm-core` machine inside React 19 with StrictMode double-effect safety. */
@@ -99,7 +173,6 @@ export function useBaseMachine<T extends MachineSchema>(
     }
 
     const holder = holderRef.current;
-    const committedPropsRef = useRef<MachineProps<T>>(props);
 
     useSyncExternalStore(
         holder.subscribe,
@@ -107,19 +180,12 @@ export function useBaseMachine<T extends MachineSchema>(
         holder.getSnapshot,
     );
 
+    // Keep render-time reads isolated from the committed service so suspended
+    // concurrent renders cannot leak pending props to live event handlers.
+    const renderProps = resolveMachineProps(machine, props);
+
     useIsomorphicLayoutEffect(() => {
-        if (
-            !shallowEqualProps(
-                committedPropsRef.current as Record<string, unknown>,
-                props as Record<string, unknown>,
-            )
-        ) {
-            committedPropsRef.current = props;
-            holder.service.updateProps(props);
-            holder.notify();
-        } else {
-            holder.service.flushWatch();
-        }
+        holder.commitProps(renderProps);
     });
 
     useEffect(() => {
@@ -138,7 +204,7 @@ export function useBaseMachine<T extends MachineSchema>(
         };
     }, [holder]);
 
-    return holder.service;
+    return holder.createRenderService(renderProps);
 }
 
 /** Returns a stable callback ref that binds/unbinds a semantic part in `service.parts`. */
@@ -147,16 +213,17 @@ export function usePartRef<T extends MachineSchema, E = unknown>(
     part: SchemaPart<T>,
 ): (node: E | null) => void {
     const lastNodeRef = useRef<E | null>(null);
+    const { parts } = service;
     return useCallback(
         (node: E | null) => {
             if (node === null) {
-                service.parts.unbind(part, lastNodeRef.current ?? undefined);
+                parts.unbind(part, lastNodeRef.current ?? undefined);
                 lastNodeRef.current = null;
             } else {
                 lastNodeRef.current = node;
-                service.parts.bind(part, node);
+                parts.bind(part, node);
             }
         },
-        [service, part],
+        [parts, part],
     );
 }

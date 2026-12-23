@@ -1,6 +1,6 @@
 import { createMachine } from "@pureform/fsm-core";
 import { act, fireEvent, render } from "@testing-library/react";
-import { StrictMode } from "react";
+import { StrictMode, Suspense, startTransition, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { useBaseMachine, usePartRef } from "./index";
@@ -74,5 +74,120 @@ describe("@pureform/fsm-react", () => {
 
         unmount();
         expect(effectStops).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps pending concurrent-render props out of the committed service without looping on inline callbacks", async () => {
+        const seenLabels: string[] = [];
+
+        const probeMachine = createMachine<{
+            props: {
+                label: string;
+                onPing?: ((label: string) => void) | undefined;
+            };
+            event: { type: "PING" };
+            state: "idle";
+        }>({
+            initialState: () => "idle",
+            on: {
+                PING: {
+                    actions: [
+                        ({ prop }) => {
+                            prop("onPing")?.(prop("label"));
+                        },
+                    ],
+                },
+            },
+        });
+
+        let pendingResolved = false;
+        const gate: {
+            resolve: (() => void) | null;
+            promise: Promise<void> | null;
+        } = {
+            resolve: null,
+            promise: null,
+        };
+
+        function Suspender({ suspend }: { suspend: boolean }) {
+            if (suspend && !pendingResolved) {
+                if (!gate.promise) {
+                    gate.promise = new Promise<void>((resolve) => {
+                        gate.resolve = () => {
+                            pendingResolved = true;
+                            resolve();
+                        };
+                    });
+                }
+                throw gate.promise;
+            }
+            return null;
+        }
+
+        function App() {
+            const [label, setLabel] = useState("A");
+            const service = useBaseMachine(probeMachine, {
+                label,
+                // Fresh inline callback each render must not trigger a render loop.
+                onPing: (value) => {
+                    seenLabels.push(value);
+                },
+            });
+            return (
+                <div>
+                    <button
+                        type="button"
+                        data-testid="ping"
+                        onClick={() => service.send({ type: "PING" })}
+                    >
+                        {service.prop("label")}
+                    </button>
+                    <button
+                        type="button"
+                        data-testid="switch"
+                        onClick={() => {
+                            startTransition(() => {
+                                setLabel("B");
+                            });
+                        }}
+                    >
+                        switch
+                    </button>
+                    <Suspender suspend={label === "B"} />
+                </div>
+            );
+        }
+
+        const { getByTestId, unmount } = render(
+            <Suspense fallback={null}>
+                <App />
+            </Suspense>,
+        );
+
+        expect(getByTestId("ping").textContent).toBe("A");
+
+        // Trigger a transition to "B" that suspends after useBaseMachine runs.
+        act(() => {
+            fireEvent.click(getByTestId("switch"));
+        });
+
+        // The committed UI still displays "A", and clicking it must read "A", not pending "B".
+        expect(getByTestId("ping").textContent).toBe("A");
+        act(() => {
+            fireEvent.click(getByTestId("ping"));
+        });
+        expect(seenLabels).toEqual(["A"]);
+
+        // Resolve the suspended transition and verify the committed prop updates to "B".
+        await act(async () => {
+            gate.resolve?.();
+            await gate.promise;
+        });
+        expect(getByTestId("ping").textContent).toBe("B");
+        act(() => {
+            fireEvent.click(getByTestId("ping"));
+        });
+        expect(seenLabels).toEqual(["A", "B"]);
+
+        unmount();
     });
 });
