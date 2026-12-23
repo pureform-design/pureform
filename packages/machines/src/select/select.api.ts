@@ -65,7 +65,7 @@ export function createSelectApi<T = unknown>(
         },
 
         selectValue(itemValue: string) {
-            service.send({ type: "ITEM.CLICK", value: itemValue });
+            service.send({ type: "VALUE.SELECT", value: itemValue });
         },
 
         clearValue() {

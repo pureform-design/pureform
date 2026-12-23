@@ -137,6 +137,7 @@ export type SelectEvent =
     | { readonly type: "ITEM.PRESS.END"; readonly target?: unknown }
     | { readonly type: "ITEM.PRESS.CANCEL"; readonly target?: unknown }
     | { readonly type: "VALUE.SET"; readonly value: string[] }
+    | { readonly type: "VALUE.SELECT"; readonly value: string }
     | { readonly type: "VALUE.CLEAR" }
     | { readonly type: "HIGHLIGHTED_VALUE.SET"; readonly value: string | null };
 
@@ -155,6 +156,7 @@ export type SelectRefs<T = unknown> = {
     itemPressId: number | null;
     itemPressValue: string | null;
     itemReleaseCleanup: (() => void) | null;
+    pendingRestoreFocus: boolean;
 };
 
 export type SelectComputed<T = unknown> = {

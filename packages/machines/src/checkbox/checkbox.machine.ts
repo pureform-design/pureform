@@ -10,9 +10,8 @@ import {
 import { createMachine } from "@pureform/fsm-core";
 import type { Params } from "@pureform/fsm-core";
 
+import { allocatePressId } from "../interaction/emitter";
 import type { CheckboxSchema, CheckedState } from "./checkbox.types";
-
-let nextPressId = 0;
 
 function activeSource(
     prop: Params<CheckboxSchema>["prop"],
@@ -237,7 +236,7 @@ export const machine = createMachine<CheckboxSchema>({
                         !refs.get("clickPending") &&
                         refs.get("pressId") === null
                     ) {
-                        const id = ++nextPressId;
+                        const id = allocatePressId();
                         const source = activeSource(prop, refs);
                         const origin =
                             event.target ??
@@ -352,7 +351,7 @@ export const machine = createMachine<CheckboxSchema>({
                     refs.set("clickTimerCleanup", null);
                     refs.set("clickPending", true);
                 }
-                const id = ++nextPressId;
+                const id = allocatePressId();
                 refs.set("pressId", id);
                 refs.set("pressPointer", event.pointer);
                 activeSource(prop, refs).emit(

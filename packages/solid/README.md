@@ -934,7 +934,7 @@ export function Root(props: RootProps) {
     const service = useMachine(button.machine, () => ({
         id, dir: dir(), disabled: props.disabled, ...selected.machineProps(),
     }));
-    const api = createMemo(() => button.connect(service, normalizeProps));
+    const api = createMemo(() => connectButtonWeb(service, normalizeSolidProps));
     const scope = useComponent(buttonAnatomy, {
         selection: () => ({ variant: props.variant, tokens: props.tokens }),
         testId: () => props.testId,
@@ -946,6 +946,7 @@ export function Root(props: RootProps) {
                 element: "button",
                 as: () => props.as,
                 machine: () => api().getRootProps(),
+                ref: partRef(service, "root"),
                 states: () => ({ pressed: api().pressed }),
                 props: omit(props, ...ROOT_PROPS),
             })}

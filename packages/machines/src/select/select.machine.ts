@@ -9,9 +9,8 @@ import {
 import { createMachine } from "@pureform/fsm-core";
 import type { Params } from "@pureform/fsm-core";
 
+import { allocatePressId } from "../interaction/emitter";
 import type { SelectSchema } from "./select.types";
-
-let nextItemPressId = 0;
 
 function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
     if (a === b) return true;
@@ -116,6 +115,9 @@ function requestClose(
     endAllItemInteractions(params);
     params.context.set("highlightedValue", null);
     getTypeahead(params).clear();
+    if (params.prop("open") !== undefined) {
+        params.refs.set("pendingRestoreFocus", restoreFocus);
+    }
     params.prop("onOpenChange")?.({ open: false });
     if (restoreFocus && params.prop("open") === undefined) {
         params.host.focus?.focus("trigger");
@@ -222,6 +224,7 @@ export const machine = createMachine<SelectSchema>({
             itemPressId: null,
             itemPressValue: null,
             itemReleaseCleanup: null,
+            pendingRestoreFocus: false,
         };
     },
 
@@ -263,9 +266,12 @@ export const machine = createMachine<SelectSchema>({
                 const controlledOpen = prop("open");
                 if (controlledOpen === undefined) return;
                 if (controlledOpen && !state.hasTag("open")) {
+                    refs.set("pendingRestoreFocus", false);
                     send({ type: "CONTROLLED.OPEN" });
                 } else if (!controlledOpen && state.hasTag("open")) {
-                    send({ type: "CONTROLLED.CLOSE", restoreFocus: false });
+                    const restoreFocus = refs.get("pendingRestoreFocus");
+                    refs.set("pendingRestoreFocus", false);
+                    send({ type: "CONTROLLED.CLOSE", restoreFocus });
                 }
             },
         );
@@ -305,6 +311,15 @@ export const machine = createMachine<SelectSchema>({
             ],
         },
 
+        "VALUE.SELECT": {
+            actions: [
+                (params) => {
+                    if (params.event.type !== "VALUE.SELECT") return;
+                    toggleOrSelect(params.event.value, params);
+                },
+            ],
+        },
+
         "VALUE.CLEAR": {
             actions: [
                 ({ context }) => {
@@ -328,7 +343,7 @@ export const machine = createMachine<SelectSchema>({
                 ({ event, prop, refs, host, send }) => {
                     if (event.type !== "ITEM.PRESS.START") return;
                     endItemPress("cancel", { prop, refs });
-                    const id = ++nextItemPressId;
+                    const id = allocatePressId();
                     refs.set("itemPressId", id);
                     refs.set("itemPressValue", event.value);
                     const releaseTarget = event.target;
@@ -749,7 +764,8 @@ export const machine = createMachine<SelectSchema>({
                 },
                 "CONTENT.ENTER": [
                     {
-                        guard: ({ prop, context }) =>
+                        guard: ({ prop, context, computed }) =>
+                            computed("interactive") &&
                             context.get("highlightedValue") !== null &&
                             prop("closeOnSelect") &&
                             prop("open") !== undefined,
@@ -765,7 +781,8 @@ export const machine = createMachine<SelectSchema>({
                         ],
                     },
                     {
-                        guard: ({ prop, context }) =>
+                        guard: ({ prop, context, computed }) =>
+                            computed("interactive") &&
                             context.get("highlightedValue") !== null &&
                             prop("closeOnSelect"),
                         target: "focused",
@@ -781,6 +798,7 @@ export const machine = createMachine<SelectSchema>({
                         ],
                     },
                     {
+                        guard: ({ computed }) => computed("interactive"),
                         actions: [
                             (params) => {
                                 const highlighted =
@@ -794,7 +812,8 @@ export const machine = createMachine<SelectSchema>({
                 ],
                 "CONTENT.SPACE": [
                     {
-                        guard: ({ prop, context }) =>
+                        guard: ({ prop, context, computed }) =>
+                            computed("interactive") &&
                             context.get("highlightedValue") !== null &&
                             prop("closeOnSelect") &&
                             prop("open") !== undefined,
@@ -810,7 +829,8 @@ export const machine = createMachine<SelectSchema>({
                         ],
                     },
                     {
-                        guard: ({ prop, context }) =>
+                        guard: ({ prop, context, computed }) =>
+                            computed("interactive") &&
                             context.get("highlightedValue") !== null &&
                             prop("closeOnSelect"),
                         target: "focused",
@@ -826,6 +846,7 @@ export const machine = createMachine<SelectSchema>({
                         ],
                     },
                     {
+                        guard: ({ computed }) => computed("interactive"),
                         actions: [
                             (params) => {
                                 const highlighted =

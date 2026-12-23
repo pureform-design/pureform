@@ -121,16 +121,23 @@ callback reports user actions only, with a details object.
 | `@pureform/machines/interaction`    | `InteractionEmitter`, `InteractionEmitters`, `claimEvent`, `pointerKind`, `isFocusVisible`, `withInteraction`, `chainProps`, `emittersOf`, `rovingIndex`: emitting to an interaction source from a machine of your own (or React Native's `Pressable`) |
 
 ```ts
-import { button } from "@pureform/machines";
 // or: import * as button from "@pureform/machines/button";
+import { connectButtonWeb } from "@pureform/binding-web";
+import {
+    useMachine,
+    usePartRef,
+    normalizeReactProps,
+} from "@pureform/fsm-react-web";
+import { button } from "@pureform/machines";
 
 const service = useMachine(button.machine, {
     id,
     defaultSelected: false,
     onSelectedChange: ({ selected }) => save(selected),
 });
-const api = button.connect(service, normalizeProps);
-// <button {...api.getRootProps()}><span {...api.getIconProps()} /><span {...api.getLabelProps()} /></button>
+const rootRef = usePartRef(service, "root");
+const api = connectButtonWeb(service, normalizeReactProps);
+// <button ref={rootRef} {...api.getRootProps()}><span {...api.getIconProps()} /><span {...api.getLabelProps()} /></button>
 ```
 
 The switch's namespace is `switchControl`, since `switch` can't be an import name; it matches

@@ -55,6 +55,11 @@ interface KeyLike {
 // Unique across sources, since a press's id pairs it with its end on a source others may share.
 let lastPressId = 0;
 
+/** Allocates a unique press ID shared across all interaction emitters and FSM machines. */
+export function allocatePressId(): number {
+    return ++lastPressId;
+}
+
 /** Emits one surface's interactions to its source, read at each emit: `source()` returns the
  *  source the machine's props pass, and `undefined` emits nothing. */
 export class InteractionEmitter {
@@ -90,7 +95,7 @@ export class InteractionEmitter {
             clearTimeout(this.#clickTimer);
             this.#clickPending = true;
         }
-        const id = ++lastPressId;
+        const id = allocatePressId();
         this.#press = { id, pointer };
         this.#emit({ type: "press", id, origin, pointer }, element);
     }

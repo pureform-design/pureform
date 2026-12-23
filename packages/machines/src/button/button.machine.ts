@@ -10,9 +10,8 @@ import {
 import { createMachine } from "@pureform/fsm-core";
 import type { Params } from "@pureform/fsm-core";
 
+import { allocatePressId } from "../interaction/emitter";
 import type { ButtonProps, ButtonSchema } from "./button.types";
-
-let nextPressId = 0;
 
 function activeSource(
     prop: Params<ButtonSchema>["prop"],
@@ -236,7 +235,7 @@ export const machine = createMachine<ButtonSchema>({
                     refs.set("clickPending", false);
                     if (!duplicate) {
                         const origin = event.target ?? parts.get("root");
-                        const id = ++nextPressId;
+                        const id = allocatePressId();
                         const src = activeSource(prop, refs);
                         src.emit(
                             {
@@ -340,7 +339,7 @@ export const machine = createMachine<ButtonSchema>({
                     refs.set("clickTimerCleanup", null);
                     refs.set("clickPending", true);
                 }
-                const id = ++nextPressId;
+                const id = allocatePressId();
                 refs.set("pressId", id);
                 refs.set("pressPointer", event.pointer);
                 activeSource(prop, refs).emit(

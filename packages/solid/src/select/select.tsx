@@ -200,16 +200,24 @@ function Root(props: SelectRootProps): JSX.Element {
     useFormReset(hidden, {
         resetsTo,
         onBeforeReset: value.beforeReset,
-        onReset: () =>
+        onReset: () => {
+            const nextValue =
+                toZagValue(
+                    value.defaultValue ?? (props.multiple ? [] : null),
+                ) ?? [];
             value.reset(() =>
                 service.send({
                     type: "VALUE.SET",
-                    value:
-                        toZagValue(
-                            value.defaultValue ?? (props.multiple ? [] : null),
-                        ) ?? [],
+                    value: nextValue,
                 }),
-            ),
+            );
+            // Browser form.reset() selects option 0 when no option has defaultSelected; if the
+            // machine value is already empty, the value effect won't re-run to clear it.
+            const element = hidden();
+            if (element && nextValue.length === 0) {
+                element.selectedIndex = -1;
+            }
+        },
     });
     // An error blocks submitting, as the hidden select's custom validity.
     createEffect(

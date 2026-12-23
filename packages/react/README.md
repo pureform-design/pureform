@@ -918,7 +918,8 @@ function Root(props: ButtonRootProps) {
         ...buttonMachineProps(props), // binding-core: the contract Solid shares
         ...selected.machineProps,
     });
-    const api = button.connect(service, normalizeProps);
+    const rootRef = usePartRef(service, "root");
+    const api = connectButtonWeb(service, normalizeReactProps);
     const scope = useComponent(buttonAnatomy, {
         selection: buttonSelection(props),
         testId: props.testId,
@@ -931,6 +932,7 @@ function Root(props: ButtonRootProps) {
                 element: "button",
                 as,
                 machine: api.getRootProps(),
+                ref: rootRef,
                 states: { pressed: api.pressed },
                 props: rest,
             })}

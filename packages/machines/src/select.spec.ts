@@ -95,4 +95,52 @@ describe("select.machine's selected items", () => {
         expect(selected(control)).toEqual({ items: [SMALL], text: "Small" });
         control.stop();
     });
+
+    it("selects a value programmatically via selectValue while closed", () => {
+        const control = mount({
+            collection: collection(SMALL, MEDIUM),
+        });
+        expect(control.api().open).toBe(false);
+        control.api().selectValue("m");
+        expect(control.api().value).toEqual(["m"]);
+        expect(selected(control)).toEqual({ items: [MEDIUM], text: "Medium" });
+        control.stop();
+    });
+
+    it("does not mutate value on CONTENT.ENTER or CONTENT.SPACE when readOnly", () => {
+        const control = mount({
+            readOnly: true,
+            defaultValue: ["s"],
+            collection: collection(SMALL, MEDIUM),
+        });
+        control.service.send({ type: "CONTROLLED.OPEN" });
+        control.service.send({ type: "HIGHLIGHTED_VALUE.SET", value: "m" });
+        control.service.send({ type: "CONTENT.ENTER" });
+        control.service.send({ type: "CONTENT.SPACE" });
+        expect(control.api().value).toEqual(["s"]);
+        control.stop();
+    });
+
+    it("restores trigger focus when a controlled select closes with restoreFocus", () => {
+        const focus = vi.fn<() => void>();
+        let current: Partial<select.Props<unknown>> = {
+            id: "size",
+            open: true,
+            collection: collection(SMALL, MEDIUM),
+        };
+        const { service } = createTestMachine(select.machine, current, {
+            focus: {
+                focus,
+                blur: vi.fn<() => void>(),
+                isFocusWithin: () => false,
+            },
+        });
+        focus.mockClear();
+        service.send({ type: "CLOSE", restoreFocus: true });
+        expect(focus).not.toHaveBeenCalled();
+        current = { ...current, open: false };
+        service.updateProps(current);
+        expect(focus).toHaveBeenCalledExactlyOnceWith("trigger");
+        service.stop();
+    });
 });
