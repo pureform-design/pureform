@@ -296,15 +296,15 @@ describe("select machine (headless)", () => {
         service.send({ type: "ITEM.PRESS.END" });
         expect(events).toEqual(["press:mouse", "release"]);
 
-        // Flush microtask queue so the timerless fallback clears pending state
-        await Promise.resolve();
+        // Flush macrotask queue so the timerless fallback clears pending state
+        await new Promise((resolve) => setTimeout(resolve, 0));
 
         // A later click-only activation must still synthesize virtual press/release
         events.length = 0;
         service.send({ type: "ITEM.CLICK", value: "apple" });
         expect(events).toEqual(["press:virtual", "release"]);
 
-        // Same-tick pointer press -> release -> click still deduplicates without a timer
+        // Pointer press -> release -> microtask checkpoint -> click still deduplicates without a timer
         events.length = 0;
         service.send({
             type: "ITEM.PRESS.START",
@@ -313,6 +313,7 @@ describe("select machine (headless)", () => {
             pointer: "mouse",
         });
         service.send({ type: "ITEM.PRESS.END" });
+        await Promise.resolve();
         service.send({ type: "ITEM.CLICK", value: "apple" });
         expect(events).toEqual(["press:mouse", "release"]);
 

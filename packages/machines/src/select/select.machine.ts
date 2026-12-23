@@ -68,16 +68,14 @@ function endItemPress(
             }, 0);
             params.refs.set("itemClickTimerCleanup", timerCleanup);
         } else {
-            let cancelled = false;
-            queueMicrotask(() => {
-                if (cancelled) return;
+            const handle = setTimeout(() => {
                 if (params.refs.get("itemClickPendingValue") === value) {
                     params.refs.set("itemClickPendingValue", null);
                 }
                 params.refs.set("itemClickTimerCleanup", null);
-            });
+            }, 0);
             params.refs.set("itemClickTimerCleanup", () => {
-                cancelled = true;
+                clearTimeout(handle);
             });
         }
     } else if (kind === "cancel") {
