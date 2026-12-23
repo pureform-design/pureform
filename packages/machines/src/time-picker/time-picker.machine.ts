@@ -104,7 +104,7 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
     },
 
     // The hand turns to each new value or view the short way round, unless a pointer turns it.
-    watch({ track, action, context }) {
+    watch({ track, action, context, computed, send }) {
         track(
             () => [
                 formatTime(context.get("value")),
@@ -112,6 +112,14 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
                 context.get("dragTurn"),
             ],
             () => action(["turnHandToValue"]),
+        );
+        track(
+            () => [computed("interactive")],
+            () => {
+                if (!computed("interactive")) {
+                    send({ type: "DIAL.POINTER_CANCEL" });
+                }
+            },
         );
     },
 

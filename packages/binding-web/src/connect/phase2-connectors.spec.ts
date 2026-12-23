@@ -1,10 +1,12 @@
 import { createInteractionSources } from "@pureform/binding-core/interaction";
 import { createService } from "@pureform/fsm-core";
 import * as navigation from "@pureform/machines/navigation";
+import * as ripple from "@pureform/machines/ripple";
 import * as timePicker from "@pureform/machines/time-picker";
 import { describe, expect, it, vi } from "vitest";
 
 import { attachNavigationWeb, connectNavigationWeb } from "./navigation";
+import { attachRippleWeb, syncRippleWeb } from "./ripple";
 import { attachTimePickerWeb, connectTimePickerWeb } from "./time-picker";
 
 describe("connectNavigationWeb", () => {
@@ -185,5 +187,161 @@ describe("connectTimePickerWeb", () => {
 
         detach();
         service.stop();
+    });
+
+    it("removes document drag listeners immediately when disabled mid-drag", () => {
+        const service = createService(timePicker.machine, {
+            props: { id: "tp-disable-mid-drag", defaultValue: "10:00" },
+        });
+        service.start();
+        const detach = attachTimePickerWeb(service);
+        const api = connectTimePickerWeb(service);
+
+        const listeners = new Map<string, Set<EventListener>>();
+        const fakeDoc = {
+            addEventListener: vi.fn<(type: string, fn: EventListener) => void>(
+                (type, fn) => {
+                    let set = listeners.get(type);
+                    if (!set) {
+                        set = new Set();
+                        listeners.set(type, set);
+                    }
+                    set.add(fn);
+                },
+            ),
+            removeEventListener: vi.fn<
+                (type: string, fn: EventListener) => void
+            >((type, fn) => {
+                listeners.get(type)?.delete(fn);
+            }),
+        };
+
+        const dialProps = api.getDialProps() as {
+            onPointerDown?: (event: unknown) => void;
+        };
+
+        dialProps.onPointerDown?.({
+            button: 0,
+            pointerId: 1,
+            clientX: 100,
+            clientY: 50,
+            preventDefault: vi.fn<() => void>(),
+            currentTarget: {
+                ownerDocument: fakeDoc,
+                focus: vi.fn<() => void>(),
+                getBoundingClientRect: () => ({
+                    left: 0,
+                    top: 0,
+                    width: 200,
+                    height: 200,
+                }),
+            },
+        });
+        expect(listeners.get("pointermove")?.size).toBe(1);
+        expect(service.state.matches("dragging")).toBe(true);
+
+        service.updateProps({
+            id: "tp-disable-mid-drag",
+            defaultValue: "10:00",
+            disabled: true,
+        });
+        expect(service.state.matches("idle")).toBe(true);
+        connectTimePickerWeb(service);
+
+        expect(listeners.get("pointermove")?.size).toBe(0);
+        expect(listeners.get("pointerup")?.size).toBe(0);
+        expect(listeners.get("pointercancel")?.size).toBe(0);
+
+        detach();
+        service.stop();
+    });
+
+    it("does not install drag listeners if onValueChange disposes the picker on pointerdown", () => {
+        let detach: (() => void) | undefined;
+        const service = createService(timePicker.machine, {
+            props: {
+                id: "tp-dispose-on-change",
+                defaultValue: "10:00",
+                onValueChange() {
+                    detach?.();
+                    service.stop();
+                },
+            },
+        });
+        service.start();
+        detach = attachTimePickerWeb(service);
+        const api = connectTimePickerWeb(service);
+
+        const fakeDoc = {
+            addEventListener:
+                vi.fn<(type: string, fn: EventListener) => void>(),
+            removeEventListener:
+                vi.fn<(type: string, fn: EventListener) => void>(),
+        };
+        const dialProps = api.getDialProps() as {
+            onPointerDown?: (event: unknown) => void;
+        };
+
+        dialProps.onPointerDown?.({
+            button: 0,
+            pointerId: 1,
+            clientX: 100,
+            clientY: 50,
+            preventDefault: vi.fn<() => void>(),
+            currentTarget: {
+                ownerDocument: fakeDoc,
+                focus: vi.fn<() => void>(),
+                getBoundingClientRect: () => ({
+                    left: 0,
+                    top: 0,
+                    width: 200,
+                    height: 200,
+                }),
+            },
+        });
+
+        expect(fakeDoc.addEventListener).not.toHaveBeenCalled();
+    });
+});
+
+describe("attachRippleWeb", () => {
+    it("bounds deferred surface retry to a single animation frame per bind/sync", () => {
+        const queued: FrameRequestCallback[] = [];
+        const rafSpy = vi
+            .spyOn(globalThis, "requestAnimationFrame")
+            .mockImplementation((cb) => {
+                queued.push(cb);
+                return queued.length;
+            });
+        const cafSpy = vi
+            .spyOn(globalThis, "cancelAnimationFrame")
+            .mockImplementation(() => {});
+
+        const service = createService(ripple.machine, {
+            props: { id: "ripple-retry-bound" },
+        });
+        service.start();
+        const detach = attachRippleWeb(service);
+        const disconnectedLayer = document.createElement("span");
+
+        try {
+            service.parts.bind("layer", disconnectedLayer);
+            expect(queued).toHaveLength(1);
+
+            // Running the single deferred retry while still disconnected must not reschedule.
+            queued.shift()?.(0);
+            expect(queued).toHaveLength(0);
+
+            // A subsequent syncRippleWeb() starts a fresh single-retry attempt.
+            syncRippleWeb(service);
+            expect(queued).toHaveLength(1);
+            queued.shift()?.(0);
+            expect(queued).toHaveLength(0);
+        } finally {
+            detach();
+            service.stop();
+            rafSpy.mockRestore();
+            cafSpy.mockRestore();
+        }
     });
 });

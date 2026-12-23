@@ -1,5 +1,6 @@
 // Web DOM prop connector for @pureform/machines/time-picker.
 
+import { MachineStatus } from "@pureform/fsm-core";
 import { dataAttr } from "@pureform/fsm-web";
 import * as timePicker from "@pureform/machines/time-picker";
 import type {
@@ -94,6 +95,10 @@ export function connectTimePickerWeb(
         interactive,
         dragging,
     } = api;
+
+    if (!interactive || !dragging) {
+        activeDragCleanups.get(service.parts)?.();
+    }
 
     const rootId = ids?.root ?? `time-picker:${id}`;
     const headlineId = ids?.headline ?? `time-picker:${id}:headline`;
@@ -290,7 +295,11 @@ export function connectTimePickerWeb(
                     dial.focus({ preventScroll: true });
                     const wasDragging = service.state.matches("dragging");
                     service.send({ type: "DIAL.POINTER_DOWN", point });
-                    if (wasDragging || !service.state.matches("dragging")) {
+                    if (
+                        wasDragging ||
+                        !service.state.matches("dragging") ||
+                        service.getStatus() !== MachineStatus.Started
+                    ) {
                         return;
                     }
 

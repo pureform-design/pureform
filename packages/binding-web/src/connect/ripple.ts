@@ -67,7 +67,7 @@ export function attachRippleWeb(
         rafId = null;
     };
 
-    const bind = (layer: HTMLElement | null) => {
+    const bind = (layer: HTMLElement | null, allowRetry = true) => {
         cancelRetry();
         if (!layer) {
             detach?.();
@@ -85,12 +85,13 @@ export function attachRippleWeb(
             boundLayer = null;
             boundSurface = null;
             if (
+                allowRetry &&
                 !layer.isConnected &&
                 typeof requestAnimationFrame === "function"
             ) {
                 rafId = requestAnimationFrame(() => {
                     rafId = null;
-                    bind(parts.get<HTMLElement>("layer"));
+                    bind(parts.get<HTMLElement>("layer"), false);
                 });
             }
             return;
