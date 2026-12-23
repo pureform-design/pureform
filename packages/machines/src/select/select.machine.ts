@@ -949,7 +949,7 @@ export const machine = createMachine<SelectSchema>({
                 const positioning = prop("positioning");
                 const sameWidth = positioning?.sameWidth ?? true;
                 return host.position?.track({
-                    anchorPart: "control",
+                    anchorPart: "trigger",
                     floatingPart: "positioner",
                     placement: positioning?.placement ?? "bottom-start",
                     offset: positioning?.offset ?? positioning?.gutter,
