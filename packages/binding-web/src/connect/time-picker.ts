@@ -288,7 +288,11 @@ export function connectTimePickerWeb(
                     if (!point || !dial) return;
                     event.preventDefault();
                     dial.focus({ preventScroll: true });
+                    const wasDragging = service.state.matches("dragging");
                     service.send({ type: "DIAL.POINTER_DOWN", point });
+                    if (wasDragging || !service.state.matches("dragging")) {
+                        return;
+                    }
 
                     // Clean up any prior drag listener on this service.
                     const { parts } = service;

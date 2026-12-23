@@ -116,4 +116,74 @@ describe("connectTimePickerWeb", () => {
         expect(listeners.get("pointercancel")?.size).toBe(0);
         service.stop();
     });
+
+    it("ignores a second pointerdown while a dial drag is already active", () => {
+        const service = createService(timePicker.machine, {
+            props: {
+                id: "tp-second-pointer",
+                defaultValue: "09:30",
+            },
+        });
+        service.start();
+        const detach = attachTimePickerWeb(service);
+        const api = connectTimePickerWeb(service);
+
+        const listeners = new Map<string, Set<EventListener>>();
+        const fakeDoc = {
+            addEventListener: vi.fn<(type: string, fn: EventListener) => void>(
+                (type, fn) => {
+                    let set = listeners.get(type);
+                    if (!set) {
+                        set = new Set();
+                        listeners.set(type, set);
+                    }
+                    set.add(fn);
+                },
+            ),
+            removeEventListener: vi.fn<
+                (type: string, fn: EventListener) => void
+            >((type, fn) => {
+                listeners.get(type)?.delete(fn);
+            }),
+        };
+
+        const target = {
+            ownerDocument: fakeDoc,
+            focus: vi.fn<() => void>(),
+            getBoundingClientRect: () => ({
+                left: 0,
+                top: 0,
+                width: 200,
+                height: 200,
+            }),
+        };
+        const dialProps = api.getDialProps() as {
+            onPointerDown?: (event: unknown) => void;
+        };
+
+        dialProps.onPointerDown?.({
+            button: 0,
+            pointerId: 1,
+            clientX: 100,
+            clientY: 50,
+            preventDefault: vi.fn<() => void>(),
+            currentTarget: target,
+        });
+        expect(fakeDoc.addEventListener).toHaveBeenCalledTimes(3);
+
+        // Second pointer landing mid-drag must not replace pointer 1's listeners.
+        dialProps.onPointerDown?.({
+            button: 0,
+            pointerId: 2,
+            clientX: 150,
+            clientY: 100,
+            preventDefault: vi.fn<() => void>(),
+            currentTarget: target,
+        });
+        expect(fakeDoc.addEventListener).toHaveBeenCalledTimes(3);
+        expect(fakeDoc.removeEventListener).not.toHaveBeenCalled();
+
+        detach();
+        service.stop();
+    });
 });
