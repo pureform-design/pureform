@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-core",
-    "version": "0.0.0",
+    "version": "0.1.0-rc.8",
     "description": "Pure, platform-neutral finite state machine runtime and headless test harness",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

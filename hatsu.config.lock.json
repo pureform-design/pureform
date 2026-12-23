@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-cf171863cd1af11d041a307f41184d8f2d5d210683622d7c269463a4616b5bb1",
+    "configHash": "sha256-65837825fd0372d4f677ba165b8e51e9537443e5cd948350b7cb4c0339c081b7",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -59,22 +59,6 @@
                         "exact": true,
                         "tag": "next"
                     },
-                    "npm-collections": {
-                        "exact": true,
-                        "tag": "next"
-                    },
-                    "npm-fsm-core": {
-                        "exact": true,
-                        "tag": "next"
-                    },
-                    "npm-fsm-host": {
-                        "exact": true,
-                        "tag": "next"
-                    },
-                    "npm-fsm-behaviors": {
-                        "exact": true,
-                        "tag": "next"
-                    },
                     "github-release": {
                         "exact": true
                     }
@@ -121,22 +105,6 @@
                         "tag": "latest"
                     },
                     "npm-icons-iconify": {
-                        "exact": true,
-                        "tag": "latest"
-                    },
-                    "npm-collections": {
-                        "exact": true,
-                        "tag": "latest"
-                    },
-                    "npm-fsm-core": {
-                        "exact": true,
-                        "tag": "latest"
-                    },
-                    "npm-fsm-host": {
-                        "exact": true,
-                        "tag": "latest"
-                    },
-                    "npm-fsm-behaviors": {
                         "exact": true,
                         "tag": "latest"
                     },
@@ -261,6 +229,22 @@
                             "kind": "manifest"
                         },
                         {
+                            "path": "packages/fsm-behaviors/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-collections/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-core/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-host/package.json",
+                            "kind": "manifest"
+                        },
+                        {
                             "path": "packages/cli/src/package-version.ts",
                             "kind": "pattern",
                             "pattern": "^export const VERSION = \"(?<version>[^\"]+)\";$",
@@ -329,7 +313,11 @@
                             "packages/icons-material-symbols/**",
                             "packages/icons-lucide/**",
                             "packages/icons-phosphor/**",
-                            "packages/icons-iconify/**"
+                            "packages/icons-iconify/**",
+                            "packages/fsm-behaviors/**",
+                            "packages/fsm-collections/**",
+                            "packages/fsm-core/**",
+                            "packages/fsm-host/**"
                         ]
                     },
                     "tag": "v{{version}}"
@@ -458,102 +446,6 @@
                     },
                     "role": "follower",
                     "follows": "core",
-                    "tag": "{{groupBaseName}}-v{{version}}"
-                },
-                "@pureform/fsm-collections": {
-                    "files": [
-                        {
-                            "path": "packages/fsm-collections/package.json",
-                            "kind": "manifest"
-                        }
-                    ],
-                    "changelog": {
-                        "path": "packages/fsm-collections/CHANGELOG.md",
-                        "scope": [
-                            "packages/fsm-collections/**"
-                        ],
-                        "rollup": true
-                    },
-                    "role": "driver",
-                    "versionSource": "packages/fsm-collections/package.json",
-                    "trigger": {
-                        "from": "paths",
-                        "include": [
-                            "packages/fsm-collections/**"
-                        ]
-                    },
-                    "tag": "{{groupBaseName}}-v{{version}}"
-                },
-                "@pureform/fsm-core": {
-                    "files": [
-                        {
-                            "path": "packages/fsm-core/package.json",
-                            "kind": "manifest"
-                        }
-                    ],
-                    "changelog": {
-                        "path": "packages/fsm-core/CHANGELOG.md",
-                        "scope": [
-                            "packages/fsm-core/**"
-                        ],
-                        "rollup": true
-                    },
-                    "role": "driver",
-                    "versionSource": "packages/fsm-core/package.json",
-                    "trigger": {
-                        "from": "paths",
-                        "include": [
-                            "packages/fsm-core/**"
-                        ]
-                    },
-                    "tag": "{{groupBaseName}}-v{{version}}"
-                },
-                "@pureform/fsm-host": {
-                    "files": [
-                        {
-                            "path": "packages/fsm-host/package.json",
-                            "kind": "manifest"
-                        }
-                    ],
-                    "changelog": {
-                        "path": "packages/fsm-host/CHANGELOG.md",
-                        "scope": [
-                            "packages/fsm-host/**"
-                        ],
-                        "rollup": true
-                    },
-                    "role": "driver",
-                    "versionSource": "packages/fsm-host/package.json",
-                    "trigger": {
-                        "from": "paths",
-                        "include": [
-                            "packages/fsm-host/**"
-                        ]
-                    },
-                    "tag": "{{groupBaseName}}-v{{version}}"
-                },
-                "@pureform/fsm-behaviors": {
-                    "files": [
-                        {
-                            "path": "packages/fsm-behaviors/package.json",
-                            "kind": "manifest"
-                        }
-                    ],
-                    "changelog": {
-                        "path": "packages/fsm-behaviors/CHANGELOG.md",
-                        "scope": [
-                            "packages/fsm-behaviors/**"
-                        ],
-                        "rollup": true
-                    },
-                    "role": "driver",
-                    "versionSource": "packages/fsm-behaviors/package.json",
-                    "trigger": {
-                        "from": "paths",
-                        "include": [
-                            "packages/fsm-behaviors/**"
-                        ]
-                    },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 }
             }
@@ -696,6 +588,22 @@
                             {
                                 "name": "@pureform/web-contracts",
                                 "dir": "packages/web-contracts"
+                            },
+                            {
+                                "name": "@pureform/fsm-behaviors",
+                                "dir": "packages/fsm-behaviors"
+                            },
+                            {
+                                "name": "@pureform/fsm-collections",
+                                "dir": "packages/fsm-collections"
+                            },
+                            {
+                                "name": "@pureform/fsm-core",
+                                "dir": "packages/fsm-core"
+                            },
+                            {
+                                "name": "@pureform/fsm-host",
+                                "dir": "packages/fsm-host"
                             }
                         ]
                     }
@@ -815,74 +723,6 @@
                             {
                                 "name": "@pureform/icons-iconify",
                                 "dir": "packages/icons-iconify"
-                            }
-                        ]
-                    }
-                },
-                {
-                    "id": "npm-collections",
-                    "adapter": "npm",
-                    "order": 9,
-                    "groups": [
-                        "@pureform/fsm-collections"
-                    ],
-                    "options": {
-                        "provenance": true,
-                        "packages": [
-                            {
-                                "name": "@pureform/fsm-collections",
-                                "dir": "packages/fsm-collections"
-                            }
-                        ]
-                    }
-                },
-                {
-                    "id": "npm-fsm-core",
-                    "adapter": "npm",
-                    "order": 10,
-                    "groups": [
-                        "@pureform/fsm-core"
-                    ],
-                    "options": {
-                        "provenance": true,
-                        "packages": [
-                            {
-                                "name": "@pureform/fsm-core",
-                                "dir": "packages/fsm-core"
-                            }
-                        ]
-                    }
-                },
-                {
-                    "id": "npm-fsm-host",
-                    "adapter": "npm",
-                    "order": 11,
-                    "groups": [
-                        "@pureform/fsm-host"
-                    ],
-                    "options": {
-                        "provenance": true,
-                        "packages": [
-                            {
-                                "name": "@pureform/fsm-host",
-                                "dir": "packages/fsm-host"
-                            }
-                        ]
-                    }
-                },
-                {
-                    "id": "npm-fsm-behaviors",
-                    "adapter": "npm",
-                    "order": 12,
-                    "groups": [
-                        "@pureform/fsm-behaviors"
-                    ],
-                    "options": {
-                        "provenance": true,
-                        "packages": [
-                            {
-                                "name": "@pureform/fsm-behaviors",
-                                "dir": "packages/fsm-behaviors"
                             }
                         ]
                     }

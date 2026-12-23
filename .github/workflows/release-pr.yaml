@@ -37,7 +37,7 @@ jobs:
     outputs:
       matrix: ${{ steps.filter.outputs.matrix }}
     env:
-      ALL_LINES: '[{"line":"core","key":"0"},{"line":"@pureform/fsm-collections","key":"1"},{"line":"@pureform/fsm-core","key":"2"},{"line":"@pureform/fsm-host","key":"3"},{"line":"@pureform/fsm-behaviors","key":"4"}]'
+      ALL_LINES: '[{"line":"core","key":"0"}]'
       INPUT_LINE: ${{ inputs.line }}
     steps:
       - name: Select driver lines

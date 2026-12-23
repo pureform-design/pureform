@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-host",
-    "version": "0.0.0",
+    "version": "0.1.0-rc.8",
     "description": "Platform-neutral UI host capability contracts and controllable fake host for @pureform/fsm-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

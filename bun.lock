@@ -361,7 +361,7 @@
     },
     "packages/fsm-behaviors": {
       "name": "@pureform/fsm-behaviors",
-      "version": "0.0.0",
+      "version": "0.1.0-rc.8",
       "dependencies": {
         "@pureform/fsm-collections": "workspace:^",
         "@pureform/fsm-host": "workspace:^",
@@ -378,7 +378,7 @@
     },
     "packages/fsm-collections": {
       "name": "@pureform/fsm-collections",
-      "version": "0.0.0",
+      "version": "0.1.0-rc.8",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -391,7 +391,7 @@
     },
     "packages/fsm-core": {
       "name": "@pureform/fsm-core",
-      "version": "0.0.0",
+      "version": "0.1.0-rc.8",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -404,7 +404,7 @@
     },
     "packages/fsm-host": {
       "name": "@pureform/fsm-host",
-      "version": "0.0.0",
+      "version": "0.1.0-rc.8",
       "dependencies": {
         "@pureform/fsm-core": "workspace:^",
       },

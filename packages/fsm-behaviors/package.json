@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-behaviors",
-    "version": "0.0.0",
+    "version": "0.1.0-rc.8",
     "description": "Composable, platform-neutral UI interaction and navigation behaviors (typeahead, highlight, roving focus, disclosure, press)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
