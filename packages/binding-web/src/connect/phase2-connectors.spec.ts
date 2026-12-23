@@ -359,6 +359,32 @@ describe("connectTimePickerWeb", () => {
         expect(listeners.get("pointermove")?.size).toBe(0);
         expect(listeners.get("pointerup")?.size).toBe(0);
         expect(listeners.get("pointercancel")?.size).toBe(0);
+
+        // Restarting after a mid-drag stop resets to idle and accepts a new drag.
+        service.start();
+        expect(service.state.matches("idle")).toBe(true);
+
+        dialProps.onPointerDown?.({
+            button: 0,
+            pointerId: 2,
+            clientX: 120,
+            clientY: 60,
+            preventDefault: vi.fn<() => void>(),
+            currentTarget: {
+                ownerDocument: fakeDoc,
+                focus: vi.fn<() => void>(),
+                getBoundingClientRect: () => ({
+                    left: 0,
+                    top: 0,
+                    width: 200,
+                    height: 200,
+                }),
+            },
+        });
+        expect(service.state.matches("dragging")).toBe(true);
+        expect(listeners.get("pointermove")?.size).toBe(1);
+        service.stop();
+        expect(listeners.get("pointermove")?.size).toBe(0);
     });
 });
 

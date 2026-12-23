@@ -124,6 +124,7 @@ export type TimePickerAction =
     | "setDragTurn"
     | "turnHandToValue"
     | "clearDragTurn"
+    | "cancelDrag"
     | "cleanupDrag"
     | "setView"
     | "moveToMinutes"

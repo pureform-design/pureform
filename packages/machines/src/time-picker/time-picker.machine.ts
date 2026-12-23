@@ -40,6 +40,7 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
 
     initialState: () => "idle",
 
+    entry: ["cancelDrag"],
     exit: ["cleanupDrag"],
 
     refs: () => ({
@@ -221,6 +222,11 @@ export const machine: TimePickerMachine = createMachine<TimePickerSchema>({
             },
             clearDragTurn({ context }) {
                 context.set("dragTurn", null);
+            },
+            cancelDrag({ state, send }) {
+                if (state.matches("dragging")) {
+                    send({ type: "DIAL.POINTER_CANCEL" });
+                }
             },
             cleanupDrag({ refs }) {
                 const cleanup = refs.get("dragCleanup");
