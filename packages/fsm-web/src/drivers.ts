@@ -147,6 +147,12 @@ function isFiniteRunningAnimation(animation: Animation): boolean {
 const EXIT_ANIMATION_NAME_RE = /exit|out|close|leave|hide/i;
 
 function isNamedExitAnimation(animation: Animation): boolean {
+    if (
+        typeof animation.id === "string" &&
+        EXIT_ANIMATION_NAME_RE.test(animation.id)
+    ) {
+        return true;
+    }
     const name = (animation as { animationName?: unknown }).animationName;
     return typeof name === "string" && EXIT_ANIMATION_NAME_RE.test(name);
 }
@@ -176,10 +182,17 @@ export function createWebPresence(parts: PartRegistry): Presence {
             let cancelled = false;
             let rafId: number | null = null;
             let observer: MutationObserver | null = null;
+            let observerTimerId: ReturnType<
+                typeof globalThis.setTimeout
+            > | null = null;
 
             const stopObserver = () => {
                 observer?.disconnect();
                 observer = null;
+                if (observerTimerId !== null) {
+                    globalThis.clearTimeout(observerTimerId);
+                    observerTimerId = null;
+                }
             };
 
             const check = (allowWaitForCommit: boolean) => {
@@ -234,6 +247,12 @@ export function createWebPresence(parts: PartRegistry): Presence {
                         attributes: true,
                         attributeFilter: ["data-state"],
                     });
+                    // Bound the wait so a no-animation exit whose `data-state` never
+                    // changes cannot hang indefinitely.
+                    observerTimerId = globalThis.setTimeout(() => {
+                        stopObserver();
+                        check(false);
+                    }, 50);
                     return;
                 }
 
