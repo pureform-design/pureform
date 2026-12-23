@@ -13,7 +13,7 @@ export default createConfig({
                 },
                 formats: ["es"],
                 fileName: (format, entryName) =>
-                    `${entryName || "fsm-core"}.${format === "cjs" ? "cjs" : "mjs"}`,
+                    `${entryName || "fsm-collections"}.${format === "cjs" ? "cjs" : "mjs"}`,
                 name: "FsmCollections",
             },
         },
