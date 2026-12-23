@@ -123,8 +123,24 @@ export type CheckboxHost = {
     readonly pointerCapture?: PointerCapture;
 };
 
+export type CheckboxPart = "root" | "input";
+
+export type CheckboxAction =
+    | "startPress"
+    | "releasePress"
+    | "cancelPress"
+    | "handleBlur";
+
+export type CheckboxEffect =
+    | "trackFormControl"
+    | "trackInteractionSource"
+    | "trackPointerRelease";
+
 export interface CheckboxSchema extends MachineSchema {
     readonly state: "idle" | "pressed";
+    readonly part: CheckboxPart;
+    readonly action: CheckboxAction;
+    readonly effect: CheckboxEffect;
     readonly props: ResolvedCheckboxProps;
     readonly context: CheckboxContext;
     readonly refs: CheckboxRefs;

@@ -112,8 +112,25 @@ export type ButtonHost = {
     readonly pointerCapture?: PointerCapture;
 };
 
+export type ButtonPart = "root";
+
+export type ButtonAction =
+    | "startPress"
+    | "clearPressSource"
+    | "emitRelease"
+    | "emitCancel"
+    | "blurAndCancel";
+
+export type ButtonEffect =
+    | "trackFormControl"
+    | "trackInteractionSource"
+    | "trackPointerRelease";
+
 export interface ButtonSchema extends MachineSchema {
     readonly state: "idle" | "pressed";
+    readonly part: ButtonPart;
+    readonly action: ButtonAction;
+    readonly effect: ButtonEffect;
     readonly props: ResolvedButtonProps;
     readonly context: ButtonContext;
     readonly refs: ButtonRefs;

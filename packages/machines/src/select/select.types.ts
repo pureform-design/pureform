@@ -175,9 +175,29 @@ export type SelectHost = {
     readonly pointerCapture?: PointerCapture;
 };
 
+export type SelectPart =
+    | "root"
+    | "control"
+    | "trigger"
+    | "positioner"
+    | "content"
+    | "hiddenSelect";
+
+export type SelectAction = "setInitialHighlight" | "focusContent";
+
+export type SelectEffect =
+    | "trackFormControl"
+    | "cleanupInteractions"
+    | "trackDismissLayer"
+    | "trackPositioning"
+    | "focusContent";
+
 export interface SelectSchema<T = unknown> extends MachineSchema {
     readonly state: "idle" | "focused" | "open";
     readonly tag: "open" | "closed";
+    readonly part: SelectPart;
+    readonly action: SelectAction;
+    readonly effect: SelectEffect;
     readonly props: ResolvedSelectProps<T>;
     readonly context: SelectContext;
     readonly refs: SelectRefs<T>;
