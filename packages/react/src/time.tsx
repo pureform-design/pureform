@@ -44,6 +44,7 @@ export function useTimeMachine(
         onViewChange: props.onViewChange,
         ...value.machineProps,
     });
-    useEffect(() => attachTimePickerWeb(service), [service]);
+    const { parts } = service;
+    useEffect(() => attachTimePickerWeb({ parts }), [parts]);
     return connectTimePickerWeb(service, normalizeReactProps);
 }

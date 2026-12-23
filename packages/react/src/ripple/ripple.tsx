@@ -24,6 +24,7 @@ import {
     type ReactNode,
     useEffect,
     useId,
+    useLayoutEffect,
     useRef,
 } from "react";
 
@@ -31,6 +32,9 @@ import { useReducedMotion } from "../motion";
 import { useComponent } from "../parts";
 import { combinePartProps, omitProps } from "../props";
 import type { PartProps } from "../props";
+
+const useIsoLayoutEffect =
+    typeof document !== "undefined" ? useLayoutEffect : useEffect;
 
 /** The ripple's props: the machine's (`disabled`, `centered`, `effect`, …), the tokens, `testId`
  *  and `unstyled`, `as`, and the element's own props. */
@@ -65,16 +69,7 @@ function Root(props: RippleProps): ReactNode {
             }),
         );
     });
-    decorateRef.current = (element: HTMLElement) => {
-        styleRippleElement(
-            element,
-            scope.part("ripple", {
-                props: props.slotProps?.ripple,
-            }),
-        );
-    };
     const surfaceRef = useRef(props.getSurfaceEl);
-    surfaceRef.current = props.getSurfaceEl;
     const { getSurfaceEl: _getSurfaceEl, ...machineProps } =
         rippleDomMachineProps(props);
     const service = useMachine(ripple.machine, {
@@ -82,15 +77,29 @@ function Root(props: RippleProps): ReactNode {
         reducedMotion,
         ...machineProps,
     });
+    const serviceRef = useRef(service);
+    useIsoLayoutEffect(() => {
+        decorateRef.current = (element: HTMLElement) => {
+            styleRippleElement(
+                element,
+                scope.part("ripple", {
+                    props: props.slotProps?.ripple,
+                }),
+            );
+        };
+        surfaceRef.current = props.getSurfaceEl;
+        serviceRef.current = service;
+    });
     const layerRef = usePartRef(service, "layer");
-    useEffect(
+    const { parts } = service;
+    useIsoLayoutEffect(
         () =>
-            attachRippleWeb(service, {
+            attachRippleWeb(() => serviceRef.current, {
                 decorateElement: (el) => decorateRef.current(el),
                 getSurfaceEl: (layer) =>
                     surfaceRef.current ? surfaceRef.current(layer) : null,
             }),
-        [service],
+        [parts],
     );
     const api = connectRippleWeb(service, normalizeReactProps);
     const { as, slotProps, ...rest } = omitProps(props, RIPPLE_DOM_ROOT_PROPS);

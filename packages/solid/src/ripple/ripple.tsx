@@ -71,13 +71,13 @@ function Root(props: RippleProps): JSX.Element {
     });
     const layerRef = partRef(service, "layer");
     createEffect(
-        () => service,
-        (s) =>
+        () => ({ service, getSurfaceEl: props.getSurfaceEl }),
+        ({ service: s, getSurfaceEl }) =>
             attachRippleWeb(s, {
                 decorateElement: (element) =>
                     styleRippleElement(element, inkProps),
                 getSurfaceEl: (layer) =>
-                    props.getSurfaceEl ? props.getSurfaceEl(layer) : null,
+                    getSurfaceEl ? getSurfaceEl(layer) : null,
             }),
     );
     const api = createMemo(() =>

@@ -39,9 +39,14 @@ export function connectRippleWeb(
 
 /** Attaches `@pureform/js-effects`'s press ripple driver to the service's `"layer"` part. */
 export function attachRippleWeb(
-    service: ripple.Service,
+    serviceOrGetter: ripple.Service | (() => ripple.Service),
     options?: RippleWebAttachOptions,
 ): () => void {
+    const getService =
+        typeof serviceOrGetter === "function"
+            ? serviceOrGetter
+            : () => serviceOrGetter;
+    const { parts } = getService();
     let detach: (() => void) | null = null;
 
     const bind = (layer: HTMLElement | null) => {
@@ -49,56 +54,51 @@ export function attachRippleWeb(
         detach = null;
         if (!layer) return;
         const getSurface =
-            options?.getSurfaceEl ??
-            (service.prop("getSurfaceEl") as
-                | ((el: HTMLElement) => HTMLElement | null)
-                | undefined);
+            options?.getSurfaceEl ?? getService().prop("getSurfaceEl");
         const surface = getSurface?.(layer) ?? layer.parentElement;
         if (!surface) return;
         const jsOptions = {
-            getRippleLayer: () => service.parts.get<HTMLElement>("layer"),
-            disabled: () => !service.computed("active"),
+            getRippleLayer: () => parts.get<HTMLElement>("layer"),
+            disabled: () => !getService().computed("active"),
             get variant() {
-                return service.prop("variant");
+                return getService().prop("variant");
             },
             get centerOrigin() {
-                return service.prop("centered") ?? false;
+                return getService().prop("centered") ?? false;
             },
             get class() {
-                return service.prop("rippleClass") ?? "";
+                return getService().prop("rippleClass") ?? "";
             },
             get decorateElement() {
                 return (
                     options?.decorateElement ??
-                    (service.prop("decorateElement") as
-                        | ((element: HTMLElement) => void)
-                        | undefined)
+                    getService().prop("decorateElement")
                 );
             },
             get allowPropagation() {
-                return service.prop("allowPropagation") ?? false;
+                return getService().prop("allowPropagation") ?? false;
             },
             // A binding's own setting replaces the media query.
             get respectReducedMotion() {
-                return service.prop("reducedMotion") === undefined;
+                return getService().prop("reducedMotion") === undefined;
             },
             get color() {
-                return service.prop("color");
+                return getService().prop("color");
             },
             get timing() {
-                return service.prop("timing");
+                return getService().prop("timing");
             },
             get sparkle() {
-                return service.prop("sparkle");
+                return getService().prop("sparkle");
             },
         } as RippleOptions;
         detach = attachJsRipple(surface, jsOptions);
     };
 
-    const unsub = service.parts.subscribe("layer", (el) => {
+    const unsub = parts.subscribe("layer", (el) => {
         bind(el as HTMLElement | null);
     });
-    bind(service.parts.get<HTMLElement>("layer"));
+    bind(parts.get<HTMLElement>("layer"));
 
     return () => {
         unsub();

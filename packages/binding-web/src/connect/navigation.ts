@@ -19,29 +19,37 @@ export interface NavigationWebApi extends navigation.Api {
     readonly getLabelProps: () => Record<string, unknown>;
 }
 
-const emittersByService = new WeakMap<
-    navigation.Service,
-    InteractionEmitters
+const emittersByParts = new WeakMap<
+    object,
+    { emitters: InteractionEmitters; service: navigation.Service }
 >();
 
 function getEmitters(service: navigation.Service): InteractionEmitters {
-    let emitters = emittersByService.get(service);
-    if (!emitters) {
-        emitters = new InteractionEmitters((key) =>
-            key === "itemInteractionSource"
-                ? service.prop("itemInteractionSource")
-                : undefined,
-        );
-        emittersByService.set(service, emitters);
+    let entry = emittersByParts.get(service.parts);
+    if (!entry) {
+        entry = {
+            service,
+            emitters: new InteractionEmitters((key) =>
+                key === "itemInteractionSource"
+                    ? entry!.service.prop("itemInteractionSource")
+                    : undefined,
+            ),
+        };
+        emittersByParts.set(service.parts, entry);
+    } else {
+        entry.service = service;
     }
-    return emitters;
+    return entry.emitters;
 }
 
 /** Attaches unmount cleanup for navigation item interaction emitters so active presses, hovers,
  *  and window capture listeners are torn down when the navigation component unmounts. */
-export function attachNavigationWeb(service: navigation.Service): () => void {
+export function attachNavigationWeb(
+    service: Pick<navigation.Service, "parts">,
+): () => void {
+    const { parts } = service;
     return () => {
-        emittersByService.get(service)?.end();
+        emittersByParts.get(parts)?.emitters.end();
     };
 }
 

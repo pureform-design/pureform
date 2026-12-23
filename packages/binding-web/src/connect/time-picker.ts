@@ -61,14 +61,17 @@ export interface TimePickerWebApi extends timePicker.Api {
     readonly getHiddenInputProps: () => Record<string, unknown>;
 }
 
-const activeDragCleanups = new WeakMap<timePicker.Service, () => void>();
+const activeDragCleanups = new WeakMap<object, () => void>();
 
 /** Attaches unmount cleanup for active dial drag listeners so document pointer listeners do not
  *  leak if the time picker unmounts mid-drag. */
-export function attachTimePickerWeb(service: timePicker.Service): () => void {
+export function attachTimePickerWeb(
+    service: Pick<timePicker.Service, "parts">,
+): () => void {
+    const { parts } = service;
     return () => {
-        activeDragCleanups.get(service)?.();
-        activeDragCleanups.delete(service);
+        activeDragCleanups.get(parts)?.();
+        activeDragCleanups.delete(parts);
     };
 }
 
@@ -288,15 +291,16 @@ export function connectTimePickerWeb(
                     service.send({ type: "DIAL.POINTER_DOWN", point });
 
                     // Clean up any prior drag listener on this service.
-                    activeDragCleanups.get(service)?.();
+                    const { parts } = service;
+                    activeDragCleanups.get(parts)?.();
                     const doc = dial.ownerDocument;
                     const pointerId = event.pointerId;
                     const cleanup = () => {
                         doc.removeEventListener("pointermove", move);
                         doc.removeEventListener("pointerup", up);
                         doc.removeEventListener("pointercancel", cancel);
-                        if (activeDragCleanups.get(service) === cleanup) {
-                            activeDragCleanups.delete(service);
+                        if (activeDragCleanups.get(parts) === cleanup) {
+                            activeDragCleanups.delete(parts);
                         }
                     };
                     const move = (e: PointerEvent) => {
@@ -325,7 +329,7 @@ export function connectTimePickerWeb(
                     doc.addEventListener("pointermove", move);
                     doc.addEventListener("pointerup", up);
                     doc.addEventListener("pointercancel", cancel);
-                    activeDragCleanups.set(service, cleanup);
+                    activeDragCleanups.set(parts, cleanup);
                 },
             });
         },

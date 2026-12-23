@@ -279,7 +279,8 @@ export function createNavigation<C extends NavigationComponent>(config: {
             ...navigationMachineProps(props),
             ...value.machineProps,
         });
-        useEffect(() => attachNavigationWeb(service), [service]);
+        const { parts } = service;
+        useEffect(() => attachNavigationWeb({ parts }), [parts]);
         const api = connectNavigationWeb(service, normalizeReactProps);
         const scope = useComponent(config.anatomy as Anatomy, {
             selection: navigationSelection(props) as Selection<Anatomy["name"]>,
