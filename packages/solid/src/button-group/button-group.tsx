@@ -1,6 +1,6 @@
-// The button group: Root, a row (`buttonGroupAnatomy`) on Zag's toggle group when selectable; its
-// Button and IconButton, the button and icon button in the group's variants and selection; and
-// the ready-made ButtonGroup over them, which places each button by its index.
+// The button group: Root, a row (`buttonGroupAnatomy`) on `@pureform/machines/button-group` when
+// selectable; its Button and IconButton, the button and icon button in the group's variants and
+// selection; and the ready-made ButtonGroup over them, which places each button by its index.
 
 import { buttonGroupAnatomy } from "@pureform/anatomy";
 import type { buttonAnatomy, iconButtonAnatomy } from "@pureform/anatomy";
@@ -20,9 +20,12 @@ import type {
 import {
     buttonGroupMachineProps,
     buttonGroupRootProps,
+    connectButtonGroupWeb,
     overDefaults,
     toggleGroupItemProps,
 } from "@pureform/binding-web";
+import type { ButtonGroupWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as buttonGroup from "@pureform/machines/button-group";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -40,8 +43,6 @@ import type { ButtonProps } from "../button/button";
 import { useControllable } from "../controllable";
 import { IconButton } from "../icon-button/icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -50,7 +51,7 @@ import { useDirection } from "../provider";
 
 /** What Root shares with its buttons. */
 interface ButtonGroupContextValue {
-    readonly api: Accessor<buttonGroup.Api<PropTypes>>;
+    readonly api: Accessor<ButtonGroupWebApi>;
     readonly props: ButtonGroupRootProps;
 }
 
@@ -91,7 +92,9 @@ function Root(props: ButtonGroupRootProps): JSX.Element {
         ...buttonGroupMachineProps(props),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => buttonGroup.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectButtonGroupWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(buttonGroupAnatomy, {
         selection: () => buttonGroupSelection(props),
         testId: () => props.testId,

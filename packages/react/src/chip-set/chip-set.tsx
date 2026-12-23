@@ -1,6 +1,6 @@
-// The chip set: Root, a row of chips (`chipSetAnatomy`) that wraps or scrolls on one line, on Zag's
-// toggle group when selectable; its Chip, a chip in the set's variants and selection; and the
-// ready-made ChipSet over them.
+// The chip set: Root, a row of chips (`chipSetAnatomy`) that wraps or scrolls on one line, on
+// `@pureform/machines/button-group` when selectable; its Chip, a chip in the set's variants and
+// selection; and the ready-made ChipSet over them.
 
 import { chipSetAnatomy } from "@pureform/anatomy";
 import type { chipAnatomy } from "@pureform/anatomy";
@@ -16,19 +16,19 @@ import type {
 } from "@pureform/binding-core";
 import {
     buttonGroupRootProps,
+    chipSetMachineProps,
+    connectButtonGroupWeb,
     overDefaults,
     toggleGroupItemProps,
-    chipSetMachineProps,
 } from "@pureform/binding-web";
+import type { ButtonGroupWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as toggleGroup from "@pureform/machines/button-group";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { Chip } from "../chip/chip";
 import type { ChipProps } from "../chip/chip";
 import { useControllable } from "../controllable";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -38,7 +38,7 @@ import { useDirection } from "../provider";
 
 /** What Root shares with its chips. */
 interface ChipSetContextValue {
-    readonly api: toggleGroup.Api<PropTypes>;
+    readonly api: ButtonGroupWebApi;
     readonly props: ChipSetRootProps;
 }
 
@@ -69,7 +69,7 @@ function Root(props: ChipSetRootProps): ReactNode {
         ...chipSetMachineProps(props),
         ...value.machineProps,
     });
-    const api = toggleGroup.connect(service, normalizeProps);
+    const api = connectButtonGroupWeb(service, normalizeReactProps);
     const scope = useComponent(chipSetAnatomy, {
         selection: chipSetSelection(props),
         testId: props.testId,

@@ -1,7 +1,7 @@
-// The switch: Root on Zag's switch machine, its parts as the preset draws them (a native checkbox
-// with `role="switch"` laid over the track, the state layer and handle inside the track, and an
-// optional icon in the handle), and the ready-made Switch over them. The binding owns the form
-// reset and the fieldset rule rather than Zag.
+// The switch: Root on `@pureform/machines/switch`, its parts as the preset draws them (a native
+// checkbox with `role="switch"` laid over the track, the state layer and handle inside the track,
+// and an optional icon in the handle), and the ready-made Switch over them. The binding owns the
+// form reset and the fieldset rule.
 
 import { switchControlAnatomy } from "@pureform/anatomy";
 import {
@@ -13,12 +13,16 @@ import type {
     SwitchContentProps,
     SwitchRootOwnProps,
 } from "@pureform/binding-core";
-import { switchNativeDefault } from "@pureform/binding-web";
-import { switchInputProps, switchMachineProps } from "@pureform/binding-web";
-import { syncCheckedInput } from "@pureform/binding-web";
+import {
+    connectSwitchWeb,
+    switchInputProps,
+    switchMachineProps,
+    switchNativeDefault,
+    syncCheckedInput,
+} from "@pureform/binding-web";
+import type { SwitchWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as switchControl from "@pureform/machines/switch";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type MouseEvent,
@@ -33,7 +37,6 @@ import {
 import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { useOwnInteractionSource } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -46,7 +49,7 @@ type Anatomy = typeof switchControlAnatomy;
 /** What Root shares with its parts. */
 interface SwitchContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: switchControl.Api<PropTypes>;
+    readonly api: SwitchWebApi;
     readonly readOnly: boolean | undefined;
     readonly setInput: (input: HTMLInputElement | null) => void;
     /** Puts the input back to the controlled value after a click; see `Input`. Stable. */
@@ -87,7 +90,10 @@ function Root(props: SwitchRootProps): ReactNode {
         ...switchMachineProps(props, fieldsetDisabled),
         ...checked.machineProps,
     });
-    const api = switchControl.connect(service, normalizeProps);
+    const api = connectSwitchWeb(service, normalizeReactProps);
+    useLayoutEffect(() => {
+        if (input) syncCheckedInput(input, api.checked);
+    }, [input, api.checked]);
     useFormReset(input, {
         resetsTo: switchNativeDefault(checked.resetsTo),
         onBeforeReset: checked.beforeReset,
@@ -137,7 +143,7 @@ function Root(props: SwitchRootProps): ReactNode {
                 element: "label",
                 as,
                 machine: api.getRootProps(),
-                states: { pressed: service.context.get("active") as boolean },
+                states: { pressed: api.pressed },
                 props: rest,
             })}
         </context.Provider>

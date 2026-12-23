@@ -1,6 +1,6 @@
-// The avatar: Root, its `image` (the picture, on Zag's avatar machine, shown once it has loaded)
-// and `fallback` (initials or an icon, shown until then and when the picture fails), and the
-// ready-made Avatar over them. `label` names it; without one it's decorative. The machine runs
+// The avatar: Root, its `image` (the picture, on `@pureform/machines/avatar`, shown once it has
+// loaded) and `fallback` (initials or an icon, shown until then and when the picture fails), and
+// the ready-made Avatar over them. `label` names it; without one it's decorative. The machine runs
 // in the picture, so an avatar of initials, a row's usual, sets up no machine.
 
 import { avatarAnatomy } from "@pureform/anatomy";
@@ -13,19 +13,25 @@ import type {
     AvatarContentProps,
     AvatarRootOwnProps,
 } from "@pureform/binding-core";
-import { avatarMachineProps } from "@pureform/binding-web";
+import {
+    avatarMachineProps,
+    connectAvatarWeb,
+    syncAvatarImageWeb,
+} from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as avatar from "@pureform/machines/avatar";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
     omit,
+    onCleanup,
     Show,
 } from "solid-js";
 
-import { normalizeProps, useMachine } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -65,7 +71,7 @@ export interface AvatarImageProps extends AvatarPartProps {
 
 /** The avatar's root: it keeps whether the picture has loaded, which its fallback hides for. */
 function Root(props: AvatarRootProps): JSX.Element {
-    const [loaded, setLoaded] = createSignal(false);
+    const [loaded, setLoaded] = createSignal(false, { ownedWrite: true });
     const scope = useComponent(avatarAnatomy, {
         selection: () => avatarSelection(props),
         testId: () => props.testId,
@@ -89,21 +95,46 @@ function Image(props: AvatarImageProps): JSX.Element {
     const { scope, props: root, setLoaded } = context.use("Image");
     const id = createUniqueId();
     const dir = useDirection();
-    const service = useMachine(avatar.machine, () => ({
-        dir: dir(),
-        ...avatarMachineProps({
-            id,
-            onStatusChange: (details: { status: "loaded" | "error" }) => {
-                setLoaded(details.status === "loaded");
-                root.onStatusChange?.(details);
-            },
-        }),
-    }));
-    const api = createMemo(() => avatar.connect(service, normalizeProps));
+    const [img, setImg] = createSignal<HTMLImageElement | undefined>(
+        undefined,
+        { ownedWrite: true },
+    );
+    const service = useMachine(avatar.machine, () => {
+        const onStatusChange = root.onStatusChange;
+        return {
+            dir: dir(),
+            ...avatarMachineProps({
+                id,
+                onStatusChange: (details: { status: "loaded" | "error" }) => {
+                    setLoaded(details.status === "loaded");
+                    onStatusChange?.(details);
+                },
+            }),
+        };
+    });
+    const api = createMemo(() =>
+        connectAvatarWeb(service, normalizeSolidProps),
+    );
+    createEffect(
+        () => api().loaded,
+        (isLoaded) => {
+            setLoaded(isLoaded);
+        },
+    );
+    onCleanup(() => {
+        setLoaded(false);
+    });
+    createEffect(
+        () => [img(), props.src] as const,
+        ([el]) => {
+            if (el) syncAvatarImageWeb(el, service);
+        },
+    );
     const rest = omit(props, "unstyled");
     return scope.render("image", {
         element: "img",
         machine: () => ({ ...api().getImageProps(), alt: "" }),
+        ref: (el) => setImg(el as HTMLImageElement),
         unstyled: () => props.unstyled,
         props: rest,
     });

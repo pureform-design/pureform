@@ -1,7 +1,7 @@
-// The switch: Root on Zag's switch machine, its parts as the preset draws them (a native checkbox
-// with `role="switch"` laid over the track, the state layer and handle inside the track, and an
-// optional icon in the handle), and the ready-made Switch over them. The binding owns the form
-// reset and the fieldset rule rather than Zag.
+// The switch: Root on `@pureform/machines/switch`, its parts as the preset draws them (a native
+// checkbox with `role="switch"` laid over the track, the state layer and handle inside the track,
+// and an optional icon in the handle), and the ready-made Switch over them. The binding owns the
+// form reset and the fieldset rule.
 
 import { switchControlAnatomy } from "@pureform/anatomy";
 import {
@@ -14,13 +14,20 @@ import type {
     SwitchContentProps,
     SwitchRootOwnProps,
 } from "@pureform/binding-core";
-import { switchNativeDefault } from "@pureform/binding-web";
-import { switchInputProps, switchMachineProps } from "@pureform/binding-web";
-import { syncCheckedInput } from "@pureform/binding-web";
+import {
+    connectSwitchWeb,
+    switchInputProps,
+    switchMachineProps,
+    switchNativeDefault,
+    syncCheckedInput,
+} from "@pureform/binding-web";
+import type { SwitchWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as switchControl from "@pureform/machines/switch";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -32,8 +39,6 @@ import {
 import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { useOwnInteractionSource } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -46,7 +51,7 @@ type Anatomy = typeof switchControlAnatomy;
 /** What Root shares with its parts. */
 interface SwitchContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<switchControl.Api<PropTypes>>;
+    readonly api: Accessor<SwitchWebApi>;
     readonly readOnly: Accessor<boolean | undefined>;
     readonly setInput: (input: HTMLInputElement) => void;
 }
@@ -85,7 +90,13 @@ function Root(props: SwitchRootProps): JSX.Element {
         ...checked.machineProps(),
     }));
     const api = createMemo(() =>
-        switchControl.connect(service, normalizeProps),
+        connectSwitchWeb(service, normalizeSolidProps),
+    );
+    createEffect(
+        () => [input(), api().checked] as const,
+        ([el, state]) => {
+            if (el) syncCheckedInput(el, state);
+        },
     );
     useFormReset(input, {
         resetsTo: () => switchNativeDefault(checked.resetsTo()),
@@ -121,7 +132,7 @@ function Root(props: SwitchRootProps): JSX.Element {
                 as: () => props.as,
                 machine: () => api().getRootProps(),
                 states: () => ({
-                    pressed: service.context.get("active") as boolean,
+                    pressed: api().pressed,
                 }),
                 props: rest,
             })}

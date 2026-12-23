@@ -566,3 +566,13 @@ export {
     connectTimePickerWeb,
 } from "./connect/time-picker";
 export type { TimePickerWebApi } from "./connect/time-picker";
+export { connectSwitchWeb } from "./connect/switch";
+export type { SwitchWebApi } from "./connect/switch";
+export { connectRadioGroupWeb } from "./connect/radio-group";
+export type { RadioGroupWebApi } from "./connect/radio-group";
+export { connectButtonGroupWeb } from "./connect/button-group";
+export type { ButtonGroupWebApi } from "./connect/button-group";
+export { connectAvatarWeb, syncAvatarImageWeb } from "./connect/avatar";
+export type { AvatarWebApi } from "./connect/avatar";
+export { connectClipboardWeb, copyTextWeb } from "./connect/clipboard";
+export type { ClipboardWebApi } from "./connect/clipboard";

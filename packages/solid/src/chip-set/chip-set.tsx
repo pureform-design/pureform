@@ -1,6 +1,6 @@
-// The chip set: Root, a row of chips (`chipSetAnatomy`) that wraps or scrolls on one line, on Zag's
-// toggle group when selectable; its Chip, a chip in the set's variants and selection; and the
-// ready-made ChipSet over them.
+// The chip set: Root, a row of chips (`chipSetAnatomy`) that wraps or scrolls on one line, on
+// `@pureform/machines/button-group` when selectable; its Chip, a chip in the set's variants and
+// selection; and the ready-made ChipSet over them.
 
 import { chipSetAnatomy } from "@pureform/anatomy";
 import type { chipAnatomy } from "@pureform/anatomy";
@@ -18,9 +18,12 @@ import type {
 import {
     buttonGroupRootProps,
     chipSetMachineProps,
+    connectButtonGroupWeb,
     overDefaults,
     toggleGroupItemProps,
 } from "@pureform/binding-web";
+import type { ButtonGroupWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as toggleGroup from "@pureform/machines/button-group";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -35,8 +38,6 @@ import {
 import { Chip } from "../chip/chip";
 import type { ChipProps } from "../chip/chip";
 import { useControllable } from "../controllable";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -45,7 +46,7 @@ import { useDirection } from "../provider";
 
 /** What Root shares with its chips. */
 interface ChipSetContextValue {
-    readonly api: Accessor<toggleGroup.Api<PropTypes>>;
+    readonly api: Accessor<ButtonGroupWebApi>;
     readonly props: ChipSetRootProps;
 }
 
@@ -76,7 +77,9 @@ function Root(props: ChipSetRootProps): JSX.Element {
         ...chipSetMachineProps(props),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => toggleGroup.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectButtonGroupWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(chipSetAnatomy, {
         selection: () => chipSetSelection(props),
         testId: () => props.testId,
