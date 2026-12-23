@@ -5,6 +5,7 @@ import type { ListCollection } from "@pureform/fsm-collections";
 import type {
     DismissLayerOptions,
     DismissLayer,
+    PartTarget,
     Presence,
     Timer,
 } from "@pureform/fsm-host";
@@ -312,9 +313,9 @@ export function withDismissable(
 
 export type PresenceState = "unmounted" | "mounted" | "exiting";
 
-export function withPresence(
-    host: Presence | undefined,
-    partOrTarget: string | unknown,
+export function withPresence<P extends string = string>(
+    host: Presence<P> | undefined,
+    partOrTarget: PartTarget<P>,
     onExitComplete: VoidFn,
 ): VoidFn {
     if (!host) {

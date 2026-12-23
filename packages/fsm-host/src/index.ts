@@ -24,36 +24,39 @@ export type Placement =
     | "right-start"
     | "right-end";
 
+/** Semantic part name or platform view/element reference (no DOM types). */
+export type PartTarget<P extends string = string> = P | (object & {});
+
 export interface FocusOptions {
     readonly preventScroll?: boolean | undefined;
 }
 
-export interface Focus {
-    focus(partOrTarget: string | unknown, options?: FocusOptions): void;
-    blur(partOrTarget: string | unknown): void;
-    isFocusWithin(partOrTarget: string | unknown): boolean;
+export interface Focus<P extends string = string> {
+    focus(partOrTarget: PartTarget<P>, options?: FocusOptions): void;
+    blur(partOrTarget: PartTarget<P>): void;
+    isFocusWithin(partOrTarget: PartTarget<P>): boolean;
     trap?(
-        partOrTarget: string | unknown,
+        partOrTarget: PartTarget<P>,
         options?: {
-            readonly initialFocus?: string | unknown;
-            readonly returnFocus?: boolean;
+            readonly initialFocus?: PartTarget<P> | undefined;
+            readonly returnFocus?: boolean | undefined;
         },
     ): VoidFn;
 }
 
-export interface DismissLayerOptions {
-    readonly part?: string | undefined;
+export interface DismissLayerOptions<P extends string = string> {
+    readonly part?: P | undefined;
     readonly modal?: boolean | undefined;
     readonly closeOnEscape?: boolean | undefined;
     readonly closeOnInteractOutside?: boolean | undefined;
     readonly onEscape?: VoidFn | undefined;
     readonly onInteractOutside?: VoidFn | undefined;
     readonly onDismiss?: VoidFn | undefined;
-    readonly excludeParts?: readonly string[] | undefined;
+    readonly excludeParts?: readonly P[] | undefined;
 }
 
-export interface DismissLayer {
-    register(options: DismissLayerOptions): VoidFn;
+export interface DismissLayer<P extends string = string> {
+    register(options: DismissLayerOptions<P>): VoidFn;
 }
 
 export interface Timer {
@@ -63,17 +66,17 @@ export interface Timer {
     now(): number;
 }
 
-export interface Measure {
-    measure(partOrTarget: string | unknown): Rect | null;
+export interface Measure<P extends string = string> {
+    measure(partOrTarget: PartTarget<P>): Rect | null;
     observeResize?(
-        partOrTarget: string | unknown,
+        partOrTarget: PartTarget<P>,
         callback: (rect: Rect) => void,
     ): VoidFn;
 }
 
-export interface PositionOptions {
-    readonly anchorPart: string;
-    readonly floatingPart: string;
+export interface PositionOptions<P extends string = string> {
+    readonly anchorPart: P;
+    readonly floatingPart: P;
     readonly placement?: Placement | undefined;
     readonly offset?: number | undefined;
     readonly flip?: boolean | undefined;
@@ -90,27 +93,27 @@ export interface PositionResult {
     readonly anchorHeight?: number | undefined;
 }
 
-export interface Position {
-    track(options: PositionOptions): VoidFn;
+export interface Position<P extends string = string> {
+    track(options: PositionOptions<P>): VoidFn;
 }
 
-export interface PointerCapture {
-    capture(partOrTarget: string | unknown, pointerId: number): VoidFn;
+export interface PointerCapture<P extends string = string> {
+    capture(partOrTarget: PartTarget<P>, pointerId: number): VoidFn;
     /** Tracks global pointerup / pointercancel anywhere in the window (for pressables). */
     trackGlobalRelease?(onRelease: VoidFn, onCancel: VoidFn): VoidFn;
 }
 
-export interface FormControlOptions {
-    readonly part: string;
+export interface FormControlOptions<P extends string = string> {
+    readonly part: P;
     readonly onReset?: VoidFn | undefined;
     readonly onFieldsetDisabledChange?:
         | ((disabled: boolean) => void)
         | undefined;
 }
 
-export interface FormControl {
-    track(options: FormControlOptions): VoidFn;
-    isFieldsetDisabled?(partOrTarget: string | unknown): boolean;
+export interface FormControl<P extends string = string> {
+    track(options: FormControlOptions<P>): VoidFn;
+    isFieldsetDisabled?(partOrTarget: PartTarget<P>): boolean;
 }
 
 export interface Clipboard {
@@ -118,8 +121,8 @@ export interface Clipboard {
     readText?(): Promise<string>;
 }
 
-export interface Presence {
-    waitForExit(partOrTarget: string | unknown, onExitComplete: VoidFn): VoidFn;
+export interface Presence<P extends string = string> {
+    waitForExit(partOrTarget: PartTarget<P>, onExitComplete: VoidFn): VoidFn;
 }
 
 export interface LiveAnnounce {

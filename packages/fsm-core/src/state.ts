@@ -12,17 +12,29 @@ import type {
 
 export const INIT_STATE = "__init__";
 
+type RuntimeStateNode<T extends MachineSchema> = {
+    readonly initial?: string | undefined;
+    readonly tags?: readonly SchemaTag<T>[] | undefined;
+    readonly entry?: StateNode<T>["entry"];
+    readonly exit?: StateNode<T>["exit"];
+    readonly effects?: StateNode<T>["effects"];
+    readonly on?: StateNode<T>["on"];
+    readonly states?: Record<string, RuntimeStateNode<T>> | undefined;
+};
+
 export interface StatePathEntry<T extends MachineSchema> {
     readonly path: string;
-    readonly state: StateNode<T> | undefined;
+    readonly state: RuntimeStateNode<T> | undefined;
 }
 
 function getNodeBySegments<T extends MachineSchema>(
     machine: Machine<T>,
     segments: readonly string[],
-): StateNode<T> | undefined {
-    let states = machine.states;
-    let node: StateNode<T> | undefined;
+): RuntimeStateNode<T> | undefined {
+    let states = machine.states as
+        | Record<string, RuntimeStateNode<T>>
+        | undefined;
+    let node: RuntimeStateNode<T> | undefined;
     for (const segment of segments) {
         node = states?.[segment];
         if (!node) return undefined;
@@ -67,7 +79,9 @@ export function hasTag<T extends MachineSchema>(
     tag: SchemaTag<T>,
 ): boolean {
     const segments = current.split(".").filter(Boolean);
-    let states = machine.states;
+    let states = machine.states as
+        | Record<string, RuntimeStateNode<T>>
+        | undefined;
     for (const segment of segments) {
         const node = states?.[segment];
         if (!node) break;

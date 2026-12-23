@@ -4,11 +4,13 @@ import type { PartRegistry } from "./types";
 
 /** Ref-based part registry: maps semantic part names ("trigger", "content", "input") to
  *  platform view/element handles without DOM ID lookups. */
-export function createPartRegistry(): PartRegistry {
+export function createPartRegistry<
+    P extends string = string,
+>(): PartRegistry<P> {
     const targets = new Map<string, unknown>();
-    const listeners = new Map<string, Set<(target: unknown | null) => void>>();
+    const listeners = new Map<string, Set<(target: unknown) => void>>();
 
-    const notify = (part: string, target: unknown | null) => {
+    const notify = (part: string, target: unknown) => {
         const set = listeners.get(part);
         if (!set) return;
         for (const listener of [...set]) {

@@ -19,6 +19,7 @@ import type {
     FsmHost,
     LiveAnnounce,
     Measure,
+    PartTarget,
     PointerCapture,
     PositionOptions,
     Position,
@@ -30,10 +31,10 @@ import type {
 
 export interface FakeHost extends FsmHost {
     readonly focus: Focus & {
-        readonly focused: unknown[];
-        readonly blurred: unknown[];
-        readonly trapped: unknown[];
-        active: unknown | null;
+        readonly focused: PartTarget[];
+        readonly blurred: PartTarget[];
+        readonly trapped: PartTarget[];
+        active: PartTarget | null;
     };
     readonly dismissLayer: DismissLayer & {
         readonly layers: DismissLayerOptions[];
@@ -79,10 +80,10 @@ export interface FakeHost extends FsmHost {
 
 export function createFakeHost(): FakeHost {
     // Focus
-    const focused: unknown[] = [];
-    const blurred: unknown[] = [];
-    const trapped: unknown[] = [];
-    let activeFocus: unknown | null = null;
+    const focused: PartTarget[] = [];
+    const blurred: PartTarget[] = [];
+    const trapped: PartTarget[] = [];
+    let activeFocus: PartTarget | null = null;
 
     // Dismiss layers
     const layers: DismissLayerOptions[] = [];
@@ -134,7 +135,7 @@ export function createFakeHost(): FakeHost {
             get active() {
                 return activeFocus;
             },
-            set active(v: unknown | null) {
+            set active(v: PartTarget | null) {
                 activeFocus = v;
             },
             focus(target) {

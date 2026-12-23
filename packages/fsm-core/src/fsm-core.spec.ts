@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createMachine, createPartRegistry } from "./index";
+import { createMachine, createPartRegistry, type MachineSchema } from "./index";
 import { createTestMachine } from "./testing";
 
 describe("@pureform/fsm-core runtime", () => {
@@ -63,7 +63,12 @@ describe("@pureform/fsm-core runtime", () => {
 
     it("supports hierarchical states, tags, LCA exit/entry, and effect cleanup", () => {
         const log: string[] = [];
-        const machine = createMachine({
+        interface HierarchicalSchema extends MachineSchema {
+            state: "closed" | "open.idle" | "open.searching";
+            tag: "inactive" | "active" | "busy";
+            event: { type: "OPEN" } | { type: "SEARCH" } | { type: "CLOSE" };
+        }
+        const machine = createMachine<HierarchicalSchema>({
             initialState: () => "closed",
             states: {
                 closed: {
@@ -294,5 +299,127 @@ describe("PartRegistry", () => {
         expect(seen).toEqual([el, null]);
 
         unsub();
+    });
+});
+
+describe("createMachine strong typing", () => {
+    it("narrows per-event payloads in on-handlers and rejects invalid keys at compile time", () => {
+        interface TypedSchema extends MachineSchema {
+            context: { selected: string | null };
+            state: "closed" | "open.idle" | "open.filtering";
+            tag: "open";
+            part: "trigger" | "content";
+            event:
+                | { type: "OPEN" }
+                | { type: "SELECT"; value: string }
+                | { type: "CLOSE" };
+            action: "clearSelection";
+            guard: "hasSelection";
+        }
+
+        const picked: string[] = [];
+        const machine = createMachine<TypedSchema>({
+            initialState: () => "closed",
+            context: ({ bindable }) => ({
+                selected: bindable<string | null>(() => ({
+                    defaultValue: null,
+                })),
+            }),
+            states: {
+                closed: {
+                    on: { OPEN: "open" },
+                },
+                open: {
+                    initial: "idle",
+                    tags: ["open"],
+                    states: {
+                        idle: {
+                            on: {
+                                SELECT: {
+                                    guard: ({ event }) =>
+                                        event.value.length > 0,
+                                    actions: [
+                                        ({ context, event, parts }) => {
+                                            // `event` is narrowed to `{ type: "SELECT"; value: string }`
+                                            picked.push(event.value);
+                                            context.set(
+                                                "selected",
+                                                event.value,
+                                            );
+                                            parts.get("trigger");
+                                            if (false as boolean) {
+                                                // @ts-expect-error unknown part name
+                                                parts.get("nonexistent");
+                                                // @ts-expect-error unknown context key
+                                                context.get("typo");
+                                            }
+                                        },
+                                    ],
+                                    target: "closed",
+                                },
+                            },
+                        },
+                        filtering: {},
+                    },
+                    on: {
+                        CLOSE: {
+                            guard: "hasSelection",
+                            actions: ["clearSelection"],
+                            target: "closed",
+                        },
+                    },
+                },
+            },
+            implementations: {
+                actions: {
+                    clearSelection: ({ context }) =>
+                        context.set("selected", null),
+                },
+                guards: {
+                    hasSelection: ({ context }) =>
+                        context.get("selected") !== null,
+                },
+            },
+        });
+
+        const { service } = createTestMachine(machine);
+        service.send({ type: "OPEN" });
+        expect(service.state.get()).toBe("open.idle");
+        service.send({ type: "SELECT", value: "apple" });
+        expect(picked).toEqual(["apple"]);
+        expect(service.context.get("selected")).toBe("apple");
+        expect(service.state.get()).toBe("closed");
+
+        // Compile-time rejection checks (never executed).
+        if (false as boolean) {
+            createMachine<TypedSchema>({
+                initialState: () => "closed",
+                states: {
+                    // @ts-expect-error invalid state key
+                    unknownState: {},
+                    closed: {},
+                },
+                implementations: {
+                    // @ts-expect-error missing declared action "clearSelection"
+                    actions: {},
+                    guards: { hasSelection: () => true },
+                },
+            });
+            createMachine<TypedSchema>({
+                initialState: () => "closed",
+                states: {
+                    closed: {
+                        on: {
+                            // @ts-expect-error invalid target state
+                            OPEN: "nowhere",
+                        },
+                    },
+                },
+                implementations: {
+                    actions: { clearSelection: () => {} },
+                    guards: { hasSelection: () => true },
+                },
+            });
+        }
     });
 });
