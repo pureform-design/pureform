@@ -15,14 +15,21 @@ import {
 import { allocatePressId } from "@pureform/machines/interaction";
 
 interface ItemSurface {
-    press: { id: number; pointer: PointerKind } | undefined;
+    press:
+        | {
+              id: number;
+              pointer: PointerKind;
+              source: MutableInteractionSource | undefined;
+          }
+        | undefined;
     hovered: boolean;
+    hoverSource: MutableInteractionSource | undefined;
     focused: boolean | undefined;
+    focusSource: MutableInteractionSource | undefined;
     untrack: (() => void) | undefined;
     clickPending: boolean;
     clickTimer: ReturnType<typeof setTimeout> | undefined;
     disabledScheduled: boolean;
-    getSource: () => MutableInteractionSource | undefined;
 }
 
 const surfacesByService = new WeakMap<object, Map<string, ItemSurface>>();
@@ -32,11 +39,7 @@ function serviceKey(service: object): object {
     return refs ?? service;
 }
 
-function getSurface(
-    service: object,
-    key: string,
-    getSource: () => MutableInteractionSource | undefined,
-): ItemSurface {
+function getSurface(service: object, key: string): ItemSurface {
     const owner = serviceKey(service);
     let map = surfacesByService.get(owner);
     if (!map) {
@@ -48,16 +51,15 @@ function getSurface(
         surface = {
             press: undefined,
             hovered: false,
+            hoverSource: undefined,
             focused: undefined,
+            focusSource: undefined,
             untrack: undefined,
             clickPending: false,
             clickTimer: undefined,
             disabledScheduled: false,
-            getSource,
         };
         map.set(key, surface);
-    } else {
-        surface.getSource = getSource;
     }
     return surface;
 }
@@ -72,24 +74,26 @@ export function endItemInteractions(service: object): void {
     for (const surface of map.values()) {
         clearTimeout(surface.clickTimer);
         surface.clickPending = false;
-        endPress(surface, surface.getSource, "cancel", undefined);
+        endPress(surface, "cancel", undefined);
         if (surface.focused !== undefined) {
+            const source = surface.focusSource;
             surface.focused = undefined;
-            surface.getSource()?.emit({ type: "blur" }, undefined);
+            surface.focusSource = undefined;
+            source?.emit({ type: "blur" }, undefined);
         }
         if (surface.hovered) {
+            const source = surface.hoverSource;
             surface.hovered = false;
-            surface.getSource()?.emit({ type: "hoverExit" }, undefined);
+            surface.hoverSource = undefined;
+            source?.emit({ type: "hoverExit" }, undefined);
         }
     }
-    surfacesByService.delete(owner);
 }
 
 const isPressKey = (key: string) => key === "Enter" || key === " ";
 
 function endPress(
     surface: ItemSurface,
-    source: () => MutableInteractionSource | undefined,
     type: "release" | "cancel",
     origin: unknown,
 ): void {
@@ -98,7 +102,7 @@ function endPress(
     const press = surface.press;
     if (!press) return;
     surface.press = undefined;
-    source()?.emit({ type, id: press.id }, origin);
+    press.source?.emit({ type, id: press.id }, origin);
     if (press.pointer !== "virtual") {
         clearTimeout(surface.clickTimer);
         surface.clickTimer = setTimeout(() => {
@@ -120,8 +124,9 @@ function startPress(
         surface.clickPending = true;
     }
     const id = allocatePressId();
-    surface.press = { id, pointer };
-    source()?.emit({ type: "press", id, origin, pointer }, element);
+    const activeSource = source();
+    surface.press = { id, pointer, source: activeSource };
+    activeSource?.emit({ type: "press", id, origin, pointer }, element);
 }
 
 /** Chains two optional DOM event handlers into one. */
@@ -146,7 +151,7 @@ export function itemInteractionHandlers(options: {
     readonly getSource: () => MutableInteractionSource | undefined;
 }): Record<string, unknown> {
     const { service, key, disabled, getSource } = options;
-    const surface = getSurface(service, key, getSource);
+    const surface = getSurface(service, key);
 
     if (
         disabled &&
@@ -156,14 +161,18 @@ export function itemInteractionHandlers(options: {
         surface.disabledScheduled = true;
         queueMicrotask(() => {
             surface.disabledScheduled = false;
-            endPress(surface, getSource, "cancel", undefined);
+            endPress(surface, "cancel", undefined);
             if (surface.focused !== undefined) {
+                const source = surface.focusSource;
                 surface.focused = undefined;
-                getSource()?.emit({ type: "blur" }, undefined);
+                surface.focusSource = undefined;
+                source?.emit({ type: "blur" }, undefined);
             }
             if (surface.hovered) {
+                const source = surface.hoverSource;
                 surface.hovered = false;
-                getSource()?.emit({ type: "hoverExit" }, undefined);
+                surface.hoverSource = undefined;
+                source?.emit({ type: "hoverExit" }, undefined);
             }
         });
     }
@@ -172,13 +181,17 @@ export function itemInteractionHandlers(options: {
         onPointerMove(event: PointerEvent) {
             if (disabled || event.pointerType === "touch") return;
             if (surface.hovered) return;
+            const source = getSource();
             surface.hovered = true;
-            getSource()?.emit({ type: "hoverEnter" }, event.currentTarget);
+            surface.hoverSource = source;
+            source?.emit({ type: "hoverEnter" }, event.currentTarget);
         },
         onPointerLeave(event: PointerEvent) {
             if (!surface.hovered) return;
+            const source = surface.hoverSource;
             surface.hovered = false;
-            getSource()?.emit({ type: "hoverExit" }, event.currentTarget);
+            surface.hoverSource = undefined;
+            source?.emit({ type: "hoverExit" }, event.currentTarget);
         },
         onPointerDown(event: PointerEvent) {
             if (disabled) return;
@@ -194,10 +207,8 @@ export function itemInteractionHandlers(options: {
             );
             const win = target?.ownerDocument?.defaultView ?? globalThis;
             if (typeof win.addEventListener === "function") {
-                const onUp = () =>
-                    endPress(surface, getSource, "release", target);
-                const onCancel = () =>
-                    endPress(surface, getSource, "cancel", target);
+                const onUp = () => endPress(surface, "release", target);
+                const onCancel = () => endPress(surface, "cancel", target);
                 win.addEventListener("pointerup", onUp, { once: true });
                 win.addEventListener("pointercancel", onCancel, { once: true });
                 surface.untrack = () => {
@@ -226,24 +237,28 @@ export function itemInteractionHandlers(options: {
         onKeyUp(event: KeyboardEvent) {
             if (!isPressKey(event.key)) return;
             if (surface.press?.pointer !== "keyboard") return;
-            endPress(surface, getSource, "release", event.currentTarget);
+            endPress(surface, "release", event.currentTarget);
         },
         onFocus(event: FocusEvent) {
             if (disabled || !isOwnFocusEvent(event)) return;
             const el = event.currentTarget as Element | null;
             const visible = isFocusVisible(el);
             if (surface.focused === visible) return;
+            const source = getSource();
             surface.focused = visible;
-            getSource()?.emit({ type: "focus", visible }, el);
+            surface.focusSource = source;
+            source?.emit({ type: "focus", visible }, el);
         },
         onBlur(event: FocusEvent) {
             if (!isOwnFocusEvent(event)) return;
             if (surface.press?.pointer === "keyboard") {
-                endPress(surface, getSource, "cancel", event.currentTarget);
+                endPress(surface, "cancel", event.currentTarget);
             }
             if (surface.focused === undefined) return;
+            const source = surface.focusSource;
             surface.focused = undefined;
-            getSource()?.emit({ type: "blur" }, event.currentTarget);
+            surface.focusSource = undefined;
+            source?.emit({ type: "blur" }, event.currentTarget);
         },
         onClick(event: MouseEvent) {
             if (disabled || !tryClaimEvent(event)) return;
@@ -260,7 +275,7 @@ export function itemInteractionHandlers(options: {
                 "virtual",
                 event.currentTarget,
             );
-            endPress(surface, getSource, "release", event.currentTarget);
+            endPress(surface, "release", event.currentTarget);
         },
     };
 }

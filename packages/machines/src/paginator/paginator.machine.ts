@@ -161,9 +161,9 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
                     prop("count"),
                     size,
                 );
-                context.set("pageSize", size);
                 context.set("pendingPageSize", size);
                 try {
+                    context.set("pageSize", size);
                     context.set("page", nextPage);
                 } finally {
                     context.set("pendingPageSize", undefined);
@@ -190,6 +190,7 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
                 if (next !== null) context.set("page", next);
             },
             clampPageToCount({ context, prop }) {
+                if (context.get("pendingPageSize") !== undefined) return;
                 const clamped = clampPage(
                     context.get("page"),
                     prop("count"),
