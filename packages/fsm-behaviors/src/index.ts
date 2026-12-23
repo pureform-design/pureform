@@ -62,10 +62,11 @@ export interface InteractionController {
     reset(target?: unknown): void;
 }
 
+let nextInteractionPressId = 1;
+
 export function withInteraction(
     getSink: () => InteractionSink | undefined,
 ): InteractionController {
-    let nextId = 1;
     const activePresses = new Set<number>();
     let hovered = false;
     let focused = false;
@@ -77,7 +78,7 @@ export function withInteraction(
 
     return {
         press(pointer, origin = "center", target) {
-            const id = nextId++;
+            const id = nextInteractionPressId++;
             activePresses.add(id);
             emit({ type: "press", id, origin, pointer }, target);
             return id;

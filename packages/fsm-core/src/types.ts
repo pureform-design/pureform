@@ -107,8 +107,15 @@ export type EventForType<
       ? E
       : Extract<E, { readonly type: K }>;
 
-/** All valid state names including parent prefixes (e.g. `"open"` for `"open.idle"`). */
-export type StateMatchValue<S extends string> = S | TopLevelState<S>;
+type StateParentPrefix<S extends string> =
+    S extends `${infer Head}.${infer Rest}`
+        ? Head | `${Head}.${StateParentPrefix<Rest>}`
+        : never;
+
+/** All valid state names including parent prefixes (e.g. `"open"` and `"open.menu"` for `"open.menu.idle"`). */
+export type StateMatchValue<S extends string> = string extends S
+    ? string
+    : S | StateParentPrefix<S>;
 
 export type PropFn<P extends Dict> = <K extends keyof P>(key: K) => P[K];
 

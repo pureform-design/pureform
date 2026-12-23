@@ -82,11 +82,11 @@ export function createFakeHost(): FakeHost {
     // Focus
     const focused: PartTarget[] = [];
     const blurred: PartTarget[] = [];
-    const trapped: PartTarget[] = [];
+    const trapEntries: Array<{ id: symbol; value: PartTarget }> = [];
     let activeFocus: PartTarget | null = null;
 
     // Dismiss layers
-    const layers: DismissLayerOptions[] = [];
+    const layerEntries: Array<{ id: symbol; value: DismissLayerOptions }> = [];
 
     // Timers
     let now = 0;
@@ -100,14 +100,18 @@ export function createFakeHost(): FakeHost {
     const rects = new Map<string, Rect>();
 
     // Position
-    const activeTrackers: PositionOptions[] = [];
+    const positionEntries: Array<{ id: symbol; value: PositionOptions }> = [];
 
     // Pointer capture
     const captured: Array<{ target: unknown; pointerId: number }> = [];
 
     // Form control
-    const formTrackers: FormControlOptions[] = [];
-    let fieldsetDisabled = false;
+    const formTrackerEntries: Array<{
+        id: symbol;
+        value: FormControlOptions;
+    }> = [];
+    let globalFieldsetDisabled = false;
+    const fieldsetDisabledByPart = new Map<string, boolean>();
 
     // Clipboard
     const clipboardState = {
@@ -116,7 +120,7 @@ export function createFakeHost(): FakeHost {
     };
 
     // Presence
-    const exitCallbacks: VoidFn[] = [];
+    const exitEntries: Array<{ id: symbol; value: VoidFn }> = [];
 
     // Live announce
     const messages: Array<{
@@ -127,11 +131,21 @@ export function createFakeHost(): FakeHost {
     // Scroll lock
     let lockedCount = 0;
 
+    const removeById = <T>(
+        entries: Array<{ id: symbol; value: T }>,
+        id: symbol,
+    ) => {
+        const idx = entries.findIndex((entry) => entry.id === id);
+        if (idx !== -1) entries.splice(idx, 1);
+    };
+
     return {
         focus: {
             focused,
             blurred,
-            trapped,
+            get trapped() {
+                return trapEntries.map((entry) => entry.value);
+            },
             get active() {
                 return activeFocus;
             },
@@ -150,30 +164,28 @@ export function createFakeHost(): FakeHost {
                 return activeFocus === target;
             },
             trap(target) {
-                trapped.push(target);
-                return () => {
-                    const idx = trapped.indexOf(target);
-                    if (idx !== -1) trapped.splice(idx, 1);
-                };
+                const id = Symbol();
+                trapEntries.push({ id, value: target });
+                return () => removeById(trapEntries, id);
             },
         },
         dismissLayer: {
-            layers,
+            get layers() {
+                return layerEntries.map((entry) => entry.value);
+            },
             register(options) {
-                layers.push(options);
-                return () => {
-                    const idx = layers.indexOf(options);
-                    if (idx !== -1) layers.splice(idx, 1);
-                };
+                const id = Symbol();
+                layerEntries.push({ id, value: options });
+                return () => removeById(layerEntries, id);
             },
             triggerEscape() {
-                const top = layers[layers.length - 1];
+                const top = layerEntries[layerEntries.length - 1]?.value;
                 if (!top || top.closeOnEscape === false) return;
                 top.onEscape?.();
                 top.onDismiss?.();
             },
             triggerInteractOutside() {
-                const top = layers[layers.length - 1];
+                const top = layerEntries[layerEntries.length - 1]?.value;
                 if (!top || top.closeOnInteractOutside === false) return;
                 top.onInteractOutside?.();
                 top.onDismiss?.();
@@ -245,18 +257,18 @@ export function createFakeHost(): FakeHost {
             },
         },
         position: {
-            activeTrackers,
+            get activeTrackers() {
+                return positionEntries.map((entry) => entry.value);
+            },
             track(options) {
-                activeTrackers.push(options);
+                const id = Symbol();
+                positionEntries.push({ id, value: options });
                 options.onUpdate?.({
                     x: 0,
                     y: 0,
                     placement: options.placement ?? "bottom-start",
                 });
-                return () => {
-                    const idx = activeTrackers.indexOf(options);
-                    if (idx !== -1) activeTrackers.splice(idx, 1);
-                };
+                return () => removeById(positionEntries, id);
             },
         },
         pointerCapture: {
@@ -272,23 +284,34 @@ export function createFakeHost(): FakeHost {
         },
         formControl: {
             track(options) {
-                formTrackers.push(options);
-                return () => {
-                    const idx = formTrackers.indexOf(options);
-                    if (idx !== -1) formTrackers.splice(idx, 1);
-                };
+                const id = Symbol();
+                formTrackerEntries.push({ id, value: options });
+                return () => removeById(formTrackerEntries, id);
             },
-            isFieldsetDisabled: () => fieldsetDisabled,
+            isFieldsetDisabled(partOrTarget) {
+                if (
+                    typeof partOrTarget === "string" &&
+                    fieldsetDisabledByPart.has(partOrTarget)
+                ) {
+                    return fieldsetDisabledByPart.get(partOrTarget)!;
+                }
+                return globalFieldsetDisabled;
+            },
             triggerReset(part) {
-                for (const tracker of [...formTrackers]) {
+                for (const { value: tracker } of [...formTrackerEntries]) {
                     if (!part || tracker.part === part) {
                         tracker.onReset?.();
                     }
                 }
             },
             setFieldsetDisabled(disabled, part) {
-                fieldsetDisabled = disabled;
-                for (const tracker of [...formTrackers]) {
+                if (part !== undefined) {
+                    fieldsetDisabledByPart.set(part, disabled);
+                } else {
+                    globalFieldsetDisabled = disabled;
+                    fieldsetDisabledByPart.clear();
+                }
+                for (const { value: tracker } of [...formTrackerEntries]) {
                     if (!part || tracker.part === part) {
                         tracker.onFieldsetDisabledChange?.(disabled);
                     }
@@ -318,18 +341,16 @@ export function createFakeHost(): FakeHost {
         },
         presence: {
             waitForExit(_partOrTarget, onExitComplete) {
-                exitCallbacks.push(onExitComplete);
-                return () => {
-                    const idx = exitCallbacks.indexOf(onExitComplete);
-                    if (idx !== -1) exitCallbacks.splice(idx, 1);
-                };
+                const id = Symbol();
+                exitEntries.push({ id, value: onExitComplete });
+                return () => removeById(exitEntries, id);
             },
             finishExit() {
-                const pending = exitCallbacks.splice(0, exitCallbacks.length);
-                for (const fn of pending) fn();
+                const pending = exitEntries.splice(0, exitEntries.length);
+                for (const { value: fn } of pending) fn();
             },
             get pendingExits() {
-                return exitCallbacks.length;
+                return exitEntries.length;
             },
         },
         liveAnnounce: {

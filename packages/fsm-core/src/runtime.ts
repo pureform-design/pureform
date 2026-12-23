@@ -140,35 +140,44 @@ export function createTracker(isStopped: () => boolean): WatchTracker {
     }> = [];
 
     let checking = false;
+    let pending = false;
 
     const check = () => {
-        if (isStopped() || checking) return;
+        if (isStopped()) return;
+        if (checking) {
+            pending = true;
+            return;
+        }
         checking = true;
         try {
-            for (const entry of entries) {
-                const next = entry.deps();
-                if (entry.prev === undefined) {
-                    entry.prev = next;
-                    continue;
-                }
-                let changed = next.length !== entry.prev.length;
-                if (!changed) {
-                    for (let i = 0; i < next.length; i++) {
-                        if (!Object.is(next[i], entry.prev[i])) {
-                            changed = true;
-                            break;
+            do {
+                pending = false;
+                for (const entry of entries) {
+                    const next = entry.deps();
+                    if (entry.prev === undefined) {
+                        entry.prev = next;
+                        continue;
+                    }
+                    let changed = next.length !== entry.prev.length;
+                    if (!changed) {
+                        for (let i = 0; i < next.length; i++) {
+                            if (!Object.is(next[i], entry.prev[i])) {
+                                changed = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (changed) {
+                        entry.prev = next;
+                        if (!isStopped()) {
+                            entry.effect();
                         }
                     }
                 }
-                if (changed) {
-                    entry.prev = next;
-                    if (!isStopped()) {
-                        entry.effect();
-                    }
-                }
-            }
+            } while (pending && !isStopped());
         } finally {
             checking = false;
+            pending = false;
         }
     };
 
@@ -182,6 +191,22 @@ export function createTracker(isStopped: () => boolean): WatchTracker {
         },
         check,
     };
+}
+
+function runCleanups(cleanups: Iterable<VoidFn>): void {
+    let firstError: unknown;
+    let hasError = false;
+    for (const cleanup of cleanups) {
+        try {
+            cleanup();
+        } catch (error) {
+            if (!hasError) {
+                firstError = error;
+                hasError = true;
+            }
+        }
+    }
+    if (hasError) throw firstError;
 }
 
 export interface ServiceOptions<T extends MachineSchema> {
@@ -297,15 +322,14 @@ export function createService<T extends MachineSchema>(
 
     const keepEffect = (path: string, cleanup: VoidFn | undefined) => {
         if (!cleanup) return;
+        if (status !== MachineStatus.Started) {
+            cleanup();
+            return;
+        }
         const existing = effectCleanups.get(path);
         effectCleanups.set(
             path,
-            existing
-                ? () => {
-                      existing();
-                      cleanup();
-                  }
-                : cleanup,
+            existing ? () => runCleanups([existing, cleanup]) : cleanup,
         );
     };
 
@@ -321,22 +345,33 @@ export function createService<T extends MachineSchema>(
                 nextState,
                 activeTransition?.reenter,
             );
+            const exitingCleanups: VoidFn[] = [];
             for (const item of exiting) {
-                effectCleanups.get(item.path)?.();
-                effectCleanups.delete(item.path);
+                const cleanup = effectCleanups.get(item.path);
+                if (cleanup) {
+                    effectCleanups.delete(item.path);
+                    exitingCleanups.push(cleanup);
+                }
             }
+            runCleanups(exitingCleanups);
             for (const item of exiting) {
+                if (status !== MachineStatus.Started) return;
                 runActions(item.state?.exit);
             }
+            if (status !== MachineStatus.Started) return;
             runActions(activeTransition?.actions);
             for (const item of entering) {
+                if (status !== MachineStatus.Started) return;
                 keepEffect(item.path, runEffects(item.state?.effects));
             }
             if (prevState === INIT_STATE) {
+                if (status !== MachineStatus.Started) return;
                 runActions(machine.entry);
+                if (status !== MachineStatus.Started) return;
                 keepEffect(INIT_STATE, runEffects(machine.effects));
             }
             for (const item of entering) {
+                if (status !== MachineStatus.Started) return;
                 runActions(item.state?.entry);
             }
         },
@@ -391,22 +426,37 @@ export function createService<T extends MachineSchema>(
     const runEffects = (
         keys: EffectsOrFn<T> | undefined,
     ): VoidFn | undefined => {
+        if (status !== MachineStatus.Started) return undefined;
         const list = typeof keys === "function" ? keys(getParams()) : keys;
         if (!list || list.length === 0) return undefined;
         const cleanups: VoidFn[] = [];
-        for (const item of list as readonly EffectKey<T>[]) {
-            const cleanup =
-                typeof item === "function"
-                    ? item(getParams())
-                    : machine.implementations?.effects?.[item]?.(getParams());
-            if (typeof cleanup === "function") {
-                cleanups.push(cleanup);
+        try {
+            for (const item of list as readonly EffectKey<T>[]) {
+                if (status !== MachineStatus.Started) break;
+                const cleanup =
+                    typeof item === "function"
+                        ? item(getParams())
+                        : machine.implementations?.effects?.[item]?.(
+                              getParams(),
+                          );
+                if (typeof cleanup === "function") {
+                    cleanups.push(cleanup);
+                }
             }
+        } catch (error) {
+            try {
+                runCleanups(cleanups);
+            } catch {
+                // Preserve the setup error as the primary failure.
+            }
+            throw error;
+        }
+        if (status !== MachineStatus.Started) {
+            runCleanups(cleanups);
+            return undefined;
         }
         if (cleanups.length === 0) return undefined;
-        return () => {
-            for (const cleanup of cleanups) cleanup();
-        };
+        return () => runCleanups(cleanups);
     };
 
     const choose = (
@@ -459,6 +509,13 @@ export function createService<T extends MachineSchema>(
         tracker.check();
     };
 
+    const drainQueue = () => {
+        while (queue.length > 0 && status === MachineStatus.Started) {
+            const next = queue.shift()!;
+            processEvent(next);
+        }
+    };
+
     const send = (sent: SchemaEvent<T>): void => {
         if (status !== MachineStatus.Started) return;
         if (processing) {
@@ -468,10 +525,11 @@ export function createService<T extends MachineSchema>(
         processing = true;
         try {
             processEvent(sent);
-            while (queue.length > 0 && status === MachineStatus.Started) {
-                const next = queue.shift()!;
-                processEvent(next);
-            }
+            drainQueue();
+        } catch (error) {
+            queue.length = 0;
+            activeTransition = null;
+            throw error;
         } finally {
             processing = false;
         }
@@ -481,20 +539,47 @@ export function createService<T extends MachineSchema>(
         if (status === MachineStatus.Started) return;
         status = MachineStatus.Started;
         activeTransition = null;
-        stateBindable.invoke(stateBindable.get(), INIT_STATE as SchemaState<T>);
-        tracker.check();
+        processing = true;
+        try {
+            stateBindable.invoke(
+                stateBindable.get(),
+                INIT_STATE as SchemaState<T>,
+            );
+            tracker.check();
+            drainQueue();
+        } catch (error) {
+            queue.length = 0;
+            activeTransition = null;
+            throw error;
+        } finally {
+            processing = false;
+        }
     };
 
     const stop = () => {
         if (status !== MachineStatus.Started) return;
         status = MachineStatus.Stopped;
         queue.length = 0;
-        for (const cleanup of effectCleanups.values()) {
-            cleanup();
-        }
+        const cleanups = [...effectCleanups.values()];
         effectCleanups.clear();
         activeTransition = null;
-        runActions(machine.exit);
+        let firstError: unknown;
+        let hasError = false;
+        try {
+            runCleanups(cleanups);
+        } catch (error) {
+            firstError = error;
+            hasError = true;
+        }
+        try {
+            runActions(machine.exit);
+        } catch (error) {
+            if (!hasError) {
+                firstError = error;
+                hasError = true;
+            }
+        }
+        if (hasError) throw firstError;
     };
 
     const flushWatch = () => {

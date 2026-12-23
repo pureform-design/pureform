@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createMachine, createPartRegistry, type MachineSchema } from "./index";
+import {
+    createMachine,
+    createPartRegistry,
+    createService,
+    type MachineSchema,
+} from "./index";
 import { createTestMachine } from "./testing";
 
 describe("@pureform/fsm-core runtime", () => {
@@ -421,5 +426,186 @@ describe("createMachine strong typing", () => {
                 },
             });
         }
+    });
+
+    it("re-runs watchers triggered during an active watcher pass", () => {
+        const seenA: boolean[] = [];
+        const machine = createMachine<{
+            props: { enabled: boolean };
+            context: { a: boolean };
+            state: "idle";
+            event: { type: "NOOP" };
+        }>({
+            initialState: () => "idle",
+            context: ({ bindable, prop }) => ({
+                a: bindable(() => ({ defaultValue: prop("enabled") })),
+            }),
+            watch: ({ track, context, prop }) => {
+                track(
+                    () => [context.get("a")],
+                    () => seenA.push(context.get("a")),
+                );
+                track(
+                    () => [prop("enabled")],
+                    () => context.set("a", prop("enabled")),
+                );
+            },
+            states: { idle: {} },
+        });
+
+        const service = createService(machine, { props: { enabled: false } });
+        service.start();
+        service.updateProps({ enabled: true });
+        expect(seenA).toEqual([true]);
+        service.stop();
+    });
+
+    it("handles effect setup errors, cleanup errors, stop during transition, and startup sends safely", () => {
+        // 1. Setup error releases earlier effects.
+        const released: string[] = [];
+        const failingSetup = createMachine<{
+            state: "a" | "b";
+            event: { type: "GO" };
+        }>({
+            initialState: () => "a",
+            states: {
+                a: { on: { GO: "b" } },
+                b: {
+                    effects: [
+                        () => () => released.push("first"),
+                        () => {
+                            throw new Error("boom");
+                        },
+                    ],
+                },
+            },
+        });
+        const s1 = createService(failingSetup);
+        s1.start();
+        expect(() => s1.send({ type: "GO" })).toThrow("boom");
+        expect(released).toEqual(["first"]);
+
+        // 2. Stop runs all cleanups even when one throws, and state-exit cleanup calling stop does not double-dispose.
+        const disposed: string[] = [];
+        let s2Ref: { stop(): void } | null = null;
+        const stopDuringExit = createMachine<{
+            state: "a" | "b";
+            event: { type: "GO" };
+        }>({
+            initialState: () => "a",
+            states: {
+                a: {
+                    effects: [
+                        () => () => {
+                            disposed.push("a1");
+                            s2Ref?.stop();
+                            throw new Error("cleanup1");
+                        },
+                        () => () => disposed.push("a2"),
+                    ],
+                    on: {
+                        GO: {
+                            target: "b",
+                            actions: [() => s2Ref?.stop()],
+                        },
+                    },
+                },
+                b: {
+                    effects: [() => () => disposed.push("b")],
+                },
+            },
+        });
+        const s2 = createService(stopDuringExit);
+        s2Ref = s2;
+        s2.start();
+        expect(() => s2.send({ type: "GO" })).toThrow("cleanup1");
+        expect(disposed).toEqual(["a1", "a2"]);
+
+        // 3. Startup sends are queued until initial effects finish registering cleanups.
+        const log: string[] = [];
+        const startupSend = createMachine<{
+            state: "init" | "ready";
+            event: { type: "READY" };
+        }>({
+            initialState: () => "init",
+            states: {
+                init: {
+                    effects: [
+                        ({ send }) => {
+                            send({ type: "READY" });
+                            return () => log.push("init-cleanup");
+                        },
+                    ],
+                    on: { READY: "ready" },
+                },
+                ready: {
+                    entry: [() => log.push("ready-entry")],
+                },
+            },
+        });
+        const s3 = createService(startupSend);
+        s3.start();
+        expect(s3.state.get()).toBe("ready");
+        expect(log).toEqual(["init-cleanup", "ready-entry"]);
+        s3.stop();
+
+        // 4. Aborted queued events are cleared when an action throws.
+        const eventsSeen: string[] = [];
+        const throwWithQueue = createMachine<{
+            state: "idle";
+            event: { type: "BOOM" } | { type: "STEP" } | { type: "CANCEL" };
+        }>({
+            initialState: () => "idle",
+            states: {
+                idle: {
+                    on: {
+                        BOOM: {
+                            actions: [
+                                ({ send }) => {
+                                    send({ type: "STEP" });
+                                    throw new Error("fail");
+                                },
+                            ],
+                        },
+                        STEP: { actions: [() => eventsSeen.push("STEP")] },
+                        CANCEL: { actions: [() => eventsSeen.push("CANCEL")] },
+                    },
+                },
+            },
+        });
+        const s4 = createService(throwWithQueue);
+        s4.start();
+        expect(() => s4.send({ type: "BOOM" })).toThrow("fail");
+        s4.send({ type: "CANCEL" });
+        expect(eventsSeen).toEqual(["CANCEL"]);
+        s4.stop();
+
+        // 5. StateMatchValue includes intermediate parent paths for deep states.
+        const deepMachine = createMachine<{
+            state: "closed" | "open.menu.idle" | "open.menu.active";
+            event: { type: "OPEN" };
+        }>({
+            initialState: () => "closed",
+            states: {
+                closed: { on: { OPEN: "open.menu.idle" } },
+                open: {
+                    states: {
+                        menu: {
+                            states: {
+                                idle: {},
+                                active: {},
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        const s5 = createService(deepMachine);
+        s5.start();
+        s5.send({ type: "OPEN" });
+        expect(s5.state.matches("open")).toBe(true);
+        expect(s5.state.matches("open.menu")).toBe(true);
+        expect(s5.state.matches("open.menu.idle")).toBe(true);
+        s5.stop();
     });
 });

@@ -48,4 +48,32 @@ describe("@pureform/fsm-host", () => {
         expect(harness.service.state.get()).toBe("open");
         expect(harness.host.focus.focused).toContain("content");
     });
+
+    it("removes duplicate registrations by identity and tracks fieldsetDisabled per part", () => {
+        const host = createFakeHost();
+        const calls: string[] = [];
+        const a = { onDismiss: () => calls.push("a") };
+        const b = { onDismiss: () => calls.push("b") };
+
+        const d1 = host.dismissLayer.register(a);
+        const d2 = host.dismissLayer.register(b);
+        const d3 = host.dismissLayer.register(a);
+        d3();
+        d3();
+        host.dismissLayer.triggerEscape();
+        expect(calls).toEqual(["b"]);
+        d2();
+        host.dismissLayer.triggerEscape();
+        expect(calls).toEqual(["b", "a"]);
+        d1();
+        expect(host.dismissLayer.layers).toHaveLength(0);
+
+        host.formControl.setFieldsetDisabled(true, "a");
+        expect(host.formControl.isFieldsetDisabled?.("a")).toBe(true);
+        expect(host.formControl.isFieldsetDisabled?.("b")).toBe(false);
+        host.formControl.setFieldsetDisabled(false, "b");
+        expect(host.formControl.isFieldsetDisabled?.("a")).toBe(true);
+        host.formControl.setFieldsetDisabled(true);
+        expect(host.formControl.isFieldsetDisabled?.("b")).toBe(true);
+    });
 });

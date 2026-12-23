@@ -29,16 +29,33 @@ describe("Composable behaviors", () => {
         expect(emitted).toEqual([
             {
                 type: "press",
-                id: 1,
+                id,
                 origin: { x: 10, y: 20 },
                 pointer: "mouse",
             },
             { type: "hoverEnter" },
             { type: "focus", visible: true },
-            { type: "release", id: 1 },
+            { type: "release", id },
             { type: "hoverExit" },
             { type: "blur" },
         ]);
+    });
+
+    it("withInteraction allocates distinct press ids across separate controllers", () => {
+        const emitted: unknown[] = [];
+        const sink = {
+            emit(interaction: unknown) {
+                emitted.push(interaction);
+            },
+        };
+        const a = withInteraction(() => sink);
+        const b = withInteraction(() => sink);
+
+        const idA = a.press("mouse");
+        const idB = b.press("mouse");
+        expect(idA).not.toBe(idB);
+        a.release(idA);
+        b.release(idB);
     });
 
     it("withHighlight and withRovingFocus handle looping and RTL", () => {
