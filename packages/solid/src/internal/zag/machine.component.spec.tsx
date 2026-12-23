@@ -1,3 +1,8 @@
+import { connectButtonWeb } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid";
 import * as button from "@pureform/machines/button";
 import { render } from "@solidjs/web";
 import { createMachine } from "@zag-js/core";
@@ -101,12 +106,12 @@ describe("a machine's watches", () => {
         let service!: button.Service;
         const host = document.body.appendChild(document.createElement("div"));
         dispose = render(() => {
-            service = useMachine(button.machine, () => ({
+            service = useFsmMachine(button.machine, () => ({
                 id: "relay-button",
                 disabled: disabled(),
             }));
             const api = createMemo(() =>
-                button.connect(service, normalizeProps),
+                connectButtonWeb(service, normalizeSolidProps),
             );
             createEffect(api, (value) => {
                 seen.push(value.disabled);
@@ -114,7 +119,7 @@ describe("a machine's watches", () => {
             return <button {...api().getRootProps()}>Previous page</button>;
         }, host);
         await settle();
-        service.send({ type: "CONTEXT.SET", context: { focused: true } });
+        service.send({ type: "FOCUS", visible: true });
         host.querySelector("button")!.dispatchEvent(
             new PointerEvent("pointermove", {
                 bubbles: true,

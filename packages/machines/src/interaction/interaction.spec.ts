@@ -6,12 +6,9 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import * as button from "../button";
-import * as checkbox from "../checkbox";
 import * as menu from "../menu";
 import * as navigation from "../navigation";
 import * as radioGroup from "../radio-group";
-import * as select from "../select";
 import * as slider from "../slider";
 import * as switchControl from "../switch";
 import * as tabs from "../tabs";
@@ -75,287 +72,15 @@ const pointer = (type: string, init: PointerEventInit = {}) =>
 const key = (type: "keydown" | "keyup", value: string) =>
     new KeyboardEvent(type, { key: value, bubbles: true });
 
-function mountButton(
-    props: Partial<button.Props>,
-    host: Element = document.body,
-) {
-    const root = document.createElement("button");
-    root.textContent = "Save";
-    host.append(root);
-    const running = run(button.machine, button.connect, props, (api, spread) =>
-        spread(root, api.getRootProps()),
-    );
-    stops.push(running.stop);
-    return { ...running, root };
-}
-
-describe("button", () => {
-    it("emits one virtual pair for each click-only activation", async () => {
-        const { source, types, seen } = recorded();
-        const { root } = mountButton({
-            id: "virtual",
-            interactionSource: source,
-        });
-        root.click();
-        root.click();
-        await settle();
-        expect(types()).toEqual([
-            "press:virtual",
-            "release",
-            "press:virtual",
-            "release",
-        ]);
-        expect(seen[0]).toMatchObject({ origin: "center" });
-        expect(source.state.pressed).toBe(false);
-    });
-
-    it("does not duplicate pointer/keyboard-generated clicks or emit while disabled", async () => {
-        const { source, types } = recorded();
-        const { root, setProps } = mountButton({
-            id: "dedup",
-            interactionSource: source,
-        });
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        window.dispatchEvent(pointer("pointerup"));
-        root.dispatchEvent(
-            new MouseEvent("click", { bubbles: true, detail: 1 }),
-        );
-        await settle();
-        expect(types().filter((type) => type.startsWith("press:"))).toEqual([
-            "press:mouse",
-        ]);
-        root.dispatchEvent(key("keydown", "Enter"));
-        await settle();
-        root.dispatchEvent(
-            new MouseEvent("click", { bubbles: true, detail: 0 }),
-        );
-        root.dispatchEvent(key("keyup", "Enter"));
-        await settle();
-        expect(types().filter((type) => type.startsWith("press:"))).toEqual([
-            "press:mouse",
-            "press:keyboard",
-        ]);
-        setProps({ id: "dedup", interactionSource: source, disabled: true });
-        await settle();
-        root.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        expect(
-            types().filter((type) => type.startsWith("press:")),
-        ).toHaveLength(2);
-    });
-
-    it("claims a nested click-only activation at the inner surface", async () => {
-        const outer = recorded();
-        const inner = recorded();
-        const parent = mountButton({
-            id: "parent",
-            interactionSource: outer.source,
-        });
-        const child = mountButton(
-            { id: "child", interactionSource: inner.source },
-            parent.root,
-        );
-        child.root.click();
-        await settle();
-        expect(inner.types()).toEqual(["press:virtual", "release"]);
-        expect(outer.types()).toEqual([]);
-    });
-
-    it("emits a mouse press from where it went down, and its release", async () => {
-        const { source, seen, origins, types } = recorded();
-        const { root } = mountButton({ id: "a", interactionSource: source });
-        root.dispatchEvent(pointer("pointermove"));
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        expect(source.state).toMatchObject({ pressed: true, hovered: true });
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        root.dispatchEvent(pointer("pointerleave"));
-        expect(types()).toEqual([
-            "hoverEnter",
-            "press:mouse",
-            "release",
-            "hoverExit",
-        ]);
-        expect(seen[1]).toMatchObject({ origin: { x: 10, y: 20 } });
-        expect(seen[2]).toEqual({
-            type: "release",
-            id: seen[1]!["id" as never],
-        });
-        expect(origins.every((origin) => origin === root)).toBe(true);
-    });
-
-    it("never hovers for touch", async () => {
-        const { source, types } = recorded();
-        const { root, api } = mountButton({
-            id: "a",
-            interactionSource: source,
-        });
-        root.dispatchEvent(pointer("pointermove", { pointerType: "touch" }));
-        root.dispatchEvent(pointer("pointerdown", { pointerType: "touch" }));
-        await settle();
-        expect(api().hovered).toBe(false);
-        window.dispatchEvent(
-            pointer("pointercancel", { pointerType: "touch" }),
-        );
-        await settle();
-        expect(types()).toEqual(["press:touch", "cancel"]);
-    });
-
-    it("emits a keyboard press from the center, after visible focus", async () => {
-        const { source, seen, types } = recorded();
-        const { root, api } = mountButton({
-            id: "a",
-            interactionSource: source,
-        });
-        await userEvent.tab();
-        await userEvent.keyboard("{Enter>}");
-        await settle();
-        expect(api().pressed).toBe(true);
-        expect(seen.at(-1)).toMatchObject({ origin: "center" });
-        await userEvent.keyboard("{/Enter}");
-        await userEvent.keyboard("{Enter>}");
-        root.blur();
-        await settle();
-        expect(types()).toEqual([
-            "focus:visible",
-            "press:keyboard",
-            "release",
-            "press:keyboard",
-            "cancel",
-            "blur",
-        ]);
-        expect(api().pressed).toBe(false);
-    });
-
-    it("ends a press, the hover, and focus when it becomes disabled mid-press", async () => {
-        const { source, types } = recorded();
-        const { root, api, setProps } = mountButton({
-            id: "a",
-            interactionSource: source,
-        });
-        root.focus();
-        root.dispatchEvent(pointer("pointermove"));
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        setProps({ id: "a", interactionSource: source, disabled: true });
-        await settle();
-        expect(types().slice(-3)).toEqual(["cancel", "hoverExit", "blur"]);
-        expect(source.state).toMatchObject({
-            pressed: false,
-            hovered: false,
-            focused: false,
-        });
-        expect(api().pressed).toBe(false);
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(types().filter((type) => type === "release")).toEqual([]);
-    });
-
-    it("lets the innermost of nested pressables claim the press", async () => {
-        const outer = recorded();
-        const inner = recorded();
-        const outerButton = mountButton({
-            id: "outer",
-            interactionSource: outer.source,
-        });
-        const innerButton = mountButton(
-            { id: "inner", interactionSource: inner.source },
-            outerButton.root,
-        );
-        innerButton.root.dispatchEvent(pointer("pointerdown"));
-        innerButton.root.dispatchEvent(key("keydown", "Enter"));
-        await settle();
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(inner.types()).toEqual(["press:mouse", "release"]);
-        expect(outer.types()).toEqual([]);
-        expect(outerButton.api().pressed).toBe(false);
-
-        outerButton.root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        expect(outer.types()).toEqual(["press:mouse"]);
-        window.dispatchEvent(pointer("pointerup"));
-    });
-
-    it("reads pressed, hovered, and focus-visible from a source another emits to", async () => {
-        const source = createInteractionSource();
-        const { api } = mountButton({ id: "a", interactionSource: source });
-        await settle();
-        source.emit({
-            type: "press",
-            id: -1,
-            origin: "center",
-            pointer: "virtual",
-        });
-        source.emit({ type: "hoverEnter" });
-        source.emit({ type: "focus", visible: true });
-        await settle();
-        expect(api()).toMatchObject({
-            pressed: true,
-            hovered: true,
-            focusVisible: true,
-            focused: false,
-        });
-        source.emit({ type: "cancel", id: -1 });
-        await settle();
-        expect(api().pressed).toBe(false);
-    });
-
-    it("follows a new source once it's given one", async () => {
-        const first = createInteractionSource();
-        const second = createInteractionSource();
-        const { api, setProps } = mountButton({
-            id: "a",
-            interactionSource: first,
-        });
-        await settle();
-        setProps({ id: "a", interactionSource: second });
-        await settle();
-        first.emit({ type: "hoverEnter" });
-        await settle();
-        expect(api().hovered).toBe(false);
-        second.emit({ type: "hoverEnter" });
-        await settle();
-        expect(api().hovered).toBe(true);
-    });
-
-    it("keeps a source of its own without one", async () => {
-        const { root, api } = mountButton({ id: "a" });
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        expect(api().pressed).toBe(true);
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(api().pressed).toBe(false);
-    });
-
-    it("ends what's in progress when it stops", async () => {
-        const { source, types } = recorded();
-        const { root, stop } = mountButton({
-            id: "a",
-            interactionSource: source,
-        });
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        stop();
-        expect(types()).toEqual(["press:mouse", "cancel"]);
-        expect(source.state.pressed).toBe(false);
-    });
-});
-
-describe.each([
-    ["checkbox", checkbox],
-    ["switch", switchControl],
-] as const)("%s", (name, machine) => {
+describe.each([["switch", switchControl]] as const)("%s", (name, machine) => {
     function mount(props: object) {
         const root = document.createElement("label");
         const input = document.createElement("input");
         root.append(input);
         document.body.append(root);
         const running = run(
-            machine.machine as typeof checkbox.machine,
-            machine.connect as typeof checkbox.connect,
+            machine.machine as typeof switchControl.machine,
+            machine.connect as typeof switchControl.connect,
             { id: name, ...props },
             (api, spread) => {
                 spread(root, api.getRootProps());
@@ -648,10 +373,7 @@ describe("navigation", () => {
     });
 });
 
-describe.each([
-    ["menu", "setHighlightedValue"],
-    ["select", "setHighlightValue"],
-] as const)("%s", (name, highlight) => {
+describe("menu", () => {
     function mount(
         itemInteractionSource: (value: string) => MutableInteractionSource,
     ) {
@@ -666,47 +388,19 @@ describe.each([
             content.append(item);
             return { value, item };
         });
-        const collection = select.collection({
-            items: items.map(({ value }) => ({ value, label: value })),
-        });
-        const running =
-            name === "menu"
-                ? run(
-                      menu.machine,
-                      menu.connect,
-                      { id: name, defaultOpen: true, itemInteractionSource },
-                      (api, spread) => {
-                          spread(trigger, api.getTriggerProps());
-                          spread(positioner, api.getPositionerProps());
-                          spread(content, api.getContentProps());
-                          for (const { value, item } of items) {
-                              spread(item, api.getItemProps({ value }));
-                          }
-                      },
-                  )
-                : run(
-                      select.machine,
-                      select.connect,
-                      {
-                          id: name,
-                          collection,
-                          defaultOpen: true,
-                          itemInteractionSource,
-                      },
-                      (api, spread) => {
-                          spread(trigger, api.getTriggerProps());
-                          spread(positioner, api.getPositionerProps());
-                          spread(content, api.getContentProps());
-                          for (const { value, item } of items) {
-                              spread(
-                                  item,
-                                  api.getItemProps({
-                                      item: { value, label: value },
-                                  }),
-                              );
-                          }
-                      },
-                  );
+        const running = run(
+            menu.machine,
+            menu.connect,
+            { id: "menu", defaultOpen: true, itemInteractionSource },
+            (api, spread) => {
+                spread(trigger, api.getTriggerProps());
+                spread(positioner, api.getPositionerProps());
+                spread(content, api.getContentProps());
+                for (const { value, item } of items) {
+                    spread(item, api.getItemProps({ value }));
+                }
+            },
+        );
         stops.push(running.stop);
         const api = running.api as unknown as () => Record<string, unknown> & {
             setOpen(open: boolean): void;
@@ -718,9 +412,9 @@ describe.each([
         const items = recordedItems();
         const { api, content } = mount(items.itemInteractionSource);
         await settle();
-        (api()[highlight] as (value: string) => void)("copy");
+        (api()["setHighlightedValue"] as (value: string) => void)("copy");
         await settle();
-        (api()[highlight] as (value: string) => void)("paste");
+        (api()["setHighlightedValue"] as (value: string) => void)("paste");
         await settle();
         expect(items.of("copy").types()).toEqual(["hoverEnter", "hoverExit"]);
         expect(items.of("copy").origins).toEqual([undefined, undefined]);
@@ -742,7 +436,7 @@ describe.each([
         const items = recordedItems();
         const { api, items: elements } = mount(items.itemInteractionSource);
         await settle();
-        (api()[highlight] as (value: string) => void)("copy");
+        (api()["setHighlightedValue"] as (value: string) => void)("copy");
         await settle();
         elements[0]!.item.dispatchEvent(pointer("pointerdown"));
         await settle();

@@ -13,6 +13,8 @@ dependencies:
     - "@pureform/anatomy"
     - "@pureform/animate-react-native"
     - "@pureform/binding-core"
+    - "@pureform/fsm-core"
+    - "@pureform/fsm-react-native"
     - "@pureform/machines"
     - "@pureform/rn-adapter"
     - "@pureform/preset"

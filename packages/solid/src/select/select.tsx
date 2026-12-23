@@ -30,12 +30,16 @@ import type {
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    connectSelectWeb,
+    presentProps,
     selectHiddenSelectProps,
     selectInputProps,
     selectMachineProps,
     selectValueProps,
     toZagValue,
 } from "@pureform/binding-web";
+import type { SelectWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, partRef, useMachine } from "@pureform/fsm-solid";
 import type { NativeDefault } from "@pureform/machines/form";
 import * as select from "@pureform/machines/select";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -57,8 +61,6 @@ import { useFieldsetDisabled, useFormReset } from "../form";
 import { CheckIcon, DropDownArrow } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import {
@@ -87,7 +89,8 @@ type MenuAnatomy = typeof selectMenuAnatomy;
 interface SelectContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly api: Accessor<select.Api<PropTypes>>;
+    readonly service: select.Service<SelectItem>;
+    readonly api: Accessor<SelectWebApi<SelectItem>>;
     readonly dir: Accessor<"ltr" | "rtl">;
     readonly items: Accessor<readonly SelectItem[]>;
     /** The supporting text's id, and the message it shows instead of its own. */
@@ -179,8 +182,10 @@ function Root(props: SelectRootProps): JSX.Element {
         ...selectMachineProps(props, fieldsetDisabled()),
         ...selectValueProps(value.machineProps(), props.multiple),
         ...open.machineProps(),
-    }));
-    const api = createMemo(() => select.connect(service, normalizeProps));
+    })) as select.Service<SelectItem>;
+    const api = createMemo(() =>
+        connectSelectWeb(service, normalizeSolidProps),
+    );
     useExclusiveDropdown(
         () => api().open,
         () => service.send({ type: "CLOSE", restoreFocus: false }),
@@ -195,9 +200,10 @@ function Root(props: SelectRootProps): JSX.Element {
             value.reset(() =>
                 service.send({
                     type: "VALUE.SET",
-                    value: toZagValue(
-                        value.defaultValue ?? (props.multiple ? [] : null),
-                    ),
+                    value:
+                        toZagValue(
+                            value.defaultValue ?? (props.multiple ? [] : null),
+                        ) ?? [],
                 }),
             ),
     });
@@ -205,6 +211,16 @@ function Root(props: SelectRootProps): JSX.Element {
     createEffect(
         () => [hidden(), props.error] as const,
         ([element, error]) => element?.setCustomValidity(error ?? ""),
+    );
+    // Clear selectedIndex when value empties, since setting value="" on a <select> without a
+    // blank option leaves the first option selected in browsers.
+    createEffect(
+        () => [hidden(), api().value] as const,
+        ([element, values]) => {
+            if (element && values.length === 0) {
+                element.selectedIndex = -1;
+            }
+        },
     );
     const scope = useComponent(selectAnatomy, {
         selection: () => selectSelection(props),
@@ -229,6 +245,7 @@ function Root(props: SelectRootProps): JSX.Element {
             value={{
                 scope,
                 menu,
+                service,
                 api,
                 dir,
                 items,
@@ -256,11 +273,13 @@ function Root(props: SelectRootProps): JSX.Element {
 
 /** The filled or outlined box holding the icons, the input, and the label. */
 function Container(props: SelectPartProps): JSX.Element {
-    const { scope, api } = context.use("Container");
+    const { scope, service, api } = context.use("Container");
+    const controlRef = partRef(service, "control");
     const rest = omit(props, "unstyled");
     return scope.render("container", {
         element: "div",
         machine: () => api().getControlProps(),
+        ref: controlRef,
         unstyled: () => props.unstyled,
         props: rest,
     });
@@ -269,7 +288,8 @@ function Container(props: SelectPartProps): JSX.Element {
 /** The combobox: a read-only `<input>` showing the chosen option, which opens the list on a
  *  click, Enter, Space, or an arrow key, and changes the value with the arrow keys sideways. */
 function Input(props: SelectPartProps): JSX.Element {
-    const { scope, api, dir, valueText } = context.use("Input");
+    const { scope, service, api, valueText } = context.use("Input");
+    const triggerRef = partRef(service, "trigger");
     // The field's own default is the text it shows, so a form reset doesn't clear it; the select's
     // value, reset or not, decides what it shows.
     const [element, setElement] = createSignal<HTMLInputElement | undefined>(
@@ -283,11 +303,15 @@ function Input(props: SelectPartProps): JSX.Element {
         },
     );
     const rest = omit(props, "unstyled");
+    // RTL direction is handled natively by the select machine.
     return scope.render("input", {
         element: "input",
         machine: () =>
-            selectInputProps(api().getTriggerProps(), valueText(), dir()),
-        ref: (input) => setElement(input as HTMLInputElement),
+            selectInputProps(api().getTriggerProps(), valueText(), undefined),
+        ref: (input) => {
+            triggerRef(input);
+            setElement(input as HTMLInputElement);
+        },
         unstyled: () => props.unstyled,
         props: rest,
     });
@@ -315,10 +339,37 @@ const SupportingText: (props: SelectPartProps) => JSX.Element =
 
 /** Places the list under the field; hidden once it's closed and its exit animation is over. The
  *  registry doesn't style it. */
-const Positioner: (props: SelectPartProps) => JSX.Element = field.Positioner;
+function Positioner(props: SelectPartProps): JSX.Element {
+    const { menu, service, api, presence } = context.use("Positioner");
+    const positionerRef = partRef(service, "positioner");
+    const rest = omit(props, "unstyled");
+    return menu.render("positioner", {
+        element: "div",
+        machine: () =>
+            presentProps(api().getPositionerProps(), presence.present()),
+        ref: positionerRef,
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
 
 /** The list of options, drawn as a menu. It stays while its exit animation runs. */
-const Content: (props: SelectPartProps) => JSX.Element = field.Content;
+function Content(props: SelectPartProps): JSX.Element {
+    const { menu, service, api, presence } = context.use("Content");
+    const contentRef = partRef(service, "content");
+    const rest = omit(props, "unstyled");
+    return menu.render("root", {
+        element: "div",
+        ref: (el) => {
+            contentRef(el);
+            presence.ref(el);
+        },
+        machine: () =>
+            presentProps(api().getContentProps(), presence.present()),
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
 
 /** The arrow at the end, which turns over while the list is open. */
 function TrailingIcon(props: SelectIconProps): JSX.Element {
@@ -336,8 +387,9 @@ function TrailingIcon(props: SelectIconProps): JSX.Element {
 /** The hidden native `<select>`, with an option per item: it submits the value, resets, validates
  *  `required`, and takes autofill. The registry doesn't style it. */
 function HiddenSelect(props: SelectPartProps): JSX.Element {
-    const { scope, api, items, resetsTo, setHiddenSelect } =
+    const { scope, service, api, items, resetsTo, setHiddenSelect } =
         context.use("HiddenSelect");
+    const hiddenRef = partRef(service, "hiddenSelect");
     const merged = merge(omit(props, "unstyled"), {
         get children() {
             return (
@@ -361,7 +413,16 @@ function HiddenSelect(props: SelectPartProps): JSX.Element {
     return scope.render("hiddenSelect", {
         element: "select",
         machine: () => selectHiddenSelectProps(api().getHiddenSelectProps()),
-        ref: (element) => setHiddenSelect(element as HTMLSelectElement),
+        ref: (element) => {
+            if (
+                element instanceof HTMLSelectElement &&
+                api().value.length === 0
+            ) {
+                element.selectedIndex = -1;
+            }
+            hiddenRef(element);
+            setHiddenSelect(element as HTMLSelectElement);
+        },
         unstyled: () => props.unstyled,
         props: merged,
     });

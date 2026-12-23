@@ -358,6 +358,9 @@
         "@pureform/anatomy": "workspace:^",
         "@pureform/binding-core": "workspace:^",
         "@pureform/binding-web": "workspace:^",
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-react": "workspace:^",
+        "@pureform/fsm-web": "workspace:^",
         "@pureform/machines": "workspace:^",
         "@zag-js/core": "catalog:",
         "@zag-js/react": "catalog:"

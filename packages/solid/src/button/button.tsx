@@ -11,7 +11,9 @@ import type {
     ButtonContentProps,
     ButtonRootOwnProps,
 } from "@pureform/binding-core";
-import { buttonMachineProps } from "@pureform/binding-web";
+import { buttonMachineProps, connectButtonWeb } from "@pureform/binding-web";
+import type { ButtonWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, partRef, useMachine } from "@pureform/fsm-solid";
 import * as button from "@pureform/machines/button";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -24,8 +26,6 @@ import {
 
 import { useControllable } from "../controllable";
 import { useOwnInteractionSource } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createSlotProps,
@@ -42,7 +42,7 @@ type Anatomy = typeof buttonAnatomy;
 /** What Root shares with its parts. */
 interface ButtonContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<button.Api<PropTypes>>;
+    readonly api: Accessor<ButtonWebApi>;
 }
 
 const context = createPartContext<ButtonContextValue>("Button");
@@ -78,7 +78,9 @@ function Root(props: ButtonRootProps): JSX.Element {
         ...buttonMachineProps(props),
         ...selected.machineProps(),
     }));
-    const api = createMemo(() => button.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectButtonWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(buttonAnatomy, {
         selection: () => buttonSelection(props),
         testId: () => props.testId,
@@ -92,6 +94,7 @@ function Root(props: ButtonRootProps): JSX.Element {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
+                ref: partRef(service, "root"),
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

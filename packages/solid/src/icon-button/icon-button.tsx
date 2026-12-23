@@ -17,13 +17,12 @@ import type {
     IconButtonRootOwnProps,
     IconOnlyName,
 } from "@pureform/binding-core";
+import type { ButtonWebApi } from "@pureform/binding-web";
 import { buttonMachineProps } from "@pureform/binding-web";
-import type * as button from "@pureform/machines/button";
 import { isDev } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, omit, untrack } from "solid-js";
 
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -35,7 +34,7 @@ type Anatomy = typeof iconButtonAnatomy;
 /** What Root shares with its parts. */
 interface IconButtonContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<button.Api<PropTypes>>;
+    readonly api: Accessor<ButtonWebApi>;
 }
 
 const context = createPartContext<IconButtonContextValue>("IconButton");
@@ -68,7 +67,7 @@ function Root(props: IconButtonRootProps): JSX.Element {
     if (isDev && !untrack(() => hasAccessibleName(props))) {
         warnOnce(missingNameMessage("IconButton"));
     }
-    const { api, source } = usePressable("IconButton", props, () =>
+    const { api, source, rootRef } = usePressable("IconButton", props, () =>
         buttonMachineProps(props),
     );
     const scope = useComponent(iconButtonAnatomy, {
@@ -84,6 +83,7 @@ function Root(props: IconButtonRootProps): JSX.Element {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
+                ref: rootRef,
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

@@ -1,63 +1,105 @@
+// Pure button state machine built on @pureform/fsm-core.
+// Zero DOM globals, zero framework imports.
+
 import {
     createInteractionSource,
     IDLE_INTERACTION_STATE,
     type InteractionState,
     type MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
-import { createGuards, createMachine } from "@zag-js/core";
-import type { Params } from "@zag-js/core";
-import { addDomEvent } from "@zag-js/dom-query";
+import { createMachine } from "@pureform/fsm-core";
+import type { Params } from "@pureform/fsm-core";
 
-import { trackFormControl } from "../form/control";
-import { InteractionEmitter } from "../interaction";
-import * as dom from "./button.dom";
-import type { ButtonSchema } from "./button.types";
+import type { ButtonProps, ButtonSchema } from "./button.types";
 
-const { and, not } = createGuards<ButtonSchema>();
+let nextPressId = 0;
 
-// Zag compares what a watch tracks by value, and hands props out as copies of plain objects, so a
-// source is tracked by a number given to its `subscribe`, which every copy shares.
-const sourceKeys = new WeakMap<object, number>();
-let lastSourceKey = 0;
-const sourceKey = (source: object | undefined): number => {
-    if (!source) return 0;
-    let key = sourceKeys.get(source);
-    if (key === undefined) {
-        key = ++lastSourceKey;
-        sourceKeys.set(source, key);
+function activeSource(
+    prop: Params<ButtonSchema>["prop"],
+    refs: Params<ButtonSchema>["refs"],
+): MutableInteractionSource {
+    const provided = prop("interactionSource");
+    if (provided) return provided;
+    let own = refs.get("ownSource");
+    if (!own) {
+        own = createInteractionSource();
+        refs.set("ownSource", own);
     }
-    return key;
-};
+    return own;
+}
 
-// Reads the state from the source the button emits to, and follows its changes, dropping the
-// source it followed before.
-const followSource = (
+function followSource(
+    prop: Params<ButtonSchema>["prop"],
     refs: Params<ButtonSchema>["refs"],
     context: Params<ButtonSchema>["context"],
-) => {
+): void {
     refs.get("unfollowSource")?.();
-    const source = refs.get("interaction").source();
-    if (!source) {
-        refs.set("unfollowSource", null);
-        return;
-    }
+    const source = activeSource(prop, refs);
     context.set("interaction", source.state);
     refs.set(
         "unfollowSource",
         source.subscribe((_, state) => context.set("interaction", state)),
     );
-};
+}
+
+function endPress(
+    kind: "release" | "cancel",
+    params: Pick<Params<ButtonSchema>, "prop" | "refs" | "parts" | "ports">,
+    target?: unknown,
+): void {
+    const id = params.refs.get("pressId");
+    const pointer = params.refs.get("pressPointer");
+    if (id === null) return;
+    params.refs.set("pressId", null);
+    params.refs.set("pressPointer", null);
+    const origin = target ?? params.parts.get("root");
+    activeSource(params.prop, params.refs).emit({ type: kind, id }, origin);
+    if (pointer && pointer !== "virtual") {
+        params.refs.get("clickTimerCleanup")?.();
+        const cleanup =
+            params.ports.timer?.setTimeout(() => {
+                params.refs.set("clickPending", false);
+                params.refs.set("clickTimerCleanup", null);
+            }, 0) ?? null;
+        params.refs.set("clickTimerCleanup", cleanup);
+    }
+}
+
+function endAllInteractions(
+    params: Pick<Params<ButtonSchema>, "prop" | "refs" | "parts" | "ports">,
+    target?: unknown,
+): void {
+    const origin = target ?? params.parts.get("root");
+    endPress("cancel", params, origin);
+    if (params.refs.get("hovered")) {
+        params.refs.set("hovered", false);
+        activeSource(params.prop, params.refs).emit(
+            { type: "hoverExit" },
+            origin,
+        );
+    }
+    if (params.refs.get("focusedVisible") !== undefined) {
+        params.refs.set("focusedVisible", undefined);
+        activeSource(params.prop, params.refs).emit({ type: "blur" }, origin);
+    }
+    params.refs.get("clickTimerCleanup")?.();
+    params.refs.set("clickTimerCleanup", null);
+    params.refs.set("clickPending", false);
+}
 
 export const machine = createMachine<ButtonSchema>({
-    props({ props }) {
+    id: "button",
+
+    props({ props: raw }) {
         return {
-            type: "button",
-            ...props,
+            ...raw,
+            id: raw.id ?? "button",
+            type: raw.type ?? "button",
             toggle:
-                props.toggle ??
-                (props.selected !== undefined ||
-                    props.defaultSelected !== undefined),
-            defaultSelected: props.defaultSelected ?? false,
+                raw.toggle ??
+                (raw.selected !== undefined ||
+                    raw.defaultSelected !== undefined),
+            defaultSelected: raw.defaultSelected ?? false,
         };
     },
 
@@ -84,54 +126,153 @@ export const machine = createMachine<ButtonSchema>({
         };
     },
 
-    refs({ prop }) {
-        // A source of its own, made when it first emits, for a button run without one.
-        let own: MutableInteractionSource | undefined;
+    refs() {
         return {
             pressSource: null,
+            pressId: null,
+            pressPointer: null,
+            hovered: false,
+            focusedVisible: undefined,
+            clickPending: false,
+            clickTimerCleanup: null,
+            ownSource: undefined,
             unfollowSource: null,
-            interaction: new InteractionEmitter(
-                () =>
-                    prop("interactionSource") ??
-                    (own ??= createInteractionSource()),
-            ),
         };
     },
 
     computed: {
         disabled: ({ prop, context }) =>
-            !!prop("disabled") || context.get("fieldsetDisabled"),
+            Boolean(prop("disabled")) || context.get("fieldsetDisabled"),
     },
 
-    watch({ track, prop, context, computed, send, action }) {
+    watch({ track, prop, context, computed, refs, parts, ports, send }) {
         track(
-            [() => prop("disabled"), () => context.get("fieldsetDisabled")],
+            () => [prop("disabled"), context.get("fieldsetDisabled")],
             () => {
                 if (!computed("disabled")) return;
                 send({ type: "PRESS.CANCEL" });
-                action(["clearInteraction"]);
+                context.set("focused", false);
+                endAllInteractions({ prop, refs, parts, ports });
             },
         );
-        // A new source: the state follows it from now on.
-        // oxlint-disable-next-line typescript/unbound-method -- `subscribe` is never called here: its identity is the source's key
-        track([() => sourceKey(prop("interactionSource")?.subscribe)], () => {
-            action(["followSource"]);
-        });
+
+        track(
+            () => [prop("interactionSource")],
+            () => {
+                followSource(prop, refs, context);
+            },
+        );
     },
 
     effects: ["trackFormControl", "trackInteractionSource"],
 
     on: {
+        "HOVER.ENTER": {
+            guard: ({ computed }) => !computed("disabled"),
+            actions: [
+                ({ prop, refs, parts, event }) => {
+                    if (event.type !== "HOVER.ENTER") return;
+                    if (refs.get("hovered")) return;
+                    refs.set("hovered", true);
+                    activeSource(prop, refs).emit(
+                        { type: "hoverEnter" },
+                        event.target ?? parts.get("root"),
+                    );
+                },
+            ],
+        },
+        "HOVER.EXIT": {
+            actions: [
+                ({ prop, refs, parts, event }) => {
+                    if (event.type !== "HOVER.EXIT") return;
+                    if (!refs.get("hovered")) return;
+                    refs.set("hovered", false);
+                    activeSource(prop, refs).emit(
+                        { type: "hoverExit" },
+                        event.target ?? parts.get("root"),
+                    );
+                },
+            ],
+        },
+        FOCUS: {
+            guard: ({ computed }) => !computed("disabled"),
+            actions: [
+                ({ prop, refs, context, parts, event }) => {
+                    if (event.type !== "FOCUS") return;
+                    context.set("focused", true);
+                    if (refs.get("focusedVisible") === event.visible) return;
+                    refs.set("focusedVisible", event.visible);
+                    activeSource(prop, refs).emit(
+                        { type: "focus", visible: event.visible },
+                        event.target ?? parts.get("root"),
+                    );
+                },
+            ],
+        },
+        BLUR: {
+            actions: [
+                ({ prop, refs, context, parts, event }) => {
+                    if (event.type !== "BLUR") return;
+                    context.set("focused", false);
+                    if (refs.get("focusedVisible") !== undefined) {
+                        refs.set("focusedVisible", undefined);
+                        activeSource(prop, refs).emit(
+                            { type: "blur" },
+                            event.target ?? parts.get("root"),
+                        );
+                    }
+                },
+            ],
+        },
+        CLICK: {
+            guard: ({ computed }) => !computed("disabled"),
+            actions: [
+                ({ prop, refs, context, parts, event }) => {
+                    if (event.type !== "CLICK") return;
+                    const duplicate =
+                        refs.get("pressId") !== null ||
+                        refs.get("clickPending") ||
+                        (event.detail ?? 0) > 0;
+                    refs.set("clickPending", false);
+                    if (!duplicate) {
+                        const origin = event.target ?? parts.get("root");
+                        const id = ++nextPressId;
+                        const src = activeSource(prop, refs);
+                        src.emit(
+                            {
+                                type: "press",
+                                id,
+                                origin: "center",
+                                pointer: "virtual",
+                            },
+                            origin,
+                        );
+                        src.emit({ type: "release", id }, origin);
+                    }
+                    if (prop("toggle")) {
+                        context.set("selected", (selected) => !selected);
+                    }
+                },
+            ],
+        },
         "SELECTED.TOGGLE": {
-            guard: and("isToggle", not("isDisabled")),
-            actions: ["toggleSelected"],
+            guard: ({ prop, computed }) =>
+                prop("toggle") && !computed("disabled"),
+            actions: [
+                ({ context }) => {
+                    context.set("selected", (selected) => !selected);
+                },
+            ],
         },
         "SELECTED.SET": {
-            guard: "isToggle",
-            actions: ["setSelected"],
-        },
-        "CONTEXT.SET": {
-            actions: ["setContext"],
+            guard: ({ prop }) => prop("toggle"),
+            actions: [
+                ({ context, event }) => {
+                    if (event.type === "SELECTED.SET") {
+                        context.set("selected", event.selected);
+                    }
+                },
+            ],
         },
     },
 
@@ -139,9 +280,9 @@ export const machine = createMachine<ButtonSchema>({
         idle: {
             on: {
                 "PRESS.START": {
-                    guard: not("isDisabled"),
+                    guard: ({ computed }) => !computed("disabled"),
                     target: "pressed",
-                    actions: ["setPressSource", "emitPress"],
+                    actions: ["startPress"],
                 },
             },
         },
@@ -152,106 +293,90 @@ export const machine = createMachine<ButtonSchema>({
                 "PRESS.END": { target: "idle", actions: ["emitRelease"] },
                 "PRESS.CANCEL": { target: "idle", actions: ["emitCancel"] },
                 BLUR: {
-                    guard: "isKeyboardPress",
+                    guard: ({ refs }) => refs.get("pressSource") === "keyboard",
                     target: "idle",
-                    actions: ["emitCancel"],
+                    actions: ["blurAndCancel"],
                 },
             },
         },
     },
 
     implementations: {
-        guards: {
-            isToggle: ({ prop }) => prop("toggle"),
-            isDisabled: ({ computed }) => computed("disabled"),
-            isKeyboardPress: ({ refs }) =>
-                refs.get("pressSource") === "keyboard",
-        },
-
         effects: {
-            trackFormControl({ context, scope }) {
-                return trackFormControl(dom.getRootEl(scope), {
+            trackFormControl({ context, ports }) {
+                return ports.formControl?.track({
+                    part: "root",
                     onFieldsetDisabledChange(disabled) {
                         context.set("fieldsetDisabled", disabled);
                     },
                 });
             },
 
-            // The API reads the source's state, which may change from another component sharing
-            // it. Stopping ends what the button has in progress, so a shared source doesn't stay
-            // pressed.
-            trackInteractionSource({ refs, context, scope }) {
-                followSource(refs, context);
+            trackInteractionSource({ prop, refs, context, parts, ports }) {
+                followSource(prop, refs, context);
                 return () => {
-                    refs.get("interaction").end(dom.getRootEl(scope));
+                    endAllInteractions({ prop, refs, parts, ports });
                     refs.get("unfollowSource")?.();
                     refs.set("unfollowSource", null);
                 };
             },
 
-            // A pointer press ends wherever the pointer is released, as `:active` does.
-            trackPointerRelease({ refs, scope, send }) {
+            trackPointerRelease({ refs, ports, send }) {
                 if (refs.get("pressSource") !== "pointer") return;
-                const win = scope.getWin();
-                const cleanups = [
-                    addDomEvent(win, "pointerup", () =>
-                        send({ type: "PRESS.END" }),
-                    ),
-                    addDomEvent(win, "pointercancel", () =>
-                        send({ type: "PRESS.CANCEL" }),
-                    ),
-                ];
-                return () => cleanups.forEach((cleanup) => cleanup());
+                return ports.pointerCapture?.trackGlobalRelease?.(
+                    () => send({ type: "PRESS.END" }),
+                    () => send({ type: "PRESS.CANCEL" }),
+                );
             },
         },
 
         actions: {
-            setPressSource({ refs, event }) {
-                if (event.type === "PRESS.START") {
-                    refs.set("pressSource", event.source);
+            startPress({ prop, refs, parts, event }) {
+                if (event.type !== "PRESS.START") return;
+                refs.set("pressSource", event.source);
+                if (refs.get("pressId") !== null) return;
+                if (event.pointer !== "virtual") {
+                    refs.get("clickTimerCleanup")?.();
+                    refs.set("clickTimerCleanup", null);
+                    refs.set("clickPending", true);
                 }
+                const id = ++nextPressId;
+                refs.set("pressId", id);
+                refs.set("pressPointer", event.pointer);
+                activeSource(prop, refs).emit(
+                    {
+                        type: "press",
+                        id,
+                        origin: event.origin,
+                        pointer: event.pointer,
+                    },
+                    event.target ?? parts.get("root"),
+                );
             },
             clearPressSource({ refs }) {
                 refs.set("pressSource", null);
             },
-            emitPress({ refs, event, scope }) {
-                if (event.type !== "PRESS.START") return;
-                refs.get("interaction").press(
-                    event.origin,
-                    event.pointer,
-                    dom.getRootEl(scope),
-                );
+            emitRelease({ prop, refs, parts, ports, event }) {
+                const target =
+                    event.type === "PRESS.END" ? event.target : undefined;
+                endPress("release", { prop, refs, parts, ports }, target);
             },
-            emitRelease({ refs, scope }) {
-                refs.get("interaction").release(dom.getRootEl(scope));
+            emitCancel({ prop, refs, parts, ports, event }) {
+                const target =
+                    event.type === "PRESS.CANCEL" ? event.target : undefined;
+                endPress("cancel", { prop, refs, parts, ports }, target);
             },
-            emitCancel({ refs, scope }) {
-                refs.get("interaction").cancel(dom.getRootEl(scope));
-            },
-            // Ends what's in progress, as a disabled button can't be hovered, focused, or pressed.
-            clearInteraction({ context, refs, scope }) {
+            blurAndCancel({ prop, refs, context, parts, ports, event }) {
+                const target = event.type === "BLUR" ? event.target : undefined;
                 context.set("focused", false);
-                refs.get("interaction").end(dom.getRootEl(scope));
-            },
-            followSource({ refs, context }) {
-                followSource(refs, context);
-            },
-            setContext({ context, event }) {
-                if (event.type !== "CONTEXT.SET") return;
-                for (const key of Object.keys(event.context) as Array<
-                    keyof typeof event.context
-                >) {
-                    const value = event.context[key];
-                    if (value !== undefined) context.set(key, value);
+                endPress("cancel", { prop, refs, parts, ports }, target);
+                if (refs.get("focusedVisible") !== undefined) {
+                    refs.set("focusedVisible", undefined);
+                    activeSource(prop, refs).emit(
+                        { type: "blur" },
+                        target ?? parts.get("root"),
+                    );
                 }
-            },
-            setSelected({ context, event }) {
-                if (event.type === "SELECTED.SET") {
-                    context.set("selected", event.selected);
-                }
-            },
-            toggleSelected({ context }) {
-                context.set("selected", (selected) => !selected);
             },
         },
     },

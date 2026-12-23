@@ -4,9 +4,10 @@
 
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import { buttonAnatomy } from "@pureform/anatomy";
+import { connectButtonWeb } from "@pureform/binding-web";
+import type { ButtonWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine, usePartRef } from "@pureform/fsm-react";
 import * as button from "@pureform/machines/button";
-import { normalizeProps, useMachine } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     createContext,
     type ElementType,
@@ -28,7 +29,7 @@ type Anatomy = typeof buttonAnatomy;
 
 const ButtonContext = createContext<{
     scope: ComponentScope<Anatomy>;
-    api: button.Api<PropTypes>;
+    api: ButtonWebApi;
 } | null>(null);
 
 const useButton = () => {
@@ -69,7 +70,8 @@ export function Root(props: RootProps): ReactNode {
         disabled,
         ...selected.machineProps,
     });
-    const api = button.connect(service, normalizeProps);
+    const rootRef = usePartRef(service, "root");
+    const api = connectButtonWeb(service, normalizeReactProps);
     const scope = useComponent(buttonAnatomy, {
         selection: { variant, tokens },
         testId,
@@ -80,6 +82,7 @@ export function Root(props: RootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
+                ref: rootRef,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

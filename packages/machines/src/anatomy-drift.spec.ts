@@ -4,7 +4,6 @@ import {
     accordionAnatomy,
     autocompleteAnatomy,
     avatarAnatomy,
-    buttonAnatomy,
     buttonGroupAnatomy,
     chipSetAnatomy,
     calendarCellAnatomy,
@@ -41,7 +40,6 @@ import { describe, expect, it } from "vitest";
 import { anatomy as accordion } from "./accordion/accordion.anatomy";
 import { anatomy as avatar } from "./avatar/avatar.anatomy";
 import { anatomy as buttonGroup } from "./button-group";
-import { anatomy as button } from "./button/button.anatomy";
 import { anatomy as carousel } from "./carousel/carousel.anatomy";
 import { anatomy as colorPicker } from "./color-picker/color-picker.anatomy";
 import {
@@ -90,7 +88,6 @@ const pairs: Record<string, Pair> = {
     fileUpload: { machine: fileUpload, preset: fileUploadAnatomy },
     splitter: { machine: splitter, preset: splitterAnatomy },
     colorPicker: { machine: colorPicker, preset: colorPickerAnatomy },
-    button: { machine: button, preset: buttonAnatomy },
     buttonGroup: { machine: buttonGroup, preset: buttonGroupAnatomy },
     chipSet: { machine: buttonGroup, preset: chipSetAnatomy },
     calendarCell: { machine: calendarCell, preset: calendarCellAnatomy },

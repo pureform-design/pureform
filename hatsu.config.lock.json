@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-9dc02f62da982372b94f8d862e049bf100a1b7b9c579000584c8e6823c860ec4",
+    "configHash": "sha256-838dafd20507bab439ac5fed9f631c360ae6558ef95daad68217b18ca815563b",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -21,7 +21,11 @@
                 "name": "rc",
                 "rank": 1,
                 "preRelease": "-rc.N",
-                "supports": ["major", "minor", "patch"],
+                "supports": [
+                    "major",
+                    "minor",
+                    "patch"
+                ],
                 "targets": {
                     "npm": {
                         "exact": true,
@@ -66,7 +70,11 @@
                 "name": "stable",
                 "rank": 2,
                 "preRelease": null,
-                "supports": ["major", "minor", "patch"],
+                "supports": [
+                    "major",
+                    "minor",
+                    "patch"
+                ],
                 "targets": {
                     "npm": {
                         "exact": true,
@@ -165,6 +173,30 @@
                             "kind": "manifest"
                         },
                         {
+                            "path": "packages/fsm-core/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-react/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-react-native/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-react-utils/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-solid/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/fsm-web/package.json",
+                            "kind": "manifest"
+                        },
+                        {
                             "path": "packages/generate/package.json",
                             "kind": "manifest"
                         },
@@ -241,7 +273,11 @@
                         {
                             "path": "bun.lock",
                             "kind": "lockfile",
-                            "refresh": ["bun", "install", "--lockfile-only"]
+                            "refresh": [
+                                "bun",
+                                "install",
+                                "--lockfile-only"
+                            ]
                         }
                     ],
                     "changelog": {
@@ -265,6 +301,12 @@
                             "packages/core/**",
                             "packages/css-adapter/**",
                             "packages/css-lowering/**",
+                            "packages/fsm-core/**",
+                            "packages/fsm-react/**",
+                            "packages/fsm-react-native/**",
+                            "packages/fsm-react-utils/**",
+                            "packages/fsm-solid/**",
+                            "packages/fsm-web/**",
                             "packages/generate/**",
                             "packages/js-effects/**",
                             "packages/machines/**",
@@ -299,7 +341,9 @@
                     ],
                     "changelog": {
                         "path": "packages/solid/CHANGELOG.md",
-                        "scope": ["packages/solid/**"],
+                        "scope": [
+                            "packages/solid/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -315,7 +359,9 @@
                     ],
                     "changelog": {
                         "path": "packages/react/CHANGELOG.md",
-                        "scope": ["packages/react/**"],
+                        "scope": [
+                            "packages/react/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -331,7 +377,9 @@
                     ],
                     "changelog": {
                         "path": "packages/react-native/CHANGELOG.md",
-                        "scope": ["packages/react-native/**"],
+                        "scope": [
+                            "packages/react-native/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -347,7 +395,9 @@
                     ],
                     "changelog": {
                         "path": "packages/icons-material-symbols/CHANGELOG.md",
-                        "scope": ["packages/icons-material-symbols/**"],
+                        "scope": [
+                            "packages/icons-material-symbols/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -363,7 +413,9 @@
                     ],
                     "changelog": {
                         "path": "packages/icons-lucide/CHANGELOG.md",
-                        "scope": ["packages/icons-lucide/**"],
+                        "scope": [
+                            "packages/icons-lucide/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -379,7 +431,9 @@
                     ],
                     "changelog": {
                         "path": "packages/icons-phosphor/CHANGELOG.md",
-                        "scope": ["packages/icons-phosphor/**"],
+                        "scope": [
+                            "packages/icons-phosphor/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -395,7 +449,9 @@
                     ],
                     "changelog": {
                         "path": "packages/icons-iconify/CHANGELOG.md",
-                        "scope": ["packages/icons-iconify/**"],
+                        "scope": [
+                            "packages/icons-iconify/**"
+                        ],
                         "rollup": true
                     },
                     "role": "follower",
@@ -425,13 +481,21 @@
         },
         "publish": {
             "enabled": true,
-            "verify": [["bun", "run", "build:packages"]],
+            "verify": [
+                [
+                    "bun",
+                    "run",
+                    "build:packages"
+                ]
+            ],
             "publishers": [
                 {
                     "id": "npm",
                     "adapter": "npm",
                     "order": 1,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -478,6 +542,30 @@
                             {
                                 "name": "@pureform/css-lowering",
                                 "dir": "packages/css-lowering"
+                            },
+                            {
+                                "name": "@pureform/fsm-core",
+                                "dir": "packages/fsm-core"
+                            },
+                            {
+                                "name": "@pureform/fsm-react",
+                                "dir": "packages/fsm-react"
+                            },
+                            {
+                                "name": "@pureform/fsm-react-native",
+                                "dir": "packages/fsm-react-native"
+                            },
+                            {
+                                "name": "@pureform/fsm-react-utils",
+                                "dir": "packages/fsm-react-utils"
+                            },
+                            {
+                                "name": "@pureform/fsm-solid",
+                                "dir": "packages/fsm-solid"
+                            },
+                            {
+                                "name": "@pureform/fsm-web",
+                                "dir": "packages/fsm-web"
                             },
                             {
                                 "name": "@pureform/generate",
@@ -542,7 +630,9 @@
                     "id": "npm-solid",
                     "adapter": "npm",
                     "order": 2,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -557,7 +647,9 @@
                     "id": "npm-react",
                     "adapter": "npm",
                     "order": 3,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -572,7 +664,9 @@
                     "id": "npm-react-native",
                     "adapter": "npm",
                     "order": 4,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -587,7 +681,9 @@
                     "id": "npm-icons-material-symbols",
                     "adapter": "npm",
                     "order": 5,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -602,7 +698,9 @@
                     "id": "npm-icons-lucide",
                     "adapter": "npm",
                     "order": 6,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -617,7 +715,9 @@
                     "id": "npm-icons-phosphor",
                     "adapter": "npm",
                     "order": 7,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -632,7 +732,9 @@
                     "id": "npm-icons-iconify",
                     "adapter": "npm",
                     "order": 8,
-                    "groups": ["core"],
+                    "groups": [
+                        "core"
+                    ],
                     "options": {
                         "provenance": true,
                         "packages": [

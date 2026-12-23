@@ -15,6 +15,9 @@ dependencies:
     - "@pureform/machines"
     - "@pureform/binding-core"
     - "@pureform/binding-web"
+    - "@pureform/fsm-core"
+    - "@pureform/fsm-react"
+    - "@pureform/fsm-web"
 
 tasks:
   test:unit:

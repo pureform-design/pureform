@@ -11,6 +11,7 @@ dependencies:
     - "@pureform/vitest-config"
     - "@pureform/js-effects"
     - "@pureform/binding-core"
+    - "@pureform/fsm-core"
 
 tasks:
   test:unit:

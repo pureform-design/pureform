@@ -4,6 +4,9 @@
 
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import { buttonAnatomy } from "@pureform/anatomy";
+import { connectButtonWeb } from "@pureform/binding-web";
+import type { ButtonWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, partRef, useMachine } from "@pureform/fsm-solid";
 import * as button from "@pureform/machines/button";
 import type { ValidComponent } from "@solidjs/web";
 import {
@@ -23,14 +26,11 @@ import type {
     SlotKeyedProps,
     Unstyled,
 } from "..";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
-
 type Anatomy = typeof buttonAnatomy;
 
 const ButtonContext = createContext<{
     scope: ComponentScope<Anatomy>;
-    api: Accessor<button.Api<PropTypes>>;
+    api: Accessor<ButtonWebApi>;
 }>();
 
 export interface RootProps
@@ -65,7 +65,9 @@ export function Root(props: RootProps) {
         disabled: props.disabled,
         ...selected.machineProps(),
     }));
-    const api = createMemo(() => button.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectButtonWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(buttonAnatomy, {
         selection: () => ({ variant: props.variant, tokens: props.tokens }),
         testId: () => props.testId,
@@ -77,6 +79,7 @@ export function Root(props: RootProps) {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
+                ref: partRef(service, "root"),
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

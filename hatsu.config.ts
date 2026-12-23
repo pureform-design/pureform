@@ -104,6 +104,12 @@ export default defineConfig(githubActions(), {
                         "packages/core/**",
                         "packages/css-adapter/**",
                         "packages/css-lowering/**",
+                        "packages/fsm-core/**",
+                        "packages/fsm-react/**",
+                        "packages/fsm-react-native/**",
+                        "packages/fsm-react-utils/**",
+                        "packages/fsm-solid/**",
+                        "packages/fsm-web/**",
                         "packages/generate/**",
                         "packages/js-effects/**",
                         "packages/machines/**",
@@ -165,6 +171,30 @@ export default defineConfig(githubActions(), {
                     },
                     {
                         path: "packages/css-lowering/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-core/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-react/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-react-native/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-react-utils/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-solid/package.json",
+                        kind: "manifest",
+                    },
+                    {
+                        path: "packages/fsm-web/package.json",
                         kind: "manifest",
                     },
                     {
@@ -411,6 +441,30 @@ export default defineConfig(githubActions(), {
                         {
                             name: "@pureform/css-lowering",
                             dir: "packages/css-lowering",
+                        },
+                        {
+                            name: "@pureform/fsm-core",
+                            dir: "packages/fsm-core",
+                        },
+                        {
+                            name: "@pureform/fsm-react",
+                            dir: "packages/fsm-react",
+                        },
+                        {
+                            name: "@pureform/fsm-react-native",
+                            dir: "packages/fsm-react-native",
+                        },
+                        {
+                            name: "@pureform/fsm-react-utils",
+                            dir: "packages/fsm-react-utils",
+                        },
+                        {
+                            name: "@pureform/fsm-solid",
+                            dir: "packages/fsm-solid",
+                        },
+                        {
+                            name: "@pureform/fsm-web",
+                            dir: "packages/fsm-web",
                         },
                         {
                             name: "@pureform/generate",

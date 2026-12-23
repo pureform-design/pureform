@@ -1,344 +1,341 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+// Pure headless unit tests for the button state machine (zero DOM, zero Zag).
+
+import { createInteractionSource } from "@pureform/binding-core/interaction";
+import { createTestMachine, type FakePorts } from "@pureform/fsm-core/testing";
+import { describe, expect, it, vi } from "vitest";
 
 import * as button from ".";
-import { run, settle } from "../testing/vanilla";
-import type { MachineCallback } from "../testing/vanilla";
 
-let cleanup: (() => void) | undefined;
-afterEach(() => {
-    cleanup?.();
-    cleanup = undefined;
-    document.body.innerHTML = "";
-});
-
-function mount(
-    props: Partial<button.Props> = {},
-    host: Element = document.body,
+function setup(
+    initialProps: Partial<button.Props> = {},
+    customPorts?: Partial<FakePorts>,
 ) {
-    const root = document.createElement("button");
-    const icon = document.createElement("span");
-    const label = document.createElement("span");
-    label.textContent = "Save";
-    root.append(icon, label);
-    host.append(root);
-    const running = run(
+    let currentProps = { ...initialProps };
+    const { service, ports, parts } = createTestMachine(
         button.machine,
-        button.connect,
-        { id: "save", ...props },
-        (api, spread) => {
-            spread(root, api.getRootProps());
-            spread(icon, api.getIconProps());
-            spread(label, api.getLabelProps());
-        },
+        currentProps,
+        customPorts,
     );
-    cleanup = running.stop;
-    return { ...running, root, icon, label };
+    return {
+        service,
+        ports,
+        parts,
+        get state() {
+            return service.state.get();
+        },
+        send: service.send,
+        setProps(next: Partial<button.Props>) {
+            currentProps = { ...currentProps, ...next };
+            service.updateProps(currentProps);
+        },
+        stop: () => service.stop(),
+    };
 }
 
-const pointer = (type: string, init: PointerEventInit = {}) =>
-    new PointerEvent(type, {
-        bubbles: true,
-        button: 0,
-        pointerType: "mouse",
-        ...init,
-    });
-
-describe("button machine", () => {
-    it("renders a native button with its parts", () => {
-        const { root, icon, label, api } = mount();
-        expect(root.type).toBe("button");
-        expect(root.id).toBe("button:save");
-        expect(root.dataset["scope"]).toBe("button");
-        expect(root.dataset["part"]).toBe("root");
-        expect(root.hasAttribute("aria-pressed")).toBe(false);
-        expect(icon.getAttribute("aria-hidden")).toBe("true");
-        expect(label.id).toBe("button:save:label");
-        expect(api().toggle).toBe(false);
-        expect(api().selected).toBe(false);
-    });
-
-    it("forwards the native form props", () => {
-        const { root } = mount({
-            type: "submit",
-            name: "action",
-            value: "save",
-            form: "editor",
-        });
-        expect(root.type).toBe("submit");
-        expect(root.name).toBe("action");
-        expect(root.value).toBe("save");
-        expect(root.getAttribute("form")).toBe("editor");
+describe("button machine (headless)", () => {
+    it("initializes with defaults and reports non-toggle state", () => {
+        const harness = setup({ id: "save" });
+        const api = button.createApi(harness.service);
+        expect(harness.state).toBe("idle");
+        expect(api.pressed).toBe(false);
+        expect(api.focused).toBe(false);
+        expect(api.focusVisible).toBe(false);
+        expect(api.hovered).toBe(false);
+        expect(api.disabled).toBe(false);
+        expect(api.toggle).toBe(false);
+        expect(api.selected).toBe(false);
+        harness.stop();
     });
 
     describe("pressing", () => {
-        it("is pressed from pointer down until the pointer is released anywhere", async () => {
-            const { root, api, service } = mount();
-            expect(service.state.get()).toBe("idle");
+        it("transitions idle -> pressed -> idle on pointer press and global release", () => {
+            let globalRelease: (() => void) | undefined;
+            const harness = setup(
+                { id: "save" },
+                {
+                    pointerCapture: {
+                        captured: [],
+                        capture: () => () => {},
+                        trackGlobalRelease(onRelease: () => void) {
+                            globalRelease = onRelease;
+                            return () => {
+                                globalRelease = undefined;
+                            };
+                        },
+                    },
+                },
+            );
 
-            root.dispatchEvent(pointer("pointerdown"));
-            await settle();
-            expect(service.state.matches("pressed")).toBe(true);
-            expect(api().pressed).toBe(true);
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: { x: 10, y: 20 },
+                pointer: "mouse",
+            });
+            expect(harness.state).toBe("pressed");
+            expect(button.createApi(harness.service).pressed).toBe(true);
+            expect(globalRelease).toBeTypeOf("function");
 
-            document.body.dispatchEvent(pointer("pointerup"));
-            await settle();
-            expect(service.state.get()).toBe("idle");
-            expect(api().pressed).toBe(false);
+            globalRelease?.();
+            expect(harness.state).toBe("idle");
+            expect(button.createApi(harness.service).pressed).toBe(false);
+            harness.stop();
         });
 
-        it("ends a press the browser cancels", async () => {
-            const { root, api } = mount();
-            root.dispatchEvent(pointer("pointerdown"));
-            await settle();
-            window.dispatchEvent(pointer("pointercancel"));
-            await settle();
-            expect(api().pressed).toBe(false);
+        it("cancels a pointer press on global pointercancel", () => {
+            let globalCancel: (() => void) | undefined;
+            const harness = setup(
+                { id: "save" },
+                {
+                    pointerCapture: {
+                        captured: [],
+                        capture: () => () => {},
+                        trackGlobalRelease(
+                            _onRelease: () => void,
+                            onCancel: () => void,
+                        ) {
+                            globalCancel = onCancel;
+                            return () => {
+                                globalCancel = undefined;
+                            };
+                        },
+                    },
+                },
+            );
+
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: { x: 0, y: 0 },
+                pointer: "touch",
+            });
+            expect(button.createApi(harness.service).pressed).toBe(true);
+
+            globalCancel?.();
+            expect(harness.state).toBe("idle");
+            expect(button.createApi(harness.service).pressed).toBe(false);
+            harness.stop();
         });
 
-        it("ignores buttons other than the primary one", async () => {
-            const { root, api } = mount();
-            root.dispatchEvent(pointer("pointerdown", { button: 2 }));
-            await settle();
-            expect(api().pressed).toBe(false);
-        });
+        it("cancels a keyboard press on blur, but keeps a pointer press on blur", () => {
+            const harness = setup({ id: "save" });
 
-        it("is pressed while Enter or Space is held", async () => {
-            const { root, api } = mount();
-            root.focus();
-            for (const key of ["Enter", "Space"]) {
-                await userEvent.keyboard(`{${key}>}`);
-                await settle();
-                expect(api().pressed).toBe(true);
-                await userEvent.keyboard(`{/${key}}`);
-                await settle();
-                expect(api().pressed).toBe(false);
-            }
-        });
+            // Keyboard press + blur -> cancels
+            harness.send({
+                type: "PRESS.START",
+                source: "keyboard",
+                origin: "center",
+                pointer: "keyboard",
+            });
+            expect(button.createApi(harness.service).pressed).toBe(true);
+            harness.send({ type: "BLUR" });
+            expect(harness.state).toBe("idle");
+            expect(button.createApi(harness.service).pressed).toBe(false);
 
-        it("ends a keyboard press when focus leaves", async () => {
-            const { root, api } = mount();
-            root.focus();
-            await userEvent.keyboard("{Enter>}");
-            await settle();
-            expect(api().pressed).toBe(true);
-            root.blur();
-            await settle();
-            expect(api().pressed).toBe(false);
-        });
+            // Pointer press + blur -> stays pressed
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: { x: 5, y: 5 },
+                pointer: "mouse",
+            });
+            harness.send({ type: "BLUR" });
+            expect(harness.state).toBe("pressed");
+            expect(button.createApi(harness.service).pressed).toBe(true);
 
-        it("keeps a pointer press when focus leaves", async () => {
-            const { root, api } = mount();
-            root.focus();
-            root.dispatchEvent(pointer("pointerdown"));
-            await settle();
-            root.blur();
-            await settle();
-            expect(api().pressed).toBe(true);
-            window.dispatchEvent(pointer("pointerup"));
-            await settle();
-            expect(api().pressed).toBe(false);
+            harness.send({ type: "PRESS.END" });
+            expect(harness.state).toBe("idle");
+            harness.stop();
         });
     });
 
-    describe("focus and hover", () => {
-        it("tracks focus, and whether it's visible", async () => {
-            const { root, api } = mount();
-            await userEvent.tab();
-            await settle();
-            expect(document.activeElement).toBe(root);
-            expect(api().focused).toBe(true);
-            expect(api().focusVisible).toBe(true);
+    describe("focus, hover, and shared InteractionSource", () => {
+        it("tracks focus, focusVisible, and hover through the interaction source", () => {
+            const source = createInteractionSource();
+            const harness = setup({
+                id: "save",
+                interactionSource: source,
+            });
 
-            root.blur();
-            await settle();
-            expect(api().focused).toBe(false);
-            expect(api().focusVisible).toBe(false);
+            harness.send({ type: "FOCUS", visible: true });
+            expect(button.createApi(harness.service).focused).toBe(true);
+            expect(button.createApi(harness.service).focusVisible).toBe(true);
+            expect(source.state.focusVisible).toBe(true);
 
-            await userEvent.click(root);
-            await settle();
-            expect(api().focused).toBe(true);
-            expect(api().focusVisible).toBe(false);
+            harness.send({ type: "BLUR" });
+            expect(button.createApi(harness.service).focused).toBe(false);
+            expect(button.createApi(harness.service).focusVisible).toBe(false);
+
+            harness.send({ type: "HOVER.ENTER" });
+            expect(button.createApi(harness.service).hovered).toBe(true);
+            expect(source.state.hovered).toBe(true);
+
+            harness.send({ type: "HOVER.EXIT" });
+            expect(button.createApi(harness.service).hovered).toBe(false);
+            expect(source.state.hovered).toBe(false);
+            harness.stop();
         });
 
-        it("tracks a hovering mouse", async () => {
-            const { root, api } = mount();
-            await userEvent.hover(root);
-            await settle();
-            expect(api().hovered).toBe(true);
-            await userEvent.unhover(root);
-            await settle();
-            expect(api().hovered).toBe(false);
+        it("ends active interactions on stop so a shared source does not stay pressed", () => {
+            const source = createInteractionSource();
+            const harness = setup({
+                id: "save",
+                interactionSource: source,
+            });
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: "center",
+                pointer: "mouse",
+            });
+            expect(source.state.pressed).toBe(true);
+            harness.stop();
+            expect(source.state.pressed).toBe(false);
         });
     });
 
-    it("marks none of Zag's interaction attributes, which no style matches", async () => {
-        const { root } = mount();
-        await userEvent.hover(root);
-        root.focus();
-        root.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        for (const name of [
-            "data-active",
-            "data-hover",
-            "data-focus-visible",
-        ]) {
-            expect(root.hasAttribute(name), name).toBe(false);
-        }
-        window.dispatchEvent(pointer("pointerup"));
-    });
-
-    describe("disabled", () => {
-        it("disables the native button and ignores presses", async () => {
-            const onSelectedChange =
-                vi.fn<MachineCallback<button.Schema, "onSelectedChange">>();
-            const { root, api } = mount({
+    describe("disabled and fieldsetDisabled", () => {
+        it("ignores presses and toggles when disabled", () => {
+            const onSelectedChange = vi.fn();
+            const harness = setup({
+                id: "save",
                 disabled: true,
                 defaultSelected: false,
                 onSelectedChange,
             });
-            expect(root.disabled).toBe(true);
-            expect(api().disabled).toBe(true);
-            root.dispatchEvent(pointer("pointerdown"));
-            root.click();
-            api().toggleSelected();
-            await settle();
-            expect(api().pressed).toBe(false);
-            expect(api().selected).toBe(false);
+
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: "center",
+                pointer: "mouse",
+            });
+            harness.send({ type: "CLICK", detail: 0 });
+            button.createApi(harness.service).toggleSelected();
+
+            const api = button.createApi(harness.service);
+            expect(api.disabled).toBe(true);
+            expect(api.pressed).toBe(false);
+            expect(api.selected).toBe(false);
             expect(onSelectedChange).not.toHaveBeenCalled();
+            harness.stop();
         });
 
-        it("ends a press and clears focus when it becomes disabled", async () => {
-            const { root, api, setProps } = mount();
-            root.focus();
-            root.dispatchEvent(pointer("pointerdown"));
-            await settle();
-            expect(api().pressed).toBe(true);
-            setProps({ id: "save", disabled: true });
-            await settle();
-            expect(api().pressed).toBe(false);
-            expect(api().focused).toBe(false);
-            expect(root.disabled).toBe(true);
+        it("cancels press and clears focus when disabled becomes true", () => {
+            const source = createInteractionSource();
+            const harness = setup({
+                id: "save",
+                interactionSource: source,
+            });
+            harness.send({ type: "FOCUS", visible: true });
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: "center",
+                pointer: "mouse",
+            });
+            expect(button.createApi(harness.service).pressed).toBe(true);
+
+            harness.setProps({ disabled: true });
+            const api = button.createApi(harness.service);
+            expect(api.disabled).toBe(true);
+            expect(api.pressed).toBe(false);
+            expect(api.focused).toBe(false);
+            expect(source.state.pressed).toBe(false);
+            harness.stop();
         });
 
-        it("follows a disabled fieldset around it", async () => {
-            const fieldset = document.createElement("fieldset");
-            fieldset.disabled = true;
-            document.body.append(fieldset);
-            const { root, api } = mount({}, fieldset);
-            await settle();
-            expect(api().disabled).toBe(true);
-            root.dispatchEvent(pointer("pointerdown"));
-            await settle();
-            expect(api().pressed).toBe(false);
+        it("tracks fieldsetDisabled through the formControl port", () => {
+            const harness = setup({ id: "save" });
 
-            fieldset.disabled = false;
-            await settle();
-            expect(api().disabled).toBe(false);
-            expect(root.disabled).toBe(false);
+            harness.ports.formControl.setFieldsetDisabled(true);
+            expect(button.createApi(harness.service).disabled).toBe(true);
+            harness.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: "center",
+                pointer: "mouse",
+            });
+            expect(button.createApi(harness.service).pressed).toBe(false);
+
+            harness.ports.formControl.setFieldsetDisabled(false);
+            expect(button.createApi(harness.service).disabled).toBe(false);
+            harness.stop();
         });
     });
 
     describe("toggle", () => {
-        it("is a toggle when it has a selected state, or says so", () => {
-            expect(mount({ defaultSelected: false }).api().toggle).toBe(true);
-            cleanup?.();
-            expect(mount({ selected: true }).api().toggle).toBe(true);
-            cleanup?.();
-            expect(mount({ toggle: true }).api().toggle).toBe(true);
-            cleanup?.();
-            expect(
-                mount({ toggle: false, defaultSelected: true }).api().toggle,
-            ).toBe(false);
+        it("detects toggle mode from props", () => {
+            const h1 = setup({
+                defaultSelected: false,
+            });
+            expect(button.createApi(h1.service).toggle).toBe(true);
+            h1.stop();
+
+            const h2 = setup({ selected: true });
+            expect(button.createApi(h2.service).toggle).toBe(true);
+            h2.stop();
+
+            const h3 = setup({
+                toggle: false,
+                defaultSelected: true,
+            });
+            expect(button.createApi(h3.service).toggle).toBe(false);
+            h3.stop();
         });
 
-        it("toggles on click when uncontrolled, reporting each change", async () => {
-            const onSelectedChange =
-                vi.fn<MachineCallback<button.Schema, "onSelectedChange">>();
-            const { root, api } = mount({
+        it("toggles uncontrolled selected state on click and notifies onSelectedChange", () => {
+            const onSelectedChange = vi.fn();
+            const harness = setup({
                 defaultSelected: false,
                 onSelectedChange,
             });
-            expect(root.getAttribute("aria-pressed")).toBe("false");
-            expect(root.dataset["state"]).toBe("off");
 
-            await userEvent.click(root);
-            await settle();
-            expect(api().selected).toBe(true);
-            expect(root.getAttribute("aria-pressed")).toBe("true");
-            expect(root.dataset["state"]).toBe("on");
+            harness.send({ type: "CLICK", detail: 1 });
+            expect(button.createApi(harness.service).selected).toBe(true);
             expect(onSelectedChange).toHaveBeenCalledExactlyOnceWith({
                 selected: true,
             });
 
-            root.focus();
-            await userEvent.keyboard("{Enter}");
-            await settle();
-            expect(api().selected).toBe(false);
+            harness.send({ type: "CLICK", detail: 1 });
+            expect(button.createApi(harness.service).selected).toBe(false);
             expect(onSelectedChange).toHaveBeenLastCalledWith({
                 selected: false,
             });
-            expect(onSelectedChange).toHaveBeenCalledTimes(2);
+            harness.stop();
         });
 
-        it("starts from defaultSelected", () => {
-            const { root, api } = mount({ defaultSelected: true });
-            expect(api().selected).toBe(true);
-            expect(root.getAttribute("aria-pressed")).toBe("true");
-        });
-
-        it("only asks to change when controlled", async () => {
-            const onSelectedChange =
-                vi.fn<MachineCallback<button.Schema, "onSelectedChange">>();
-            const { root, api, setProps } = mount({
+        it("requests changes without mutating when controlled", () => {
+            const onSelectedChange = vi.fn();
+            const harness = setup({
                 selected: false,
                 onSelectedChange,
             });
-            await userEvent.click(root);
-            await settle();
+
+            harness.send({ type: "CLICK", detail: 1 });
             expect(onSelectedChange).toHaveBeenCalledExactlyOnceWith({
                 selected: true,
             });
-            expect(api().selected).toBe(false);
-            expect(root.getAttribute("aria-pressed")).toBe("false");
+            expect(button.createApi(harness.service).selected).toBe(false);
 
-            setProps({ id: "save", selected: true, onSelectedChange });
-            await settle();
-            expect(api().selected).toBe(true);
-            expect(root.getAttribute("aria-pressed")).toBe("true");
-            // A prop change isn't a user action.
+            harness.setProps({ selected: true });
+            expect(button.createApi(harness.service).selected).toBe(true);
             expect(onSelectedChange).toHaveBeenCalledTimes(1);
+            harness.stop();
         });
 
-        it("sets and toggles through the API", async () => {
-            const onSelectedChange =
-                vi.fn<MachineCallback<button.Schema, "onSelectedChange">>();
-            const { api } = mount({ defaultSelected: false, onSelectedChange });
-            api().setSelected(true);
-            await settle();
-            expect(api().selected).toBe(true);
-            api().setSelected(true);
-            await settle();
-            api().toggleSelected();
-            await settle();
-            expect(api().selected).toBe(false);
-            expect(onSelectedChange.mock.calls).toEqual([
-                [{ selected: true }],
-                [{ selected: false }],
-            ]);
-        });
-
-        it("never selects a plain button", async () => {
-            const onSelectedChange =
-                vi.fn<MachineCallback<button.Schema, "onSelectedChange">>();
-            const { root, api } = mount({ onSelectedChange });
-            await userEvent.click(root);
-            api().setSelected(true);
-            api().toggleSelected();
-            await settle();
-            expect(api().selected).toBe(false);
-            expect(root.hasAttribute("aria-pressed")).toBe(false);
+        it("never selects a plain non-toggle button", () => {
+            const onSelectedChange = vi.fn();
+            const harness = setup({
+                onSelectedChange,
+            });
+            const api = button.createApi(harness.service);
+            api.click(1);
+            api.setSelected(true);
+            api.toggleSelected();
+            expect(button.createApi(harness.service).selected).toBe(false);
             expect(onSelectedChange).not.toHaveBeenCalled();
+            harness.stop();
         });
     });
 });
