@@ -31,6 +31,7 @@ export interface UseReactMachineOptions<T extends MachineSchema> {
 
 interface MachineHolder<T extends MachineSchema> {
     readonly service: Service<T>;
+    readonly notify: () => void;
     readonly subscribe: (listener: () => void) => () => void;
     readonly getSnapshot: () => number;
 }
@@ -61,6 +62,7 @@ function createHolder<T extends MachineSchema>(
 
     return {
         service,
+        notify,
         subscribe(listener) {
             listeners.add(listener);
             return () => {
@@ -69,6 +71,20 @@ function createHolder<T extends MachineSchema>(
         },
         getSnapshot: () => version,
     };
+}
+
+function shallowEqualProps(
+    a: Record<string, unknown>,
+    b: Record<string, unknown>,
+): boolean {
+    if (Object.is(a, b)) return true;
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    for (const key of keysA) {
+        if (!Object.is(a[key], b[key])) return false;
+    }
+    return true;
 }
 
 /** Runs an `@pureform/fsm-core` machine inside React 19 with StrictMode double-effect safety. */
@@ -83,10 +99,7 @@ export function useBaseMachine<T extends MachineSchema>(
     }
 
     const holder = holderRef.current;
-
-    // Sync latest props synchronously before render reads `service.prop(...)`,
-    // deferring `watch` side effects until after commit so render stays pure.
-    holder.service.updateProps(props, { flushWatch: false });
+    const committedPropsRef = useRef<MachineProps<T>>(props);
 
     useSyncExternalStore(
         holder.subscribe,
@@ -95,11 +108,31 @@ export function useBaseMachine<T extends MachineSchema>(
     );
 
     useIsomorphicLayoutEffect(() => {
-        holder.service.flushWatch();
+        if (
+            !shallowEqualProps(
+                committedPropsRef.current as Record<string, unknown>,
+                props as Record<string, unknown>,
+            )
+        ) {
+            committedPropsRef.current = props;
+            holder.service.updateProps(props);
+            holder.notify();
+        } else {
+            holder.service.flushWatch();
+        }
     });
 
     useEffect(() => {
-        holder.service.start();
+        try {
+            holder.service.start();
+        } catch (error) {
+            try {
+                holder.service.stop();
+            } catch {
+                // Preserve the startup error as the primary failure.
+            }
+            throw error;
+        }
         return () => {
             holder.service.stop();
         };

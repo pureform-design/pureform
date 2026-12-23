@@ -49,9 +49,36 @@ export const pointerKind = (
 export function isOwnFocusEvent(
     event:
         | FocusEvent
-        | { target: EventTarget | null; currentTarget: EventTarget | null },
+        | {
+              target: EventTarget | null;
+              currentTarget: EventTarget | null;
+              composedPath?: (() => EventTarget[]) | undefined;
+          },
 ): boolean {
-    return event.target === event.currentTarget;
+    const path =
+        typeof event.composedPath === "function" ? event.composedPath() : [];
+    const origin = path.length > 0 ? path[0] : event.target;
+    return origin === event.currentTarget;
+}
+
+type EventHandlerFn<E> = (event: E) => void;
+
+function normalizeEventHandler<E>(
+    value: unknown,
+): EventHandlerFn<E> | undefined {
+    if (typeof value === "function") return value as EventHandlerFn<E>;
+    if (
+        Array.isArray(value) &&
+        value.length >= 1 &&
+        typeof value[0] === "function"
+    ) {
+        const [fn, data] = value as [
+            (data: unknown, event: E) => void,
+            unknown,
+        ];
+        return (event: E) => fn(data, event);
+    }
+    return undefined;
 }
 
 /** Runs the consumer handler BEFORE the machine's built-in handler.
@@ -70,21 +97,53 @@ export function composeEventHandlers<E extends { defaultPrevented?: boolean }>(
     };
 }
 
-/** Merges multiple callback refs into one. */
+/** Merges multiple callback/object refs into one, preserving React 19 cleanup functions. */
 export function composeRefs<T>(
     ...refs: Array<
-        ((value: T | null) => void) | { current: T | null } | undefined | null
+        | ((value: T | null) => void | (() => void))
+        | { current: T | null }
+        | undefined
+        | null
     >
-): (value: T | null) => void {
+): (value: T | null) => void | (() => void) {
     return (value) => {
+        const cleanups: Array<(() => void) | undefined> = [];
+        let hasCleanup = false;
         for (const ref of refs) {
-            if (!ref) continue;
+            if (!ref) {
+                cleanups.push(undefined);
+                continue;
+            }
             if (typeof ref === "function") {
-                ref(value);
+                const cleanup = ref(value);
+                if (typeof cleanup === "function") {
+                    cleanups.push(cleanup);
+                    hasCleanup = true;
+                } else {
+                    cleanups.push(undefined);
+                }
             } else {
                 ref.current = value;
+                cleanups.push(undefined);
             }
         }
+        if (!hasCleanup) return undefined;
+        return () => {
+            for (let i = 0; i < refs.length; i++) {
+                const cleanup = cleanups[i];
+                if (cleanup) {
+                    cleanup();
+                    continue;
+                }
+                const ref = refs[i];
+                if (!ref) continue;
+                if (typeof ref === "function") {
+                    ref(null);
+                } else {
+                    ref.current = null;
+                }
+            }
+        };
     };
 }
 
@@ -93,7 +152,7 @@ const isEventKey = (key: string): boolean =>
 
 /** Merges built-in machine web props with consumer props:
  *  - Consumer event handlers run BEFORE built-in handlers; `preventDefault()` cancels built-in.
- *  - `class` / `className` are concatenated.
+ *  - `class` / `className` are concatenated (preserving Solid class objects/arrays).
  *  - `style` objects are merged (consumer overrides built-in).
  *  - `ref` callbacks/objects are composed.
  *  - Other consumer props override built-in props unless `undefined`. */
@@ -112,8 +171,10 @@ export function mergeWebProps<T extends Record<string, unknown>>(
 
         if (key === "ref") {
             result[key] = composeRefs(
-                builtinVal as ((v: unknown) => void) | undefined,
-                consumerVal as ((v: unknown) => void) | undefined,
+                builtinVal as ((v: unknown) => void | (() => void)) | undefined,
+                consumerVal as
+                    | ((v: unknown) => void | (() => void))
+                    | undefined,
             );
             continue;
         }
@@ -124,6 +185,8 @@ export function mergeWebProps<T extends Record<string, unknown>>(
                 typeof consumerVal === "string"
             ) {
                 result[key] = `${builtinVal} ${consumerVal}`.trim();
+            } else if (builtinVal !== undefined && key === "class") {
+                result[key] = [builtinVal, consumerVal];
             } else {
                 result[key] = consumerVal;
             }
@@ -147,16 +210,20 @@ export function mergeWebProps<T extends Record<string, unknown>>(
             continue;
         }
 
-        if (
-            isEventKey(key) &&
-            typeof builtinVal === "function" &&
-            typeof consumerVal === "function"
-        ) {
-            result[key] = composeEventHandlers(
-                consumerVal as (e: { defaultPrevented?: boolean }) => void,
-                builtinVal as (e: { defaultPrevented?: boolean }) => void,
-            );
-            continue;
+        if (isEventKey(key)) {
+            const normalizedBuiltin = normalizeEventHandler<{
+                defaultPrevented?: boolean;
+            }>(builtinVal);
+            const normalizedConsumer = normalizeEventHandler<{
+                defaultPrevented?: boolean;
+            }>(consumerVal);
+            if (normalizedBuiltin && normalizedConsumer) {
+                result[key] = composeEventHandlers(
+                    normalizedConsumer,
+                    normalizedBuiltin,
+                );
+                continue;
+            }
         }
 
         result[key] = consumerVal;

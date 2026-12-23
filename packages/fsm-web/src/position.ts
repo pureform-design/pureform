@@ -65,6 +65,12 @@ function computeCoordinates(
         } else if (side === "top" && res.y < 0) {
             const flipped = computeFor(`bottom${suffix}` as Placement);
             if (flipped.y + floatingRect.height <= viewportH) res = flipped;
+        } else if (side === "right" && res.x + floatingRect.width > viewportW) {
+            const flipped = computeFor(`left${suffix}` as Placement);
+            if (flipped.x >= 0) res = flipped;
+        } else if (side === "left" && res.x < 0) {
+            const flipped = computeFor(`right${suffix}` as Placement);
+            if (flipped.x + floatingRect.width <= viewportW) res = flipped;
         }
     }
 
@@ -93,12 +99,37 @@ function computeCoordinates(
 export function createWebPosition(parts: PartRegistry): Position {
     return {
         track(options) {
+            let listenedWin: Window | null = null;
+
+            const attachWindow = (win: Window | null) => {
+                if (win === listenedWin) return;
+                if (listenedWin) {
+                    listenedWin.removeEventListener("resize", update);
+                    listenedWin.removeEventListener("scroll", update, {
+                        capture: true,
+                    });
+                }
+                listenedWin = win;
+                if (listenedWin) {
+                    listenedWin.addEventListener("resize", update, {
+                        passive: true,
+                    });
+                    listenedWin.addEventListener("scroll", update, {
+                        capture: true,
+                        passive: true,
+                    });
+                }
+            };
+
             const update = () => {
                 const anchor = parts.get<HTMLElement>(options.anchorPart);
                 const floating = parts.get<HTMLElement>(options.floatingPart);
-                if (!anchor || !floating) return;
+                const win =
+                    anchor?.ownerDocument.defaultView ??
+                    (typeof window !== "undefined" ? window : null);
+                attachWindow(win);
+                if (!anchor || !floating || !win) return;
 
-                const win = anchor.ownerDocument.defaultView ?? window;
                 const anchorRect = anchor.getBoundingClientRect();
                 const floatingRect = floating.getBoundingClientRect();
 
@@ -127,25 +158,12 @@ export function createWebPosition(parts: PartRegistry): Position {
             const unsubAnchor = parts.subscribe(options.anchorPart, update);
             const unsubFloating = parts.subscribe(options.floatingPart, update);
 
-            if (typeof window !== "undefined") {
-                window.addEventListener("resize", update, { passive: true });
-                window.addEventListener("scroll", update, {
-                    capture: true,
-                    passive: true,
-                });
-            }
-
             update();
 
             return () => {
                 unsubAnchor();
                 unsubFloating();
-                if (typeof window !== "undefined") {
-                    window.removeEventListener("resize", update);
-                    window.removeEventListener("scroll", update, {
-                        capture: true,
-                    });
-                }
+                attachWindow(null);
             };
         },
     };

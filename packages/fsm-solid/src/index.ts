@@ -107,9 +107,10 @@ export function useBaseMachine<T extends MachineSchema>(
 
     const propsMemo = createMemo<SchemaProps<T>>(() => {
         const raw = readUserProps();
+        const compacted = compactProps(raw);
         return (
-            machine.props?.({ props: compactProps(raw) }) ??
-            (raw as SchemaProps<T>)
+            machine.props?.({ props: compacted }) ??
+            (compacted as SchemaProps<T>)
         );
     });
 

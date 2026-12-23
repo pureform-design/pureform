@@ -126,16 +126,34 @@ export function measureNativeView(
 }
 
 export function createNativeMeasure(parts: PartRegistry): Measure {
-    const cache = new Map<string, Rect>();
+    const cache = new Map<
+        string,
+        { handle: NativeMeasurableHandle; rect: Rect }
+    >();
 
     return {
         measure(partOrTarget) {
             if (typeof partOrTarget !== "string") return null;
             const handle = parts.get<NativeMeasurableHandle>(partOrTarget);
-            handle?.measureInWindow?.((x, y, width, height) => {
-                cache.set(partOrTarget, { x, y, width, height });
+            if (!handle) {
+                cache.delete(partOrTarget);
+                return null;
+            }
+            const cached = cache.get(partOrTarget);
+            if (cached && cached.handle !== handle) {
+                cache.delete(partOrTarget);
+            }
+            handle.measureInWindow?.((x, y, width, height) => {
+                if (
+                    parts.get<NativeMeasurableHandle>(partOrTarget) === handle
+                ) {
+                    cache.set(partOrTarget, {
+                        handle,
+                        rect: { x, y, width, height },
+                    });
+                }
             });
-            return cache.get(partOrTarget) ?? null;
+            return cache.get(partOrTarget)?.rect ?? null;
         },
     };
 }
@@ -197,10 +215,23 @@ export function hardwareKeyFromNativeEvent(event: {
 const isEventKey = (key: string): boolean =>
     key.length > 2 && key.startsWith("on") && key[2] === key[2]!.toUpperCase();
 
+const applyNativeRef = (ref: unknown, node: unknown): (() => void) | void => {
+    if (typeof ref === "function") {
+        const cleanup = (ref as (n: unknown) => unknown)(node);
+        return typeof cleanup === "function"
+            ? (cleanup as () => void)
+            : undefined;
+    }
+    if (ref && typeof ref === "object") {
+        (ref as { current: unknown }).current = node;
+    }
+    return undefined;
+};
+
 /** Merges built-in RN props with consumer RN props:
  *  - Consumer event handlers run BEFORE built-in handlers; `defaultPrevented` cancels built-in.
- *  - `style` values are combined as RN style arrays `[builtin, consumer]`.
- *  - `ref` callbacks/objects are composed. */
+ *  - `style` values are combined as RN style arrays `[builtin, consumer]` (or a composed function for Pressable style callbacks).
+ *  - `ref` callbacks/objects are composed, preserving React 19 callback-ref cleanups. */
 export function mergeNativeProps<T extends Record<string, unknown>>(
     builtin: T,
     consumer?: Record<string, unknown> | undefined,
@@ -214,20 +245,37 @@ export function mergeNativeProps<T extends Record<string, unknown>>(
         const builtinVal = result[key];
 
         if (key === "style" && builtinVal !== undefined) {
-            result[key] = [builtinVal, consumerVal];
+            if (
+                typeof builtinVal === "function" ||
+                typeof consumerVal === "function"
+            ) {
+                result[key] = (state: unknown) => [
+                    typeof builtinVal === "function"
+                        ? (builtinVal as (s: unknown) => unknown)(state)
+                        : builtinVal,
+                    typeof consumerVal === "function"
+                        ? (consumerVal as (s: unknown) => unknown)(state)
+                        : consumerVal,
+                ];
+            } else {
+                result[key] = [builtinVal, consumerVal];
+            }
             continue;
         }
 
         if (key === "ref" && builtinVal !== undefined) {
             result[key] = (node: unknown) => {
-                if (typeof builtinVal === "function") builtinVal(node);
-                else if (builtinVal && typeof builtinVal === "object") {
-                    (builtinVal as { current: unknown }).current = node;
+                const cleanupBuiltin = applyNativeRef(builtinVal, node);
+                const cleanupConsumer = applyNativeRef(consumerVal, node);
+                if (cleanupBuiltin || cleanupConsumer) {
+                    return () => {
+                        if (cleanupBuiltin) cleanupBuiltin();
+                        else applyNativeRef(builtinVal, null);
+                        if (cleanupConsumer) cleanupConsumer();
+                        else applyNativeRef(consumerVal, null);
+                    };
                 }
-                if (typeof consumerVal === "function") consumerVal(node);
-                else if (consumerVal && typeof consumerVal === "object") {
-                    (consumerVal as { current: unknown }).current = node;
-                }
+                return undefined;
             };
             continue;
         }
@@ -237,10 +285,13 @@ export function mergeNativeProps<T extends Record<string, unknown>>(
             typeof builtinVal === "function" &&
             typeof consumerVal === "function"
         ) {
-            result[key] = (event: { defaultPrevented?: boolean }) => {
-                (consumerVal as (e: unknown) => void)(event);
-                if (!event?.defaultPrevented) {
-                    (builtinVal as (e: unknown) => void)(event);
+            result[key] = (...args: unknown[]) => {
+                (consumerVal as (...a: unknown[]) => void)(...args);
+                const first = args[0] as
+                    | { defaultPrevented?: boolean }
+                    | undefined;
+                if (!first?.defaultPrevented) {
+                    (builtinVal as (...a: unknown[]) => void)(...args);
                 }
             };
             continue;

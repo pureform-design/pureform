@@ -38,13 +38,20 @@ function isInsideLayer(entry: LayerEntry, event: Event): boolean {
     return false;
 }
 
+function getTopLayerForDoc(doc: Document): LayerEntry | undefined {
+    for (let i = layerStack.length - 1; i >= 0; i--) {
+        if (layerStack[i]!.doc === doc) return layerStack[i];
+    }
+    return undefined;
+}
+
 function ensureDocListeners(doc: Document) {
     if (attachedDocs.has(doc)) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
-        const top = layerStack[layerStack.length - 1];
-        if (!top || top.doc !== doc) return;
+        const top = getTopLayerForDoc(doc);
+        if (!top) return;
         if (top.options.closeOnEscape === false) return;
         event.preventDefault();
         top.options.onEscape?.();
@@ -52,8 +59,8 @@ function ensureDocListeners(doc: Document) {
     };
 
     const onPointerDown = (event: PointerEvent) => {
-        const top = layerStack[layerStack.length - 1];
-        if (!top || top.doc !== doc) return;
+        const top = getTopLayerForDoc(doc);
+        if (!top) return;
         if (top.options.closeOnInteractOutside === false) return;
         if (isInsideLayer(top, event)) return;
         top.options.onInteractOutside?.();

@@ -97,11 +97,11 @@ export function createWebPointerCapture(parts: PartRegistry): PointerCapture {
         },
         trackGlobalRelease(onRelease, onCancel) {
             if (typeof window === "undefined") return () => {};
-            window.addEventListener("pointerup", onRelease);
-            window.addEventListener("pointercancel", onCancel);
+            window.addEventListener("pointerup", onRelease, true);
+            window.addEventListener("pointercancel", onCancel, true);
             return () => {
-                window.removeEventListener("pointerup", onRelease);
-                window.removeEventListener("pointercancel", onCancel);
+                window.removeEventListener("pointerup", onRelease, true);
+                window.removeEventListener("pointercancel", onCancel, true);
             };
         },
     };
@@ -137,7 +137,15 @@ export function createWebClipboard(): Clipboard {
     };
 }
 
-/** Tracks exit animations strictly without being fooled by an enter `animationcancel`. */
+function isFiniteRunningAnimation(animation: Animation): boolean {
+    if (animation.playState !== "running") return false;
+    const timing = animation.effect?.getComputedTiming?.();
+    if (timing && timing.iterations === Infinity) return false;
+    return true;
+}
+
+/** Tracks exit animations strictly without being fooled by an enter `animationcancel`
+ *  or infinite decoration animations, deferring the no-animation check past commit. */
 export function createWebPresence(parts: PartRegistry): Presence {
     return {
         waitForExit(partOrTarget, onExitComplete) {
@@ -150,45 +158,95 @@ export function createWebPresence(parts: PartRegistry): Presence {
                 return () => {};
             }
 
-            const animations =
-                typeof target.getAnimations === "function"
-                    ? target
-                          .getAnimations()
-                          .filter((a) => a.playState === "running")
-                    : [];
-
-            if (animations.length === 0) {
-                onExitComplete();
-                return () => {};
-            }
-
             let cancelled = false;
-            Promise.allSettled(animations.map((a) => a.finished)).then(() => {
-                if (!cancelled) onExitComplete();
-            });
+            let rafId: number | null = null;
+
+            const check = () => {
+                rafId = null;
+                if (cancelled) return;
+                const animations =
+                    typeof target.getAnimations === "function"
+                        ? target
+                              .getAnimations()
+                              .filter(isFiniteRunningAnimation)
+                        : [];
+
+                if (animations.length === 0) {
+                    onExitComplete();
+                    return;
+                }
+
+                Promise.allSettled(animations.map((a) => a.finished)).then(
+                    () => {
+                        if (!cancelled) onExitComplete();
+                    },
+                );
+            };
+
+            const win = target.ownerDocument?.defaultView ?? globalThis;
+            if (typeof win.requestAnimationFrame === "function") {
+                rafId = win.requestAnimationFrame(check);
+            } else {
+                check();
+            }
 
             return () => {
                 cancelled = true;
+                if (
+                    rafId !== null &&
+                    typeof win.cancelAnimationFrame === "function"
+                ) {
+                    win.cancelAnimationFrame(rafId);
+                }
             };
         },
     };
 }
 
+const liveRegions = new WeakMap<
+    Document,
+    Partial<Record<"polite" | "assertive", HTMLElement>>
+>();
+
+function getLiveRegion(
+    doc: Document,
+    politeness: "polite" | "assertive",
+): HTMLElement {
+    let byPoliteness = liveRegions.get(doc);
+    if (!byPoliteness) {
+        byPoliteness = {};
+        liveRegions.set(doc, byPoliteness);
+    }
+    let region = byPoliteness[politeness];
+    if (region && region.isConnected) return region;
+
+    region = doc.createElement("div");
+    region.setAttribute("aria-live", politeness);
+    region.setAttribute("aria-atomic", "true");
+    region.style.position = "fixed";
+    region.style.width = "1px";
+    region.style.height = "1px";
+    region.style.overflow = "hidden";
+    region.style.clip = "rect(0 0 0 0)";
+    doc.body.appendChild(region);
+    byPoliteness[politeness] = region;
+    return region;
+}
+
 export function createWebLiveAnnounce(): LiveAnnounce {
     return {
         announce(message, politeness = "polite") {
-            if (typeof document === "undefined") return;
-            const region = document.createElement("div");
-            region.setAttribute("aria-live", politeness);
-            region.setAttribute("aria-atomic", "true");
-            region.style.position = "fixed";
-            region.style.width = "1px";
-            region.style.height = "1px";
-            region.style.overflow = "hidden";
-            region.style.clip = "rect(0 0 0 0)";
-            region.textContent = message;
-            document.body.appendChild(region);
-            globalThis.setTimeout(() => region.remove(), 1000);
+            if (typeof document === "undefined" || !document.body) return;
+            const region = getLiveRegion(document, politeness);
+            region.textContent = "";
+            const update = () => {
+                region.textContent = message;
+            };
+            if (typeof requestAnimationFrame === "function") {
+                requestAnimationFrame(update);
+            } else {
+                update();
+            }
         },
     };
 }

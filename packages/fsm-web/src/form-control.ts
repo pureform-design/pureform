@@ -54,6 +54,7 @@ export function trackFieldsetDisabled(
             attributes: true,
             attributeFilter: ["disabled"],
             childList: true,
+            subtree: true,
         });
     }
     return () => observer.disconnect();
@@ -65,7 +66,7 @@ export function getFormOf(
     if (!element) return null;
     if ("form" in element) {
         const form = (element as HTMLInputElement).form;
-        if (form && form.localName === "form") return form;
+        return form && form.localName === "form" ? form : null;
     }
     return element.closest("form");
 }

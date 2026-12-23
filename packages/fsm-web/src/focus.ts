@@ -3,6 +3,8 @@
 import type { PartRegistry } from "@pureform/fsm-core";
 import type { Focus, PartTarget } from "@pureform/fsm-host";
 
+import { isFieldsetDisabled } from "./form-control";
+
 const FOCUSABLE_SELECTOR = [
     "a[href]",
     "area[href]",
@@ -15,22 +17,73 @@ const FOCUSABLE_SELECTOR = [
     "[contenteditable='true']",
 ].join(",");
 
+function getDeepActiveElement(
+    root: Document | ShadowRoot | null | undefined,
+): Element | null {
+    let active = root?.activeElement ?? null;
+    while (active?.shadowRoot?.activeElement) {
+        active = active.shadowRoot.activeElement;
+    }
+    return active;
+}
+
 function getActiveElement(node: Node): Element | null {
     const root = node.getRootNode();
     if (root instanceof Document || root instanceof ShadowRoot) {
-        let active = root.activeElement;
-        while (active?.shadowRoot?.activeElement) {
-            active = active.shadowRoot.activeElement;
-        }
-        return active;
+        return getDeepActiveElement(root);
     }
-    return node.ownerDocument?.activeElement ?? null;
+    return getDeepActiveElement(node.ownerDocument);
+}
+
+function isComposedDescendant(container: Node, target: Node | null): boolean {
+    let current: Node | null = target;
+    while (current) {
+        if (current === container) return true;
+        current =
+            current.parentNode ??
+            (current instanceof ShadowRoot ? current.host : null);
+    }
+    return false;
+}
+
+function isElementHiddenOrInert(el: HTMLElement): boolean {
+    if (el.hidden || el.hasAttribute("inert")) return true;
+    const win = el.ownerDocument?.defaultView;
+    if (win && typeof win.getComputedStyle === "function") {
+        const style = win.getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden") {
+            return true;
+        }
+    }
+    return false;
+}
+
+function collectFocusableElements(root: ParentNode, out: HTMLElement[]): void {
+    for (const child of root.children) {
+        if (child instanceof HTMLElement) {
+            if (isElementHiddenOrInert(child)) continue;
+            if (
+                child.matches(FOCUSABLE_SELECTOR) &&
+                child.tabIndex >= 0 &&
+                !isFieldsetDisabled(child)
+            ) {
+                out.push(child);
+            }
+            if (child.shadowRoot) {
+                collectFocusableElements(child.shadowRoot, out);
+            }
+            collectFocusableElements(child, out);
+        }
+    }
 }
 
 function getFocusableElements(container: Element): HTMLElement[] {
-    return Array.from(
-        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((el) => el.tabIndex >= 0 && !el.hasAttribute("inert"));
+    const out: HTMLElement[] = [];
+    if (container.shadowRoot) {
+        collectFocusableElements(container.shadowRoot, out);
+    }
+    collectFocusableElements(container, out);
+    return out;
 }
 
 export function createWebFocus(parts: PartRegistry): Focus {
@@ -58,16 +111,16 @@ export function createWebFocus(parts: PartRegistry): Focus {
         isFocusWithin(partOrTarget) {
             const el = resolve(partOrTarget);
             if (!el) return false;
-            const active = getActiveElement(el);
-            return active !== null && (active === el || el.contains(active));
+            const active = getDeepActiveElement(el.ownerDocument);
+            return isComposedDescendant(el, active);
         },
         trap(partOrTarget, options) {
             const container = resolve(partOrTarget);
             if (!container) return () => {};
 
             const doc = container.ownerDocument;
-            const previouslyFocused = getActiveElement(
-                container,
+            const previouslyFocused = getDeepActiveElement(
+                doc,
             ) as HTMLElement | null;
 
             if (options?.initialFocus !== undefined) {
@@ -90,12 +143,18 @@ export function createWebFocus(parts: PartRegistry): Focus {
                 const active = getActiveElement(container);
 
                 if (event.shiftKey) {
-                    if (active === first || !container.contains(active)) {
+                    if (
+                        active === first ||
+                        !isComposedDescendant(container, active)
+                    ) {
                         event.preventDefault();
                         last.focus();
                     }
                 } else {
-                    if (active === last || !container.contains(active)) {
+                    if (
+                        active === last ||
+                        !isComposedDescendant(container, active)
+                    ) {
                         event.preventDefault();
                         first.focus();
                     }
