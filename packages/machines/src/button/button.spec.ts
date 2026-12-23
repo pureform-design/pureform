@@ -1,6 +1,7 @@
 // Pure headless unit tests for the button state machine (zero DOM, zero Zag).
 
 import { createInteractionSource } from "@pureform/binding-core/interaction";
+import { createService } from "@pureform/fsm-core";
 import { createTestMachine, type FakeHost } from "@pureform/fsm-host/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -191,6 +192,46 @@ describe("button machine (headless)", () => {
             expect(source.state.pressed).toBe(true);
             harness.stop();
             expect(source.state.pressed).toBe(false);
+        });
+
+        it("clears clickPending on cancel and expires it on timerless hosts after release without click", async () => {
+            const source = createInteractionSource();
+            const service = createService(button.machine, {
+                props: { id: "timerless", interactionSource: source },
+                host: {},
+            });
+            service.start();
+
+            const events: string[] = [];
+            source.subscribe((e) => events.push(e.type));
+
+            // Cancel clears clickPending synchronously so an immediate virtual CLICK emits.
+            service.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: "center",
+                pointer: "mouse",
+            });
+            service.send({ type: "PRESS.CANCEL" });
+            events.length = 0;
+            service.send({ type: "CLICK", detail: 0 });
+            expect(events).toEqual(["press", "release"]);
+
+            // Release without a following click expires clickPending after a macrotask turn.
+            events.length = 0;
+            service.send({
+                type: "PRESS.START",
+                source: "pointer",
+                origin: "center",
+                pointer: "mouse",
+            });
+            service.send({ type: "PRESS.END" });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            events.length = 0;
+            service.send({ type: "CLICK", detail: 0 });
+            expect(events).toEqual(["press", "release"]);
+
+            service.stop();
         });
     });
 

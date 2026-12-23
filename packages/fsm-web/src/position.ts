@@ -144,15 +144,34 @@ export function createWebPosition(parts: PartRegistry): Position {
                     options.shift !== false,
                 );
 
-                floating.style.position = "fixed";
-                floating.style.left = `${result.x}px`;
-                floating.style.top = `${result.y}px`;
+                const strategy = options.strategy ?? "fixed";
+                let x = result.x;
+                let y = result.y;
+                if (strategy === "absolute") {
+                    const offsetParent =
+                        floating.offsetParent as HTMLElement | null;
+                    if (offsetParent) {
+                        const parentRect = offsetParent.getBoundingClientRect();
+                        x =
+                            result.x -
+                            parentRect.left +
+                            offsetParent.scrollLeft;
+                        y = result.y - parentRect.top + offsetParent.scrollTop;
+                    } else {
+                        x = result.x + win.scrollX;
+                        y = result.y + win.scrollY;
+                    }
+                }
+
+                floating.style.position = strategy;
+                floating.style.left = `${x}px`;
+                floating.style.top = `${y}px`;
                 if (options.sameWidth) {
                     floating.style.minWidth = `${anchorRect.width}px`;
                 }
                 floating.dataset.placement = result.placement;
 
-                options.onUpdate?.(result);
+                options.onUpdate?.({ ...result, x, y });
             };
 
             const unsubAnchor = parts.subscribe(options.anchorPart, update);

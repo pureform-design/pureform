@@ -429,7 +429,7 @@ export const machine = createMachine<SelectSchema>({
         },
 
         "ITEM.PRESS.START": {
-            guard: ({ computed }) => !computed("isDisabled"),
+            guard: ({ computed }) => computed("interactive"),
             actions: [
                 ({ event, prop, refs, host, send }) => {
                     if (event.type !== "ITEM.PRESS.START") return;
@@ -977,7 +977,8 @@ export const machine = createMachine<SelectSchema>({
                 },
                 "ITEM.CLICK": [
                     {
-                        guard: ({ event, prop }) => {
+                        guard: ({ event, prop, computed }) => {
+                            if (!computed("interactive")) return false;
                             if (event.type !== "ITEM.CLICK") return false;
                             const item = prop("collection").find(event.value);
                             if (
@@ -1000,7 +1001,8 @@ export const machine = createMachine<SelectSchema>({
                         ],
                     },
                     {
-                        guard: ({ event, prop }) => {
+                        guard: ({ event, prop, computed }) => {
+                            if (!computed("interactive")) return false;
                             if (event.type !== "ITEM.CLICK") return false;
                             const item = prop("collection").find(event.value);
                             if (
@@ -1021,6 +1023,7 @@ export const machine = createMachine<SelectSchema>({
                         ],
                     },
                     {
+                        guard: ({ computed }) => computed("interactive"),
                         actions: [
                             (params) => {
                                 if (params.event.type !== "ITEM.CLICK") return;
@@ -1067,10 +1070,12 @@ export const machine = createMachine<SelectSchema>({
             trackPositioning({ prop, context, host }) {
                 const positioning = prop("positioning");
                 const sameWidth = positioning?.sameWidth ?? true;
+                const strategy = positioning?.strategy ?? "fixed";
                 return host.position?.track({
                     anchorPart: "trigger",
                     floatingPart: "positioner",
                     placement: positioning?.placement ?? "bottom-start",
+                    strategy,
                     offset: positioning?.offset ?? positioning?.gutter,
                     sameWidth,
                     flip: positioning?.flip,
@@ -1078,7 +1083,7 @@ export const machine = createMachine<SelectSchema>({
                     onUpdate(result) {
                         context.set("currentPlacement", result.placement);
                         context.set("positionStyle", {
-                            position: "fixed",
+                            position: strategy,
                             left: `${result.x}px`,
                             top: `${result.y}px`,
                             ...(sameWidth && result.anchorWidth !== undefined

@@ -31,6 +31,7 @@ import type {
 import {
     connectSelectWeb,
     presentProps,
+    scrollHighlightedOptionIntoView,
     selectHiddenSelectProps,
     selectInputProps,
     selectMachineProps,
@@ -228,6 +229,12 @@ function Root(props: SelectRootProps): ReactNode {
             hidden.selectedIndex = -1;
         }
     });
+    useEffect(() => {
+        if (!api.open || api.highlightedValue === null) return;
+        scrollHighlightedOptionIntoView(
+            service.parts.get<HTMLElement>("content"),
+        );
+    }, [api.open, api.highlightedValue, service]);
     const scope = useComponent(selectAnatomy, {
         selection: selectSelection(props),
         testId: props.testId,

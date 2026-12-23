@@ -78,6 +78,7 @@ export interface PositionOptions<P extends string = string> {
     readonly anchorPart: P;
     readonly floatingPart: P;
     readonly placement?: Placement | undefined;
+    readonly strategy?: "fixed" | "absolute" | undefined;
     readonly offset?: number | undefined;
     readonly flip?: boolean | undefined;
     readonly shift?: boolean | undefined;

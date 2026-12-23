@@ -356,4 +356,57 @@ describe("select machine (headless)", () => {
 
         harness.stop();
     });
+
+    it("blocks ITEM.CLICK and ITEM.PRESS.START when an open select becomes readOnly", () => {
+        const onValueChange = vi.fn();
+        const itemSource = createInteractionSource();
+        const harness = setup({
+            id: "select-readonly",
+            onValueChange,
+            itemInteractionSource: (v) =>
+                v === "banana" ? itemSource : undefined,
+        });
+
+        harness.send({ type: "TRIGGER.CLICK" });
+        expect(select.createApi(harness.service).open).toBe(true);
+
+        harness.setProps({ readOnly: true });
+        harness.send({
+            type: "ITEM.PRESS.START",
+            value: "banana",
+            origin: "center",
+            pointer: "mouse",
+        });
+        harness.send({ type: "ITEM.CLICK", value: "banana" });
+
+        expect(itemSource.state.pressed).toBe(false);
+        expect(select.createApi(harness.service).value).toEqual([]);
+        expect(onValueChange).not.toHaveBeenCalled();
+        harness.stop();
+    });
+
+    it("honors positioning.strategy in trackPositioning", () => {
+        const harness = setup({
+            id: "select-strategy",
+            positioning: { strategy: "absolute", placement: "top-start" },
+        });
+
+        harness.send({ type: "TRIGGER.CLICK" });
+        expect(harness.host.position.activeTrackers).toHaveLength(1);
+        expect(harness.host.position.activeTrackers[0]?.strategy).toBe(
+            "absolute",
+        );
+
+        harness.host.position.activeTrackers[0]?.onUpdate?.({
+            x: 12,
+            y: 34,
+            placement: "top-start",
+            anchorWidth: 120,
+        });
+        const style = select.createApi(harness.service).positionStyle;
+        expect(style.position).toBe("absolute");
+        expect(style.left).toBe("12px");
+        expect(style.top).toBe("34px");
+        harness.stop();
+    });
 });

@@ -273,16 +273,18 @@ export function connectSelectWeb<T = unknown>(
                 hidden: !api.open,
                 "aria-labelledby": labelId,
                 "aria-multiselectable": api.multiple || undefined,
-                "aria-activedescendant": api.highlightedValue
-                    ? itemId(api.highlightedValue)
-                    : undefined,
+                "aria-activedescendant":
+                    api.highlightedValue !== null
+                        ? itemId(api.highlightedValue)
+                        : undefined,
                 "data-scope": "select",
                 "data-part": "content",
                 "data-state": api.open ? "open" : "closed",
                 "data-placement": api.currentPlacement,
-                "data-activedescendant": api.highlightedValue
-                    ? itemId(api.highlightedValue)
-                    : undefined,
+                "data-activedescendant":
+                    api.highlightedValue !== null
+                        ? itemId(api.highlightedValue)
+                        : undefined,
                 onPointerLeave() {
                     service.send({ type: "ITEM.POINTER_LEAVE" });
                 },
@@ -361,13 +363,36 @@ export function connectSelectWeb<T = unknown>(
                 style: VISUALLY_HIDDEN_STYLE,
                 onChange(event: {
                     currentTarget: {
+                        value: string;
+                        selectedIndex: number;
+                        options: ArrayLike<{
+                            value: string;
+                            selected: boolean;
+                        }>;
                         selectedOptions: ArrayLike<{ value: string }>;
                     };
                 }) {
-                    const selected = Array.from(
-                        event.currentTarget.selectedOptions,
-                    ).map((option) => option.value);
+                    const target = event.currentTarget;
+                    const selected = Array.from(target.selectedOptions).map(
+                        (option) => option.value,
+                    );
                     service.send({ type: "VALUE.SET", value: selected });
+                    const effective = service.context.get("value");
+                    if (effective.length === 0) {
+                        target.selectedIndex = -1;
+                    } else if (!api.multiple) {
+                        target.value = effective[0] ?? "";
+                    } else {
+                        const effectiveSet = new Set(effective);
+                        for (let i = 0; i < target.options.length; i++) {
+                            const option = target.options[i];
+                            if (option) {
+                                option.selected = effectiveSet.has(
+                                    option.value,
+                                );
+                            }
+                        }
+                    }
                 },
             });
         },
@@ -423,7 +448,7 @@ export function connectSelectWeb<T = unknown>(
                     currentTarget?: unknown;
                     preventDefault(): void;
                 }) {
-                    if (state.disabled) return;
+                    if (state.disabled || api.readOnly) return;
                     if (event.button !== undefined && event.button !== 0)
                         return;
                     event.preventDefault();
@@ -436,7 +461,7 @@ export function connectSelectWeb<T = unknown>(
                     });
                 },
                 onClick() {
-                    if (state.disabled) return;
+                    if (state.disabled || api.readOnly) return;
                     service.send({ type: "ITEM.CLICK", value: state.value });
                 },
             });
@@ -464,4 +489,22 @@ export function connectSelectWeb<T = unknown>(
             });
         },
     };
+}
+
+/** Scrolls the active option inside a select listbox into view without scrolling the page. */
+export function scrollHighlightedOptionIntoView(
+    content: HTMLElement | null,
+): void {
+    if (!content) return;
+    const activeId = content.getAttribute("aria-activedescendant");
+    if (!activeId) return;
+    const item = content.ownerDocument.getElementById(activeId);
+    if (!item || !content.contains(item)) return;
+    const contentRect = content.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    if (itemRect.top < contentRect.top) {
+        content.scrollTop -= contentRect.top - itemRect.top;
+    } else if (itemRect.bottom > contentRect.bottom) {
+        content.scrollTop += itemRect.bottom - contentRect.bottom;
+    }
 }

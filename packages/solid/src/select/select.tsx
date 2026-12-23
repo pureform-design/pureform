@@ -32,6 +32,7 @@ import type {
 import {
     connectSelectWeb,
     presentProps,
+    scrollHighlightedOptionIntoView,
     selectHiddenSelectProps,
     selectInputProps,
     selectMachineProps,
@@ -194,6 +195,18 @@ function Root(props: SelectRootProps): JSX.Element {
     useExclusiveDropdown(
         () => api().open,
         () => service.send({ type: "CLOSE", restoreFocus: false }),
+    );
+    createEffect(
+        () => {
+            const current = api();
+            return current.open ? current.highlightedValue : null;
+        },
+        (highlightedValue) => {
+            if (highlightedValue === null) return;
+            scrollHighlightedOptionIntoView(
+                service.parts.get<HTMLElement>("content"),
+            );
+        },
     );
     const presence = usePresence(
         () => api().open,

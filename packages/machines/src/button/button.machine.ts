@@ -55,12 +55,24 @@ function endPress(
     activeSource(params.prop, params.refs).emit({ type: kind, id }, origin);
     if (pointer && pointer !== "virtual") {
         params.refs.get("clickTimerCleanup")?.();
-        const cleanup =
-            params.host.timer?.setTimeout(() => {
+        if (kind === "cancel") {
+            params.refs.set("clickPending", false);
+            params.refs.set("clickTimerCleanup", null);
+        } else if (params.host.timer) {
+            const cleanup = params.host.timer.setTimeout(() => {
                 params.refs.set("clickPending", false);
                 params.refs.set("clickTimerCleanup", null);
-            }, 0) ?? null;
-        params.refs.set("clickTimerCleanup", cleanup);
+            }, 0);
+            params.refs.set("clickTimerCleanup", cleanup);
+        } else {
+            const handle = setTimeout(() => {
+                params.refs.set("clickPending", false);
+                params.refs.set("clickTimerCleanup", null);
+            }, 0);
+            params.refs.set("clickTimerCleanup", () => {
+                clearTimeout(handle);
+            });
+        }
     }
 }
 
