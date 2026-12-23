@@ -61,12 +61,25 @@ function endItemPress(
         params.refs.get("itemClickPendingValue") === value
     ) {
         params.refs.get("itemClickTimerCleanup")?.();
-        const timerCleanup =
-            params.host.timer?.setTimeout(() => {
+        if (params.host.timer) {
+            const timerCleanup = params.host.timer.setTimeout(() => {
                 params.refs.set("itemClickPendingValue", null);
                 params.refs.set("itemClickTimerCleanup", null);
-            }, 0) ?? null;
-        params.refs.set("itemClickTimerCleanup", timerCleanup);
+            }, 0);
+            params.refs.set("itemClickTimerCleanup", timerCleanup);
+        } else {
+            let cancelled = false;
+            queueMicrotask(() => {
+                if (cancelled) return;
+                if (params.refs.get("itemClickPendingValue") === value) {
+                    params.refs.set("itemClickPendingValue", null);
+                }
+                params.refs.set("itemClickTimerCleanup", null);
+            });
+            params.refs.set("itemClickTimerCleanup", () => {
+                cancelled = true;
+            });
+        }
     } else if (kind === "cancel") {
         clearItemClickPending(params);
     }

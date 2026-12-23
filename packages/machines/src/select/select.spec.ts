@@ -1,6 +1,7 @@
 // Pure headless unit tests for the select state machine (zero DOM, zero Zag).
 
 import { createInteractionSource } from "@pureform/binding-core/interaction";
+import { createService } from "@pureform/fsm-core";
 import { createTestMachine } from "@pureform/fsm-host/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -257,6 +258,65 @@ describe("select machine (headless)", () => {
         expect(events).toEqual(["press:mouse", "release"]);
 
         harness.stop();
+    });
+
+    it("clears pending pointer-click deduplication without a timer host", async () => {
+        const appleSource = createInteractionSource();
+        const events: string[] = [];
+        appleSource.subscribe((event) => {
+            if (event.type === "press" || event.type === "release") {
+                events.push(
+                    event.type === "press"
+                        ? `press:${event.pointer}`
+                        : "release",
+                );
+            }
+        });
+
+        const service = createService(select.machine, {
+            props: {
+                id: "select-no-timer",
+                collection: makeCollection(),
+                closeOnSelect: false,
+                itemInteractionSource: (v) =>
+                    v === "apple" ? appleSource : undefined,
+            },
+            host: {},
+        });
+        service.start();
+        service.send({ type: "TRIGGER.CLICK" });
+
+        // Release without a subsequent click (e.g. pointerup outside the item)
+        service.send({
+            type: "ITEM.PRESS.START",
+            value: "apple",
+            origin: { x: 0.5, y: 0.5 },
+            pointer: "mouse",
+        });
+        service.send({ type: "ITEM.PRESS.END" });
+        expect(events).toEqual(["press:mouse", "release"]);
+
+        // Flush microtask queue so the timerless fallback clears pending state
+        await Promise.resolve();
+
+        // A later click-only activation must still synthesize virtual press/release
+        events.length = 0;
+        service.send({ type: "ITEM.CLICK", value: "apple" });
+        expect(events).toEqual(["press:virtual", "release"]);
+
+        // Same-tick pointer press -> release -> click still deduplicates without a timer
+        events.length = 0;
+        service.send({
+            type: "ITEM.PRESS.START",
+            value: "apple",
+            origin: { x: 0.5, y: 0.5 },
+            pointer: "mouse",
+        });
+        service.send({ type: "ITEM.PRESS.END" });
+        service.send({ type: "ITEM.CLICK", value: "apple" });
+        expect(events).toEqual(["press:mouse", "release"]);
+
+        service.stop();
     });
 
     it("preserves falsy items such as 0 during pointer move and collection updates", () => {
