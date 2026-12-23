@@ -13,8 +13,8 @@ export default createConfig({
                 },
                 formats: ["es"],
                 fileName: (format, entryName) =>
-                    `${entryName || "fsm-solid"}.${format === "cjs" ? "cjs" : "mjs"}`,
-                name: "FsmSolid",
+                    `${entryName || "fsm-solid-web"}.${format === "cjs" ? "cjs" : "mjs"}`,
+                name: "FsmSolidWeb",
             },
         },
     },
