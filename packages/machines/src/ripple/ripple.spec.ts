@@ -1,111 +1,64 @@
-import { afterEach, describe, expect, it } from "vitest";
+// Pure headless unit tests for the ripple state machine (zero DOM, zero Zag).
+
+import { createTestMachine } from "@pureform/fsm-host/testing";
+import { describe, expect, it } from "vitest";
 
 import * as ripple from ".";
-import { run, settle } from "../testing/vanilla";
 
-let cleanup: (() => void) | undefined;
-afterEach(() => {
-    cleanup?.();
-    cleanup = undefined;
-    document.body.innerHTML = "";
-});
-
-function mount(props: Partial<ripple.Props> = {}) {
-    const surface = document.createElement("button");
-    surface.style.cssText =
-        "position: relative; width: 100px; height: 40px; overflow: hidden";
-    const layer = document.createElement("span");
-    layer.style.cssText = "position: absolute; inset: 0";
-    surface.append(layer);
-    document.body.append(surface);
-    const running = run(
-        ripple.machine,
-        ripple.connect,
-        { id: "save", ...props },
-        (api, spread) => spread(layer, api.getLayerProps()),
-    );
-    cleanup = running.stop;
-    return { ...running, surface, layer };
+function setup(initialProps: Partial<ripple.Props> = {}) {
+    let currentProps = { ...initialProps };
+    const { service } = createTestMachine(ripple.machine, currentProps);
+    return {
+        service,
+        setProps(next: Partial<ripple.Props>) {
+            currentProps = { ...currentProps, ...next };
+            service.updateProps(currentProps);
+        },
+        stop() {
+            service.stop();
+        },
+    };
 }
 
-const press = (surface: Element) => {
-    const { left, top } = surface.getBoundingClientRect();
-    const init = {
-        bubbles: true,
-        button: 0,
-        pointerType: "mouse",
-        clientX: left + 10,
-        clientY: top + 10,
-    };
-    surface.dispatchEvent(new PointerEvent("pointerdown", init));
-    surface.dispatchEvent(new PointerEvent("pointerup", init));
-};
-
-const ripples = (layer: Element) => layer.querySelectorAll("[data-ripple]");
-
-describe("ripple machine", () => {
-    it("renders the layer the ripples draw in", () => {
-        const { layer } = mount();
-        expect(layer.id).toBe("ripple:save:layer");
-        expect(layer.hasAttribute("data-ripple-layer")).toBe(true);
-        expect(layer.getAttribute("aria-hidden")).toBe("true");
-        expect(layer.dataset["scope"]).toBe("ripple");
-        expect(layer.dataset["part"]).toBe("layer");
+describe("ripple machine (headless)", () => {
+    it("defaults to ink-well variant and active state", () => {
+        const harness = setup({ id: "save" });
+        const api = ripple.createApi(harness.service);
+        expect(api.layerId).toBe("ripple:save:layer");
+        expect(api.variant).toBe("ink-well");
+        expect(api.active).toBe(true);
+        expect(api.disabled).toBe(false);
+        expect(api.centered).toBe(false);
+        harness.stop();
     });
 
-    it("ripples presses on the layer's parent", async () => {
-        const { surface, layer } = mount({
+    it("becomes inactive when disabled or reducedMotion is true", () => {
+        const harness = setup({ id: "save", disabled: true });
+        expect(ripple.createApi(harness.service).active).toBe(false);
+
+        harness.setProps({ disabled: false, reducedMotion: true });
+        expect(ripple.createApi(harness.service).active).toBe(false);
+
+        harness.setProps({ reducedMotion: false });
+        expect(ripple.createApi(harness.service).active).toBe(true);
+        harness.stop();
+    });
+
+    it("reflects updated variant, ids, and options dynamically", () => {
+        const harness = setup({
+            id: "save",
+            ids: { layer: "custom-layer" },
+            centered: true,
             rippleClass: "ink",
-            reducedMotion: false,
+            allowPropagation: true,
         });
-        press(surface);
-        await settle();
-        const [drawn] = ripples(layer);
-        expect(drawn?.localName).toBe("span");
-        expect(drawn?.classList.contains("ink")).toBe(true);
-    });
+        expect(ripple.createApi(harness.service).layerId).toBe("custom-layer");
+        expect(ripple.createApi(harness.service).centered).toBe(true);
+        expect(ripple.createApi(harness.service).rippleClass).toBe("ink");
+        expect(ripple.createApi(harness.service).allowPropagation).toBe(true);
 
-    it("reads its props at each press", async () => {
-        const { surface, layer, setProps } = mount({ reducedMotion: false });
-        setProps({ id: "save", reducedMotion: false, variant: "ink-sparkle" });
-        await settle();
-        press(surface);
-        await settle();
-        expect(ripples(layer)[0]?.localName).toBe("canvas");
-    });
-
-    it("skips presses while disabled or with reduced motion", async () => {
-        const { surface, layer, setProps } = mount({
-            disabled: true,
-            reducedMotion: false,
-        });
-        press(surface);
-        setProps({ id: "save", reducedMotion: true });
-        press(surface);
-        await settle();
-        expect(ripples(layer)).toHaveLength(0);
-    });
-
-    it("ripples on another surface when given one", async () => {
-        const other = document.createElement("div");
-        document.body.append(other);
-        const { surface, layer } = mount({
-            reducedMotion: false,
-            getSurfaceEl: () => other,
-        });
-        press(surface);
-        await settle();
-        expect(ripples(layer)).toHaveLength(0);
-        press(other);
-        await settle();
-        expect(ripples(layer)).toHaveLength(1);
-    });
-
-    it("stops listening when stopped", async () => {
-        const { surface, layer, stop } = mount({ reducedMotion: false });
-        stop();
-        press(surface);
-        await settle();
-        expect(ripples(layer)).toHaveLength(0);
+        harness.setProps({ variant: "ink-sparkle" });
+        expect(ripple.createApi(harness.service).variant).toBe("ink-sparkle");
+        harness.stop();
     });
 });

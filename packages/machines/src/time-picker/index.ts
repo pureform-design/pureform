@@ -1,15 +1,19 @@
-// Material's time picker and time input: pureform's own machine, in Zag's shape, and the time
+// Material's time picker and time input: pureform's own platform-agnostic machine, and the time
 // arithmetic React Native shares.
-export { anatomy, timeInputAnatomy } from "./time-picker.anatomy";
-export { connect } from "./time-picker.connect";
+export { createApi } from "./time-picker.api";
 export { machine } from "./time-picker.machine";
-export * from "./time-picker.props";
 export * from "./time-picker.time";
 export type {
     DialLabelState,
+    DialPoint,
     ElementIds,
+    ResolvedTimePickerProps,
     ScrollItemState,
+    TimePickerAction,
     TimePickerApi as Api,
+    TimePickerComputed,
+    TimePickerContext,
+    TimePickerEvent,
     TimePickerMachine as Machine,
     TimePickerProps as Props,
     TimePickerSchema as Schema,

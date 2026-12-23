@@ -1,21 +1,16 @@
-import type { Machine, Service } from "@zag-js/core";
-import type {
-    CommonProperties,
-    DirectionProperty,
-    PropTypes,
-    RequiredBy,
-} from "@zag-js/types";
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
+import type { Focus, FormControl } from "@pureform/fsm-host";
 
 export interface ValueChangeDetails {
-    value: string;
+    readonly value: string;
 }
 
 export interface ElementIds {
-    root?: string | undefined;
-    input?: string | undefined;
-    label?: string | undefined;
-    supportingText?: string | undefined;
-    counter?: string | undefined;
+    readonly root?: string | undefined;
+    readonly input?: string | undefined;
+    readonly label?: string | undefined;
+    readonly supportingText?: string | undefined;
+    readonly counter?: string | undefined;
 }
 
 /** How the field decides it's invalid besides `invalid` and `error`: `"native"` lets the input's
@@ -23,109 +18,135 @@ export interface ElementIds {
  *  value or tried to submit, as `:user-invalid` does. */
 export type ValidateMode = "native";
 
-export interface TextFieldProps extends DirectionProperty, CommonProperties {
+export type TextFieldProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
     /** The ids of the elements in the text field. Useful for composition. */
-    ids?: ElementIds | undefined;
+    readonly ids?: ElementIds | undefined;
     /** The controlled value. */
-    value?: string | undefined;
+    readonly value?: string | undefined;
     /** The value the field starts with, and resets to, when `value` isn't controlled. */
-    defaultValue?: string | undefined;
+    readonly defaultValue?: string | undefined;
     /** Called when the user changes the value, with the value it asks for. */
-    onValueChange?: ((details: ValueChangeDetails) => void) | undefined;
+    readonly onValueChange?:
+        | ((details: ValueChangeDetails) => void)
+        | undefined;
     /** A disabled fieldset around the input disables it too. */
-    disabled?: boolean | undefined;
-    readOnly?: boolean | undefined;
-    required?: boolean | undefined;
+    readonly disabled?: boolean | undefined;
+    readonly readOnly?: boolean | undefined;
+    readonly required?: boolean | undefined;
     /** Marks the field invalid (`aria-invalid`); nothing else changes. */
-    invalid?: boolean | undefined;
+    readonly invalid?: boolean | undefined;
     /** An error message: marks the field invalid, is the supporting text's, and is the input's
      *  custom validity, so the browser blocks submitting. */
-    error?: string | undefined;
+    readonly error?: string | undefined;
     /** Let the native constraints decide whether the field is invalid. */
-    validate?: ValidateMode | undefined;
+    readonly validate?: ValidateMode | undefined;
     /** The input's placeholder. The label floats while the placeholder isn't shown, so an empty
      *  field needs one: a single space by default. */
-    placeholder?: string | undefined;
+    readonly placeholder?: string | undefined;
     /** The name the input submits its value under. */
-    name?: string | undefined;
+    readonly name?: string | undefined;
     /** The id of the form the input belongs to, for a field outside it. */
-    form?: string | undefined;
+    readonly form?: string | undefined;
     /** The most characters the counter allows. The counter shows `count / counterMax`, and a
-     *  longer value marks the field invalid. The input still takes the extra characters; use the
-     *  native `maxLength` to stop them instead. */
-    counterMax?: number | undefined;
+     *  longer value marks the field invalid. */
+    readonly counterMax?: number | undefined;
     /** A secure (password) field: the text is hidden until the visibility toggle reveals it. */
-    secure?: boolean | undefined;
-    /** The visibility toggle's accessible name. It is a toggle button, pressed while the text
-     *  shows, so the name stays the same. @default "Show password" */
-    revealLabel?: string | undefined;
-}
+    readonly secure?: boolean | undefined;
+    /** The visibility toggle's accessible name. @default "Show password" */
+    readonly revealLabel?: string | undefined;
+};
 
-type PropsWithDefault = "defaultValue" | "placeholder" | "revealLabel";
+export type ResolvedTextFieldProps = TextFieldProps & {
+    readonly id: string;
+    readonly defaultValue: string;
+    readonly placeholder: string;
+    readonly revealLabel: string;
+};
 
-export interface TextFieldSchema {
-    state: "idle" | "focused";
-    props: RequiredBy<TextFieldProps, PropsWithDefault>;
-    context: {
-        value: string;
-        fieldsetDisabled: boolean;
-        /** The user changed the value or tried to submit: native validation shows from now. */
-        interacted: boolean;
-        /** The input's `validationMessage`, read after each change. */
-        validationMessage: string;
-        /** A secure field shows its text. */
-        revealed: boolean;
-    };
-    computed: {
-        disabled: boolean;
-        filled: boolean;
-        invalid: boolean;
-        errorText: string | undefined;
-        overflow: boolean;
-    };
-    event: { type: string; [key: string]: unknown };
-    action: string;
-    effect: string;
-    guard: string;
+export type TextFieldEvent =
+    | { readonly type: "FOCUS" }
+    | { readonly type: "BLUR" }
+    | { readonly type: "VALUE.SET"; readonly value: string }
+    | { readonly type: "REVEALED.SET"; readonly revealed: boolean }
+    | { readonly type: "RESET"; readonly value: string }
+    | { readonly type: "COMMIT" }
+    | { readonly type: "INVALID" }
+    | { readonly type: "VALIDITY.SYNC"; readonly validationMessage: string };
+
+export type TextFieldContext = {
+    value: string;
+    fieldsetDisabled: boolean;
+    /** The user changed the value or tried to submit: native validation shows from now. */
+    interacted: boolean;
+    /** The input's `validationMessage`, synced by the platform driver. */
+    validationMessage: string;
+    /** A secure field shows its text. */
+    revealed: boolean;
+};
+
+export type TextFieldComputed = {
+    readonly disabled: boolean;
+    readonly filled: boolean;
+    readonly invalid: boolean;
+    readonly errorText: string | undefined;
+    readonly overflow: boolean;
+};
+
+export type TextFieldHost = {
+    readonly formControl?: FormControl;
+    readonly focus?: Focus;
+};
+
+export type TextFieldAction =
+    | "setValue"
+    | "setRevealed"
+    | "markInteracted"
+    | "clearInteracted"
+    | "setValidationMessage";
+
+export type TextFieldEffect = "trackFormControl";
+
+export interface TextFieldSchema extends MachineSchema {
+    readonly state: "idle" | "focused";
+    readonly part: "input";
+    readonly action: TextFieldAction;
+    readonly effect: TextFieldEffect;
+    readonly props: ResolvedTextFieldProps;
+    readonly context: TextFieldContext;
+    readonly refs: Record<string, never>;
+    readonly computed: TextFieldComputed;
+    readonly event: TextFieldEvent;
+    readonly host: TextFieldHost;
 }
 
 export type TextFieldService = Service<TextFieldSchema>;
 export type TextFieldMachine = Machine<TextFieldSchema>;
 
-export interface TextFieldApi<T extends PropTypes = PropTypes> {
-    value: string;
-    focused: boolean;
+export interface TextFieldApi {
+    readonly value: string;
+    readonly focused: boolean;
     /** Whether the field holds a value, which floats the label. */
-    filled: boolean;
-    disabled: boolean;
+    readonly filled: boolean;
+    readonly disabled: boolean;
     /** `invalid`, an `error`, or a native constraint the user broke under `validate="native"`. */
-    invalid: boolean;
+    readonly invalid: boolean;
     /** The message the supporting text shows instead of its own: `error`, or the browser's
      *  `validationMessage` under `validate="native"`. */
-    errorText: string | undefined;
-    /** The supporting text's id, for the input's `aria-describedby` while it shows. */
-    supportingTextId: string;
-    /** The counter's id, for the input's `aria-describedby` while it shows. */
-    counterId: string;
+    readonly errorText: string | undefined;
     /** What the counter shows, `"3 / 20"`, or `undefined` without `counterMax`. */
-    counterText: string | undefined;
+    readonly counterText: string | undefined;
     /** The value is longer than `counterMax`. */
-    overflow: boolean;
+    readonly overflow: boolean;
     /** A secure field shows its text. */
-    revealed: boolean;
-    setRevealed: (revealed: boolean) => void;
-    setValue: (value: string) => void;
+    readonly revealed: boolean;
+    readonly setRevealed: (revealed: boolean) => void;
+    readonly setValue: (value: string) => void;
     /** Puts the value back after a form reset, and forgets the user's interaction. */
-    reset: (value: string) => void;
-    focus: () => void;
-    getRootProps: () => T["element"];
-    getLabelProps: () => T["label"];
-    getInputProps: () => T["input"];
-    getTextAreaProps: () => T["textarea"];
-    getSupportingTextProps: () => T["element"];
-    getCounterProps: () => T["element"];
-    getPrefixTextProps: () => T["element"];
-    getSuffixTextProps: () => T["element"];
-    /** A secure field's trailing icon: a toggle button that shows or hides the text. */
-    getVisibilityTriggerProps: () => T["button"];
+    readonly reset: (value: string) => void;
+    readonly focus: () => void;
+    readonly commit: () => void;
+    readonly markInvalid: () => void;
+    readonly syncValidity: (validationMessage: string) => void;
 }

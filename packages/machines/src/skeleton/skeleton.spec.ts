@@ -1,103 +1,68 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+// Pure headless unit tests for the skeleton state machine (zero DOM, zero Zag).
+
+import { createTestMachine } from "@pureform/fsm-host/testing";
+import { describe, expect, it, vi } from "vitest";
 
 import * as skeleton from ".";
-import { run, settle } from "../testing/vanilla";
 
-let cleanup: (() => void) | undefined;
-afterEach(() => {
-    cleanup?.();
-    cleanup = undefined;
-    document.body.innerHTML = "";
-});
-
-function mount(props: Partial<skeleton.Props> = {}) {
-    const root = document.createElement("div");
-    const placeholder = document.createElement("span");
-    const shimmer = document.createElement("span");
-    const content = document.createElement("div");
-    content.textContent = "Loaded content";
-    placeholder.append(shimmer);
-    root.append(placeholder, content);
-    document.body.append(root);
-    const running = run(
-        skeleton.machine,
-        skeleton.connect,
-        { id: "card", ...props },
-        (api, spread) => {
-            spread(root, api.getRootProps());
-            spread(placeholder, api.getPlaceholderProps());
-            spread(shimmer, api.getShimmerProps());
-            spread(content, api.getContentProps());
+function setup(initialProps: Partial<skeleton.Props> = {}) {
+    let currentProps = { ...initialProps };
+    const { service } = createTestMachine(skeleton.machine, currentProps);
+    return {
+        service,
+        setProps(next: Partial<skeleton.Props>) {
+            currentProps = { ...currentProps, ...next };
+            service.updateProps(currentProps);
         },
-    );
-    cleanup = running.stop;
-    return { ...running, root, placeholder, shimmer, content };
+        stop() {
+            service.stop();
+        },
+    };
 }
 
-describe("skeleton machine", () => {
-    it("starts loading by default with aria-busy and hidden content", () => {
-        const { api, root, placeholder, content } = mount({
-            label: "Loading card",
-        });
-        expect(api().loading).toBe(true);
-        expect(root.getAttribute("data-state")).toBe("loading");
-        expect(root.hasAttribute("data-loading")).toBe(true);
-        expect(root.getAttribute("aria-busy")).toBe("true");
-        expect(root.getAttribute("role")).toBe("status");
-        expect(root.getAttribute("aria-label")).toBe("Loading card");
-        expect(placeholder.hidden).toBe(false);
-        expect(placeholder.getAttribute("aria-hidden")).toBe("true");
-        expect(content.getAttribute("aria-hidden")).toBe("true");
-        expect(content.hasAttribute("inert")).toBe(true);
+describe("skeleton machine (headless)", () => {
+    it("defaults to loading=true and transitions via setLoading / toggleLoading", () => {
+        const onLoadingChange = vi.fn();
+        const harness = setup({ id: "card", onLoadingChange });
+
+        expect(harness.service.state.get()).toBe("loading");
+        expect(skeleton.createApi(harness.service).loading).toBe(true);
+
+        skeleton.createApi(harness.service).setLoading(false);
+        expect(harness.service.state.get()).toBe("loaded");
+        expect(skeleton.createApi(harness.service).loading).toBe(false);
+        expect(onLoadingChange).toHaveBeenCalledWith({ loading: false });
+
+        skeleton.createApi(harness.service).toggleLoading();
+        expect(harness.service.state.get()).toBe("loading");
+        expect(skeleton.createApi(harness.service).loading).toBe(true);
+        expect(onLoadingChange).toHaveBeenLastCalledWith({ loading: true });
+
+        harness.stop();
     });
 
-    it("transitions between loading and loaded via actions and notifies onLoadingChange", async () => {
-        const onLoadingChange =
-            vi.fn<(details: { readonly loading: boolean }) => void>();
-        const { api, root, placeholder, content } = mount({
+    it("supports defaultLoading=false", () => {
+        const harness = setup({ id: "card", defaultLoading: false });
+        expect(harness.service.state.get()).toBe("loaded");
+        expect(skeleton.createApi(harness.service).loading).toBe(false);
+        harness.stop();
+    });
+
+    it("supports controlled loading prop", () => {
+        const onLoadingChange = vi.fn();
+        const harness = setup({
+            id: "card",
+            loading: true,
             onLoadingChange,
         });
 
-        api().setLoading(false);
-        await settle();
-
-        expect(api().loading).toBe(false);
-        expect(root.getAttribute("data-state")).toBe("loaded");
-        expect(root.hasAttribute("data-loading")).toBe(false);
-        expect(root.hasAttribute("aria-busy")).toBe(false);
-        expect(root.hasAttribute("role")).toBe(false);
-        expect(placeholder.hidden).toBe(true);
-        expect(content.hasAttribute("aria-hidden")).toBe(false);
-        expect(content.hasAttribute("inert")).toBe(false);
+        skeleton.createApi(harness.service).setLoading(false);
         expect(onLoadingChange).toHaveBeenCalledWith({ loading: false });
+        expect(skeleton.createApi(harness.service).loading).toBe(true);
 
-        api().toggleLoading();
-        await settle();
-
-        expect(api().loading).toBe(true);
-        expect(root.getAttribute("data-state")).toBe("loading");
-        expect(onLoadingChange).toHaveBeenCalledWith({ loading: true });
-    });
-
-    it("supports starting in the loaded state via defaultLoading: false", () => {
-        const { api, root, placeholder, content } = mount({
-            defaultLoading: false,
-        });
-        expect(api().loading).toBe(false);
-        expect(root.getAttribute("data-state")).toBe("loaded");
-        expect(placeholder.hidden).toBe(true);
-        expect(content.hasAttribute("aria-hidden")).toBe(false);
-    });
-
-    it("follows controlled loading prop updates", async () => {
-        const { api, setProps, root } = mount({ loading: true });
-        expect(api().loading).toBe(true);
-        expect(root.getAttribute("data-state")).toBe("loading");
-
-        setProps({ id: "card", loading: false });
-        await settle();
-
-        expect(api().loading).toBe(false);
-        expect(root.getAttribute("data-state")).toBe("loaded");
+        harness.setProps({ loading: false });
+        expect(harness.service.state.get()).toBe("loaded");
+        expect(skeleton.createApi(harness.service).loading).toBe(false);
+        harness.stop();
     });
 });

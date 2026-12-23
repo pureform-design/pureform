@@ -1,73 +1,51 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { createService } from "@pureform/fsm-core";
+import { createFakeHost } from "@pureform/fsm-host/testing";
+import { describe, expect, it, vi } from "vitest";
 
 import * as snackbar from ".";
-import { run, settle } from "../testing/vanilla";
-import type { MachineCallback, MachineProps } from "../testing/vanilla";
 
-// The pointer stays wherever an earlier spec left it, often on the page's top left corner where
-// the snackbar lands, which holds its time. It waits in the viewport's far corner instead.
-beforeEach(async () => {
-    const corner = document.createElement("div");
-    corner.style.cssText =
-        "position: fixed; right: 0; bottom: 0; width: 8px; height: 8px";
-    document.body.append(corner);
-    await userEvent.hover(corner);
-    corner.remove();
-});
-
-afterEach(() => {
-    vi.useRealTimers();
-    document.body.innerHTML = "";
-});
-
-/** A snackbar with an action and a close button, run with `props`. */
-const bar = (props: MachineProps<snackbar.Schema>) => {
-    const host = document.createElement("div");
-    host.innerHTML = `<div data-root><span data-text>Archived</span><button data-action>Undo</button><button data-close>Close</button></div>`;
-    document.body.append(host);
-    const root = host.querySelector<HTMLElement>("[data-root]")!;
-    const action = host.querySelector<HTMLElement>("[data-action]")!;
-    const close = host.querySelector<HTMLElement>("[data-close]")!;
-    const running = run(
-        snackbar.machine,
-        snackbar.connect,
-        { id: "bar", ...props },
-        (api, spread) => {
-            spread(root, api.getRootProps());
-            spread(action, api.getActionProps());
-            spread(close, api.getCloseProps());
+function start(props: snackbar.Props = {}) {
+    const host = createFakeHost();
+    const service = createService(snackbar.machine, {
+        props: { id: "bar", ...props },
+        host: { timer: host.timer },
+    });
+    service.start();
+    const api = () => snackbar.createApi(service);
+    return {
+        service,
+        host,
+        api,
+        update(next: snackbar.Props) {
+            service.updateProps({ id: "bar", ...next });
         },
-    );
-    return { ...running, root, action, close };
-};
+        stop() {
+            service.stop();
+        },
+    };
+}
 
-describe("snackbar machine", () => {
-    it("shows as a status, hidden while closed", async () => {
-        const { api, root, stop } = bar({ defaultOpen: true });
+describe("snackbar machine (platform-agnostic FSM)", () => {
+    it("opens and closes via setOpen", () => {
+        const { api, stop } = start({ defaultOpen: true });
         expect(api().open).toBe(true);
-        expect(root.getAttribute("role")).toBe("group");
-        expect(root.hidden).toBe(false);
         api().setOpen(false);
-        await settle();
         expect(api().open).toBe(false);
-        expect(root.hidden).toBe(true);
+        api().setOpen(true);
+        expect(api().open).toBe(true);
         stop();
     });
 
-    it("closes after its duration, with the reason", async () => {
-        vi.useFakeTimers();
-        const onOpenChange =
-            vi.fn<MachineCallback<snackbar.Schema, "onOpenChange">>();
-        const { api, stop } = bar({
+    it("closes after its duration with reason timeout", () => {
+        const onOpenChange = vi.fn();
+        const { api, host, stop } = start({
             defaultOpen: true,
             duration: 1000,
             onOpenChange,
         });
-        vi.advanceTimersByTime(999);
+        host.timer.advanceBy(999);
         expect(api().open).toBe(true);
-        vi.advanceTimersByTime(1);
-        await vi.runAllTimersAsync();
+        host.timer.advanceBy(1);
         expect(api().open).toBe(false);
         expect(onOpenChange).toHaveBeenCalledExactlyOnceWith({
             open: false,
@@ -76,31 +54,39 @@ describe("snackbar machine", () => {
         stop();
     });
 
-    it("stays open with no duration", async () => {
-        vi.useFakeTimers();
-        const { api, stop } = bar({ defaultOpen: true, duration: null });
-        await vi.advanceTimersByTimeAsync(60_000);
+    it("stays open with no duration (duration: null)", () => {
+        const { api, host, stop } = start({
+            defaultOpen: true,
+            duration: null,
+        });
+        host.timer.advanceBy(60_000);
         expect(api().open).toBe(true);
         stop();
     });
 
-    it("holds its time while focus is inside, and counts again from the start once it leaves", async () => {
-        const onOpenChange =
-            vi.fn<MachineCallback<snackbar.Schema, "onOpenChange">>();
-        const { api, action, stop } = bar({
+    it("holds its time while pointer or focus is inside and restarts countdown once both leave", () => {
+        const onOpenChange = vi.fn();
+        const { api, host, stop } = start({
             defaultOpen: true,
             duration: 100,
             onOpenChange,
         });
-        action.focus();
-        await settle();
+        api().pause("focus");
         expect(api().paused).toBe(true);
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        host.timer.advanceBy(200);
         expect(api().open).toBe(true);
-        action.blur();
-        await settle();
+
+        api().pause("pointer");
+        api().resume("focus");
+        expect(api().paused).toBe(true);
+        host.timer.advanceBy(200);
+        expect(api().open).toBe(true);
+
+        api().resume("pointer");
         expect(api().paused).toBe(false);
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        host.timer.advanceBy(99);
+        expect(api().open).toBe(true);
+        host.timer.advanceBy(1);
         expect(api().open).toBe(false);
         expect(onOpenChange).toHaveBeenCalledExactlyOnceWith({
             open: false,
@@ -109,17 +95,15 @@ describe("snackbar machine", () => {
         stop();
     });
 
-    it("reports the action, then closes", async () => {
-        const onAction = vi.fn<MachineCallback<snackbar.Schema, "onAction">>();
-        const onOpenChange =
-            vi.fn<MachineCallback<snackbar.Schema, "onOpenChange">>();
-        const { api, action, stop } = bar({
+    it("reports action, then closes with reason action", () => {
+        const onAction = vi.fn();
+        const onOpenChange = vi.fn();
+        const { api, stop } = start({
             defaultOpen: true,
             onAction,
             onOpenChange,
         });
-        await userEvent.click(action);
-        await settle();
+        api().action();
         expect(onAction).toHaveBeenCalledOnce();
         expect(onOpenChange).toHaveBeenCalledExactlyOnceWith({
             open: false,
@@ -129,22 +113,17 @@ describe("snackbar machine", () => {
         stop();
     });
 
-    it("closes from the close button and Escape", async () => {
-        const onOpenChange =
-            vi.fn<MachineCallback<snackbar.Schema, "onOpenChange">>();
-        const { api, close, stop } = bar({ defaultOpen: true, onOpenChange });
-        await userEvent.click(close);
-        await settle();
+    it("closes with close and escape reasons", () => {
+        const onOpenChange = vi.fn();
+        const { api, stop } = start({ defaultOpen: true, onOpenChange });
+        api().close("close");
         expect(onOpenChange).toHaveBeenLastCalledWith({
             open: false,
             reason: "close",
         });
         expect(api().open).toBe(false);
         api().setOpen(true);
-        await settle();
-        close.focus();
-        await userEvent.keyboard("{Escape}");
-        await settle();
+        api().close("escape");
         expect(onOpenChange).toHaveBeenLastCalledWith({
             open: false,
             reason: "escape",
@@ -153,20 +132,16 @@ describe("snackbar machine", () => {
         stop();
     });
 
-    it("controlled: asks, and moves only with the prop", async () => {
-        const onOpenChange =
-            vi.fn<MachineCallback<snackbar.Schema, "onOpenChange">>();
-        const props = { open: true, onOpenChange };
-        const { api, close, setProps, stop } = bar(props);
-        await userEvent.click(close);
-        await settle();
+    it("controlled: asks, and moves only with the prop", () => {
+        const onOpenChange = vi.fn();
+        const { api, update, stop } = start({ open: true, onOpenChange });
+        api().close("close");
         expect(onOpenChange).toHaveBeenCalledExactlyOnceWith({
             open: false,
             reason: "close",
         });
         expect(api().open).toBe(true);
-        setProps({ ...props, open: false });
-        await settle();
+        update({ open: false, onOpenChange });
         expect(api().open).toBe(false);
         expect(onOpenChange).toHaveBeenCalledOnce();
         stop();

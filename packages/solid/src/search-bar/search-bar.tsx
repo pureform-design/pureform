@@ -13,13 +13,25 @@ import type {
     SearchBarContentProps,
     SearchBarRootOwnProps,
 } from "@pureform/binding-core";
-import { textFieldNativeDefault } from "@pureform/binding-web";
-import { searchBarMachineProps } from "@pureform/binding-web";
-import { syncTextInput } from "@pureform/binding-web";
+import {
+    attachTextFieldWeb,
+    connectTextFieldWeb,
+    searchBarMachineProps,
+    syncTextFieldWeb,
+    syncTextInput,
+    textFieldNativeDefault,
+} from "@pureform/binding-web";
+import type { TextFieldWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as textField from "@pureform/machines/text-field";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -30,8 +42,6 @@ import {
 
 import { useControllable } from "../controllable";
 import { useFormReset } from "../form";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -44,7 +54,7 @@ type Anatomy = typeof searchBarAnatomy;
 /** What Root shares with its parts. */
 interface SearchBarContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<textField.Api<PropTypes>>;
+    readonly api: Accessor<TextFieldWebApi>;
     readonly setInput: (input: HTMLInputElement) => void;
 }
 
@@ -76,7 +86,7 @@ function Root(props: SearchBarRootProps): JSX.Element {
     const id = createUniqueId();
     const dir = useDirection();
     const value = useControllable<"value", string>("SearchBar", "value", props);
-    const [input, setInput] = createSignal<HTMLInputElement | undefined>(
+    const [input, setInputSignal] = createSignal<HTMLInputElement | undefined>(
         undefined,
         { ownedWrite: true },
     );
@@ -86,7 +96,21 @@ function Root(props: SearchBarRootProps): JSX.Element {
         ...searchBarMachineProps(props),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => textField.connect(service, normalizeProps));
+    const inputPartRef = partRef(service, "input");
+    const setInput = (el: HTMLInputElement) => {
+        setInputSignal(el);
+        inputPartRef(el);
+    };
+    createEffect(
+        () => service,
+        (s) => attachTextFieldWeb(s),
+    );
+    const api = createMemo(() =>
+        connectTextFieldWeb(service, normalizeSolidProps),
+    );
+    createEffect(api, () => {
+        syncTextFieldWeb(service);
+    });
     useFormReset(input, {
         resetsTo: () => textFieldNativeDefault(value.resetsTo()),
         onBeforeReset: value.beforeReset,

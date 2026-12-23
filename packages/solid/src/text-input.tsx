@@ -15,14 +15,26 @@ import type {
     TextFieldBehaviorProps,
     TextFieldContentProps,
 } from "@pureform/binding-core";
-import { textFieldNativeDefault } from "@pureform/binding-web";
-import { textFieldMachineProps } from "@pureform/binding-web";
-import { syncTextInput } from "@pureform/binding-web";
+import {
+    attachTextFieldWeb,
+    connectTextFieldWeb,
+    syncTextFieldWeb,
+    syncTextInput,
+    textFieldMachineProps,
+    textFieldNativeDefault,
+} from "@pureform/binding-web";
+import type { TextFieldWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as textField from "@pureform/machines/text-field";
 import type { Selection } from "@pureform/styling";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
+    createEffect,
     createMemo,
     createSignal,
     createUniqueId,
@@ -35,8 +47,6 @@ import {
 
 import { useControllable } from "./controllable";
 import { useFormReset } from "./form";
-import { normalizeProps, useMachine } from "./internal/zag";
-import type { PropTypes } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { createIconSlot, createSlotProps, useComponent } from "./parts";
 import type { ComponentScope, IconSlot, SlotKeyedProps } from "./parts";
@@ -50,7 +60,7 @@ type Anatomy = typeof textFieldAnatomy | typeof textAreaAnatomy;
 /** What Root shares with its parts. */
 interface TextInputContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<textField.Api<PropTypes>>;
+    readonly api: Accessor<TextFieldWebApi>;
     readonly setInput: (input: HTMLInputElement | HTMLTextAreaElement) => void;
     /** A secure field: the trailing icon is the visibility toggle. */
     readonly secure: Accessor<boolean>;
@@ -131,7 +141,7 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
             "value",
             props,
         );
-        const [input, setInput] = createSignal<
+        const [input, setInputSignal] = createSignal<
             HTMLInputElement | HTMLTextAreaElement | undefined
         >(undefined, { ownedWrite: true });
         const service = useMachine(textField.machine, () => ({
@@ -140,9 +150,21 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
             ...textFieldMachineProps(props),
             ...value.machineProps(),
         }));
-        const api = createMemo(() =>
-            textField.connect(service, normalizeProps),
+        const inputPartRef = partRef(service, "input");
+        const setInput = (el: HTMLInputElement | HTMLTextAreaElement) => {
+            setInputSignal(el);
+            inputPartRef(el);
+        };
+        createEffect(
+            () => service,
+            (s) => attachTextFieldWeb(s),
         );
+        const api = createMemo(() =>
+            connectTextFieldWeb(service, normalizeSolidProps),
+        );
+        createEffect(api, () => {
+            syncTextFieldWeb(service);
+        });
         useFormReset(input, {
             resetsTo: () => textFieldNativeDefault(value.resetsTo()),
             onBeforeReset: value.beforeReset,

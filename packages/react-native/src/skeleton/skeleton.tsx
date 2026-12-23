@@ -9,10 +9,12 @@ import type {
     SkeletonPart,
     SkeletonVariantProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as skeleton from "@pureform/machines/skeleton";
 import { useTokens } from "@pureform/rn-adapter/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useEngine } from "../provider";
 import { useNativeSlotReader } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
@@ -36,16 +38,17 @@ export interface SkeletonProps
 }
 
 function SkeletonImpl(props: SkeletonProps): ReactNode {
+    const machineId = useId();
     const nativeSlots = useNativeSlotReader("skeleton");
     const engine = useEngine();
-    const [loading] = useControllable(
-        "Skeleton",
-        "loading",
-        props.loading,
-        props.defaultLoading,
-        props.onLoadingChange,
-        true,
-    );
+    const service = useMachine(skeleton.machine, {
+        id: machineId,
+        loading: props.loading,
+        defaultLoading: props.defaultLoading,
+        onLoadingChange: props.onLoadingChange,
+        label: props.label,
+    });
+    const loading = skeleton.createApi(service).loading;
     const {
         selected,
         styles: s,

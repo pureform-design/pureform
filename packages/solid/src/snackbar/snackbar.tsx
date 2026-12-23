@@ -17,10 +17,13 @@ import type {
     SnackbarRootOwnProps,
 } from "@pureform/binding-core";
 import {
+    connectSnackbarWeb,
     presentProps,
     snackbarMachineProps,
     SNACKBAR_ANNOUNCEMENT_STYLE,
 } from "@pureform/binding-web";
+import type { SnackbarWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as snackbar from "@pureform/machines/snackbar";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -37,8 +40,6 @@ import {
 import { useControllable } from "../controllable";
 import { CloseIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -51,7 +52,7 @@ type Anatomy = typeof snackbarAnatomy;
 /** What Root shares with its parts. */
 interface SnackbarContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<snackbar.Api<PropTypes>>;
+    readonly api: Accessor<SnackbarWebApi>;
     readonly announce: (message: string) => void;
 }
 
@@ -85,7 +86,9 @@ function Root(props: SnackbarRootProps): JSX.Element {
         ...snackbarMachineProps(props),
         ...open.machineProps(),
     }));
-    const api = createMemo(() => snackbar.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectSnackbarWeb(service, normalizeSolidProps),
+    );
     const [announcement, announce] = createSignal("");
     createEffect(
         () => api().open,

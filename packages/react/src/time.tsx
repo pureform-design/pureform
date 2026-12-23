@@ -4,18 +4,24 @@ import type {
     TimePickerRootOwnProps,
     TimeValueChangeDetails,
 } from "@pureform/binding-core";
-import { timeMachineProps } from "@pureform/binding-web";
+import {
+    attachTimePickerWeb,
+    connectTimePickerWeb,
+    timeMachineProps,
+    type TimePickerWebApi,
+} from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as timePicker from "@pureform/machines/time-picker";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 
 import { useControllable } from "./controllable";
-import { useMachine } from "./machine";
 import { useDirection } from "./provider";
 
 /** The time-picker machine's API. */
-export type TimeApi = timePicker.Api<PropTypes>;
+export type TimeApi = TimePickerWebApi;
 
 /** Runs the time-picker machine for a Root, the time and the view controllable. */
 export function useTimeMachine(
@@ -29,7 +35,7 @@ export function useTimeMachine(
         "value",
         props,
     );
-    const service = useMachine(timePicker.machine, {
+    const service = useFsmMachine(timePicker.machine, {
         id,
         dir,
         ...timeMachineProps(props),
@@ -38,5 +44,6 @@ export function useTimeMachine(
         onViewChange: props.onViewChange,
         ...value.machineProps,
     });
-    return timePicker.connect(service, normalizeProps);
+    useEffect(() => attachTimePickerWeb(service), [service]);
+    return connectTimePickerWeb(service, normalizeReactProps);
 }

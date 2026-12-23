@@ -26,10 +26,10 @@ import type {
     TableRowInstance,
     TableSort,
 } from "@pureform/binding-core";
-import { tableMachineProps } from "@pureform/binding-web";
+import { connectTableWeb, tableMachineProps } from "@pureform/binding-web";
+import type { TableWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as table from "@pureform/machines/table";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     createContext,
     type ElementType,
@@ -43,7 +43,6 @@ import { Checkbox } from "../checkbox";
 import { useControllable } from "../controllable";
 import { ArrowUpwardIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { machinePart, useComponent, useSlotProps } from "../parts";
 import type {
@@ -57,7 +56,7 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 
 type Anatomy = typeof dataTableAnatomy;
-type Api = table.Api<PropTypes>;
+type Api = TableWebApi;
 
 /** What Root shares with its parts. */
 interface TableContextValue {
@@ -119,7 +118,7 @@ function Root(props: TableRootProps): ReactNode {
             : undefined,
         onSelectionChange: chosen.onSelectionChange,
     } as table.Props);
-    const api = table.connect(service, normalizeProps);
+    const api = connectTableWeb(service, normalizeReactProps);
     const scope = useComponent(dataTableAnatomy, {
         selection: tableSelection(props),
         testId: props.testId,

@@ -1,37 +1,33 @@
-import { createMachine } from "@zag-js/core";
-import { addDomEvent } from "@zag-js/dom-query";
+import { createMachine } from "@pureform/fsm-core";
 
-import { trackFormControl } from "../form/control";
-import * as dom from "./text-field.dom";
-import type { TextFieldSchema } from "./text-field.types";
+import type {
+    ResolvedTextFieldProps,
+    TextFieldMachine,
+    TextFieldProps,
+    TextFieldSchema,
+} from "./text-field.types";
 
-// Material's text field over a native input or text area. The input keeps its own text; the
-// machine holds the value with Zag's controllable-state semantics, writes it back to the input
-// when it changes from outside, follows the fieldsets around it by the browser's rule, and decides
-// when the field shows as invalid. A form reset is the binding's: it calls `reset` once the
-// browser has reset the input.
-export const machine = createMachine<TextFieldSchema>({
+/** Material's text field and text area machine (platform-agnostic, zero-DOM). */
+export const machine: TextFieldMachine = createMachine<TextFieldSchema>({
+    id: "text-field",
+
     props({ props }) {
         return {
             ...props,
+            id: props.id ?? "text-field",
             defaultValue: props.defaultValue ?? "",
             placeholder: props.placeholder ?? " ",
             revealLabel: props.revealLabel ?? "Show password",
         };
     },
 
-    initialState() {
-        return "idle";
-    },
+    initialState: () => "idle",
 
     context({ prop, bindable }) {
         return {
             value: bindable<string>(() => ({
                 defaultValue: prop("defaultValue"),
                 value: prop("value"),
-                // React renders the owner's update before the input event ends, so a controlled
-                // input the owner took doesn't jump back.
-                sync: true,
                 onChange(value) {
                     prop("onValueChange")?.({ value });
                 },
@@ -47,13 +43,14 @@ export const machine = createMachine<TextFieldSchema>({
 
     computed: {
         disabled: ({ prop, context }) =>
-            !!prop("disabled") || context.get("fieldsetDisabled"),
+            Boolean(prop("disabled")) || context.get("fieldsetDisabled"),
         filled: ({ context }) => context.get("value") !== "",
         errorText: ({ prop, context }) => {
             const error = prop("error");
             if (error) return error;
-            if (prop("validate") !== "native" || !context.get("interacted"))
+            if (prop("validate") !== "native" || !context.get("interacted")) {
                 return undefined;
+            }
             return context.get("validationMessage") || undefined;
         },
         overflow: ({ prop, context }) => {
@@ -61,38 +58,20 @@ export const machine = createMachine<TextFieldSchema>({
             return max !== undefined && context.get("value").length > max;
         },
         invalid: ({ prop, computed }) =>
-            !!prop("invalid") ||
+            Boolean(prop("invalid")) ||
             computed("errorText") !== undefined ||
             computed("overflow"),
     },
 
-    entry: ["syncCustomValidity", "syncValidity"],
-
-    watch({ track, context, prop, action }) {
-        track([() => context.get("value")], () => {
-            action(["syncInputElement", "syncValidity"]);
-        });
-        track(
-            [
-                () => prop("error"),
-                () => prop("required"),
-                () => prop("disabled"),
-                () => context.get("fieldsetDisabled"),
-            ],
-            () => {
-                action(["syncCustomValidity", "syncValidity"]);
-            },
-        );
-    },
-
-    effects: ["trackFormControl", "trackInputEvents"],
+    effects: ["trackFormControl"],
 
     on: {
         "VALUE.SET": { actions: ["setValue"] },
         "REVEALED.SET": { actions: ["setRevealed"] },
-        RESET: { actions: ["clearInteracted", "setValue", "syncValidity"] },
-        COMMIT: { actions: ["markInteracted", "syncValidity"] },
-        INVALID: { actions: ["markInteracted", "syncValidity"] },
+        RESET: { actions: ["clearInteracted", "setValue"] },
+        COMMIT: { actions: ["markInteracted"] },
+        INVALID: { actions: ["markInteracted"] },
+        "VALIDITY.SYNC": { actions: ["setValidationMessage"] },
     },
 
     states: {
@@ -100,42 +79,32 @@ export const machine = createMachine<TextFieldSchema>({
             on: { FOCUS: { target: "focused" } },
         },
         focused: {
-            on: { BLUR: { target: "idle", actions: ["syncValidity"] } },
+            on: { BLUR: { target: "idle" } },
         },
     },
 
     implementations: {
         effects: {
-            trackFormControl({ context, scope }) {
-                return trackFormControl(dom.getInputEl(scope), {
+            trackFormControl({ context, host }) {
+                return host.formControl?.track({
+                    part: "input",
                     onFieldsetDisabledChange(disabled) {
                         context.set("fieldsetDisabled", disabled);
                     },
                 });
             },
-            // The native `change` event commits an edit, and `invalid` fires when the form checks
-            // its controls: either one is the interaction `:user-invalid` waits for.
-            trackInputEvents({ scope, send }) {
-                const input = dom.getInputEl(scope);
-                if (!input) return;
-                const cleanups = [
-                    addDomEvent(input, "change", () =>
-                        send({ type: "COMMIT" }),
-                    ),
-                    addDomEvent(input, "invalid", () =>
-                        send({ type: "INVALID" }),
-                    ),
-                ];
-                return () => cleanups.forEach((cleanup) => cleanup());
-            },
         },
 
         actions: {
             setValue({ context, event }) {
-                context.set("value", String(event["value"] ?? ""));
+                if (event.type !== "VALUE.SET" && event.type !== "RESET") {
+                    return;
+                }
+                context.set("value", String(event.value ?? ""));
             },
             setRevealed({ context, event }) {
-                context.set("revealed", !!event["revealed"]);
+                if (event.type !== "REVEALED.SET") return;
+                context.set("revealed", Boolean(event.revealed));
             },
             markInteracted({ context }) {
                 context.set("interacted", true);
@@ -143,20 +112,9 @@ export const machine = createMachine<TextFieldSchema>({
             clearInteracted({ context }) {
                 context.set("interacted", false);
             },
-            // Writes the value to the input when it changed from outside; an equal value is left
-            // alone, so the caret stays where the user is typing.
-            syncInputElement({ context, scope }) {
-                const input = dom.getInputEl(scope);
-                const value = context.get("value");
-                if (input && input.value !== value) input.value = value;
-            },
-            syncCustomValidity({ prop, scope }) {
-                dom.getInputEl(scope)?.setCustomValidity(prop("error") ?? "");
-            },
-            syncValidity({ context, scope }) {
-                const input = dom.getInputEl(scope);
-                if (input)
-                    context.set("validationMessage", input.validationMessage);
+            setValidationMessage({ context, event }) {
+                if (event.type !== "VALIDITY.SYNC") return;
+                context.set("validationMessage", event.validationMessage);
             },
         },
     },

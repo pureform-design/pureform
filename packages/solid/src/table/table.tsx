@@ -27,7 +27,9 @@ import type {
     TableRowInstance,
     TableSort,
 } from "@pureform/binding-core";
-import { tableMachineProps } from "@pureform/binding-web";
+import { connectTableWeb, tableMachineProps } from "@pureform/binding-web";
+import type { TableWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as table from "@pureform/machines/table";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -47,8 +49,6 @@ import { Checkbox } from "../checkbox";
 import { useControllable } from "../controllable";
 import { ArrowUpwardIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, machinePart, useComponent } from "../parts";
 import type {
@@ -61,7 +61,7 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 
 type Anatomy = typeof dataTableAnatomy;
-type Api = table.Api<PropTypes>;
+type Api = TableWebApi;
 
 /** What Root shares with its parts. */
 interface TableContextValue {
@@ -125,7 +125,7 @@ function Root(props: TableRootProps): JSX.Element {
             onSelectionChange: chosen.onSelectionChange,
         } as table.Props;
     });
-    const api = createMemo(() => table.connect(service, normalizeProps));
+    const api = createMemo(() => connectTableWeb(service, normalizeSolidProps));
     const scope = useComponent(dataTableAnatomy, {
         selection: () => tableSelection(props),
         testId: () => props.testId,

@@ -6,16 +6,27 @@ import { rippleAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import { rippleSelection } from "@pureform/binding-core";
 import {
+    attachRippleWeb,
+    connectRippleWeb,
     RIPPLE_DOM_ROOT_PROPS,
     rippleDomMachineProps,
     styleRippleElement,
 } from "@pureform/binding-web";
 import type { RippleDomRootOwnProps } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as ripple from "@pureform/machines/ripple";
-import { normalizeProps } from "@zag-js/react";
-import { type ElementType, type ReactNode, useId } from "react";
+import {
+    type ElementType,
+    type ReactNode,
+    useEffect,
+    useId,
+    useRef,
+} from "react";
 
-import { useMachine } from "../machine";
 import { useReducedMotion } from "../motion";
 import { useComponent } from "../parts";
 import { combinePartProps, omitProps } from "../props";
@@ -46,24 +57,48 @@ function Root(props: RippleProps): ReactNode {
         testId: props.testId,
         unstyled: props.unstyled,
     });
+    const decorateRef = useRef((element: HTMLElement) => {
+        styleRippleElement(
+            element,
+            scope.part("ripple", {
+                props: props.slotProps?.ripple,
+            }),
+        );
+    });
+    decorateRef.current = (element: HTMLElement) => {
+        styleRippleElement(
+            element,
+            scope.part("ripple", {
+                props: props.slotProps?.ripple,
+            }),
+        );
+    };
+    const surfaceRef = useRef(props.getSurfaceEl);
+    surfaceRef.current = props.getSurfaceEl;
+    const { getSurfaceEl: _getSurfaceEl, ...machineProps } =
+        rippleDomMachineProps(props);
     const service = useMachine(ripple.machine, {
         id,
         reducedMotion,
-        decorateElement: (element) =>
-            styleRippleElement(
-                element,
-                scope.part("ripple", {
-                    props: props.slotProps?.ripple,
-                }),
-            ),
-        ...rippleDomMachineProps(props),
+        ...machineProps,
     });
-    const api = ripple.connect(service, normalizeProps);
+    const layerRef = usePartRef(service, "layer");
+    useEffect(
+        () =>
+            attachRippleWeb(service, {
+                decorateElement: (el) => decorateRef.current(el),
+                getSurfaceEl: (layer) =>
+                    surfaceRef.current ? surfaceRef.current(layer) : null,
+            }),
+        [service],
+    );
+    const api = connectRippleWeb(service, normalizeReactProps);
     const { as, slotProps, ...rest } = omitProps(props, RIPPLE_DOM_ROOT_PROPS);
     return scope.render("root", {
         element: "span",
         as,
         machine: api.getLayerProps(),
+        ref: layerRef,
         props: combinePartProps([slotProps?.root, rest]),
     });
 }

@@ -1,63 +1,79 @@
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 import type {
     RippleTiming,
     RippleVariant,
     SparkleOptions,
 } from "@pureform/js-effects";
-import type { Machine, Service } from "@zag-js/core";
-import type { CommonProperties, PropTypes, RequiredBy } from "@zag-js/types";
 
 export interface ElementIds {
-    layer?: string | undefined;
+    readonly layer?: string | undefined;
 }
 
-export interface RippleProps extends CommonProperties {
+export type RippleProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
     /** The ids of the elements in the ripple. Useful for composition. */
-    ids?: ElementIds | undefined;
-    /** Skip ripples, for example while the surface is disabled. A disabled form control is
-     *  skipped without this. */
-    disabled?: boolean | undefined;
-    /** Whether motion is reduced, which skips ripples (the pressed state layer still shows
-     *  the press). Bindings pass their `useReducedMotion()`; left undefined, the system
-     *  setting decides. */
-    reducedMotion?: boolean | undefined;
+    readonly ids?: ElementIds | undefined;
+    /** Skip ripples, for example while the surface is disabled. */
+    readonly disabled?: boolean | undefined;
+    /** Whether motion is reduced, which skips ripples. */
+    readonly reducedMotion?: boolean | undefined;
     /** How the ripple is drawn. @default "ink-well" */
-    variant?: RippleVariant | undefined;
+    readonly variant?: RippleVariant | undefined;
     /** Always grow from the center, as icon buttons do. */
-    centered?: boolean | undefined;
+    readonly centered?: boolean | undefined;
     /** Classes for each ripple element, usually the preset's ripple slot class. */
-    rippleClass?: string | undefined;
+    readonly rippleClass?: string | undefined;
     /** Binding-owned decoration of the imperative ink element. */
-    decorateElement?: ((element: HTMLElement) => void) | undefined;
-    /** The ripple color. Default: the ink well takes it from its class, and the sparkle uses
-     *  the layer's text color. */
-    color?: string | undefined;
-    /** Fixed timing. Default: read from the layer's transition. */
-    timing?: Partial<RippleTiming> | undefined;
+    readonly decorateElement?: ((element: never) => void) | undefined;
+    /** The ripple color. */
+    readonly color?: string | undefined;
+    /** Fixed timing. */
+    readonly timing?: Partial<RippleTiming> | undefined;
     /** Let an ancestor surface ripple for the same press too. */
-    allowPropagation?: boolean | undefined;
+    readonly allowPropagation?: boolean | undefined;
     /** Tuning for the `ink-sparkle` variant. */
-    sparkle?: SparkleOptions | undefined;
-    /** The surface whose presses ripple. @default the layer's parent element */
-    getSurfaceEl?: ((layer: HTMLElement) => HTMLElement | null) | undefined;
-}
+    readonly sparkle?: SparkleOptions | undefined;
+    /** The surface whose presses ripple. */
+    readonly getSurfaceEl?: ((layer: never) => unknown) | undefined;
+};
 
-type PropsWithDefault = "variant";
+export type ResolvedRippleProps = RippleProps & {
+    readonly id: string;
+    readonly variant: RippleVariant;
+};
 
-export interface RippleSchema {
-    state: "ready";
-    props: RequiredBy<RippleProps, PropsWithDefault>;
-    context: Record<never, never>;
-    event: { type: string };
-    action: string;
-    effect: string;
-    guard: string;
+export type RippleComputed = {
+    readonly active: boolean;
+};
+
+export interface RippleSchema extends MachineSchema {
+    readonly state: "ready";
+    readonly part: "layer";
+    readonly action: never;
+    readonly effect: never;
+    readonly props: ResolvedRippleProps;
+    readonly context: Record<string, never>;
+    readonly refs: Record<string, never>;
+    readonly computed: RippleComputed;
+    readonly event: { readonly type: "NOOP" };
+    readonly host: Record<string, never>;
 }
 
 export type RippleService = Service<RippleSchema>;
 export type RippleMachine = Machine<RippleSchema>;
 
-export interface RippleApi<T extends PropTypes = PropTypes> {
-    /** Props for the layer the ripples are drawn in: an empty element inside the surface,
-     *  styled with the preset's ripple slot. */
-    getLayerProps: () => T["element"];
+export interface RippleApi {
+    readonly id: string;
+    readonly layerId: string;
+    readonly active: boolean;
+    readonly disabled: boolean;
+    readonly reducedMotion: boolean | undefined;
+    readonly variant: RippleVariant;
+    readonly centered: boolean;
+    readonly rippleClass: string;
+    readonly color: string | undefined;
+    readonly timing: Partial<RippleTiming> | undefined;
+    readonly allowPropagation: boolean;
+    readonly sparkle: SparkleOptions | undefined;
 }

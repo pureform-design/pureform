@@ -4,23 +4,35 @@ import type {
     TimePickerRootOwnProps,
     TimeValueChangeDetails,
 } from "@pureform/binding-core";
-import { timeMachineProps } from "@pureform/binding-web";
+import {
+    attachTimePickerWeb,
+    connectTimePickerWeb,
+    timeMachineProps,
+    type TimePickerWebApi,
+} from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as timePicker from "@pureform/machines/time-picker";
-import { type Accessor, createMemo, createUniqueId } from "solid-js";
+import {
+    type Accessor,
+    createEffect,
+    createMemo,
+    createUniqueId,
+} from "solid-js";
 
 import { useControllable } from "./controllable";
-import { normalizeProps, useMachine } from "./internal/zag";
-import type { PropTypes } from "./internal/zag";
 import { useDirection } from "./provider";
 
-type Api = timePicker.Api<PropTypes>;
+export type TimeApi = TimePickerWebApi;
 
 /** Runs the time-picker machine for a Root, the time and the view controllable. Shared with the
  *  time input. */
 export function useTimeMachine(
     component: string,
     props: TimePickerRootOwnProps,
-): Accessor<Api> {
+): Accessor<TimeApi> {
     const id = createUniqueId();
     const dir = useDirection();
     const value = useControllable<"value", string, TimeValueChangeDetails>(
@@ -28,7 +40,7 @@ export function useTimeMachine(
         "value",
         props,
     );
-    const service = useMachine(timePicker.machine, () => ({
+    const service = useFsmMachine(timePicker.machine, () => ({
         id,
         dir: dir(),
         ...timeMachineProps(props),
@@ -37,5 +49,9 @@ export function useTimeMachine(
         onViewChange: props.onViewChange,
         ...value.machineProps(),
     }));
-    return createMemo(() => timePicker.connect(service, normalizeProps));
+    createEffect(
+        () => service,
+        (s) => attachTimePickerWeb(s),
+    );
+    return createMemo(() => connectTimePickerWeb(service, normalizeSolidProps));
 }

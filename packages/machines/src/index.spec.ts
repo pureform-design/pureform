@@ -194,7 +194,18 @@ describe("@pureform/machines", () => {
     });
 
     it("gives every pure FSM machine PureForm's shape", () => {
-        for (const name of ["button", "checkbox", "select"] as const) {
+        for (const name of [
+            "button",
+            "checkbox",
+            "navigation",
+            "ripple",
+            "select",
+            "skeleton",
+            "snackbar",
+            "table",
+            "textField",
+            "timePicker",
+        ] as const) {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
             expect(typeof machine.createApi, name).toBe("function");
@@ -205,16 +216,12 @@ describe("@pureform/machines", () => {
         for (const name of [
             "dialog",
             "menu",
-            "navigation",
             "radioGroup",
-            "ripple",
             "selectionList",
             "slider",
-            "snackbar",
             "stepper",
             "switchControl",
             "tabs",
-            "textField",
             "tooltip",
         ] as const) {
             const machine = machines[name];
