@@ -1,5 +1,5 @@
 {
-    "name": "@pureform/collections",
+    "name": "@pureform/fsm-collections",
     "version": "0.0.0",
     "description": "Pure, platform-neutral UI collection data structures (ListCollection, SelectionMemory)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
@@ -10,7 +10,7 @@
     "repository": {
         "type": "git",
         "url": "git+https://github.com/pureform-design/pureform.git",
-        "directory": "packages/collections"
+        "directory": "packages/fsm-collections"
     },
     "files": [
         "dist"

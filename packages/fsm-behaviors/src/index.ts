@@ -1,7 +1,7 @@
 // Composable widget behavior modules: interaction, roving focus, typeahead, highlight,
 // dismissable, and presence. Zero DOM or framework dependencies.
 
-import type { ListCollection } from "@pureform/collections";
+import type { ListCollection } from "@pureform/fsm-collections";
 import type {
     DismissLayerOptions,
     DismissLayer,

@@ -2,7 +2,7 @@
 name: "@pureform/fsm-behaviors"
 
 dependencies:
-  - "@pureform/collections"
+  - "@pureform/fsm-collections"
   - "@pureform/fsm-host"
 
 extends:

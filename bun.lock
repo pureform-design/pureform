@@ -291,19 +291,6 @@
         "vitest": "catalog:",
       },
     },
-    "packages/collections": {
-      "name": "@pureform/collections",
-      "version": "0.0.0",
-      "devDependencies": {
-        "@pureform/tsconfig": "workspace:^",
-        "@pureform/vite-config": "workspace:^",
-        "@pureform/vitest-config": "workspace:^",
-        "@types/node": "catalog:",
-        "typescript": "catalog:",
-        "vite": "catalog:",
-        "vitest": "catalog:",
-      },
-    },
     "packages/component-cases": {
       "name": "@pureform/component-cases",
       "version": "0.1.0-rc.8",
@@ -376,9 +363,22 @@
       "name": "@pureform/fsm-behaviors",
       "version": "0.0.0",
       "dependencies": {
-        "@pureform/collections": "workspace:^",
+        "@pureform/fsm-collections": "workspace:^",
         "@pureform/fsm-host": "workspace:^",
       },
+      "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/fsm-collections": {
+      "name": "@pureform/fsm-collections",
+      "version": "0.0.0",
       "devDependencies": {
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -1877,8 +1877,6 @@
 
     "@pureform/cli": ["@pureform/cli@workspace:packages/cli"],
 
-    "@pureform/collections": ["@pureform/collections@workspace:packages/collections"],
-
     "@pureform/component-cases": ["@pureform/component-cases@workspace:packages/component-cases"],
 
     "@pureform/component-suites": ["@pureform/component-suites@workspace:tests/component-suites"],
@@ -1890,6 +1888,8 @@
     "@pureform/css-lowering": ["@pureform/css-lowering@workspace:packages/css-lowering"],
 
     "@pureform/fsm-behaviors": ["@pureform/fsm-behaviors@workspace:packages/fsm-behaviors"],
+
+    "@pureform/fsm-collections": ["@pureform/fsm-collections@workspace:packages/fsm-collections"],
 
     "@pureform/fsm-core": ["@pureform/fsm-core@workspace:packages/fsm-core"],
 

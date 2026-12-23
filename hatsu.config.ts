@@ -42,8 +42,8 @@ const INDEPENDENT_NPM_GROUPS: ReadonlyArray<{
 }> = [
     {
         id: "npm-collections",
-        group: "@pureform/collections",
-        dir: "packages/collections",
+        group: "@pureform/fsm-collections",
+        dir: "packages/fsm-collections",
     },
     {
         id: "npm-fsm-core",

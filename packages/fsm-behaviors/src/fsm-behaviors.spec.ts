@@ -1,4 +1,4 @@
-import { createListCollection } from "@pureform/collections";
+import { createListCollection } from "@pureform/fsm-collections";
 import { createFakeHost } from "@pureform/fsm-host/testing";
 import { describe, expect, it, vi } from "vitest";
 

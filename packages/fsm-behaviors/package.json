@@ -28,7 +28,7 @@
         "access": "public"
     },
     "dependencies": {
-        "@pureform/collections": "workspace:^",
+        "@pureform/fsm-collections": "workspace:^",
         "@pureform/fsm-host": "workspace:^"
     },
     "devDependencies": {
