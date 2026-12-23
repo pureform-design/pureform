@@ -126,7 +126,7 @@ export function connectSelectWeb<T = unknown>(
                 onClick(event: { preventDefault(): void }) {
                     event.preventDefault();
                     if (!api.disabled) {
-                        service.ports.focus?.focus("trigger");
+                        service.host.focus?.focus("trigger");
                     }
                 },
             });

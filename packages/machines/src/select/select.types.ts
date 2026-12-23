@@ -4,18 +4,18 @@ import type {
     PressOrigin,
 } from "@pureform/binding-core/interaction";
 import type {
-    DismissLayerPort,
-    FocusPort,
-    FormControlPort,
+    DismissLayer,
+    Focus,
+    FormControl,
     ListCollection,
     Machine,
     MachineSchema,
-    PointerCapturePort,
+    PointerCapture,
     PositionOptions,
-    PositionPort,
+    Position,
     SelectionMemory,
     Service,
-    TimerPort,
+    Timer,
     TypeaheadController,
 } from "@pureform/fsm-core";
 
@@ -166,13 +166,13 @@ export type SelectComputed<T = unknown> = {
     readonly highlightedItem: T | null;
 };
 
-export type SelectPorts = {
-    readonly timer?: TimerPort;
-    readonly focus?: FocusPort;
-    readonly dismissLayer?: DismissLayerPort;
-    readonly position?: PositionPort;
-    readonly formControl?: FormControlPort;
-    readonly pointerCapture?: PointerCapturePort;
+export type SelectHost = {
+    readonly timer?: Timer;
+    readonly focus?: Focus;
+    readonly dismissLayer?: DismissLayer;
+    readonly position?: Position;
+    readonly formControl?: FormControl;
+    readonly pointerCapture?: PointerCapture;
 };
 
 export interface SelectSchema<T = unknown> extends MachineSchema {
@@ -183,7 +183,7 @@ export interface SelectSchema<T = unknown> extends MachineSchema {
     readonly refs: SelectRefs<T>;
     readonly computed: SelectComputed<T>;
     readonly event: SelectEvent;
-    readonly ports: SelectPorts;
+    readonly host: SelectHost;
 }
 
 export type SelectService<T = unknown> = Service<SelectSchema<T>>;

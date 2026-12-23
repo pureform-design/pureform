@@ -1,24 +1,24 @@
 // Pure headless unit tests for the checkbox state machine (zero DOM, zero Zag).
 
 import { createInteractionSource } from "@pureform/binding-core/interaction";
-import { createTestMachine, type FakePorts } from "@pureform/fsm-core/testing";
+import { createTestMachine, type FakeHost } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import * as checkbox from ".";
 
 function setup(
     initialProps: Partial<checkbox.Props> = {},
-    customPorts?: Partial<FakePorts>,
+    customHost?: Partial<FakeHost>,
 ) {
     let currentProps = { ...initialProps };
-    const { service, ports, parts } = createTestMachine(
+    const { service, host, parts } = createTestMachine(
         checkbox.machine,
         currentProps,
-        customPorts,
+        customHost,
     );
     return {
         service,
-        ports,
+        host,
         parts,
         get state() {
             return service.state.get();
@@ -121,15 +121,15 @@ describe("checkbox machine (headless)", () => {
         harness.stop();
     });
 
-    it("tracks fieldsetDisabled through the formControl port", () => {
+    it("tracks fieldsetDisabled through the formControl host", () => {
         const harness = setup({ id: "terms" });
-        harness.ports.formControl.setFieldsetDisabled(true);
+        harness.host.formControl.setFieldsetDisabled(true);
         expect(checkbox.createApi(harness.service).disabled).toBe(true);
 
         checkbox.createApi(harness.service).toggleChecked();
         expect(checkbox.createApi(harness.service).checked).toBe(false);
 
-        harness.ports.formControl.setFieldsetDisabled(false);
+        harness.host.formControl.setFieldsetDisabled(false);
         expect(checkbox.createApi(harness.service).disabled).toBe(false);
         harness.stop();
     });

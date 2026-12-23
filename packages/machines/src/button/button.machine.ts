@@ -44,7 +44,7 @@ function followSource(
 
 function endPress(
     kind: "release" | "cancel",
-    params: Pick<Params<ButtonSchema>, "prop" | "refs" | "parts" | "ports">,
+    params: Pick<Params<ButtonSchema>, "prop" | "refs" | "parts" | "host">,
     target?: unknown,
 ): void {
     const id = params.refs.get("pressId");
@@ -57,7 +57,7 @@ function endPress(
     if (pointer && pointer !== "virtual") {
         params.refs.get("clickTimerCleanup")?.();
         const cleanup =
-            params.ports.timer?.setTimeout(() => {
+            params.host.timer?.setTimeout(() => {
                 params.refs.set("clickPending", false);
                 params.refs.set("clickTimerCleanup", null);
             }, 0) ?? null;
@@ -66,7 +66,7 @@ function endPress(
 }
 
 function endAllInteractions(
-    params: Pick<Params<ButtonSchema>, "prop" | "refs" | "parts" | "ports">,
+    params: Pick<Params<ButtonSchema>, "prop" | "refs" | "parts" | "host">,
     target?: unknown,
 ): void {
     const origin = target ?? params.parts.get("root");
@@ -145,14 +145,14 @@ export const machine = createMachine<ButtonSchema>({
             Boolean(prop("disabled")) || context.get("fieldsetDisabled"),
     },
 
-    watch({ track, prop, context, computed, refs, parts, ports, send }) {
+    watch({ track, prop, context, computed, refs, parts, host, send }) {
         track(
             () => [prop("disabled"), context.get("fieldsetDisabled")],
             () => {
                 if (!computed("disabled")) return;
                 send({ type: "PRESS.CANCEL" });
                 context.set("focused", false);
-                endAllInteractions({ prop, refs, parts, ports });
+                endAllInteractions({ prop, refs, parts, host });
             },
         );
 
@@ -303,8 +303,8 @@ export const machine = createMachine<ButtonSchema>({
 
     implementations: {
         effects: {
-            trackFormControl({ context, ports }) {
-                return ports.formControl?.track({
+            trackFormControl({ context, host }) {
+                return host.formControl?.track({
                     part: "root",
                     onFieldsetDisabledChange(disabled) {
                         context.set("fieldsetDisabled", disabled);
@@ -312,18 +312,18 @@ export const machine = createMachine<ButtonSchema>({
                 });
             },
 
-            trackInteractionSource({ prop, refs, context, parts, ports }) {
+            trackInteractionSource({ prop, refs, context, parts, host }) {
                 followSource(prop, refs, context);
                 return () => {
-                    endAllInteractions({ prop, refs, parts, ports });
+                    endAllInteractions({ prop, refs, parts, host });
                     refs.get("unfollowSource")?.();
                     refs.set("unfollowSource", null);
                 };
             },
 
-            trackPointerRelease({ refs, ports, send }) {
+            trackPointerRelease({ refs, host, send }) {
                 if (refs.get("pressSource") !== "pointer") return;
-                return ports.pointerCapture?.trackGlobalRelease?.(
+                return host.pointerCapture?.trackGlobalRelease?.(
                     () => send({ type: "PRESS.END" }),
                     () => send({ type: "PRESS.CANCEL" }),
                 );
@@ -356,20 +356,20 @@ export const machine = createMachine<ButtonSchema>({
             clearPressSource({ refs }) {
                 refs.set("pressSource", null);
             },
-            emitRelease({ prop, refs, parts, ports, event }) {
+            emitRelease({ prop, refs, parts, host, event }) {
                 const target =
                     event.type === "PRESS.END" ? event.target : undefined;
-                endPress("release", { prop, refs, parts, ports }, target);
+                endPress("release", { prop, refs, parts, host }, target);
             },
-            emitCancel({ prop, refs, parts, ports, event }) {
+            emitCancel({ prop, refs, parts, host, event }) {
                 const target =
                     event.type === "PRESS.CANCEL" ? event.target : undefined;
-                endPress("cancel", { prop, refs, parts, ports }, target);
+                endPress("cancel", { prop, refs, parts, host }, target);
             },
-            blurAndCancel({ prop, refs, context, parts, ports, event }) {
+            blurAndCancel({ prop, refs, context, parts, host, event }) {
                 const target = event.type === "BLUR" ? event.target : undefined;
                 context.set("focused", false);
-                endPress("cancel", { prop, refs, parts, ports }, target);
+                endPress("cancel", { prop, refs, parts, host }, target);
                 if (refs.get("focusedVisible") !== undefined) {
                     refs.set("focusedVisible", undefined);
                     activeSource(prop, refs).emit(

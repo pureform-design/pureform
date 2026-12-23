@@ -1,23 +1,23 @@
-// Remaining browser port drivers and composite createWebPorts() factory.
+// Remaining browser host drivers and composite createWebHost() factory.
 
 import type {
-    ClipboardPort,
-    FsmPorts,
-    LiveAnnouncePort,
-    MeasurePort,
+    Clipboard,
+    FsmHost,
+    LiveAnnounce,
+    Measure,
     PartRegistry,
-    PointerCapturePort,
-    PresencePort,
-    ScrollLockPort,
-    TimerPort,
+    PointerCapture,
+    Presence,
+    ScrollLock,
+    Timer,
 } from "@pureform/fsm-core";
 
-import { createWebDismissLayerPort } from "./dismiss-layer";
-import { createWebFocusPort } from "./focus";
-import { createWebFormControlPort } from "./form-control";
-import { createWebPositionPort } from "./position";
+import { createWebDismissLayer } from "./dismiss-layer";
+import { createWebFocus } from "./focus";
+import { createWebFormControl } from "./form-control";
+import { createWebPosition } from "./position";
 
-export function createWebTimerPort(): TimerPort {
+export function createWebTimer(): Timer {
     return {
         setTimeout(callback, delayMs) {
             const id = globalThis.setTimeout(callback, delayMs);
@@ -40,7 +40,7 @@ export function createWebTimerPort(): TimerPort {
     };
 }
 
-export function createWebMeasurePort(parts: PartRegistry): MeasurePort {
+export function createWebMeasure(parts: PartRegistry): Measure {
     const resolve = (partOrTarget: string | unknown): Element | null => {
         const target =
             typeof partOrTarget === "string"
@@ -69,9 +69,7 @@ export function createWebMeasurePort(parts: PartRegistry): MeasurePort {
     };
 }
 
-export function createWebPointerCapturePort(
-    parts: PartRegistry,
-): PointerCapturePort {
+export function createWebPointerCapture(parts: PartRegistry): PointerCapture {
     return {
         capture(partOrTarget, pointerId) {
             const target =
@@ -108,7 +106,7 @@ export function createWebPointerCapturePort(
     };
 }
 
-export function createWebClipboardPort(): ClipboardPort {
+export function createWebClipboard(): Clipboard {
     return {
         async writeText(text) {
             if (
@@ -139,7 +137,7 @@ export function createWebClipboardPort(): ClipboardPort {
 }
 
 /** Tracks exit animations strictly without being fooled by an enter `animationcancel`. */
-export function createWebPresencePort(parts: PartRegistry): PresencePort {
+export function createWebPresence(parts: PartRegistry): Presence {
     return {
         waitForExit(partOrTarget, onExitComplete) {
             const target =
@@ -175,7 +173,7 @@ export function createWebPresencePort(parts: PartRegistry): PresencePort {
     };
 }
 
-export function createWebLiveAnnouncePort(): LiveAnnouncePort {
+export function createWebLiveAnnounce(): LiveAnnounce {
     return {
         announce(message, politeness = "polite") {
             if (typeof document === "undefined") return;
@@ -197,7 +195,7 @@ export function createWebLiveAnnouncePort(): LiveAnnouncePort {
 let activeScrollLocks = 0;
 let savedOverflow = "";
 
-export function createWebScrollLockPort(): ScrollLockPort {
+export function createWebScrollLock(): ScrollLock {
     return {
         lock() {
             if (typeof document === "undefined") return () => {};
@@ -219,19 +217,19 @@ export function createWebScrollLockPort(): ScrollLockPort {
     };
 }
 
-/** Creates the standard set of browser effect ports bound to a `PartRegistry`. */
-export function createWebPorts(parts: PartRegistry): FsmPorts {
+/** Creates the standard set of browser effect host bound to a `PartRegistry`. */
+export function createWebHost(parts: PartRegistry): FsmHost {
     return {
-        focus: createWebFocusPort(parts),
-        dismissLayer: createWebDismissLayerPort(parts),
-        timer: createWebTimerPort(),
-        measure: createWebMeasurePort(parts),
-        position: createWebPositionPort(parts),
-        pointerCapture: createWebPointerCapturePort(parts),
-        formControl: createWebFormControlPort(parts),
-        clipboard: createWebClipboardPort(),
-        presence: createWebPresencePort(parts),
-        liveAnnounce: createWebLiveAnnouncePort(),
-        scrollLock: createWebScrollLockPort(),
+        focus: createWebFocus(parts),
+        dismissLayer: createWebDismissLayer(parts),
+        timer: createWebTimer(),
+        measure: createWebMeasure(parts),
+        position: createWebPosition(parts),
+        pointerCapture: createWebPointerCapture(parts),
+        formControl: createWebFormControl(parts),
+        clipboard: createWebClipboard(),
+        presence: createWebPresence(parts),
+        liveAnnounce: createWebLiveAnnounce(),
+        scrollLock: createWebScrollLock(),
     };
 }

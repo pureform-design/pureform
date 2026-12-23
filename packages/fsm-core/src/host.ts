@@ -1,4 +1,4 @@
-// Platform-neutral effect port contracts and ref-based part registry.
+// Platform-neutral effect host contracts and ref-based part registry.
 // Zero DOM or framework types.
 
 import type { PartRegistry, VoidFn } from "./types";
@@ -28,7 +28,7 @@ export interface FocusOptions {
     readonly preventScroll?: boolean | undefined;
 }
 
-export interface FocusPort {
+export interface Focus {
     focus(partOrTarget: string | unknown, options?: FocusOptions): void;
     blur(partOrTarget: string | unknown): void;
     isFocusWithin(partOrTarget: string | unknown): boolean;
@@ -52,18 +52,18 @@ export interface DismissLayerOptions {
     readonly excludeParts?: readonly string[] | undefined;
 }
 
-export interface DismissLayerPort {
+export interface DismissLayer {
     register(options: DismissLayerOptions): VoidFn;
 }
 
-export interface TimerPort {
+export interface Timer {
     setTimeout(callback: VoidFn, delayMs: number): VoidFn;
     setInterval?(callback: VoidFn, intervalMs: number): VoidFn;
     requestFrame?(callback: VoidFn): VoidFn;
     now(): number;
 }
 
-export interface MeasurePort {
+export interface Measure {
     measure(partOrTarget: string | unknown): Rect | null;
     observeResize?(
         partOrTarget: string | unknown,
@@ -90,11 +90,11 @@ export interface PositionResult {
     readonly anchorHeight?: number | undefined;
 }
 
-export interface PositionPort {
+export interface Position {
     track(options: PositionOptions): VoidFn;
 }
 
-export interface PointerCapturePort {
+export interface PointerCapture {
     capture(partOrTarget: string | unknown, pointerId: number): VoidFn;
     /** Tracks global pointerup / pointercancel anywhere in the window (for pressables). */
     trackGlobalRelease?(onRelease: VoidFn, onCancel: VoidFn): VoidFn;
@@ -108,40 +108,40 @@ export interface FormControlOptions {
         | undefined;
 }
 
-export interface FormControlPort {
+export interface FormControl {
     track(options: FormControlOptions): VoidFn;
     isFieldsetDisabled?(partOrTarget: string | unknown): boolean;
 }
 
-export interface ClipboardPort {
+export interface Clipboard {
     writeText(text: string): Promise<void>;
     readText?(): Promise<string>;
 }
 
-export interface PresencePort {
+export interface Presence {
     waitForExit(partOrTarget: string | unknown, onExitComplete: VoidFn): VoidFn;
 }
 
-export interface LiveAnnouncePort {
+export interface LiveAnnounce {
     announce(message: string, politeness?: "polite" | "assertive"): void;
 }
 
-export interface ScrollLockPort {
+export interface ScrollLock {
     lock(): VoidFn;
 }
 
-export interface FsmPorts {
-    readonly focus?: FocusPort | undefined;
-    readonly dismissLayer?: DismissLayerPort | undefined;
-    readonly timer?: TimerPort | undefined;
-    readonly measure?: MeasurePort | undefined;
-    readonly position?: PositionPort | undefined;
-    readonly pointerCapture?: PointerCapturePort | undefined;
-    readonly formControl?: FormControlPort | undefined;
-    readonly clipboard?: ClipboardPort | undefined;
-    readonly presence?: PresencePort | undefined;
-    readonly liveAnnounce?: LiveAnnouncePort | undefined;
-    readonly scrollLock?: ScrollLockPort | undefined;
+export interface FsmHost {
+    readonly focus?: Focus | undefined;
+    readonly dismissLayer?: DismissLayer | undefined;
+    readonly timer?: Timer | undefined;
+    readonly measure?: Measure | undefined;
+    readonly position?: Position | undefined;
+    readonly pointerCapture?: PointerCapture | undefined;
+    readonly formControl?: FormControl | undefined;
+    readonly clipboard?: Clipboard | undefined;
+    readonly presence?: Presence | undefined;
+    readonly liveAnnounce?: LiveAnnounce | undefined;
+    readonly scrollLock?: ScrollLock | undefined;
     readonly [key: string]: unknown;
 }
 

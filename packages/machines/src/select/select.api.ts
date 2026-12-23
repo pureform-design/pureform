@@ -77,7 +77,7 @@ export function createSelectApi<T = unknown>(
         },
 
         focus() {
-            service.ports.focus?.focus("trigger");
+            service.host.focus?.focus("trigger");
         },
     };
 }

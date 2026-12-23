@@ -1,6 +1,6 @@
-// Focus management & focus trap port driver for @pureform/fsm-web (Shadow DOM safe).
+// Focus management & focus trap host driver for @pureform/fsm-web (Shadow DOM safe).
 
-import type { FocusPort, PartRegistry } from "@pureform/fsm-core";
+import type { Focus, PartRegistry } from "@pureform/fsm-core";
 
 const FOCUSABLE_SELECTOR = [
     "a[href]",
@@ -32,7 +32,7 @@ function getFocusableElements(container: Element): HTMLElement[] {
     ).filter((el) => el.tabIndex >= 0 && !el.hasAttribute("inert"));
 }
 
-export function createWebFocusPort(parts: PartRegistry): FocusPort {
+export function createWebFocus(parts: PartRegistry): Focus {
     const resolve = (partOrTarget: string | unknown): HTMLElement | null => {
         const target =
             typeof partOrTarget === "string"

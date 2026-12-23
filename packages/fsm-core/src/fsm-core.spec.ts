@@ -12,7 +12,7 @@ import {
     withRovingFocus,
     withTypeahead,
 } from "./index";
-import { createFakePorts, createTestMachine } from "./testing";
+import { createFakeHost, createTestMachine } from "./testing";
 
 describe("@pureform/fsm-core runtime", () => {
     it("runs transitions synchronously and queues re-entrant sends in FIFO order", () => {
@@ -403,7 +403,7 @@ describe("Composable behaviors", () => {
     });
 
     it("withTypeahead buffers characters and resets after timeout", () => {
-        const ports = createFakePorts();
+        const host = createFakeHost();
         const col = createListCollection({
             items: [
                 { value: "ca", label: "Canada" },
@@ -412,30 +412,30 @@ describe("Composable behaviors", () => {
             ],
         });
 
-        const ta = withTypeahead({ timer: ports.timer, timeoutMs: 300 });
+        const ta = withTypeahead({ timer: host.timer, timeoutMs: 300 });
         expect(ta.push("c", col, null)).toBe("ca");
         expect(ta.push("h", col, "ca")).toBe("cl");
         expect(ta.push("i", col, "cl")).toBe("cl");
         expect(ta.push("n", col, "cl")).toBe("cn");
 
-        ports.timer.advanceBy(350);
+        host.timer.advanceBy(350);
         expect(ta.push("c", col, "cn")).toBe("ca");
     });
 
-    it("withDismissable and withPresence coordinate fake ports", () => {
-        const ports = createFakePorts();
+    it("withDismissable and withPresence coordinate fake host", () => {
+        const host = createFakeHost();
         const dismissed = vi.fn();
-        const unsubDismiss = withDismissable(ports.dismissLayer, {
+        const unsubDismiss = withDismissable(host.dismissLayer, {
             onDismiss: dismissed,
         });
-        ports.dismissLayer.triggerEscape();
+        host.dismissLayer.triggerEscape();
         expect(dismissed).toHaveBeenCalledTimes(1);
         unsubDismiss();
 
         const exited = vi.fn();
-        withPresence(ports.presence, "content", exited);
+        withPresence(host.presence, "content", exited);
         expect(exited).not.toHaveBeenCalled();
-        ports.presence.finishExit();
+        host.presence.finishExit();
         expect(exited).toHaveBeenCalledTimes(1);
     });
 });

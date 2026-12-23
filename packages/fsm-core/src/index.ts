@@ -1,5 +1,5 @@
 export * from "./types";
-export * from "./ports";
+export * from "./host";
 export * from "./state";
 export * from "./runtime";
 export * from "./collection";

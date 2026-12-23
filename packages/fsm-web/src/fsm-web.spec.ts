@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     claimEvent,
     composeEventHandlers,
-    createWebDismissLayerPort,
-    createWebFocusPort,
-    createWebFormControlPort,
-    createWebScrollLockPort,
+    createWebDismissLayer,
+    createWebFocus,
+    createWebFormControl,
+    createWebScrollLock,
     isEventClaimed,
     isFieldsetDisabled,
     mergeWebProps,
@@ -86,8 +86,8 @@ describe("Shadow DOM & duplicate-ID ref binding", () => {
         partsA.bind("trigger", lightBtn);
         partsB.bind("trigger", shadowBtn);
 
-        const focusA = createWebFocusPort(partsA);
-        const focusB = createWebFocusPort(partsB);
+        const focusA = createWebFocus(partsA);
+        const focusB = createWebFocus(partsB);
 
         focusB.focus("trigger");
         expect(shadow.activeElement).toBe(shadowBtn);
@@ -100,7 +100,7 @@ describe("Shadow DOM & duplicate-ID ref binding", () => {
     });
 });
 
-describe("Web formControl port", () => {
+describe("Web formControl host", () => {
     it("respects <fieldset disabled> while exempting first <legend>", () => {
         const fieldset = document.createElement("fieldset");
         fieldset.disabled = true;
@@ -119,17 +119,17 @@ describe("Web formControl port", () => {
 
         const parts = createPartRegistry();
         parts.bind("input", bodyInput);
-        const port = createWebFormControlPort(parts);
-        expect(port.isFieldsetDisabled?.("input")).toBe(true);
+        const host = createWebFormControl(parts);
+        expect(host.isFieldsetDisabled?.("input")).toBe(true);
     });
 });
 
-describe("Web dismissLayer port", () => {
+describe("Web dismissLayer host", () => {
     it("dismisses only the top layer on Escape without mutating body.style.pointerEvents", () => {
         const parts1 = createPartRegistry();
         const parts2 = createPartRegistry();
-        const port1 = createWebDismissLayerPort(parts1);
-        const port2 = createWebDismissLayerPort(parts2);
+        const port1 = createWebDismissLayer(parts1);
+        const port2 = createWebDismissLayer(parts2);
 
         const onDismiss1 = vi.fn();
         const onDismiss2 = vi.fn();
@@ -154,11 +154,11 @@ describe("Web dismissLayer port", () => {
     });
 });
 
-describe("Web scrollLock port", () => {
+describe("Web scrollLock host", () => {
     it("reference-counts nested scroll locks", () => {
-        const port = createWebScrollLockPort();
-        const unlock1 = port.lock();
-        const unlock2 = port.lock();
+        const host = createWebScrollLock();
+        const unlock1 = host.lock();
+        const unlock2 = host.lock();
         expect(document.documentElement.style.overflow).toBe("hidden");
         unlock1();
         expect(document.documentElement.style.overflow).toBe("hidden");

@@ -4,10 +4,10 @@
 import type { ListCollection } from "./collection";
 import type {
     DismissLayerOptions,
-    DismissLayerPort,
-    PresencePort,
-    TimerPort,
-} from "./ports";
+    DismissLayer,
+    Presence,
+    Timer,
+} from "./host";
 import type { VoidFn } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -240,7 +240,7 @@ export function withRovingFocus<T>(options: RovingFocusOptions<T>) {
 }
 
 // ---------------------------------------------------------------------------
-// withTypeahead — buffered character search with timer port
+// withTypeahead — buffered character search with timer host
 // ---------------------------------------------------------------------------
 
 export interface TypeaheadController {
@@ -253,7 +253,7 @@ export interface TypeaheadController {
 }
 
 export function withTypeahead(options?: {
-    readonly timer?: TimerPort | undefined;
+    readonly timer?: Timer | undefined;
     readonly timeoutMs?: number | undefined;
 }): TypeaheadController {
     const timeoutMs = options?.timeoutMs ?? 350;
@@ -272,7 +272,7 @@ export function withTypeahead(options?: {
             if (char.length !== 1) return null;
             const now = options?.timer?.now() ?? 0;
             if (!options?.timer) {
-                // Without a timer port, keep buffer until explicitly cleared.
+                // Without a timer host, keep buffer until explicitly cleared.
             } else if (now - lastTime > timeoutMs) {
                 buffer = "";
             }
@@ -294,15 +294,15 @@ export function withTypeahead(options?: {
 }
 
 // ---------------------------------------------------------------------------
-// withDismissable — coordinate dismissLayer port
+// withDismissable — coordinate dismissLayer host
 // ---------------------------------------------------------------------------
 
 export function withDismissable(
-    port: DismissLayerPort | undefined,
+    host: DismissLayer | undefined,
     options: DismissLayerOptions,
 ): VoidFn {
-    if (!port) return () => {};
-    return port.register(options);
+    if (!host) return () => {};
+    return host.register(options);
 }
 
 // ---------------------------------------------------------------------------
@@ -312,13 +312,13 @@ export function withDismissable(
 export type PresenceState = "unmounted" | "mounted" | "exiting";
 
 export function withPresence(
-    port: PresencePort | undefined,
+    host: Presence | undefined,
     partOrTarget: string | unknown,
     onExitComplete: VoidFn,
 ): VoidFn {
-    if (!port) {
+    if (!host) {
         onExitComplete();
         return () => {};
     }
-    return port.waitForExit(partOrTarget, onExitComplete);
+    return host.waitForExit(partOrTarget, onExitComplete);
 }

@@ -1,9 +1,9 @@
-// JS-stack dismissable layer port driver for @pureform/fsm-web.
+// JS-stack dismissable layer host driver for @pureform/fsm-web.
 // Tracks open overlay layers in JS without calling getComputedStyle() or mutating body.style.
 
 import type {
     DismissLayerOptions,
-    DismissLayerPort,
+    DismissLayer,
     PartRegistry,
 } from "@pureform/fsm-core";
 
@@ -79,11 +79,11 @@ function cleanupDocIfEmpty(doc: Document) {
     }
 }
 
-export function createWebDismissLayerPort(
+export function createWebDismissLayer(
     parts: PartRegistry,
     getDocument: () => Document | null = () =>
         typeof document !== "undefined" ? document : null,
-): DismissLayerPort {
+): DismissLayer {
     return {
         register(options) {
             const partEl = options.part

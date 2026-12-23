@@ -2,9 +2,9 @@ import { createPartRegistry } from "@pureform/fsm-core";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-    createNativeDismissLayerPort,
-    createNativeFocusPort,
-    createNativeLiveAnnouncePort,
+    createNativeDismissLayer,
+    createNativeFocus,
+    createNativeLiveAnnounce,
     dismissTopNativeLayer,
     hardwareKeyFromNativeEvent,
     measureNativeView,
@@ -13,12 +13,12 @@ import {
 
 describe("@pureform/fsm-react-native", () => {
     it("dismisses native layers in LIFO order", () => {
-        const port = createNativeDismissLayerPort();
+        const host = createNativeDismissLayer();
         const first = vi.fn();
         const second = vi.fn();
 
-        const unsub1 = port.register({ onDismiss: first });
-        const unsub2 = port.register({ onDismiss: second });
+        const unsub1 = host.register({ onDismiss: first });
+        const unsub2 = host.register({ onDismiss: second });
 
         expect(dismissTopNativeLayer()).toBe(true);
         expect(second).toHaveBeenCalledTimes(1);
@@ -42,11 +42,11 @@ describe("@pureform/fsm-react-native", () => {
             isFocused: () => true,
         });
 
-        const focusPort = createNativeFocusPort(parts);
-        focusPort.focus("input");
+        const focus = createNativeFocus(parts);
+        focus.focus("input");
         expect(focusSpy).toHaveBeenCalledTimes(1);
-        expect(focusPort.isFocusWithin("input")).toBe(true);
-        focusPort.blur("input");
+        expect(focus.isFocusWithin("input")).toBe(true);
+        focus.blur("input");
         expect(blurSpy).toHaveBeenCalledTimes(1);
 
         const rect = await measureNativeView({
@@ -57,7 +57,7 @@ describe("@pureform/fsm-react-native", () => {
         expect(rect).toEqual({ x: 10, y: 20, width: 120, height: 44 });
 
         const announceSpy = vi.fn();
-        const live = createNativeLiveAnnouncePort({
+        const live = createNativeLiveAnnounce({
             announceForAccessibility: announceSpy,
         });
         live.announce("Selected Apple");

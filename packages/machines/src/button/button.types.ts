@@ -5,12 +5,12 @@ import type {
     PressOrigin,
 } from "@pureform/binding-core/interaction";
 import type {
-    FormControlPort,
+    FormControl,
     Machine,
     MachineSchema,
-    PointerCapturePort,
+    PointerCapture,
     Service,
-    TimerPort,
+    Timer,
 } from "@pureform/fsm-core";
 
 export interface SelectedChangeDetails {
@@ -112,10 +112,10 @@ export type ButtonComputed = {
     readonly disabled: boolean;
 };
 
-export type ButtonPorts = {
-    readonly timer?: TimerPort;
-    readonly formControl?: FormControlPort;
-    readonly pointerCapture?: PointerCapturePort;
+export type ButtonHost = {
+    readonly timer?: Timer;
+    readonly formControl?: FormControl;
+    readonly pointerCapture?: PointerCapture;
 };
 
 export interface ButtonSchema extends MachineSchema {
@@ -125,7 +125,7 @@ export interface ButtonSchema extends MachineSchema {
     readonly refs: ButtonRefs;
     readonly computed: ButtonComputed;
     readonly event: ButtonEvent;
-    readonly ports: ButtonPorts;
+    readonly host: ButtonHost;
 }
 
 export type ButtonService = Service<ButtonSchema>;

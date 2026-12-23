@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizeReactProps, useMachine, usePartRef } from "./index";
 
 describe("@pureform/fsm-react", () => {
-    it("wires fsm-web ports and supports consumer preventDefault()", () => {
+    it("wires fsm-web host and supports consumer preventDefault()", () => {
         const machine = createMachine<{
             context: { count: number };
             event: { type: "INC" };

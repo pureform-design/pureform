@@ -4,22 +4,22 @@ import type {
     Machine,
     MachineProps,
     MachineSchema,
-    SchemaPorts,
+    SchemaHost,
     Service,
 } from "@pureform/fsm-core";
 import { useBaseMachine, usePartRef } from "@pureform/fsm-react-utils";
-import { createWebPorts, mergeWebProps } from "@pureform/fsm-web";
+import { createWebHost, mergeWebProps } from "@pureform/fsm-web";
 
 export { usePartRef };
 
-/** Runs an `@pureform/fsm-core` machine in React Web with `fsm-web` browser ports. */
+/** Runs an `@pureform/fsm-core` machine in React Web with `fsm-web` browser host. */
 export function useMachine<T extends MachineSchema>(
     machine: Machine<T>,
     props: MachineProps<T> = {},
 ): Service<T> {
     return useBaseMachine(machine, props, {
-        createPorts: (parts) =>
-            createWebPorts(parts) as unknown as Partial<SchemaPorts<T>>,
+        createHost: (parts) =>
+            createWebHost(parts) as unknown as Partial<SchemaHost<T>>,
     });
 }
 

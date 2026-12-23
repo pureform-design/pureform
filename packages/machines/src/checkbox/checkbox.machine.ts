@@ -44,7 +44,7 @@ function followSource(
 
 function endPress(
     kind: "release" | "cancel",
-    params: Pick<Params<CheckboxSchema>, "prop" | "refs" | "parts" | "ports">,
+    params: Pick<Params<CheckboxSchema>, "prop" | "refs" | "parts" | "host">,
     target?: unknown,
 ): void {
     const id = params.refs.get("pressId");
@@ -57,7 +57,7 @@ function endPress(
     if (pointer && pointer !== "virtual") {
         params.refs.get("clickTimerCleanup")?.();
         const cleanup =
-            params.ports.timer?.setTimeout(() => {
+            params.host.timer?.setTimeout(() => {
                 params.refs.set("clickPending", false);
                 params.refs.set("clickTimerCleanup", null);
             }, 0) ?? null;
@@ -66,7 +66,7 @@ function endPress(
 }
 
 function endAllInteractions(
-    params: Pick<Params<CheckboxSchema>, "prop" | "refs" | "parts" | "ports">,
+    params: Pick<Params<CheckboxSchema>, "prop" | "refs" | "parts" | "host">,
     target?: unknown,
 ): void {
     const origin = target ?? params.parts.get("root");
@@ -146,14 +146,14 @@ export const machine = createMachine<CheckboxSchema>({
             !computed("disabled") && !prop("readOnly"),
     },
 
-    watch({ track, prop, context, computed, refs, parts, ports, send }) {
+    watch({ track, prop, context, computed, refs, parts, host, send }) {
         track(
             () => [prop("disabled"), context.get("fieldsetDisabled")],
             () => {
                 if (!computed("disabled")) return;
                 send({ type: "PRESS.CANCEL" });
                 context.set("focused", false);
-                endAllInteractions({ prop, refs, parts, ports });
+                endAllInteractions({ prop, refs, parts, host });
             },
         );
 
@@ -315,8 +315,8 @@ export const machine = createMachine<CheckboxSchema>({
 
     implementations: {
         effects: {
-            trackFormControl({ context, ports }) {
-                return ports.formControl?.track({
+            trackFormControl({ context, host }) {
+                return host.formControl?.track({
                     part: "input",
                     onFieldsetDisabledChange(disabled) {
                         context.set("fieldsetDisabled", disabled);
@@ -324,18 +324,18 @@ export const machine = createMachine<CheckboxSchema>({
                 });
             },
 
-            trackInteractionSource({ prop, context, refs, parts, ports }) {
+            trackInteractionSource({ prop, context, refs, parts, host }) {
                 followSource(prop, refs, context);
                 return () => {
-                    endAllInteractions({ prop, refs, parts, ports });
+                    endAllInteractions({ prop, refs, parts, host });
                     refs.get("unfollowSource")?.();
                     refs.set("unfollowSource", null);
                 };
             },
 
-            trackPointerRelease({ refs, ports, send }) {
+            trackPointerRelease({ refs, host, send }) {
                 if (refs.get("pressSource") !== "pointer") return;
-                return ports.pointerCapture?.trackGlobalRelease?.(
+                return host.pointerCapture?.trackGlobalRelease?.(
                     () => send({ type: "PRESS.END" }),
                     () => send({ type: "PRESS.CANCEL" }),
                 );
@@ -366,20 +366,20 @@ export const machine = createMachine<CheckboxSchema>({
                 );
             },
 
-            releasePress({ event, prop, refs, parts, ports }) {
+            releasePress({ event, prop, refs, parts, host }) {
                 refs.set("pressSource", null);
                 const target =
                     event.type === "PRESS.END" ? event.target : undefined;
-                endPress("release", { prop, refs, parts, ports }, target);
+                endPress("release", { prop, refs, parts, host }, target);
             },
 
-            cancelPress({ event, prop, refs, parts, ports }) {
+            cancelPress({ event, prop, refs, parts, host }) {
                 refs.set("pressSource", null);
                 const target =
                     event.type === "PRESS.CANCEL" || event.type === "BLUR"
                         ? event.target
                         : undefined;
-                endPress("cancel", { prop, refs, parts, ports }, target);
+                endPress("cancel", { prop, refs, parts, host }, target);
             },
 
             handleBlur({ event, prop, context, refs, parts }) {

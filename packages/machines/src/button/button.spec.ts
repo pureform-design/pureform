@@ -1,24 +1,24 @@
 // Pure headless unit tests for the button state machine (zero DOM, zero Zag).
 
 import { createInteractionSource } from "@pureform/binding-core/interaction";
-import { createTestMachine, type FakePorts } from "@pureform/fsm-core/testing";
+import { createTestMachine, type FakeHost } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import * as button from ".";
 
 function setup(
     initialProps: Partial<button.Props> = {},
-    customPorts?: Partial<FakePorts>,
+    customHost?: Partial<FakeHost>,
 ) {
     let currentProps = { ...initialProps };
-    const { service, ports, parts } = createTestMachine(
+    const { service, host, parts } = createTestMachine(
         button.machine,
         currentProps,
-        customPorts,
+        customHost,
     );
     return {
         service,
-        ports,
+        host,
         parts,
         get state() {
             return service.state.get();
@@ -245,10 +245,10 @@ describe("button machine (headless)", () => {
             harness.stop();
         });
 
-        it("tracks fieldsetDisabled through the formControl port", () => {
+        it("tracks fieldsetDisabled through the formControl host", () => {
             const harness = setup({ id: "save" });
 
-            harness.ports.formControl.setFieldsetDisabled(true);
+            harness.host.formControl.setFieldsetDisabled(true);
             expect(button.createApi(harness.service).disabled).toBe(true);
             harness.send({
                 type: "PRESS.START",
@@ -258,7 +258,7 @@ describe("button machine (headless)", () => {
             });
             expect(button.createApi(harness.service).pressed).toBe(false);
 
-            harness.ports.formControl.setFieldsetDisabled(false);
+            harness.host.formControl.setFieldsetDisabled(false);
             expect(button.createApi(harness.service).disabled).toBe(false);
             harness.stop();
         });

@@ -5,12 +5,12 @@ import type {
     PressOrigin,
 } from "@pureform/binding-core/interaction";
 import type {
-    FormControlPort,
+    FormControl,
     Machine,
     MachineSchema,
-    PointerCapturePort,
+    PointerCapture,
     Service,
-    TimerPort,
+    Timer,
 } from "@pureform/fsm-core";
 
 export type CheckedState = boolean | "indeterminate";
@@ -123,10 +123,10 @@ export type CheckboxComputed = {
     readonly interactive: boolean;
 };
 
-export type CheckboxPorts = {
-    readonly timer?: TimerPort;
-    readonly formControl?: FormControlPort;
-    readonly pointerCapture?: PointerCapturePort;
+export type CheckboxHost = {
+    readonly timer?: Timer;
+    readonly formControl?: FormControl;
+    readonly pointerCapture?: PointerCapture;
 };
 
 export interface CheckboxSchema extends MachineSchema {
@@ -136,7 +136,7 @@ export interface CheckboxSchema extends MachineSchema {
     readonly refs: CheckboxRefs;
     readonly computed: CheckboxComputed;
     readonly event: CheckboxEvent;
-    readonly ports: CheckboxPorts;
+    readonly host: CheckboxHost;
 }
 
 export type CheckboxService = Service<CheckboxSchema>;

@@ -23,10 +23,10 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
     return true;
 }
 
-function getTypeahead(params: Pick<Params<SelectSchema>, "refs" | "ports">) {
+function getTypeahead(params: Pick<Params<SelectSchema>, "refs" | "host">) {
     let controller = params.refs.get("typeahead");
     if (!controller) {
-        controller = withTypeahead({ timer: params.ports.timer });
+        controller = withTypeahead({ timer: params.host.timer });
         params.refs.set("typeahead", controller);
     }
     return controller;
@@ -119,7 +119,7 @@ function requestClose(
     getTypeahead(params).clear();
     params.prop("onOpenChange")?.({ open: false });
     if (restoreFocus && params.prop("open") === undefined) {
-        params.ports.focus?.focus("trigger");
+        params.host.focus?.focus("trigger");
     }
 }
 
@@ -326,14 +326,14 @@ export const machine = createMachine<SelectSchema>({
         "ITEM.PRESS.START": {
             guard: ({ computed }) => !computed("isDisabled"),
             actions: [
-                ({ event, prop, refs, ports, send }) => {
+                ({ event, prop, refs, host, send }) => {
                     if (event.type !== "ITEM.PRESS.START") return;
                     endItemPress("cancel", { prop, refs });
                     const id = ++nextItemPressId;
                     refs.set("itemPressId", id);
                     refs.set("itemPressValue", event.value);
                     const releaseTarget = event.target;
-                    const cleanup = ports.pointerCapture?.trackGlobalRelease?.(
+                    const cleanup = host.pointerCapture?.trackGlobalRelease?.(
                         () => {
                             send({
                                 type: "ITEM.PRESS.END",
@@ -633,7 +633,7 @@ export const machine = createMachine<SelectSchema>({
                                     params.event.type === "CONTROLLED.CLOSE" &&
                                     params.event.restoreFocus
                                 ) {
-                                    params.ports.focus?.focus("trigger");
+                                    params.host.focus?.focus("trigger");
                                 }
                             },
                         ],
@@ -917,8 +917,8 @@ export const machine = createMachine<SelectSchema>({
 
     implementations: {
         effects: {
-            trackFormControl({ context, ports }) {
-                return ports.formControl?.track({
+            trackFormControl({ context, host }) {
+                return host.formControl?.track({
                     part: "hiddenSelect",
                     onFieldsetDisabledChange(disabled) {
                         context.set("fieldsetDisabled", disabled);
@@ -933,8 +933,8 @@ export const machine = createMachine<SelectSchema>({
                 };
             },
 
-            trackDismissLayer({ ports, send }) {
-                return ports.dismissLayer?.register({
+            trackDismissLayer({ host, send }) {
+                return host.dismissLayer?.register({
                     part: "content",
                     excludeParts: ["trigger", "control"],
                     onEscape() {
@@ -946,10 +946,10 @@ export const machine = createMachine<SelectSchema>({
                 });
             },
 
-            trackPositioning({ prop, context, ports }) {
+            trackPositioning({ prop, context, host }) {
                 const positioning = prop("positioning");
                 const sameWidth = positioning?.sameWidth ?? true;
-                return ports.position?.track({
+                return host.position?.track({
                     anchorPart: "control",
                     floatingPart: "positioner",
                     placement: positioning?.placement ?? "bottom-start",
@@ -971,13 +971,13 @@ export const machine = createMachine<SelectSchema>({
                 });
             },
 
-            focusContent({ ports }) {
-                if (ports.timer?.requestFrame) {
-                    return ports.timer.requestFrame(() => {
-                        ports.focus?.focus("content");
+            focusContent({ host }) {
+                if (host.timer?.requestFrame) {
+                    return host.timer.requestFrame(() => {
+                        host.focus?.focus("content");
                     });
                 }
-                ports.focus?.focus("content");
+                host.focus?.focus("content");
                 return undefined;
             },
         },

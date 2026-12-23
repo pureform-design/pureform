@@ -31,7 +31,7 @@ export interface MachineSchema {
     action?: string;
     guard?: string;
     effect?: string;
-    ports?: Dict;
+    host?: Dict;
 }
 
 export type SchemaProps<T extends MachineSchema> = T["props"] extends Dict
@@ -73,8 +73,8 @@ export type SchemaEffect<T extends MachineSchema> = T["effect"] extends string
     ? T["effect"]
     : string;
 
-export type SchemaPorts<T extends MachineSchema> = T["ports"] extends Dict
-    ? T["ports"]
+export type SchemaHost<T extends MachineSchema> = T["host"] extends Dict
+    ? T["host"]
     : Dict;
 
 export type PropFn<P extends Dict> = <K extends keyof P>(key: K) => P[K];
@@ -194,7 +194,7 @@ export interface ContextInitParams<T extends MachineSchema> {
     readonly getComputed: () => ComputedFn<SchemaComputed<T>>;
     readonly getRefs: () => Refs<SchemaRefs<T>>;
     readonly getEvent: () => SchemaEvent<T> & EventContext<SchemaEvent<T>>;
-    readonly ports: SchemaPorts<T>;
+    readonly host: SchemaHost<T>;
     readonly parts: PartRegistry;
 }
 
@@ -204,7 +204,7 @@ export interface ComputedParams<T extends MachineSchema> {
     readonly refs: Refs<SchemaRefs<T>>;
     readonly computed: ComputedFn<SchemaComputed<T>>;
     readonly event: SchemaEvent<T>;
-    readonly ports: SchemaPorts<T>;
+    readonly host: SchemaHost<T>;
     readonly parts: PartRegistry;
 }
 
@@ -222,7 +222,7 @@ export interface Params<T extends MachineSchema> {
     readonly choose: (
         transitions: readonly Transition<T>[],
     ) => Transition<T> | undefined;
-    readonly ports: SchemaPorts<T>;
+    readonly host: SchemaHost<T>;
     readonly parts: PartRegistry;
 }
 
@@ -252,7 +252,7 @@ export interface MachineDefinition<T extends MachineSchema> {
     readonly refs?: (params: {
         prop: PropFn<SchemaProps<T>>;
         context: BindableContext<SchemaContext<T>>;
-        ports: SchemaPorts<T>;
+        host: SchemaHost<T>;
         parts: PartRegistry;
     }) => SchemaRefs<T>;
     readonly computed?: {
@@ -281,7 +281,7 @@ export interface Service<T extends MachineSchema> {
     readonly computed: ComputedFn<SchemaComputed<T>>;
     readonly refs: Refs<SchemaRefs<T>>;
     readonly prop: PropFn<SchemaProps<T>>;
-    readonly ports: SchemaPorts<T>;
+    readonly host: SchemaHost<T>;
     readonly parts: PartRegistry;
     readonly send: SendFn<SchemaEvent<T>>;
     readonly event: SchemaEvent<T> & EventContext<SchemaEvent<T>>;

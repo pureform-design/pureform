@@ -6,7 +6,7 @@ export type {
     CheckboxContext as Context,
     CheckboxEvent as Event,
     CheckboxMachine as Machine,
-    CheckboxPorts as Ports,
+    CheckboxHost as Host,
     CheckboxProps as Props,
     CheckboxRefs as Refs,
     CheckboxSchema as Schema,

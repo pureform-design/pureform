@@ -1,7 +1,7 @@
 // Pure, synchronous FSM runtime with re-entrant FIFO queuing, controllable bindables,
 // reactive watch/track, and pluggable storage for framework runners.
 
-import { createPartRegistry } from "./ports";
+import { createPartRegistry } from "./host";
 import {
     findTransitionLayers,
     getExitEnterStates,
@@ -34,7 +34,7 @@ import type {
     SchemaComputed,
     SchemaContext,
     SchemaEvent,
-    SchemaPorts,
+    SchemaHost,
     SchemaProps,
     SchemaRefs,
     SchemaState,
@@ -187,7 +187,7 @@ export function createTracker(isStopped: () => boolean): WatchTracker {
 export interface ServiceOptions<T extends MachineSchema> {
     readonly props?: MachineProps<T> | undefined;
     readonly getProps?: (() => SchemaProps<T>) | undefined;
-    readonly ports?: Partial<SchemaPorts<T>> | undefined;
+    readonly host?: Partial<SchemaHost<T>> | undefined;
     readonly parts?: PartRegistry | undefined;
     readonly createBindable?: BindableFactory | undefined;
     readonly onChange?: VoidFn | undefined;
@@ -215,7 +215,7 @@ export function createService<T extends MachineSchema>(
         machine.props?.({ props: compactProps(rawProps) }) ??
         (rawProps as SchemaProps<T>);
 
-    const ports = (options.ports ?? {}) as SchemaPorts<T>;
+    const host = (options.host ?? {}) as SchemaHost<T>;
     const parts = options.parts ?? createPartRegistry();
     const bindableFactory: BindableFactory =
         options.createBindable ??
@@ -246,7 +246,7 @@ export function createService<T extends MachineSchema>(
         getComputed: () => computed,
         getRefs: () => refs,
         getEvent,
-        ports,
+        host,
         parts,
     });
 
@@ -273,7 +273,7 @@ export function createService<T extends MachineSchema>(
     };
 
     const refs = createRefs<SchemaRefs<T>>(
-        machine.refs?.({ prop, context: ctx, ports, parts }) ??
+        machine.refs?.({ prop, context: ctx, host, parts }) ??
             ({} as SchemaRefs<T>),
     );
 
@@ -290,7 +290,7 @@ export function createService<T extends MachineSchema>(
             refs,
             computed,
             event: currentEvent,
-            ports,
+            host,
             parts,
         });
     };
@@ -365,7 +365,7 @@ export function createService<T extends MachineSchema>(
         guard: evalGuard,
         track: tracker.track,
         choose,
-        ports,
+        host,
         parts,
     });
 
@@ -524,7 +524,7 @@ export function createService<T extends MachineSchema>(
         computed,
         refs,
         prop,
-        ports,
+        host,
         parts,
         send,
         get event() {

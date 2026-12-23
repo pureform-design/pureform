@@ -9,11 +9,11 @@ import {
     type Machine,
     type MachineProps,
     type MachineSchema,
-    type SchemaPorts,
+    type SchemaHost,
     type SchemaProps,
     type Service,
 } from "@pureform/fsm-core";
-import { createWebPorts, mergeWebProps } from "@pureform/fsm-web";
+import { createWebHost, mergeWebProps } from "@pureform/fsm-web";
 import {
     type Accessor,
     createEffect,
@@ -87,7 +87,7 @@ function createSolidBindable<V>(config: () => BindableConfig<V>): Bindable<V> {
     };
 }
 
-/** Runs an `@pureform/fsm-core` machine with Solid 2 per-key signals and `fsm-web` ports. */
+/** Runs an `@pureform/fsm-core` machine with Solid 2 per-key signals and `fsm-web` host. */
 export function useMachine<T extends MachineSchema>(
     machine: Machine<T>,
     userProps: MachineProps<T> | Accessor<MachineProps<T>> = {},
@@ -106,13 +106,13 @@ export function useMachine<T extends MachineSchema>(
     });
 
     const parts = createPartRegistry();
-    const ports = createWebPorts(parts) as unknown as Partial<SchemaPorts<T>>;
+    const host = createWebHost(parts) as unknown as Partial<SchemaHost<T>>;
 
     const service = untrack(() =>
         createService(machine, {
             props: readUserProps(),
             getProps: () => readNow(propsMemo),
-            ports,
+            host,
             parts,
             createBindable: createSolidBindable,
         }),

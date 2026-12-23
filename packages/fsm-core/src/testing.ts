@@ -1,77 +1,77 @@
-// Pure-Node headless test harness and controllable fake ports for @pureform/fsm-core.
+// Pure-Node headless test harness and controllable fake host for @pureform/fsm-core.
 
-import { createPartRegistry } from "./ports";
+import { createPartRegistry } from "./host";
 import type {
-    ClipboardPort,
+    Clipboard,
     DismissLayerOptions,
-    DismissLayerPort,
-    FocusPort,
+    DismissLayer,
+    Focus,
     FormControlOptions,
-    FormControlPort,
-    FsmPorts,
-    LiveAnnouncePort,
-    MeasurePort,
-    PointerCapturePort,
+    FormControl,
+    FsmHost,
+    LiveAnnounce,
+    Measure,
+    PointerCapture,
     PositionOptions,
-    PositionPort,
-    PresencePort,
+    Position,
+    Presence,
     Rect,
-    ScrollLockPort,
-    TimerPort,
-} from "./ports";
+    ScrollLock,
+    Timer,
+} from "./host";
 import { createService } from "./runtime";
 import type { Machine, MachineProps, MachineSchema, VoidFn } from "./types";
 
-export interface FakePorts extends FsmPorts {
-    readonly focus: FocusPort & {
+export interface FakeHost extends FsmHost {
+    readonly focus: Focus & {
         readonly focused: unknown[];
         readonly blurred: unknown[];
         readonly trapped: unknown[];
         active: unknown | null;
     };
-    readonly dismissLayer: DismissLayerPort & {
+    readonly dismissLayer: DismissLayer & {
         readonly layers: DismissLayerOptions[];
         triggerEscape(): void;
         triggerInteractOutside(): void;
     };
-    readonly timer: TimerPort & {
+    readonly timer: Timer & {
         advanceBy(ms: number): void;
         flushAll(): void;
         readonly pendingCount: number;
     };
-    readonly measure: MeasurePort & {
+    readonly measure: Measure & {
         setRect(part: string, rect: Rect): void;
     };
-    readonly position: PositionPort & {
+    readonly position: Position & {
         readonly activeTrackers: PositionOptions[];
     };
-    readonly pointerCapture: PointerCapturePort & {
+    readonly pointerCapture: PointerCapture & {
         readonly captured: Array<{ target: unknown; pointerId: number }>;
     };
-    readonly formControl: FormControlPort & {
+    readonly formControl: FormControl & {
         triggerReset(part?: string): void;
         setFieldsetDisabled(disabled: boolean, part?: string): void;
     };
-    readonly clipboard: ClipboardPort & {
+    readonly clipboard: Clipboard & {
         lastWritten: string | null;
         shouldReject: Error | null;
     };
-    readonly presence: PresencePort & {
+    readonly presence: Presence & {
         finishExit(): void;
         readonly pendingExits: number;
     };
-    readonly liveAnnounce: LiveAnnouncePort & {
+    readonly liveAnnounce: LiveAnnounce & {
         readonly messages: Array<{
             message: string;
             politeness: "polite" | "assertive";
         }>;
     };
-    readonly scrollLock: ScrollLockPort & {
+    readonly scrollLock: ScrollLock & {
         readonly lockedCount: number;
     };
 }
 
-export function createFakePorts(): FakePorts {
+export function createFakeHost(): FakeHost {
     // Focus
     const focused: unknown[] = [];
     const blurred: unknown[] = [];
@@ -348,23 +348,23 @@ export function createFakePorts(): FakePorts {
     };
 }
 
-/** Creates and starts a headless FSM service wired to controllable fake ports. */
+/** Creates and starts a headless FSM service wired to controllable fake host. */
 export function createTestMachine<T extends MachineSchema>(
     machine: Machine<T>,
     props: MachineProps<T> = {},
-    customPorts?: Partial<FakePorts>,
+    customHost?: Partial<FakeHost>,
 ) {
-    const ports = Object.assign(createFakePorts(), customPorts);
+    const host = Object.assign(createFakeHost(), customHost);
     const parts = createPartRegistry();
     const service = createService(machine, {
         props,
-        ports: ports as unknown as Partial<
-            T["ports"] extends Record<string, unknown>
-                ? T["ports"]
+        host: host as unknown as Partial<
+            T["host"] extends Record<string, unknown>
+                ? T["host"]
                 : Record<string, unknown>
         >,
         parts,
     });
     service.start();
-    return { service, ports, parts };
+    return { service, host, parts };
 }

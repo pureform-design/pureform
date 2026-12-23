@@ -12,7 +12,7 @@ export type {
     SelectElementIds as ElementIds,
     SelectEvent as Event,
     SelectMachine as Machine,
-    SelectPorts as Ports,
+    SelectHost as Host,
     SelectPositioningOptions as PositioningOptions,
     SelectProps as Props,
     SelectRefs as Refs,

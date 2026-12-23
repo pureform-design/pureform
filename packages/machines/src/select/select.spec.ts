@@ -34,13 +34,13 @@ function setup(initialProps: Partial<select.Props<unknown>> = {}) {
         collection: makeCollection(),
         ...initialProps,
     };
-    const { service, ports, parts } = createTestMachine(
+    const { service, host, parts } = createTestMachine(
         select.machine,
         currentProps,
     );
     return {
         service,
-        ports,
+        host,
         parts,
         get state() {
             return service.state.get();
@@ -78,7 +78,7 @@ describe("select machine (headless)", () => {
             value: ["banana"],
             items: [FRUITS[1]],
         });
-        expect(harness.ports.focus.focused).toContain("trigger");
+        expect(harness.host.focus.focused).toContain("trigger");
         harness.stop();
     });
 
@@ -144,17 +144,17 @@ describe("select machine (headless)", () => {
         harness.stop();
     });
 
-    it("dismisses via Escape and outside interaction through dismissLayer port", () => {
+    it("dismisses via Escape and outside interaction through dismissLayer host", () => {
         const harness = setup();
         harness.send({ type: "TRIGGER.CLICK" });
         expect(select.createApi(harness.service).open).toBe(true);
 
-        harness.ports.dismissLayer.triggerEscape();
+        harness.host.dismissLayer.triggerEscape();
         expect(select.createApi(harness.service).open).toBe(false);
-        expect(harness.ports.focus.focused).toContain("trigger");
+        expect(harness.host.focus.focused).toContain("trigger");
 
         harness.send({ type: "TRIGGER.CLICK" });
-        harness.ports.dismissLayer.triggerInteractOutside();
+        harness.host.dismissLayer.triggerInteractOutside();
         expect(select.createApi(harness.service).open).toBe(false);
         expect(select.createApi(harness.service).focused).toBe(false);
         harness.stop();
@@ -195,12 +195,12 @@ describe("select machine (headless)", () => {
         harness.stop();
     });
 
-    it("tracks fieldsetDisabled through formControl port and closes when disabled", () => {
+    it("tracks fieldsetDisabled through formControl host and closes when disabled", () => {
         const harness = setup();
         harness.send({ type: "TRIGGER.CLICK" });
         expect(select.createApi(harness.service).open).toBe(true);
 
-        harness.ports.formControl.setFieldsetDisabled(true);
+        harness.host.formControl.setFieldsetDisabled(true);
         expect(select.createApi(harness.service).disabled).toBe(true);
         expect(select.createApi(harness.service).open).toBe(false);
         harness.stop();

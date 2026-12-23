@@ -1,22 +1,22 @@
-// React Native FSM runner, native effect port drivers, and RN prop normalizer.
+// React Native FSM runner, native effect host drivers, and RN prop normalizer.
 // Zero DOM dependencies.
 
 import type {
     DismissLayerOptions,
-    DismissLayerPort,
-    FocusPort,
-    FsmPorts,
-    LiveAnnouncePort,
+    DismissLayer,
+    Focus,
+    FsmHost,
+    LiveAnnounce,
     Machine,
     MachineProps,
     MachineSchema,
-    MeasurePort,
+    Measure,
     PartRegistry,
-    PresencePort,
+    Presence,
     Rect,
-    SchemaPorts,
+    SchemaHost,
     Service,
-    TimerPort,
+    Timer,
 } from "@pureform/fsm-core";
 import { useBaseMachine, usePartRef } from "@pureform/fsm-react-utils";
 
@@ -50,7 +50,7 @@ export function dismissTopNativeLayer(): boolean {
     return true;
 }
 
-export function createNativeDismissLayerPort(): DismissLayerPort {
+export function createNativeDismissLayer(): DismissLayer {
     return {
         register(options) {
             nativeLayers.push(options);
@@ -62,7 +62,7 @@ export function createNativeDismissLayerPort(): DismissLayerPort {
     };
 }
 
-export function createNativeFocusPort(parts: PartRegistry): FocusPort {
+export function createNativeFocus(parts: PartRegistry): Focus {
     const resolve = (
         partOrTarget: string | unknown,
     ): NativeFocusableHandle | null => {
@@ -88,7 +88,7 @@ export function createNativeFocusPort(parts: PartRegistry): FocusPort {
     };
 }
 
-export function createNativeTimerPort(): TimerPort {
+export function createNativeTimer(): Timer {
     return {
         setTimeout(callback, delayMs) {
             const id = globalThis.setTimeout(callback, delayMs);
@@ -122,7 +122,7 @@ export function measureNativeView(
     });
 }
 
-export function createNativeMeasurePort(parts: PartRegistry): MeasurePort {
+export function createNativeMeasure(parts: PartRegistry): Measure {
     const cache = new Map<string, Rect>();
 
     return {
@@ -137,9 +137,9 @@ export function createNativeMeasurePort(parts: PartRegistry): MeasurePort {
     };
 }
 
-export function createNativeLiveAnnouncePort(
+export function createNativeLiveAnnounce(
     adapter?: NativeAccessibilityAdapter,
-): LiveAnnouncePort {
+): LiveAnnounce {
     return {
         announce(message) {
             adapter?.announceForAccessibility?.(message);
@@ -147,7 +147,7 @@ export function createNativeLiveAnnouncePort(
     };
 }
 
-export function createNativePresencePort(): PresencePort {
+export function createNativePresence(): Presence {
     return {
         waitForExit(_partOrTarget, onExitComplete) {
             onExitComplete();
@@ -156,30 +156,30 @@ export function createNativePresencePort(): PresencePort {
     };
 }
 
-export function createNativePorts(
+export function createNativeHost(
     parts: PartRegistry,
     options?: {
         readonly accessibility?: NativeAccessibilityAdapter | undefined;
     },
-): FsmPorts {
+): FsmHost {
     return {
-        focus: createNativeFocusPort(parts),
-        dismissLayer: createNativeDismissLayerPort(),
-        timer: createNativeTimerPort(),
-        measure: createNativeMeasurePort(parts),
-        liveAnnounce: createNativeLiveAnnouncePort(options?.accessibility),
-        presence: createNativePresencePort(),
+        focus: createNativeFocus(parts),
+        dismissLayer: createNativeDismissLayer(),
+        timer: createNativeTimer(),
+        measure: createNativeMeasure(parts),
+        liveAnnounce: createNativeLiveAnnounce(options?.accessibility),
+        presence: createNativePresence(),
     };
 }
 
-/** Runs an `@pureform/fsm-core` machine in React Native with native effect ports. */
+/** Runs an `@pureform/fsm-core` machine in React Native with native effect host. */
 export function useMachine<T extends MachineSchema>(
     machine: Machine<T>,
     props: MachineProps<T> = {},
 ): Service<T> {
     return useBaseMachine(machine, props, {
-        createPorts: (parts) =>
-            createNativePorts(parts) as unknown as Partial<SchemaPorts<T>>,
+        createHost: (parts) =>
+            createNativeHost(parts) as unknown as Partial<SchemaHost<T>>,
     });
 }
 

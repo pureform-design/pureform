@@ -8,7 +8,7 @@ import {
     type MachineProps,
     type MachineSchema,
     type PartRegistry,
-    type SchemaPorts,
+    type SchemaHost,
     type Service,
 } from "@pureform/fsm-core";
 import {
@@ -23,8 +23,8 @@ const useIsomorphicLayoutEffect =
     typeof document !== "undefined" ? useLayoutEffect : useEffect;
 
 export interface UseReactMachineOptions<T extends MachineSchema> {
-    readonly createPorts?:
-        | ((parts: PartRegistry) => Partial<SchemaPorts<T>>)
+    readonly createHost?:
+        | ((parts: PartRegistry) => Partial<SchemaHost<T>>)
         | undefined;
 }
 
@@ -50,10 +50,10 @@ function createHolder<T extends MachineSchema>(
     };
 
     const parts = createPartRegistry();
-    const ports = options?.createPorts?.(parts);
+    const host = options?.createHost?.(parts);
     const service = createService(machine, {
         props: initialProps,
-        ports,
+        host,
         parts,
         onChange: notify,
     });

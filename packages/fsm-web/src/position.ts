@@ -1,9 +1,9 @@
-// Lightweight floating positioning port driver for @pureform/fsm-web.
+// Lightweight floating positioning host driver for @pureform/fsm-web.
 
 import type {
     PartRegistry,
     Placement,
-    PositionPort,
+    Position,
     PositionResult,
 } from "@pureform/fsm-core";
 
@@ -94,7 +94,7 @@ function computeCoordinates(
     };
 }
 
-export function createWebPositionPort(parts: PartRegistry): PositionPort {
+export function createWebPosition(parts: PartRegistry): Position {
     return {
         track(options) {
             const update = () => {
