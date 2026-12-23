@@ -154,9 +154,14 @@ export function createWebPosition(parts: PartRegistry): Position {
                         const parentRect = offsetParent.getBoundingClientRect();
                         x =
                             result.x -
-                            parentRect.left +
+                            parentRect.left -
+                            offsetParent.clientLeft +
                             offsetParent.scrollLeft;
-                        y = result.y - parentRect.top + offsetParent.scrollTop;
+                        y =
+                            result.y -
+                            parentRect.top -
+                            offsetParent.clientTop +
+                            offsetParent.scrollTop;
                     } else {
                         x = result.x + win.scrollX;
                         y = result.y + win.scrollY;

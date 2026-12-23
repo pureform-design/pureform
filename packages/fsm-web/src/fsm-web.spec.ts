@@ -7,6 +7,7 @@ import {
     createWebDismissLayer,
     createWebFocus,
     createWebFormControl,
+    createWebPosition,
     createWebPresence,
     createWebScrollLock,
     isEventClaimed,
@@ -334,5 +335,82 @@ describe("Web presence host", () => {
         expect(onExitComplete).toHaveBeenCalledTimes(1);
 
         cancel();
+    });
+});
+
+describe("createWebPosition", () => {
+    it("aligns absolute positioning to a bordered offset parent's padding box", () => {
+        const container = document.createElement("div");
+        container.getBoundingClientRect = () =>
+            ({
+                left: 20,
+                top: 30,
+                right: 320,
+                bottom: 230,
+                width: 300,
+                height: 200,
+            }) as DOMRect;
+        Object.defineProperty(container, "clientLeft", { value: 10 });
+        Object.defineProperty(container, "clientTop", { value: 8 });
+        Object.defineProperty(container, "scrollLeft", { value: 5 });
+        Object.defineProperty(container, "scrollTop", { value: 7 });
+
+        const anchor = document.createElement("button");
+        anchor.getBoundingClientRect = () =>
+            ({
+                left: 50,
+                top: 60,
+                right: 150,
+                bottom: 92,
+                width: 100,
+                height: 32,
+            }) as DOMRect;
+
+        const floating = document.createElement("div");
+        floating.getBoundingClientRect = () =>
+            ({
+                left: 0,
+                top: 0,
+                right: 100,
+                bottom: 40,
+                width: 100,
+                height: 40,
+            }) as DOMRect;
+        Object.defineProperty(floating, "offsetParent", { value: container });
+
+        container.append(anchor, floating);
+        document.body.appendChild(container);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const onUpdate = vi.fn();
+        const position = createWebPosition(parts);
+        const stop = position.track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "bottom-start",
+            strategy: "absolute",
+            offset: 4,
+            flip: false,
+            shift: false,
+            onUpdate,
+        });
+
+        expect(floating.style.position).toBe("absolute");
+        // x = 50 - 20 (parentRect.left) - 10 (clientLeft) + 5 (scrollLeft) = 25
+        // y = 96 - 30 (parentRect.top) - 8 (clientTop) + 7 (scrollTop) = 65
+        expect(floating.style.left).toBe("25px");
+        expect(floating.style.top).toBe("65px");
+        expect(onUpdate).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                x: 25,
+                y: 65,
+                placement: "bottom-start",
+            }),
+        );
+
+        stop();
     });
 });
