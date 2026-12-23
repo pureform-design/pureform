@@ -1,4 +1,5 @@
-import { createService } from "@pureform/fsm-core";
+import { createPartRegistry, createService } from "@pureform/fsm-core";
+import { createWebPosition } from "@pureform/fsm-web";
 import * as select from "@pureform/machines/select";
 import { describe, expect, it } from "vitest";
 
@@ -101,5 +102,51 @@ describe("connectSelectWeb", () => {
         expect(content.scrollTop).toBeGreaterThan(0);
 
         content.remove();
+    });
+
+    it("aligns absolute select positioning to a bordered offset parent in a real browser", () => {
+        const container = document.createElement("div");
+        container.style.position = "relative";
+        container.style.border = "10px solid transparent";
+        container.style.padding = "12px";
+        container.style.margin = "20px";
+
+        const anchor = document.createElement("button");
+        anchor.style.display = "block";
+        anchor.style.width = "100px";
+        anchor.style.height = "32px";
+
+        const floating = document.createElement("div");
+        floating.style.width = "100px";
+        floating.style.height = "40px";
+
+        container.append(anchor, floating);
+        document.body.appendChild(container);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const position = createWebPosition(parts);
+        const stop = position.track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "bottom-start",
+            strategy: "absolute",
+            offset: 4,
+            flip: false,
+            shift: false,
+        });
+
+        const anchorRect = anchor.getBoundingClientRect();
+        const floatingRect = floating.getBoundingClientRect();
+        expect(floating.style.position).toBe("absolute");
+        expect(Math.round(floatingRect.left)).toBe(Math.round(anchorRect.left));
+        expect(Math.round(floatingRect.top)).toBe(
+            Math.round(anchorRect.bottom + 4),
+        );
+
+        stop();
+        container.remove();
     });
 });
