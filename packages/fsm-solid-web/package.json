@@ -1,0 +1,51 @@
+{
+    "name": "@pureform/fsm-solid-web",
+    "version": "0.1.0-rc.8",
+    "description": "Solid 2 Web FSM runner wired to @pureform/fsm-web and Solid DOM JSX prop normalizer",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/fsm-solid-web"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.mjs"
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-solid": "workspace:^",
+        "@pureform/fsm-web": "workspace:^"
+    },
+    "devDependencies": {
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@solidjs/web": "catalog:",
+        "@types/node": "catalog:",
+        "jsdom": "catalog:",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    },
+    "peerDependencies": {
+        "@solidjs/web": "^2.0.0",
+        "solid-js": "^2.0.0"
+    }
+}
