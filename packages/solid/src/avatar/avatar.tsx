@@ -99,16 +99,19 @@ function Image(props: AvatarImageProps): JSX.Element {
         undefined,
         { ownedWrite: true },
     );
-    const service = useMachine(avatar.machine, () => ({
-        dir: dir(),
-        ...avatarMachineProps({
-            id,
-            onStatusChange: (details: { status: "loaded" | "error" }) => {
-                setLoaded(details.status === "loaded");
-                root.onStatusChange?.(details);
-            },
-        }),
-    }));
+    const service = useMachine(avatar.machine, () => {
+        const onStatusChange = root.onStatusChange;
+        return {
+            dir: dir(),
+            ...avatarMachineProps({
+                id,
+                onStatusChange: (details: { status: "loaded" | "error" }) => {
+                    setLoaded(details.status === "loaded");
+                    onStatusChange?.(details);
+                },
+            }),
+        };
+    });
     const api = createMemo(() =>
         connectAvatarWeb(service, normalizeSolidProps),
     );
