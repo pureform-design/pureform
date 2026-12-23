@@ -1,13 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { createService } from "@pureform/fsm-core";
+import { describe, expect, it, vi } from "vitest";
 
 import * as table from ".";
-import { run, settle } from "../testing/vanilla";
-import type { MachineCallback, MachineProps } from "../testing/vanilla";
-
-afterEach(() => {
-    document.body.innerHTML = "";
-});
 
 const {
     ariaSort,
@@ -19,6 +13,25 @@ const {
     toggleAll,
     toggleRow,
 } = table;
+
+function start(props: table.Props = {}) {
+    const service = createService(table.machine, {
+        props: { id: "elements", rows: ["h", "he"], ...props },
+        host: {},
+    });
+    service.start();
+    const api = () => table.createApi(service);
+    return {
+        service,
+        api,
+        update(next: table.Props) {
+            service.updateProps({ id: "elements", rows: ["h", "he"], ...next });
+        },
+        stop() {
+            service.stop();
+        },
+    };
+}
 
 describe("sort arithmetic", () => {
     it("starts a column ascending, turns it, then clears it", () => {
@@ -34,12 +47,14 @@ describe("sort arithmetic", () => {
     });
 
     it("turns back rather than clearing when it isn't clearable, and can start descending", () => {
-        const start = { start: "descending", clearable: false } as const;
-        const first = nextSort(null, "name", start);
+        const startOpts = { start: "descending", clearable: false } as const;
+        const first = nextSort(null, "name", startOpts);
         expect(first?.direction).toBe("descending");
-        const second = nextSort(first, "name", start);
+        const second = nextSort(first, "name", startOpts);
         expect(second?.direction).toBe("ascending");
-        expect(nextSort(second, "name", start)?.direction).toBe("descending");
+        expect(nextSort(second, "name", startOpts)?.direction).toBe(
+            "descending",
+        );
     });
 
     it("gives a column's aria-sort", () => {
@@ -103,107 +118,67 @@ describe("selection arithmetic", () => {
     });
 });
 
-const mount = (props: MachineProps<table.Schema> = {}) => {
-    const root = document.createElement("div");
-    const header = document.createElement("div");
-    const sortButton = document.createElement("button");
-    sortButton.textContent = "Name";
-    const row = document.createElement("div");
-    header.append(sortButton);
-    root.append(header, row);
-    document.body.append(root);
-    const running = run(
-        table.machine,
-        table.connect,
-        { id: "elements", rows: ["h", "he"], ...props },
-        (api, spread) => {
-            spread(root, api.getRootProps());
-            spread(
-                header,
-                api.getHeaderCellProps({ column: "name", sortable: true }),
-            );
-            spread(sortButton, api.getSortHeaderProps({ column: "name" }));
-            spread(row, api.getRowProps({ value: "h" }));
-        },
-    );
-    return { ...running, header, sortButton, row };
-};
-
-describe("the table machine", () => {
-    it("sorts from the header's button, by click and by keyboard, and says so in aria-sort", async () => {
-        const onSortChange =
-            vi.fn<MachineCallback<table.Schema, "onSortChange">>();
-        const { header, sortButton, api, stop } = mount({ onSortChange });
-        expect(header.getAttribute("role")).toBe("columnheader");
-        expect(header.getAttribute("aria-sort")).toBe("none");
-        await userEvent.click(sortButton);
-        expect(header.getAttribute("aria-sort")).toBe("ascending");
-        expect(sortButton.dataset["sorted"]).toBe("");
-        sortButton.focus();
-        await userEvent.keyboard("{Enter}");
-        expect(header.getAttribute("aria-sort")).toBe("descending");
-        await userEvent.keyboard(" ");
-        expect(header.getAttribute("aria-sort")).toBe("none");
+describe("the table machine (platform-agnostic FSM)", () => {
+    it("cycles sort via toggleSort and reports ariaSort", () => {
+        const onSortChange = vi.fn();
+        const { api, stop } = start({ onSortChange });
+        expect(api().ariaSort("name")).toBe("none");
+        api().toggleSort("name");
+        expect(api().ariaSort("name")).toBe("ascending");
+        api().toggleSort("name");
+        expect(api().ariaSort("name")).toBe("descending");
+        api().toggleSort("name");
+        expect(api().ariaSort("name")).toBe("none");
         expect(api().sort).toBeNull();
         expect(onSortChange).toHaveBeenLastCalledWith({ sort: null });
         stop();
     });
 
     it("follows a controlled sort", () => {
-        const { header, setProps, stop } = mount({
+        const { api, update, stop } = start({
             sort: { column: "name", direction: "descending" },
         });
-        expect(header.getAttribute("aria-sort")).toBe("descending");
-        setProps({ id: "elements", rows: ["h", "he"], sort: null });
-        expect(header.getAttribute("aria-sort")).toBe("none");
+        expect(api().ariaSort("name")).toBe("descending");
+        update({ sort: null });
+        expect(api().ariaSort("name")).toBe("none");
         stop();
     });
 
-    it("selects rows only with a selection mode, and marks them aria-selected", async () => {
-        const plain = mount();
-        expect(plain.row.hasAttribute("aria-selected")).toBe(false);
+    it("selects rows only with a selection mode", () => {
+        const plain = start();
         plain.api().toggleRow("h");
-        await settle();
         expect(plain.api().selection).toEqual([]);
         plain.stop();
 
-        const onSelectionChange =
-            vi.fn<MachineCallback<table.Schema, "onSelectionChange">>();
-        const { row, api, stop } = mount({
+        const onSelectionChange = vi.fn();
+        const { api, stop } = start({
             selectionMode: "multiple",
             onSelectionChange,
         });
-        expect(row.getAttribute("aria-selected")).toBe("false");
         api().toggleRow("h");
-        await settle();
-        expect(row.getAttribute("aria-selected")).toBe("true");
+        expect(api().isSelected("h")).toBe(true);
         expect(api().selectAll).toBe("indeterminate");
         api().toggleAll();
-        await settle();
         expect(api().selection).toEqual(["h", "he"]);
         expect(api().selectAll).toBe(true);
         api().toggleAll();
-        await settle();
         expect(api().selection).toEqual([]);
         expect(onSelectionChange).toHaveBeenLastCalledWith({ selection: [] });
         stop();
     });
 
-    it("has no select-all in single mode", async () => {
-        const { api, stop } = mount({ selectionMode: "single" });
+    it("has no select-all in single mode", () => {
+        const { api, stop } = start({ selectionMode: "single" });
         api().toggleRow("h");
-        await settle();
         api().toggleRow("he");
-        await settle();
         expect(api().selection).toEqual(["he"]);
         api().toggleAll();
-        await settle();
         expect(api().selection).toEqual(["he"]);
         stop();
     });
 
     it("names its checkboxes in English unless translated", () => {
-        const { api, stop } = mount({
+        const { api, stop } = start({
             translations: { selectAll: "Tout sélectionner" },
         });
         expect(api().translations).toEqual({

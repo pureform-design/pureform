@@ -1,13 +1,15 @@
-// Material's snackbar: pureform's own machine, in Zag's shape.
-export { anatomy } from "./snackbar.anatomy";
-export { connect } from "./snackbar.connect";
+// Material's snackbar: platform-agnostic state machine on @pureform/fsm-core.
+export { createApi } from "./snackbar.api";
 export { machine } from "./snackbar.machine";
-export * from "./snackbar.props";
 export type {
     ElementIds,
     OpenChangeDetails,
     OpenChangeReason,
+    ResolvedSnackbarProps,
     SnackbarApi as Api,
+    SnackbarContext as Context,
+    SnackbarEvent as Event,
+    SnackbarHost as Host,
     SnackbarMachine as Machine,
     SnackbarProps as Props,
     SnackbarSchema as Schema,

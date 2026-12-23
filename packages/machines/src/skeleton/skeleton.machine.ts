@@ -1,10 +1,14 @@
-import { createMachine } from "@zag-js/core";
+import { createMachine } from "@pureform/fsm-core";
 
 import type { SkeletonSchema } from "./skeleton.types";
 
+/** Pure headless skeleton state machine (zero DOM, zero Zag). */
 export const machine = createMachine<SkeletonSchema>({
+    id: "skeleton",
+
     props({ props }) {
         return {
+            id: props.id ?? "skeleton",
             defaultLoading: true,
             ...props,
         };
@@ -29,11 +33,16 @@ export const machine = createMachine<SkeletonSchema>({
     },
 
     watch({ track, context, send }) {
-        track([() => context.get("loading")], () => {
-            send({
-                type: context.get("loading") ? "LOADING.START" : "LOADING.END",
-            });
-        });
+        track(
+            () => [context.get("loading")],
+            () => {
+                send({
+                    type: context.get("loading")
+                        ? "LOADING.START"
+                        : "LOADING.END",
+                });
+            },
+        );
     },
 
     on: {

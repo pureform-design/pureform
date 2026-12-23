@@ -13,25 +13,16 @@ import {
     dockedDatePickerAnatomy,
     fileUploadAnatomy,
     inputChipAnatomy,
-    navigationBarAnatomy,
-    navigationRailAnatomy,
     paginatorAnatomy,
     ratingAnatomy,
     searchViewAnatomy,
-    skeletonAnatomy,
     sliderAnatomy,
     splitterAnatomy,
     colorPickerAnatomy,
-    snackbarAnatomy,
     stepperAnatomy,
-    dataTableAnatomy,
     tagsInputAnatomy,
     numberFieldAnatomy,
     codeFieldAnatomy,
-    textAreaAnatomy,
-    textFieldAnatomy,
-    timeInputAnatomy,
-    timePickerAnatomy,
     toastAnatomy,
     treeAnatomy,
 } from "@pureform/anatomy";
@@ -53,26 +44,17 @@ import {
     dockedAnatomy as dockedDatePicker,
 } from "./date-picker/date-picker.anatomy";
 import { anatomy as fileUpload } from "./file-upload/file-upload.anatomy";
-import { anatomy as navigation } from "./navigation/navigation.anatomy";
 import { anatomy as numberInput } from "./number-input/number-input.anatomy";
 import { anatomy as paginator } from "./paginator/paginator.anatomy";
 import { anatomy as pinInput } from "./pin-input/pin-input.anatomy";
 import { anatomy as rating } from "./rating-group";
-import { anatomy as skeleton } from "./skeleton/skeleton.anatomy";
 import { anatomy as slider } from "./slider/slider.anatomy";
-import { anatomy as snackbar } from "./snackbar/snackbar.anatomy";
 import { anatomy as splitter } from "./splitter/splitter.anatomy";
 import { anatomy as stepper } from "./stepper/stepper.anatomy";
-import { anatomy as table } from "./table/table.anatomy";
 import {
     anatomy as tagsInput,
     chipAnatomy as inputChip,
 } from "./tags-input/tags-input.anatomy";
-import { anatomy as textField } from "./text-field/text-field.anatomy";
-import {
-    anatomy as timePicker,
-    timeInputAnatomy as timeInput,
-} from "./time-picker/time-picker.anatomy";
 import { anatomy as toast } from "./toast";
 import { anatomy as tree } from "./tree-view/tree-view.anatomy";
 
@@ -98,24 +80,15 @@ const pairs: Record<string, Pair> = {
         preset: dockedDatePickerAnatomy,
     },
     dateInput: { machine: dateInput, preset: dateInputAnatomy },
-    navigationBar: { machine: navigation, preset: navigationBarAnatomy },
-    navigationRail: { machine: navigation, preset: navigationRailAnatomy },
     paginator: { machine: paginator, preset: paginatorAnatomy },
     rating: { machine: rating, preset: ratingAnatomy },
     searchView: { machine: searchView, preset: searchViewAnatomy },
-    skeleton: { machine: skeleton, preset: skeletonAnatomy },
     slider: { machine: slider, preset: sliderAnatomy },
-    snackbar: { machine: snackbar, preset: snackbarAnatomy },
     stepper: { machine: stepper, preset: stepperAnatomy },
-    dataTable: { machine: table, preset: dataTableAnatomy },
     tagsInput: { machine: tagsInput, preset: tagsInputAnatomy },
     numberField: { machine: numberInput, preset: numberFieldAnatomy },
     codeField: { machine: pinInput, preset: codeFieldAnatomy },
     inputChip: { machine: inputChip, preset: inputChipAnatomy },
-    textField: { machine: textField, preset: textFieldAnatomy },
-    textArea: { machine: textField, preset: textAreaAnatomy },
-    timePicker: { machine: timePicker, preset: timePickerAnatomy },
-    timeInput: { machine: timeInput, preset: timeInputAnatomy },
     toast: { machine: toast, preset: toastAnatomy },
     tree: { machine: tree, preset: treeAnatomy },
 };

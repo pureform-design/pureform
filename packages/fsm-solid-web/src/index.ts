@@ -24,7 +24,59 @@ export function useMachine<T extends MachineSchema>(
     });
 }
 
-/** Normalizes generic web prop names (like `className` -> `class`, `htmlFor` -> `for`) for Solid JSX. */
+const SOLID_RENAMED: Record<string, string> = {
+    onFocus: "onFocusIn",
+    onBlur: "onFocusOut",
+    onDoubleClick: "onDblClick",
+    onChange: "onInput",
+    defaultChecked: "checked",
+    defaultValue: "value",
+    htmlFor: "for",
+    className: "class",
+    tabIndex: "tabindex",
+    readOnly: "readonly",
+    autoComplete: "autocomplete",
+    autoCorrect: "autocorrect",
+    autoCapitalize: "autocapitalize",
+    autoFocus: "autofocus",
+    spellCheck: "spellcheck",
+    maxLength: "maxlength",
+    minLength: "minlength",
+    inputMode: "inputmode",
+    enterKeyHint: "enterkeyhint",
+    contentEditable: "contenteditable",
+    dateTime: "datetime",
+    crossOrigin: "crossorigin",
+    referrerPolicy: "referrerpolicy",
+    accessKey: "accesskey",
+};
+
+const hyphenatedCache = new Map<string, string>();
+
+function hyphenateStyleKey(name: string): string {
+    let result = hyphenatedCache.get(name);
+    if (result === undefined) {
+        result = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+        if (result.startsWith("ms-")) result = `-${result}`;
+        hyphenatedCache.set(name, result);
+    }
+    return result;
+}
+
+function normalizeStyleObject(
+    style: Record<string, unknown>,
+): Record<string, string | number> {
+    const css: Record<string, string | number> = {};
+    for (const [property, value] of Object.entries(style)) {
+        if (typeof value !== "string" && typeof value !== "number") continue;
+        css[
+            property.startsWith("--") ? property : hyphenateStyleKey(property)
+        ] = value;
+    }
+    return css;
+}
+
+/** Normalizes generic React-shaped web prop names (events, attributes, styles) for Solid 2 JSX. */
 export function normalizeSolidProps<T extends Record<string, unknown>>(
     props: T,
     consumer?: Record<string, unknown> | undefined,
@@ -32,15 +84,18 @@ export function normalizeSolidProps<T extends Record<string, unknown>>(
     const normalized: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(props)) {
         if (value === undefined) continue;
-        if (key === "className") {
-            normalized.class = value;
-        } else if (key === "htmlFor") {
-            normalized.for = value;
-        } else if (key.startsWith("aria-") && typeof value === "boolean") {
-            normalized[key] = String(value);
-        } else {
-            normalized[key] = value;
+        if (key === "readOnly" && value === false) continue;
+        if (key === "style" && typeof value === "object" && value !== null) {
+            normalized.style = normalizeStyleObject(
+                value as Record<string, unknown>,
+            );
+            continue;
         }
+        if (key.startsWith("aria-") && typeof value === "boolean") {
+            normalized[key] = String(value);
+            continue;
+        }
+        normalized[SOLID_RENAMED[key] ?? key] = value;
     }
     return consumer ? mergeWebProps(normalized, consumer) : normalized;
 }

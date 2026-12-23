@@ -538,3 +538,31 @@ export {
     scrollHighlightedOptionIntoView,
 } from "./connect/select";
 export type { SelectWebApi } from "./connect/select";
+export {
+    attachNavigationWeb,
+    connectNavigationWeb,
+} from "./connect/navigation";
+export type { NavigationWebApi } from "./connect/navigation";
+export {
+    attachRippleWeb,
+    connectRippleWeb,
+    syncRippleWeb,
+} from "./connect/ripple";
+export type { RippleWebApi, RippleWebAttachOptions } from "./connect/ripple";
+export { connectSkeletonWeb } from "./connect/skeleton";
+export type { SkeletonWebApi } from "./connect/skeleton";
+export { connectSnackbarWeb } from "./connect/snackbar";
+export type { SnackbarWebApi } from "./connect/snackbar";
+export { connectTableWeb } from "./connect/table";
+export type { TableWebApi } from "./connect/table";
+export {
+    attachTextFieldWeb,
+    connectTextFieldWeb,
+    syncTextFieldWeb,
+} from "./connect/text-field";
+export type { TextFieldWebApi } from "./connect/text-field";
+export {
+    attachTimePickerWeb,
+    connectTimePickerWeb,
+} from "./connect/time-picker";
+export type { TimePickerWebApi } from "./connect/time-picker";

@@ -1,10 +1,4 @@
-import type { Machine, Service } from "@zag-js/core";
-import type {
-    CommonProperties,
-    DirectionProperty,
-    PropTypes,
-    RequiredBy,
-} from "@zag-js/types";
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 
 import type {
     AriaSort,
@@ -16,69 +10,94 @@ import type {
 
 export interface SortChangeDetails {
     /** The new sort, or `null` once cleared. */
-    sort: Sort | null;
+    readonly sort: Sort | null;
 }
 
 export interface SelectionChangeDetails {
     /** The chosen rows' values. */
-    selection: string[];
+    readonly selection: string[];
 }
 
 export interface ElementIds {
-    root?: string | undefined;
+    readonly root?: string | undefined;
 }
 
 /** The words the table says, for a locale other than English. */
 export interface TableTranslations {
     /** The select-all checkbox's name. @default "Select all rows" */
-    selectAll: string;
+    readonly selectAll: string;
     /** A row checkbox's name. @default "Select row" */
-    selectRow: string;
+    readonly selectRow: string;
 }
 
-export interface TableProps extends DirectionProperty, CommonProperties {
-    ids?: ElementIds | undefined;
+export type TableProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
+    readonly ids?: ElementIds | undefined;
     /** The controlled sort, or `null` for none. */
-    sort?: Sort | null | undefined;
+    readonly sort?: Sort | null | undefined;
     /** The sort it starts with when `sort` isn't controlled. @default null */
-    defaultSort?: Sort | null | undefined;
-    onSortChange?: ((details: SortChangeDetails) => void) | undefined;
+    readonly defaultSort?: Sort | null | undefined;
+    readonly onSortChange?: ((details: SortChangeDetails) => void) | undefined;
     /** The direction a column sorts in first. @default "ascending" */
-    sortStart?: SortDirection | undefined;
+    readonly sortStart?: SortDirection | undefined;
     /** Whether a third press on a sorted column clears the sort, rather than turning it back.
      *  @default true */
-    sortClearable?: boolean | undefined;
+    readonly sortClearable?: boolean | undefined;
     /** How rows are chosen; leave it out for a table without selection. */
-    selectionMode?: SelectionMode | undefined;
+    readonly selectionMode?: SelectionMode | undefined;
     /** The controlled selection: the chosen rows' values. */
-    selection?: string[] | undefined;
+    readonly selection?: string[] | undefined;
     /** @default [] */
-    defaultSelection?: string[] | undefined;
-    onSelectionChange?: ((details: SelectionChangeDetails) => void) | undefined;
-    /** Every body row's value, in order, which select-all chooses. */
-    rows?: string[] | undefined;
-    translations?:
-        | { [K in keyof TableTranslations]?: string | undefined }
+    readonly defaultSelection?: string[] | undefined;
+    readonly onSelectionChange?:
+        | ((details: SelectionChangeDetails) => void)
         | undefined;
-}
+    /** Every body row's value, in order, which select-all chooses. */
+    readonly rows?: string[] | undefined;
+    readonly translations?:
+        | { readonly [K in keyof TableTranslations]?: string | undefined }
+        | undefined;
+};
 
-type PropsWithDefault = "defaultSelection";
+export type ResolvedTableProps = TableProps & {
+    readonly id: string;
+    readonly defaultSelection: string[];
+};
 
-export interface TableSchema {
-    state: "idle";
-    props: RequiredBy<TableProps, PropsWithDefault>;
-    context: {
-        sort: Sort | null;
-        selection: string[];
-    };
-    computed: {
-        translations: TableTranslations;
-        selectAll: SelectAllState;
-    };
-    event: { type: string; [key: string]: unknown };
-    action: string;
-    effect: string;
-    guard: string;
+export type TableEvent =
+    | { readonly type: "SORT.SET"; readonly sort: Sort | null }
+    | { readonly type: "SELECTION.SET"; readonly selection: string[] }
+    | { readonly type: "ROW.TOGGLE"; readonly row: string }
+    | { readonly type: "ALL.TOGGLE" };
+
+export type TableContext = {
+    sort: Sort | null;
+    selection: string[];
+};
+
+export type TableComputed = {
+    readonly translations: TableTranslations;
+    readonly selectAll: SelectAllState;
+};
+
+export type TableAction =
+    | "setSort"
+    | "setSelection"
+    | "toggleRow"
+    | "toggleAll";
+
+export interface TableSchema extends MachineSchema {
+    readonly state: "idle";
+    readonly part: "root";
+    readonly action: TableAction;
+    readonly effect: never;
+    readonly props: ResolvedTableProps;
+    readonly context: TableContext;
+    readonly refs: Record<string, never>;
+    readonly computed: TableComputed;
+    readonly event: TableEvent;
+    readonly host: Record<string, never>;
 }
 
 export type TableService = Service<TableSchema>;
@@ -86,54 +105,36 @@ export type TableMachine = Machine<TableSchema>;
 
 /** A sortable column, by its value. */
 export interface ColumnProps {
-    column: string;
+    readonly column: string;
 }
 
 /** A body row, by its value. */
 export interface RowProps {
-    value: string;
+    readonly value: string;
 }
 
 /** A header cell: its column, when it has one, and whether it sorts. */
 export interface HeaderCellProps {
-    column?: string | undefined;
-    sortable?: boolean | undefined;
+    readonly column?: string | undefined;
+    readonly sortable?: boolean | undefined;
 }
 
-export interface TableApi<T extends PropTypes = PropTypes> {
-    sort: Sort | null;
-    selection: string[];
-    selectionMode: SelectionMode | undefined;
+export interface TableApi {
+    readonly sort: Sort | null;
+    readonly selection: string[];
+    readonly selectionMode: SelectionMode | undefined;
     /** What the select-all checkbox shows. */
-    selectAll: SelectAllState;
-    translations: TableTranslations;
-    setSort: (sort: Sort | null) => void;
+    readonly selectAll: SelectAllState;
+    readonly translations: TableTranslations;
+    readonly setSort: (sort: Sort | null) => void;
     /** Sorts by `column` as a press on its header does. */
-    toggleSort: (column: string) => void;
-    ariaSort: (column: string) => AriaSort;
+    readonly toggleSort: (column: string) => void;
+    readonly ariaSort: (column: string) => AriaSort;
     /** The way `column`'s sort arrow points: its direction when sorted, else the one a press
      *  would sort it in (`sortStart`). */
-    arrowDirection: (column: string) => SortDirection;
-    setSelection: (selection: string[]) => void;
-    isSelected: (row: string) => boolean;
-    toggleRow: (row: string) => void;
-    toggleAll: () => void;
-    getRootProps: () => T["element"];
-    getHeaderProps: () => T["element"];
-    getBodyProps: () => T["element"];
-    getFooterProps: () => T["element"];
-    getHeaderRowProps: () => T["element"];
-    getRowProps: (props: RowProps) => T["element"];
-    getFooterRowProps: () => T["element"];
-    getHeaderCellProps: (props?: HeaderCellProps) => T["element"];
-    getCellProps: () => T["element"];
-    getFooterCellProps: () => T["element"];
-    /** A selection cell: a column header in the header row, a cell elsewhere. */
-    getSelectionCellProps: (props: {
-        header?: boolean | undefined;
-    }) => T["element"];
-    /** The button in a sortable column's header. */
-    getSortHeaderProps: (props: ColumnProps) => T["button"];
-    getSortLabelProps: (props: ColumnProps) => T["element"];
-    getSortIndicatorProps: (props: ColumnProps) => T["element"];
+    readonly arrowDirection: (column: string) => SortDirection;
+    readonly setSelection: (selection: string[]) => void;
+    readonly isSelected: (row: string) => boolean;
+    readonly toggleRow: (row: string) => void;
+    readonly toggleAll: () => void;
 }

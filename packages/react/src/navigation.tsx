@@ -30,6 +30,8 @@ import type {
 } from "@pureform/binding-core";
 import type { InteractionSource } from "@pureform/binding-core/interaction";
 import {
+    attachNavigationWeb,
+    connectNavigationWeb,
     dialogBackdropLayout,
     navigationItemElement,
     navigationItemElementProps,
@@ -39,17 +41,22 @@ import {
     navigationModalMachineProps,
     navigationModalPositionerLayout,
 } from "@pureform/binding-web";
+import type { NavigationWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as dialog from "@pureform/machines/dialog";
 import * as navigation from "@pureform/machines/navigation";
 import type { Selection } from "@pureform/styling";
 import { mergeProps, normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     createContext,
     type ElementType,
     Fragment,
     type ReactNode,
     useContext,
+    useEffect,
     useId,
     useMemo,
 } from "react";
@@ -70,7 +77,7 @@ type Anatomy = typeof navigationBarAnatomy | typeof navigationRailAnatomy;
 /** What Root shares with its parts. */
 interface NavigationContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: navigation.Api<PropTypes>;
+    readonly api: NavigationWebApi;
     readonly sources: ItemInteractionSources;
 }
 
@@ -265,14 +272,16 @@ export function createNavigation<C extends NavigationComponent>(config: {
             props,
         );
         const sources = useItemInteractionSources();
-        const service = useMachine(navigation.machine, {
+        const service = useFsmMachine(navigation.machine, {
             id,
             ...sources.machineProps,
             dir,
             ...navigationMachineProps(props),
             ...value.machineProps,
         });
-        const api = navigation.connect(service, normalizeProps);
+        const { parts } = service;
+        useEffect(() => attachNavigationWeb({ parts }), [parts]);
+        const api = connectNavigationWeb(service, normalizeReactProps);
         const scope = useComponent(config.anatomy as Anatomy, {
             selection: navigationSelection(props) as Selection<Anatomy["name"]>,
             testId: props.testId,

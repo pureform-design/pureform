@@ -23,15 +23,14 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, merge, omit, Show } from "solid-js";
 
 import { useMachineButton } from "../interaction";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, machinePart, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
-import { useTimeMachine } from "../time";
+import { type TimeApi, useTimeMachine } from "../time";
 
 type Anatomy = typeof timeInputAnatomy;
-type Api = timePicker.Api<PropTypes>;
+type Api = TimeApi;
 
 interface TimeInputContextValue {
     readonly scope: ComponentScope<Anatomy>;

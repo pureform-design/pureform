@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as menu from "../menu";
-import * as navigation from "../navigation";
 import * as radioGroup from "../radio-group";
 import * as slider from "../slider";
 import * as switchControl from "../switch";
@@ -318,57 +317,6 @@ describe("tabs", () => {
             "focus:visible",
             "press:keyboard",
             "release",
-        ]);
-    });
-});
-
-describe("navigation", () => {
-    it("presses a link with Enter only, and a button with Enter or Space", async () => {
-        const items = recordedItems();
-        const root = document.createElement("nav");
-        const link = document.createElement("a");
-        link.href = "#home";
-        link.textContent = "Home";
-        const action = document.createElement("button");
-        action.textContent = "Search";
-        root.append(link, action);
-        document.body.append(root);
-        const running = run(
-            navigation.machine,
-            navigation.connect,
-            { id: "nav", itemInteractionSource: items.itemInteractionSource },
-            (api, spread) => {
-                spread(root, api.getRootProps());
-                spread(link, api.getItemProps({ value: "home" }));
-                spread(action, api.getItemProps({ value: "search" }));
-            },
-        );
-        stops.push(running.stop);
-        for (const element of [link, action]) {
-            element.dispatchEvent(key("keydown", " "));
-            element.dispatchEvent(key("keyup", " "));
-            element.dispatchEvent(key("keydown", "Enter"));
-            element.dispatchEvent(key("keyup", "Enter"));
-        }
-        await settle();
-        expect(items.of("home").types()).toEqual(["press:keyboard", "release"]);
-        expect(items.of("search").types()).toEqual([
-            "press:keyboard",
-            "release",
-            "press:keyboard",
-            "release",
-        ]);
-
-        action.dispatchEvent(pointer("pointermove"));
-        running.setProps({
-            id: "nav",
-            itemInteractionSource: items.itemInteractionSource,
-            disabled: true,
-        });
-        await settle();
-        expect(items.of("search").types().slice(-2)).toEqual([
-            "hoverEnter",
-            "hoverExit",
         ]);
     });
 });

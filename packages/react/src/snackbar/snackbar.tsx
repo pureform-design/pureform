@@ -16,13 +16,14 @@ import type {
     SnackbarRootOwnProps,
 } from "@pureform/binding-core";
 import {
+    connectSnackbarWeb,
     presentProps,
     snackbarMachineProps,
     SNACKBAR_ANNOUNCEMENT_STYLE,
 } from "@pureform/binding-web";
+import type { SnackbarWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as snackbar from "@pureform/machines/snackbar";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type ReactNode,
@@ -35,7 +36,6 @@ import {
 import { useControllable } from "../controllable";
 import { CloseIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -49,7 +49,7 @@ type Anatomy = typeof snackbarAnatomy;
 /** What Root shares with its parts. */
 interface SnackbarContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: snackbar.Api<PropTypes>;
+    readonly api: SnackbarWebApi;
     readonly announce: (message: string) => void;
 }
 
@@ -83,7 +83,7 @@ function Root(props: SnackbarRootProps): ReactNode {
         ...snackbarMachineProps(props),
         ...open.machineProps,
     });
-    const api = snackbar.connect(service, normalizeProps);
+    const api = connectSnackbarWeb(service, normalizeReactProps);
     const [announcement, announce] = useState("");
     const presence = usePresence(api.open);
     // Once it has shown and gone again, its exit is over.

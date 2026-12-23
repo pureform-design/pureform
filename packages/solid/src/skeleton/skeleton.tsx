@@ -8,11 +8,13 @@ import {
     skeletonSelection,
 } from "@pureform/binding-core";
 import type { SkeletonRootOwnProps } from "@pureform/binding-core";
+import { connectSkeletonWeb } from "@pureform/binding-web";
+import type { SkeletonWebApi } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
 import * as skeleton from "@pureform/machines/skeleton";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, createMemo, createUniqueId, omit } from "solid-js";
 
-import { normalizeProps, useMachine } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -24,7 +26,7 @@ type Anatomy = typeof skeletonAnatomy;
 /** What Root shares with its parts. */
 interface SkeletonContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<skeleton.Api>;
+    readonly api: Accessor<SkeletonWebApi>;
 }
 
 const context = createPartContext<SkeletonContextValue>("Skeleton");
@@ -57,7 +59,9 @@ function Root(props: SkeletonRootProps): JSX.Element {
             label: props.label,
         }),
     }));
-    const api = createMemo(() => skeleton.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectSkeletonWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(skeletonAnatomy, {
         selection: () => skeletonSelection(props, api().loading),
         testId: () => props.testId,

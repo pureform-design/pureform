@@ -1,12 +1,24 @@
-import { createMachine, type Machine } from "@zag-js/core";
+import { createMachine } from "@pureform/fsm-core";
 
-import { withInteraction } from "../interaction";
-import type { NavigationSchema } from "./navigation.types";
+import type {
+    NavigationMachine,
+    NavigationProps,
+    NavigationSchema,
+    ResolvedNavigationProps,
+} from "./navigation.types";
 
-const navigation = createMachine<NavigationSchema>({
-    initialState() {
-        return "idle";
+/** The navigation machine: tracks the current destination value (controlled or uncontrolled). */
+export const machine: NavigationMachine = createMachine<NavigationSchema>({
+    id: "navigation",
+
+    props({ props }) {
+        return {
+            ...props,
+            id: props.id ?? "navigation",
+        };
     },
+
+    initialState: () => "idle",
 
     context({ prop, bindable }) {
         return {
@@ -21,31 +33,23 @@ const navigation = createMachine<NavigationSchema>({
     },
 
     on: {
-        "ITEM.CLICK": { guard: "isEnabled", actions: ["setValue"] },
+        "ITEM.CLICK": {
+            guard: ({ prop }) => !prop("disabled"),
+            actions: ["setValue"],
+        },
         "VALUE.SET": { actions: ["setValue"] },
     },
 
     states: { idle: {} },
 
     implementations: {
-        guards: {
-            isEnabled: ({ prop }) => !prop("disabled"),
-        },
         actions: {
             setValue({ context, event }) {
+                if (event.type !== "ITEM.CLICK" && event.type !== "VALUE.SET") {
+                    return;
+                }
                 context.set("value", event.value);
             },
         },
     },
-});
-
-/** The navigation machine, keeping an interaction emitter per destination and ending what they
- *  have in progress when it becomes disabled. */
-export const machine: Machine<NavigationSchema> = withInteraction<
-    NavigationSchema,
-    object
->(navigation, ({ track, prop }, emitters) => {
-    track([() => !!prop("disabled")], () => {
-        if (prop("disabled")) emitters.end();
-    });
 });

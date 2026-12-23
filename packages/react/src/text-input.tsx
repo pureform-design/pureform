@@ -15,18 +15,28 @@ import type {
     TextFieldBehaviorProps,
     TextFieldContentProps,
 } from "@pureform/binding-core";
-import { textFieldNativeDefault } from "@pureform/binding-web";
-import { textFieldMachineProps } from "@pureform/binding-web";
-import { syncTextInput } from "@pureform/binding-web";
+import {
+    attachTextFieldWeb,
+    connectTextFieldWeb,
+    syncTextFieldWeb,
+    syncTextInput,
+    textFieldMachineProps,
+    textFieldNativeDefault,
+} from "@pureform/binding-web";
+import type { TextFieldWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import * as textField from "@pureform/machines/text-field";
 import type { Selection } from "@pureform/styling";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ChangeEvent,
     type ElementType,
     type ReactNode,
     useCallback,
+    useEffect,
     useId,
     useLayoutEffect,
     useRef,
@@ -35,7 +45,6 @@ import {
 
 import { useControllable } from "./controllable";
 import { useFormReset } from "./form";
-import { useMachine } from "./machine";
 import { createPartContext } from "./part-context";
 import { useComponent, useSlotProps } from "./parts";
 import type { ComponentScope, SlotKeyedProps } from "./parts";
@@ -49,7 +58,7 @@ type TextControl = HTMLInputElement | HTMLTextAreaElement;
 /** What Root shares with its parts. */
 interface TextInputContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: textField.Api<PropTypes>;
+    readonly api: TextFieldWebApi;
     readonly setInput: (input: TextControl | null) => void;
     /** Puts the input back to the controlled value after typing; see `Input`. Stable. */
     readonly restoreInput: (input: TextControl) => void;
@@ -130,14 +139,26 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
             "value",
             props,
         );
-        const [input, setInput] = useState<TextControl | null>(null);
+        const [input, setInputState] = useState<TextControl | null>(null);
         const service = useMachine(textField.machine, {
             id,
             dir,
             ...textFieldMachineProps(props),
             ...value.machineProps,
         });
-        const api = textField.connect(service, normalizeProps);
+        const inputPartRef = usePartRef(service, "input");
+        const setInput = useCallback(
+            (el: TextControl | null) => {
+                setInputState(el);
+                inputPartRef(el);
+            },
+            [inputPartRef],
+        );
+        useEffect(() => attachTextFieldWeb(service), [service]);
+        useEffect(() => {
+            syncTextFieldWeb(service);
+        });
+        const api = connectTextFieldWeb(service, normalizeReactProps);
         useFormReset(input, {
             resetsTo: textFieldNativeDefault(value.resetsTo),
             onBeforeReset: value.beforeReset,

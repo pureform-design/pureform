@@ -1,10 +1,5 @@
-import type { Machine, Service } from "@zag-js/core";
-import type {
-    CommonProperties,
-    DirectionProperty,
-    PropTypes,
-    RequiredBy,
-} from "@zag-js/types";
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
+import type { Timer } from "@pureform/fsm-host";
 
 /** Why the snackbar opens or closes: the app asked (`"open"`, as `setOpen` does), its time ran
  *  out, the user chose the action or the close button, or pressed Escape in it. */
@@ -16,72 +11,96 @@ export type OpenChangeReason =
     | "escape";
 
 export interface OpenChangeDetails {
-    open: boolean;
-    reason: OpenChangeReason;
+    readonly open: boolean;
+    readonly reason: OpenChangeReason;
 }
 
 export interface ElementIds {
-    root?: string | undefined;
-    supportingText?: string | undefined;
-    action?: string | undefined;
-    close?: string | undefined;
+    readonly root?: string | undefined;
+    readonly supportingText?: string | undefined;
+    readonly action?: string | undefined;
+    readonly close?: string | undefined;
 }
 
-export interface SnackbarProps extends DirectionProperty, CommonProperties {
+export type SnackbarProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
     /** The ids of the elements in the snackbar. Useful for composition. */
-    ids?: ElementIds | undefined;
+    readonly ids?: ElementIds | undefined;
     /** The controlled open state. */
-    open?: boolean | undefined;
+    readonly open?: boolean | undefined;
     /** The open state it starts with, when `open` isn't controlled. @default false */
-    defaultOpen?: boolean | undefined;
+    readonly defaultOpen?: boolean | undefined;
     /** Called when the snackbar asks to open or close, with why. */
-    onOpenChange?: ((details: OpenChangeDetails) => void) | undefined;
+    readonly onOpenChange?: ((details: OpenChangeDetails) => void) | undefined;
     /** How long it stays open, in milliseconds, while the pointer and focus are elsewhere.
      *  `null` keeps it open until the user or the app closes it. @default 5000 */
-    duration?: number | null | undefined;
+    readonly duration?: number | null | undefined;
     /** Called when the user chooses the action, before the snackbar asks to close. */
-    onAction?: (() => void) | undefined;
-}
+    readonly onAction?: (() => void) | undefined;
+};
 
-type PropsWithDefault = "defaultOpen";
+export type ResolvedSnackbarProps = SnackbarProps & {
+    readonly id: string;
+    readonly defaultOpen: boolean;
+    readonly duration: number | null;
+};
 
 export type SnackbarEvent =
-    | { type: "OPEN"; reason?: OpenChangeReason }
-    | { type: "CLOSE"; reason: OpenChangeReason }
-    | { type: "ACTION" }
-    | { type: "CONTROLLED.OPEN" }
-    | { type: "CONTROLLED.CLOSE" }
-    | { type: "PAUSE"; source: "pointer" | "focus" }
-    | { type: "RESUME"; source: "pointer" | "focus" };
+    | { readonly type: "OPEN"; readonly reason?: OpenChangeReason }
+    | { readonly type: "CLOSE"; readonly reason: OpenChangeReason }
+    | { readonly type: "ACTION" }
+    | { readonly type: "CONTROLLED.OPEN" }
+    | { readonly type: "CONTROLLED.CLOSE" }
+    | { readonly type: "PAUSE"; readonly source: "pointer" | "focus" }
+    | { readonly type: "RESUME"; readonly source: "pointer" | "focus" };
 
-export interface SnackbarSchema {
-    state: "open" | "paused" | "closed";
-    tag: "open";
-    props: RequiredBy<SnackbarProps, PropsWithDefault>;
-    context: {
-        /** What holds it open: the pointer over it, focus inside it. */
-        pointerInside: boolean;
-        focusInside: boolean;
-    };
-    event: SnackbarEvent;
-    action: string;
-    effect: string;
-    guard: string;
+export type SnackbarContext = {
+    /** What holds it open: the pointer over it, focus inside it. */
+    pointerInside: boolean;
+    focusInside: boolean;
+};
+
+export type SnackbarHost = {
+    readonly timer?: Timer;
+};
+
+export type SnackbarAction =
+    | "invokeOnOpen"
+    | "invokeOnClose"
+    | "invokeOnAction"
+    | "toggleVisibility"
+    | "setHold"
+    | "clearHold";
+
+export type SnackbarEffect = "waitForDuration";
+
+export interface SnackbarSchema extends MachineSchema {
+    readonly state: "open" | "paused" | "closed";
+    readonly tag: "open";
+    readonly part: "root";
+    readonly action: SnackbarAction;
+    readonly effect: SnackbarEffect;
+    readonly props: ResolvedSnackbarProps;
+    readonly context: SnackbarContext;
+    readonly refs: Record<string, never>;
+    readonly computed: Record<string, never>;
+    readonly event: SnackbarEvent;
+    readonly host: SnackbarHost;
 }
 
 export type SnackbarService = Service<SnackbarSchema>;
 export type SnackbarMachine = Machine<SnackbarSchema>;
 
-export interface SnackbarApi<T extends PropTypes = PropTypes> {
+export interface SnackbarApi {
     /** Whether the snackbar shows. */
-    open: boolean;
+    readonly open: boolean;
     /** Whether its time is held: the pointer is over it or focus is inside it. */
-    paused: boolean;
+    readonly paused: boolean;
     /** Ask to open or close it, as the app would (`reason: "open"` or `"close"`). */
-    setOpen: (open: boolean) => void;
-    getRootProps: () => T["element"];
-    getSupportingTextProps: () => T["element"];
-    getActionsProps: () => T["element"];
-    getActionProps: () => T["button"];
-    getCloseProps: () => T["button"];
+    readonly setOpen: (open: boolean) => void;
+    readonly close: (reason: OpenChangeReason) => void;
+    readonly action: () => void;
+    readonly pause: (source: "pointer" | "focus") => void;
+    readonly resume: (source: "pointer" | "focus") => void;
 }

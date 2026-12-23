@@ -1,49 +1,59 @@
-import type { Machine, Service } from "@zag-js/core";
-import type {
-    CommonProperties,
-    DirectionProperty,
-    PropTypes,
-} from "@zag-js/types";
-
-import type { ItemInteractionProps } from "../interaction";
+import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 
 export interface ValueChangeDetails {
-    value: string | null;
+    readonly value: string | null;
 }
 
 export interface ElementIds {
-    root?: string | undefined;
-    item?: ((value: string) => string) | undefined;
+    readonly root?: string | undefined;
+    readonly item?: ((value: string) => string) | undefined;
 }
 
-export interface NavigationProps
-    extends DirectionProperty, CommonProperties, ItemInteractionProps {
+export type NavigationProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
     /** The ids of the elements in the navigation. Useful for composition. */
-    ids?: ElementIds | undefined;
+    readonly ids?: ElementIds | undefined;
     /** The controlled value: the current destination's. */
-    value?: string | null | undefined;
+    readonly value?: string | null | undefined;
     /** The value it starts with, when `value` isn't controlled. @default null */
-    defaultValue?: string | null | undefined;
+    readonly defaultValue?: string | null | undefined;
     /** Called when the user chooses another destination. */
-    onValueChange?: ((details: ValueChangeDetails) => void) | undefined;
+    readonly onValueChange?:
+        | ((details: ValueChangeDetails) => void)
+        | undefined;
     /** Disables every destination. */
-    disabled?: boolean | undefined;
-}
+    readonly disabled?: boolean | undefined;
+    /** Resolves a destination's interaction source by value. */
+    readonly itemInteractionSource?:
+        | ((value: string) => MutableInteractionSource | undefined)
+        | undefined;
+};
+
+export type ResolvedNavigationProps = NavigationProps & {
+    readonly id: string;
+};
 
 export type NavigationEvent =
-    | { type: "ITEM.CLICK"; value: string }
-    | { type: "VALUE.SET"; value: string | null };
+    | { readonly type: "ITEM.CLICK"; readonly value: string }
+    | { readonly type: "VALUE.SET"; readonly value: string | null };
 
-export interface NavigationSchema {
-    state: "idle";
-    props: NavigationProps;
-    context: {
-        value: string | null;
-    };
-    event: NavigationEvent;
-    action: string;
-    effect: string;
-    guard: string;
+export type NavigationContext = {
+    value: string | null;
+};
+
+export interface NavigationSchema extends MachineSchema {
+    readonly state: "idle";
+    readonly part: "root";
+    readonly action: "setValue";
+    readonly effect: never;
+    readonly props: ResolvedNavigationProps;
+    readonly context: NavigationContext;
+    readonly refs: Record<string, never>;
+    readonly computed: Record<string, never>;
+    readonly event: NavigationEvent;
+    readonly host: Record<string, never>;
 }
 
 export type NavigationService = Service<NavigationSchema>;
@@ -51,32 +61,28 @@ export type NavigationMachine = Machine<NavigationSchema>;
 
 export interface ItemProps {
     /** The destination's value. */
-    value: string;
+    readonly value: string;
     /** Disables this destination only. */
-    disabled?: boolean | undefined;
+    readonly disabled?: boolean | undefined;
     /** What `aria-current` says while it's the current destination: `"page"` for a link to a
      *  page, `"true"` for a destination within the page. @default "page" */
-    current?: "page" | "true" | undefined;
+    readonly current?: "page" | "true" | undefined;
 }
 
 export interface ItemState {
     /** Whether it's the current destination. */
-    current: boolean;
-    disabled: boolean;
+    readonly current: boolean;
+    readonly disabled: boolean;
 }
 
-export interface NavigationApi<T extends PropTypes = PropTypes> {
+export interface NavigationApi {
     /** The current destination's value, or `null`. */
-    value: string | null;
-    /** Make a destination current; `onValueChange` reports it, as Zag's `setValue` does. */
-    setValue: (value: string | null) => void;
-    getItemState: (props: ItemProps) => ItemState;
-    getRootProps: () => T["element"];
-    /** The rail's header, above the destinations: its menu button and FAB. */
-    getHeaderProps: () => T["element"];
-    /** A section label over a run of an expanded rail's destinations. */
-    getSectionLabelProps: () => T["element"];
-    getItemProps: (props: ItemProps) => T["element"];
-    getIconProps: () => T["element"];
-    getLabelProps: () => T["element"];
+    readonly value: string | null;
+    /** Whether every destination is disabled. */
+    readonly disabled: boolean;
+    /** Make a destination current; `onValueChange` reports it. */
+    readonly setValue: (value: string | null) => void;
+    /** Activate a destination by value (no-op when disabled). */
+    readonly clickItem: (value: string) => void;
+    readonly getItemState: (props: ItemProps) => ItemState;
 }

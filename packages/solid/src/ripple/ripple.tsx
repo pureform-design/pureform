@@ -6,16 +6,29 @@ import { rippleAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import { rippleSelection } from "@pureform/binding-core";
 import {
+    attachRippleWeb,
+    connectRippleWeb,
     RIPPLE_DOM_ROOT_PROPS,
     rippleDomMachineProps,
     styleRippleElement,
+    syncRippleWeb,
 } from "@pureform/binding-web";
 import type { RippleDomRootOwnProps } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import * as ripple from "@pureform/machines/ripple";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, createUniqueId, merge, omit } from "solid-js";
+import {
+    createEffect,
+    createMemo,
+    createUniqueId,
+    merge,
+    omit,
+} from "solid-js";
 
-import { normalizeProps, useMachine } from "../internal/zag";
 import { useReducedMotion } from "../motion";
 import { useComponent } from "../parts";
 import { combinePartProps } from "../props";
@@ -48,13 +61,37 @@ function Root(props: RippleProps): JSX.Element {
     });
     const inkCustomization = merge(() => props.slotProps?.ripple ?? {});
     const inkProps = scope.part("ripple", { props: inkCustomization });
-    const service = useMachine(ripple.machine, () => ({
-        id,
-        reducedMotion: reducedMotion(),
-        decorateElement: (element) => styleRippleElement(element, inkProps),
-        ...rippleDomMachineProps(props),
-    }));
-    const api = createMemo(() => ripple.connect(service, normalizeProps));
+    const service = useMachine(ripple.machine, () => {
+        const { getSurfaceEl: _getSurfaceEl, ...machineProps } =
+            rippleDomMachineProps(props);
+        return {
+            id,
+            reducedMotion: reducedMotion(),
+            ...machineProps,
+        };
+    });
+    const layerRef = partRef(service, "layer");
+    let getSurfaceEl: ((layer: HTMLElement) => HTMLElement | null) | undefined;
+    createEffect(
+        () => props.getSurfaceEl,
+        (fn) => {
+            getSurfaceEl = fn;
+            syncRippleWeb(service);
+        },
+    );
+    createEffect(
+        () => service,
+        (s) =>
+            attachRippleWeb(s, {
+                decorateElement: (element) =>
+                    styleRippleElement(element, inkProps),
+                getSurfaceEl: (layer) =>
+                    getSurfaceEl ? getSurfaceEl(layer) : null,
+            }),
+    );
+    const api = createMemo(() =>
+        connectRippleWeb(service, normalizeSolidProps),
+    );
     const rest = omit(props, "as", "slotProps", ...RIPPLE_DOM_ROOT_PROPS);
     const rootProps = merge(() =>
         combinePartProps([props.slotProps?.root, rest]),
@@ -63,6 +100,7 @@ function Root(props: RippleProps): JSX.Element {
         element: "span",
         as: () => props.as,
         machine: () => api().getLayerProps(),
+        ref: layerRef,
         props: rootProps,
     });
 }

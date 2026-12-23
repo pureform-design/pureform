@@ -1,65 +1,73 @@
-import type { Machine, Service } from "@zag-js/core";
-import type {
-    CommonProperties,
-    DirectionProperty,
-    PropTypes,
-    RequiredBy,
-} from "@zag-js/types";
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 
 export interface LoadingChangeDetails {
-    loading: boolean;
+    readonly loading: boolean;
 }
 
 export interface ElementIds {
-    root?: string | undefined;
-    placeholder?: string | undefined;
-    shimmer?: string | undefined;
-    content?: string | undefined;
+    readonly root?: string | undefined;
+    readonly placeholder?: string | undefined;
+    readonly shimmer?: string | undefined;
+    readonly content?: string | undefined;
 }
 
-export interface SkeletonProps extends DirectionProperty, CommonProperties {
+export type SkeletonProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
     /** The ids of the elements in the skeleton. Useful for composition. */
-    ids?: ElementIds | undefined;
+    readonly ids?: ElementIds | undefined;
     /** Whether the skeleton is in its loading state (controlled). */
-    loading?: boolean | undefined;
+    readonly loading?: boolean | undefined;
     /** The initial loading state when `loading` isn't controlled. @default true */
-    defaultLoading?: boolean | undefined;
+    readonly defaultLoading?: boolean | undefined;
     /** Called when the loading state changes via machine actions. */
-    onLoadingChange?: ((details: LoadingChangeDetails) => void) | undefined;
+    readonly onLoadingChange?:
+        | ((details: LoadingChangeDetails) => void)
+        | undefined;
     /** Accessible status label announced while loading (`role="status"` + `aria-label`). */
-    label?: string | undefined;
-}
+    readonly label?: string | undefined;
+};
 
-type PropsWithDefault = "defaultLoading";
+export type ResolvedSkeletonProps = SkeletonProps & {
+    readonly id: string;
+    readonly defaultLoading: boolean;
+};
+
+export type SkeletonContext = {
+    loading: boolean;
+};
 
 export type SkeletonEvent =
-    | { type: "LOADING.SET"; loading: boolean }
-    | { type: "LOADING.TOGGLE" }
-    | { type: "LOADING.START" }
-    | { type: "LOADING.END" };
+    | { readonly type: "LOADING.SET"; readonly loading: boolean }
+    | { readonly type: "LOADING.TOGGLE" }
+    | { readonly type: "LOADING.START" }
+    | { readonly type: "LOADING.END" };
 
-export interface SkeletonSchema {
-    state: "loading" | "loaded";
-    props: RequiredBy<SkeletonProps, PropsWithDefault>;
-    context: {
-        loading: boolean;
-    };
-    event: SkeletonEvent;
-    action: string;
+export type SkeletonAction = "setLoading" | "toggleLoading";
+
+export interface SkeletonSchema extends MachineSchema {
+    readonly state: "loading" | "loaded";
+    readonly part: "root" | "placeholder" | "shimmer" | "content";
+    readonly action: SkeletonAction;
+    readonly effect: never;
+    readonly props: ResolvedSkeletonProps;
+    readonly context: SkeletonContext;
+    readonly refs: Record<string, never>;
+    readonly computed: Record<string, never>;
+    readonly event: SkeletonEvent;
+    readonly host: Record<string, never>;
 }
 
 export type SkeletonService = Service<SkeletonSchema>;
 export type SkeletonMachine = Machine<SkeletonSchema>;
 
-export interface SkeletonApi<T extends PropTypes = PropTypes> {
+export interface SkeletonApi {
     /** Whether the skeleton is currently showing its placeholder. */
-    loading: boolean;
+    readonly loading: boolean;
+    /** Accessible status label announced while loading. */
+    readonly label: string | undefined;
     /** Set the loading state. */
-    setLoading: (loading: boolean) => void;
+    setLoading(loading: boolean): void;
     /** Toggle the loading state. */
-    toggleLoading: VoidFunction;
-    getRootProps: () => T["element"];
-    getPlaceholderProps: () => T["element"];
-    getShimmerProps: () => T["element"];
-    getContentProps: () => T["element"];
+    toggleLoading(): void;
 }

@@ -8,13 +8,13 @@ import {
     skeletonSelection,
 } from "@pureform/binding-core";
 import type { SkeletonRootOwnProps } from "@pureform/binding-core";
+import { connectSkeletonWeb } from "@pureform/binding-web";
+import type { SkeletonWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as skeleton from "@pureform/machines/skeleton";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, ReactNode } from "react";
 import { useId } from "react";
 
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -27,7 +27,7 @@ type Anatomy = typeof skeletonAnatomy;
 /** What Root shares with its parts. */
 interface SkeletonContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: skeleton.Api<PropTypes>;
+    readonly api: SkeletonWebApi;
 }
 
 const context = createPartContext<SkeletonContextValue>("Skeleton");
@@ -53,7 +53,7 @@ function Root(props: SkeletonRootProps): ReactNode {
         dir,
         ...skeletonMachineProps({ ...props, id: props.id ?? generated }),
     });
-    const api = skeleton.connect(service, normalizeProps);
+    const api = connectSkeletonWeb(service, normalizeReactProps);
     const scope = useComponent(skeletonAnatomy, {
         selection: skeletonSelection(props, api.loading),
         testId: props.testId,

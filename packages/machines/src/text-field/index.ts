@@ -1,11 +1,14 @@
-// Material's text field and text area: pureform's own machine, in Zag's shape.
-export { anatomy } from "./text-field.anatomy";
-export { connect } from "./text-field.connect";
+// Material's text field and text area: platform-agnostic state machine on @pureform/fsm-core.
+export { createApi } from "./text-field.api";
 export { machine } from "./text-field.machine";
-export * from "./text-field.props";
 export type {
     ElementIds,
+    ResolvedTextFieldProps,
     TextFieldApi as Api,
+    TextFieldComputed as Computed,
+    TextFieldContext as Context,
+    TextFieldEvent as Event,
+    TextFieldHost as Host,
     TextFieldMachine as Machine,
     TextFieldProps as Props,
     TextFieldSchema as Schema,

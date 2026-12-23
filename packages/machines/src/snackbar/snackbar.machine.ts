@@ -1,21 +1,36 @@
-import { createMachine } from "@zag-js/core";
+import { createMachine } from "@pureform/fsm-core";
 
-import type { SnackbarSchema } from "./snackbar.types";
+import type {
+    ResolvedSnackbarProps,
+    SnackbarMachine,
+    SnackbarProps,
+    SnackbarSchema,
+} from "./snackbar.types";
 
-// What an open snackbar does, held or not.
+const isOpenControlled = ({
+    prop,
+}: {
+    prop: <K extends keyof ResolvedSnackbarProps>(
+        key: K,
+    ) => ResolvedSnackbarProps[K];
+}) => prop("open") !== undefined;
+
 const whileOpen = () => ({
     CLOSE: [
-        { guard: "isOpenControlled", actions: ["invokeOnClose"] },
-        { target: "closed" as const, actions: ["invokeOnClose"] },
+        { guard: isOpenControlled, actions: ["invokeOnClose"] as const },
+        { target: "closed" as const, actions: ["invokeOnClose"] as const },
     ],
-    ACTION: { actions: ["invokeOnAction"] },
+    ACTION: { actions: ["invokeOnAction"] as const },
     "CONTROLLED.CLOSE": { target: "closed" as const },
 });
 
-export const machine = createMachine<SnackbarSchema>({
+export const machine: SnackbarMachine = createMachine<SnackbarSchema>({
+    id: "snackbar",
+
     props({ props }) {
         return {
             ...props,
+            id: props.id ?? "snackbar",
             defaultOpen: props.defaultOpen ?? false,
             duration: props.duration === undefined ? 5000 : props.duration,
         };
@@ -33,9 +48,12 @@ export const machine = createMachine<SnackbarSchema>({
     },
 
     watch({ track, action, prop }) {
-        track([() => prop("open")], () => {
-            action(["toggleVisibility"]);
-        });
+        track(
+            () => [prop("open")],
+            () => {
+                action(["toggleVisibility"]);
+            },
+        );
     },
 
     states: {
@@ -43,7 +61,7 @@ export const machine = createMachine<SnackbarSchema>({
             entry: ["clearHold"],
             on: {
                 OPEN: [
-                    { guard: "isOpenControlled", actions: ["invokeOnOpen"] },
+                    { guard: isOpenControlled, actions: ["invokeOnOpen"] },
                     { target: "open", actions: ["invokeOnOpen"] },
                 ],
                 "CONTROLLED.OPEN": { target: "open" },
@@ -67,7 +85,14 @@ export const machine = createMachine<SnackbarSchema>({
                 PAUSE: { actions: ["setHold"] },
                 RESUME: [
                     {
-                        guard: "isLastHold",
+                        guard({ context, event }) {
+                            if (event.type !== "RESUME") return false;
+                            const other =
+                                event.source === "pointer"
+                                    ? "focusInside"
+                                    : "pointerInside";
+                            return !context.get(other);
+                        },
                         target: "open",
                         actions: ["setHold"],
                     },
@@ -78,28 +103,15 @@ export const machine = createMachine<SnackbarSchema>({
     },
 
     implementations: {
-        guards: {
-            isOpenControlled: ({ prop }) => prop("open") !== undefined,
-            // The event releases the only thing still holding it.
-            isLastHold: ({ context, event }) => {
-                if (event.type !== "RESUME") return false;
-                const other =
-                    event.source === "pointer"
-                        ? "focusInside"
-                        : "pointerInside";
-                return !context.get(other);
-            },
-        },
-
         effects: {
-            waitForDuration({ prop, send }) {
+            waitForDuration({ prop, send, host }) {
                 const duration = prop("duration");
                 if (duration == null || !Number.isFinite(duration)) return;
-                const timer = setTimeout(
+                if (!host.timer) return;
+                return host.timer.setTimeout(
                     () => send({ type: "CLOSE", reason: "timeout" }),
                     duration,
                 );
-                return () => clearTimeout(timer);
             },
         },
 

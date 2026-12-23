@@ -30,6 +30,8 @@ import type {
 } from "@pureform/binding-core";
 import type { InteractionSource } from "@pureform/binding-core/interaction";
 import {
+    attachNavigationWeb,
+    connectNavigationWeb,
     dialogBackdropLayout,
     navigationItemElement,
     navigationItemElementProps,
@@ -40,6 +42,11 @@ import {
     navigationModalPositionerLayout,
     spreadableProps,
 } from "@pureform/binding-web";
+import type { NavigationWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as dialog from "@pureform/machines/dialog";
 import * as navigation from "@pureform/machines/navigation";
 import type { Selection } from "@pureform/styling";
@@ -48,6 +55,7 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
     createContext,
+    createEffect,
     createMemo,
     createUniqueId,
     For,
@@ -62,7 +70,6 @@ import { useControllable } from "./controllable";
 import { itemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
 import { mergeProps, normalizeProps, useMachine } from "./internal/zag";
-import type { PropTypes } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { createSlotProps, Present, useComponent } from "./parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
@@ -75,7 +82,7 @@ type Anatomy = typeof navigationBarAnatomy | typeof navigationRailAnatomy;
 /** What Root shares with its parts. */
 interface NavigationContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<navigation.Api<PropTypes>>;
+    readonly api: Accessor<NavigationWebApi>;
     readonly sources: ItemInteractionSources;
 }
 
@@ -301,15 +308,19 @@ export function createNavigation<C extends NavigationComponent>(config: {
             props,
         );
         const sources = itemInteractionSources();
-        const service = useMachine(navigation.machine, () => ({
+        const service = useFsmMachine(navigation.machine, () => ({
             id,
             ...sources.machineProps,
             dir: dir(),
             ...navigationMachineProps(props),
             ...value.machineProps(),
         }));
+        createEffect(
+            () => service,
+            (s) => attachNavigationWeb(s),
+        );
         const api = createMemo(() =>
-            navigation.connect(service, normalizeProps),
+            connectNavigationWeb(service, normalizeSolidProps),
         );
         const scope = useComponent(config.anatomy as Anatomy, {
             selection: () =>

@@ -1,10 +1,4 @@
-import type { Machine, Service } from "@zag-js/core";
-import type {
-    CommonProperties,
-    DirectionProperty,
-    PropTypes,
-    RequiredBy,
-} from "@zag-js/types";
+import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 
 import type {
     DialLabel,
@@ -16,89 +10,141 @@ import type {
 
 export interface ValueChangeDetails {
     /** The time as `HH:mm`, as a native time input gives it. */
-    value: string;
-    time: Time;
+    readonly value: string;
+    readonly time: Time;
 }
 
 export interface ViewChangeDetails {
-    view: TimeView;
+    readonly view: TimeView;
 }
 
 export interface ElementIds {
-    root?: string | undefined;
-    headline?: string | undefined;
-    dial?: string | undefined;
-    hourInput?: string | undefined;
-    minuteInput?: string | undefined;
+    readonly root?: string | undefined;
+    readonly headline?: string | undefined;
+    readonly dial?: string | undefined;
+    readonly hourInput?: string | undefined;
+    readonly minuteInput?: string | undefined;
 }
 
 /** The words the time picker and time input say, for a locale other than English. */
 export interface TimeTranslations {
     /** The hour selector's, field's and dial's name. @default "Hour" */
-    hour: string;
+    readonly hour: string;
     /** @default "Minute" */
-    minute: string;
+    readonly minute: string;
     /** The period selector's name. @default "Period" */
-    period: string;
+    readonly period: string;
 }
 
-export interface TimePickerProps extends DirectionProperty, CommonProperties {
+export type TimePickerProps = {
+    readonly id?: string | undefined;
+    readonly dir?: "ltr" | "rtl" | undefined;
     /** The ids of the elements in the time picker. Useful for composition. */
-    ids?: ElementIds | undefined;
+    readonly ids?: ElementIds | undefined;
     /** The controlled time, as `HH:mm` (24-hour, as a native time input's value). */
-    value?: string | undefined;
+    readonly value?: string | undefined;
     /** The time it starts at when `value` isn't controlled. @default "00:00" */
-    defaultValue?: string | undefined;
+    readonly defaultValue?: string | undefined;
     /** Called when the user changes the time. */
-    onValueChange?: ((details: ValueChangeDetails) => void) | undefined;
+    readonly onValueChange?:
+        | ((details: ValueChangeDetails) => void)
+        | undefined;
     /** The controlled view: what the dial sets, the hour or the minute. */
-    view?: TimeView | undefined;
+    readonly view?: TimeView | undefined;
     /** @default "hour" */
-    defaultView?: TimeView | undefined;
-    onViewChange?: ((details: ViewChangeDetails) => void) | undefined;
+    readonly defaultView?: TimeView | undefined;
+    readonly onViewChange?: ((details: ViewChangeDetails) => void) | undefined;
     /** The clock: 12 hours with a period, or 24. Defaults to the locale's. */
-    hourCycle?: HourCycle | undefined;
+    readonly hourCycle?: HourCycle | undefined;
     /** The locale the hour cycle, the period names and the spoken time follow; the browser's by
      *  default. */
-    locale?: string | undefined;
+    readonly locale?: string | undefined;
     /** Words for another language. */
-    translations?:
-        | { [K in keyof TimeTranslations]?: string | undefined }
+    readonly translations?:
+        | { readonly [K in keyof TimeTranslations]?: string | undefined }
         | undefined;
-    disabled?: boolean | undefined;
-    readOnly?: boolean | undefined;
+    readonly disabled?: boolean | undefined;
+    readonly readOnly?: boolean | undefined;
     /** The name the time submits under, as `HH:mm`, in a hidden input. */
-    name?: string | undefined;
+    readonly name?: string | undefined;
     /** The id of the form the hidden input belongs to, for a picker outside it. */
-    form?: string | undefined;
+    readonly form?: string | undefined;
+};
+
+export type ResolvedTimePickerProps = TimePickerProps & {
+    readonly id: string;
+    readonly defaultValue: string;
+    readonly defaultView: TimeView;
+};
+
+export interface DialPoint {
+    readonly x: number;
+    readonly y: number;
 }
 
-type PropsWithDefault = "defaultValue" | "defaultView";
+export type TimePickerEvent =
+    | { readonly type: "VALUE.SET"; readonly time: Time }
+    | { readonly type: "VIEW.SET"; readonly view: TimeView }
+    | { readonly type: "PERIOD.SET"; readonly period: Period }
+    | {
+          readonly type: "FIELD.TYPE";
+          readonly view: TimeView;
+          readonly text: string;
+      }
+    | { readonly type: "FIELD.BLUR"; readonly view: TimeView }
+    | { readonly type: "DIAL.POINTER_DOWN"; readonly point: DialPoint }
+    | { readonly type: "DIAL.POINTER_MOVE"; readonly point: DialPoint }
+    | {
+          readonly type: "DIAL.POINTER_UP";
+          readonly point?: DialPoint | undefined;
+      }
+    | { readonly type: "DIAL.POINTER_CANCEL" };
 
-export interface TimePickerSchema {
-    state: "idle" | "dragging";
-    props: RequiredBy<TimePickerProps, PropsWithDefault>;
-    context: {
-        value: Time;
-        view: TimeView;
-        /** What the user is typing in the time input's fields, until it's a time. */
-        hourText: string | null;
-        minuteText: string | null;
-        /** The turn of the pointer dragging the dial, once it has moved; `null` otherwise. */
-        dragTurn: number | null;
-        /** Where the hand points, in turns, not wrapped: each move takes the short way round. */
-        handTurn: number;
+export type TimePickerContext = {
+    value: Time;
+    view: TimeView;
+    /** What the user is typing in the time input's fields, until it's a time. */
+    hourText: string | null;
+    minuteText: string | null;
+    /** The turn of the pointer dragging the dial, once it has moved; `null` otherwise. */
+    dragTurn: number | null;
+    /** Where the hand points, in turns, not wrapped: each move takes the short way round. */
+    handTurn: number;
+};
+
+export type TimePickerComputed = {
+    readonly hourCycle: HourCycle;
+    readonly periods: Record<Period, string>;
+    readonly translations: TimeTranslations;
+    readonly interactive: boolean;
+};
+
+export type TimePickerAction =
+    | "setValue"
+    | "setDragTurn"
+    | "turnHandToValue"
+    | "clearDragTurn"
+    | "cancelDrag"
+    | "cleanupDrag"
+    | "setView"
+    | "moveToMinutes"
+    | "setPeriod"
+    | "typeField"
+    | "clearField";
+
+export interface TimePickerSchema extends MachineSchema {
+    readonly state: "idle" | "dragging";
+    readonly part: "root";
+    readonly action: TimePickerAction;
+    readonly effect: never;
+    readonly props: ResolvedTimePickerProps;
+    readonly context: TimePickerContext;
+    readonly refs: {
+        dragCleanup: (() => void) | null;
     };
-    computed: {
-        hourCycle: HourCycle;
-        periods: Record<Period, string>;
-        translations: TimeTranslations;
-        interactive: boolean;
-    };
-    event: { type: string; [key: string]: unknown };
-    action: string;
-    effect: string;
-    guard: string;
+    readonly computed: TimePickerComputed;
+    readonly event: TimePickerEvent;
+    readonly host: Record<string, never>;
 }
 
 export type TimePickerService = Service<TimePickerSchema>;
@@ -117,51 +163,30 @@ export interface ScrollItemState {
     readonly offset: -1 | 0 | 1;
 }
 
-export interface TimePickerApi<T extends PropTypes = PropTypes> {
+export interface TimePickerApi {
     /** The time. */
-    time: Time;
+    readonly time: Time;
     /** The time as `HH:mm`. */
-    value: string;
-    view: TimeView;
-    hourCycle: HourCycle;
-    period: Period;
+    readonly value: string;
+    readonly view: TimeView;
+    readonly hourCycle: HourCycle;
+    readonly period: Period;
     /** The locale's names for the periods, such as `AM` and `PM`. */
-    periodNames: Record<Period, string>;
+    readonly periodNames: Record<Period, string>;
     /** The names of the hour, the minute and the period selector. */
-    translations: TimeTranslations;
+    readonly translations: TimeTranslations;
     /** The time as the locale says it, such as `9:30 AM`. */
-    spokenValue: string;
-    disabled: boolean;
+    readonly spokenValue: string;
+    readonly disabled: boolean;
+    readonly readOnly: boolean;
+    readonly interactive: boolean;
+    readonly dragging: boolean;
     /** The dial's labels for the view, each placed and marked selected. */
-    dialLabels: readonly DialLabelState[];
+    readonly dialLabels: readonly DialLabelState[];
     /** The values a scroll field shows around the current one. */
-    scrollItems: (view: TimeView) => readonly ScrollItemState[];
-    setTime: (time: Time) => void;
-    setValue: (value: string) => void;
-    setView: (view: TimeView) => void;
-    setPeriod: (period: Period) => void;
-    getRootProps: () => T["element"];
-    getHeadlineProps: () => T["element"];
-    getBodyProps: () => T["element"];
-    getSeparatorProps: () => T["element"];
-    /** The hour or minute selector: a toggle button choosing what the dial sets. */
-    getSelectorProps: (view: TimeView) => T["button"];
-    /** The hour or minute selector in scroll mode: a spin button. */
-    getScrollFieldProps: (view: TimeView) => T["element"];
-    getScrollItemProps: (view: TimeView, item: ScrollItemState) => T["element"];
-    getPeriodSelectorProps: () => T["element"];
-    getPeriodProps: (period: Period) => T["button"];
-    /** The dial: a slider over the view's value, which a pointer presses or drags. */
-    getDialProps: () => T["element"];
-    getDialTrackProps: () => T["element"];
-    getDialHandleProps: () => T["element"];
-    getDialCenterProps: () => T["element"];
-    getDialLabelProps: (label: DialLabelState) => T["element"];
-    getActionsProps: () => T["element"];
-    /** The time input's hour or minute field: the wrapper around its input and label. */
-    getFieldProps: (view: TimeView) => T["label"];
-    getInputProps: (view: TimeView) => T["input"];
-    getFieldLabelProps: (view: TimeView) => T["element"];
-    /** The hidden input the time submits through, given a `name`. */
-    getHiddenInputProps: () => T["input"];
+    readonly scrollItems: (view: TimeView) => readonly ScrollItemState[];
+    readonly setTime: (time: Time) => void;
+    readonly setValue: (value: string) => void;
+    readonly setView: (view: TimeView) => void;
+    readonly setPeriod: (period: Period) => void;
 }
