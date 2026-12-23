@@ -346,7 +346,9 @@ describe("@pureform/fsm-react-web", () => {
             );
         }
 
-        const { getByTestId, rerender, unmount } = render(<Panel open={true} />);
+        const { getByTestId, rerender, unmount } = render(
+            <Panel open={true} />,
+        );
         expect(getByTestId("controlled-panel").textContent).toBe("open");
 
         act(() => {
