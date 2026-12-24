@@ -24,21 +24,28 @@ import type {
     SliderThumbInstance,
     SliderValue,
 } from "@pureform/binding-core";
-import { sliderNativeDefault } from "@pureform/binding-web";
 import {
+    connectSliderWeb,
+    endSliderInteractions,
+    readSliderInsetIcon,
     sliderControllableProps,
     sliderMachineProps,
+    sliderNativeDefault,
 } from "@pureform/binding-web";
-import { readSliderInsetIcon } from "@pureform/binding-web";
+import type { SliderWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
 import { setNativeDefault } from "@pureform/machines/form";
 import * as slider from "@pureform/machines/slider";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     Fragment,
     type ElementType,
     type ReactNode,
     useCallback,
+    useEffect,
     useId,
     useLayoutEffect,
     useRef,
@@ -49,7 +56,6 @@ import { useClasses } from "../classes";
 import { useControllable } from "../controllable";
 import { useFormReset } from "../form";
 import { useOwnInteractionSource } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -62,7 +68,7 @@ type Anatomy = typeof sliderAnatomy;
 /** What Root shares with its parts. */
 interface SliderContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: slider.Api<PropTypes>;
+    readonly api: SliderWebApi;
     readonly props: SliderRootOwnProps;
     /** Keeps a thumb's input, for the form reset. Stable. */
     readonly setInput: (index: number, input: HTMLInputElement | null) => void;
@@ -112,7 +118,9 @@ function Root(props: SliderRootProps): ReactNode {
         ...sliderMachineProps(props, id),
         ...sliderControllableProps(value.machineProps),
     });
-    const api = slider.connect(service, normalizeProps);
+    const rootRef = usePartRef(service, "root");
+    useEffect(() => () => endSliderInteractions(service.refs), [service.refs]);
+    const api = connectSliderWeb(service, normalizeReactProps);
     useFormReset(first, {
         resetsTo: sliderNativeDefault(value.resetsTo, props.min),
         onBeforeReset: value.beforeReset,
@@ -152,6 +160,7 @@ function Root(props: SliderRootProps): ReactNode {
             {scope.render("root", {
                 element: "div",
                 as,
+                ref: rootRef,
                 machine: api.getRootProps(),
                 states: { pressed: api.dragging },
                 props: rest,
@@ -163,7 +172,7 @@ function Root(props: SliderRootProps): ReactNode {
 const drawn = (
     part: "startTrack" | "track" | "activeTrack" | "markerGroup",
     name: string,
-    machine: (api: slider.Api<PropTypes>) => object,
+    machine: (api: SliderWebApi) => object,
 ) =>
     function Drawn({ unstyled, ...props }: SliderPartProps): ReactNode {
         const { scope, api } = context.use(name);
@@ -275,7 +284,7 @@ const thumbPart = (
     part: "stateLayer" | "handle" | "valueIndicator",
     name: string,
     element: "span" | "div",
-    machine: (api: slider.Api<PropTypes>, index: number) => object,
+    machine: (api: SliderWebApi, index: number) => object,
 ) =>
     function Thumb({
         unstyled,

@@ -19,19 +19,21 @@ import type {
     SplitterSizeDetails,
 } from "@pureform/binding-core";
 import {
+    connectSplitterWeb,
+    endSplitterInteractions,
     splitterMachineProps,
+    splitterRelease,
+    splitterRoom,
     splitterSizeProps,
     splitterTriggerProps,
 } from "@pureform/binding-web";
-import { splitterRelease } from "@pureform/binding-web";
+import type { SplitterWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as splitter from "@pureform/machines/splitter";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, PointerEvent, ReactNode } from "react";
-import { Fragment, useId, useRef } from "react";
+import { Fragment, useEffect, useId, useRef } from "react";
 
 import { useControllable } from "../controllable";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -51,12 +53,9 @@ interface Drag {
 /** What Root shares with its parts. */
 interface SplitterContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: splitter.Api<PropTypes>;
+    readonly api: SplitterWebApi;
     readonly drag: Drag;
     readonly along: (event: { clientX: number; clientY: number }) => number;
-    /** Measures the panes if the machine hasn't yet: it has no sizes until it has measured the
-     *  root, which its resize observer may not have done when a divider is first used. */
-    readonly measure: () => void;
 }
 
 const context = createPartContext<SplitterContextValue>("Splitter");
@@ -132,16 +131,31 @@ function Root(props: SplitterRootProps): ReactNode {
             }
         },
     });
-    const api = splitter.connect(service, normalizeProps);
+    const api = connectSplitterWeb(service, normalizeReactProps);
+    const serviceRef = useRef(service);
+    serviceRef.current = service;
+    useEffect(
+        () => () => endSplitterInteractions(service.refs),
+        [service.refs],
+    );
+    useEffect(() => {
+        const el = rootRef.current;
+        if (!el) return;
+        const measure = () => {
+            const room = splitterRoom(el, horizontal);
+            if (room > 0) serviceRef.current.send({ type: "ROOM.SET", room });
+        };
+        measure();
+        if (typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [service.refs, horizontal]);
     const scope = useComponent(splitterAnatomy, {
         selection: splitterSelection(props),
         testId: props.testId,
         unstyled: props.unstyled,
     });
-    const measure = () => {
-        if (service.context.get("size").length === 0)
-            service.send({ type: "ROOT.RESIZE" });
-    };
     const along = (event: { clientX: number; clientY: number }) =>
         horizontal
             ? dir === "rtl"
@@ -150,7 +164,7 @@ function Root(props: SplitterRootProps): ReactNode {
             : event.clientY;
     const { as, ...rest } = omitProps(props, SPLITTER_ROOT_PROPS);
     return (
-        <context.Provider value={{ scope, api, drag, along, measure }}>
+        <context.Provider value={{ scope, api, drag, along }}>
             {scope.render("root", {
                 element: "div",
                 as,
@@ -182,13 +196,12 @@ function ResizeTrigger({
     indicatorProps,
     ...props
 }: SplitterResizeTriggerProps): ReactNode {
-    const { scope, api, drag, along, measure } = context.use("ResizeTrigger");
+    const { scope, api, drag, along } = context.use("ResizeTrigger");
     const { unstyled: indicatorUnstyled, ...indicator } = indicatorProps ?? {};
     const state = api.getResizeTriggerState({ id, disabled });
     return scope.render("resizeTrigger", {
         element: "div",
         machine: combinePartProps([
-            { onFocus: measure, onKeyDown: measure, onPointerDown: measure },
             api.getResizeTriggerProps({ id, disabled }),
             splitterTriggerProps({ label, dragging: state.dragging }),
             {

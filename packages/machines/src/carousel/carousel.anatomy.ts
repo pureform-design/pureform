@@ -1,6 +1,30 @@
-import { anatomy as zagAnatomy } from "@zag-js/carousel";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the preset's: each item (Zag's `item`, its place in the row) holds a `mask`,
-// the rounded and clipped item people see, around its `content`.
-export const anatomy = zagAnatomy.extendWith("mask", "content");
-export const parts = anatomy.build();
+// The carousel's parts: `root`, `itemGroup` (the scrolling row), `item` (an item's place in the
+// row), `mask` (the rounded and clipped item people see), and `content`.
+const KEYS = ["root", "itemGroup", "item", "mask", "content"] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "carousel",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "carousel";
+            readonly "data-part": string;
+        };
+    }
+>;

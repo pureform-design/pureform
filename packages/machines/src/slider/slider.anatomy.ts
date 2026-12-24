@@ -1,10 +1,17 @@
-import { anatomy as zagAnatomy } from "@zag-js/slider";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the preset's names for what it draws: Zag's `range` is the active track, its
-// `thumb` the handle, its `draggingIndicator` the value indicator, and each thumb's hidden input
-// the `input`. `startTrack` (the inactive track before a range or a centered active track) and
-// `stateLayer` are drawn only, and so is `insetIcon` (an icon inside the active track).
-export const anatomy = zagAnatomy.extendWith(
+const KEYS = [
+    "root",
+    "label",
+    "thumb",
+    "valueText",
+    "track",
+    "range",
+    "control",
+    "markerGroup",
+    "marker",
+    "draggingIndicator",
     "activeTrack",
     "startTrack",
     "stateLayer",
@@ -12,5 +19,28 @@ export const anatomy = zagAnatomy.extendWith(
     "handle",
     "input",
     "valueIndicator",
-);
-export const parts = anatomy.build();
+] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "slider",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "slider";
+            readonly "data-part": string;
+        };
+    }
+>;

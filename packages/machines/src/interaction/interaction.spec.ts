@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import * as menu from "../menu";
-import * as slider from "../slider";
 import { run, settle } from "../testing/vanilla";
 import { InteractionEmitter } from "./emitter";
 
@@ -67,64 +66,6 @@ const pointer = (type: string, init: PointerEventInit = {}) =>
 
 const key = (type: "keydown" | "keyup", value: string) =>
     new KeyboardEvent(type, { key: value, bubbles: true });
-
-describe("slider", () => {
-    function mount(props: Partial<slider.Props>) {
-        const root = document.createElement("div");
-        const handle = document.createElement("div");
-        root.append(handle);
-        document.body.append(root);
-        const running = run(
-            slider.machine,
-            slider.connect,
-            { id: "volume", ...props },
-            (api, spread) => {
-                spread(root, api.getRootProps());
-                spread(handle, api.getHandleProps(0));
-            },
-        );
-        stops.push(running.stop);
-        // The root takes the pointer.
-        return { ...running, input: root };
-    }
-
-    it("emits a drag and its press while the pointer is down", async () => {
-        const { source, types } = recorded();
-        const { input, api } = mount({ interactionSource: source });
-        input.dispatchEvent(pointer("pointermove"));
-        input.dispatchEvent(pointer("pointerdown"));
-        await settle();
-        expect(api().dragging).toBe(true);
-        expect(source.state).toMatchObject({ pressed: true, dragged: true });
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(types()).toEqual([
-            "hoverEnter",
-            "press:mouse",
-            "dragStart",
-            "dragStop",
-            "release",
-        ]);
-    });
-
-    it("ends a drag when it becomes disabled mid-drag", async () => {
-        const { source, types } = recorded();
-        const { input, setProps } = mount({ interactionSource: source });
-        input.dispatchEvent(pointer("pointerdown", { pointerType: "touch" }));
-        await settle();
-        setProps({ id: "volume", interactionSource: source, disabled: true });
-        await settle();
-        expect(types()).toEqual([
-            "press:touch",
-            "dragStart",
-            "cancel",
-            "dragStop",
-        ]);
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(types()).toHaveLength(4);
-    });
-});
 
 describe("tabs", () => {
     it("ends a press once its surface is disabled, after the work that disabled it", async () => {

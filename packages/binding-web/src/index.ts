@@ -584,7 +584,16 @@ export { connectTabsWeb } from "./connect/tabs";
 export type { TabsWebApi } from "./connect/tabs";
 export { connectAccordionWeb } from "./connect/accordion";
 export type { AccordionWebApi } from "./connect/accordion";
+export { connectCarouselWeb } from "./connect/carousel";
+export type { CarouselWebApi } from "./connect/carousel";
 export { endItemInteractions } from "./connect/item-interaction";
+export { connectSliderWeb, endSliderInteractions } from "./connect/slider";
+export type { SliderWebApi } from "./connect/slider";
+export {
+    connectSplitterWeb,
+    endSplitterInteractions,
+} from "./connect/splitter";
+export type { SplitterWebApi } from "./connect/splitter";
 export { connectStepperWeb } from "./connect/stepper";
 export type { StepperWebApi } from "./connect/stepper";
 export { connectPresenceWeb } from "./connect/presence";

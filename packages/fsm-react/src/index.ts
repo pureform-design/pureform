@@ -216,7 +216,7 @@ export function useBaseMachine<T extends MachineSchema>(
         holder.commitProps(renderProps);
     });
 
-    useEffect(() => {
+    useIsomorphicLayoutEffect(() => {
         try {
             holder.service.start();
         } catch (error) {

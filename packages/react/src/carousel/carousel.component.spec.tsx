@@ -1,6 +1,6 @@
 import { testIds } from "@pureform/anatomy";
 import { carouselKeylines } from "@pureform/binding-core";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -184,5 +184,176 @@ describe("Carousel", () => {
         expect(byTestId(ids.itemGroup).classList.contains("row")).toBe(true);
         expect(all(ids.mask)[1]!.title).toBe("Item 2");
         expect(all(ids.content)[1]!.style.opacity).toBe("0.5");
+    });
+
+    it("syncs defaultPage={2} when ItemGroup mounts late with item 2 already present", async () => {
+        const scrollTo = vi.spyOn(HTMLElement.prototype, "scrollTo");
+        let showGroup!: () => void;
+        function LateGroupCarousel() {
+            const [groupMounted, setGroupMounted] = useState(false);
+            showGroup = () => setGroupMounted(true);
+            return (
+                <PureformProvider registry={displayRegistry()}>
+                    <Carousel.Root
+                        aria-label="Late group"
+                        slideCount={5}
+                        defaultPage={2}
+                    >
+                        {groupMounted && (
+                            <Carousel.ItemGroup style={ROW}>
+                                {Array.from({ length: 5 }, (_, index) => (
+                                    <Carousel.Item
+                                        key={index}
+                                        index={index}
+                                        style={{ width: "160px" }}
+                                    >
+                                        <Carousel.Mask
+                                            aria-label={`Slide ${index + 1}`}
+                                        >
+                                            <Carousel.Content>
+                                                Slide {index + 1}
+                                            </Carousel.Content>
+                                        </Carousel.Mask>
+                                    </Carousel.Item>
+                                ))}
+                            </Carousel.ItemGroup>
+                        )}
+                    </Carousel.Root>
+                </PureformProvider>
+            );
+        }
+        mount(<LateGroupCarousel />);
+        await settle();
+        expect(scrollTo).not.toHaveBeenCalled();
+        showGroup();
+        await settle();
+        expect(scrollTo).toHaveBeenCalledWith({
+            left: 320,
+            behavior: "instant",
+        });
+        expect(byTestId(ids.itemGroup).scrollLeft).toBe(320);
+        scrollTo.mockRestore();
+    });
+
+    it("syncs defaultPage={2} when the target Item mounts later", async () => {
+        const scrollTo = vi.spyOn(HTMLElement.prototype, "scrollTo");
+        let showTarget!: () => void;
+        function LateItemCarousel() {
+            const [count, setCount] = useState(2);
+            showTarget = () => setCount(5);
+            return (
+                <PureformProvider registry={displayRegistry()}>
+                    <Carousel.Root
+                        aria-label="Late item"
+                        slideCount={5}
+                        defaultPage={2}
+                    >
+                        <Carousel.ItemGroup style={ROW}>
+                            {Array.from({ length: count }, (_, index) => (
+                                <Carousel.Item
+                                    key={index}
+                                    index={index}
+                                    style={{ width: "160px" }}
+                                >
+                                    <Carousel.Mask
+                                        aria-label={`Slide ${index + 1}`}
+                                    >
+                                        <Carousel.Content>
+                                            Slide {index + 1}
+                                        </Carousel.Content>
+                                    </Carousel.Mask>
+                                </Carousel.Item>
+                            ))}
+                        </Carousel.ItemGroup>
+                    </Carousel.Root>
+                </PureformProvider>
+            );
+        }
+        mount(<LateItemCarousel />);
+        await settle();
+        expect(scrollTo).not.toHaveBeenCalled();
+        showTarget();
+        await settle();
+        expect(scrollTo).toHaveBeenCalledWith({
+            left: 320,
+            behavior: "instant",
+        });
+        expect(byTestId(ids.itemGroup).scrollLeft).toBe(320);
+        scrollTo.mockRestore();
+    });
+
+    it("restores controlled page scroll position when native scroll or drag is rejected", async () => {
+        const onPageChange = vi.fn();
+        mount(
+            <PureformProvider registry={displayRegistry()}>
+                <Carousel.Root
+                    aria-label="Controlled"
+                    slideCount={5}
+                    page={0}
+                    allowMouseDrag
+                    onPageChange={onPageChange}
+                >
+                    <Carousel.ItemGroup style={ROW}>
+                        {Array.from({ length: 5 }, (_, index) => (
+                            <Carousel.Item
+                                key={index}
+                                index={index}
+                                style={{ width: "160px" }}
+                            >
+                                <Carousel.Mask
+                                    aria-label={`Slide ${index + 1}`}
+                                >
+                                    <Carousel.Content>
+                                        Slide {index + 1}
+                                    </Carousel.Content>
+                                </Carousel.Mask>
+                            </Carousel.Item>
+                        ))}
+                    </Carousel.ItemGroup>
+                </Carousel.Root>
+            </PureformProvider>,
+        );
+        await settle();
+        const group = byTestId(ids.itemGroup);
+
+        group.scrollLeft = 320;
+        group.dispatchEvent(new Event("scroll"));
+        await settle();
+        expect(onPageChange).toHaveBeenCalledWith(
+            expect.objectContaining({ page: 2 }),
+        );
+        expect(group.scrollLeft).toBe(0);
+
+        onPageChange.mockClear();
+        group.dispatchEvent(
+            new PointerEvent("pointerdown", {
+                pointerType: "mouse",
+                button: 0,
+                pointerId: 1,
+                clientX: 320,
+                bubbles: true,
+            }),
+        );
+        group.dispatchEvent(
+            new PointerEvent("pointermove", {
+                pointerType: "mouse",
+                pointerId: 1,
+                clientX: 0,
+                bubbles: true,
+            }),
+        );
+        group.dispatchEvent(
+            new PointerEvent("pointerup", {
+                pointerType: "mouse",
+                pointerId: 1,
+                clientX: 0,
+                bubbles: true,
+            }),
+        );
+        await settle();
+        expect(onPageChange).toHaveBeenCalledWith(
+            expect.objectContaining({ page: 2 }),
+        );
+        expect(group.scrollLeft).toBe(0);
     });
 });
