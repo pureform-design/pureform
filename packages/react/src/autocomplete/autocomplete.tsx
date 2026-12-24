@@ -31,12 +31,16 @@ import type {
 import {
     autocompleteMachineProps,
     autocompleteTriggerProps,
+    connectComboboxWeb,
     selectValueProps,
     toZagValue,
 } from "@pureform/binding-web";
+import type { ComboboxWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as combobox from "@pureform/machines/combobox";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     Fragment,
@@ -54,7 +58,6 @@ import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -74,7 +77,7 @@ type MenuAnatomy = typeof autocompleteMenuAnatomy;
 interface AutocompleteContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly api: combobox.Api<PropTypes>;
+    readonly api: ComboboxWebApi<AutocompleteItem>;
     /** The suggestions the typed text keeps, in the list's order. */
     readonly matches: readonly AutocompleteItem[];
     /** The supporting text's id, and the message it shows instead of its own. */
@@ -179,7 +182,7 @@ function Root(props: AutocompleteRootProps): ReactNode {
     const resetTo = useRef<string | null | undefined>(undefined);
     const sources = useItemInteractionSources();
     const text = inputValue.machineProps;
-    const service = useMachine(combobox.machine, {
+    const service = useFsmMachine(combobox.machine, {
         id,
         ...sources.machineProps,
         dir,
@@ -188,8 +191,8 @@ function Root(props: AutocompleteRootProps): ReactNode {
         // oxlint-disable-next-line react/refs -- the reset marker is read in the machine's callback, not during render
         ...selectValueProps({
             ...value.machineProps,
-            // A reset reports its change itself (Zag sets the value a microtask later, past the
-            // reset's reason), so Zag's own report of it is dropped.
+            // A reset reports its change itself (the machine sets the value past the reset's
+            // reason), so its own report of it is dropped.
             onValueChange: (details) => {
                 if (resetTo.current !== undefined) {
                     const dropped = resetTo.current === details.value;
@@ -209,8 +212,11 @@ function Root(props: AutocompleteRootProps): ReactNode {
             text.onInputValueChange({ inputValue: details.inputValue });
         },
         ...open.machineProps,
-    });
-    const api = combobox.connect(service, normalizeProps);
+    } as combobox.Props);
+    const api = connectComboboxWeb(
+        service as unknown as combobox.Service<AutocompleteItem>,
+        normalizeReactProps,
+    );
     useExclusiveDropdown(api.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );

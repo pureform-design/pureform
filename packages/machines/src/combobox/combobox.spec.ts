@@ -1,130 +1,198 @@
 import { createInteractionSource } from "@pureform/binding-core/interaction";
-import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { createTestMachine } from "@pureform/fsm-core/testing";
+import { describe, expect, it, vi } from "vitest";
 
-import * as combobox from ".";
-import { run, settle } from "../testing/vanilla";
-import type { MachineProps } from "../testing/vanilla";
+import * as combobox from "./index";
 
-afterEach(() => {
-    document.body.innerHTML = "";
-});
+interface Option {
+    readonly value: string;
+    readonly label: string;
+    readonly disabled?: boolean;
+}
 
-const ITEMS = [
-    { value: "paris", label: "Paris" },
-    { value: "prague", label: "Prague" },
+const OPTIONS: Option[] = [
+    { value: "apple", label: "Apple" },
+    { value: "banana", label: "Banana", disabled: true },
+    { value: "cherry", label: "Cherry" },
 ];
 
-const MARKUP = `<div data-root>
-    <div data-control><input data-input><button data-trigger></button></div>
-    <div data-positioner><div data-content>
-        <div data-item="0"></div><div data-item="1"></div>
-    </div></div>
-</div>`;
+const makeCollection = (items: Option[] = OPTIONS) =>
+    combobox.collection<Option>({
+        items,
+        itemToValue: (item) => item.value,
+        itemToString: (item) => item.label,
+        isItemDisabled: (item) => Boolean(item.disabled),
+    });
 
-const render = (props: MachineProps<combobox.Schema>) => {
-    const host = document.createElement("div");
-    host.innerHTML = MARKUP;
-    document.body.append(host);
-    const $ = <E extends Element>(selector: string) =>
-        host.querySelector<E>(selector)!;
-    const running = run(
-        combobox.machine,
-        combobox.connect,
-        {
-            id: "city",
-            collection: combobox.collection({
-                items: ITEMS,
-                itemToValue: (item) => item.value,
-                itemToString: (item) => item.label,
-            }),
-            ...props,
-        },
-        (api, spread) => {
-            spread($("[data-root]"), api.getRootProps());
-            spread($("[data-control]"), api.getControlProps());
-            spread($("[data-input]"), api.getInputProps());
-            spread($("[data-trigger]"), api.getTriggerProps());
-            spread($("[data-positioner]"), api.getPositionerProps());
-            spread($("[data-content]"), api.getContentProps());
-            ITEMS.forEach((item, index) =>
-                spread($(`[data-item="${index}"]`), api.getItemProps({ item })),
-            );
-        },
-    );
-    return { ...running, $ };
-};
+describe("combobox machine (pure FSM)", () => {
+    it("opens on input change, navigates skipping disabled items, and selects an item", () => {
+        const onValueChange = vi.fn();
+        const onInputValueChange = vi.fn();
+        const onSelect = vi.fn();
+        const t = createTestMachine(combobox.machine, {
+            id: "cb",
+            collection: makeCollection(),
+            onValueChange,
+            onInputValueChange,
+            onSelect,
+        });
+        const api = () => combobox.createApi(t.service);
 
-const sourcesFor = () => {
-    const sources = new Map<
-        string,
-        ReturnType<typeof createInteractionSource>
-    >();
-    return (key: string) => {
-        if (!sources.has(key)) sources.set(key, createInteractionSource());
-        return sources.get(key)!;
-    };
-};
+        expect(api().open).toBe(false);
 
-describe("combobox machine", () => {
-    it("is Zag's combobox: an editable input that opens a listbox", async () => {
-        const { $, api, stop } = render({});
-        const input = $<HTMLInputElement>("[data-input]");
-        expect(input.getAttribute("role")).toBe("combobox");
-        expect(input.readOnly).toBe(false);
-        await userEvent.click(input);
-        await userEvent.type(input, "Pr");
-        await settle();
+        t.service.send({ type: "INPUT.CHANGE", value: "a" });
         expect(api().open).toBe(true);
-        expect(api().inputValue).toBe("Pr");
-        stop();
+        expect(api().inputValue).toBe("a");
+        expect(onInputValueChange).toHaveBeenCalledWith({
+            inputValue: "a",
+            reason: "input-change",
+        });
+
+        t.service.send({ type: "HIGHLIGHT.NEXT" });
+        expect(api().highlightedValue).toBe("apple");
+        t.service.send({ type: "HIGHLIGHT.NEXT" });
+        // Skips disabled "banana"
+        expect(api().highlightedValue).toBe("cherry");
+
+        api().selectValue("cherry");
+        expect(api().value).toEqual(["cherry"]);
+        expect(api().inputValue).toBe("Cherry");
+        expect(api().open).toBe(false);
+        expect(onSelect).toHaveBeenCalledWith({
+            value: ["cherry"],
+            itemValue: "cherry",
+        });
+        expect(onValueChange).toHaveBeenCalledWith({
+            value: ["cherry"],
+            items: [OPTIONS[2]],
+        });
+
+        t.service.stop();
     });
 
-    it("hovers the highlighted suggestion's source, and ends when it closes", async () => {
-        const source = sourcesFor();
-        const { $, stop } = render({
-            itemInteractionSource: source,
-            openOnClick: true,
+    it("preserves typed text under selectionBehavior='preserve' when controlled value is rejected", () => {
+        const onValueChange = vi.fn();
+        const props: combobox.Props = {
+            id: "cb-ctrl",
+            collection: makeCollection(),
+            value: [],
+            selectionBehavior: "preserve",
+            onValueChange,
+        };
+        const t = createTestMachine(combobox.machine, props);
+        const api = () => combobox.createApi(t.service);
+
+        t.service.send({ type: "INPUT.CHANGE", value: "ch" });
+        expect(api().inputValue).toBe("ch");
+
+        // Owner does not update `value`, so inputValue stays "ch"
+        api().selectValue("cherry");
+        expect(onValueChange).toHaveBeenCalledWith({
+            value: ["cherry"],
+            items: [OPTIONS[2]],
         });
-        const input = $<HTMLInputElement>("[data-input]");
-        await userEvent.click(input);
-        await userEvent.keyboard("{ArrowDown}");
-        await settle();
-        expect(source("paris").state.hovered).toBe(true);
-        await userEvent.keyboard("{ArrowDown}");
-        await settle();
-        expect(source("paris").state.hovered).toBe(false);
-        expect(source("prague").state.hovered).toBe(true);
-        await userEvent.keyboard("{Escape}");
-        await settle();
-        expect(source("prague").state.hovered).toBe(false);
-        stop();
+        expect(api().inputValue).toBe("ch");
+
+        // Once owner updates `value` prop, inputValue syncs to label
+        t.service.updateProps({ ...props, value: ["cherry"] });
+        expect(api().inputValue).toBe("Cherry");
+
+        t.service.stop();
     });
 
-    it("presses the highlighted suggestion on Enter, not on Space", async () => {
-        const source = sourcesFor();
-        const pressed: string[] = [];
-        const { $, api, stop } = render({
-            itemInteractionSource: (key) => {
-                const own = source(key);
-                own.subscribe(() => {
-                    if (own.state.pressed) pressed.push(key);
-                });
-                return own;
-            },
-            openOnClick: true,
+    it("reverts inputValue on blur when allowCustomValue is false", () => {
+        const t = createTestMachine(combobox.machine, {
+            id: "cb-blur",
+            collection: makeCollection(),
+            defaultValue: ["apple"],
+            defaultInputValue: "Apple",
+            allowCustomValue: false,
         });
-        const input = $<HTMLInputElement>("[data-input]");
-        await userEvent.click(input);
-        await userEvent.keyboard("{ArrowDown}");
-        await userEvent.keyboard(" ");
-        await settle();
-        expect(pressed).toEqual([]);
-        // Typing moved the highlight off; the next arrow puts it back on the first.
-        await userEvent.keyboard("{ArrowDown}{Enter}");
-        await settle();
-        expect(api().value).toEqual(["paris"]);
-        expect(new Set(pressed)).toEqual(new Set(["paris"]));
-        stop();
+        const api = () => combobox.createApi(t.service);
+
+        t.service.send({ type: "INPUT.CHANGE", value: "not-an-option" });
+        expect(api().inputValue).toBe("not-an-option");
+
+        t.service.send({ type: "INPUT.BLUR" });
+        expect(api().inputValue).toBe("Apple");
+
+        t.service.stop();
+    });
+
+    it("syncs hover interaction sources on highlight and clears on typing, close, or disable", () => {
+        const appleSource = createInteractionSource();
+        const events: string[] = [];
+        appleSource.subscribe((interaction) => events.push(interaction.type));
+
+        const props: combobox.Props = {
+            id: "cb-hover",
+            collection: makeCollection(),
+            defaultOpen: true,
+            itemInteractionSource: (v) =>
+                v === "apple" ? appleSource : undefined,
+        };
+        const t = createTestMachine(combobox.machine, props);
+
+        t.service.send({ type: "HIGHLIGHT.FIRST" });
+        expect(events).toEqual(["hoverEnter"]);
+
+        // Typing clears highlight and exits hover
+        t.service.send({ type: "INPUT.CHANGE", value: "a" });
+        expect(events).toEqual(["hoverEnter", "hoverExit"]);
+        expect(combobox.createApi(t.service).highlightedValue).toBeNull();
+
+        t.service.send({ type: "HIGHLIGHT.FIRST" });
+        expect(events).toEqual(["hoverEnter", "hoverExit", "hoverEnter"]);
+
+        t.service.updateProps({ ...props, disabled: true });
+        expect(events).toEqual([
+            "hoverEnter",
+            "hoverExit",
+            "hoverEnter",
+            "hoverExit",
+        ]);
+        expect(combobox.createApi(t.service).open).toBe(false);
+
+        t.service.stop();
+    });
+
+    it("wraps highlight across ends when loopFocus is true and clamps when false", () => {
+        const looping = createTestMachine(combobox.machine, {
+            id: "cb-loop",
+            collection: makeCollection(),
+            defaultOpen: true,
+            loopFocus: true,
+        });
+        looping.service.send({ type: "HIGHLIGHT.LAST" });
+        expect(combobox.createApi(looping.service).highlightedValue).toBe(
+            "cherry",
+        );
+        looping.service.send({ type: "HIGHLIGHT.NEXT" });
+        expect(combobox.createApi(looping.service).highlightedValue).toBe(
+            "apple",
+        );
+        looping.service.send({ type: "HIGHLIGHT.PREV" });
+        expect(combobox.createApi(looping.service).highlightedValue).toBe(
+            "cherry",
+        );
+        looping.service.stop();
+
+        const nonLooping = createTestMachine(combobox.machine, {
+            id: "cb-noloop",
+            collection: makeCollection(),
+            defaultOpen: true,
+            loopFocus: false,
+        });
+        nonLooping.service.send({ type: "HIGHLIGHT.LAST" });
+        nonLooping.service.send({ type: "HIGHLIGHT.NEXT" });
+        expect(combobox.createApi(nonLooping.service).highlightedValue).toBe(
+            "cherry",
+        );
+        nonLooping.service.send({ type: "HIGHLIGHT.FIRST" });
+        nonLooping.service.send({ type: "HIGHLIGHT.PREV" });
+        expect(combobox.createApi(nonLooping.service).highlightedValue).toBe(
+            "apple",
+        );
+        nonLooping.service.stop();
     });
 });

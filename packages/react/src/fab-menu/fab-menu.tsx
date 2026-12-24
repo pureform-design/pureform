@@ -16,12 +16,20 @@ import type {
     FabMenuRootOwnProps,
     InteractionSourceProps,
 } from "@pureform/binding-core";
-import { fabMenuItemFocusProps } from "@pureform/binding-web";
-import { fabMenuMachineProps, presentProps } from "@pureform/binding-web";
-import { fabMenuListProps, fabMenuStagger } from "@pureform/binding-web";
+import {
+    connectMenuWeb,
+    fabMenuItemFocusProps,
+    fabMenuMachineProps,
+    presentProps,
+    fabMenuListProps,
+    fabMenuStagger,
+} from "@pureform/binding-web";
+import type { MenuWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as menu from "@pureform/machines/menu";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     Children,
     type ElementType,
@@ -37,7 +45,6 @@ import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { CloseIcon } from "../glyphs";
 import { useItemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -53,7 +60,7 @@ type Anatomy = typeof fabMenuAnatomy;
 /** What Root shares with its parts. */
 interface FabMenuContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: menu.Api<PropTypes>;
+    readonly api: MenuWebApi;
     readonly sources: ItemInteractionSources;
     readonly presence: Presence;
 }
@@ -96,14 +103,14 @@ function Root(props: FabMenuRootProps): ReactNode {
     const dir = useDirection();
     const open = useControllable<"open", boolean>("FabMenu", "open", props);
     const sources = useItemInteractionSources();
-    const service = useMachine(menu.machine, {
+    const service = useFsmMachine(menu.machine, {
         id,
         ...sources.machineProps,
         dir,
         ...fabMenuMachineProps(props),
         ...open.machineProps,
     });
-    const api = menu.connect(service, normalizeProps);
+    const api = connectMenuWeb(service, normalizeReactProps);
     useExclusiveDropdown(api.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );

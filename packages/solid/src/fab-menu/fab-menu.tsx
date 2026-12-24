@@ -17,9 +17,19 @@ import type {
     FabMenuRootOwnProps,
     InteractionSourceProps,
 } from "@pureform/binding-core";
-import { fabMenuItemFocusProps } from "@pureform/binding-web";
-import { fabMenuMachineProps, presentProps } from "@pureform/binding-web";
-import { fabMenuListProps, fabMenuStagger } from "@pureform/binding-web";
+import {
+    connectMenuWeb,
+    fabMenuItemFocusProps,
+    fabMenuMachineProps,
+    presentProps,
+    fabMenuListProps,
+    fabMenuStagger,
+} from "@pureform/binding-web";
+import type { MenuWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as menu from "@pureform/machines/menu";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -40,8 +50,6 @@ import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { CloseIcon } from "../glyphs";
 import { itemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
@@ -56,7 +64,7 @@ type Anatomy = typeof fabMenuAnatomy;
 /** What Root shares with its parts. */
 interface FabMenuContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<menu.Api<PropTypes>>;
+    readonly api: Accessor<MenuWebApi>;
     readonly sources: ItemInteractionSources;
     readonly presence: Presence;
 }
@@ -99,14 +107,14 @@ function Root(props: FabMenuRootProps): JSX.Element {
     const dir = useDirection();
     const open = useControllable<"open", boolean>("FabMenu", "open", props);
     const sources = itemInteractionSources();
-    const service = useMachine(menu.machine, () => ({
+    const service = useFsmMachine(menu.machine, () => ({
         id,
         ...sources.machineProps,
         dir: dir(),
         ...fabMenuMachineProps(props),
         ...open.machineProps(),
     }));
-    const api = createMemo(() => menu.connect(service, normalizeProps));
+    const api = createMemo(() => connectMenuWeb(service, normalizeSolidProps));
     useExclusiveDropdown(
         () => api().open,
         () => service.send({ type: "CLOSE", restoreFocus: false }),
@@ -209,7 +217,7 @@ function Item(props: FabMenuItemProps): JSX.Element {
         interactionSource: source,
         machine: () => ({
             ...api().getItemProps(item()),
-            ...normalizeProps.element(
+            ...normalizeSolidProps(
                 // oxlint-disable-next-line solid/reactivity -- the item's onFocus handler
                 fabMenuItemFocusProps(props.disabled, () =>
                     api().setHighlightedValue(props.value),

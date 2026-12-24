@@ -41,13 +41,19 @@ import {
     searchViewPositionerLayout,
 } from "@pureform/binding-web";
 import { searchViewDomDialogProps } from "@pureform/binding-web";
-import { connectDialogWeb, stackPositioner } from "@pureform/binding-web";
-import type { DialogWebApi } from "@pureform/binding-web";
-import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
+import {
+    connectComboboxWeb,
+    connectDialogWeb,
+    stackPositioner,
+} from "@pureform/binding-web";
+import type { ComboboxWebApi, DialogWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import * as combobox from "@pureform/machines/combobox";
 import * as dialog from "@pureform/machines/dialog";
-import { mergeProps, normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type KeyboardEvent,
@@ -66,7 +72,6 @@ import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type {
@@ -92,7 +97,7 @@ interface SearchViewContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
     readonly view: DialogWebApi;
-    readonly query: combobox.Api<PropTypes>;
+    readonly query: ComboboxWebApi<SearchViewItem>;
     readonly matches: readonly SearchViewItem[];
     readonly variant: string | undefined;
     readonly presence: Presence;
@@ -194,7 +199,7 @@ function Root(props: SearchViewRootProps): ReactNode {
     };
     const sources = useItemInteractionSources();
     const text = inputValue.machineProps;
-    const service = useMachine(combobox.machine, {
+    const service = useFsmMachine(combobox.machine, {
         id,
         ...sources.machineProps,
         dir,
@@ -214,8 +219,11 @@ function Root(props: SearchViewRootProps): ReactNode {
             });
             close();
         },
-    });
-    const query = combobox.connect(service, normalizeProps);
+    } as combobox.Props);
+    const query = connectComboboxWeb(
+        service as unknown as combobox.Service<SearchViewItem>,
+        normalizeReactProps,
+    );
     const submit = () => {
         props.onSubmit?.({ inputValue: query.inputValue });
         close();
@@ -302,9 +310,9 @@ function Trigger({ unstyled, ...props }: SearchViewPartProps): ReactNode {
     return scope.render("trigger", {
         element: "button",
         ref,
-        machine: mergeProps(
+        machine: mergeWebProps(
             view.getTriggerProps(),
-            normalizeProps.button({
+            normalizeReactProps({
                 "aria-label": label,
                 disabled,
                 style: SEARCH_VIEW_TRIGGER_STYLE,
@@ -335,9 +343,9 @@ function Positioner({ unstyled, ...props }: SearchViewPartProps): ReactNode {
     return scope.render("positioner", {
         element: "div",
         ref: positioner,
-        machine: mergeProps(
+        machine: mergeWebProps(
             view.getPositionerProps(),
-            normalizeProps.element(
+            normalizeReactProps(
                 searchViewPositionerLayout(variant, presence.present),
             ),
         ),
@@ -387,9 +395,9 @@ function Input({ unstyled, ...props }: SearchViewPartProps): ReactNode {
     const { scope, query, setInput, submit } = context.use("Input");
     return scope.render("input", {
         element: "input",
-        machine: mergeProps(
+        machine: mergeWebProps(
             query.getInputProps(),
-            normalizeProps.input({
+            normalizeReactProps({
                 type: "search",
                 onKeyDown: (event: { readonly key: string }) => {
                     if (

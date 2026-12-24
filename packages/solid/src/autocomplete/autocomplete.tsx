@@ -33,9 +33,15 @@ import type {
 import {
     autocompleteMachineProps,
     autocompleteTriggerProps,
+    connectComboboxWeb,
     selectValueProps,
     toZagValue,
 } from "@pureform/binding-web";
+import type { ComboboxWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as combobox from "@pureform/machines/combobox";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -56,8 +62,6 @@ import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import {
@@ -86,7 +90,7 @@ type MenuAnatomy = typeof autocompleteMenuAnatomy;
 interface AutocompleteContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly api: Accessor<combobox.Api<PropTypes>>;
+    readonly api: Accessor<ComboboxWebApi<AutocompleteItem>>;
     /** The suggestions the typed text keeps, in the list's order. */
     readonly matches: Accessor<readonly AutocompleteItem[]>;
     readonly supportingTextId: Accessor<string>;
@@ -184,7 +188,7 @@ function Root(props: AutocompleteRootProps): JSX.Element {
         }),
     );
     const sources = itemInteractionSources();
-    const service = useMachine(combobox.machine, () => {
+    const service = useFsmMachine(combobox.machine, () => {
         const text = inputValue.machineProps();
         return {
             id,
@@ -203,9 +207,14 @@ function Root(props: AutocompleteRootProps): JSX.Element {
                 text.onInputValueChange({ inputValue: details.inputValue });
             },
             ...open.machineProps(),
-        };
+        } as combobox.Props;
     });
-    const api = createMemo(() => combobox.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectComboboxWeb(
+            service as unknown as combobox.Service<AutocompleteItem>,
+            normalizeSolidProps,
+        ),
+    );
     useExclusiveDropdown(
         () => api().open,
         () => service.send({ type: "CLOSE", restoreFocus: false }),
@@ -221,7 +230,7 @@ function Root(props: AutocompleteRootProps): JSX.Element {
             value.reset(() =>
                 service.send({
                     type: "VALUE.SET",
-                    value: toZagValue(value.defaultValue ?? null),
+                    value: toZagValue(value.defaultValue ?? null) ?? [],
                 }),
             );
             inputValue.reset(() =>

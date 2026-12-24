@@ -33,7 +33,7 @@ import type { LayoutChangeEvent } from "react-native";
 import { IconSlot, iconSlot } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
 import { useInteractionSource } from "../interaction";
-import { Anchored, useAnchoredOverlay } from "../overlay";
+import { Anchored, useMenuOverlay } from "../overlay";
 import { testIdOf, useStableCallback, withEngine } from "../parts";
 import { Portal } from "../portal";
 import { themeSpring, themeSpringRatio, useOverlayPresence } from "../presence";
@@ -372,13 +372,12 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
         };
     }, [items.length, reducedMotion, spring]);
     // The list holds until the last item has left.
-    const { open, source, measured, presence, close, toggle } =
-        useAnchoredOverlay("FabMenu", props, "fabMenuList", {
+    const { open, source, measured, presence, close, toggle, selectItem } =
+        useMenuOverlay(props, "fabMenuList", {
             exit: Math.max(0, ...waits.exit),
         });
     const select = useStableCallback((value: string) => {
-        props.onSelect?.({ value });
-        if (props.closeOnSelect ?? true) close();
+        selectItem(value);
     });
     const id = (part: FabMenuPart) =>
         testIdOf(fabMenuAnatomy, part, props.testId);

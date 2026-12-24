@@ -1,9 +1,7 @@
 import * as zagColorPicker from "@zag-js/color-picker";
-import * as zagCombobox from "@zag-js/combobox";
 import * as zagDateInput from "@zag-js/date-input";
 import * as zagDatePicker from "@zag-js/date-picker";
 import * as zagFileUpload from "@zag-js/file-upload";
-import * as zagMenu from "@zag-js/menu";
 import * as zagNumberInput from "@zag-js/number-input";
 import * as zagTreeView from "@zag-js/tree-view";
 import { describe, expect, it } from "vitest";
@@ -96,8 +94,6 @@ describe("@pureform/machines", () => {
 
     it("keeps Zag's states and transitions for the machines that emit to an interaction source", () => {
         const zag = {
-            combobox: zagCombobox,
-            menu: zagMenu,
             treeView: zagTreeView,
         };
         const named = Object.entries(zag).map(
@@ -121,7 +117,9 @@ describe("@pureform/machines", () => {
             "buttonGroup",
             "checkbox",
             "clipboard",
+            "combobox",
             "dialog",
+            "menu",
             "navigation",
             "paginator",
             "pinInput",
@@ -150,16 +148,6 @@ describe("@pureform/machines", () => {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
             expect(typeof machine.createApi, name).toBe("function");
-        }
-    });
-
-    it("gives every remaining Zag machine Zag's shape", () => {
-        for (const name of ["menu"] as const) {
-            const machine = machines[name];
-            expect(typeof machine.machine.initialState, name).toBe("function");
-            expect(typeof machine.connect, name).toBe("function");
-            expect(typeof machine.anatomy.build, name).toBe("function");
-            expect(Array.isArray(machine.props), name).toBe(true);
         }
     });
 });

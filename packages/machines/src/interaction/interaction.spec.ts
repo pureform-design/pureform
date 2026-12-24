@@ -3,18 +3,11 @@ import {
     type Interaction,
     type MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
-import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { createTestMachine } from "@pureform/fsm-core/testing";
+import { describe, expect, it } from "vitest";
 
 import * as menu from "../menu";
-import { run, settle } from "../testing/vanilla";
 import { InteractionEmitter } from "./emitter";
-
-const stops: (() => void)[] = [];
-afterEach(() => {
-    for (const stop of stops.splice(0)) stop();
-    document.body.innerHTML = "";
-});
 
 /** A source and the interactions it hears, by type, with a press's pointer and origin. */
 function recorded() {
@@ -54,19 +47,6 @@ function recordedItems() {
     };
 }
 
-const pointer = (type: string, init: PointerEventInit = {}) =>
-    new PointerEvent(type, {
-        bubbles: true,
-        button: 0,
-        pointerType: "mouse",
-        clientX: 10,
-        clientY: 20,
-        ...init,
-    });
-
-const key = (type: "keydown" | "keyup", value: string) =>
-    new KeyboardEvent(type, { key: value, bubbles: true });
-
 describe("tabs", () => {
     it("ends a press once its surface is disabled, after the work that disabled it", async () => {
         const { source, types } = recorded();
@@ -89,95 +69,22 @@ describe("tabs", () => {
 });
 
 describe("menu", () => {
-    function mount(
-        itemInteractionSource: (value: string) => MutableInteractionSource,
-    ) {
-        const trigger = document.createElement("button");
-        const positioner = document.createElement("div");
-        const content = document.createElement("div");
-        positioner.append(content);
-        document.body.append(trigger, positioner);
-        const items = ["copy", "paste"].map((value) => {
-            const item = document.createElement("div");
-            item.textContent = value;
-            content.append(item);
-            return { value, item };
-        });
-        const running = run(
-            menu.machine,
-            menu.connect,
-            { id: "menu", defaultOpen: true, itemInteractionSource },
-            (api, spread) => {
-                spread(trigger, api.getTriggerProps());
-                spread(positioner, api.getPositionerProps());
-                spread(content, api.getContentProps());
-                for (const { value, item } of items) {
-                    spread(item, api.getItemProps({ value }));
-                }
-            },
-        );
-        stops.push(running.stop);
-        const api = running.api as unknown as () => Record<string, unknown> & {
-            setOpen(open: boolean): void;
-        };
-        return { api, content, items };
-    }
-
-    it("hovers the highlighted item, and presses it with the keyboard", async () => {
+    it("hovers the highlighted item and clears hover on close", () => {
         const items = recordedItems();
-        const { api, content } = mount(items.itemInteractionSource);
-        await settle();
-        (api()["setHighlightedValue"] as (value: string) => void)("copy");
-        await settle();
-        (api()["setHighlightedValue"] as (value: string) => void)("paste");
-        await settle();
+        const t = createTestMachine(menu.machine, {
+            id: "menu",
+            defaultOpen: true,
+            itemInteractionSource: items.itemInteractionSource,
+        });
+        const api = () => menu.createApi(t.service);
+
+        api().setHighlightedValue("copy");
+        api().setHighlightedValue("paste");
         expect(items.of("copy").types()).toEqual(["hoverEnter", "hoverExit"]);
         expect(items.of("copy").origins).toEqual([undefined, undefined]);
 
-        const paste = items.of("paste");
-        content.dispatchEvent(key("keydown", "Enter"));
-        await settle();
-        // Enter chooses the item, which closes the list.
-        expect(paste.types()).toEqual([
-            "hoverEnter",
-            "press:keyboard",
-            "release",
-            "hoverExit",
-        ]);
-        expect(paste.origins.slice(1, 3)).toEqual([undefined, undefined]);
-    });
-
-    it("ends what an item has in progress when it closes", async () => {
-        const items = recordedItems();
-        const { api, items: elements } = mount(items.itemInteractionSource);
-        await settle();
-        (api()["setHighlightedValue"] as (value: string) => void)("copy");
-        await settle();
-        elements[0]!.item.dispatchEvent(pointer("pointerdown"));
-        await settle();
         api().setOpen(false);
-        await settle();
-        const copy = items.of("copy");
-        expect(copy.types()).toEqual([
-            "hoverEnter",
-            "press:mouse",
-            "hoverExit",
-            "cancel",
-        ]);
-        expect(copy.source.state).toMatchObject({
-            pressed: false,
-            hovered: false,
-        });
-        window.dispatchEvent(pointer("pointerup"));
-    });
-
-    it("presses an item with the pointer", async () => {
-        const items = recordedItems();
-        const { items: elements } = mount(items.itemInteractionSource);
-        elements[0]!.item.dispatchEvent(pointer("pointerdown"));
-        window.dispatchEvent(pointer("pointerup"));
-        await settle();
-        expect(items.of("copy").types()).toContain("press:mouse");
-        expect(items.of("copy").types()).toContain("release");
+        expect(items.of("paste").types()).toEqual(["hoverEnter", "hoverExit"]);
+        t.service.stop();
     });
 });

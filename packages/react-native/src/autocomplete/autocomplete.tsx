@@ -27,14 +27,16 @@ import type {
     IndicationProps,
     TextFieldAffixProps,
 } from "@pureform/binding-core";
-import { useId, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as combobox from "@pureform/machines/combobox";
+import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { MenuListbox } from "../menu/menu";
 import type { MenuProps } from "../menu/menu";
 import { Anchored, useFieldPopup } from "../overlay";
-import { useControllable } from "../parts";
+import { useStableCallback } from "../parts";
 import { Portal } from "../portal";
 import { useEngine } from "../provider";
 import type { InnerPropsOf } from "../slot-props";
@@ -111,36 +113,7 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
         menuProps,
         ...field
     } = props;
-    const [value, setValue] = useControllable<"value", string | null>(
-        "Autocomplete",
-        "value",
-        props.value,
-        props.defaultValue,
-        onValueChange,
-        null,
-    );
-    const [text, setText] = useControllable(
-        "Autocomplete",
-        "inputValue",
-        props.inputValue,
-        defaultInputValue ??
-            items.find((item) => item.value === props.defaultValue)?.label,
-        onInputValueChange,
-        "",
-    );
-    const [open, setOpen] = useControllable(
-        "Autocomplete",
-        "open",
-        props.open,
-        defaultOpen,
-        onOpenChange,
-        false,
-    );
     const engine = useEngine();
-    const { presence, container, anchor, show, close, trigger } = useFieldPopup(
-        open,
-        setOpen,
-    );
     // The list filters by what the user typed only, as the web's does: the text starting as the
     // chosen suggestion's label, or set to one, shows every suggestion.
     const [typed, setTyped] = useState("");
@@ -154,36 +127,84 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
     }));
     const grouped = groups.some((run) => run.label !== undefined);
     // The suggestions as drawn, which the arrow keys walk: grouped ones sit together.
-    const drawn = grouped ? groups.flatMap((run) => run.items) : matches;
+    const drawn = useMemo(
+        () => (grouped ? groups.flatMap((run) => run.items) : matches),
+        [grouped, groups, matches],
+    );
+    const collection = useMemo(
+        () =>
+            combobox.collection<AutocompleteItem>({
+                items: drawn,
+                itemToValue: (item) => item.value,
+                itemToString: (item) => item.label,
+                isItemDisabled: (item) => Boolean(item.disabled),
+            }),
+        [drawn],
+    );
     const disabled = props.disabled || props.readOnly;
     // The list the combobox controls, while it shows.
     const listId = useId();
+    const initialInputValue =
+        defaultInputValue ??
+        items.find((item) => item.value === props.defaultValue)?.label ??
+        "";
+    const service = useMachine(combobox.machine, {
+        id: listId,
+        collection,
+        value:
+            props.value === undefined
+                ? undefined
+                : props.value === null
+                  ? []
+                  : [props.value],
+        defaultValue: props.defaultValue ? [props.defaultValue] : [],
+        onValueChange: (details) =>
+            onValueChange?.({ value: details.value[0] ?? null }),
+        inputValue: props.inputValue,
+        defaultInputValue: initialInputValue,
+        onInputValueChange: (details) =>
+            onInputValueChange?.({ inputValue: details.inputValue }),
+        open: props.open,
+        defaultOpen: defaultOpen ?? false,
+        onOpenChange: (details) => onOpenChange?.({ open: details.open }),
+        allowCustomValue: true,
+        selectionBehavior: "replace",
+        closeOnSelect: true,
+        openOnChange: false,
+        disabled: Boolean(props.disabled),
+        readOnly: Boolean(props.readOnly),
+        onSelect: () => {
+            setTyped("");
+        },
+    });
+    const api = combobox.createApi(service);
+    const ensureStarted = () => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+    };
+    const value = api.value[0] ?? null;
+    const text = api.inputValue;
+    const open = api.open;
+    const setOpen = useStableCallback((next: boolean) => {
+        ensureStarted();
+        api.setOpen(next);
+    });
+    const { presence, container, anchor, show, close, trigger } = useFieldPopup(
+        open,
+        setOpen,
+    );
     const listShown = open && presence.present && anchor !== undefined;
     // The option the keys highlight, while the list shows.
-    const [highlighted, setHighlighted] = useState<string>();
+    const highlighted = api.highlightedValue ?? undefined;
     const active = listShown
         ? matches.find((item) => item.value === highlighted)?.value
         : undefined;
-    const optionId = (value: string) =>
-        `${listId}-${matches.findIndex((item) => item.value === value)}`;
+    const optionId = (optionValue: string) =>
+        `${listId}-${matches.findIndex((item) => item.value === optionValue)}`;
     const choose = (chosen: string) => {
-        const item = items.find((entry) => entry.value === chosen);
-        if (chosen !== value) setValue(chosen);
-        if (item && item.label !== text) setText(item.label);
-        setTyped("");
-        setHighlighted(undefined);
-        close();
-    };
-    const step = (by: 1 | -1) => {
-        if (drawn.length === 0) return;
-        const at = drawn.findIndex((item) => item.value === active);
-        const next =
-            at < 0
-                ? by === 1
-                    ? 0
-                    : drawn.length - 1
-                : (at + by + drawn.length) % drawn.length;
-        setHighlighted(drawn[next]!.value);
+        ensureStarted();
+        service.send({ type: "ITEM.SELECT", value: chosen });
     };
     const onKeyPress = (event: {
         nativeEvent: { key: string; altKey?: boolean };
@@ -198,8 +219,24 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                 else close();
                 return;
             }
-            if (!open) show();
-            step(key === "ArrowDown" ? 1 : -1);
+            ensureStarted();
+            if (!open) {
+                show();
+                service.send({
+                    type: "HIGHLIGHT.SET",
+                    value:
+                        key === "ArrowDown"
+                            ? collection.firstValue
+                            : collection.lastValue,
+                });
+            } else {
+                service.send({
+                    type:
+                        key === "ArrowDown"
+                            ? "HIGHLIGHT.NEXT"
+                            : "HIGHLIGHT.PREV",
+                });
+            }
         } else if (key === "Enter" && active !== undefined) {
             event.preventDefault?.();
             choose(active);
@@ -235,9 +272,12 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                 }}
                 value={text}
                 onValueChange={(details) => {
-                    setText(details.value);
+                    ensureStarted();
                     setTyped(details.value);
-                    setHighlighted(undefined);
+                    service.send({
+                        type: "INPUT.CHANGE",
+                        value: details.value,
+                    });
                     show();
                 }}
                 expanded={open}
