@@ -56,7 +56,11 @@ function getController(service: dateInput.Service): DateInputDomController {
         segmentCleanups: new Map(),
         segmentRefs: new Map(),
         setHiddenInputEl(node: unknown) {
-            const el = node instanceof HTMLInputElement ? node : null;
+            const el =
+                typeof HTMLInputElement !== "undefined" &&
+                node instanceof HTMLInputElement
+                    ? node
+                    : null;
             if (ctrl!.hiddenInputEl === el) return;
             ctrl!.cleanupFieldset?.();
             ctrl!.cleanupFieldset = null;
@@ -96,7 +100,11 @@ function getController(service: dateInput.Service): DateInputDomController {
             let refFn = ctrl!.segmentRefs.get(segKey);
             if (refFn) return refFn;
             refFn = (node: unknown) => {
-                const el = node instanceof HTMLElement ? node : null;
+                const el =
+                    typeof HTMLElement !== "undefined" &&
+                    node instanceof HTMLElement
+                        ? node
+                        : null;
                 if (ctrl!.segmentEls.get(segKey) === el) return;
                 ctrl!.segmentCleanups.get(segKey)?.();
                 ctrl!.segmentCleanups.delete(segKey);

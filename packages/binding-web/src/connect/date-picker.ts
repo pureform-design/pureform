@@ -114,13 +114,21 @@ function getController(service: datePicker.Service): DatePickerDomController {
         cleanupOverlay: null,
         cleanupPosition: null,
         setControlEl(node: unknown) {
-            const el = node instanceof HTMLElement ? node : null;
+            const el =
+                typeof HTMLElement !== "undefined" &&
+                node instanceof HTMLElement
+                    ? node
+                    : null;
             if (ctrl!.controlEl === el) return;
             ctrl!.controlEl = el;
             ctrl!.sync();
         },
         setInputEl(node: unknown) {
-            const el = node instanceof HTMLInputElement ? node : null;
+            const el =
+                typeof HTMLInputElement !== "undefined" &&
+                node instanceof HTMLInputElement
+                    ? node
+                    : null;
             if (ctrl!.inputEl === el) return;
             ctrl!.cleanupFieldset?.();
             ctrl!.cleanupFieldset = null;
@@ -151,19 +159,31 @@ function getController(service: datePicker.Service): DatePickerDomController {
             }
         },
         setTriggerEl(node: unknown) {
-            const el = node instanceof HTMLElement ? node : null;
+            const el =
+                typeof HTMLElement !== "undefined" &&
+                node instanceof HTMLElement
+                    ? node
+                    : null;
             if (ctrl!.triggerEl === el) return;
             ctrl!.triggerEl = el;
             ctrl!.sync();
         },
         setPositionerEl(node: unknown) {
-            const el = node instanceof HTMLElement ? node : null;
+            const el =
+                typeof HTMLElement !== "undefined" &&
+                node instanceof HTMLElement
+                    ? node
+                    : null;
             if (ctrl!.positionerEl === el) return;
             ctrl!.positionerEl = el;
             ctrl!.sync();
         },
         setContentEl(node: unknown) {
-            const el = node instanceof HTMLElement ? node : null;
+            const el =
+                typeof HTMLElement !== "undefined" &&
+                node instanceof HTMLElement
+                    ? node
+                    : null;
             if (ctrl!.contentEl === el) return;
             ctrl!.contentEl = el;
             ctrl!.sync();

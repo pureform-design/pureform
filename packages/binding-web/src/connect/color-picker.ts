@@ -74,7 +74,11 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
         cleanupFieldset: null,
         cleanupDrag: null,
         setHiddenInputEl(node: unknown) {
-            const el = node instanceof HTMLInputElement ? node : null;
+            const el =
+                typeof HTMLInputElement !== "undefined" &&
+                node instanceof HTMLInputElement
+                    ? node
+                    : null;
             if (ctrl!.hiddenInputEl === el) return;
             ctrl!.cleanupFieldset?.();
             ctrl!.cleanupFieldset = null;
