@@ -138,4 +138,18 @@ describe("splitter machine", () => {
         expect(next[0]! + next[1]! + next[2]!).toBeCloseTo(100, 5);
         service.stop();
     });
+
+    it("preserves user-resized panel sizes by id when panels are reordered", () => {
+        const service = createService(splitter.machine, {
+            props: { id: "s-reorder", panels },
+        });
+        service.start();
+        splitter.createApi(service).setSize([70, 30]);
+        service.updateProps({
+            id: "s-reorder",
+            panels: [panels[1]!, panels[0]!],
+        });
+        expect(splitter.createApi(service).size).toEqual([30, 70]);
+        service.stop();
+    });
 });

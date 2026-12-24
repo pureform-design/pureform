@@ -1,6 +1,6 @@
 import { testIds } from "@pureform/anatomy";
 import { carouselKeylines } from "@pureform/binding-core";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -184,5 +184,52 @@ describe("Carousel", () => {
         expect(byTestId(ids.itemGroup).classList.contains("row")).toBe(true);
         expect(all(ids.mask)[1]!.title).toBe("Item 2");
         expect(all(ids.content)[1]!.style.opacity).toBe("0.5");
+    });
+
+    it("syncs defaultPage={2} when ItemGroup or the target Item mounts later", async () => {
+        const scrollTo = vi.spyOn(HTMLElement.prototype, "scrollTo");
+        let showGroup!: () => void;
+        let showTarget!: () => void;
+        function LateCarousel() {
+            const [groupMounted, setGroupMounted] = useState(false);
+            const [count, setCount] = useState(2);
+            showGroup = () => setGroupMounted(true);
+            showTarget = () => setCount(4);
+            return (
+                <PureformProvider registry={displayRegistry()}>
+                    <Carousel.Root
+                        aria-label="Late"
+                        slideCount={4}
+                        defaultPage={2}
+                    >
+                        {groupMounted && (
+                            <Carousel.ItemGroup style={ROW}>
+                                {Array.from({ length: count }, (_, index) => (
+                                    <Carousel.Item key={index} index={index}>
+                                        <Carousel.Mask
+                                            aria-label={`Slide ${index + 1}`}
+                                        >
+                                            <Carousel.Content>
+                                                Slide {index + 1}
+                                            </Carousel.Content>
+                                        </Carousel.Mask>
+                                    </Carousel.Item>
+                                ))}
+                            </Carousel.ItemGroup>
+                        )}
+                    </Carousel.Root>
+                </PureformProvider>
+            );
+        }
+        mount(<LateCarousel />);
+        await settle();
+        expect(scrollTo).not.toHaveBeenCalled();
+        showGroup();
+        await settle();
+        expect(scrollTo).not.toHaveBeenCalled();
+        showTarget();
+        await settle();
+        expect(scrollTo).toHaveBeenCalledTimes(1);
+        scrollTo.mockRestore();
     });
 });

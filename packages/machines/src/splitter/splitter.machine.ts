@@ -159,7 +159,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     if (!sizesEqual(current, next)) {
                         context.set("size", next);
                     }
-                } else if (current.length !== panels.length) {
+                } else {
                     const next = reconcileResizedPanels(
                         prevIds,
                         current,
