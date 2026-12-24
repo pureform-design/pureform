@@ -4,12 +4,9 @@ import * as zagCombobox from "@zag-js/combobox";
 import * as zagDateInput from "@zag-js/date-input";
 import * as zagDatePicker from "@zag-js/date-picker";
 import * as zagFileUpload from "@zag-js/file-upload";
-import * as zagListbox from "@zag-js/listbox";
 import * as zagMenu from "@zag-js/menu";
 import * as zagNumberInput from "@zag-js/number-input";
-import * as zagPinInput from "@zag-js/pin-input";
 import * as zagSplitter from "@zag-js/splitter";
-import * as zagTagsInput from "@zag-js/tags-input";
 import * as zagTreeView from "@zag-js/tree-view";
 import { describe, expect, it } from "vitest";
 
@@ -82,7 +79,7 @@ describe("@pureform/machines", () => {
         ).toBe("2026-08-17");
     });
 
-    it("re-exports Zag's number input (a press ending wherever the pointer is released, the fieldsets by the browser's rule) and pin input, with the parts the preset's number and code fields draw", () => {
+    it("re-exports Zag's number input (a press ending wherever the pointer is released, the fieldsets by the browser's rule) and exports pin input's preset parts", () => {
         expect(machines.numberInput.machine.states).toBe(
             zagNumberInput.machine.states,
         );
@@ -97,11 +94,6 @@ describe("@pureform/machines", () => {
                 "supportingText",
             ]),
         );
-        expect(machines.pinInput.machine.context).toBe(
-            zagPinInput.machine.context,
-        );
-        expect(machines.pinInput.machine).not.toBe(zagPinInput.machine);
-        expect(machines.pinInput.connect).toBe(zagPinInput.connect);
         expect(machines.pinInput.anatomy.keys()).toEqual([
             "root",
             "label",
@@ -116,8 +108,6 @@ describe("@pureform/machines", () => {
             carousel: zagCarousel,
             combobox: zagCombobox,
             menu: zagMenu,
-            selectionList: zagListbox,
-            tagsInput: zagTagsInput,
             treeView: zagTreeView,
         };
         const named = Object.entries(zag).map(
@@ -131,7 +121,6 @@ describe("@pureform/machines", () => {
             expect(ours.machine.states, name).toBe(own.machine.states);
             expect(ours.machine.context, name).toBe(own.machine.context);
         }
-        expect(machines.selectionList.collection).toBe(zagListbox.collection);
     });
 
     it("gives every pure FSM machine PureForm's shape", () => {
@@ -145,20 +134,24 @@ describe("@pureform/machines", () => {
             "dialog",
             "navigation",
             "paginator",
+            "pinInput",
             "popover",
             "presence",
             "radioGroup",
             "ratingGroup",
             "ripple",
             "select",
+            "selectionList",
             "skeleton",
             "snackbar",
             "stepper",
             "switchControl",
             "table",
             "tabs",
+            "tagsInput",
             "textField",
             "timePicker",
+            "toast",
             "tooltip",
         ] as const) {
             const machine = machines[name];
@@ -168,7 +161,7 @@ describe("@pureform/machines", () => {
     });
 
     it("gives every remaining Zag machine Zag's shape", () => {
-        for (const name of ["menu", "selectionList", "slider"] as const) {
+        for (const name of ["menu", "slider"] as const) {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
             expect(typeof machine.connect, name).toBe("function");

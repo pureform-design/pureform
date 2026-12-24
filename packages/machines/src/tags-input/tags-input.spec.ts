@@ -1,124 +1,227 @@
-import { createInteractionSource } from "@pureform/binding-core/interaction";
-import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import {
+    createService,
+    type Machine,
+    type MachineProps,
+    type MachineSchema,
+} from "@pureform/fsm-core";
+import { describe, expect, it, vi } from "vitest";
 
 import * as tagsInput from ".";
-import { run, settle } from "../testing/vanilla";
-import type { MachineProps } from "../testing/vanilla";
 
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
-// Two chips, enough for the values the tests start with.
-const MARKUP = `<div data-root>
-    <div data-container>
-        <div data-item="0"><div data-chip="0"><span data-label="0"></span><button data-remove="0"></button></div></div>
-        <div data-item="1"><div data-chip="1"><span data-label="1"></span><button data-remove="1"></button></div></div>
-        <input data-input>
-    </div>
-</div>`;
-
-const render = (props: MachineProps<tagsInput.Schema>) => {
-    const host = document.createElement("div");
-    host.innerHTML = MARKUP;
-    document.body.append(host);
-    const $ = <E extends Element>(selector: string) =>
-        host.querySelector<E>(selector)!;
-    const running = run(
-        tagsInput.machine,
-        tagsInput.connect,
-        { id: "tags", ...props },
-        (api, spread) => {
-            spread($("[data-root]"), api.getRootProps());
-            spread($("[data-container]"), api.getContainerProps());
-            spread($("[data-input]"), api.getInputProps());
-            api.value.slice(0, 2).forEach((value, index) => {
-                const item = { index, value };
-                spread($(`[data-item="${index}"]`), api.getChipItemProps(item));
-                spread($(`[data-chip="${index}"]`), api.getChipProps(item));
-                spread(
-                    $(`[data-label="${index}"]`),
-                    api.getChipLabelProps(item),
-                );
-                spread(
-                    $(`[data-remove="${index}"]`),
-                    api.getChipRemoveProps(item),
-                );
-            });
+function createTestService<S extends MachineSchema>(
+    machine: Machine<S>,
+    initialProps: MachineProps<S>,
+) {
+    let currentProps = initialProps;
+    const service = createService(machine, { props: currentProps });
+    service.start();
+    return {
+        service,
+        send: service.send,
+        state: () => service.state.get(),
+        context: <K extends keyof S["context"] & string>(key: K) =>
+            service.context.get(key),
+        updateProps: (next: MachineProps<S>) => {
+            currentProps = { ...currentProps, ...next };
+            service.updateProps(currentProps);
         },
-    );
-    return { ...running, $ };
-};
+        stop: () => service.stop(),
+    };
+}
 
-describe("tags input machine", () => {
-    it("is Zag's tags input under the preset's parts", () => {
-        const { $, stop } = render({ defaultValue: ["red", "blue"] });
-        expect($("[data-container]").getAttribute("data-part")).toBe("control");
-        const chip = $<HTMLElement>('[data-chip="0"]');
-        // Zag finds the chips by the preview's part name.
-        expect(chip.dataset["part"]).toBe("item-preview");
-        expect(chip.dataset["value"]).toBe("red");
-        expect(chip.id).toBe("tags-input:tags:tag:red:0");
-        const item = $<HTMLElement>('[data-item="0"]');
-        expect(item.dataset["part"]).toBe("item");
-        expect(item.style.display).toBe("contents");
-        expect($('[data-remove="1"]').getAttribute("aria-label")).toContain(
-            "blue",
-        );
-        stop();
-    });
+describe("tags-input machine (headless)", () => {
+    it("adds typed tags on Enter and via delimiter", () => {
+        const onValueChange = vi.fn();
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red"],
+            onValueChange,
+        });
+        const api = () => tagsInput.createApi(t.service);
 
-    it("adds a tag on Enter and removes one with its remove button", async () => {
-        const { $, api, stop } = render({ defaultValue: ["red"] });
-        const input = $<HTMLInputElement>("[data-input]");
-        await userEvent.click(input);
-        await userEvent.type(input, "blue{Enter}");
-        await settle();
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.CHANGE", value: "blue" });
+        expect(api().inputValue).toBe("blue");
+
+        t.send({ type: "INPUT.ENTER" });
         expect(api().value).toEqual(["red", "blue"]);
-        await userEvent.click($('[data-remove="0"]'));
-        await settle();
-        expect(api().value).toEqual(["blue"]);
-        stop();
+        expect(api().valueAsString).toBe("red, blue");
+        expect(api().inputValue).toBe("");
+        expect(onValueChange).toHaveBeenLastCalledWith({
+            value: ["red", "blue"],
+        });
+
+        // Delimiter splits into tags and leaves trailing text
+        t.send({ type: "INPUT.CHANGE", value: "green,yel" });
+        expect(api().value).toEqual(["red", "blue", "green"]);
+        expect(api().inputValue).toBe("yel");
+        t.stop();
     });
 
-    it("doesn't edit a tag in place unless asked", async () => {
-        const { $, api, stop } = render({ defaultValue: ["red"] });
-        await userEvent.dblClick($('[data-chip="0"]'));
-        await settle();
+    it("highlights and removes tags with Backspace and Arrow keys", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red", "blue"],
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.BACKSPACE" });
+        expect(t.state()).toBe("navigating:tag");
+        expect(api().highlightedTagId).toBe("tags-input:tags:tag:blue:1");
+
+        t.send({ type: "INPUT.ARROW_LEFT" });
+        expect(api().highlightedTagId).toBe("tags-input:tags:tag:red:0");
+
+        t.send({ type: "INPUT.ARROW_RIGHT" });
+        expect(api().highlightedTagId).toBe("tags-input:tags:tag:blue:1");
+
+        // ArrowRight from last tag returns to focused:input
+        t.send({ type: "INPUT.ARROW_RIGHT" });
+        expect(t.state()).toBe("focused:input");
+        expect(api().highlightedTagId).toBeNull();
+
+        // Backspace twice removes last tag
+        t.send({ type: "INPUT.BACKSPACE" });
+        t.send({ type: "INPUT.BACKSPACE" });
+        expect(api().value).toEqual(["red"]);
+        expect(api().highlightedTagId).toBe("tags-input:tags:tag:red:0");
+        t.stop();
+    });
+
+    it("does not edit in place unless editable is true", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red"],
+        });
+        const api = () => tagsInput.createApi(t.service);
+        const id = api().getItemState({ index: 0, value: "red" }).id;
+
+        t.send({ type: "TAG.DBLCLICK", id, value: "red" });
         expect(api().getItemState({ index: 0, value: "red" }).editing).toBe(
             false,
         );
-        stop();
+
+        t.updateProps({ editable: true });
+        t.send({ type: "TAG.DBLCLICK", id, value: "red" });
+        expect(api().getItemState({ index: 0, value: "red" }).editing).toBe(
+            true,
+        );
+        t.send({ type: "TAG.INPUT.CHANGE", value: "crimson" });
+        t.send({ type: "TAG.INPUT.COMMIT" });
+        expect(api().value).toEqual(["crimson"]);
+        t.stop();
     });
 
-    it("hovers the highlighted chip's source", async () => {
-        const sources = new Map<
-            string,
-            ReturnType<typeof createInteractionSource>
-        >();
-        const source = (key: string) => {
-            if (!sources.has(key)) sources.set(key, createInteractionSource());
-            return sources.get(key)!;
-        };
-        const { $, stop } = render({
-            defaultValue: ["red", "blue"],
-            itemInteractionSource: source,
+    it("enforces max, allowDuplicates, validate, and blurBehavior", () => {
+        const onValueInvalid = vi.fn();
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["a"],
+            max: 2,
+            blurBehavior: "add",
+            onValueInvalid,
         });
-        const input = $<HTMLInputElement>("[data-input]");
-        await userEvent.click(input);
-        await userEvent.keyboard("{Backspace}");
-        await settle();
-        const blue = source("tags-input:tags:tag:blue:1");
-        expect(blue.state.hovered).toBe(true);
-        await userEvent.keyboard("{ArrowLeft}");
-        await settle();
-        expect(blue.state.hovered).toBe(false);
-        expect(source("tags-input:tags:tag:red:0").state.hovered).toBe(true);
-        // Focus moving into the chip, to its remove button, keeps the field focused.
-        $<HTMLButtonElement>('[data-remove="0"]').focus();
-        await settle();
-        expect(source("tags-input:tags:tag:red:0").state.hovered).toBe(true);
-        stop();
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        // Duplicate rejected
+        t.send({ type: "INPUT.CHANGE", value: "a" });
+        t.send({ type: "INPUT.ENTER" });
+        expect(api().value).toEqual(["a"]);
+        expect(onValueInvalid).toHaveBeenCalledWith({ reason: "invalidTag" });
+
+        // Blur adds valid input
+        t.send({ type: "INPUT.CHANGE", value: "b" });
+        t.send({ type: "ROOT.BLUR" });
+        expect(api().value).toEqual(["a", "b"]);
+        expect(api().inputValue).toBe("");
+
+        // Exceeding max rejected
+        t.send({ type: "VALUE.ADD", value: "c" });
+        expect(api().value).toEqual(["a", "b"]);
+        expect(onValueInvalid).toHaveBeenCalledWith({
+            reason: "rangeOverflow",
+        });
+        t.stop();
+    });
+
+    it("deletes a tag by index via TAG.DELETE", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red", "blue"],
+        });
+        t.send({ type: "TAG.DELETE", index: 0, value: "red" });
+        expect(tagsInput.createApi(t.service).value).toEqual(["blue"]);
+        t.stop();
+    });
+
+    it("reconciles highlightedTagId on VALUE.SET and VALUE.UPDATE", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red", "blue"],
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.ARROW_LEFT" });
+        expect(api().highlightedTagId).toBe(
+            api().getItemState({ index: 1, value: "blue" }).id,
+        );
+
+        // Updating the highlighted tag keeps highlight pointing to its new ID
+        api().setValueAtIndex(1, "green");
+        expect(api().value).toEqual(["red", "green"]);
+        expect(api().highlightedTagId).toBe(
+            api().getItemState({ index: 1, value: "green" }).id,
+        );
+
+        // Replacing values without the highlighted tag clears highlight
+        api().setValue(["yellow"]);
+        expect(api().highlightedTagId).toBeNull();
+        t.stop();
+    });
+
+    it("retains rejected delimiter tokens in inputValue instead of dropping them", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red"],
+            allowDuplicates: false,
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.CHANGE", value: "red," });
+        expect(api().value).toEqual(["red"]);
+        expect(api().inputValue).toBe("red");
+        t.stop();
+    });
+
+    it("preserves highlight when controlled owner rejects TAG.DELETE and exits navigating:tag when accepted value drops highlight", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags-ctrl",
+            value: ["red", "blue"],
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.BACKSPACE" });
+        const blueId = api().getItemState({ index: 1, value: "blue" }).id;
+        expect(t.state()).toBe("navigating:tag");
+        expect(api().highlightedTagId).toBe(blueId);
+
+        // Controlled owner ignores deletion proposal -> highlight remains valid
+        t.send({ type: "TAG.DELETE", index: 0 });
+        expect(api().highlightedTagId).toBe(blueId);
+        expect(t.state()).toBe("navigating:tag");
+
+        // Controlled owner later replaces value without highlighted tag -> clears highlight and returns to focused:input
+        t.service.updateProps({
+            id: "tags-ctrl",
+            value: ["yellow"],
+        });
+        expect(api().highlightedTagId).toBeNull();
+        expect(t.state()).toBe("focused:input");
+        t.stop();
     });
 });

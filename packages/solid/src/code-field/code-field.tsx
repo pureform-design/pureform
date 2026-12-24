@@ -18,7 +18,15 @@ import type {
     CodeFieldRootOwnProps,
     CodeFieldValueDetails,
 } from "@pureform/binding-core";
-import { codeFieldMachineProps } from "@pureform/binding-web";
+import {
+    codeFieldMachineProps,
+    connectPinInputWeb,
+} from "@pureform/binding-web";
+import type { PinInputWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as pinInput from "@pureform/machines/pin-input";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -35,8 +43,6 @@ import {
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled } from "../form";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -48,7 +54,7 @@ type Anatomy = typeof codeFieldAnatomy;
 /** What Root shares with its parts. */
 interface CodeFieldContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<pinInput.Api<PropTypes>>;
+    readonly api: Accessor<PinInputWebApi>;
     readonly error: Accessor<string | undefined>;
 }
 
@@ -88,16 +94,21 @@ function Root(props: CodeFieldRootProps): JSX.Element {
         undefined,
         { ownedWrite: true },
     );
-    // Zag's pin input doesn't follow a disabled fieldset.
     const fieldsetDisabled = useFieldsetDisabled(hidden);
-    const service = useMachine(pinInput.machine, () => ({
-        id: props.id ?? id,
-        dir: dir(),
-        ...codeFieldMachineProps(props),
-        disabled: props.disabled || fieldsetDisabled() || undefined,
-        ...value.machineProps(),
-    }));
-    const api = createMemo(() => pinInput.connect(service, normalizeProps));
+    const service = useFsmMachine(
+        pinInput.machine,
+        () =>
+            ({
+                id: props.id ?? id,
+                dir: dir(),
+                ...codeFieldMachineProps(props),
+                disabled: props.disabled || fieldsetDisabled() || undefined,
+                ...value.machineProps(),
+            }) as pinInput.PinInputProps,
+    );
+    const api = createMemo(() =>
+        connectPinInputWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(codeFieldAnatomy, {
         selection: () => codeFieldSelection(props),
         testId: () => props.testId,

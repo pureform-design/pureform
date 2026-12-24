@@ -1,37 +1,62 @@
-// Zag's toast, with the icon pureform's toast draws: `anatomy` adds the `icon` part, and `connect`
-// adds `getIconProps`. Everything else, the store, the group machine and the toast machine, is
-// Zag's, unchanged.
+// Pure, platform-agnostic toast store, group machine, and item machine on @pureform/fsm-core.
+// Zero DOM globals, zero Zag imports.
 
-import * as zag from "@zag-js/toast";
-import type { NormalizeProps, PropTypes } from "@zag-js/types";
+import { createToastGroupApi } from "./toast.api";
+import { groupMachine } from "./toast.machine";
 
-export * from "@zag-js/toast";
+export { anatomy } from "./toast.anatomy";
+export {
+    createToastApi,
+    createToastApi as createApi,
+    createToastApi as connect,
+    createToastGroupApi,
+} from "./toast.api";
+export { groupMachine, machine } from "./toast.machine";
+export { createStore } from "./toast.store";
+export type {
+    ResolvedToastGroupProps,
+    ResolvedToastItemProps,
+    ToastAction,
+    ToastGroupApi,
+    ToastGroupComputed,
+    ToastGroupContext,
+    ToastGroupEvent,
+    ToastGroupMachine,
+    ToastGroupProps,
+    ToastGroupSchema,
+    ToastGroupService,
+    ToastGroupService as GroupService,
+    ToastGroupState,
+    ToastItemApi,
+    ToastItemApi as Api,
+    ToastItemComputed,
+    ToastItemContext,
+    ToastItemEvent,
+    ToastItemMachine,
+    ToastItemMachine as Machine,
+    ToastItemProps,
+    ToastItemSchema,
+    ToastItemSchema as Schema,
+    ToastItemService,
+    ToastItemService as Service,
+    ToastItemState,
+    ToastOptions,
+    ToastOptions as Options,
+    ToastPlacement,
+    ToastPromiseOptions,
+    ToastRecord,
+    ToastRecord as Props,
+    ToastStatus,
+    ToastStatusChangeDetails,
+    ToastStore,
+    ToastStore as Store,
+    ToastStoreProps,
+    ToastType,
+} from "./toast.types";
 
-/** Zag's toast parts and the icon: `group`, `root`, `title`, `description`, `actionTrigger`,
- *  `closeTrigger`, `icon`. */
-export const anatomy = zag.anatomy.extendWith("icon");
-const parts = anatomy.build();
-
-/** Zag's toast API and the icon's props. */
-export interface Api<T extends PropTypes = PropTypes> extends zag.Api<T> {
-    /** The icon: decorative, with the toast's `data-type`. */
-    getIconProps: () => T["element"];
-}
-
-/** Zag's `connect`, with `getIconProps`. */
-export function connect<T extends PropTypes>(
-    service: zag.Service,
-    normalize: NormalizeProps<T>,
-): Api<T> {
-    const api = zag.connect(service, normalize);
-    return {
-        ...api,
-        getIconProps() {
-            return normalize.element({
-                ...parts.icon.attrs,
-                "aria-hidden": true,
-                "data-type": api.type,
-            });
-        },
-    };
-}
+/** Namespace for the toast group machine and its API, matching `@zag-js/toast`'s `toast.group`. */
+export const group = {
+    machine: groupMachine,
+    createApi: createToastGroupApi,
+    connect: createToastGroupApi,
+} as const;

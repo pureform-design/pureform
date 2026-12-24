@@ -1,7 +1,7 @@
-// The selection list: a List (`listAnatomy`) whose rows are options of Zag's listbox, each a
-// ListItem marked with `aria-selected`. Root is the listbox and takes focus; the arrow keys move a
-// highlight across the options (the highlighted one hovers), and a press or Enter or Space selects
-// one. Options are passed as data, so the machine's collection follows them.
+// The selection list: a List (`listAnatomy`) whose rows are options of the selection-list machine,
+// each a ListItem marked with `aria-selected`. Root is the listbox and takes focus; the arrow keys
+// move a highlight across the options (the highlighted one hovers), and a press or Enter or Space
+// selects one. Options are passed as data, so the machine's collection follows them.
 
 import type { listAnatomy, listItemAnatomy } from "@pureform/anatomy";
 import {
@@ -13,10 +13,14 @@ import type {
     SelectionListItem,
     SelectionListRootOwnProps,
 } from "@pureform/binding-core";
-import { overDefaults, selectionListMachineProps } from "@pureform/binding-web";
+import {
+    connectSelectionListWeb,
+    overDefaults,
+    selectionListMachineProps,
+} from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as selectionList from "@pureform/machines/selection-list";
-import { normalizeProps } from "@zag-js/react";
-import { type ReactNode, useId, useMemo } from "react";
+import { type ReactNode, type Ref, useId, useMemo } from "react";
 
 import { useControllable } from "../controllable";
 import { useItemInteractionSources } from "../interaction";
@@ -24,8 +28,7 @@ import { ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import { List } from "../list/list";
 import type { ListRootProps } from "../list/list";
-import { useMachine } from "../machine";
-import { useSlotProps } from "../parts";
+import { useSlotProps, useStableMergedRefs } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
@@ -105,21 +108,33 @@ export function SelectionList(props: SelectionListProps): ReactNode {
         [items],
     );
     const sources = useItemInteractionSources();
-    const service = useMachine(selectionList.machine, {
+    const service = useFsmMachine(selectionList.machine, {
         id: props.id ?? id,
         ...sources.machineProps,
         dir,
         collection,
         ...selectionListMachineProps(props),
         ...value.machineProps,
-    });
-    const api = selectionList.connect(service, normalizeProps);
+    } as selectionList.SelectionListProps);
+    const api = connectSelectionListWeb(
+        service,
+        undefined,
+        sources.machineProps,
+    );
     const rest = omitProps(props, BEHAVIOR_PROPS);
+    const rootSlot = slot("root");
+    const contentProps = api.getContentProps();
+    const mergedRef = useStableMergedRefs(
+        rest.ref as Ref<HTMLElement> | undefined,
+        (rootSlot as { ref?: Ref<HTMLElement> }).ref,
+        contentProps["ref"] as Ref<HTMLElement> | undefined,
+    );
     return (
         <List.Root
             {...(rest as ListRootProps)}
-            {...slot("root")}
-            {...(api.getContentProps() as object)}
+            {...rootSlot}
+            {...(contentProps as object)}
+            ref={mergedRef}
         >
             {items.map(
                 (

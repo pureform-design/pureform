@@ -1,6 +1,11 @@
 // DOM event helpers and consumer-first prop composition for @pureform/fsm-web.
 
-const claimedEvents = new WeakSet<object>();
+const CLAIMED_EVENTS_KEY = Symbol.for("@pureform/claimed-events");
+const globalRecord = globalThis as Record<PropertyKey, unknown>;
+const claimedEvents: WeakSet<object> =
+    (globalRecord[CLAIMED_EVENTS_KEY] as WeakSet<object> | undefined) ??
+    ((globalRecord[CLAIMED_EVENTS_KEY] =
+        new WeakSet<object>()) as WeakSet<object>);
 
 const unwrapNativeEvent = (event: object): object =>
     (event as { nativeEvent?: object }).nativeEvent ?? event;
