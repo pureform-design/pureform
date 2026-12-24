@@ -142,17 +142,25 @@ function AvatarImpl(props: AvatarProps): ReactNode {
         onStatusChange: props.onStatusChange,
     });
     const api = avatar.createApi(service);
+    const [loadedSrc, setLoadedSrc] = useState<string>();
     const prevSrc = useRef(props.src);
     useEffect(() => {
         if (prevSrc.current !== props.src) {
             prevSrc.current = props.src;
+            setLoadedSrc(undefined);
             api.setSrcChange();
         }
     }, [props.src, api]);
-    const loaded = api.loaded;
+    const loaded =
+        api.loaded && props.src !== undefined && loadedSrc === props.src;
     const settle = (next: "loaded" | "error") => {
-        if (next === "loaded") api.setLoaded();
-        else api.setError();
+        if (next === "loaded") {
+            setLoadedSrc(props.src);
+            api.setLoaded();
+        } else {
+            setLoadedSrc(undefined);
+            api.setError();
+        }
     };
     return (
         <View

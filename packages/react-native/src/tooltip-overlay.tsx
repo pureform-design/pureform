@@ -115,8 +115,22 @@ function TooltipOverlay<S extends object>({
     const api = tooltip.createApi(service);
     const open = api.open;
     const setOpen = useStableCallback((next: boolean) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
         api.setOpen(next);
     });
+    const prevDisabled = useRef(disabled);
+    useEffect(() => {
+        const wasDisabled = prevDisabled.current;
+        prevDisabled.current = disabled;
+        if (wasDisabled && !disabled && props.open === true && !api.open) {
+            if (service.getStatus() === "NotStarted") {
+                service.start();
+            }
+            service.send({ type: "CONTROLLED.OPEN" });
+        }
+    }, [disabled, props.open, api.open, service]);
     const source = useInteractionSource();
     const anchor = useAnchor(source);
     const [cause, setCause] = useState<Cause>();

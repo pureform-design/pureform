@@ -57,6 +57,9 @@ export function useModalOverlay(
     const api = dialog.createApi(service);
     const open = api.open;
     const setOpen = useStableCallback((next: boolean) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
         api.setOpen(next);
     });
     const presence = usePresence(open, motion);

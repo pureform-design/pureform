@@ -65,7 +65,6 @@ describe("TagsInput", () => {
         await userEvent.type(input, "one,");
         expect(onValueChange).not.toHaveBeenCalled();
 
-        await userEvent.clear(input);
         await userEvent.type(input, "two,three,");
 
         expect(onValueChange).toHaveBeenCalledTimes(1);

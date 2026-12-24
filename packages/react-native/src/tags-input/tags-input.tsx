@@ -286,7 +286,14 @@ function TagsInputImpl(props: TagsInputProps): ReactNode {
     };
     const onChangeText = (typed: string) => {
         ensureFocused();
+        const delimiter = props.delimiter ?? ",";
         service.send({ type: "INPUT.CHANGE", value: typed });
+        if (delimiter !== null && typed.split(delimiter).length > 1) {
+            const trailing = typed.split(delimiter).at(-1) ?? "";
+            if (service.context.get("inputValue") !== trailing) {
+                service.send({ type: "INPUT.SET", value: trailing });
+            }
+        }
     };
     const remove = (index: number) =>
         service.send({ type: "TAG.DELETE", index });

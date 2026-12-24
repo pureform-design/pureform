@@ -15,7 +15,7 @@ import type {
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as clipboard from "@pureform/machines/clipboard";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo } from "react-native";
 import type { GestureResponderEvent } from "react-native";
@@ -71,15 +71,19 @@ export function CopyButton(props: CopyButtonProps): ReactNode {
         ...rest
     } = props;
     const machineId = useId();
+    const copiedValue = useRef(value);
     const service = useMachine(clipboard.machine, {
         id: machineId,
         value,
         timeout,
-        copy,
+        copy: async (text) => {
+            copiedValue.current = text;
+            await copy(text);
+        },
         onCopyError,
         onStatusChange: ({ copied }) => {
             if (copied) {
-                onCopy?.(value);
+                onCopy?.(copiedValue.current);
                 AccessibilityInfo.announceForAccessibility(copiedLabel);
             }
         },

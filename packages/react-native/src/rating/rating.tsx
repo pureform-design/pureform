@@ -64,6 +64,7 @@ function RatingImpl(props: RatingProps): ReactNode {
     const nativeSlots = useNativeSlotReader("rating");
     const rtl = useDirection() === "rtl";
     const machineId = useId();
+    const userSelecting = useRef(false);
     const service = useMachine(ratingGroup.machine, {
         id: machineId,
         value: props.value,
@@ -73,13 +74,23 @@ function RatingImpl(props: RatingProps): ReactNode {
         readOnly: props.readOnly,
         disabled: props.disabled,
         dir: rtl ? "rtl" : "ltr",
-        onValueChange: props.onValueChange,
+        onValueChange: (details) => {
+            if (!userSelecting.current) return;
+            props.onValueChange?.(details);
+        },
     });
     const api = ratingGroup.createApi(service);
     const count = api.count;
     const interactive = api.interactive;
     const value = api.value;
-    const setValue = (next: number) => api.setValue(next);
+    const setValue = (next: number) => {
+        userSelecting.current = true;
+        try {
+            api.setValue(next);
+        } finally {
+            userSelecting.current = false;
+        }
+    };
     const widths = useRef<Record<number, number>>({});
     const {
         styles: s,

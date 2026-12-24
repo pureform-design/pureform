@@ -216,12 +216,19 @@ function AccordionImpl(props: AccordionProps): ReactNode {
                         selection={props}
                         expanded={state.expanded}
                         disabled={state.disabled}
-                        onToggle={() =>
+                        onToggle={() => {
+                            if (
+                                props.multiple &&
+                                props.collapsible === false &&
+                                state.expanded &&
+                                api.value.length <= 1
+                            )
+                                return;
                             service.send({
                                 type: "TRIGGER.CLICK",
                                 value: item.value,
-                            })
-                        }
+                            });
+                        }}
                         indication={props.indication}
                         testId={props.testId}
                     />

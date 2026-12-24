@@ -206,6 +206,7 @@ function CodeFieldImpl(props: CodeFieldProps): ReactNode {
     const type = props.type ?? "numeric";
     const invalid = (props.invalid ?? false) || props.error !== undefined;
     const machineId = useId();
+    const userEditing = useRef(false);
     const service = useMachine(pinInput.machine, {
         id: machineId,
         count: length,
@@ -224,11 +225,13 @@ function CodeFieldImpl(props: CodeFieldProps): ReactNode {
                 value: [...details.value],
                 valueAsString: details.valueAsString,
             }),
-        onValueComplete: (details) =>
+        onValueComplete: (details) => {
+            if (!userEditing.current) return;
             props.onValueComplete?.({
                 value: [...details.value],
                 valueAsString: details.valueAsString,
-            }),
+            });
+        },
     });
     const api = pinInput.createApi(service);
     const cells = api.value;
@@ -310,19 +313,24 @@ function CodeFieldImpl(props: CodeFieldProps): ReactNode {
                             if (service.context.get("focusedIndex") !== index) {
                                 service.send({ type: "INPUT.FOCUS", index });
                             }
-                            service.send(
-                                text.length > 1
-                                    ? {
-                                          type: "INPUT.PASTE",
-                                          index,
-                                          value: text,
-                                      }
-                                    : {
-                                          type: "INPUT.CHANGE",
-                                          index,
-                                          value: text,
-                                      },
-                            );
+                            userEditing.current = true;
+                            try {
+                                service.send(
+                                    text.length > 1
+                                        ? {
+                                              type: "INPUT.PASTE",
+                                              index,
+                                              value: text,
+                                          }
+                                        : {
+                                              type: "INPUT.CHANGE",
+                                              index,
+                                              value: text,
+                                          },
+                                );
+                            } finally {
+                                userEditing.current = false;
+                            }
                             syncFocus(prev);
                         }}
                         onBackspace={() => {
@@ -330,7 +338,15 @@ function CodeFieldImpl(props: CodeFieldProps): ReactNode {
                             if (service.context.get("focusedIndex") !== index) {
                                 service.send({ type: "INPUT.FOCUS", index });
                             }
-                            service.send({ type: "INPUT.BACKSPACE", index });
+                            userEditing.current = true;
+                            try {
+                                service.send({
+                                    type: "INPUT.BACKSPACE",
+                                    index,
+                                });
+                            } finally {
+                                userEditing.current = false;
+                            }
                             syncFocus(prev);
                         }}
                         onFocus={() => {

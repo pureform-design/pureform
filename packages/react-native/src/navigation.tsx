@@ -259,6 +259,9 @@ function TabsImpl(props: TabsProps): ReactNode {
     const value = api.value ?? props.items[0]?.value ?? "";
     const selection = useStableSelection(tabsSelection({ ...props, icon }));
     const pick = useStableCallback((next: string) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
         api.setValue(next);
     });
     const {
@@ -568,6 +571,9 @@ function NavigationImpl<C extends NavigationComponent>(
         ) as Record<string, unknown>,
     );
     const pick = useStableCallback((next: string) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
         api.clickItem(next);
     });
     const { styles: s, views: v } = useComponentSlots<NavigationPart>(
