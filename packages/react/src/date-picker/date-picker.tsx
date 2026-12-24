@@ -34,8 +34,8 @@ import {
     dateMachineProps,
     dialogPositionerLayout,
 } from "@pureform/binding-web";
+import type { DialogWebApi } from "@pureform/binding-web";
 import * as datePicker from "@pureform/machines/date-picker";
-import type * as dialog from "@pureform/machines/dialog";
 import { normalizeProps } from "@zag-js/react";
 import type { PropTypes } from "@zag-js/react";
 import {
@@ -109,7 +109,7 @@ export type DatePickerCellProps = CalendarCellProps;
 
 /** What Root shares with the picker's parts, besides the dialog's. */
 interface DatePickerContextValue extends CalendarContext {
-    readonly dialog: dialog.Api<PropTypes>;
+    readonly dialog: DialogWebApi;
     /** Commits the draft and closes. */
     readonly confirm: () => void;
     /** Closes, dropping the draft. */

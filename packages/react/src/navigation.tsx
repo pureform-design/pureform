@@ -31,6 +31,7 @@ import type {
 import type { InteractionSource } from "@pureform/binding-core/interaction";
 import {
     attachNavigationWeb,
+    connectDialogWeb,
     connectNavigationWeb,
     dialogBackdropLayout,
     navigationItemElement,
@@ -64,7 +65,6 @@ import {
 import { useControllable } from "./controllable";
 import { useItemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
-import { useMachine } from "./machine";
 import { createPartContext } from "./part-context";
 import { useComponent, useSlotProps } from "./parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
@@ -183,13 +183,13 @@ export function createNavigation<C extends NavigationComponent>(config: {
             "open",
             props.own,
         );
-        const service = useMachine(dialog.machine, {
+        const service = useFsmMachine(dialog.machine, {
             id,
             dir,
             ...navigationModalMachineProps(props.own),
             ...open.machineProps,
-        });
-        const api = dialog.connect(service, normalizeProps);
+        } as dialog.DialogProps);
+        const api = connectDialogWeb(service);
         const slots = useContext(ModalSlots);
         const { unstyled: scrimUnstyled, ...scrimProps } = (slots?.scrim ??
             {}) as PartProps & { readonly unstyled?: boolean };

@@ -41,7 +41,8 @@ import {
     searchViewPositionerLayout,
 } from "@pureform/binding-web";
 import { searchViewDomDialogProps } from "@pureform/binding-web";
-import { stackPositioner } from "@pureform/binding-web";
+import { connectDialogWeb, stackPositioner } from "@pureform/binding-web";
+import type { DialogWebApi } from "@pureform/binding-web";
 import * as combobox from "@pureform/machines/combobox";
 import * as dialog from "@pureform/machines/dialog";
 import { mergeProps, normalizeProps } from "@zag-js/react";
@@ -64,6 +65,7 @@ import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -89,7 +91,7 @@ type IconButtonAnatomy = typeof iconButtonAnatomy;
 interface SearchViewContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly view: dialog.Api<PropTypes>;
+    readonly view: DialogWebApi;
     readonly query: combobox.Api<PropTypes>;
     readonly matches: readonly SearchViewItem[];
     readonly variant: string | undefined;
@@ -162,14 +164,14 @@ function Root(props: SearchViewRootProps): ReactNode {
     const setInput = useCallback((element: HTMLElement | null) => {
         input.current = element;
     }, []);
-    const view = useMachine(dialog.machine, {
+    const view = useFsmMachine(dialog.machine, {
         id,
         dir,
         // oxlint-disable-next-line react/refs -- the callback reads the ref when it runs, after render
         ...searchViewDomDialogProps(props, () => input.current),
         ...open.machineProps,
-    });
-    const viewApi = dialog.connect(view, normalizeProps);
+    } as dialog.DialogProps);
+    const viewApi = connectDialogWeb(view);
     // What the input shows, for the filter: Zag's own once it runs, the given text before.
     const [typed, setTyped] = useState(
         () => props.inputValue ?? props.defaultInputValue ?? "",

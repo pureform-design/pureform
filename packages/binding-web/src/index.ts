@@ -587,3 +587,15 @@ export type { AccordionWebApi } from "./connect/accordion";
 export { endItemInteractions } from "./connect/item-interaction";
 export { connectStepperWeb } from "./connect/stepper";
 export type { StepperWebApi } from "./connect/stepper";
+export { connectPresenceWeb } from "./connect/presence";
+export type { PresenceWebApi } from "./connect/presence";
+export { connectDialogWeb } from "./connect/dialog";
+export type { DialogWebApi } from "./connect/dialog";
+export { connectPopoverWeb } from "./connect/popover";
+export type {
+    PopoverCloseOptions,
+    PopoverWebApi,
+} from "./connect/popover";
+export { connectTooltipWeb } from "./connect/tooltip";
+export type { TooltipWebApi } from "./connect/tooltip";
+export type { OverlayDismissEvent } from "./connect/overlay-dom";

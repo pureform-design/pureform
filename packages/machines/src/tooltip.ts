@@ -1,3 +1,4 @@
-// Zag's tooltip, re-exported so bindings take every machine from one package. Unchanged.
+// Agnostic tooltip state machine. Web DOM props and overlay drivers live in `@pureform/binding-web`.
 
-export * from "@zag-js/tooltip";
+export * from "./tooltip/index";
+

@@ -3,7 +3,6 @@ import * as zagColorPicker from "@zag-js/color-picker";
 import * as zagCombobox from "@zag-js/combobox";
 import * as zagDateInput from "@zag-js/date-input";
 import * as zagDatePicker from "@zag-js/date-picker";
-import * as zagDialog from "@zag-js/dialog";
 import * as zagFileUpload from "@zag-js/file-upload";
 import * as zagListbox from "@zag-js/listbox";
 import * as zagMenu from "@zag-js/menu";
@@ -11,7 +10,6 @@ import * as zagNumberInput from "@zag-js/number-input";
 import * as zagPinInput from "@zag-js/pin-input";
 import * as zagSplitter from "@zag-js/splitter";
 import * as zagTagsInput from "@zag-js/tags-input";
-import * as zagTooltip from "@zag-js/tooltip";
 import * as zagTreeView from "@zag-js/tree-view";
 import { describe, expect, it } from "vitest";
 
@@ -19,13 +17,6 @@ import * as machines from ".";
 import * as colorPicker from "./color-picker";
 
 describe("@pureform/machines", () => {
-    it("re-exports Zag's tooltip unchanged, and its dialog with its states and transitions", () => {
-        expect(machines.dialog.machine.states).toBe(zagDialog.machine.states);
-        expect(machines.dialog.connect).toBe(zagDialog.connect);
-        expect(machines.tooltip.machine).toBe(zagTooltip.machine);
-        expect(machines.tooltip.connect).toBe(zagTooltip.connect);
-    });
-
     it("re-exports Zag's file upload unchanged, with the parts the preset draws", () => {
         expect(machines.fileUpload.machine).toBe(zagFileUpload.machine);
         expect(machines.fileUpload.connect).toBe(zagFileUpload.connect);
@@ -151,8 +142,11 @@ describe("@pureform/machines", () => {
             "buttonGroup",
             "checkbox",
             "clipboard",
+            "dialog",
             "navigation",
             "paginator",
+            "popover",
+            "presence",
             "radioGroup",
             "ratingGroup",
             "ripple",
@@ -165,6 +159,7 @@ describe("@pureform/machines", () => {
             "tabs",
             "textField",
             "timePicker",
+            "tooltip",
         ] as const) {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
@@ -173,13 +168,7 @@ describe("@pureform/machines", () => {
     });
 
     it("gives every remaining Zag machine Zag's shape", () => {
-        for (const name of [
-            "dialog",
-            "menu",
-            "selectionList",
-            "slider",
-            "tooltip",
-        ] as const) {
+        for (const name of ["menu", "selectionList", "slider"] as const) {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
             expect(typeof machine.connect, name).toBe("function");

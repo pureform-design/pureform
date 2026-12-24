@@ -8,6 +8,7 @@ import { popoverOverlayAnatomy } from "@pureform/anatomy";
 import { isPresent, popoverSelection } from "@pureform/binding-core";
 import type { PopoverContentProps } from "@pureform/binding-core";
 import {
+    connectPopoverWeb,
     overlayPositionerProps,
     presentProps,
     CARET_STYLE,
@@ -16,10 +17,11 @@ import {
     POPOVER_DOM_ROOT_PROPS,
     popoverDomMachineProps,
 } from "@pureform/binding-web";
-import type { PopoverDomRootOwnProps } from "@pureform/binding-web";
+import type {
+    PopoverDomRootOwnProps,
+    PopoverWebApi,
+} from "@pureform/binding-web";
 import * as popover from "@pureform/machines/popover";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { Button } from "../button";
@@ -28,7 +30,7 @@ import {
     DropdownParentProvider,
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
-import { useMachine } from "../machine";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -43,7 +45,7 @@ type Anatomy = typeof popoverOverlayAnatomy;
 /** What Root shares with its parts. */
 interface PopoverContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: popover.Api<PropTypes>;
+    readonly api: PopoverWebApi;
     readonly presence: Presence;
 }
 
@@ -77,15 +79,15 @@ function Root(props: PopoverRootProps): ReactNode {
     const id = useId();
     const dir = useDirection();
     const open = useControllable<"open", boolean>("Popover", "open", props);
-    const service = useMachine(popover.machine, {
+    const service = useFsmMachine(popover.machine, {
         id,
         dir,
         ...popoverDomMachineProps(props),
         ...open.machineProps,
-    });
-    const api = popover.connect(service, normalizeProps);
+    } as popover.PopoverProps);
+    const api = connectPopoverWeb(service);
     const dropdownId = useExclusiveDropdown(api.open, () =>
-        service.send({ type: "CLOSE", restoreFocus: false }),
+        api.setOpen(false, { restoreFocus: false }),
     );
     const presence = usePresence(api.open);
     const scope = useComponent(popoverOverlayAnatomy, {
@@ -194,7 +196,13 @@ function Caret({ unstyled, ...props }: PopoverPartProps): ReactNode {
     const machine = api.getArrowProps();
     return scope.render("caret", {
         element: "div",
-        machine: { ...machine, style: { ...machine.style, ...CARET_STYLE } },
+        machine: {
+            ...machine,
+            style: {
+                ...(machine.style as Record<string, unknown> | undefined),
+                ...CARET_STYLE,
+            },
+        },
         unstyled,
         props: { ...props, children: <div {...api.getArrowTipProps()} /> },
     });

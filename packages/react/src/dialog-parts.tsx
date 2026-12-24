@@ -23,6 +23,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     closeTriggerProps,
+    connectDialogWeb,
     dialogBackdropLayout,
     presentProps,
 } from "@pureform/binding-web";
@@ -31,11 +32,10 @@ import {
     dialogFocusMachineProps,
     stackPositioner,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, DialogWebApi } from "@pureform/binding-web";
 import * as dialog from "@pureform/machines/dialog";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import type { Selection } from "@pureform/styling";
-import { mergeProps, normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type ReactNode,
@@ -48,7 +48,6 @@ import {
 } from "react";
 
 import { useControllable } from "./controllable";
-import { useMachine } from "./machine";
 import { createPartContext } from "./part-context";
 import { useComponent } from "./parts";
 import type { ComponentOf, ComponentScope } from "./parts";
@@ -58,7 +57,27 @@ import { omitProps } from "./props";
 import type { PartProps } from "./props";
 import { useDirection } from "./provider";
 
-type Layout = Parameters<typeof normalizeProps.element>[0];
+type Layout = Record<string, unknown> & {
+    readonly style?: Record<string, unknown> | undefined;
+};
+
+function mergeLayout(
+    machine: Record<string, unknown>,
+    layout: Layout,
+): Record<string, unknown> {
+    return {
+        ...machine,
+        ...layout,
+        ...(machine.style || layout.style
+            ? {
+                  style: {
+                      ...(machine.style as Record<string, unknown> | undefined),
+                      ...layout.style,
+                  },
+              }
+            : {}),
+    };
+}
 
 /** What a dialog-machine Root takes for the shared parts: `open`'s props, the focus elements,
  *  `testId`, `unstyled` and `as`. */
@@ -116,9 +135,9 @@ export interface DialogChromeContext<
 > {
     readonly scope: ComponentScope<A>;
     readonly backdrop: ComponentScope<ComponentAnatomy> | undefined;
-    readonly api: dialog.Api<PropTypes>;
+    readonly api: DialogWebApi;
     /** The latest API, for handlers set up once. */
-    readonly latestApi: RefObject<dialog.Api<PropTypes>>;
+    readonly latestApi: RefObject<DialogWebApi>;
     readonly presence: Presence;
     /** Root's props. */
     readonly props: P;
@@ -132,7 +151,7 @@ export interface DialogChromeContext<
     readonly onClose: () => CloseQuestion | undefined;
 }
 
-/** Builds the shared parts of an overlay on Zag's dialog machine. */
+/** Builds the shared parts of an overlay on the dialog machine. */
 export function dialogParts<
     A extends ComponentAnatomy,
     P extends DialogChromeRootProps,
@@ -151,7 +170,7 @@ export function dialogParts<
         );
         const [asker] = useState(closeAsker);
         useEffect(() => () => asker.cancel(), [asker]);
-        const latestApi = useRef<dialog.Api<PropTypes>>(null!);
+        const latestApi = useRef<DialogWebApi>(null!);
         const latestProps = useRef(props);
         latestProps.current = props;
         const closeNow = useCallback(
@@ -166,7 +185,7 @@ export function dialogParts<
             () => asker.ask(onClose(), closeNow, () => {}),
             [asker, onClose, closeNow],
         );
-        const service = useMachine(dialog.machine, {
+        const service = useFsmMachine(dialog.machine, {
             id,
             dir,
             ...dialogFocusMachineProps(props),
@@ -178,8 +197,8 @@ export function dialogParts<
                 closeNow,
             ),
             ...open.machineProps,
-        });
-        const api = dialog.connect(service, normalizeProps);
+        } as dialog.DialogProps);
+        const api = connectDialogWeb(service);
         latestApi.current = api;
         const positioner = useRef<HTMLElement | null>(null);
         const surface = useRef<HTMLElement | null>(null);
@@ -238,7 +257,7 @@ export function dialogParts<
             key: string,
             display: string,
             element: ElementType,
-            machine?: (api: dialog.Api<PropTypes>) => object,
+            machine?: (api: DialogWebApi) => object,
         ) =>
         ({ unstyled, ...props }: DialogChromePartProps): ReactNode => {
             const { scope, api } = context.use(display);
@@ -255,7 +274,7 @@ export function dialogParts<
         (
             key: string,
             display: string,
-            machine?: (api: dialog.Api<PropTypes>) => object,
+            machine?: (api: DialogWebApi) => object,
         ) =>
         ({ unstyled, as, ...props }: DialogChromeTriggerProps): ReactNode => {
             const { scope, api } = context.use(display);
@@ -300,9 +319,9 @@ export function dialogParts<
         if (options.modal && !options.modal(root)) return null;
         return backdrop!.render("root", {
             element: "div",
-            machine: mergeProps(
+            machine: mergeLayout(
                 api.getBackdropProps(),
-                normalizeProps.element(dialogBackdropLayout(presence.present)),
+                dialogBackdropLayout(presence.present) as Layout,
             ),
             unstyled,
             props,
@@ -323,11 +342,9 @@ export function dialogParts<
         return scope.render(name("positioner"), {
             element: "div",
             ref: positioner,
-            machine: mergeProps(
+            machine: mergeLayout(
                 api.getPositionerProps(),
-                normalizeProps.element(
-                    options.positionerLayout(presence.present, root),
-                ),
+                options.positionerLayout(presence.present, root),
             ),
             unstyled,
             props,
@@ -349,10 +366,18 @@ export function dialogParts<
             element: "div",
             ref,
             machine: options.contentLayout
-                ? mergeProps(
-                      machine,
-                      normalizeProps.element(options.contentLayout),
-                  )
+                ? {
+                      ...machine,
+                      ...options.contentLayout,
+                      style: {
+                          ...(machine.style as
+                              | Record<string, unknown>
+                              | undefined),
+                          ...(options.contentLayout.style as
+                              | Record<string, unknown>
+                              | undefined),
+                      },
+                  }
                 : machine,
             unstyled,
             props,

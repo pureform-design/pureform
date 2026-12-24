@@ -1,3 +1,4 @@
-// Zag's popover, re-exported so bindings take every machine from one package. Unchanged.
+// Agnostic popover state machine. Web DOM props and overlay drivers live in `@pureform/binding-web`.
 
-export * from "@zag-js/popover";
+export * from "./popover/index";
+

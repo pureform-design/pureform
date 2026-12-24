@@ -55,6 +55,7 @@ import {
     isStatic,
     merge,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -268,8 +269,39 @@ const createPartScope = <A extends ComponentAnatomy>(
                           }
                         : renderOptions,
                 );
+                let boundMachineRef:
+                    | ((el: HTMLElement | null) => void)
+                    | undefined;
+                if (renderOptions.machine) {
+                    onCleanup(() => {
+                        boundMachineRef?.(null);
+                        boundMachineRef = undefined;
+                    });
+                }
+                const machineRef = renderOptions.machine
+                    ? (el: HTMLElement) => {
+                          const fn = untrack(
+                              () =>
+                                  (
+                                      renderOptions.machine?.() as
+                                          | {
+                                                ref?: (
+                                                    el: HTMLElement | null,
+                                                ) => void;
+                                            }
+                                          | undefined
+                                  )?.ref,
+                          );
+                          if (boundMachineRef && boundMachineRef !== fn) {
+                              boundMachineRef(null);
+                          }
+                          boundMachineRef = fn;
+                          fn?.(el);
+                      }
+                    : undefined;
                 const refs = [
                     setElement && ((el: Element) => setElement(el)),
+                    machineRef,
                     renderOptions.ref,
                     untrack(() => user?.ref),
                 ];

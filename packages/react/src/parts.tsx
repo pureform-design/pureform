@@ -187,6 +187,7 @@ interface PartElementProps {
     readonly props: PartProps;
     readonly icon: boolean;
     readonly ownRef: Ref<HTMLElement> | undefined;
+    readonly machineRef: Ref<HTMLElement> | undefined;
     readonly userRef: Ref<HTMLElement> | undefined;
     readonly children: ReactNode;
 }
@@ -196,6 +197,7 @@ function PartElement({
     props,
     icon,
     ownRef,
+    machineRef,
     userRef,
     children,
 }: PartElementProps): ReactNode {
@@ -204,10 +206,11 @@ function PartElement({
         () =>
             mergeRefs<HTMLElement>(
                 icon ? setElement : undefined,
+                machineRef,
                 ownRef,
                 userRef,
             ),
-        [icon, ownRef, userRef],
+        [icon, machineRef, ownRef, userRef],
     );
     const node = createElement(tag, { ...props, ref }, children);
     if (!icon) return node;
@@ -225,6 +228,7 @@ function IndicatedPartElement({
     props,
     icon,
     ownRef,
+    machineRef,
     userRef,
     children,
     indication,
@@ -237,10 +241,11 @@ function IndicatedPartElement({
             mergeRefs<HTMLElement>(
                 icon ? setElement : undefined,
                 attach,
+                machineRef,
                 ownRef,
                 userRef,
             ),
-        [icon, attach, ownRef, userRef],
+        [icon, attach, machineRef, ownRef, userRef],
     );
     const merged = { ...withForwarded(props, forwarded), ref };
     // Only a part holding the layer (a surface, or the part an entry names) renders it, in the
@@ -306,6 +311,11 @@ const createPartScope = <A extends ComponentAnatomy>(
             const roles = indication
                 ? indicationRoles(indication.entries, part)
                 : [];
+            const machineRef = (
+                renderOptions.machine as
+                    | { ref?: Ref<HTMLElement> | undefined }
+                    | undefined
+            )?.ref;
             if (indication && roles.length > 0) {
                 return (
                     <IndicatedPartElement
@@ -313,6 +323,7 @@ const createPartScope = <A extends ComponentAnatomy>(
                         props={scope.part(part, renderOptions)}
                         icon={isIconPart(anatomy, part)}
                         ownRef={renderOptions.ref}
+                        machineRef={machineRef}
                         userRef={user?.ref}
                         indication={{
                             scope: indication,
@@ -335,6 +346,7 @@ const createPartScope = <A extends ComponentAnatomy>(
                     props={scope.part(part, renderOptions)}
                     icon={isIconPart(anatomy, part)}
                     ownRef={renderOptions.ref}
+                    machineRef={machineRef}
                     userRef={user?.ref}
                 >
                     {user?.children}

@@ -15,11 +15,13 @@ import type {
     RichTooltipRootOwnProps,
 } from "@pureform/binding-core";
 import {
+    connectTooltipWeb,
     overlayPositionerProps,
     presentProps,
     richTooltipMachineProps,
     CARET_STYLE,
 } from "@pureform/binding-web";
+import type { TooltipWebApi } from "@pureform/binding-web";
 import * as tooltip from "@pureform/machines/tooltip";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -33,8 +35,10 @@ import {
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -49,7 +53,7 @@ type Anatomy = typeof richTooltipOverlayAnatomy;
 /** What Root shares with its parts. */
 interface RichTooltipContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<tooltip.Api<PropTypes>>;
+    readonly api: Accessor<TooltipWebApi>;
     readonly presence: Presence;
     readonly interactive: Accessor<boolean>;
 }
@@ -84,13 +88,17 @@ function Root(props: RichTooltipRootProps): JSX.Element {
     const id = createUniqueId();
     const dir = useDirection();
     const open = useControllable<"open", boolean>("RichTooltip", "open", props);
-    const service = useMachine(tooltip.machine, () => ({
-        id,
-        dir: dir(),
-        ...richTooltipMachineProps(props),
-        ...open.machineProps(),
-    }));
-    const api = createMemo(() => tooltip.connect(service, normalizeProps));
+    const service = useFsmMachine(
+        tooltip.machine,
+        () =>
+            ({
+                id,
+                dir: dir(),
+                ...richTooltipMachineProps(props),
+                ...open.machineProps(),
+            }) as tooltip.TooltipProps,
+    );
+    const api = createMemo(() => connectTooltipWeb(service));
     const presence = usePresence(() => api().open);
     const scope = useComponent(richTooltipOverlayAnatomy, {
         selection: () => richTooltipSelection(props),
@@ -217,7 +225,7 @@ function Caret(props: RichTooltipPartProps): JSX.Element {
     const { scope, api } = context.use("Caret");
     const merged = merge(omit(props, "unstyled"), {
         get children() {
-            return <div {...api().getArrowTipProps()} />;
+            return <div {...normalizeSolidProps(api().getArrowTipProps())} />;
         },
     });
     return scope.render("caret", {

@@ -15,19 +15,19 @@ import type {
     RichTooltipRootOwnProps,
 } from "@pureform/binding-core";
 import {
+    connectTooltipWeb,
     overlayPositionerProps,
     presentProps,
     richTooltipMachineProps,
     CARET_STYLE,
 } from "@pureform/binding-web";
+import type { TooltipWebApi } from "@pureform/binding-web";
 import * as tooltip from "@pureform/machines/tooltip";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
-import { useMachine } from "../machine";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -43,7 +43,7 @@ type Anatomy = typeof richTooltipOverlayAnatomy;
 /** What Root shares with its parts. */
 interface RichTooltipContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: tooltip.Api<PropTypes>;
+    readonly api: TooltipWebApi;
     readonly presence: Presence;
     readonly interactive: boolean;
 }
@@ -78,13 +78,13 @@ function Root(props: RichTooltipRootProps): ReactNode {
     const id = useId();
     const dir = useDirection();
     const open = useControllable<"open", boolean>("RichTooltip", "open", props);
-    const service = useMachine(tooltip.machine, {
+    const service = useFsmMachine(tooltip.machine, {
         id,
         dir,
         ...richTooltipMachineProps(props),
         ...open.machineProps,
-    });
-    const api = tooltip.connect(service, normalizeProps);
+    } as tooltip.TooltipProps);
+    const api = connectTooltipWeb(service);
     const presence = usePresence(api.open);
     const scope = useComponent(richTooltipOverlayAnatomy, {
         selection: richTooltipSelection(props),
@@ -141,7 +141,10 @@ function Positioner({ unstyled, ...props }: RichTooltipPartProps): ReactNode {
             ? machine
             : {
                   ...machine,
-                  style: { ...machine.style, pointerEvents: "none" },
+                  style: {
+                      ...(machine.style as Record<string, unknown> | undefined),
+                      pointerEvents: "none",
+                  },
               },
         unstyled,
         props,
@@ -192,7 +195,13 @@ function Caret({ unstyled, ...props }: RichTooltipPartProps): ReactNode {
     const machine = api.getArrowProps();
     return scope.render("caret", {
         element: "div",
-        machine: { ...machine, style: { ...machine.style, ...CARET_STYLE } },
+        machine: {
+            ...machine,
+            style: {
+                ...(machine.style as Record<string, unknown> | undefined),
+                ...CARET_STYLE,
+            },
+        },
         unstyled,
         props: { ...props, children: <div {...api.getArrowTipProps()} /> },
     });
