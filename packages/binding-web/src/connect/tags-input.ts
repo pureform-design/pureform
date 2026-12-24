@@ -179,7 +179,7 @@ export function connectTagsInputWeb(
                 placeholder: api.placeholder,
                 disabled: api.disabled,
                 readOnly: api.readOnly,
-                required: api.required,
+                "aria-required": api.required ? "true" : undefined,
                 maxLength: api.maxLength,
                 "aria-invalid": api.invalid ? "true" : undefined,
                 "data-scope": "tags-input",
@@ -270,13 +270,31 @@ export function connectTagsInputWeb(
         getHiddenInputProps() {
             return normalize({
                 id: api.ids.hiddenInput,
-                type: "hidden",
+                type: "text",
+                tabIndex: -1,
+                "aria-hidden": "true",
                 name: api.name,
                 form: api.form,
                 value: api.valueAsString,
                 disabled: api.disabled,
                 readOnly: api.readOnly,
                 required: api.required,
+                onChange() {},
+                onInvalid() {
+                    dom.inputEl?.focus();
+                },
+                style: {
+                    border: 0,
+                    clip: "rect(0 0 0 0)",
+                    height: "1px",
+                    margin: "-1px",
+                    overflow: "hidden",
+                    padding: 0,
+                    position: "absolute",
+                    width: "1px",
+                    whiteSpace: "nowrap",
+                    wordWrap: "normal",
+                },
             });
         },
 

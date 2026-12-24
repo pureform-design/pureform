@@ -107,6 +107,8 @@ export interface ToastStore<T = unknown> {
     remove(id?: string): void;
     pause(id?: string): void;
     resume(id?: string): void;
+    acquirePause(owner: symbol): void;
+    releasePause(owner: symbol): void;
     success(options: ToastOptions<T>): string;
     error(options: ToastOptions<T>): string;
     warning(options: ToastOptions<T>): string;
@@ -165,6 +167,10 @@ export interface ToastGroupSchema<T = unknown> extends MachineSchema {
     readonly props: ResolvedToastGroupProps<T>;
     readonly state: ToastGroupState;
     readonly context: ToastGroupContext<T>;
+    readonly refs: {
+        pauseOwner: symbol;
+        visibilityOwner: symbol;
+    };
     readonly computed: ToastGroupComputed;
     readonly event: ToastGroupEvent;
     readonly guard: string;

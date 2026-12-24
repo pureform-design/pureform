@@ -137,6 +137,29 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
         };
     },
 
+    watch({ context, prop, send, state, track }) {
+        track(
+            () => [context.get("value")],
+            () => {
+                const highlighted = context.get("highlightedTagId");
+                if (highlighted === null) return;
+                const values = context.get("value");
+                if (
+                    indexOfTagId(
+                        { id: prop("id"), ids: prop("ids") },
+                        values,
+                        highlighted,
+                    ) === -1
+                ) {
+                    context.set("highlightedTagId", null);
+                    if (state.matches("navigating:tag")) {
+                        send({ type: "HIGHLIGHT.RECONCILE" });
+                    }
+                }
+            },
+        );
+    },
+
     computed: {
         count({ context }) {
             return context.get("value").length;
@@ -260,6 +283,10 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                     target: "focused:input",
                     actions: ["clearHighlightedTag"],
                 },
+                "HIGHLIGHT.RECONCILE": {
+                    guard: "hasNoHighlightedTag",
+                    target: "focused:input",
+                },
                 "INPUT.BACKSPACE": [
                     {
                         guard: "isInteractive",
@@ -355,6 +382,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                     context.get("highlightedTagId"),
                 );
                 return idx === -1 || idx >= values.length - 1;
+            },
+            hasNoHighlightedTag({ context }) {
+                return context.get("highlightedTagId") === null;
             },
             canEditTag({ prop }) {
                 return (
@@ -546,7 +576,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 if (idx === -1) return;
                 const next = values.filter((_, i) => i !== idx);
                 context.set("value", next);
-                if (next.length === 0) {
+                const accepted = context.get("value");
+                if (!arraysEqual(accepted, next)) return;
+                if (accepted.length === 0) {
                     context.set("highlightedTagId", null);
                     send({ type: "INPUT.FOCUS" });
                     return;
@@ -556,7 +588,7 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                     "highlightedTagId",
                     tagId(
                         { id: prop("id"), ids: prop("ids") },
-                        next[nextIdx]!,
+                        accepted[nextIdx]!,
                         nextIdx,
                     ),
                 );
@@ -573,6 +605,8 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 );
                 const next = values.filter((_, i) => i !== event.index);
                 context.set("value", next);
+                const accepted = context.get("value");
+                if (!arraysEqual(accepted, next)) return;
                 if (highlightedIdx === event.index) {
                     context.set("highlightedTagId", null);
                 } else if (highlightedIdx > event.index) {
@@ -581,7 +615,7 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                         "highlightedTagId",
                         tagId(
                             { id: prop("id"), ids: prop("ids") },
-                            next[shiftedIdx]!,
+                            accepted[shiftedIdx]!,
                             shiftedIdx,
                         ),
                     );
@@ -654,12 +688,13 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 if (event.type !== "VALUE.SET") return;
                 const next = [...event.value];
                 context.set("value", next);
+                const accepted = context.get("value");
                 const highlighted = context.get("highlightedTagId");
                 if (
                     highlighted !== null &&
                     indexOfTagId(
                         { id: prop("id"), ids: prop("ids") },
-                        next,
+                        accepted,
                         highlighted,
                     ) === -1
                 ) {
@@ -679,12 +714,14 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 const next = [...values];
                 next[event.index] = event.value;
                 context.set("value", next);
+                const accepted = context.get("value");
+                if (!arraysEqual(accepted, next)) return;
                 if (highlightedIdx === event.index) {
                     context.set(
                         "highlightedTagId",
                         tagId(
                             { id: prop("id"), ids: prop("ids") },
-                            event.value,
+                            accepted[event.index]!,
                             event.index,
                         ),
                     );

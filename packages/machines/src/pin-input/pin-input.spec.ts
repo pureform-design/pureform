@@ -155,4 +155,29 @@ describe("pin-input machine (headless)", () => {
         expect(t.context("focusedIndex")).toBe(-1);
         t.stop();
     });
+
+    it("blurs when a controlled value becomes complete and does not blur when rejected", () => {
+        const t = createTestService(pinInput.machine, {
+            id: "pin-controlled-blur",
+            count: 2,
+            value: ["1", ""],
+            blurOnComplete: true,
+        });
+        t.send({ type: "INPUT.FOCUS", index: 1 });
+        // Controlled owner rejects the change -> stays focused
+        t.send({ type: "INPUT.CHANGE", index: 1, value: "2" });
+        expect(t.state()).toBe("focused");
+        expect(t.context("focusedIndex")).toBe(1);
+
+        // Controlled owner accepts the completed value -> blurs
+        t.service.updateProps({
+            id: "pin-controlled-blur",
+            count: 2,
+            value: ["1", "2"],
+            blurOnComplete: true,
+        });
+        expect(t.state()).toBe("idle");
+        expect(t.context("focusedIndex")).toBe(-1);
+        t.stop();
+    });
 });

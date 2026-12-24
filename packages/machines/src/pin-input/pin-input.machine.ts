@@ -91,7 +91,7 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
         };
     },
 
-    watch({ computed, prop, track }) {
+    watch({ computed, context, prop, send, track }) {
         track(
             () => [computed("isValueComplete")],
             () => {
@@ -101,6 +101,12 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                         value: [...normalized],
                         valueAsString: normalized.join(""),
                     });
+                    if (
+                        prop("blurOnComplete") &&
+                        context.get("focusedIndex") >= 0
+                    ) {
+                        send({ type: "INPUT.BLUR" });
+                    }
                 }
             },
         );

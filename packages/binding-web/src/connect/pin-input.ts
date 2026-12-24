@@ -313,6 +313,13 @@ export function connectPinInputWeb(
                 readOnly: api.readOnly,
                 required: api.required,
                 onChange() {},
+                onInvalid() {
+                    const idx = service
+                        .computed("normalizedValue")
+                        .findIndex((v) => v === "");
+                    const target = dom.inputs.get(idx === -1 ? 0 : idx);
+                    target?.focus();
+                },
                 style: {
                     border: 0,
                     clip: "rect(0 0 0 0)",

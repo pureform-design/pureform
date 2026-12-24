@@ -21,6 +21,13 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
         return "idle";
     },
 
+    refs() {
+        return {
+            pauseOwner: Symbol("toast-group-pause"),
+            visibilityOwner: Symbol("toast-visibility-pause"),
+        };
+    },
+
     context({ prop, bindable }) {
         return {
             toasts: bindable(() => ({
@@ -139,13 +146,46 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
             },
         },
         effects: {
-            subscribeToStore({ prop, send }) {
+            subscribeToStore({ prop, refs, send }) {
                 const store = prop("store");
+                const pauseOwner = refs.get("pauseOwner");
+                const visibilityOwner = refs.get("visibilityOwner");
                 const unsubscribe = store.subscribe(() => {
                     send({ type: "STORE.SYNC" });
                 });
                 send({ type: "STORE.SYNC" });
-                return unsubscribe;
+
+                let removeVisibilityListener: (() => void) | undefined;
+                if (
+                    store.attrs.pauseOnPageIdle &&
+                    typeof document !== "undefined"
+                ) {
+                    const syncVisibility = () => {
+                        if (document.visibilityState === "hidden") {
+                            store.acquirePause(visibilityOwner);
+                        } else {
+                            store.releasePause(visibilityOwner);
+                        }
+                    };
+                    syncVisibility();
+                    document.addEventListener(
+                        "visibilitychange",
+                        syncVisibility,
+                    );
+                    removeVisibilityListener = () => {
+                        document.removeEventListener(
+                            "visibilitychange",
+                            syncVisibility,
+                        );
+                    };
+                }
+
+                return () => {
+                    unsubscribe();
+                    removeVisibilityListener?.();
+                    store.releasePause(pauseOwner);
+                    store.releasePause(visibilityOwner);
+                };
             },
         },
         actions: {
@@ -178,11 +218,11 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
             dismissAll({ prop }) {
                 prop("store").dismiss();
             },
-            pauseAll({ prop }) {
-                prop("store").pause();
+            pauseAll({ prop, refs }) {
+                prop("store").acquirePause(refs.get("pauseOwner"));
             },
-            resumeAll({ prop }) {
-                prop("store").resume();
+            resumeAll({ prop, refs }) {
+                prop("store").releasePause(refs.get("pauseOwner"));
             },
         },
     },

@@ -168,6 +168,7 @@ function Root(props: TagsInputRootProps): JSX.Element {
                     value: value.defaultValue ?? [],
                 });
                 service.send({ type: "INPUT.SET", value: "" });
+                service.send({ type: "INPUT.ESCAPE" });
             });
         },
     });

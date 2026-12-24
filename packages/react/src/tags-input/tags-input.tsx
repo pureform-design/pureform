@@ -129,6 +129,7 @@ function Root(props: TagsInputRootProps): ReactNode {
                     value: value.defaultValue ?? [],
                 });
                 service.send({ type: "INPUT.SET", value: "" });
+                service.send({ type: "INPUT.ESCAPE" });
             });
         },
     });

@@ -27,6 +27,17 @@ function defaultDuration(type: ToastType, storeDuration: number): number {
     return storeDuration;
 }
 
+function isFailedHttpResponse(data: unknown): boolean {
+    return (
+        typeof data === "object" &&
+        data !== null &&
+        "ok" in data &&
+        (data as { ok: unknown }).ok === false
+    );
+}
+
+const MANUAL_PAUSE_OWNER = Symbol("toast-manual-pause");
+
 export function createStore<T = unknown>(
     props: ToastStoreProps = {},
 ): ToastStore<T> {
@@ -38,12 +49,13 @@ export function createStore<T = unknown>(
         offsets: normalizeOffsets(props.offsets),
         duration: props.duration ?? 5000,
         removeDelay: props.removeDelay ?? 200,
-        pauseOnPageIdle: props.pauseOnPageIdle ?? false,
+        pauseOnPageIdle: props.pauseOnPageIdle ?? true,
     };
 
     let toasts: ToastRecord<T>[] = [];
     let queue: ToastRecord<T>[] = [];
     let storePaused = false;
+    const pauseOwners = new Set<symbol>();
     const heights = new Map<string, number>();
     const promiseOwners = new Map<string, symbol>();
     const listeners = new Set<() => void>();
@@ -145,21 +157,22 @@ export function createStore<T = unknown>(
 
     const dismiss = (id?: string): void => {
         let changed = false;
+        const dismissingRecords: ToastRecord<T>[] = [];
+        const droppedRecords: ToastRecord<T>[] = [];
         toasts = toasts.map((item) => {
             if (id !== undefined && item.id !== id) return item;
             if (item.dismissing) return item;
             changed = true;
-            item.onStatusChange?.({ status: "dismissing" });
+            dismissingRecords.push(item);
             return { ...item, dismissing: true };
         });
         if (id === undefined) {
             if (queue.length > 0) {
-                const dropped = queue;
+                droppedRecords.push(...queue);
                 queue = [];
                 changed = true;
-                for (const item of dropped) {
+                for (const item of droppedRecords) {
                     promiseOwners.delete(item.id);
-                    item.onStatusChange?.({ status: "unmounted" });
                 }
             }
         } else {
@@ -167,11 +180,19 @@ export function createStore<T = unknown>(
             if (queued) {
                 queue = queue.filter((t) => t.id !== id);
                 promiseOwners.delete(id);
-                queued.onStatusChange?.({ status: "unmounted" });
+                droppedRecords.push(queued);
                 changed = true;
             }
         }
-        if (changed) notify();
+        if (changed) {
+            notify();
+            for (const item of dismissingRecords) {
+                item.onStatusChange?.({ status: "dismissing" });
+            }
+            for (const item of droppedRecords) {
+                item.onStatusChange?.({ status: "unmounted" });
+            }
+        }
     };
 
     const remove = (id?: string): void => {
@@ -207,44 +228,55 @@ export function createStore<T = unknown>(
         }
     };
 
-    const pause = (id?: string): void => {
+    const setPausedState = (paused: boolean, id?: string): void => {
         let changed = false;
-        if (id === undefined) {
-            storePaused = true;
-        }
         toasts = toasts.map((item) => {
             if (id !== undefined && item.id !== id) return item;
-            if (item.paused) return item;
+            if (item.paused === paused) return item;
             changed = true;
-            return { ...item, paused: true };
+            return { ...item, paused };
         });
         queue = queue.map((item) => {
             if (id !== undefined && item.id !== id) return item;
-            if (item.paused) return item;
+            if (item.paused === paused) return item;
             changed = true;
-            return { ...item, paused: true };
+            return { ...item, paused };
         });
         if (changed) notify();
     };
 
-    const resume = (id?: string): void => {
-        let changed = false;
-        if (id === undefined) {
+    const acquirePause = (owner: symbol): void => {
+        pauseOwners.add(owner);
+        storePaused = true;
+        setPausedState(true);
+    };
+
+    const releasePause = (owner: symbol): void => {
+        if (!pauseOwners.delete(owner)) return;
+        if (pauseOwners.size === 0) {
             storePaused = false;
+            setPausedState(false);
         }
-        toasts = toasts.map((item) => {
-            if (id !== undefined && item.id !== id) return item;
-            if (!item.paused) return item;
-            changed = true;
-            return { ...item, paused: false };
-        });
-        queue = queue.map((item) => {
-            if (id !== undefined && item.id !== id) return item;
-            if (!item.paused) return item;
-            changed = true;
-            return { ...item, paused: false };
-        });
-        if (changed) notify();
+    };
+
+    const pause = (id?: string): void => {
+        if (id === undefined) {
+            acquirePause(MANUAL_PAUSE_OWNER);
+            return;
+        }
+        setPausedState(true, id);
+    };
+
+    const resume = (id?: string): void => {
+        if (id === undefined) {
+            pauseOwners.delete(MANUAL_PAUSE_OWNER);
+            if (pauseOwners.size === 0) {
+                storePaused = false;
+                setPausedState(false);
+            }
+            return;
+        }
+        setPausedState(false, id);
     };
 
     const createTyped =
@@ -264,30 +296,56 @@ export function createStore<T = unknown>(
         });
         const owner = Symbol("toast-promise");
         promiseOwners.set(id, owner);
+
+        const settleError = (err: unknown) => {
+            if (promiseOwners.get(id) !== owner) return;
+            const resolved =
+                typeof options.error === "function"
+                    ? options.error(err)
+                    : options.error;
+            if (promiseOwners.get(id) === owner) {
+                promiseOwners.delete(id);
+                update(id, { ...shared, ...resolved, type: "error" });
+            }
+        };
+
         const p = typeof input === "function" ? input() : input;
         const result = p.then(
             (data) => {
-                if (promiseOwners.get(id) === owner) {
-                    promiseOwners.delete(id);
-                    const resolved =
-                        typeof options.success === "function"
-                            ? options.success(data)
-                            : options.success;
-                    update(id, { ...shared, ...resolved, type: "success" });
+                try {
+                    if (promiseOwners.get(id) === owner) {
+                        if (isFailedHttpResponse(data)) {
+                            settleError(data);
+                        } else {
+                            try {
+                                const resolved =
+                                    typeof options.success === "function"
+                                        ? options.success(data)
+                                        : options.success;
+                                if (promiseOwners.get(id) === owner) {
+                                    promiseOwners.delete(id);
+                                    update(id, {
+                                        ...shared,
+                                        ...resolved,
+                                        type: "success",
+                                    });
+                                }
+                            } catch (formatterErr) {
+                                settleError(formatterErr);
+                            }
+                        }
+                    }
+                } finally {
+                    options.finally?.();
                 }
-                options.finally?.();
                 return data;
             },
             (err) => {
-                if (promiseOwners.get(id) === owner) {
-                    promiseOwners.delete(id);
-                    const resolved =
-                        typeof options.error === "function"
-                            ? options.error(err)
-                            : options.error;
-                    update(id, { ...shared, ...resolved, type: "error" });
+                try {
+                    settleError(err);
+                } finally {
+                    options.finally?.();
                 }
-                options.finally?.();
                 throw err;
             },
         );
@@ -312,6 +370,8 @@ export function createStore<T = unknown>(
         remove,
         pause,
         resume,
+        acquirePause,
+        releasePause,
         success: createTyped("success"),
         error: createTyped("error"),
         warning: createTyped("warning"),

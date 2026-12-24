@@ -256,4 +256,108 @@ describe("toast store and machines (headless)", () => {
         expect(store.getVisibleToasts()[0]!.type).toBe("info");
         expect(onFinally).toHaveBeenCalledTimes(1);
     });
+
+    it("handles HTTP ok:false responses, throwing formatters, and callback replacements in promise()", async () => {
+        const store = toast.createStore();
+        const onFinally1 = vi.fn();
+        const { unwrap: unwrapHttp } = store.promise(
+            Promise.resolve({ ok: false, status: 500 }),
+            {
+                loading: { title: "Loading..." },
+                success: { title: "OK" },
+                error: { title: "HTTP Error" },
+                finally: onFinally1,
+            },
+            { id: "http-err" },
+        );
+        await unwrapHttp();
+        expect(store.getVisibleToasts()[0]!.type).toBe("error");
+        expect(store.getVisibleToasts()[0]!.title).toBe("HTTP Error");
+        expect(onFinally1).toHaveBeenCalledTimes(1);
+
+        const onFinally2 = vi.fn();
+        const { unwrap: unwrapThrow } = store.promise(
+            Promise.resolve("data"),
+            {
+                loading: { title: "Loading..." },
+                success: () => {
+                    throw new Error("format boom");
+                },
+                error: { title: "Recovered Error" },
+                finally: onFinally2,
+            },
+            { id: "throw-fmt" },
+        );
+        await unwrapThrow();
+        const throwRec = store
+            .getVisibleToasts()
+            .find((t) => t.id === "throw-fmt")!;
+        expect(throwRec.type).toBe("error");
+        expect(throwRec.title).toBe("Recovered Error");
+        expect(onFinally2).toHaveBeenCalledTimes(1);
+
+        const { unwrap: unwrapReplace } = store.promise(
+            Promise.resolve("done"),
+            {
+                loading: { title: "Loading..." },
+                success: () => {
+                    store.remove("cb-replace");
+                    store.create({
+                        id: "cb-replace",
+                        title: "Replacement",
+                        type: "warning",
+                    });
+                    return { title: "Old Success" };
+                },
+                error: { title: "Err" },
+            },
+            { id: "cb-replace" },
+        );
+        await unwrapReplace();
+        const replaced = store
+            .getVisibleToasts()
+            .find((t) => t.id === "cb-replace")!;
+        expect(replaced.title).toBe("Replacement");
+        expect(replaced.type).toBe("warning");
+    });
+
+    it("releases group pause ownership on unmount without unpausing another paused group, and preserves nested dismiss callbacks", () => {
+        const store = toast.createStore();
+        const g1 = createService(toast.groupMachine, {
+            props: { id: "g1", store },
+        });
+        const g2 = createService(toast.groupMachine, {
+            props: { id: "g2", store },
+        });
+        g1.start();
+        g2.start();
+
+        store.create({ id: "t1", title: "One" });
+        g1.send({ type: "GROUP.POINTER_ENTER" });
+        g2.send({ type: "GROUP.POINTER_ENTER" });
+        expect(store.getVisibleToasts()[0]!.paused).toBe(true);
+
+        // Stopping g1 releases only g1's hold; g2 still holds pause
+        g1.stop();
+        expect(store.getVisibleToasts()[0]!.paused).toBe(true);
+
+        // Stopping g2 releases the last hold; new and existing toasts resume
+        g2.stop();
+        expect(store.getVisibleToasts()[0]!.paused).toBe(false);
+        store.create({ id: "t2", title: "Two" });
+        expect(store.getVisibleToasts()[0]!.paused).toBe(false);
+
+        // Nested create inside dismiss onStatusChange is not overwritten
+        store.create({
+            id: "t3",
+            title: "Three",
+            onStatusChange({ status }) {
+                if (status === "dismissing") {
+                    store.create({ id: "t4", title: "Follow-up" });
+                }
+            },
+        });
+        store.dismiss("t3");
+        expect(store.getVisibleToasts().some((t) => t.id === "t4")).toBe(true);
+    });
 });

@@ -196,4 +196,32 @@ describe("tags-input machine (headless)", () => {
         expect(api().inputValue).toBe("red");
         t.stop();
     });
+
+    it("preserves highlight when controlled owner rejects TAG.DELETE and exits navigating:tag when accepted value drops highlight", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags-ctrl",
+            value: ["red", "blue"],
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.BACKSPACE" });
+        const blueId = api().getItemState({ index: 1, value: "blue" }).id;
+        expect(t.state()).toBe("navigating:tag");
+        expect(api().highlightedTagId).toBe(blueId);
+
+        // Controlled owner ignores deletion proposal -> highlight remains valid
+        t.send({ type: "TAG.DELETE", index: 0 });
+        expect(api().highlightedTagId).toBe(blueId);
+        expect(t.state()).toBe("navigating:tag");
+
+        // Controlled owner later replaces value without highlighted tag -> clears highlight and returns to focused:input
+        t.service.updateProps({
+            id: "tags-ctrl",
+            value: ["yellow"],
+        });
+        expect(api().highlightedTagId).toBeNull();
+        expect(t.state()).toBe("focused:input");
+        t.stop();
+    });
 });

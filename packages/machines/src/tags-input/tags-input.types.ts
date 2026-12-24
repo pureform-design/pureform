@@ -164,7 +164,8 @@ export type TagsInputEvent =
           readonly value: string;
       }
     | { readonly type: "VALUE.CLEAR" }
-    | { readonly type: "INPUT.CLEAR" };
+    | { readonly type: "INPUT.CLEAR" }
+    | { readonly type: "HIGHLIGHT.RECONCILE" };
 
 export interface TagsInputSchema extends MachineSchema {
     readonly props: ResolvedTagsInputProps;
