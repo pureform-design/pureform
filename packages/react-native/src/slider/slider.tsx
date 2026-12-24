@@ -31,14 +31,16 @@ import type {
     SliderValue,
     SliderVariantProps,
 } from "@pureform/binding-core";
-import { useEffect, useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as slider from "@pureform/machines/slider";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 import { Text } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { PartSlots } from "../slot-props";
@@ -252,29 +254,33 @@ function SliderImpl(props: SliderProps): ReactNode {
     const max = props.max ?? 100;
     const step = props.step ?? 1;
     const vertical = props.orientation === "vertical";
+    const rtl = useDirection() === "rtl";
     const given = props.value ?? props.defaultValue;
-    const [value, setValue] = useControllable<"value", SliderValue>(
-        "Slider",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange as
-            | ((details: ChangeDetails<"value", SliderValue>) => void)
-            | undefined,
+    const machineId = useId();
+    const service = useMachine(slider.machine, {
+        id: machineId,
+        value: sliderValues(props.value),
+        defaultValue: sliderValues(props.defaultValue) ?? [min],
         min,
-    );
-    const values = sliderValues(value) ?? [min];
-    const set = (next: number[]) => setValue(sliderValueShape(next, given));
+        max,
+        step,
+        orientation: vertical ? "vertical" : "horizontal",
+        dir: rtl ? "rtl" : "ltr",
+        disabled: props.disabled,
+        onValueChange: (details) =>
+            props.onValueChange?.({
+                value: sliderValueShape(details.value, given),
+            }),
+    });
+    const api = slider.createApi(service);
+    const values = api.value;
     // The thumb the keyboard and a drag move: the one nearest where a drag started.
     const [active, setActive] = useState(values.length - 1);
     // Where the track sits on the page, read when a drag starts; until then, none.
     const track = useRef<Track>(undefined);
     const root = useRef<Measurable>(null);
-    const percentOf = (v: number) =>
-        max > min
-            ? ((Math.min(Math.max(v, min), max) - min) / (max - min)) * 100
-            : 0;
-    const percents = values.map(percentOf);
+    const percentOf = api.percentOf;
+    const percents = [...api.percents];
     const indication = useSurfaceIndication(INDICATION!, {
         indication: props.indication,
         interactionSource: props.interactionSource,
@@ -320,22 +326,9 @@ function SliderImpl(props: SliderProps): ReactNode {
         );
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the measure's fields, not the object's identity
     }, [measured?.size, measured?.padding, measured?.clearance]);
-    const rtl = useDirection() === "rtl";
-    const snap = (raw: number) =>
-        Math.min(
-            max,
-            Math.max(min, min + Math.round((raw - min) / step) * step),
-        );
     // A thumb moved to `next`, kept between its neighbours.
-    const moveThumb = (index: number, next: number) => {
-        const low = values[index - 1] ?? min;
-        const high = values[index + 1] ?? max;
-        const clamped = Math.min(high, Math.max(low, snap(next)));
-        if (clamped === values[index]) return;
-        const updated = [...values];
-        updated[index] = clamped;
-        set(updated);
-    };
+    const moveThumb = (index: number, next: number) =>
+        api.setThumbValue(index, next);
     const pointValue = (event: GestureResponderEvent) => {
         if (!track.current) return undefined;
         const { start, length } = track.current;

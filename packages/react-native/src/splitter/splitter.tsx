@@ -11,11 +11,9 @@ import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
     SPLITTER_ANCHORS,
     SPLITTER_SETTLE,
-    splitterInitialSizes,
     splitterLimits,
     splitterMoveBy,
     splitterOrientation,
-    splitterPercent,
     splitterSelection,
     splitterSnap,
 } from "@pureform/binding-core";
@@ -26,9 +24,11 @@ import type {
     SplitterSizeDetails,
     SplitterVariantProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as splitter from "@pureform/machines/splitter";
 import { settle, slowSpring } from "@pureform/rn-adapter/animated";
 import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Animated, PanResponder } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
@@ -256,19 +256,27 @@ function SplitterImpl(props: SplitterProps): ReactNode {
     const horizontal = splitterOrientation(props) === "horizontal";
     const rtl = useDirection() === "rtl";
     const tokens = useTokens();
+    const generatedId = useId();
     const [length, setLength] = useState(0);
     const [triggers, setTriggers] = useState(0);
     const room = Math.max(0, length - triggers);
-    const [own, setOwn] = useState<number[] | undefined>(undefined);
-    const sizes =
-        props.size === undefined
-            ? (own ??
-              splitterInitialSizes(props.panes, props.defaultSize, room))
-            : props.size.map((size) => splitterPercent(size, room, 0));
+    const service = useMachine(splitter.machine, {
+        id: generatedId,
+        dir: rtl ? "rtl" : "ltr",
+        orientation: horizontal ? "horizontal" : "vertical",
+        panels: props.panes,
+        size: props.size,
+        defaultSize: props.defaultSize,
+        keyboardResizeBy: props.keyboardResizeBy,
+        onResize: (details) => props.onSizeChange?.({ size: details.size }),
+    });
+    const api = splitter.createApi(service);
+    useEffect(() => {
+        api.setRoom(room);
+    }, [room]);
+    const sizes = api.size;
     const set = (next: number[]) => {
-        if (next.every((size, at) => size === sizes[at])) return;
-        if (props.size === undefined) setOwn(next);
-        props.onSizeChange?.({ size: next });
+        api.setSize(next);
     };
     const reducedMotion = useReducedMotion();
     const { timeScale } = usePureform();

@@ -19,17 +19,23 @@ import type {
     CarouselRootOwnProps,
     InteractionSourceProps,
 } from "@pureform/binding-core";
-import { carouselInitialStyle } from "@pureform/binding-web";
-import { carouselMachineProps } from "@pureform/binding-web";
-import { carouselRowPadding, observeCarouselRow } from "@pureform/binding-web";
+import {
+    carouselInitialStyle,
+    carouselMachineProps,
+    carouselRowPadding,
+    connectCarouselWeb,
+    endItemInteractions,
+    observeCarouselRow,
+} from "@pureform/binding-web";
+import type { CarouselWebApi } from "@pureform/binding-web";
+import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as carousel from "@pureform/machines/carousel";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type CSSProperties,
     type ElementType,
     type ReactNode,
     useCallback,
+    useEffect,
     useId,
     useLayoutEffect,
     useMemo,
@@ -39,7 +45,6 @@ import {
 import { useControllable } from "../controllable";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -53,7 +58,7 @@ type Anatomy = typeof carouselAnatomy;
 /** What Root shares with its parts. */
 interface CarouselContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: carousel.Api<PropTypes>;
+    readonly api: CarouselWebApi;
     readonly sources: ItemInteractionSources;
     /** An item's sizes, once the row is measured. */
     readonly size: (index: number) => CarouselItemSize | undefined;
@@ -124,7 +129,11 @@ function Root(props: CarouselRootProps): ReactNode {
         ...carouselMachineProps(props),
         ...page.machineProps,
     });
-    const api = carousel.connect(service, normalizeProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
+    const api = connectCarouselWeb(service, normalizeReactProps);
+    useLayoutEffect(() => {
+        api.syncScroll();
+    }, [service.refs, api.page]);
     const scope = useComponent(carouselAnatomy, {
         selection: carouselSelection(props),
         testId: props.testId,

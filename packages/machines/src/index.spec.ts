@@ -1,4 +1,3 @@
-import * as zagCarousel from "@zag-js/carousel";
 import * as zagColorPicker from "@zag-js/color-picker";
 import * as zagCombobox from "@zag-js/combobox";
 import * as zagDateInput from "@zag-js/date-input";
@@ -6,7 +5,6 @@ import * as zagDatePicker from "@zag-js/date-picker";
 import * as zagFileUpload from "@zag-js/file-upload";
 import * as zagMenu from "@zag-js/menu";
 import * as zagNumberInput from "@zag-js/number-input";
-import * as zagSplitter from "@zag-js/splitter";
 import * as zagTreeView from "@zag-js/tree-view";
 import { describe, expect, it } from "vitest";
 
@@ -42,14 +40,7 @@ describe("@pureform/machines", () => {
         ]);
     });
 
-    it("re-exports Zag's splitter, measuring only when something changed, with the parts the preset draws", () => {
-        expect(machines.splitter.machine.states).toBe(
-            zagSplitter.machine.states,
-        );
-        expect(
-            machines.splitter.machine.implementations?.actions?.["syncSize"],
-        ).not.toBe(zagSplitter.machine.implementations?.actions?.["syncSize"]);
-        expect(machines.splitter.connect).toBe(zagSplitter.connect);
+    it("exports splitter's preset parts", () => {
         expect(machines.splitter.anatomy.keys()).toEqual([
             "root",
             "panel",
@@ -105,7 +96,6 @@ describe("@pureform/machines", () => {
 
     it("keeps Zag's states and transitions for the machines that emit to an interaction source", () => {
         const zag = {
-            carousel: zagCarousel,
             combobox: zagCombobox,
             menu: zagMenu,
             treeView: zagTreeView,
@@ -152,6 +142,9 @@ describe("@pureform/machines", () => {
             "textField",
             "timePicker",
             "toast",
+            "slider",
+            "splitter",
+            "carousel",
             "tooltip",
         ] as const) {
             const machine = machines[name];
@@ -161,7 +154,7 @@ describe("@pureform/machines", () => {
     });
 
     it("gives every remaining Zag machine Zag's shape", () => {
-        for (const name of ["menu", "slider"] as const) {
+        for (const name of ["menu"] as const) {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
             expect(typeof machine.connect, name).toBe("function");

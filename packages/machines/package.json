@@ -199,7 +199,6 @@
         "@pureform/fsm-host": "workspace:^",
         "@pureform/js-effects": "workspace:^",
         "@zag-js/anatomy": "catalog:",
-        "@zag-js/carousel": "catalog:",
         "@zag-js/checkbox": "catalog:",
         "@zag-js/collection": "catalog:",
         "@zag-js/color-picker": "catalog:",
@@ -212,8 +211,6 @@
         "@zag-js/menu": "catalog:",
         "@zag-js/number-input": "catalog:",
         "@zag-js/select": "catalog:",
-        "@zag-js/slider": "catalog:",
-        "@zag-js/splitter": "catalog:",
         "@zag-js/tree-view": "catalog:",
         "@zag-js/types": "catalog:",
         "@zag-js/utils": "catalog:"

@@ -25,12 +25,20 @@ import type {
     SliderThumbInstance,
     SliderValue,
 } from "@pureform/binding-core";
-import { sliderNativeDefault } from "@pureform/binding-web";
 import {
+    connectSliderWeb,
+    endSliderInteractions,
+    readSliderInsetIcon,
     sliderControllableProps,
     sliderMachineProps,
+    sliderNativeDefault,
 } from "@pureform/binding-web";
-import { readSliderInsetIcon } from "@pureform/binding-web";
+import type { SliderWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    partRef,
+    useMachine,
+} from "@pureform/fsm-solid-web";
 import { setNativeDefault } from "@pureform/machines/form";
 import * as slider from "@pureform/machines/slider";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -50,8 +58,6 @@ import { useClasses } from "../classes";
 import { useControllable } from "../controllable";
 import { useFormReset } from "../form";
 import { useOwnInteractionSource } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createIconSlot, createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -63,7 +69,7 @@ type Anatomy = typeof sliderAnatomy;
 /** What Root shares with its parts. */
 interface SliderContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<slider.Api<PropTypes>>;
+    readonly api: Accessor<SliderWebApi>;
     readonly props: SliderRootOwnProps;
     readonly setInput: (index: number, input: HTMLInputElement) => void;
 }
@@ -116,7 +122,11 @@ function Root(props: SliderRootProps): JSX.Element {
         ...sliderMachineProps(props, id),
         ...sliderControllableProps(value.machineProps()),
     }));
-    const api = createMemo(() => slider.connect(service, normalizeProps));
+    const rootRef = partRef(service, "root");
+    onCleanup(() => endSliderInteractions(service));
+    const api = createMemo(() =>
+        connectSliderWeb(service, normalizeSolidProps),
+    );
     useFormReset(first, {
         resetsTo: () => sliderNativeDefault(value.resetsTo(), props.min),
         onBeforeReset: value.beforeReset,
@@ -153,6 +163,7 @@ function Root(props: SliderRootProps): JSX.Element {
             {scope.render("root", {
                 element: "div",
                 as: () => props.as,
+                ref: rootRef,
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().dragging }),
                 props: rest,
@@ -164,7 +175,7 @@ function Root(props: SliderRootProps): JSX.Element {
 const drawn = (
     part: "startTrack" | "track" | "activeTrack" | "markerGroup",
     name: string,
-    machine: (api: slider.Api<PropTypes>) => object,
+    machine: (api: SliderWebApi) => object,
 ) =>
     function Drawn(props: SliderPartProps): JSX.Element {
         const { scope, api } = context.use(name);
@@ -302,7 +313,7 @@ const thumbPart = (
     part: "stateLayer" | "handle" | "valueIndicator",
     name: string,
     element: "span" | "div",
-    machine: (api: slider.Api<PropTypes>, index: number) => object,
+    machine: (api: SliderWebApi, index: number) => object,
 ) =>
     function Thumb(props: SliderThumbPartProps): JSX.Element {
         const { scope, api } = context.use(name);

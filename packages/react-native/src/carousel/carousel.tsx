@@ -22,9 +22,11 @@ import type {
     ChangeDetails,
 } from "@pureform/binding-core";
 import type { Indication } from "@pureform/binding-core/indication";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as carousel from "@pureform/machines/carousel";
 import { rovingIndex } from "@pureform/machines/interaction";
 import { useReducedMotion } from "@pureform/rn-adapter/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Platform, ScrollView } from "react-native";
 import type {
@@ -36,7 +38,7 @@ import type {
 
 import { ownText } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, unselectable, useControllable, withEngine } from "../parts";
+import { testIdOf, unselectable, withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader } from "../slot-props";
@@ -205,14 +207,20 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         selection,
     );
     const reducedMotion = useReducedMotion();
-    const [page, setPage] = useControllable(
-        "Carousel",
-        "page",
-        props.page,
-        props.defaultPage,
-        props.onPageChange,
-        0,
-    );
+    const generatedId = useId();
+    const dir = useDirection();
+    const service = useMachine(carousel.machine, {
+        id: generatedId,
+        dir,
+        slideCount: props.items.length,
+        page: props.page,
+        defaultPage: props.defaultPage,
+        reducedMotion,
+        onPageChange: (details) => props.onPageChange?.({ page: details.page }),
+    });
+    const api = carousel.createApi(service);
+    const page = api.page;
+    const setPage = (next: number) => api.scrollTo(next);
     const [box, setBox] = useState<{ width: number; height: number }>();
     const [scroll, setScroll] = useState(0);
     const row = useRef<ScrollViewInstance>(null);
@@ -298,7 +306,7 @@ function CarouselImpl(props: CarouselProps): ReactNode {
     // On the web (react-native-web), as the web carousel's: the arrow keys, Home and End move
     // focus between the items and bring the focused one into view. Touch scrolling is untouched.
     const masks = useRef(new Map<number, { focus?: () => void }>());
-    const rtl = useDirection() === "rtl";
+    const rtl = dir === "rtl";
     const onKey = (index: number, key: string) => {
         const next = rovingIndex(key, index, props.items.length, { rtl });
         if (next === undefined) return false;

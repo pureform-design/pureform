@@ -1,0 +1,260 @@
+import {
+    splitterInitialSizes,
+    splitterLimits,
+    splitterMoveBy,
+    splitterPercent,
+} from "@pureform/binding-core";
+import type { SplitterPanelData, SplitterSize } from "@pureform/binding-core";
+import { createMachine } from "@pureform/fsm-core";
+
+import type { SplitterMachine, SplitterSchema } from "./splitter.types";
+
+const sizesEqual = (a: readonly number[], b: readonly number[]): boolean =>
+    a.length === b.length && a.every((v, i) => v === b[i]);
+
+const resolveSizes = (
+    panels: readonly SplitterPanelData[],
+    sizes: readonly SplitterSize[] | undefined,
+    room: number,
+): number[] => {
+    if (sizes === undefined)
+        return splitterInitialSizes(panels, undefined, room);
+    return sizes.map((s) => splitterPercent(s, room, 0));
+};
+
+const triggerIndex = (
+    panels: readonly SplitterPanelData[],
+    triggerId: string,
+): number => {
+    const beforeId = triggerId.split(":")[0];
+    return panels.findIndex((panel) => panel.id === beforeId);
+};
+
+export const machine: SplitterMachine = createMachine<SplitterSchema>({
+    props({ props }) {
+        return {
+            id: props.id ?? "",
+            ids: props.ids,
+            dir: props.dir ?? "ltr",
+            orientation: props.orientation ?? "horizontal",
+            panels: props.panels ?? [],
+            size: props.size,
+            defaultSize: props.defaultSize,
+            keyboardResizeBy: props.keyboardResizeBy ?? 1,
+            onResize: props.onResize,
+            onResizeStart: props.onResizeStart,
+            onResizeEnd: props.onResizeEnd,
+        };
+    },
+
+    initialState() {
+        return "idle";
+    },
+
+    context({ prop, bindable }) {
+        const room = bindable<number>(() => ({
+            defaultValue: 0,
+        }));
+        const userResized = bindable<boolean>(() => ({
+            defaultValue: false,
+        }));
+        return {
+            size: bindable<number[]>(() => {
+                const panels = prop("panels");
+                const controlled = prop("size");
+                const currentRoom = room.get();
+                return {
+                    defaultValue: splitterInitialSizes(
+                        panels,
+                        prop("defaultSize"),
+                        currentRoom,
+                    ),
+                    value:
+                        controlled === undefined
+                            ? undefined
+                            : resolveSizes(panels, controlled, currentRoom),
+                    isEqual: sizesEqual,
+                };
+            }),
+            activeResizeId: bindable<string | null>(() => ({
+                defaultValue: null,
+            })),
+            focusedId: bindable<string | null>(() => ({
+                defaultValue: null,
+            })),
+            room,
+            userResized,
+            dragStartSizes: bindable<number[]>(() => ({
+                defaultValue: [],
+            })),
+        };
+    },
+
+    computed: {
+        isHorizontal: ({ prop }) => prop("orientation") === "horizontal",
+        isRtl: ({ prop }) => prop("dir") === "rtl",
+    },
+
+    on: {
+        "SIZE.SET": { actions: ["setSize"] },
+        "ROOM.SET": { actions: ["setRoom"] },
+        "KEYBOARD.MOVE": { actions: ["keyboardMove"] },
+    },
+
+    states: {
+        idle: {
+            on: {
+                "POINTER.DOWN": {
+                    target: "dragging",
+                    actions: ["startDrag"],
+                },
+                FOCUS: {
+                    target: "focused",
+                    actions: ["focusTrigger"],
+                },
+            },
+        },
+
+        focused: {
+            on: {
+                "POINTER.DOWN": {
+                    target: "dragging",
+                    actions: ["startDrag"],
+                },
+                FOCUS: {
+                    actions: ["focusTrigger"],
+                },
+                BLUR: {
+                    target: "idle",
+                    actions: ["blurTrigger"],
+                },
+            },
+        },
+
+        dragging: {
+            on: {
+                "POINTER.DOWN": {
+                    actions: ["startDrag"],
+                },
+                "POINTER.MOVE": {
+                    actions: ["moveDrag"],
+                },
+                "POINTER.UP": {
+                    target: "focused",
+                    actions: ["endDrag"],
+                },
+                BLUR: {
+                    actions: ["blurTrigger"],
+                },
+            },
+        },
+    },
+
+    implementations: {
+        actions: {
+            startDrag({ context, event, prop }) {
+                if (event.type !== "POINTER.DOWN") return;
+                if (event.room !== undefined) context.set("room", event.room);
+                context.set("activeResizeId", event.id);
+                context.set("focusedId", event.id);
+                context.set("dragStartSizes", [...context.get("size")]);
+                prop("onResizeStart")?.();
+            },
+
+            moveDrag({ context, event, prop }) {
+                if (event.type !== "POINTER.MOVE") return;
+                const id = context.get("activeResizeId");
+                if (id === null) return;
+                const room =
+                    event.room !== undefined ? event.room : context.get("room");
+                if (event.room !== undefined) context.set("room", event.room);
+                const panels = prop("panels");
+                const index = triggerIndex(panels, id);
+                if (index < 0) return;
+                const startSizes = context.get("dragStartSizes");
+                const limits = splitterLimits(panels, room);
+                const next = splitterMoveBy(
+                    startSizes,
+                    index,
+                    event.deltaPercent,
+                    limits,
+                );
+                if (sizesEqual(context.get("size"), next)) return;
+                context.set("userResized", true);
+                context.set("size", next);
+                prop("onResize")?.({ size: next, resizeTriggerId: id });
+            },
+
+            endDrag({ context, prop }) {
+                const id = context.get("activeResizeId");
+                const size = [...context.get("size")];
+                context.set("activeResizeId", null);
+                context.set("dragStartSizes", []);
+                prop("onResizeEnd")?.({ size, resizeTriggerId: id });
+            },
+
+            focusTrigger({ context, event }) {
+                if (event.type !== "FOCUS") return;
+                context.set("focusedId", event.id);
+            },
+
+            blurTrigger({ context }) {
+                context.set("focusedId", null);
+            },
+
+            keyboardMove({ context, event, prop }) {
+                if (event.type !== "KEYBOARD.MOVE") return;
+                const room =
+                    event.room !== undefined ? event.room : context.get("room");
+                if (event.room !== undefined) context.set("room", event.room);
+                const panels = prop("panels");
+                const index = triggerIndex(panels, event.id);
+                if (index < 0) return;
+                const current = context.get("size");
+                const limits = splitterLimits(panels, room);
+                const next = splitterMoveBy(
+                    current,
+                    index,
+                    event.deltaPercent,
+                    limits,
+                );
+                if (sizesEqual(current, next)) return;
+                context.set("userResized", true);
+                context.set("size", next);
+                prop("onResize")?.({ size: next, resizeTriggerId: event.id });
+            },
+
+            setSize({ context, event, prop }) {
+                if (event.type !== "SIZE.SET") return;
+                const next = [...event.size];
+                if (sizesEqual(context.get("size"), next)) return;
+                context.set("userResized", true);
+                context.set("size", next);
+                prop("onResize")?.({
+                    size: next,
+                    resizeTriggerId: context.get("activeResizeId"),
+                });
+            },
+
+            setRoom({ context, event, prop }) {
+                if (event.type !== "ROOM.SET") return;
+                if (context.get("room") === event.room) return;
+                context.set("room", event.room);
+                if (
+                    prop("size") === undefined &&
+                    !context.get("userResized") &&
+                    prop("defaultSize") !== undefined
+                ) {
+                    const next = splitterInitialSizes(
+                        prop("panels"),
+                        prop("defaultSize"),
+                        event.room,
+                    );
+                    if (!sizesEqual(context.get("size"), next)) {
+                        context.set("size", next);
+                    }
+                }
+            },
+        },
+    },
+});
