@@ -127,10 +127,21 @@ export function useBaseMachine<T extends MachineSchema>(
         }),
     );
 
+    const baseSend = service.send;
+    const baseUpdateProps = service.updateProps;
+    const wrappedService: Service<T> = {
+        ...service,
+        get event() {
+            return service.event;
+        },
+        send: (event) => untrack(() => baseSend(event)),
+        updateProps: (next, opts) => untrack(() => baseUpdateProps(next, opts)),
+    };
+
     createEffect(
         () => propsMemo(),
         (next) => {
-            service.updateProps(next as MachineProps<T>);
+            wrappedService.updateProps(next as MachineProps<T>);
         },
     );
 
@@ -142,7 +153,7 @@ export function useBaseMachine<T extends MachineSchema>(
         untrack(() => service.stop());
     });
 
-    return service;
+    return wrappedService;
 }
 
 /** Creates a callback ref that binds a Solid element/node to `service.parts`. */

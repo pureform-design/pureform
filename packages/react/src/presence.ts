@@ -4,11 +4,10 @@
 // surface).
 
 import { overlayPresent } from "@pureform/binding-core";
+import { connectPresenceWeb } from "@pureform/binding-web";
+import { useMachine } from "@pureform/fsm-react-web";
 import * as presence from "@pureform/machines/presence";
-import { normalizeProps } from "@zag-js/react";
 import { useCallback, useLayoutEffect, useRef } from "react";
-
-import { useMachine } from "./machine";
 
 /** An overlay's presence. */
 export interface Presence {
@@ -25,7 +24,7 @@ export function usePresence(
     onShow?: (surface: HTMLElement) => (() => void) | void,
 ): Presence {
     const service = useMachine(presence.machine, { present: open });
-    const api = presence.connect(service, normalizeProps);
+    const api = connectPresenceWeb(service);
     const node = useRef<HTMLElement | null>(null);
     const ref = useCallback((element: HTMLElement | null) => {
         node.current = element;

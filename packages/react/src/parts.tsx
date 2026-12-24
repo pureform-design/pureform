@@ -53,7 +53,9 @@ import {
     type ReactNode,
     type Ref,
     type RefCallback,
+    useCallback,
     useMemo,
+    useRef,
     useState,
 } from "react";
 
@@ -187,8 +189,67 @@ interface PartElementProps {
     readonly props: PartProps;
     readonly icon: boolean;
     readonly ownRef: Ref<HTMLElement> | undefined;
+    readonly machineRef: Ref<HTMLElement> | undefined;
     readonly userRef: Ref<HTMLElement> | undefined;
     readonly children: ReactNode;
+}
+
+function applyRef<T>(
+    ref: Ref<T> | undefined,
+    value: T | null,
+): (() => void) | void {
+    if (!ref) return;
+    if (typeof ref === "function") return ref(value) ?? undefined;
+    (ref as { current: T | null }).current = value;
+}
+
+export function useStableMergedRefs<T>(
+    ...refs: readonly (Ref<T> | undefined)[]
+): RefCallback<T> {
+    const stateRef = useRef<{
+        node: T | null;
+        refs: (Ref<T> | undefined)[];
+        cleanups: ((() => void) | void)[];
+    }>({ node: null, refs: [], cleanups: [] });
+
+    const state = stateRef.current;
+    if (state.node !== null) {
+        const len = Math.max(state.refs.length, refs.length);
+        for (let i = 0; i < len; i++) {
+            const prev = state.refs[i];
+            const next = refs[i];
+            if (prev === next) continue;
+            if (state.cleanups[i]) {
+                state.cleanups[i]!();
+                state.cleanups[i] = undefined;
+            } else if (prev) {
+                applyRef(prev, null);
+            }
+            if (next) {
+                state.cleanups[i] = applyRef(next, state.node);
+            }
+        }
+    }
+    state.refs = [...refs];
+
+    return useCallback((node: T | null) => {
+        const s = stateRef.current;
+        if (s.node === node) return;
+        if (s.node !== null) {
+            for (let i = 0; i < s.refs.length; i++) {
+                if (s.cleanups[i]) {
+                    s.cleanups[i]!();
+                    s.cleanups[i] = undefined;
+                } else if (s.refs[i]) {
+                    applyRef(s.refs[i], null);
+                }
+            }
+        }
+        s.node = node;
+        if (node !== null) {
+            s.cleanups = s.refs.map((r) => applyRef(r, node));
+        }
+    }, []);
 }
 
 function PartElement({
@@ -196,18 +257,16 @@ function PartElement({
     props,
     icon,
     ownRef,
+    machineRef,
     userRef,
     children,
 }: PartElementProps): ReactNode {
     const [element, setElement] = useState<HTMLElement | null>(null);
-    const ref = useMemo(
-        () =>
-            mergeRefs<HTMLElement>(
-                icon ? setElement : undefined,
-                ownRef,
-                userRef,
-            ),
-        [icon, ownRef, userRef],
+    const ref = useStableMergedRefs<HTMLElement>(
+        icon ? setElement : undefined,
+        machineRef,
+        ownRef,
+        userRef,
     );
     const node = createElement(tag, { ...props, ref }, children);
     if (!icon) return node;
@@ -225,6 +284,7 @@ function IndicatedPartElement({
     props,
     icon,
     ownRef,
+    machineRef,
     userRef,
     children,
     indication,
@@ -232,15 +292,12 @@ function IndicatedPartElement({
     // The element, in state, only for an icon part's context.
     const [element, setElement] = useState<HTMLElement | null>(null);
     const { ref: attach, forwarded, layer } = usePartIndication(indication);
-    const ref = useMemo(
-        () =>
-            mergeRefs<HTMLElement>(
-                icon ? setElement : undefined,
-                attach,
-                ownRef,
-                userRef,
-            ),
-        [icon, attach, ownRef, userRef],
+    const ref = useStableMergedRefs<HTMLElement>(
+        icon ? setElement : undefined,
+        attach,
+        machineRef,
+        ownRef,
+        userRef,
     );
     const merged = { ...withForwarded(props, forwarded), ref };
     // Only a part holding the layer (a surface, or the part an entry names) renders it, in the
@@ -306,6 +363,11 @@ const createPartScope = <A extends ComponentAnatomy>(
             const roles = indication
                 ? indicationRoles(indication.entries, part)
                 : [];
+            const machineRef = (
+                renderOptions.machine as
+                    | { ref?: Ref<HTMLElement> | undefined }
+                    | undefined
+            )?.ref;
             if (indication && roles.length > 0) {
                 return (
                     <IndicatedPartElement
@@ -313,6 +375,7 @@ const createPartScope = <A extends ComponentAnatomy>(
                         props={scope.part(part, renderOptions)}
                         icon={isIconPart(anatomy, part)}
                         ownRef={renderOptions.ref}
+                        machineRef={machineRef}
                         userRef={user?.ref}
                         indication={{
                             scope: indication,
@@ -335,6 +398,7 @@ const createPartScope = <A extends ComponentAnatomy>(
                     props={scope.part(part, renderOptions)}
                     icon={isIconPart(anatomy, part)}
                     ownRef={renderOptions.ref}
+                    machineRef={machineRef}
                     userRef={user?.ref}
                 >
                     {user?.children}

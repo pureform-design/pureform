@@ -45,7 +45,9 @@ import {
     searchViewPositionerLayout,
 } from "@pureform/binding-web";
 import { searchViewDomDialogProps } from "@pureform/binding-web";
-import { stackPositioner } from "@pureform/binding-web";
+import { connectDialogWeb, stackPositioner } from "@pureform/binding-web";
+import type { DialogWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as combobox from "@pureform/machines/combobox";
 import * as dialog from "@pureform/machines/dialog";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -96,7 +98,7 @@ type IconButtonAnatomy = typeof iconButtonAnatomy;
 interface SearchViewContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly view: Accessor<dialog.Api<PropTypes>>;
+    readonly view: Accessor<DialogWebApi>;
     readonly query: Accessor<combobox.Api<PropTypes>>;
     readonly matches: Accessor<readonly SearchViewItem[]>;
     readonly variant: Accessor<string | undefined>;
@@ -161,13 +163,17 @@ function Root(props: SearchViewRootProps): JSX.Element {
         props,
     );
     let input: HTMLInputElement | undefined;
-    const view = useMachine(dialog.machine, () => ({
-        id,
-        dir: dir(),
-        ...searchViewDomDialogProps(props, () => input ?? null),
-        ...open.machineProps(),
-    }));
-    const viewApi = createMemo(() => dialog.connect(view, normalizeProps));
+    const view = useFsmMachine(
+        dialog.machine,
+        () =>
+            ({
+                id,
+                dir: dir(),
+                ...searchViewDomDialogProps(props, () => input ?? null),
+                ...open.machineProps(),
+            }) as dialog.DialogProps,
+    );
+    const viewApi = createMemo(() => connectDialogWeb(view));
     const [typed, setTyped] = createSignal(
         untrack(() => props.inputValue ?? props.defaultInputValue ?? ""),
     );
@@ -332,7 +338,7 @@ function Positioner(props: SearchViewPartProps): JSX.Element {
         ref: setPositioner,
         machine: () =>
             mergeProps(
-                view().getPositionerProps(),
+                normalizeProps.element(view().getPositionerProps()),
                 normalizeProps.element(
                     searchViewPositionerLayout(variant(), presence.present()),
                 ),

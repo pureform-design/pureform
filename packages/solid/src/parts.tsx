@@ -55,6 +55,7 @@ import {
     isStatic,
     merge,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -268,8 +269,47 @@ const createPartScope = <A extends ComponentAnatomy>(
                           }
                         : renderOptions,
                 );
+                let boundMachineRef:
+                    | ((el: HTMLElement | null) => void)
+                    | undefined;
+                let boundElement: HTMLElement | undefined;
+                if (renderOptions.machine) {
+                    onCleanup(() => {
+                        boundMachineRef?.(null);
+                        boundMachineRef = undefined;
+                        boundElement = undefined;
+                    });
+                }
+                const machineRef = renderOptions.machine
+                    ? (el: HTMLElement) => {
+                          const rawRef = untrack(
+                              () =>
+                                  (
+                                      renderOptions.machine?.() as
+                                          | {
+                                                ref?: unknown;
+                                            }
+                                          | undefined
+                                  )?.ref,
+                          );
+                          const fn =
+                              typeof rawRef === "function"
+                                  ? (rawRef as (el: HTMLElement | null) => void)
+                                  : undefined;
+                          if (
+                              boundMachineRef &&
+                              (boundMachineRef !== fn || boundElement !== el)
+                          ) {
+                              boundMachineRef(null);
+                          }
+                          boundMachineRef = fn;
+                          boundElement = el;
+                          fn?.(el);
+                      }
+                    : undefined;
                 const refs = [
                     setElement && ((el: Element) => setElement(el)),
+                    machineRef,
                     renderOptions.ref,
                     untrack(() => user?.ref),
                 ];

@@ -3,11 +3,10 @@
 // overlay's parts hide once presence lets it go, at once when no animation runs (an unstyled
 // surface).
 
-import { overlayPresent } from "@pureform/binding-core";
+import { connectPresenceWeb } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as presence from "@pureform/machines/presence";
 import { type Accessor, createEffect, createMemo } from "solid-js";
-
-import { normalizeProps, useMachine } from "./internal/zag";
 
 /** An overlay's presence. */
 export interface Presence {
@@ -23,8 +22,10 @@ export function usePresence(
     open: Accessor<boolean>,
     onShow?: (surface: HTMLElement) => (() => void) | void,
 ): Presence {
-    const service = useMachine(presence.machine, () => ({ present: open() }));
-    const api = createMemo(() => presence.connect(service, normalizeProps));
+    const service = useFsmMachine(presence.machine, () => ({
+        present: open(),
+    }));
+    const api = createMemo(() => connectPresenceWeb(service));
     let node: HTMLElement | undefined;
     // The machine starts once the tree settles, after the surface's ref runs, so it's given the
     // surface each time it shows.
@@ -33,8 +34,11 @@ export function usePresence(
         current.setNode(node);
         return onShow?.(node) ?? undefined;
     });
+    // Short-circuit when `open()` is true so `present` does not subscribe to
+    // `api().present` until the overlay closes, avoiding a Solid 2 effect-relay tear.
+    const present = createMemo(() => open() || api().present);
     return {
-        present: () => overlayPresent(open(), api().present),
+        present,
         ref: (element) => {
             node = element;
         },

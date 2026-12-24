@@ -11,6 +11,7 @@ import {
 } from "@pureform/binding-core";
 import type { PopoverContentProps } from "@pureform/binding-core";
 import {
+    connectPopoverWeb,
     overlayPositionerProps,
     presentProps,
     CARET_STYLE,
@@ -19,7 +20,14 @@ import {
     POPOVER_DOM_ROOT_PROPS,
     popoverDomMachineProps,
 } from "@pureform/binding-web";
-import type { PopoverDomRootOwnProps } from "@pureform/binding-web";
+import type {
+    PopoverDomRootOwnProps,
+    PopoverWebApi,
+} from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as popover from "@pureform/machines/popover";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -37,8 +45,6 @@ import {
     DropdownParentProvider,
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -52,7 +58,7 @@ type Anatomy = typeof popoverOverlayAnatomy;
 /** What Root shares with its parts. */
 interface PopoverContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<popover.Api<PropTypes>>;
+    readonly api: Accessor<PopoverWebApi>;
     readonly presence: Presence;
 }
 
@@ -86,16 +92,20 @@ function Root(props: PopoverRootProps): JSX.Element {
     const id = createUniqueId();
     const dir = useDirection();
     const open = useControllable<"open", boolean>("Popover", "open", props);
-    const service = useMachine(popover.machine, () => ({
-        id,
-        dir: dir(),
-        ...popoverDomMachineProps(props),
-        ...open.machineProps(),
-    }));
-    const api = createMemo(() => popover.connect(service, normalizeProps));
+    const service = useFsmMachine(
+        popover.machine,
+        () =>
+            ({
+                id,
+                dir: dir(),
+                ...popoverDomMachineProps(props),
+                ...open.machineProps(),
+            }) as popover.PopoverProps,
+    );
+    const api = createMemo(() => connectPopoverWeb(service));
     const dropdownId = useExclusiveDropdown(
         () => api().open,
-        () => service.send({ type: "CLOSE", restoreFocus: false }),
+        () => api().setOpen(false, { restoreFocus: false }),
     );
     const presence = usePresence(() => api().open);
     const scope = useComponent(popoverOverlayAnatomy, {
@@ -138,9 +148,11 @@ function Positioner(props: PopoverPartProps): JSX.Element {
     return scope.render("positioner", {
         element: "div",
         machine: () =>
-            overlayPositionerProps(
-                api().getPositionerProps(),
-                presence.present(),
+            normalizeSolidProps(
+                overlayPositionerProps(
+                    api().getPositionerProps(),
+                    presence.present(),
+                ),
             ),
         unstyled: () => props.unstyled,
         props: rest,
@@ -216,13 +228,13 @@ function Caret(props: PopoverPartProps): JSX.Element {
     const { scope, api } = context.use("Caret");
     const merged = merge(omit(props, "unstyled"), {
         get children() {
-            return <div {...api().getArrowTipProps()} />;
+            return <div {...normalizeSolidProps(api().getArrowTipProps())} />;
         },
     });
     return scope.render("caret", {
         element: "div",
         machine: () => {
-            const machine = api().getArrowProps();
+            const machine = normalizeSolidProps(api().getArrowProps());
             return {
                 ...machine,
                 style: {

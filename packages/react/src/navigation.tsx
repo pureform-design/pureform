@@ -31,6 +31,7 @@ import type {
 import type { InteractionSource } from "@pureform/binding-core/interaction";
 import {
     attachNavigationWeb,
+    connectDialogWeb,
     connectNavigationWeb,
     dialogBackdropLayout,
     navigationItemElement,
@@ -64,9 +65,8 @@ import {
 import { useControllable } from "./controllable";
 import { useItemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
-import { useMachine } from "./machine";
 import { createPartContext } from "./part-context";
-import { useComponent, useSlotProps } from "./parts";
+import { useComponent, useSlotProps, useStableMergedRefs } from "./parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
 import { combinePartProps, omitProps } from "./props";
 import type { PartProps } from "./props";
@@ -183,13 +183,13 @@ export function createNavigation<C extends NavigationComponent>(config: {
             "open",
             props.own,
         );
-        const service = useMachine(dialog.machine, {
+        const service = useFsmMachine(dialog.machine, {
             id,
             dir,
             ...navigationModalMachineProps(props.own),
             ...open.machineProps,
-        });
-        const api = dialog.connect(service, normalizeProps);
+        } as dialog.DialogProps);
+        const api = connectDialogWeb(service);
         const slots = useContext(ModalSlots);
         const { unstyled: scrimUnstyled, ...scrimProps } = (slots?.scrim ??
             {}) as PartProps & { readonly unstyled?: boolean };
@@ -210,8 +210,19 @@ export function createNavigation<C extends NavigationComponent>(config: {
                 (typeof unstyled === "object" &&
                     (unstyled as { scrim?: unknown }).scrim === true),
         });
-        const { as: Dialog = "div", ...dialogSlot } = (slots?.dialog ??
-            {}) as PartProps;
+        const {
+            as: Dialog = "div",
+            ref: dialogSlotRef,
+            ...dialogSlot
+        } = (slots?.dialog ?? {}) as PartProps;
+        const { ref: machineDialogRef, ...dialogContentProps } =
+            api.getContentProps() as Record<string, unknown> & {
+                ref?: React.Ref<HTMLElement>;
+            };
+        const dialogRef = useStableMergedRefs<HTMLElement>(
+            machineDialogRef,
+            dialogSlotRef as React.Ref<HTMLElement> | undefined,
+        );
         return (
             <>
                 {scrim.render("root", {
@@ -234,7 +245,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                     <Dialog
                         {...(combinePartProps([
                             mergeProps(
-                                api.getContentProps(),
+                                dialogContentProps,
                                 normalizeProps.element(
                                     navigationModalContentLayout(api.open),
                                 ),
@@ -242,6 +253,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
                             dialogSlot as Record<string, unknown>,
                             { "data-testid": modalId("dialog") },
                         ]) as object)}
+                        ref={dialogRef}
                     >
                         {props.children}
                     </Dialog>

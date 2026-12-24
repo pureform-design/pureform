@@ -23,6 +23,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     closeTriggerProps,
+    connectDialogWeb,
     dialogBackdropLayout,
     presentProps,
 } from "@pureform/binding-web";
@@ -31,7 +32,8 @@ import {
     dialogFocusMachineProps,
     stackPositioner,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, DialogWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as dialog from "@pureform/machines/dialog";
 import type { Selection } from "@pureform/styling";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -44,8 +46,7 @@ import {
 } from "solid-js";
 
 import { useControllable } from "./controllable";
-import { mergeProps, normalizeProps, useMachine } from "./internal/zag";
-import type { PropTypes } from "./internal/zag";
+import { mergeProps, normalizeProps } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { useComponent } from "./parts";
 import type { ComponentOf, ComponentScope } from "./parts";
@@ -112,7 +113,7 @@ export interface DialogChromeContext<
 > {
     readonly scope: ComponentScope<A>;
     readonly backdrop: ComponentScope<ComponentAnatomy> | undefined;
-    readonly api: Accessor<dialog.Api<PropTypes>>;
+    readonly api: Accessor<DialogWebApi>;
     readonly presence: Presence;
     /** Root's props. */
     readonly props: P;
@@ -127,7 +128,7 @@ export interface DialogChromeContext<
     readonly onClose: () => CloseQuestion | undefined;
 }
 
-/** Builds the shared parts of an overlay on Zag's dialog machine. */
+/** Builds the shared parts of an overlay on the dialog machine. */
 export function dialogParts<
     A extends ComponentAnatomy,
     P extends DialogChromeRootProps,
@@ -148,24 +149,29 @@ export function dialogParts<
         const closeNow = () => api().setOpen(false);
         const onClose = () => options.onClose?.(props);
         const requestClose = () => asker.ask(onClose(), closeNow, () => {});
-        const service = useMachine(dialog.machine, () => ({
-            id,
-            dir: dir(),
-            ...dialogFocusMachineProps(props),
-            ...options.machineProps(props),
-            ...askingDismissProps(
-                onClose(),
-                {
-                    closeOnEscape: props.closeOnEscape,
-                    closeOnInteractOutside: props.closeOnInteractOutside,
-                    modal: options.modal?.(props) ?? true,
-                },
-                asker,
-                closeNow,
-            ),
-            ...open.machineProps(),
-        }));
-        const api = createMemo(() => dialog.connect(service, normalizeProps));
+        const service = useFsmMachine(
+            dialog.machine,
+            () =>
+                ({
+                    id,
+                    dir: dir(),
+                    ...dialogFocusMachineProps(props),
+                    ...options.machineProps(props),
+                    ...askingDismissProps(
+                        onClose(),
+                        {
+                            closeOnEscape: props.closeOnEscape,
+                            closeOnInteractOutside:
+                                props.closeOnInteractOutside,
+                            modal: options.modal?.(props) ?? true,
+                        },
+                        asker,
+                        closeNow,
+                    ),
+                    ...open.machineProps(),
+                }) as dialog.DialogProps,
+        );
+        const api = createMemo(() => connectDialogWeb(service));
         let positioner: HTMLElement | undefined;
         let surface: HTMLElement | undefined;
         const presence = usePresence(
@@ -228,7 +234,7 @@ export function dialogParts<
             key: string,
             display: string,
             element: ValidComponent,
-            machine?: (api: dialog.Api<PropTypes>) => object,
+            machine?: (api: DialogWebApi) => object,
         ) =>
         (props: DialogChromePartProps): JSX.Element => {
             const { scope, api } = context.use(display);
@@ -246,7 +252,7 @@ export function dialogParts<
         (
             key: string,
             display: string,
-            machine?: (api: dialog.Api<PropTypes>) => object,
+            machine?: (api: DialogWebApi) => object,
         ) =>
         (props: DialogChromeTriggerProps): JSX.Element => {
             const { scope, api } = context.use(display);
@@ -321,7 +327,7 @@ export function dialogParts<
             ref: setPositioner,
             machine: () =>
                 mergeProps(
-                    api().getPositionerProps(),
+                    normalizeProps.element(api().getPositionerProps()),
                     normalizeProps.element(
                         options.positionerLayout(presence.present(), root),
                     ),

@@ -31,6 +31,7 @@ import type {
 import type { InteractionSource } from "@pureform/binding-core/interaction";
 import {
     attachNavigationWeb,
+    connectDialogWeb,
     connectNavigationWeb,
     dialogBackdropLayout,
     navigationItemElement,
@@ -61,6 +62,7 @@ import {
     For,
     isStatic,
     omit,
+    onCleanup,
     Show,
     untrack,
     useContext,
@@ -69,7 +71,7 @@ import {
 import { useControllable } from "./controllable";
 import { itemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
-import { mergeProps, normalizeProps, useMachine } from "./internal/zag";
+import { mergeProps, normalizeProps } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { createSlotProps, Present, useComponent } from "./parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
@@ -189,15 +191,32 @@ export function createNavigation<C extends NavigationComponent>(config: {
             // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
             props.own,
         );
-        const service = useMachine(dialog.machine, () => ({
-            id,
-            dir: dir(),
-            ...navigationModalMachineProps(
-                props.own as Parameters<typeof navigationModalMachineProps>[0],
-            ),
-            ...open.machineProps(),
-        }));
-        const api = createMemo(() => dialog.connect(service, normalizeProps));
+        const service = useFsmMachine(
+            dialog.machine,
+            () =>
+                ({
+                    id,
+                    dir: dir(),
+                    ...navigationModalMachineProps(
+                        props.own as Parameters<
+                            typeof navigationModalMachineProps
+                        >[0],
+                    ),
+                    ...open.machineProps(),
+                }) as dialog.DialogProps,
+        );
+        const api = createMemo(() => connectDialogWeb(service));
+        onCleanup(() => {
+            const ref = untrack(
+                () =>
+                    (
+                        api().getContentProps() as {
+                            ref?: (el: HTMLElement | null) => void;
+                        }
+                    ).ref,
+            );
+            ref?.(null);
+        });
         const slots = useContext(ModalSlots);
         const modalId = (part: NavigationModalPart) => {
             const testId = props.own.testId as
@@ -227,7 +246,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
             | undefined;
         const positioner = createMemo(() =>
             mergeProps(
-                api().getPositionerProps(),
+                normalizeProps.element(api().getPositionerProps()),
                 normalizeProps.element(
                     navigationModalPositionerLayout(api().open),
                 ),
