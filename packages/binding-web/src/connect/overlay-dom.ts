@@ -725,7 +725,7 @@ export function trackFloatingPosition(
         positioner.style.position = strategy;
         positioner.style.left = "0px";
         positioner.style.top = "0px";
-        positioner.style.transform = `translate3d(${Math.round(finalX)}px, ${Math.round(finalY)}px, 0)`;
+        positioner.style.transform = `translate3d(${finalX}px, ${finalY}px, 0)`;
         positioner.style.setProperty(
             "--reference-width",
             `${anchorRect.width}px`,
@@ -765,7 +765,7 @@ export function trackFloatingPosition(
                         Math.max(8, floatingRect.width - arrow.offsetWidth - 8),
                     ),
                 );
-                arrow.style.left = `${Math.round(arrowX)}px`;
+                arrow.style.left = `${arrowX}px`;
                 arrow.style.top = side === "top" ? "100%" : "";
                 arrow.style.bottom = side === "bottom" ? "100%" : "";
                 arrow.style.right = "";
@@ -781,7 +781,7 @@ export function trackFloatingPosition(
                         ),
                     ),
                 );
-                arrow.style.top = `${Math.round(arrowY)}px`;
+                arrow.style.top = `${arrowY}px`;
                 arrow.style.left = side === "left" ? "100%" : "";
                 arrow.style.right = side === "right" ? "100%" : "";
                 arrow.style.bottom = "";
