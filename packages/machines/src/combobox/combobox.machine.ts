@@ -150,9 +150,21 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
 
     refs({ prop }) {
         const initialValue = prop("value") ?? prop("defaultValue");
+        const collection = prop("collection");
+        const resolvedLabel =
+            initialValue.length > 0
+                ? collection.stringifyMany(initialValue).join(", ")
+                : "";
+        const hasInitialItems =
+            initialValue.length === 0 ||
+            resolvedLabel.length > 0 ||
+            prop("defaultInputValue").length > 0;
         return {
             hoveredItemValue: null,
-            lastSelectedValueKey: initialValue.join("\u0000"),
+            lastSelectedValueKey: hasInitialItems
+                ? initialValue.join("\u0000")
+                : "",
+            lastSelectedLabel: resolvedLabel || prop("defaultInputValue"),
         };
     },
 
@@ -170,12 +182,20 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
             },
         );
         track(
+            () => [prop("collection")],
+            () => {
+                action(["reconcileHighlight", "syncValueToInput"]);
+            },
+        );
+        track(
             () => [context.get("value").join("\u0000")],
             () => {
                 action(["syncValueToInput"]);
             },
         );
     },
+
+    exit: ["clearHighlight"],
 
     on: {
         "PLACEMENT.SET": { actions: ["setCurrentPlacement"] },
@@ -329,6 +349,21 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 syncHover(null, params);
             },
 
+            reconcileHighlight(params) {
+                const { prop, context, state } = params;
+                const current = context.get("highlightedValue");
+                if (current === null) return;
+                const item = prop("collection").find(current);
+                if (
+                    item === undefined ||
+                    prop("collection").getItemDisabled(item)
+                ) {
+                    context.set("highlightedValue", null);
+                    const accepted = context.get("highlightedValue");
+                    if (state.hasTag("open")) syncHover(accepted, params);
+                }
+            },
+
             setHighlightedValue(params) {
                 const { event, context, state } = params;
                 const value =
@@ -338,7 +373,7 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                         : null;
                 context.set("highlightedValue", value);
                 if (state.hasTag("open")) {
-                    syncHover(value, params);
+                    syncHover(context.get("highlightedValue"), params);
                 }
             },
 
@@ -355,7 +390,9 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 }
                 const target = next ?? current;
                 context.set("highlightedValue", target);
-                if (state.hasTag("open")) syncHover(target, params);
+                if (state.hasTag("open")) {
+                    syncHover(context.get("highlightedValue"), params);
+                }
             },
 
             highlightPrev(params) {
@@ -371,21 +408,27 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 }
                 const target = prev ?? current;
                 context.set("highlightedValue", target);
-                if (state.hasTag("open")) syncHover(target, params);
+                if (state.hasTag("open")) {
+                    syncHover(context.get("highlightedValue"), params);
+                }
             },
 
             highlightFirst(params) {
                 const { prop, context, state } = params;
                 const first = prop("collection").firstValue;
                 context.set("highlightedValue", first);
-                if (state.hasTag("open")) syncHover(first, params);
+                if (state.hasTag("open")) {
+                    syncHover(context.get("highlightedValue"), params);
+                }
             },
 
             highlightLast(params) {
                 const { prop, context, state } = params;
                 const last = prop("collection").lastValue;
                 context.set("highlightedValue", last);
-                if (state.hasTag("open")) syncHover(last, params);
+                if (state.hasTag("open")) {
+                    syncHover(context.get("highlightedValue"), params);
+                }
             },
 
             setInputValueFromChange(params) {
@@ -418,7 +461,12 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 const { event, context, refs } = params;
                 if (event.type !== "VALUE.SET") return;
                 context.set("value", event.value);
-                refs.set("lastSelectedValueKey", event.value.join("\u0000"));
+                const accepted = context.get("value");
+                refs.set("lastSelectedValueKey", accepted.join("\u0000"));
+                const label = labelForValues(accepted, params);
+                if (accepted.length === 0 || label.length > 0) {
+                    refs.set("lastSelectedLabel", label);
+                }
             },
 
             selectItem(params) {
@@ -448,9 +496,11 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
 
                 const behavior = prop("selectionBehavior");
                 if (behavior === "clear") {
+                    refs.set("lastSelectedLabel", "");
                     setInputWithReason("", "item-select", params);
                 } else if (behavior === "replace") {
                     const label = collection.stringify(event.value) ?? "";
+                    refs.set("lastSelectedLabel", label);
                     setInputWithReason(label, "item-select", params);
                 } else if (behavior === "preserve") {
                     // Under "preserve", only replace input text immediately when
@@ -463,6 +513,7 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                             "lastSelectedValueKey",
                             nextValue.join("\u0000"),
                         );
+                        refs.set("lastSelectedLabel", label);
                         setInputWithReason(label, "item-select", params);
                     }
                 }
@@ -477,20 +528,34 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 const current = context.get("value");
                 const key = current.join("\u0000");
                 if (refs.get("lastSelectedValueKey") === key) return;
+
+                const label = labelForValues(current, params);
+                // If items haven't loaded yet for a non-empty value, wait for the
+                // collection update rather than locking in an empty label.
+                if (current.length > 0 && label.length === 0) return;
+
                 refs.set("lastSelectedValueKey", key);
+                refs.set("lastSelectedLabel", label);
 
                 const behavior = prop("selectionBehavior");
                 if (behavior === "clear") return;
                 if (behavior === "preserve" && current.length === 0) return;
 
-                const label = labelForValues(current, params);
                 setInputWithReason(label, "item-select", params);
             },
 
             handleBlur(params) {
-                const { prop, context } = params;
+                const { prop, context, refs } = params;
                 if (prop("allowCustomValue")) return;
-                const label = labelForValues(context.get("value"), params);
+                const current = context.get("value");
+                const resolved = labelForValues(current, params);
+                const label =
+                    current.length > 0 && resolved.length === 0
+                        ? refs.get("lastSelectedLabel")
+                        : resolved;
+                if (resolved.length > 0) {
+                    refs.set("lastSelectedLabel", resolved);
+                }
                 if (context.get("inputValue") !== label) {
                     setInputWithReason(label, "interact-outside", params);
                 }
@@ -498,8 +563,9 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
 
             clearValue(params) {
                 const { context, refs } = params;
-                context.set("value", []);
                 refs.set("lastSelectedValueKey", "");
+                refs.set("lastSelectedLabel", "");
+                context.set("value", []);
                 setInputWithReason("", "clear-trigger", params);
             },
 

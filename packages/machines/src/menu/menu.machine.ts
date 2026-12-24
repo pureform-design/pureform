@@ -118,6 +118,8 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
         );
     },
 
+    exit: ["clearHighlight"],
+
     states: {
         closed: {
             on: {

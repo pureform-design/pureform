@@ -31,7 +31,7 @@ export interface MenuElementIds {
 
 export type MenuPositioningOptions = Omit<
     PositionOptions,
-    "anchorPart" | "floatingPart" | "onUpdate"
+    "anchorPart" | "floatingPart" | "onUpdate" | "offset" | "shift"
 > & {
     readonly gutter?: number | undefined;
     readonly strategy?: "absolute" | "fixed" | undefined;

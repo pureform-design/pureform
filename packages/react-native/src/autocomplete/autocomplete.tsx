@@ -157,7 +157,7 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                 : props.value === null
                   ? []
                   : [props.value],
-        defaultValue: props.defaultValue ? [props.defaultValue] : [],
+        defaultValue: props.defaultValue != null ? [props.defaultValue] : [],
         onValueChange: (details) =>
             onValueChange?.({ value: details.value[0] ?? null }),
         inputValue: props.inputValue,

@@ -83,6 +83,21 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
             teardownOverlay();
         };
 
+        let lastPositioningKey = "";
+
+        const positioningKeyFor = (srv: combobox.Service<unknown>): string => {
+            const p = srv.prop("positioning");
+            return [
+                p.placement ?? "bottom-start",
+                srv.prop("dir"),
+                p.gutter ?? p.offset ?? 4,
+                p.strategy ?? "absolute",
+                p.sameWidth ?? "",
+                p.flip ?? "",
+                p.shift ?? "",
+            ].join("|");
+        };
+
         const sync = () => {
             const srv = ctrl!.service;
             const open = srv.state.hasTag("open");
@@ -97,53 +112,69 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 return;
             }
 
-            if (
-                ctrl!.controlEl &&
-                ctrl!.positionerEl &&
-                !ctrl!.stopPositioning
-            ) {
-                const positioning = srv.prop("positioning");
-                ctrl!.stopPositioning = trackFloatingPosition(
-                    {
-                        getAnchor: () => ctrl!.controlEl,
-                        getPositioner: () => ctrl!.positionerEl,
-                        getContent: () => ctrl!.contentEl,
-                        onPlacementChange(placement: OverlayPlacement) {
-                            if (
-                                srv.context.get("currentPlacement") !==
-                                placement
-                            ) {
-                                srv.send({ type: "PLACEMENT.SET", placement });
-                            }
+            if (ctrl!.controlEl && ctrl!.positionerEl) {
+                const nextKey = positioningKeyFor(srv);
+                if (ctrl!.stopPositioning && nextKey !== lastPositioningKey) {
+                    ctrl!.stopPositioning();
+                    ctrl!.stopPositioning = null;
+                }
+                if (!ctrl!.stopPositioning) {
+                    const positioning = srv.prop("positioning");
+                    lastPositioningKey = nextKey;
+                    ctrl!.stopPositioning = trackFloatingPosition(
+                        {
+                            getAnchor: () => ctrl!.controlEl,
+                            getPositioner: () => ctrl!.positionerEl,
+                            getContent: () => ctrl!.contentEl,
+                            onPlacementChange(placement: OverlayPlacement) {
+                                if (
+                                    srv.context.get("currentPlacement") !==
+                                    placement
+                                ) {
+                                    srv.send({
+                                        type: "PLACEMENT.SET",
+                                        placement,
+                                    });
+                                }
+                            },
                         },
-                    },
-                    {
-                        placement: positioning.placement ?? "bottom-start",
-                        dir: srv.prop("dir"),
-                        gutter: positioning.gutter ?? positioning.offset ?? 4,
-                        strategy: positioning.strategy ?? "absolute",
-                        sameWidth: positioning.sameWidth,
-                        flip: positioning.flip,
-                        shift: positioning.shift,
-                    },
-                );
+                        {
+                            placement: positioning.placement ?? "bottom-start",
+                            dir: srv.prop("dir"),
+                            gutter:
+                                positioning.gutter ?? positioning.offset ?? 4,
+                            strategy: positioning.strategy ?? "absolute",
+                            sameWidth: positioning.sameWidth,
+                            flip: positioning.flip,
+                            shift: positioning.shift,
+                        },
+                    );
+                }
             }
 
             if (ctrl!.contentEl && !ctrl!.stopLayer) {
                 const doc = ctrl!.contentEl.ownerDocument;
+                let dismissReason: "escape-key" | "interact-outside" =
+                    "interact-outside";
                 ctrl!.stopLayer = registerOverlayLayer(doc, {
                     getContent: () => ctrl!.contentEl,
                     getExcludeElements: () =>
                         [ctrl!.controlEl, ctrl!.inputEl].filter(
                             (e): e is HTMLElement => e !== null,
                         ),
-                    closeOnEscape: () => false,
+                    closeOnEscape: () => true,
                     closeOnInteractOutside: () => true,
                     blockOutsidePointer: () => false,
+                    onEscapeKeyDown() {
+                        dismissReason = "escape-key";
+                    },
+                    onInteractOutside() {
+                        dismissReason = "interact-outside";
+                    },
                     onDismiss() {
                         srv.send({
                             type: "CLOSE",
-                            reason: "interact-outside",
+                            reason: dismissReason,
                         });
                         ctrl!.sync();
                     },
@@ -186,6 +217,9 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 if (ctrl!.stopLayer) {
                     ctrl!.stopLayer();
                     ctrl!.stopLayer = null;
+                }
+                if (el === null) {
+                    endItemInteractions(ctrl!.service.refs);
                 }
                 sync();
             },
@@ -374,6 +408,7 @@ export function connectComboboxWeb<T = unknown>(
                         return;
                     }
                     if (event.key === "Enter") {
+                        if (event.isComposing || event.keyCode === 229) return;
                         const highlighted =
                             service.context.get("highlightedValue");
                         if (api.open && highlighted !== null) {
