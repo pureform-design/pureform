@@ -6,7 +6,7 @@ import { textField } from "./text-field";
 
 const FOCUS = ":is(:focus-within)";
 const FILLED =
-    ':is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled])';
+    ':is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled])';
 const INVALID = ":is([aria-invalid=true], :has([aria-invalid=true]))";
 
 const compiled = () =>

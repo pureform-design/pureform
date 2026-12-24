@@ -194,7 +194,7 @@ exports[`table > compiles to a stable Panda slot recipe 1`] = `
       "opacity": {
         ".dataTable__sortHeader:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "var(--components-dataTable-arrowHintOpacity, 0.38)",
         ".dataTable__sortHeader:is(:hover, [data-pf-hover]) &": "var(--components-dataTable-arrowHintOpacity, 0.38)",
-        ".dataTable__sortHeader:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
+        ".dataTable__sortHeader:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "transform": {

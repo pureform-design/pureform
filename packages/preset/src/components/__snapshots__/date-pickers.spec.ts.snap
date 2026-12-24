@@ -243,18 +243,18 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
       },
       "fontSize": {
         ".dateInput__container:is(:focus-within):is(:focus-within) &": "token(fontSizes.bodySmall)",
-        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
+        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
         "base": "token(fontSizes.bodyLarge)",
       },
       "insetInlineStart": "var(--components-dateInput-paddingInline, token(spacing.4))",
       "letterSpacing": {
         ".dateInput__container:is(:focus-within):is(:focus-within) &": "token(letterSpacings.bodySmall)",
-        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
+        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
         "base": "token(letterSpacings.bodyLarge)",
       },
       "lineHeight": {
         ".dateInput__container:is(:focus-within):is(:focus-within) &": "token(lineHeights.bodySmall)",
-        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
+        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
         "base": "token(lineHeights.bodyLarge)",
       },
       "pointerEvents": "none",
@@ -316,7 +316,7 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".dateInput__container:is(:focus-within):is(:focus-within) &": "1",
-        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
+        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-dateInput-affixGap, 2px)",
@@ -375,7 +375,7 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".dateInput__container:is(:focus-within):is(:focus-within) &": "1",
-        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
+        ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-dateInput-paddingInline, token(spacing.4))",
@@ -430,7 +430,7 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "insetInlineStart": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "var(--components-dateInput-paddingInline, token(spacing.4))",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "var(--components-dateInput-paddingInline, token(spacing.4))",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-dateInput-paddingInline, token(spacing.4))",
             "base": "var(--components-dateInput-textInsetWithIcon, 52px)",
           },
         },
@@ -597,12 +597,12 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "top": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.2) + calc(var(--components-dateInput-densityOffset, token(sizes.densityOffset)) * 0.5))",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-dateInput-densityOffset, token(sizes.densityOffset)) * 0.5))",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-dateInput-densityOffset, token(sizes.densityOffset)) * 0.5))",
             "base": "50%",
           },
           "transform": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "none",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "none",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "none",
             "base": "translateY(-50%)",
           },
         },
@@ -649,27 +649,27 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "backgroundColor": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "var(--components-dateInput-labelBackground, token(colors.surfaceContainerHigh))",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "var(--components-dateInput-labelBackground, token(colors.surfaceContainerHigh))",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-dateInput-labelBackground, token(colors.surfaceContainerHigh))",
             "base": "transparent",
           },
           "marginInlineStart": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.1) * -1)",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
             "base": "0px",
           },
           "paddingInlineEnd": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(spacing.1)",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "paddingInlineStart": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(spacing.1)",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "top": {
             ".dateInput__container:is(:focus-within):is(:focus-within) &": "0px",
-            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "0px",
+            ".dateInput__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "0px",
             "base": "50%",
           },
           "transform": "translateY(-50%)",
@@ -1009,18 +1009,18 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
       },
       "fontSize": {
         ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "token(fontSizes.bodySmall)",
-        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
+        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
         "base": "token(fontSizes.bodyLarge)",
       },
       "insetInlineStart": "var(--components-dockedDatePicker-paddingInline, token(spacing.4))",
       "letterSpacing": {
         ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "token(letterSpacings.bodySmall)",
-        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
+        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
         "base": "token(letterSpacings.bodyLarge)",
       },
       "lineHeight": {
         ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "token(lineHeights.bodySmall)",
-        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
+        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
         "base": "token(lineHeights.bodyLarge)",
       },
       "pointerEvents": "none",
@@ -1097,7 +1097,7 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "1",
-        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
+        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-dockedDatePicker-affixGap, 2px)",
@@ -1137,7 +1137,7 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "1",
-        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
+        ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-dockedDatePicker-paddingInline, token(spacing.4))",
@@ -1230,7 +1230,7 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "insetInlineStart": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "var(--components-dockedDatePicker-paddingInline, token(spacing.4))",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "var(--components-dockedDatePicker-paddingInline, token(spacing.4))",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-dockedDatePicker-paddingInline, token(spacing.4))",
             "base": "var(--components-dockedDatePicker-textInsetWithIcon, 52px)",
           },
         },
@@ -1402,12 +1402,12 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "top": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.2) + calc(var(--components-dockedDatePicker-densityOffset, token(sizes.densityOffset)) * 0.5))",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-dockedDatePicker-densityOffset, token(sizes.densityOffset)) * 0.5))",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-dockedDatePicker-densityOffset, token(sizes.densityOffset)) * 0.5))",
             "base": "50%",
           },
           "transform": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "none",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "none",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "none",
             "base": "translateY(-50%)",
           },
         },
@@ -1454,27 +1454,27 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "backgroundColor": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "var(--components-dockedDatePicker-labelBackground, token(colors.surface))",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "var(--components-dockedDatePicker-labelBackground, token(colors.surface))",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-dockedDatePicker-labelBackground, token(colors.surface))",
             "base": "transparent",
           },
           "marginInlineStart": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.1) * -1)",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
             "base": "0px",
           },
           "paddingInlineEnd": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(spacing.1)",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "paddingInlineStart": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(spacing.1)",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "top": {
             ".dockedDatePicker__container:is(:focus-within):is(:focus-within) &": "0px",
-            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "0px",
+            ".dockedDatePicker__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "0px",
             "base": "50%",
           },
           "transform": "translateY(-50%)",
