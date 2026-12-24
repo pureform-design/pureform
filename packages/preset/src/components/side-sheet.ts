@@ -28,6 +28,7 @@ import {
     center,
     column,
     flex,
+    mul,
     pct,
     px,
     row,
@@ -189,7 +190,15 @@ export const sideSheet = pf.slotComponent({
                 },
             },
             scrollable: {
-                true: { content: { overflow: auto } },
+                true: {
+                    content: {
+                        overflow: auto,
+                        // Give lifted outlined field labels room inside the scroll box without
+                        // shifting the sheet's content downward.
+                        paddingBlockStart: spacing("2"),
+                        marginBlockStart: mul(spacing("2"), unitless(-1)),
+                    },
+                },
                 false: {},
             },
         },

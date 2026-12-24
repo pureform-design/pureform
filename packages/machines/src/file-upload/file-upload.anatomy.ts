@@ -1,12 +1,45 @@
-import { anatomy as zagAnatomy } from "@zag-js/file-upload";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the preset's names for what it draws: Zag's `itemGroup` is the file list, and
-// each file's `item` carries Zag's name, size, preview and delete parts on the list item that the
-// ready-made component renders. `icon`, `headline`, `supportingText` and `error` are drawn only.
-export const anatomy = zagAnatomy.extendWith(
+const KEYS = [
+    "root",
+    "dropzone",
+    "item",
+    "itemDeleteTrigger",
+    "itemGroup",
+    "itemName",
+    "itemPreview",
+    "itemPreviewImage",
+    "itemSizeText",
+    "label",
+    "trigger",
+    "clearTrigger",
     "icon",
     "headline",
     "supportingText",
     "error",
-);
-export const parts = anatomy.build();
+] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "file-upload",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "file-upload";
+            readonly "data-part": string;
+        };
+    }
+>;

@@ -31,7 +31,7 @@ import {
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 
 import { testIdOf, withEngine } from "../parts";
-import { ProvidedTokens } from "../provided-tokens";
+import { ProvidedTokens, SurfaceTokens } from "../provided-tokens";
 import { SearchBar } from "../search-bar";
 import type { SearchBarProps } from "../search-bar";
 import { useNativeSlotReader } from "../slot-props";
@@ -128,33 +128,35 @@ function AppBarImpl(props: AppBarProps): ReactNode {
         providedTokensFromPaths(selected.providedTokens[part]);
     const last = appBarContentLast({ size: props.size, search }, state);
     return (
-        <v.root.View
-            {...slot.props("root")}
-            accessibilityRole="header"
-            style={slot.style("root", s.root)}
-            testID={id("root")}
-        >
-            <v.leading.View
-                {...slot.props("leading")}
-                style={slot.style("leading", s.leading)}
-                testID={id("leading")}
+        <SurfaceTokens selected={selected}>
+            <v.root.View
+                {...slot.props("root")}
+                accessibilityRole="header"
+                style={slot.style("root", s.root)}
+                testID={id("root")}
             >
-                <ProvidedTokens tokens={provided("leading")}>
-                    {props.leading}
-                </ProvidedTokens>
-            </v.leading.View>
-            {last ? null : content}
-            <v.trailing.View
-                {...slot.props("trailing")}
-                style={slot.style("trailing", s.trailing)}
-                testID={id("trailing")}
-            >
-                <ProvidedTokens tokens={provided("trailing")}>
-                    {props.trailing}
-                </ProvidedTokens>
-            </v.trailing.View>
-            {last ? content : null}
-        </v.root.View>
+                <v.leading.View
+                    {...slot.props("leading")}
+                    style={slot.style("leading", s.leading)}
+                    testID={id("leading")}
+                >
+                    <ProvidedTokens tokens={provided("leading")}>
+                        {props.leading}
+                    </ProvidedTokens>
+                </v.leading.View>
+                {last ? null : content}
+                <v.trailing.View
+                    {...slot.props("trailing")}
+                    style={slot.style("trailing", s.trailing)}
+                    testID={id("trailing")}
+                >
+                    <ProvidedTokens tokens={provided("trailing")}>
+                        {props.trailing}
+                    </ProvidedTokens>
+                </v.trailing.View>
+                {last ? content : null}
+            </v.root.View>
+        </SurfaceTokens>
     );
 }
 

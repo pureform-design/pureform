@@ -186,16 +186,57 @@ export const notificationAction = (
         borderRadius: radius("full"),
     }) satisfies StyleMap;
 
+/** Components whose outlined floating label sits over its ancestor surface and needs its cutout
+ *  background to match that surface's container color. */
+const SURFACE_LABEL_BACKGROUND_COMPONENTS = [
+    "textField",
+    "textArea",
+    "select",
+    "autocomplete",
+    "numberField",
+    "tagsInput",
+    "dockedDatePicker",
+] as const;
+
+/** `providedTokens` syncing every field component's `labelBackground` to a surface's container. */
+export const surfaceLabelBackgrounds = (
+    container: ColorValue,
+): Record<string, ColorValue> =>
+    Object.fromEntries(
+        SURFACE_LABEL_BACKGROUND_COMPONENTS.map((name) => [
+            `components.${name}.labelBackground`,
+            container,
+        ]),
+    );
+
 /** A Material surface: a container color, the content color drawn on it, and an elevation
  *  level. Card, menu, and dialog are surfaces. */
 export const surface = (
     container: ColorValue,
     content: ColorValue,
     level: ElevationLevel | (string & {}),
+    extra?: StyleMap,
 ): StyleMap => ({
+    ...extra,
     backgroundColor: container,
     color: content,
     apply: { shadowElevation: level },
+    providedTokens: {
+        ...extra?.providedTokens,
+        ...surfaceLabelBackgrounds(container),
+    },
+});
+
+/** Merges additional `providedTokens` into a `StyleMap` without overwriting existing ones. */
+export const withProvidedTokens = (
+    style: StyleMap,
+    tokens: NonNullable<StyleMap["providedTokens"]>,
+): StyleMap => ({
+    ...style,
+    providedTokens: {
+        ...style.providedTokens,
+        ...tokens,
+    },
 });
 
 /** A bare text input: the body text in the given color, and nothing else drawn, so the

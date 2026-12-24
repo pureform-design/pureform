@@ -134,7 +134,7 @@ export const treeCollectionOptions = <N extends TreeNode>(
     nodeToString: (node: N) =>
         node.textValue ??
         (typeof node.label === "string" ? node.label : node.value),
-    nodeToChildren: (node: N) => (node.children ?? []) as N[],
+    nodeToChildren: (node: N) => node.children as N[] | undefined,
     isNodeDisabled: (node: N) => !!node.disabled,
 });
 

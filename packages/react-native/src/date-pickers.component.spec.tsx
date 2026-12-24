@@ -522,14 +522,17 @@ describe("DockedDatePicker", () => {
         },
     );
 
-    it("shows the format hint in the input only once focused, not under its resting label", async () => {
+    it("shows the format hint in the input with the label lifted above it", async () => {
         await render(<DockedDatePicker label="Date" locale="en-US" />);
         const input = byTestId(
             "pf-docked-date-picker-input",
         ) as HTMLInputElement;
-        expect(input.placeholder).toBe("");
-        await interact(() => input.focus());
         expect(input.placeholder).toBe("mm/dd/yyyy");
+        const label = byTestId(
+            "pf-docked-date-picker-label",
+        ).getBoundingClientRect();
+        // Outlined lifted label straddles the container's top border above the input text.
+        expect(label.top).toBeLessThan(input.getBoundingClientRect().top);
     });
 
     it("reads typed text on blur", async () => {
@@ -579,6 +582,41 @@ describe("DockedDatePicker", () => {
         expect(
             (byTestId("pf-docked-date-picker-input") as HTMLInputElement).value,
         ).toBe("08/21/2026");
+    });
+
+    it("syncs the text field when a controlled value changes externally, including while disabled", async () => {
+        let setOutside: (value: readonly string[]) => void = () => {};
+        let setDisabled: (next: boolean) => void = () => {};
+        function Controlled() {
+            const [value, setValue] = useState<readonly string[]>([
+                "2026-08-17",
+            ]);
+            const [disabled, updateDisabled] = useState(false);
+            setOutside = setValue;
+            setDisabled = updateDisabled;
+            return (
+                <DockedDatePicker
+                    label="Date"
+                    locale="en-US"
+                    disabled={disabled}
+                    value={value}
+                    onValueChange={(details) => setValue(details.value)}
+                />
+            );
+        }
+        await render(<Controlled />);
+        const input = () =>
+            byTestId("pf-docked-date-picker-input") as HTMLInputElement;
+        expect(input().value).toBe("08/17/2026");
+        await interact(() => setOutside(["2027-03-09"]));
+        expect(input().value).toBe("03/09/2027");
+        await interact(() => setDisabled(true));
+        await interact(() => setOutside(["2028-11-02"]));
+        expect(input().value).toBe("11/02/2028");
+        await interact(() => setDisabled(false));
+        expect(input().value).toBe("11/02/2028");
+        await interact(() => setOutside([]));
+        expect(input().value).toBe("");
     });
 });
 
@@ -782,6 +820,7 @@ describe("DateInput", () => {
 
     it("follows a controlled value changed later, keeping focus and the digits it typed", async () => {
         let setOutside: (value: readonly string[]) => void = () => {};
+        const onValueChange = vi.fn();
         function Controlled() {
             const [value, setValue] = useState<readonly string[]>([]);
             setOutside = setValue;
@@ -789,7 +828,10 @@ describe("DateInput", () => {
                 <DateInput
                     locale="en-US"
                     value={value}
-                    onValueChange={(details) => setValue(details.value)}
+                    onValueChange={(details) => {
+                        onValueChange(details);
+                        setValue(details.value);
+                    }}
                 />
             );
         }
@@ -802,12 +844,34 @@ describe("DateInput", () => {
         await interact(() => userEvent.keyboard("6"));
         expect(digits()).toEqual(["08", "17", "2026"]);
         await interact(() => userEvent.click(segments()[1]!));
-        // Set from outside mid-typing: the segments show it, focus stays on the day.
+        onValueChange.mockClear();
+        // Set from outside mid-typing: the segments show it, focus stays on the day, and onValueChange is not echoed.
         await interact(() => setOutside(["2027-03-09"]));
         expect(digits()).toEqual(["03", "09", "2027"]);
         expect(document.activeElement).toBe(segments()[1]);
+        expect(onValueChange).not.toHaveBeenCalled();
         await interact(() => setOutside([]));
         expect(digits()).toEqual(["", "", ""]);
+        expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it("replaces a populated segment when typing over selected text and clears a leading zero with Backspace", async () => {
+        await render(
+            <DateInput locale="en-US" defaultValue={["2026-08-17"]} />,
+        );
+        const year = segments()[2]!;
+        await interact(() => userEvent.click(year));
+        year.setSelectionRange(0, year.value.length);
+        await interact(() => userEvent.keyboard("2027"));
+        expect(year.value).toBe("2027");
+
+        const month = segments()[0]!;
+        await interact(() => userEvent.click(month));
+        month.setSelectionRange(0, month.value.length);
+        await interact(() => userEvent.keyboard("0"));
+        expect(month.value).toBe("0");
+        await interact(() => userEvent.keyboard("{Backspace}"));
+        expect(month.value).toBe("");
     });
 });
 

@@ -1,5 +1,5 @@
 import { trackFieldsetDisabled } from "./fieldset";
-import { trackFormReset } from "./reset";
+import { getFormOf, trackFormReset } from "./reset";
 
 export interface TrackFormControlOptions {
     /** Called with whether a disabled fieldset disables the control: once at the start,
@@ -23,17 +23,58 @@ export function trackFormControl(
     if (!element) return () => {};
     const { onFieldsetDisabledChange, onBeforeFormReset, onFormReset } =
         options;
-    const cleanups: VoidFunction[] = [];
-    if (onFieldsetDisabledChange) {
-        cleanups.push(trackFieldsetDisabled(element, onFieldsetDisabledChange));
+    let fieldsetCleanup: VoidFunction | undefined;
+    let resetCleanup: VoidFunction | undefined;
+    let trackedForm: HTMLFormElement | null = null;
+    let lastFieldsetDisabled: boolean | undefined;
+    let disposed = false;
+
+    const handleFieldsetDisabledChange = onFieldsetDisabledChange
+        ? (disabled: boolean) => {
+              if (disabled === lastFieldsetDisabled) return;
+              lastFieldsetDisabled = disabled;
+              onFieldsetDisabledChange(disabled);
+          }
+        : undefined;
+
+    const attach = () => {
+        if (handleFieldsetDisabledChange) {
+            fieldsetCleanup?.();
+            fieldsetCleanup = trackFieldsetDisabled(
+                element,
+                handleFieldsetDisabledChange,
+            );
+        }
+        if (onFormReset || onBeforeFormReset) {
+            const form = getFormOf(element);
+            if (form !== trackedForm) {
+                resetCleanup?.();
+                trackedForm = form;
+                resetCleanup = form
+                    ? trackFormReset(element, {
+                          onBeforeReset: onBeforeFormReset,
+                          onReset: () => onFormReset?.(),
+                      })
+                    : undefined;
+            }
+        }
+    };
+
+    attach();
+    if (!element.isConnected) {
+        queueMicrotask(() => {
+            if (!disposed && element.isConnected) {
+                attach();
+            }
+        });
     }
-    if (onFormReset || onBeforeFormReset) {
-        cleanups.push(
-            trackFormReset(element, {
-                onBeforeReset: onBeforeFormReset,
-                onReset: () => onFormReset?.(),
-            }),
-        );
-    }
-    return () => cleanups.forEach((cleanup) => cleanup());
+
+    return () => {
+        disposed = true;
+        fieldsetCleanup?.();
+        fieldsetCleanup = undefined;
+        resetCleanup?.();
+        resetCleanup = undefined;
+        trackedForm = null;
+    };
 }

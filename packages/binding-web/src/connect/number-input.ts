@@ -1,0 +1,354 @@
+import { trackFormControl } from "@pureform/machines";
+import * as numberInput from "@pureform/machines/number-input";
+
+import type { WebNormalizeProps } from "./button";
+
+const dataAttr = (condition: boolean | undefined): "" | undefined =>
+    condition ? "" : undefined;
+
+const ariaAttr = (condition: boolean | undefined): "true" | undefined =>
+    condition ? "true" : undefined;
+
+export interface NumberInputWebApi extends numberInput.Api {
+    readonly focus: () => void;
+    readonly getRootProps: () => Record<string, unknown>;
+    readonly getLabelProps: () => Record<string, unknown>;
+    readonly getControlProps: () => Record<string, unknown>;
+    readonly getInputProps: () => Record<string, unknown>;
+    readonly getIncrementTriggerProps: () => Record<string, unknown>;
+    readonly getDecrementTriggerProps: () => Record<string, unknown>;
+}
+
+interface NumberInputDomController {
+    service: numberInput.Service;
+    inputEl: HTMLInputElement | null;
+    stopFormControl: (() => void) | null;
+    stopWheel: (() => void) | null;
+    stopRelease: (() => void) | null;
+    pressedByPointer: boolean;
+    readonly setInputEl: (el: HTMLElement | null) => void;
+    readonly cleanupRelease: () => void;
+}
+
+const controllers = new WeakMap<object, NumberInputDomController>();
+
+function getController(service: numberInput.Service): NumberInputDomController {
+    const key = service.refs as object;
+    let ctrl = controllers.get(key);
+    if (ctrl) {
+        return ctrl;
+    }
+
+    const cleanupForm = () => {
+        ctrl?.stopFormControl?.();
+        if (ctrl) ctrl.stopFormControl = null;
+    };
+
+    const cleanupWheel = () => {
+        ctrl?.stopWheel?.();
+        if (ctrl) ctrl.stopWheel = null;
+    };
+
+    const cleanupRelease = () => {
+        ctrl?.stopRelease?.();
+        if (ctrl) ctrl.stopRelease = null;
+    };
+
+    ctrl = {
+        service,
+        inputEl: null,
+        stopFormControl: null,
+        stopWheel: null,
+        stopRelease: null,
+        pressedByPointer: false,
+        cleanupRelease,
+        setInputEl(el) {
+            const input = el as HTMLInputElement | null;
+            if (ctrl!.inputEl === input) return;
+            cleanupForm();
+            cleanupWheel();
+            ctrl!.inputEl = input;
+            if (input) {
+                ctrl!.stopFormControl = trackFormControl(input, {
+                    onFieldsetDisabledChange(disabled) {
+                        const svc = ctrl!.service;
+                        svc.send({
+                            type: "FIELDSET.DISABLED_CHANGE",
+                            disabled,
+                        });
+                        if (svc.context.get("fieldsetDisabled") !== disabled) {
+                            setTimeout(() => {
+                                ctrl!.service.send({
+                                    type: "FIELDSET.DISABLED_CHANGE",
+                                    disabled,
+                                });
+                            }, 0);
+                        }
+                    },
+                    onFormReset() {
+                        ctrl!.service.send({ type: "FORM.RESET" });
+                    },
+                });
+                const handleWheel = (event: WheelEvent) => {
+                    ctrl!.service.send({
+                        type: "INPUT.WHEEL",
+                        deltaY: event.deltaY,
+                        preventDefault: () => event.preventDefault(),
+                    });
+                };
+                input.addEventListener("wheel", handleWheel, {
+                    passive: false,
+                });
+                ctrl!.stopWheel = () => {
+                    input.removeEventListener("wheel", handleWheel);
+                };
+            }
+        },
+    };
+    controllers.set(key, ctrl);
+    return ctrl;
+}
+
+export function connectNumberInputWeb(
+    service: numberInput.Service,
+    normalize: WebNormalizeProps,
+): NumberInputWebApi {
+    const api = numberInput.connect(service);
+    const ctrl = getController(service);
+    const translations = service.prop("translations");
+
+    const bindTrigger = (
+        hint: "increment" | "decrement",
+        triggerId: string,
+        canStep: boolean,
+        defaultLabel: string,
+    ): Record<string, unknown> => {
+        const triggerDisabled = !canStep;
+        return normalize({
+            id: triggerId,
+            type: "button",
+            tabIndex: -1,
+            "aria-label":
+                hint === "increment"
+                    ? (translations?.incrementLabel ?? defaultLabel)
+                    : (translations?.decrementLabel ?? defaultLabel),
+            "aria-controls": api.inputId,
+            "aria-disabled": ariaAttr(triggerDisabled),
+            "data-scope": "number-input",
+            "data-part":
+                hint === "increment"
+                    ? "increment-trigger"
+                    : "decrement-trigger",
+            "data-disabled": dataAttr(triggerDisabled),
+            onPointerDown(event: PointerEvent) {
+                if (triggerDisabled || event.button !== 0) return;
+                event.preventDefault();
+                ctrl.inputEl?.focus();
+                ctrl.pressedByPointer = true;
+                ctrl.cleanupRelease();
+                service.send({
+                    type: "TRIGGER.PRESS_DOWN",
+                    hint,
+                    pointerType: event.pointerType,
+                });
+                const doc = (event.currentTarget as Element | null)
+                    ?.ownerDocument;
+                if (!doc) return;
+                const release = () => {
+                    ctrl.cleanupRelease();
+                    service.send({
+                        type: "TRIGGER.PRESS_UP",
+                        hint,
+                        pointerType: event.pointerType,
+                    });
+                };
+                doc.addEventListener("pointerup", release, true);
+                doc.addEventListener("pointercancel", release, true);
+                ctrl.stopRelease = () => {
+                    doc.removeEventListener("pointerup", release, true);
+                    doc.removeEventListener("pointercancel", release, true);
+                };
+            },
+            onPointerLeave(event: PointerEvent) {
+                if (event.pointerType !== "mouse") return;
+                if (ctrl.stopRelease) {
+                    ctrl.cleanupRelease();
+                    service.send({
+                        type: "TRIGGER.PRESS_UP",
+                        hint,
+                        pointerType: event.pointerType,
+                    });
+                }
+            },
+            onClick() {
+                if (ctrl.pressedByPointer) {
+                    ctrl.pressedByPointer = false;
+                    return;
+                }
+                if (triggerDisabled) return;
+                if (hint === "increment") api.increment();
+                else api.decrement();
+            },
+        });
+    };
+
+    const hasFiniteMin = api.min > Number.MIN_SAFE_INTEGER;
+    const hasFiniteMax = api.max < Number.MAX_SAFE_INTEGER;
+
+    return {
+        ...api,
+        focus() {
+            ctrl.inputEl?.focus();
+        },
+        getRootProps() {
+            return normalize({
+                id: api.rootId,
+                dir: api.dir,
+                "data-scope": "number-input",
+                "data-part": "root",
+                "data-disabled": dataAttr(api.disabled),
+                "data-focus": dataAttr(api.focused),
+                "data-invalid": dataAttr(api.invalid),
+                "data-readonly": dataAttr(api.readOnly),
+            });
+        },
+        getLabelProps() {
+            return normalize({
+                id: api.labelId,
+                htmlFor: api.inputId,
+                "data-scope": "number-input",
+                "data-part": "label",
+                "data-disabled": dataAttr(api.disabled),
+                "data-focus": dataAttr(api.focused),
+                "data-invalid": dataAttr(api.invalid),
+                "data-readonly": dataAttr(api.readOnly),
+                "data-required": dataAttr(api.required),
+            });
+        },
+        getControlProps() {
+            return normalize({
+                id: api.controlId,
+                role: "group",
+                "aria-disabled": ariaAttr(api.disabled),
+                "data-scope": "number-input",
+                "data-part": "control",
+                "data-disabled": dataAttr(api.disabled),
+                "data-focus": dataAttr(api.focused),
+                "data-invalid": dataAttr(api.invalid),
+                "data-readonly": dataAttr(api.readOnly),
+            });
+        },
+        getInputProps() {
+            return normalize({
+                id: api.inputId,
+                role: "spinbutton",
+                type: "text",
+                inputMode: service.prop("inputMode") ?? "decimal",
+                autoComplete: "off",
+                autoCorrect: "off",
+                spellCheck: false,
+                name: service.prop("name"),
+                form: service.prop("form"),
+                pattern: service.prop("pattern"),
+                disabled: api.disabled,
+                readOnly: api.readOnly,
+                required: api.required,
+                value: api.value,
+                "aria-valuemin": hasFiniteMin ? api.min : undefined,
+                "aria-valuemax": hasFiniteMax ? api.max : undefined,
+                "aria-valuenow": Number.isNaN(api.valueAsNumber)
+                    ? undefined
+                    : api.valueAsNumber,
+                "aria-valuetext": api.empty ? undefined : api.value,
+                "aria-roledescription": "numberfield",
+                "aria-invalid": ariaAttr(api.invalid),
+                "aria-required": ariaAttr(api.required),
+                "data-scope": "number-input",
+                "data-part": "input",
+                "data-disabled": dataAttr(api.disabled),
+                "data-invalid": dataAttr(api.invalid),
+                "data-readonly": dataAttr(api.readOnly),
+                ref: ctrl.setInputEl,
+                onInput(event: InputEvent) {
+                    const target = event.currentTarget as HTMLInputElement;
+                    service.send({
+                        type: "INPUT.CHANGE",
+                        value: target.value,
+                    });
+                },
+                onChange(event: Event) {
+                    const target = event.currentTarget as HTMLInputElement;
+                    if (target.value !== api.value) {
+                        service.send({
+                            type: "INPUT.CHANGE",
+                            value: target.value,
+                        });
+                    }
+                },
+                onFocus() {
+                    service.send({ type: "INPUT.FOCUS" });
+                },
+                onBlur() {
+                    service.send({ type: "INPUT.BLUR" });
+                },
+                onKeyDown(event: KeyboardEvent) {
+                    if (
+                        api.disabled ||
+                        api.readOnly ||
+                        event.defaultPrevented ||
+                        event.isComposing
+                    ) {
+                        return;
+                    }
+                    const step = event.shiftKey ? api.largeStep : api.step;
+                    switch (event.key) {
+                        case "ArrowUp":
+                            event.preventDefault();
+                            api.increment(step);
+                            break;
+                        case "ArrowDown":
+                            event.preventDefault();
+                            api.decrement(step);
+                            break;
+                        case "PageUp":
+                            event.preventDefault();
+                            api.increment(api.largeStep);
+                            break;
+                        case "PageDown":
+                            event.preventDefault();
+                            api.decrement(api.largeStep);
+                            break;
+                        case "Home":
+                            if (hasFiniteMin) {
+                                event.preventDefault();
+                                api.setToMin();
+                            }
+                            break;
+                        case "End":
+                            if (hasFiniteMax) {
+                                event.preventDefault();
+                                api.setToMax();
+                            }
+                            break;
+                    }
+                },
+            });
+        },
+        getIncrementTriggerProps() {
+            return bindTrigger(
+                "increment",
+                api.incrementTriggerId,
+                api.canIncrement,
+                "increment value",
+            );
+        },
+        getDecrementTriggerProps() {
+            return bindTrigger(
+                "decrement",
+                api.decrementTriggerId,
+                api.canDecrement,
+                "decrease value",
+            );
+        },
+    };
+}

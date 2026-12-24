@@ -1,11 +1,60 @@
-import { createAnatomy } from "@zag-js/anatomy";
-import { anatomy as zagAnatomy } from "@zag-js/date-picker";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the preset's names for what the pickers draw. The modal picker's surface is
-// Zag's `content` (inline, in Zag's dialog); the docked picker's field is Zag's `control` and
-// `input`, its trailing icon Zag's `trigger`, and its popup Zag's `content`. Zag's tables are the
-// calendar's `grid`, `weekdays` and `week`; each cell is a `calendarCell`.
-const CALENDAR = [
+const makeAnatomy = <const T extends readonly string[]>(
+    scope: string,
+    keys: T,
+) => ({
+    keys: (): string[] => [...keys],
+    parts: Object.fromEntries(
+        keys.map((key) => [
+            key,
+            {
+                attrs: {
+                    "data-scope": scope,
+                    "data-part": toKebab(key),
+                },
+            },
+        ]),
+    ) as Record<
+        T[number],
+        {
+            readonly attrs: {
+                readonly "data-scope": string;
+                readonly "data-part": string;
+            };
+        }
+    >,
+});
+
+const ZAG_KEYS = [
+    "clearTrigger",
+    "content",
+    "control",
+    "input",
+    "label",
+    "monthSelect",
+    "nextTrigger",
+    "positioner",
+    "presetTrigger",
+    "prevTrigger",
+    "rangeText",
+    "root",
+    "table",
+    "tableBody",
+    "tableCell",
+    "tableCellTrigger",
+    "tableHead",
+    "tableHeader",
+    "tableRow",
+    "trigger",
+    "view",
+    "viewControl",
+    "viewTrigger",
+    "yearSelect",
+] as const;
+
+const CALENDAR_KEYS = [
     "controls",
     "prev",
     "next",
@@ -17,17 +66,18 @@ const CALENDAR = [
     "actions",
 ] as const;
 
-export const anatomy = zagAnatomy.extendWith(
+const MAIN_KEYS = [
+    ...ZAG_KEYS,
     "header",
     "headline",
     "selectedDate",
     "modeToggle",
     "divider",
-    ...CALENDAR,
-);
-export const parts = anatomy.build();
+    ...CALENDAR_KEYS,
+] as const;
 
-export const dockedAnatomy = zagAnatomy.extendWith(
+const DOCKED_KEYS = [
+    ...ZAG_KEYS,
     "container",
     "leadingIcon",
     "prefixText",
@@ -37,12 +87,16 @@ export const dockedAnatomy = zagAnatomy.extendWith(
     "monthButton",
     "yearButton",
     "monthList",
-    ...CALENDAR,
-);
+    ...CALENDAR_KEYS,
+] as const;
 
-/** A calendar cell: the grid cell and the button inside it, Zag's `tableCell` and
- *  `tableCellTrigger`. */
-export const cellAnatomy = createAnatomy("calendarCell").parts(
-    "root",
-    "trigger",
-);
+const CELL_KEYS = ["root", "trigger"] as const;
+
+const main = makeAnatomy("date-picker", MAIN_KEYS);
+const docked = makeAnatomy("date-picker", DOCKED_KEYS);
+const cell = makeAnatomy("calendarCell", CELL_KEYS);
+
+export const anatomy = { keys: main.keys };
+export const parts = main.parts;
+export const dockedAnatomy = { keys: docked.keys };
+export const cellAnatomy = { keys: cell.keys };

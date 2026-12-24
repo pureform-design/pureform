@@ -25,6 +25,7 @@ import {
 } from "@pureform/binding-core";
 import type { FileUploadInstances } from "@pureform/binding-core";
 import {
+    connectFileUploadWeb,
     fileUploadMachineProps,
     fileUploadValueProps,
     overDefaults,
@@ -33,8 +34,13 @@ import type {
     FileUploadDomContentProps,
     FileUploadDomRootOwnProps,
     FileUploadDomValueDetails,
+    FileUploadWebApi,
 } from "@pureform/binding-web";
 import { writeInputFiles } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as fileUpload from "@pureform/machines/file-upload";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -56,8 +62,6 @@ import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon, FileIcon, UploadIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { LinearProgress } from "../linear-progress";
 import { ListItem } from "../list-item";
 import { createPartContext } from "../part-context";
@@ -77,7 +81,7 @@ type Instances = FileUploadInstances<File>;
 /** What Root shares with its parts. */
 interface FileUploadContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<fileUpload.Api<PropTypes>>;
+    readonly api: Accessor<FileUploadWebApi>;
     readonly props: FileUploadDomRootOwnProps;
 }
 
@@ -144,15 +148,16 @@ function Root(props: FileUploadRootProps): JSX.Element {
         { ownedWrite: true },
     );
     const fieldsetDisabled = useFieldsetDisabled(hidden);
-    const service = useMachine(fileUpload.machine, () => ({
+    const service = useFsmMachine(fileUpload.machine, () => ({
         id: props.id ?? id,
         dir: dir(),
         ...fileUploadMachineProps(props),
-        // Zag reads a disabled fieldset only for its own form control state.
         disabled: props.disabled || fieldsetDisabled() || undefined,
         ...fileUploadValueProps(value.machineProps()),
     }));
-    const api = createMemo(() => fileUpload.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectFileUploadWeb(service, normalizeSolidProps),
+    );
     // Owner-driven changes must reach FormData too. Native has no HTML file input to sync.
     createEffect(
         () => [hidden(), api().acceptedFiles] as const,
@@ -170,7 +175,7 @@ function Root(props: FileUploadRootProps): JSX.Element {
             // once they change.
             const input = hidden();
             if (input) writeInputFiles(input, api().acceptedFiles);
-            value.reset(() => api().setFiles(value.defaultValue ?? []));
+            value.reset(() => api().resetFiles(value.defaultValue ?? []));
         },
     });
     const scope = useComponent(fileUploadAnatomy, {

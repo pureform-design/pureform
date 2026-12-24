@@ -10,14 +10,18 @@ import type {
     IndicationProps,
     InteractionSourceProps,
     SnackbarPart,
+    SnackbarPlacement,
     SnackbarVariantProps,
 } from "@pureform/binding-core";
+import { useTokens } from "@pureform/rn-adapter/react";
 import { useEffect, type ReactNode } from "react";
-import { AccessibilityInfo, Platform, Text } from "react-native";
+import { AccessibilityInfo, Platform, Text, View } from "react-native";
 
 import { testIdOf, useControllable, withEngine } from "../parts";
+import { Portal } from "../portal";
+import { usePortalHost } from "../portal-host";
 import { useOverlayPresence } from "../presence";
-import { useEngine } from "../provider";
+import { useDirection, useEngine } from "../provider";
 import { useNativeSlotReader } from "../slot-props";
 import type { NativeSlotProps, NativePartProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -64,6 +68,8 @@ export interface SnackbarProps
     readonly onOpenChange?:
         | ((details: ChangeDetails<"open", boolean>) => void)
         | undefined;
+    /** Fixes the snackbar to an edge or corner of the viewport. Omit to place it yourself. */
+    readonly placement?: SnackbarPlacement | undefined;
     readonly testId?: TestIdOverride<SnackbarPart> | undefined;
 }
 
@@ -97,6 +103,9 @@ const SnackbarButton = withEngine(SnackbarButtonImpl, "SnackbarButton");
 function SnackbarImpl(props: SnackbarProps): ReactNode {
     const nativeSlots = useNativeSlotReader("snackbar");
     const engine = useEngine();
+    const host = usePortalHost();
+    const insets = host?.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    const margin = Number(useTokens()["spacing.4"] ?? 16) || 16;
     const { styles: s, views: v } = useComponentSlots<SnackbarPart>(
         "snackbar",
         snackbarSelection(props),
@@ -153,59 +162,94 @@ function SnackbarImpl(props: SnackbarProps): ReactNode {
     const onKeyDown = (event: { nativeEvent: { key: string } }) => {
         if (event.nativeEvent.key === "Escape") close();
     };
-    return (
-        <>
-            {announcer}
-            <Root.View
-                {...slot.props("root")}
-                {...slot.with("root", presence.props)}
-                {...({ onKeyDown } as object)}
-                role="group"
-                style={slot.style("root", { ...s.root, ...presence.style })}
-                testID={id("root")}
+    const surface = (
+        <Root.View
+            {...slot.props("root")}
+            {...slot.with("root", presence.props)}
+            {...({ onKeyDown } as object)}
+            role="group"
+            style={slot.style("root", { ...s.root, ...presence.style })}
+            testID={id("root")}
+        >
+            <v.supportingText.Text
+                {...slot.props("supportingText")}
+                style={slot.style("supportingText", s.supportingText)}
+                testID={id("supportingText")}
             >
-                <v.supportingText.Text
-                    {...slot.props("supportingText")}
-                    style={slot.style("supportingText", s.supportingText)}
-                    testID={id("supportingText")}
-                >
-                    {props.supportingText}
-                </v.supportingText.Text>
-                <v.actions.View
-                    {...slot.props("actions")}
-                    style={slot.style("actions", s.actions)}
-                    testID={id("actions")}
-                >
-                    {isPresent(props.action) ? (
-                        <SnackbarButton
-                            snackbar={props}
-                            part="action"
-                            label={
-                                typeof props.action === "string"
-                                    ? props.action
-                                    : undefined
-                            }
-                            onPress={() => {
-                                props.onAction?.();
-                                close();
-                            }}
-                        >
-                            {props.action}
-                        </SnackbarButton>
-                    ) : null}
+                {props.supportingText}
+            </v.supportingText.Text>
+            <v.actions.View
+                {...slot.props("actions")}
+                style={slot.style("actions", s.actions)}
+                testID={id("actions")}
+            >
+                {isPresent(props.action) ? (
                     <SnackbarButton
                         snackbar={props}
-                        part="close"
-                        label={props.closeLabel ?? "Dismiss"}
+                        part="action"
+                        label={
+                            typeof props.action === "string"
+                                ? props.action
+                                : undefined
+                        }
                         onPress={() => {
-                            props.onClose?.();
+                            props.onAction?.();
                             close();
                         }}
                     >
-                        {props.closeIcon ?? "×"}
+                        {props.action}
                     </SnackbarButton>
-                </v.actions.View>
-            </Root.View>
+                ) : null}
+                <SnackbarButton
+                    snackbar={props}
+                    part="close"
+                    label={props.closeLabel ?? "Dismiss"}
+                    onPress={() => {
+                        props.onClose?.();
+                        close();
+                    }}
+                >
+                    {props.closeIcon ?? "×"}
+                </SnackbarButton>
+            </v.actions.View>
+        </Root.View>
+    );
+    if (!props.placement) {
+        return (
+            <>
+                {announcer}
+                {surface}
+            </>
+        );
+    }
+    const [side, align = "center"] = props.placement.split("-");
+    const top = side === "top";
+    const rtl = useDirection() === "rtl";
+    return (
+        <>
+            {announcer}
+            <Portal layer="snackbar">
+                <View
+                    pointerEvents="box-none"
+                    style={{
+                        position: "absolute",
+                        ...(top
+                            ? { top: insets.top + margin }
+                            : { bottom: insets.bottom + margin }),
+                        start: (rtl ? insets.right : insets.left) + margin,
+                        end: (rtl ? insets.left : insets.right) + margin,
+                        alignItems:
+                            align === "start"
+                                ? "flex-start"
+                                : align === "end"
+                                  ? "flex-end"
+                                  : "center",
+                        zIndex: s.root?.zIndex as number | undefined,
+                    }}
+                >
+                    {surface}
+                </View>
+            </Portal>
         </>
     );
 }

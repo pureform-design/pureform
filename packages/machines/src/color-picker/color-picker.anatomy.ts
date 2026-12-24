@@ -1,6 +1,55 @@
-import { anatomy as zagAnatomy } from "@zag-js/color-picker";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, and `valueSwatch`: the preview of the value beside the text field, which Zag
-// draws with a plain `swatch` (a swatch part can't sit in two places in the preset's structure).
-export const anatomy = zagAnatomy.extendWith("valueSwatch");
-export const parts = anatomy.build();
+const KEYS = [
+    "root",
+    "label",
+    "control",
+    "trigger",
+    "content",
+    "area",
+    "areaThumb",
+    "valueText",
+    "areaBackground",
+    "channelSlider",
+    "channelSliderLabel",
+    "channelSliderTrack",
+    "channelSliderThumb",
+    "channelSliderValueText",
+    "channelInput",
+    "transparencyGrid",
+    "swatchGroup",
+    "swatchTrigger",
+    "swatchIndicator",
+    "swatch",
+    "eyeDropperTrigger",
+    "formatTrigger",
+    "formatSelect",
+    "view",
+    "positioner",
+    "valueSwatch",
+] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "color-picker",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "color-picker";
+            readonly "data-part": string;
+        };
+    }
+>;

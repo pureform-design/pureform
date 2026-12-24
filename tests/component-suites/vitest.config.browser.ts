@@ -98,6 +98,8 @@ export default {
                 "solid",
                 () => solid({ ssr: true, solid: { hydratable: true } }),
                 [
+                    "@pureform/solid > @zag-js/core",
+                    "@pureform/solid > @zag-js/utils",
                     ...zagOptimizeDeps({
                         via: ["@pureform/solid", "@pureform/machines"],
                     }),

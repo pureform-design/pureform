@@ -92,8 +92,12 @@ export const snackbar = pf.slotComponent({
     recipe: () => ({
         base: {
             root: {
-                ...indicationRoot(ref),
-                ...surface(ref("container"), ref("content"), "level3"),
+                ...surface(
+                    ref("container"),
+                    ref("content"),
+                    "level3",
+                    indicationRoot(ref),
+                ),
                 ...overlayMotion(POPUP_MOTION),
                 zIndex: zIndex("snackbar"),
                 display: flex,

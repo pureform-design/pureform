@@ -1,13 +1,47 @@
-import { anatomy as zagAnatomy } from "@zag-js/tree-view";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the preset's: every node's row is a `node` (Zag's `item` for a leaf, its
-// `branchControl` for a branch) holding a `leading` icon, its `text` and, on a branch, the expand
-// `indicator`; a branch's children sit in its `group` (Zag's `branchContent`).
-export const anatomy = zagAnatomy.extendWith(
+const KEYS = [
+    "root",
+    "label",
+    "tree",
+    "branch",
+    "branchContent",
+    "branchControl",
+    "branchIndentGuide",
+    "branchIndicator",
+    "branchText",
+    "branchTrigger",
+    "item",
+    "itemIndicator",
+    "itemText",
     "node",
     "leading",
     "text",
     "indicator",
     "group",
-);
-export const parts = anatomy.build();
+] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "tree-view",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "tree-view";
+            readonly "data-part": string;
+        };
+    }
+>;

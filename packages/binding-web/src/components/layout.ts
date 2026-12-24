@@ -1,4 +1,8 @@
-import type { CloseQuestion, SideSheetSide } from "@pureform/binding-core";
+import type {
+    CloseQuestion,
+    SideSheetSide,
+    SnackbarPlacement,
+} from "@pureform/binding-core";
 import type {
     SharedAxisDirection,
     TransitionPage,
@@ -180,4 +184,31 @@ export const sideSheetBodyLayout = { style: { touchAction: "pan-y" } as const };
  *  than scroll the page. It's rendered on the server too, so hydration changes nothing. */
 export const sheetDragHandleLayout = {
     style: { touchAction: "none" } as const,
+};
+
+/** Fixed viewport positioning for a snackbar given `placement`. Returns `undefined` when omitted
+ *  so the app can position the snackbar itself. */
+export const snackbarPlacementStyle = (
+    placement: SnackbarPlacement | undefined,
+    dir: "ltr" | "rtl" = "ltr",
+): Record<string, string> | undefined => {
+    if (!placement) return undefined;
+    const isTop = placement.startsWith("top");
+    const isStart = placement.endsWith("start");
+    const isEnd = placement.endsWith("end");
+    const style: Record<string, string> = {
+        position: "fixed",
+        [isTop ? "top" : "bottom"]: "16px",
+    };
+    if (!isStart && !isEnd) {
+        style["left"] = "16px";
+        style["right"] = "16px";
+        style["marginInline"] = "auto";
+        style["width"] = "fit-content";
+    } else {
+        const physicalLeft =
+            (isStart && dir === "ltr") || (isEnd && dir === "rtl");
+        style[physicalLeft ? "left" : "right"] = "16px";
+    }
+    return style;
 };

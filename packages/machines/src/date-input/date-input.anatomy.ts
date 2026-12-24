@@ -1,9 +1,13 @@
-import { anatomy as zagAnatomy } from "@zag-js/date-input";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the preset's names for what the date input draws: Zag's `control` is the
-// field's `container`, its `segmentGroup` the field's `input`, and each `segment` a segment. The
-// header, the field's other parts and the actions are drawn only.
-export const anatomy = zagAnatomy.extendWith(
+const KEYS = [
+    "root",
+    "label",
+    "control",
+    "segmentGroup",
+    "segment",
+    "hiddenInput",
     "header",
     "headline",
     "selectedDate",
@@ -18,5 +22,28 @@ export const anatomy = zagAnatomy.extendWith(
     "trailingIcon",
     "supportingText",
     "actions",
-);
-export const parts = anatomy.build();
+] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "date-input",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "date-input";
+            readonly "data-part": string;
+        };
+    }
+>;

@@ -98,6 +98,7 @@ function Group(props: ToastGroupProps): JSX.Element {
     const service = useFsmMachine(toast.group.machine, () => ({
         id,
         dir: dir(),
+        placement: props.placement,
         store: props.toaster as toast.Store<unknown>,
     })) as unknown as toast.GroupService<JSX.Element>;
     const api = createMemo(() =>

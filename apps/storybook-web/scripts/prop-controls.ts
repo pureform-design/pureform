@@ -499,7 +499,13 @@ export const argTypeFor = (
     prop: PropControl,
     variants: Readonly<Record<string, readonly string[]>>,
 ) => {
-    const values = prop.variant ? variants[prop.variant] : undefined;
+    // Prefer the resolved options from the app's generated `ComponentRegistry` (which reflects
+    // custom config such as density steps) over the default preset anatomy's variants.
+    const values = prop.variant
+        ? prop.options?.length
+            ? [...new Set(prop.options)]
+            : variants[prop.variant]
+        : undefined;
     if (values && !prop.tagged) return controlFor(values);
     switch (prop.control) {
         case "none":

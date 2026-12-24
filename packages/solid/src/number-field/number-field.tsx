@@ -18,7 +18,15 @@ import type {
     NumberFieldRootOwnProps,
     NumberFieldValueDetails,
 } from "@pureform/binding-core";
-import { numberFieldMachineProps } from "@pureform/binding-web";
+import {
+    connectNumberInputWeb,
+    numberFieldMachineProps,
+} from "@pureform/binding-web";
+import type { NumberInputWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as numberInput from "@pureform/machines/number-input";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -34,8 +42,6 @@ import { renderErrorSupportingText } from "../error-supporting-text";
 import { AddIcon, RemoveIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
 import type { MachineButtonProps } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createIconSlot,
@@ -52,7 +58,7 @@ type Anatomy = typeof numberFieldAnatomy;
 /** What Root shares with its parts. */
 interface NumberFieldContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<numberInput.Api<PropTypes>>;
+    readonly api: Accessor<NumberInputWebApi>;
     readonly placeholder: Accessor<string>;
     readonly error: Accessor<string | undefined>;
 }
@@ -93,14 +99,15 @@ function Root(props: NumberFieldRootProps): JSX.Element {
         "value",
         props,
     );
-    // Zag follows a disabled fieldset around the input itself.
-    const service = useMachine(numberInput.machine, () => ({
+    const service = useFsmMachine(numberInput.machine, () => ({
         id: props.id ?? id,
         dir: dir(),
         ...numberFieldMachineProps(props),
         ...value.machineProps(),
     }));
-    const api = createMemo(() => numberInput.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectNumberInputWeb(service, normalizeSolidProps),
+    );
     const scope = useComponent(numberFieldAnatomy, {
         selection: () => numberFieldSelection(props),
         testId: () => props.testId,

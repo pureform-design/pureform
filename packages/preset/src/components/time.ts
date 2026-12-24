@@ -71,8 +71,12 @@ export type TimeRef = (name: TimeToken | IndicationToken) => AliasNode;
 export const timeSlots = (ref: TimeRef, fieldHeight: AliasNode) =>
     ({
         root: {
-            ...indicationRoot(ref),
-            ...surface(ref("container"), ref("fieldContent"), "level3"),
+            ...surface(
+                ref("container"),
+                ref("fieldContent"),
+                "level3",
+                indicationRoot(ref),
+            ),
             transition: stateTransition,
             // Its own size, as Compose's `TimePicker` and `TimeInput` and MDC's time picker
             // (wrap_content), rather than the whole width it's in.

@@ -421,7 +421,7 @@ describe("keyed style and slotProps", () => {
             </PureformProvider>,
         );
         const input = byTestId("name-input") as HTMLInputElement;
-        expect(input.placeholder).toBe("");
+        expect(input.placeholder).toBe("Name");
         expect(input.maxLength).toBe(4);
         expect(input.getAttribute("aria-labelledby")).toBe(
             byTestId("name-label").id,

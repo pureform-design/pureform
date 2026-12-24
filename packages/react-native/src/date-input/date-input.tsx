@@ -1,20 +1,13 @@
 // The date input: the modal picker's surface with a text field in place of the calendar, its
-// input a row of segments as the web's: the month, the day and the year in the locale's order,
-// each a numeric `TextInput` (a spin button to assistive technology) with its placeholder ("mm"),
-// and the locale's separators between. A full segment moves on to the next; Backspace in an empty
-// one goes back; on the web the arrow keys move along the row by direction and step a segment up
-// and down. Its `value` follows the segments: the date when they make a whole, real date the
-// picker allows, else none; a controlled `value` changed later rewrites the digits (focus stays
-// where it is). Cancel calls `onCancel`, OK calls `onConfirm` with the date.
+// input a row of segments driven by @pureform/machines/date-input: the month, the day and the
+// year in the locale's order, each a numeric `TextInput` (a spin button to assistive technology)
+// with its placeholder ("mm"), and the locale's separators between. Cancel calls `onCancel`,
+// OK calls `onConfirm` with the date.
 
 import { dateInputAnatomy } from "@pureform/anatomy";
 import {
     dateFormatHint,
-    dateFromSegments,
     dateInputSelection,
-    dateSegmentStep,
-    dateSegmentTexts,
-    dateTextSegments,
     isPresent,
     isSelectableDate,
     pickerLocale,
@@ -26,9 +19,12 @@ import type {
     DateInputRootOwnProps,
     DateSegmentKind,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as dateInput from "@pureform/machines/date-input";
+import { parse, toISO } from "@pureform/machines/date-picker";
 import { useTokens } from "@pureform/rn-adapter/react";
 import type { Selection } from "@pureform/styling";
-import { useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { TextInputKeyPressEvent } from "react-native";
@@ -37,14 +33,38 @@ import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
 import { IconSlot, iconSlot, ownText } from "../icon-style";
-import { useControllable, withEngine } from "../parts";
+import { withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader } from "../slot-props";
 import type { InnerPropsOf, NativeSlotProps, PartSlots } from "../slot-props";
 import { colorText, useComponentSlots } from "../styles";
 import { partId } from "../text-input";
 
-const NONE: readonly string[] = [];
+const parseDates = (
+    values: readonly string[] | undefined,
+): readonly dateInput.DateValue[] | undefined => {
+    if (values === undefined) return undefined;
+    const result: dateInput.DateValue[] = [];
+    for (const value of values) {
+        try {
+            result.push(parse(value));
+        } catch {
+            // Ignore unparseable ISO strings.
+        }
+    }
+    return result;
+};
+
+const parseSingle = (
+    value: string | undefined,
+): dateInput.DateValue | undefined => {
+    if (!value) return undefined;
+    try {
+        return parse(value);
+    } catch {
+        return undefined;
+    }
+};
 
 // A segment's input, as far as moving focus goes.
 interface Focusable {
@@ -109,15 +129,7 @@ function Segment({ inputRef, ...options }: SegmentOptions): ReactNode {
                     "segment",
                     "onChangeText",
                     (text: string) => {
-                        const digits = text.replace(/\D/g, "");
-                        // Typing into a full segment starts it over with the new digits.
-                        options.onText(
-                            (digits.length > options.length &&
-                            digits.startsWith(options.text)
-                                ? digits.slice(options.text.length)
-                                : digits
-                            ).slice(0, options.length),
-                        );
+                        options.onText(text);
                     },
                 )}
                 onKeyPress={slot.on(
@@ -245,38 +257,94 @@ export interface DateInputProps
 
 function DateInputImpl(props: DateInputProps): ReactNode {
     const nativeSlots = useNativeSlotReader("dateInput");
+    const generatedId = useId();
     const locale = pickerLocale(props);
-    const [value, setValue] = useControllable<"value", readonly string[]>(
-        "DateInput",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        NONE,
+    const dir = useDirection();
+    const rtl = dir === "rtl";
+    const controlledValue = useMemo(
+        () => parseDates(props.value),
+        [props.value],
     );
-    const [texts, setTexts] = useState(() => dateSegmentTexts(value[0]));
-    // The last digits written, which keys typed before the next render build on.
-    const latest = useRef(texts);
-    // A value set from outside (a controlled `value` changed later) rewrites the digits; one the
-    // segments made (or a partial date's empty one) leaves them, and focus, as they are.
-    const [seen, setSeen] = useState(value[0]);
-    if (seen !== value[0]) {
-        setSeen(value[0]);
-        // oxlint-disable-next-line react/refs -- the digits last written, rewritten as the value changes from outside
-        if (dateFromSegments(latest.current) !== (value[0] ?? null)) {
-            // oxlint-disable-next-line react/refs -- the digits last written, rewritten as the value changes from outside
-            latest.current = dateSegmentTexts(value[0]);
-            // oxlint-disable-next-line react/refs -- the digits last written, rewritten as the value changes from outside
-            setTexts(latest.current);
+    const defaultValue = useMemo(
+        () => parseDates(props.defaultValue),
+        [props.defaultValue],
+    );
+    const min = useMemo(() => parseSingle(props.min), [props.min]);
+    const max = useMemo(() => parseSingle(props.max), [props.max]);
+    const lastEmitted = useRef<string | undefined>(
+        props.value === undefined ? undefined : props.value.join(","),
+    );
+    const lastRequested = useRef<string | undefined>(
+        props.value === undefined ? undefined : props.value.join(","),
+    );
+    const syncing = useRef(false);
+    const isCompleteDate = (iso: string) =>
+        iso !== "" &&
+        Number(iso.slice(0, 4)) >= 1000 &&
+        isSelectableDate(iso, props);
+    const service = useMachine(dateInput.machine, {
+        id: generatedId,
+        dir,
+        locale,
+        ...(controlledValue !== undefined ? { value: controlledValue } : {}),
+        ...(defaultValue !== undefined ? { defaultValue } : {}),
+        ...(min !== undefined ? { min } : {}),
+        ...(max !== undefined ? { max } : {}),
+        ...(props.isDateUnavailable !== undefined
+            ? {
+                  isDateUnavailable: (date) =>
+                      props.isDateUnavailable!(toISO(date)),
+              }
+            : {}),
+        disabled: props.disabled ?? false,
+        readOnly: props.readOnly ?? false,
+        invalid: props.error !== undefined || !!props.invalid,
+        onValueChange: (details) => {
+            if (syncing.current) return;
+            const valid = details.valueAsString.filter(isCompleteDate);
+            const nextKey = valid.join(",");
+            const controlled = props.value !== undefined;
+            const committedKey = controlled
+                ? props.value.join(",")
+                : lastEmitted.current;
+            if (nextKey === committedKey) return;
+            if (controlled) {
+                lastRequested.current = nextKey;
+            } else {
+                lastEmitted.current = nextKey;
+            }
+            props.onValueChange?.({ value: valid });
+        },
+    });
+    const api = dateInput.connect(service);
+    const controlledKey =
+        props.value === undefined ? undefined : props.value.join(",");
+    const prevControlled = useRef(controlledKey);
+    useEffect(() => {
+        if (prevControlled.current === controlledKey) return;
+        prevControlled.current = controlledKey;
+        if (
+            controlledValue !== undefined &&
+            controlledKey !== lastRequested.current
+        ) {
+            lastRequested.current = controlledKey;
+            syncing.current = true;
+            try {
+                service.send({ type: "VALUE.SET", value: controlledValue });
+            } finally {
+                syncing.current = false;
+            }
         }
-    }
-    const [focused, setFocused] = useState(false);
-    const segments = dateTextSegments(locale);
+    }, [controlledKey, controlledValue, service]);
+    const value = api.valueAsString.filter(isCompleteDate);
+    const focused = service.state.matches("focused");
+    const activeSegment = service.context.get("activeSegment");
+    const digitBuffer = service.context.get("digitBuffer");
+    const segments = api.getSegments();
     const order = segments.flatMap((segment) =>
-        segment.kind === "literal" ? [] : [segment.kind],
+        segment.type === "literal" ? [] : [segment.type],
     );
     const inputs = useRef(new Map<DateSegmentKind, Focusable>());
-    const rtl = useDirection() === "rtl";
     const invalid = props.error !== undefined || !!props.invalid;
     const {
         styles: s,
@@ -307,26 +375,38 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const id = (part: DateInputPart) =>
         partId(dateInputAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    const update = (
-        kind: DateSegmentKind,
-        digits: (texts: Record<DateSegmentKind, string>) => string,
-    ) => {
-        const next = { ...latest.current, [kind]: digits(latest.current) };
-        latest.current = next;
-        setTexts(next);
-        const iso = dateFromSegments(next);
-        const parsed = iso && isSelectableDate(iso, props) ? [iso] : [];
-        if (parsed[0] !== value[0]) setValue(parsed);
-    };
     const focusAt = (kind: DateSegmentKind, step: number) => {
         const next = order[order.indexOf(kind) + step];
         if (next) inputs.current.get(next)?.focus();
     };
-    const onKey = (kind: DateSegmentKind, key: string): boolean => {
+    const onKey = (
+        segment: dateInput.DateSegment,
+        kind: DateSegmentKind,
+        shown: string,
+        key: string,
+    ): boolean => {
         switch (key) {
             case "Backspace":
-                if (latest.current[kind] !== "") return false;
+                if (shown !== "") {
+                    if (!props.disabled && !props.readOnly) {
+                        service.send({
+                            type: "SEGMENT.CLEAR",
+                            index: 0,
+                            segmentType: kind,
+                        });
+                    }
+                    return true;
+                }
                 focusAt(kind, -1);
+                return true;
+            case "Delete":
+                if (shown !== "" && !props.disabled && !props.readOnly) {
+                    service.send({
+                        type: "SEGMENT.CLEAR",
+                        index: 0,
+                        segmentType: kind,
+                    });
+                }
                 return true;
             case "ArrowRight":
             case "ArrowLeft":
@@ -335,14 +415,21 @@ function DateInputImpl(props: DateInputProps): ReactNode {
             case "ArrowUp":
             case "ArrowDown":
                 if (props.disabled || props.readOnly) return true;
-                update(kind, (now) =>
-                    dateSegmentStep(
-                        kind,
-                        now[kind],
-                        key === "ArrowUp" ? 1 : -1,
-                        new Date().getFullYear(),
-                    ),
-                );
+                if (segment.isPlaceholder && kind !== "year") {
+                    service.send({
+                        type: "SEGMENT.SET_BOUND",
+                        index: 0,
+                        segmentType: kind,
+                        bound: key === "ArrowUp" ? "min" : "max",
+                    });
+                } else {
+                    service.send({
+                        type: "SEGMENT.STEP",
+                        index: 0,
+                        segmentType: kind,
+                        delta: key === "ArrowUp" ? 1 : -1,
+                    });
+                }
                 return true;
         }
         return false;
@@ -459,23 +546,38 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                         style={slot.style("input", s.input)}
                         testID={id("input")}
                     >
-                        {segments.map((segment, index) =>
-                            segment.kind === "literal" ? (
-                                <Separator
-                                    key={index}
-                                    selection={selection}
-                                    invalid={invalid}
-                                    disabled={props.disabled ?? false}
-                                    readOnly={props.readOnly ?? false}
-                                    text={segment.text}
-                                />
-                            ) : (
+                        {segments.map((segment, index) => {
+                            if (segment.type === "literal") {
+                                return (
+                                    <Separator
+                                        key={index}
+                                        selection={selection}
+                                        invalid={invalid}
+                                        disabled={props.disabled ?? false}
+                                        readOnly={props.readOnly ?? false}
+                                        text={segment.text}
+                                    />
+                                );
+                            }
+                            const kind = segment.type;
+                            const length = kind === "year" ? 4 : 2;
+                            const shown =
+                                activeSegment === `0:${kind}` &&
+                                digitBuffer !== ""
+                                    ? digitBuffer
+                                    : segment.isPlaceholder
+                                      ? ""
+                                      : String(segment.value).padStart(
+                                            length,
+                                            "0",
+                                        );
+                            return (
                                 <Segment
-                                    key={segment.kind}
-                                    kind={segment.kind}
+                                    key={kind}
+                                    kind={kind}
                                     placeholder={segment.placeholder}
-                                    length={segment.length}
-                                    text={texts[segment.kind]}
+                                    length={length}
+                                    text={shown}
                                     selection={selection}
                                     invalid={invalid}
                                     disabled={props.disabled ?? false}
@@ -484,23 +586,76 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                                     slot={slot}
                                     inputRef={(input) => {
                                         if (input)
-                                            inputs.current.set(
-                                                segment.kind,
-                                                input,
-                                            );
-                                        else
-                                            inputs.current.delete(segment.kind);
+                                            inputs.current.set(kind, input);
+                                        else inputs.current.delete(kind);
                                     }}
-                                    onText={(digits) => {
-                                        update(segment.kind, () => digits);
-                                        if (digits.length === segment.length)
-                                            focusAt(segment.kind, 1);
+                                    onText={(nextText) => {
+                                        if (nextText === "") {
+                                            service.send({
+                                                type: "SEGMENT.CLEAR",
+                                                index: 0,
+                                                segmentType: kind,
+                                            });
+                                            return;
+                                        }
+                                        const raw = nextText.startsWith(shown)
+                                            ? nextText.slice(shown.length)
+                                            : nextText;
+                                        const added = raw.replace(/\D/g, "");
+                                        if (added === "") return;
+                                        if (
+                                            shown !== "" &&
+                                            !nextText.startsWith(shown)
+                                        ) {
+                                            service.send({
+                                                type: "SEGMENT.CLEAR",
+                                                index: 0,
+                                                segmentType: kind,
+                                            });
+                                        }
+                                        for (const digit of added) {
+                                            service.send({
+                                                type: "SEGMENT.TYPE_DIGIT",
+                                                index: 0,
+                                                segmentType: kind,
+                                                digit,
+                                            });
+                                        }
+                                        const buffer =
+                                            service.context.get("digitBuffer");
+                                        const partial =
+                                            service.context.get(
+                                                "partials",
+                                            )[0] ?? {};
+                                        if (
+                                            dateInput.shouldAutoAdvance(
+                                                kind,
+                                                buffer,
+                                                partial,
+                                            )
+                                        ) {
+                                            focusAt(kind, 1);
+                                        }
                                     }}
-                                    onKey={(key) => onKey(segment.kind, key)}
-                                    onFocus={setFocused}
+                                    onKey={(key) =>
+                                        onKey(segment, kind, shown, key)
+                                    }
+                                    onFocus={(isFocused) => {
+                                        if (isFocused) {
+                                            service.send({
+                                                type: "SEGMENT.FOCUS",
+                                                index: 0,
+                                                segmentType: kind,
+                                            });
+                                        } else {
+                                            service.send({
+                                                type: "SEGMENT.BLUR",
+                                            });
+                                        }
+                                    }}
                                 />
-                            ),
-                        )}
+                            );
+                        })}
                     </v.input.View>
                     {affix("suffixText", props.suffixText)}
                     <v.label.Text

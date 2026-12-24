@@ -34,18 +34,18 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
       },
       "fontSize": {
         ".autocomplete__container:is(:focus-within):is(:focus-within) &": "token(fontSizes.bodySmall)",
-        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
+        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
         "base": "token(fontSizes.bodyLarge)",
       },
       "insetInlineStart": "var(--components-autocomplete-paddingInline, token(spacing.4))",
       "letterSpacing": {
         ".autocomplete__container:is(:focus-within):is(:focus-within) &": "token(letterSpacings.bodySmall)",
-        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
+        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
         "base": "token(letterSpacings.bodyLarge)",
       },
       "lineHeight": {
         ".autocomplete__container:is(:focus-within):is(:focus-within) &": "token(lineHeights.bodySmall)",
-        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
+        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
         "base": "token(lineHeights.bodyLarge)",
       },
       "pointerEvents": "none",
@@ -90,7 +90,7 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".autocomplete__container:is(:focus-within):is(:focus-within) &": "1",
-        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "1",
+        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-autocomplete-affixGap, 2px)",
@@ -113,7 +113,7 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".autocomplete__container:is(:focus-within):is(:focus-within) &": "1",
-        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "1",
+        ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-autocomplete-paddingInline, token(spacing.4))",
@@ -175,7 +175,7 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "insetInlineStart": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "var(--components-autocomplete-paddingInline, token(spacing.4))",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "var(--components-autocomplete-paddingInline, token(spacing.4))",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-autocomplete-paddingInline, token(spacing.4))",
             "base": "var(--components-autocomplete-textInsetWithIcon, 52px)",
           },
         },
@@ -334,12 +334,12 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "top": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.2) + calc(var(--components-autocomplete-densityOffset, token(sizes.densityOffset)) * 0.5))",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-autocomplete-densityOffset, token(sizes.densityOffset)) * 0.5))",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-autocomplete-densityOffset, token(sizes.densityOffset)) * 0.5))",
             "base": "50%",
           },
           "transform": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "none",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "none",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "none",
             "base": "translateY(-50%)",
           },
         },
@@ -386,27 +386,27 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "backgroundColor": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "var(--components-autocomplete-labelBackground, token(colors.surface))",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "var(--components-autocomplete-labelBackground, token(colors.surface))",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-autocomplete-labelBackground, token(colors.surface))",
             "base": "transparent",
           },
           "marginInlineStart": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.1) * -1)",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
             "base": "0px",
           },
           "paddingInlineEnd": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(spacing.1)",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "paddingInlineStart": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(spacing.1)",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "top": {
             ".autocomplete__container:is(:focus-within):is(:focus-within) &": "0px",
-            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "0px",
+            ".autocomplete__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "0px",
             "base": "50%",
           },
           "transform": "translateY(-50%)",

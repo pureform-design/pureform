@@ -144,8 +144,12 @@ export const createMenu = <
             recipe: () => ({
                 base: {
                     root: {
-                        ...indicationRoot(ref),
-                        ...surface(ref("container"), ref("content"), "level2"),
+                        ...surface(
+                            ref("container"),
+                            ref("content"),
+                            "level2",
+                            indicationRoot(ref),
+                        ),
                         ...overlayMotion({ ...POPUP_MOTION, fromAnchor: true }),
                         zIndex: zIndex("menu"),
                         display: flex,

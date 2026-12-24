@@ -360,4 +360,27 @@ describe("toast store and machines (headless)", () => {
         store.dismiss("t3");
         expect(store.getVisibleToasts().some((t) => t.id === "t4")).toBe(true);
     });
+
+    it("allows groupMachine placement prop to override store placement", () => {
+        const store = toast.createStore({ placement: "bottom-end" });
+        const group = createTestService(toast.group.machine, {
+            id: "toaster-pos",
+            store,
+            placement: "top-start",
+        });
+
+        expect(toast.group.createApi(group.service).placement).toBe(
+            "top-start",
+        );
+
+        group.updateProps({ id: "toaster-pos", store, placement: "top" });
+        expect(toast.group.createApi(group.service).placement).toBe("top");
+
+        group.updateProps({ id: "toaster-pos", store, placement: undefined });
+        expect(toast.group.createApi(group.service).placement).toBe(
+            "bottom-end",
+        );
+
+        group.stop();
+    });
 });

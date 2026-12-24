@@ -1,94 +1,194 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { createTestMachine } from "@pureform/fsm-core/testing";
+import { describe, expect, it, vi } from "vitest";
 
-import * as fileUpload from ".";
-import { run, settle } from "../testing/vanilla";
-import type { MachineProps } from "../testing/vanilla";
+import { connect, formatFileSize, machine } from ".";
 
-afterEach(() => {
-    document.body.innerHTML = "";
-});
-
-const MARKUP = `<div data-root>
-    <div data-dropzone><button data-trigger>Choose</button><input data-input></div>
-</div>`;
-
-const render = (props: MachineProps<fileUpload.Schema>) => {
-    const host = document.createElement("div");
-    host.innerHTML = MARKUP;
-    document.body.append(host);
-    const $ = <E extends Element>(selector: string) =>
-        host.querySelector<E>(selector)!;
-    const running = run(
-        fileUpload.machine,
-        fileUpload.connect,
-        { id: "files", ...props },
-        (api, spread) => {
-            spread($("[data-root]"), api.getRootProps());
-            spread($("[data-dropzone]"), api.getDropzoneProps());
-            spread($("[data-trigger]"), api.getTriggerProps());
-            spread($("[data-input]"), api.getHiddenInputProps());
-        },
-    );
-    return { ...running, $ };
-};
-
-const file = (name: string, size = 10, type = "text/plain") =>
+const makeFile = (name: string, size = 10, type = "text/plain") =>
     new File([new Uint8Array(size)], name, { type });
 
-describe("file upload machine", () => {
-    it("is Zag's file upload, its dropzone a button the keyboard reaches", () => {
-        const { $, stop } = render({});
-        const zone = $<HTMLElement>("[data-dropzone]");
-        expect(zone.getAttribute("role")).toBe("button");
-        expect(zone.tabIndex).toBe(0);
-        expect($("[data-input]").getAttribute("type")).toBe("file");
-        stop();
+describe("file-upload machine", () => {
+    it("accepts valid files and rejects invalid type, size, and excess count", () => {
+        const onFileChange = vi.fn();
+        const onFileAccept = vi.fn();
+        const onFileReject = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "fu",
+            accept: ["image/*", ".pdf"],
+            maxFiles: 2,
+            maxFileSize: 100,
+            minFileSize: 5,
+            onFileChange,
+            onFileAccept,
+            onFileReject,
+        });
+
+        const img = makeFile("photo.png", 20, "image/png");
+        const pdf = makeFile("doc.pdf", 20, "application/pdf");
+        const tooBig = makeFile("huge.png", 200, "image/png");
+        const wrongType = makeFile("notes.txt", 20, "text/plain");
+        const extra = makeFile("extra.png", 20, "image/png");
+
+        t.service.send({
+            type: "FILES.ADD",
+            files: [img, tooBig, wrongType, pdf, extra],
+        });
+
+        const api = connect(t.service);
+        expect(api.acceptedFiles).toEqual([img, pdf]);
+        expect(api.rejectedFiles).toHaveLength(3);
+        expect(api.rejectedFiles[0]?.errors).toContain("FILE_TOO_LARGE");
+        expect(api.rejectedFiles[1]?.errors).toContain("FILE_INVALID_TYPE");
+        expect(api.rejectedFiles[2]?.errors).toContain("TOO_MANY_FILES");
+        expect(onFileAccept).toHaveBeenCalledWith({ files: [img, pdf] });
+        expect(onFileReject).toHaveBeenCalledTimes(1);
+        expect(onFileChange).toHaveBeenCalledTimes(1);
+
+        api.deleteFile(img);
+        expect(connect(t.service).acceptedFiles).toEqual([pdf]);
+
+        api.clearFiles();
+        expect(connect(t.service).acceptedFiles).toEqual([]);
+        expect(connect(t.service).rejectedFiles).toEqual([]);
+
+        t.service.stop();
     });
 
-    it("accepts the files chosen and rejects the ones over the size limit", async () => {
-        const { $, api, stop } = render({ maxFiles: 3, maxFileSize: 100 });
-        await userEvent.upload($<HTMLInputElement>("[data-input]"), [
-            file("a.txt"),
-            file("big.txt", 500),
-        ]);
-        await settle();
-        expect(api().acceptedFiles.map((item) => item.name)).toEqual(["a.txt"]);
-        expect(api().rejectedFiles.map((item) => item.errors)).toEqual([
-            ["FILE_TOO_LARGE"],
-        ]);
-        stop();
-    });
-
-    it("shows the drag over the dropzone", async () => {
-        const { $, api, stop } = render({});
-        const zone = $<HTMLElement>("[data-dropzone]");
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(file("a.txt"));
-        zone.dispatchEvent(
-            new DragEvent("dragover", {
-                dataTransfer,
-                bubbles: true,
-                cancelable: true,
-            }),
-        );
-        await settle();
-        expect(api().dragging).toBe(true);
-        expect($("[data-root]").hasAttribute("data-dragging")).toBe(true);
-        zone.dispatchEvent(new DragEvent("dragleave", { bubbles: true }));
-        await settle();
-        expect(api().dragging).toBe(false);
-        stop();
-    });
-
-    it("removes a file", async () => {
-        const { api, stop } = render({
-            defaultAcceptedFiles: [file("a.txt"), file("b.txt")],
+    it("tracks dragging state and drops files when allowDrop is true", () => {
+        const t = createTestMachine(machine, {
+            id: "drag",
             maxFiles: 2,
         });
-        api().deleteFile(api().acceptedFiles[0]!);
-        await settle();
-        expect(api().acceptedFiles.map((item) => item.name)).toEqual(["b.txt"]);
-        stop();
+
+        t.service.send({ type: "DROPZONE.DRAG_OVER" });
+        expect(connect(t.service).dragging).toBe(true);
+
+        const f = makeFile("a.txt", 10);
+        t.service.send({ type: "DROPZONE.DROP", files: [f] });
+        expect(connect(t.service).dragging).toBe(false);
+        expect(connect(t.service).acceptedFiles).toEqual([f]);
+
+        t.service.stop();
+    });
+
+    it("formats file sizes", () => {
+        expect(formatFileSize(0)).toBe("0 B");
+        expect(formatFileSize(512)).toBe("512 B");
+        expect(formatFileSize(1500)).toBe("1.5 KB");
+    });
+
+    it("preserves existing selected file when single-file replacement is rejected and replaces on valid selection", () => {
+        const onFileAccept = vi.fn();
+        const onFileReject = vi.fn();
+        const onFileChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "single-replace",
+            maxFiles: 1,
+            maxFileSize: 50,
+            onFileAccept,
+            onFileReject,
+            onFileChange,
+        });
+
+        const valid1 = makeFile("valid1.txt", 20);
+        const tooBig = makeFile("huge.txt", 200);
+        const valid2 = makeFile("valid2.txt", 30);
+
+        t.service.send({ type: "FILES.ADD", files: [valid1] });
+        expect(connect(t.service).acceptedFiles).toEqual([valid1]);
+        expect(connect(t.service).rejectedFiles).toEqual([]);
+
+        onFileAccept.mockClear();
+        onFileReject.mockClear();
+        onFileChange.mockClear();
+
+        t.service.send({ type: "FILES.ADD", files: [tooBig] });
+        expect(connect(t.service).acceptedFiles).toEqual([valid1]);
+        expect(connect(t.service).rejectedFiles).toEqual([
+            { file: tooBig, errors: ["FILE_TOO_LARGE"] },
+        ]);
+        expect(onFileAccept).not.toHaveBeenCalled();
+        expect(onFileReject).toHaveBeenCalledWith({
+            files: [{ file: tooBig, errors: ["FILE_TOO_LARGE"] }],
+        });
+        expect(onFileChange).toHaveBeenCalledWith({
+            acceptedFiles: [valid1],
+            rejectedFiles: [{ file: tooBig, errors: ["FILE_TOO_LARGE"] }],
+        });
+
+        t.service.send({ type: "FILES.ADD", files: [valid2] });
+        expect(connect(t.service).acceptedFiles).toEqual([valid2]);
+        expect(connect(t.service).rejectedFiles).toEqual([]);
+
+        t.service.stop();
+    });
+
+    it("validates files in setFiles with replacement semantics", () => {
+        const onFileAccept = vi.fn();
+        const onFileReject = vi.fn();
+        const onFileChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "set-files",
+            accept: ["image/*"],
+            maxFiles: 2,
+            minFileSize: 10,
+            maxFileSize: 100,
+            validate: (file) =>
+                file.name.startsWith("blocked") ? ["CUSTOM_BLOCKED"] : null,
+            onFileAccept,
+            onFileReject,
+            onFileChange,
+        });
+
+        const initial = makeFile("initial.png", 20, "image/png");
+        t.service.send({ type: "FILES.ADD", files: [initial] });
+        expect(connect(t.service).acceptedFiles).toEqual([initial]);
+
+        onFileAccept.mockClear();
+        onFileReject.mockClear();
+        onFileChange.mockClear();
+
+        const ok1 = makeFile("ok1.png", 20, "image/png");
+        const ok2 = makeFile("ok2.png", 30, "image/png");
+        const extra = makeFile("ok3.png", 40, "image/png");
+        const wrongType = makeFile("doc.txt", 20, "text/plain");
+        const tooSmall = makeFile("tiny.png", 2, "image/png");
+        const tooLarge = makeFile("huge.png", 200, "image/png");
+        const customBad = makeFile("blocked.png", 20, "image/png");
+
+        connect(t.service).setFiles([
+            ok1,
+            wrongType,
+            tooSmall,
+            tooLarge,
+            customBad,
+            ok2,
+            extra,
+        ]);
+
+        const api = connect(t.service);
+        expect(api.acceptedFiles).toEqual([ok1, ok2]);
+        expect(api.rejectedFiles).toEqual([
+            { file: wrongType, errors: ["FILE_INVALID_TYPE"] },
+            { file: tooSmall, errors: ["FILE_TOO_SMALL"] },
+            { file: tooLarge, errors: ["FILE_TOO_LARGE"] },
+            { file: customBad, errors: ["CUSTOM_BLOCKED"] },
+            { file: extra, errors: ["TOO_MANY_FILES"] },
+        ]);
+        expect(onFileAccept).toHaveBeenCalledWith({ files: [ok1, ok2] });
+        expect(onFileReject).toHaveBeenCalledWith({ files: api.rejectedFiles });
+        expect(onFileChange).toHaveBeenCalledWith({
+            acceptedFiles: [ok1, ok2],
+            rejectedFiles: api.rejectedFiles,
+        });
+
+        t.service.stop();
+    });
+
+    it("invokes registered onDispose callback when service stops", () => {
+        const onDispose = vi.fn();
+        const t = createTestMachine(machine, { id: "dispose" });
+        t.service.refs.set("onDispose", onDispose);
+        t.service.stop();
+        expect(onDispose).toHaveBeenCalledTimes(1);
     });
 });

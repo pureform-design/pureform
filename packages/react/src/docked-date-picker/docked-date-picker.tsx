@@ -21,12 +21,21 @@ import type {
     DockedDatePickerRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
-import { dateMachineProps, presentProps } from "@pureform/binding-web";
+import {
+    connectDatePickerWeb,
+    dateMachineProps,
+    presentProps,
+} from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as datePicker from "@pureform/machines/date-picker";
-import { normalizeProps } from "@zag-js/react";
 import {
     type ElementType,
+    type FocusEvent,
     type FormEvent,
+    type KeyboardEvent,
     type ReactNode,
     useId,
     useLayoutEffect,
@@ -54,7 +63,6 @@ import {
     DropDownArrow,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps, asRoot } from "../parts";
@@ -127,7 +135,7 @@ function Root(props: DockedDatePickerRootProps): ReactNode {
         props,
     );
     const lastView = useRef<datePicker.DateView>("day");
-    const service = useMachine(datePicker.machine, {
+    const service = useFsmMachine(datePicker.machine, {
         id,
         dir,
         ...dateMachineProps(props, parseIso),
@@ -147,7 +155,7 @@ function Root(props: DockedDatePickerRootProps): ReactNode {
         },
         ...open.machineProps,
     });
-    const picker = datePicker.connect(service, normalizeProps);
+    const picker = connectDatePickerWeb(service, normalizeReactProps);
     useExclusiveDropdown(picker.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );
@@ -207,22 +215,47 @@ function Input({ unstyled, ...props }: CalendarPartProps): ReactNode {
     const { scope, picker, setTyped } = context.use("Input");
     const input = useRef<HTMLInputElement | null>(null);
     const text = picker.valueAsString[0] ?? "";
-    // Zag writes a new value's text into the input an effect later; a value set by its owner
-    // shows in the same commit, unless the user is typing.
+    const inputProps = picker.getInputProps();
+    // Keep the DOM input aligned with the committed value when it changes externally or after
+    // Enter/blur commit, without overwriting partial text while the user is typing.
     useLayoutEffect(() => {
         const element = input.current;
-        if (element && element.ownerDocument.activeElement !== element)
-            element.value = text;
-    }, [text]);
+        if (element && element.value !== text) element.value = text;
+        setTyped(text !== "");
+    }, [text, setTyped]);
     return scope.render("input", {
         element: "input",
         ref: (element: HTMLElement | null) => {
             input.current = element as HTMLInputElement | null;
         },
         machine: {
-            ...picker.getInputProps(),
-            onInput: (event: FormEvent<HTMLInputElement>) =>
-                setTyped(event.currentTarget.value !== ""),
+            ...inputProps,
+            onInput: (event: FormEvent<HTMLInputElement>) => {
+                (
+                    inputProps.onInput as
+                        | ((event: FormEvent<HTMLInputElement>) => void)
+                        | undefined
+                )?.(event);
+                setTyped(event.currentTarget.value !== "");
+            },
+            onBlur: (event: FocusEvent<HTMLInputElement>) => {
+                (
+                    inputProps.onBlur as
+                        | ((event: FocusEvent<HTMLInputElement>) => void)
+                        | undefined
+                )?.(event);
+                setTyped(event.currentTarget.value !== "");
+            },
+            onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+                (
+                    inputProps.onKeyDown as
+                        | ((event: KeyboardEvent<HTMLInputElement>) => void)
+                        | undefined
+                )?.(event);
+                if (event.key === "Enter") {
+                    setTyped(event.currentTarget.value !== "");
+                }
+            },
         },
         unstyled,
         props,

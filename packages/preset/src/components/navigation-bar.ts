@@ -79,11 +79,11 @@ export const createNavigationBar = <const G extends string = ColorGroup>(
             recipe: () => ({
                 base: {
                     root: {
-                        ...indicationRoot(ref),
                         ...surface(
                             ref("container"),
                             ref("labelColor"),
                             "level2",
+                            indicationRoot(ref),
                         ),
                         display: flex,
                         flexDirection: row,

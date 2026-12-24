@@ -1,18 +1,7 @@
 // The tree: an optional label over the tree, each node a pressable row (an optional leading icon
 // and its text), a branch's row ending in the expand indicator, which turns over while it's
-// expanded, over its children, indented from the start while it's expanded. React Native has no
-// Zag machine: the expanded and selected nodes are React state, and each node says what it is to
-// assistive technology. On the web, as the web's tree and WAI-ARIA APG's: every node is a tree
-// item holding what's below it, as Safari needs: a leaf's row, or a branch's view around its row
-// and its group of children, which takes focus and the keys for its row (the row shows the focus)
-// and is named from the row's text. Each says its level, its place among its siblings and how
-// many they are. The tree is one tab stop: the focused row (else the first
-// selected one shown, else the first) takes Tab, and the keys move from row to row (up and down,
-// Home and End, a letter to the next row starting with it), into and out of branches (the arrow
-// toward the inline end expands or goes to the first child, the other collapses or goes to the
-// parent), and Enter and Space select and toggle. On iOS and Android, which have no tree item, the
-// row says it: its label carries the level (in the tree's `translations`), its state whether it's
-// expanded and selected.
+// expanded, over its children, indented from the start while it's expanded. Driven by
+// @pureform/machines/tree-view for expanded, selected, and focused state plus keyboard navigation.
 
 import { treeAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
@@ -26,14 +15,16 @@ import type {
     TreePart,
     TreeVariantProps,
 } from "@pureform/binding-core";
-import { useEffect, useId, useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as treeView from "@pureform/machines/tree-view";
+import { useEffect, useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
 
 import { Expanding } from "../expand";
 import { iconParts } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps, PartSlots } from "../slot-props";
@@ -78,8 +69,7 @@ interface TreeState {
     readonly props: TreeProps;
     readonly expanded: readonly string[];
     readonly selected: readonly string[];
-    readonly toggle: (value: string) => void;
-    readonly select: (value: string) => void;
+    readonly press: (value: string, branch: boolean) => void;
     /** On the web, the row that takes Tab. */
     readonly tabStop: string | undefined;
     readonly focused: (value: string) => void;
@@ -194,8 +184,7 @@ function Row(props: {
         ...(branch ? { "aria-expanded": expanded } : {}),
     } as const;
     const press = () => {
-        tree.select(node.value);
-        if (branch) tree.toggle(node.value);
+        tree.press(node.value, branch);
     };
     const { onFocus, onBlur, ...pointer } = indication.handlers as {
         onFocus?: (event: never) => void;
@@ -324,93 +313,98 @@ function Row(props: {
     );
 }
 
-// The rows shown, in order: each node with its parent's value, the branches' children while
-// they're expanded.
-const shownRows = (
-    nodes: readonly Node[],
-    expanded: readonly string[],
-    parent?: string,
-): { readonly node: Node; readonly parent: string | undefined }[] =>
-    nodes.flatMap((node) => [
-        { node, parent },
-        ...(isTreeBranch(node) && expanded.includes(node.value)
-            ? shownRows(node.children ?? [], expanded, node.value)
-            : []),
-    ]);
-
 function TreeImpl(props: TreeProps): ReactNode {
     const nativeSlots = useNativeSlotReader("tree");
-    const [expanded, setExpanded] = useControllable<"expandedValue", string[]>(
-        "Tree",
-        "expandedValue",
-        props.expandedValue,
-        props.defaultExpandedValue,
-        props.onExpandedValueChange,
-        [],
+    const generatedId = useId();
+    const dir = useDirection();
+    const collection = useMemo(
+        () =>
+            treeView.collection<Node>({
+                rootNode: {
+                    value: "__root__",
+                    label: "",
+                    children: props.items,
+                },
+                nodeToValue: (node) => node.value,
+                nodeToString: (node) =>
+                    node.textValue ??
+                    (typeof node.label === "string" ? node.label : node.value),
+                nodeToChildren: (node) =>
+                    node.children ? [...node.children] : undefined,
+                isNodeDisabled: (node) => !!node.disabled,
+            }),
+        [props.items],
     );
-    const [selected, setSelected] = useControllable<"selectedValue", string[]>(
-        "Tree",
-        "selectedValue",
-        props.selectedValue,
-        props.defaultSelectedValue,
-        props.onSelectedValueChange,
-        [],
-    );
+    const service = useMachine(treeView.machine, {
+        id: generatedId,
+        dir,
+        collection,
+        selectionMode: props.selectionMode ?? "single",
+        expandOnClick: true,
+        ...(props.expandedValue !== undefined
+            ? { expandedValue: [...props.expandedValue] }
+            : {}),
+        ...(props.defaultExpandedValue !== undefined
+            ? { defaultExpandedValue: [...props.defaultExpandedValue] }
+            : {}),
+        ...(props.selectedValue !== undefined
+            ? { selectedValue: [...props.selectedValue] }
+            : {}),
+        ...(props.defaultSelectedValue !== undefined
+            ? { defaultSelectedValue: [...props.defaultSelectedValue] }
+            : {}),
+        onExpandedChange: (details) =>
+            props.onExpandedValueChange?.({
+                expandedValue: details.expandedValue,
+            }),
+        onSelectionChange: (details) =>
+            props.onSelectedValueChange?.({
+                selectedValue: details.selectedValue,
+            }),
+    });
+    const api = treeView.connect(service);
     const { styles: s, views: v } = useComponentSlots<TreePart>(
         "tree",
         treeSelection(props),
     );
-    const rtl = useDirection() === "rtl";
-    const shown = shownRows(props.items, expanded);
-    const [focusedValue, setFocused] = useState<string>();
+    const expanded = api.expandedValue;
+    const selected = api.selectedValue;
+    const focusedValue = api.focusedValue ?? undefined;
     // oxlint-disable-next-line react/refs -- the rows' registry is a Map held in a ref for the tree's life; each row registers itself in it
     const rows = useRef(new Map<string, Focusable>()).current;
-    // A row to move focus to once it's shown (a branch's first child, as it expands).
-    const [focusTo, setFocusTo] = useState<string>();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- after each render, a row waiting for focus takes it; done clears it
+    // Tracks when keyboard navigation updated focusedValue and needs DOM focus synced after render.
+    const pendingFocus = useRef(false);
     useEffect(() => {
-        if (focusTo === undefined) return;
-        const row = rows.get(focusTo);
+        if (!pendingFocus.current || focusedValue === undefined) return;
+        const row = rows.get(focusedValue);
         if (!row) return;
-        setFocusTo(undefined);
+        pendingFocus.current = false;
         row.focus();
-    });
+    }, [focusedValue, expanded, rows]);
+    const visible = collection.getVisibleNodes(expanded);
     const isShown = (value: string | undefined) =>
-        shown.some((row) => row.node.value === value);
+        value !== undefined && visible.some((row) => row.value === value);
     const tabStop = isShown(focusedValue)
         ? focusedValue
-        : (shown.find((row) => selected.includes(row.node.value)) ?? shown[0])
-              ?.node.value;
+        : (visible.find((row) => selected.includes(row.value)) ?? visible[0])
+              ?.value;
     const tree: TreeState = {
         tabStop,
         rows,
-        focused: setFocused,
+        focused: (value) => service.send({ type: "NODE.FOCUS", value }),
         props,
         expanded,
         selected,
-        toggle: (value) => {
-            setExpanded(
-                expanded.includes(value)
-                    ? expanded.filter((open) => open !== value)
-                    : [...expanded, value],
-            );
-        },
-        select: (value) =>
-            setSelected(
-                props.selectionMode === "multiple"
-                    ? selected.includes(value)
-                        ? selected.filter((one) => one !== value)
-                        : [...selected, value]
-                    : [value],
-            ),
+        press: (value, isBranch) =>
+            service.send({
+                type: "NODE.CLICK",
+                value,
+                isBranch,
+                ctrlKey: props.selectionMode === "multiple",
+            }),
     };
     const id = (part: TreePart) => testIdOf(treeAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    const go = (value: string | undefined) => {
-        if (value === undefined) return;
-        setFocused(value);
-        setFocusTo(value);
-    };
     // The keys, on the web, from the focused row.
     const onKeyDown = (event: {
         nativeEvent: {
@@ -428,49 +422,49 @@ function TreeImpl(props: TreeProps): ReactNode {
             event.nativeEvent.metaKey
         )
             return;
-        const at = shown.findIndex((row) => row.node.value === focusedValue);
-        if (at < 0) return;
-        const { node, parent } = shown[at]!;
-        const branch = isTreeBranch(node);
-        const open = branch && expanded.includes(node.value);
-        const inward = rtl ? "ArrowLeft" : "ArrowRight";
-        const outward = rtl ? "ArrowRight" : "ArrowLeft";
-        const handled = () => event.preventDefault();
-        if (key === "ArrowDown")
-            return (handled(), go(shown[at + 1]?.node.value));
-        if (key === "ArrowUp")
-            return (handled(), go(shown[at - 1]?.node.value));
-        if (key === "Home") return (handled(), go(shown[0]?.node.value));
-        if (key === "End") return (handled(), go(shown.at(-1)?.node.value));
-        if (key === inward) {
-            if (!branch) return undefined;
+        if (focusedValue === undefined) return;
+        const handled = () => {
+            event.preventDefault();
+            pendingFocus.current = true;
+        };
+        if (key === "ArrowDown") {
             handled();
-            if (!open)
-                return node.disabled ? undefined : tree.toggle(node.value);
-            return go(node.children?.[0]?.value);
+            service.send({ type: "NODE.ARROW_DOWN" });
+            return;
         }
-        if (key === outward) {
+        if (key === "ArrowUp") {
             handled();
-            if (open && !node.disabled) return tree.toggle(node.value);
-            return go(parent);
+            service.send({ type: "NODE.ARROW_UP" });
+            return;
+        }
+        if (key === "Home") {
+            handled();
+            service.send({ type: "NODE.HOME" });
+            return;
+        }
+        if (key === "End") {
+            handled();
+            service.send({ type: "NODE.END" });
+            return;
+        }
+        if (key === "ArrowRight") {
+            handled();
+            service.send({
+                type: dir === "rtl" ? "NODE.ARROW_LEFT" : "NODE.ARROW_RIGHT",
+            });
+            return;
+        }
+        if (key === "ArrowLeft") {
+            handled();
+            service.send({
+                type: dir === "rtl" ? "NODE.ARROW_RIGHT" : "NODE.ARROW_LEFT",
+            });
+            return;
         }
         if (key.length === 1 && key !== " ") {
-            // The next row whose text starts with the letter, after this one, round again.
-            const letter = key.toLocaleLowerCase();
-            const next = [
-                ...shown.slice(at + 1),
-                ...shown.slice(0, at + 1),
-            ].find(
-                (row) =>
-                    typeof row.node.label === "string" &&
-                    row.node.label.toLocaleLowerCase().startsWith(letter),
-            );
-            if (next) {
-                handled();
-                go(next.node.value);
-            }
+            handled();
+            service.send({ type: "NODE.TYPEAHEAD", key });
         }
-        return undefined;
     };
     return (
         <v.root.View

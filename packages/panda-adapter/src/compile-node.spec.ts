@@ -325,7 +325,7 @@ describe("compileValue conditionals", () => {
         const node = when("filled", unitless(1), unitless(0));
         expect(compileValue(node, ctx())).toEqual({
             base: "0",
-            "&:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled])":
+            '&:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled])':
                 "1",
         });
     });

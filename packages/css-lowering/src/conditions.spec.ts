@@ -112,4 +112,15 @@ describe("state selectors", () => {
         expect(slotKey("disabled")).toContain("[aria-disabled=true]");
         expect(slotKey("checked")).toContain("[aria-checked=true]");
     });
+
+    it("treats visible placeholders as filled while ignoring empty or space placeholders", () => {
+        const filled = conditionKey("filled", ctx);
+        const slotFilled = slotKey("filled");
+        expect(filled).toContain(
+            ':where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))',
+        );
+        expect(slotFilled).toContain(
+            ':where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])))',
+        );
+    });
 });

@@ -139,18 +139,18 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
       },
       "fontSize": {
         ".numberField__container:is(:focus-within):is(:focus-within) &": "token(fontSizes.bodySmall)",
-        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
+        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
         "base": "token(fontSizes.bodyLarge)",
       },
       "insetInlineStart": "var(--components-numberField-paddingInline, token(spacing.4))",
       "letterSpacing": {
         ".numberField__container:is(:focus-within):is(:focus-within) &": "token(letterSpacings.bodySmall)",
-        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
+        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
         "base": "token(letterSpacings.bodyLarge)",
       },
       "lineHeight": {
         ".numberField__container:is(:focus-within):is(:focus-within) &": "token(lineHeights.bodySmall)",
-        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
+        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
         "base": "token(lineHeights.bodyLarge)",
       },
       "pointerEvents": "none",
@@ -195,7 +195,7 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".numberField__container:is(:focus-within):is(:focus-within) &": "1",
-        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "1",
+        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-numberField-affixGap, 2px)",
@@ -226,7 +226,7 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".numberField__container:is(:focus-within):is(:focus-within) &": "1",
-        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "1",
+        ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "calc(calc(var(--components-numberField-controlInset, token(spacing.1)) + calc(var(--components-numberField-triggerSize, 40px) * 2)) + token(spacing.1))",
@@ -256,7 +256,7 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "insetInlineStart": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "var(--components-numberField-paddingInline, token(spacing.4))",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "var(--components-numberField-paddingInline, token(spacing.4))",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-numberField-paddingInline, token(spacing.4))",
             "base": "var(--components-numberField-textInsetWithIcon, 52px)",
           },
         },
@@ -405,12 +405,12 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "top": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.2) + calc(var(--components-numberField-densityOffset, token(sizes.densityOffset)) * 0.5))",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-numberField-densityOffset, token(sizes.densityOffset)) * 0.5))",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-numberField-densityOffset, token(sizes.densityOffset)) * 0.5))",
             "base": "50%",
           },
           "transform": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "none",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "none",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "none",
             "base": "translateY(-50%)",
           },
         },
@@ -457,27 +457,27 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "backgroundColor": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "var(--components-numberField-labelBackground, token(colors.surface))",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "var(--components-numberField-labelBackground, token(colors.surface))",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "var(--components-numberField-labelBackground, token(colors.surface))",
             "base": "transparent",
           },
           "marginInlineStart": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.1) * -1)",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
             "base": "0px",
           },
           "paddingInlineEnd": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(spacing.1)",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "paddingInlineStart": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(spacing.1)",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "top": {
             ".numberField__container:is(:focus-within):is(:focus-within) &": "0px",
-            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "0px",
+            ".numberField__container:is(:is(input, textarea):not(:placeholder-shown), :where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), :has(:is(input, textarea):not(:placeholder-shown)), :where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))), [data-pf-filled]) &": "0px",
             "base": "50%",
           },
           "transform": "translateY(-50%)",

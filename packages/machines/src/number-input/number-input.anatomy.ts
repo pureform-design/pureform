@@ -1,14 +1,42 @@
-import { anatomy as zagAnatomy } from "@zag-js/number-input";
+const toKebab = (s: string) =>
+    s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
-// Zag's parts, with the text field's the preset draws around them: the `container` holding the
-// input and the label (Zag has none), the optional `leadingIcon`, `prefixText` and `suffixText`,
-// and the `supportingText`. Zag's `control` is the group holding `decrementTrigger` and
-// `incrementTrigger`. Its `valueText` and `scrubber` aren't drawn.
-export const anatomy = zagAnatomy.extendWith(
+const KEYS = [
+    "root",
+    "label",
+    "input",
+    "control",
+    "valueText",
+    "incrementTrigger",
+    "decrementTrigger",
+    "scrubber",
     "container",
     "leadingIcon",
     "prefixText",
     "suffixText",
     "supportingText",
-);
-export const parts = anatomy.build();
+] as const;
+
+export const anatomy = {
+    keys: (): string[] => [...KEYS],
+};
+
+export const parts = Object.fromEntries(
+    KEYS.map((key) => [
+        key,
+        {
+            attrs: {
+                "data-scope": "number-input",
+                "data-part": toKebab(key),
+            },
+        },
+    ]),
+) as Record<
+    (typeof KEYS)[number],
+    {
+        readonly attrs: {
+            readonly "data-scope": "number-input";
+            readonly "data-part": string;
+        };
+    }
+>;

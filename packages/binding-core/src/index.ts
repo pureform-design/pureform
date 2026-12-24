@@ -686,6 +686,7 @@ export type {
     SnackbarOpenChangeReason,
     SnackbarHostPlacementProps,
     SnackbarPart,
+    SnackbarPlacement,
     SnackbarQueueApi,
     SnackbarQueueOptions,
     SnackbarRootOwnProps,

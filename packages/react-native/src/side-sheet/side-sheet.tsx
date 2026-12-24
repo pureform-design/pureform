@@ -47,6 +47,7 @@ import {
     withEngine,
 } from "../parts";
 import { themeSpring, useOverlayPresence } from "../presence";
+import { SurfaceTokens } from "../provided-tokens";
 import { useDirection, useEngine, usePureform } from "../provider";
 import { resolveText } from "../resolve-text";
 import { useSidewaysPan } from "../sideways-pan";
@@ -140,10 +141,11 @@ function SideSheetImpl(
     const nativeSlots = useNativeSlotReader("sideSheet");
     const engine = useEngine();
     const side = sideSheetSide(props);
-    const { styles: s, views: v } = useComponentSlots<Part>(
-        "sideSheet",
-        sideSheetSelection(props),
-    );
+    const {
+        styles: s,
+        selected,
+        views: v,
+    } = useComponentSlots<Part>("sideSheet", sideSheetSelection(props));
     const presence = useOverlayPresence(
         props.open,
         side === "start" ? "sideSheetStart" : "sideSheet",
@@ -163,98 +165,100 @@ function SideSheetImpl(
             ? NEEDS_CLOSE
             : () => props.onOpenChange?.({ open: false }));
     return (
-        <Root.View
-            {...slot.props("root")}
-            {...slot.with("root", presence.props)}
-            role="dialog"
-            {...(label === undefined ? {} : { "aria-label": label })}
-            style={slot.style("root", { ...s.root, ...presence.style })}
-            testID={id("root")}
-        >
-            <v.header.View
-                {...slot.props("header")}
-                style={slot.style("header", s.header)}
-                testID={id("header")}
+        <SurfaceTokens selected={selected}>
+            <Root.View
+                {...slot.props("root")}
+                {...slot.with("root", presence.props)}
+                role="dialog"
+                {...(label === undefined ? {} : { "aria-label": label })}
+                style={slot.style("root", { ...s.root, ...presence.style })}
+                testID={id("root")}
             >
-                {props.onBack === undefined ? null : (
-                    <v.backButton.View
-                        {...slot.props("backButton")}
-                        style={slot.style("backButton", s.backButton)}
-                        testID={id("backButton")}
+                <v.header.View
+                    {...slot.props("header")}
+                    style={slot.style("header", s.header)}
+                    testID={id("header")}
+                >
+                    {props.onBack === undefined ? null : (
+                        <v.backButton.View
+                            {...slot.props("backButton")}
+                            style={slot.style("backButton", s.backButton)}
+                            testID={id("backButton")}
+                        >
+                            <IconButton
+                                aria-label={props.backLabel ?? "Back"}
+                                icon={props.backIcon ?? "←"}
+                                mirrorIcon
+                                onPress={props.onBack}
+                            />
+                        </v.backButton.View>
+                    )}
+                    {isPresent(props.headline) ? (
+                        <v.headline.Text
+                            {...slot.props("headline")}
+                            style={slot.style("headline", s.headline)}
+                            testID={id("headline")}
+                        >
+                            {props.headline}
+                        </v.headline.Text>
+                    ) : (
+                        <View style={{ flexGrow: 1 }} />
+                    )}
+                    <v.closeTrigger.View
+                        {...slot.props("closeTrigger")}
+                        style={slot.style("closeTrigger", s.closeTrigger)}
+                        testID={id("closeTrigger")}
                     >
                         <IconButton
-                            aria-label={props.backLabel ?? "Back"}
-                            icon={props.backIcon ?? "←"}
-                            mirrorIcon
-                            onPress={props.onBack}
+                            aria-label={props.closeLabel ?? "Close"}
+                            icon={props.closeIcon ?? "✕"}
+                            onPress={close}
                         />
-                    </v.backButton.View>
-                )}
-                {isPresent(props.headline) ? (
-                    <v.headline.Text
-                        {...slot.props("headline")}
-                        style={slot.style("headline", s.headline)}
-                        testID={id("headline")}
+                    </v.closeTrigger.View>
+                </v.header.View>
+                {props.scrollable === false &&
+                typeof props.children === "string" ? (
+                    <v.content.Text
+                        {...slot.props("content")}
+                        style={slot.style("content", s.content)}
+                        testID={id("content")}
                     >
-                        {props.headline}
-                    </v.headline.Text>
+                        {props.children}
+                    </v.content.Text>
                 ) : (
-                    <View style={{ flexGrow: 1 }} />
-                )}
-                <v.closeTrigger.View
-                    {...slot.props("closeTrigger")}
-                    style={slot.style("closeTrigger", s.closeTrigger)}
-                    testID={id("closeTrigger")}
-                >
-                    <IconButton
-                        aria-label={props.closeLabel ?? "Close"}
-                        icon={props.closeIcon ?? "✕"}
-                        onPress={close}
-                    />
-                </v.closeTrigger.View>
-            </v.header.View>
-            {props.scrollable === false &&
-            typeof props.children === "string" ? (
-                <v.content.Text
-                    {...slot.props("content")}
-                    style={slot.style("content", s.content)}
-                    testID={id("content")}
-                >
-                    {props.children}
-                </v.content.Text>
-            ) : (
-                <v.content.View
-                    {...slot.props("content")}
-                    style={slot.style("content", s.content)}
-                    testID={id("content")}
-                >
-                    {props.scrollable === false ? (
-                        resolveText(
-                            props.children,
-                            v.content,
-                            bodyText(s.content),
-                        )
-                    ) : (
-                        <ScrollView>
-                            {resolveText(
+                    <v.content.View
+                        {...slot.props("content")}
+                        style={slot.style("content", s.content)}
+                        testID={id("content")}
+                    >
+                        {props.scrollable === false ? (
+                            resolveText(
                                 props.children,
                                 v.content,
                                 bodyText(s.content),
-                            )}
-                        </ScrollView>
-                    )}
-                </v.content.View>
-            )}
-            {isPresent(props.actions) ? (
-                <v.actions.View
-                    {...slot.props("actions")}
-                    style={slot.style("actions", s.actions)}
-                    testID={id("actions")}
-                >
-                    {props.actions}
-                </v.actions.View>
-            ) : null}
-        </Root.View>
+                            )
+                        ) : (
+                            <ScrollView>
+                                {resolveText(
+                                    props.children,
+                                    v.content,
+                                    bodyText(s.content),
+                                )}
+                            </ScrollView>
+                        )}
+                    </v.content.View>
+                )}
+                {isPresent(props.actions) ? (
+                    <v.actions.View
+                        {...slot.props("actions")}
+                        style={slot.style("actions", s.actions)}
+                        testID={id("actions")}
+                    >
+                        {props.actions}
+                    </v.actions.View>
+                ) : null}
+            </Root.View>
+        </SurfaceTokens>
     );
 }
 

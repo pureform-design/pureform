@@ -22,6 +22,7 @@ import {
     column,
     end,
     flex,
+    mul,
     pct,
     px,
     row,
@@ -117,7 +118,15 @@ export const dialog = pf.slotComponent({
                 false: {},
             },
             scrollable: {
-                true: { body: { overflow: auto } },
+                true: {
+                    body: {
+                        overflow: auto,
+                        // Give lifted outlined field labels room inside the scroll box without
+                        // shifting the body's content downward.
+                        paddingBlockStart: spacing("2"),
+                        marginBlockStart: mul(spacing("2"), unitless(-1)),
+                    },
+                },
                 false: {},
             },
         },

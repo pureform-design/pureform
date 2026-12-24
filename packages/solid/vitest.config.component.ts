@@ -23,8 +23,10 @@ export default mergeConfig(mergeConfig(baseConfig, componentTestConfig), {
     optimizeDeps: {
         include: [
             "@zag-js/checkbox",
+            "@zag-js/core",
             "@zag-js/radio-group",
             "@zag-js/switch",
+            "@zag-js/utils",
             ...zagOptimizeDeps({
                 via: ["@pureform/machines"],
                 except: ["checkbox", "radio-group", "switch"],

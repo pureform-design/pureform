@@ -20,6 +20,7 @@ import { ownText } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
 import type { SurfaceIndicationScope } from "../indication";
 import { testIdOf, withEngine } from "../parts";
+import { SurfaceTokens } from "../provided-tokens";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { PartSlots } from "../slot-props";
@@ -114,39 +115,43 @@ function Root(props: CardRootProps): ReactNode {
     if (!acts) {
         // Not a grouping element: what's inside stays reachable on its own.
         return (
-            <CardContext value={value}>
-                <v.root.View
-                    {...slot.props("root")}
-                    style={slot.style("root", s.root)}
-                    testID={id("root")}
-                >
-                    {props.children}
-                    {hasArea ? indication.layer(selected) : null}
-                </v.root.View>
-            </CardContext>
+            <SurfaceTokens selected={selected}>
+                <CardContext value={value}>
+                    <v.root.View
+                        {...slot.props("root")}
+                        style={slot.style("root", s.root)}
+                        testID={id("root")}
+                    >
+                        {props.children}
+                        {hasArea ? indication.layer(selected) : null}
+                    </v.root.View>
+                </CardContext>
+            </SurfaceTokens>
         );
     }
     return (
-        <CardContext value={value}>
-            <v.root.Pressable
-                {...slot.props("root")}
-                {...slot.with("root", indication.handlers)}
-                role="button"
-                disabled={props.disabled}
-                onPress={slot.on("root", "onPress", props.onPress)}
-                style={slot.style("root", withUnselectable(s.root))}
-                testID={id("root")}
-            >
-                <v.touchTarget.View
-                    {...slot.props("touchTarget")}
-                    pointerEvents="none"
-                    style={slot.style("touchTarget", s.touchTarget)}
-                    testID={id("touchTarget")}
-                />
-                {props.children}
-                {indication.layer(selected)}
-            </v.root.Pressable>
-        </CardContext>
+        <SurfaceTokens selected={selected}>
+            <CardContext value={value}>
+                <v.root.Pressable
+                    {...slot.props("root")}
+                    {...slot.with("root", indication.handlers)}
+                    role="button"
+                    disabled={props.disabled}
+                    onPress={slot.on("root", "onPress", props.onPress)}
+                    style={slot.style("root", withUnselectable(s.root))}
+                    testID={id("root")}
+                >
+                    <v.touchTarget.View
+                        {...slot.props("touchTarget")}
+                        pointerEvents="none"
+                        style={slot.style("touchTarget", s.touchTarget)}
+                        testID={id("touchTarget")}
+                    />
+                    {props.children}
+                    {indication.layer(selected)}
+                </v.root.Pressable>
+            </CardContext>
+        </SurfaceTokens>
     );
 }
 

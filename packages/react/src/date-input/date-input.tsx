@@ -20,18 +20,20 @@ import type {
     DateInputContentProps,
     DateInputRootOwnProps,
 } from "@pureform/binding-core";
-import { dateMachineProps } from "@pureform/binding-web";
+import { connectDateInputWeb, dateMachineProps } from "@pureform/binding-web";
+import type { DateInputWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as dateInput from "@pureform/machines/date-input";
 import { toISO } from "@pureform/machines/date-picker";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, Fragment, type ReactNode, useId } from "react";
 
 import { Button } from "../button";
 import { parseIso, useDateValue } from "../calendar-parts";
 import { CalendarIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -80,7 +82,7 @@ export interface DateInputSegmentProps extends DateInputPartProps {
 /** What Root shares with its parts. */
 interface DateInputContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: dateInput.Api<PropTypes>;
+    readonly api: DateInputWebApi;
     /** The date typed, as ISO dates: none until it's whole. */
     readonly value: readonly string[];
     readonly locale: string;
@@ -98,14 +100,14 @@ function Root(props: DateInputRootProps): ReactNode {
     const id = useId();
     const dir = useDirection();
     const value = useDateValue("DateInput", props);
-    const service = useMachine(dateInput.machine, {
+    const service = useFsmMachine(dateInput.machine, {
         id,
         dir,
         ...dateMachineProps(props, parseIso),
         invalid: props.invalid || isPresent(props.error) || undefined,
         ...value,
     });
-    const api = dateInput.connect(service, normalizeProps);
+    const api = connectDateInputWeb(service, normalizeReactProps);
     const iso = api.value.filter(Boolean).map(toISO);
     const scope = useComponent(dateInputAnatomy, {
         selection: dateInputSelection(props),

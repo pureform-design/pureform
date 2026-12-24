@@ -195,6 +195,43 @@ describe("Tree", () => {
             rows[0]!.getBoundingClientRect().left;
         expect(indent).toBe(24);
     });
+
+    it("inverts ArrowLeft and ArrowRight in RTL", async () => {
+        await mount(
+            <PureformProvider
+                registry={registry}
+                engine={animated}
+                motion="reduce"
+                dir="rtl"
+            >
+                <Tree
+                    aria-label="Files"
+                    items={[
+                        {
+                            value: "src",
+                            label: "src",
+                            children: [{ value: "index", label: "index.ts" }],
+                        },
+                        { value: "readme", label: "README.md" },
+                    ]}
+                />
+            </PureformProvider>,
+        );
+        await settle();
+        const branch = all("pf-tree-node")[0]!;
+        branch.focus();
+        await settle();
+        branch.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+        );
+        await settle();
+        expect(all("pf-tree-node")).toHaveLength(3);
+        branch.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+        );
+        await settle();
+        expect(all("pf-tree-node")).toHaveLength(2);
+    });
 });
 
 describe("Tree, per node", () => {

@@ -24,7 +24,12 @@ export interface TextFieldWebApi extends textField.Api {
 function isTextControl(
     el: unknown,
 ): el is HTMLInputElement | HTMLTextAreaElement {
-    return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+    return (
+        (typeof HTMLInputElement !== "undefined" &&
+            el instanceof HTMLInputElement) ||
+        (typeof HTMLTextAreaElement !== "undefined" &&
+            el instanceof HTMLTextAreaElement)
+    );
 }
 
 function syncElement(

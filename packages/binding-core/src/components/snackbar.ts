@@ -65,9 +65,21 @@ export interface SnackbarBehaviorProps extends Controllable<
     readonly ids?: SnackbarElementIds | undefined;
 }
 
+/** Where the snackbar is fixed on the viewport when placed by PureForm. Omit to position it
+ *  yourself. */
+export type SnackbarPlacement =
+    | "top-start"
+    | "top"
+    | "top-end"
+    | "bottom-start"
+    | "bottom"
+    | "bottom-end";
+
 /** Everything Root takes for itself, besides the element's own props and `as`. */
 export interface SnackbarRootOwnProps
     extends SnackbarVariantProps, SnackbarBehaviorProps, IndicationProps {
+    /** Fixes the snackbar to an edge or corner of the viewport. Omit to place it yourself. */
+    readonly placement?: SnackbarPlacement | undefined;
     /** A prefix for every part's test id (`saved` → `saved-action`), or ids by part. */
     readonly testId?: TestIdOverride<SnackbarPart> | undefined;
     /** Every part, or some, without the registry's styles. */
@@ -81,6 +93,7 @@ export interface SnackbarRootOwnProps
 export const SNACKBAR_ROOT_PROPS = [
     "layout",
     "tokens",
+    "placement",
     "duration",
     "onAction",
     "id",

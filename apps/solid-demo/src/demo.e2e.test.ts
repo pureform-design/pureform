@@ -200,10 +200,11 @@ it("uses the docked date picker and number field in the budget dialogs", async (
     const spinbutton = budgetDialog.getByRole("spinbutton", {
         name: "Monthly budget",
     });
-    const before = Number(await spinbutton.inputValue());
+    const parseBudget = (raw: string) => Number(raw.replace(/,/g, ""));
+    const before = parseBudget(await spinbutton.inputValue());
     await budgetDialog.getByRole("button", { name: "increment value" }).click();
     await expect
-        .poll(async () => Number(await spinbutton.inputValue()))
+        .poll(async () => parseBudget(await spinbutton.inputValue()))
         .toBe(before + 10);
     await budgetDialog.getByRole("button", { name: "Cancel" }).click();
     await expect.poll(() => budgetDialog.isVisible()).toBe(false);

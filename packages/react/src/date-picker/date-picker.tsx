@@ -31,13 +31,16 @@ import type {
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    connectDatePickerWeb,
     dateMachineProps,
     dialogPositionerLayout,
 } from "@pureform/binding-web";
 import type { DialogWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as datePicker from "@pureform/machines/date-picker";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type ReactNode,
@@ -68,7 +71,6 @@ import {
     EditIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { useSlotProps, asRoot } from "../parts";
@@ -171,12 +173,12 @@ function Calendar({
     const draftKey = draft.join(",");
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the contents' key on purpose, not the array's identity
     const zagValue = useMemo(() => draft.map(parseIso), [draftKey]);
-    const service = useMachine(datePicker.machine, {
+    const service = useFsmMachine(datePicker.machine, {
         id,
         dir,
         ...dateMachineProps(own, parseIso),
         inline: true,
-        // Zag focuses the cells it finds in its content: the dialog's surface.
+        // Focuses the cells found in its content: the dialog's surface.
         ids: { content: dialogApi.getContentProps().id as string },
         value: zagValue,
         onValueChange: (details) =>
@@ -187,7 +189,7 @@ function Calendar({
             if (details.view === "month") picker.setView("day");
         },
     });
-    const picker = datePicker.connect(service, normalizeProps);
+    const picker = connectDatePickerWeb(service, normalizeReactProps);
     useEffect(() => {
         if (!open) return;
         picker.setView("day");

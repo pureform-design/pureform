@@ -27,6 +27,7 @@ import { bodyText } from "../icon-style";
 import { ModalWindow, modalViewProps, useModalOverlay } from "../modal";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
+import { SurfaceTokens } from "../provided-tokens";
 import { useEngine } from "../provider";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader, overlayKeys } from "../slot-props";
@@ -117,7 +118,11 @@ function FullscreenDialogImpl(
 ): ReactNode {
     const nativeSlots = useNativeSlotReader("fullscreenDialog");
     const engine = useEngine();
-    const { styles: s, views: v } = useComponentSlots<Part>(
+    const {
+        styles: s,
+        selected,
+        views: v,
+    } = useComponentSlots<Part>(
         "fullscreenDialog",
         fullscreenDialogSelection(props),
     );
@@ -149,80 +154,86 @@ function FullscreenDialogImpl(
             action
         );
     return (
-        <Root.View
-            {...slot.props("root")}
-            {...slot.with("root", presence.props)}
-            role="dialog"
-            {...(label === undefined ? {} : { "aria-label": label })}
-            style={slot.style("root", { ...s.root, ...presence.style })}
-            testID={id("root")}
-        >
-            <v.header.View
-                {...slot.props("header")}
-                style={slot.style("header", s.header)}
-                testID={id("header")}
+        <SurfaceTokens selected={selected}>
+            <Root.View
+                {...slot.props("root")}
+                {...slot.with("root", presence.props)}
+                role="dialog"
+                {...(label === undefined ? {} : { "aria-label": label })}
+                style={slot.style("root", { ...s.root, ...presence.style })}
+                testID={id("root")}
             >
-                <v.closeTrigger.View
-                    {...slot.props("closeTrigger")}
-                    style={slot.style("closeTrigger", s.closeTrigger)}
-                    testID={id("closeTrigger")}
+                <v.header.View
+                    {...slot.props("header")}
+                    style={slot.style("header", s.header)}
+                    testID={id("header")}
                 >
-                    <IconButton
-                        aria-label={props.closeLabel ?? "Close"}
-                        icon={props.closeIcon ?? "✕"}
-                        onPress={close}
-                    />
-                </v.closeTrigger.View>
-                {isPresent(props.headline) ? (
-                    <v.headline.Text
-                        {...slot.props("headline")}
-                        style={slot.style("headline", s.headline)}
-                        testID={id("headline")}
+                    <v.closeTrigger.View
+                        {...slot.props("closeTrigger")}
+                        style={slot.style("closeTrigger", s.closeTrigger)}
+                        testID={id("closeTrigger")}
                     >
-                        {props.headline}
-                    </v.headline.Text>
-                ) : (
-                    <View style={{ flexGrow: 1 }} />
-                )}
-                {isPresent(confirm) ? (
-                    <v.confirmAction.View
-                        {...slot.props("confirmAction")}
-                        style={slot.style("confirmAction", s.confirmAction)}
-                        testID={id("confirmAction")}
-                    >
-                        {confirm}
-                    </v.confirmAction.View>
-                ) : null}
-            </v.header.View>
-            {props.scrollable === false &&
-            typeof props.children === "string" ? (
-                <v.body.Text
-                    {...slot.props("body")}
-                    style={slot.style("body", s.body)}
-                    testID={id("body")}
-                >
-                    {props.children}
-                </v.body.Text>
-            ) : (
-                <v.body.View
-                    {...slot.props("body")}
-                    style={slot.style("body", s.body)}
-                    testID={id("body")}
-                >
-                    {props.scrollable === false ? (
-                        resolveText(props.children, v.body, bodyText(s.body))
+                        <IconButton
+                            aria-label={props.closeLabel ?? "Close"}
+                            icon={props.closeIcon ?? "✕"}
+                            onPress={close}
+                        />
+                    </v.closeTrigger.View>
+                    {isPresent(props.headline) ? (
+                        <v.headline.Text
+                            {...slot.props("headline")}
+                            style={slot.style("headline", s.headline)}
+                            testID={id("headline")}
+                        >
+                            {props.headline}
+                        </v.headline.Text>
                     ) : (
-                        <ScrollView>
-                            {resolveText(
+                        <View style={{ flexGrow: 1 }} />
+                    )}
+                    {isPresent(confirm) ? (
+                        <v.confirmAction.View
+                            {...slot.props("confirmAction")}
+                            style={slot.style("confirmAction", s.confirmAction)}
+                            testID={id("confirmAction")}
+                        >
+                            {confirm}
+                        </v.confirmAction.View>
+                    ) : null}
+                </v.header.View>
+                {props.scrollable === false &&
+                typeof props.children === "string" ? (
+                    <v.body.Text
+                        {...slot.props("body")}
+                        style={slot.style("body", s.body)}
+                        testID={id("body")}
+                    >
+                        {props.children}
+                    </v.body.Text>
+                ) : (
+                    <v.body.View
+                        {...slot.props("body")}
+                        style={slot.style("body", s.body)}
+                        testID={id("body")}
+                    >
+                        {props.scrollable === false ? (
+                            resolveText(
                                 props.children,
                                 v.body,
                                 bodyText(s.body),
-                            )}
-                        </ScrollView>
-                    )}
-                </v.body.View>
-            )}
-        </Root.View>
+                            )
+                        ) : (
+                            <ScrollView>
+                                {resolveText(
+                                    props.children,
+                                    v.body,
+                                    bodyText(s.body),
+                                )}
+                            </ScrollView>
+                        )}
+                    </v.body.View>
+                )}
+            </Root.View>
+        </SurfaceTokens>
     );
 }
 

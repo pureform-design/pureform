@@ -23,7 +23,16 @@ import type {
     TreeNodeInstance,
     TreeRootOwnProps,
 } from "@pureform/binding-core";
-import { treeMachineProps } from "@pureform/binding-web";
+import {
+    connectTreeViewWeb,
+    endItemInteractions,
+    treeMachineProps,
+} from "@pureform/binding-web";
+import type { TreeViewWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as treeView from "@pureform/machines/tree-view";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -33,6 +42,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -41,8 +51,6 @@ import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { useCollapsible } from "../motion";
 import { createPartContext } from "../part-context";
 import {
@@ -67,7 +75,7 @@ type Node = TreeNode<JSX.Element>;
 /** What Root shares with its parts. */
 interface TreeContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<treeView.Api<PropTypes>>;
+    readonly api: Accessor<TreeViewWebApi>;
     readonly sources: ItemInteractionSources;
     /** Whether a `Label` names the tree: a label renders before the tree, so it's known by
      *  the time the tree renders. */
@@ -133,15 +141,18 @@ function Root(props: TreeRootProps): JSX.Element {
     const collection = createMemo(() =>
         treeView.collection<Node>(treeCollectionOptions(props.items)),
     );
-    const service = useMachine(treeView.machine, () => ({
+    const service = useFsmMachine(treeView.machine, () => ({
         id: props.id ?? id,
         ...sources.machineProps,
         dir: dir(),
-        collection: collection(),
+        collection: collection() as treeView.TreeCollection<unknown>,
         ...treeMachineProps(props),
         ...treeControlProps(expanded.machineProps(), selected.machineProps()),
     }));
-    const api = createMemo(() => treeView.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectTreeViewWeb(service, normalizeSolidProps),
+    );
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(treeAnatomy, {
         selection: () => treeSelection(props),
         testId: () => props.testId,
@@ -210,7 +221,7 @@ function Branch(props: TreeNodeProps): JSX.Element {
 const row = (
     name: string,
     props: TreeRowProps,
-    machine: (api: treeView.Api<PropTypes>, ref: NodeRef) => object,
+    machine: (api: TreeViewWebApi, ref: NodeRef) => object,
 ) => {
     const { scope, api, sources } = context.use(name);
     const { ref } = nodeContext.use(name);

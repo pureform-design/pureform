@@ -27,7 +27,12 @@ import type {
     ColorPickerRootOwnProps,
     ColorPickerValueDetails,
 } from "@pureform/binding-core";
-import type { PropTypes } from "@pureform/machines";
+import { connectColorPickerWeb } from "@pureform/binding-web";
+import type { ColorPickerWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as colorPicker from "@pureform/machines/color-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -39,6 +44,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     onSettled,
     Show,
 } from "solid-js";
@@ -48,7 +54,6 @@ import { useFormReset } from "../form";
 import { ColorizeIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type {
@@ -70,7 +75,7 @@ type Color = colorPicker.Color;
 /** What Root shares with its parts. */
 interface ColorPickerContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<colorPicker.Api<PropTypes>>;
+    readonly api: Accessor<ColorPickerWebApi>;
     readonly hex: Accessor<string>;
     /** Sets the color from the text field, and reports it settled. */
     readonly settle: (hex: string) => void;
@@ -114,7 +119,7 @@ function Root(props: ColorPickerRootProps): JSX.Element {
     const defaultValue = colorPicker.parse(
         value.defaultValue ?? COLOR_PICKER_DEFAULT,
     );
-    const service = useMachine(colorPicker.machine, () => ({
+    const service = useFsmMachine(colorPicker.machine, () => ({
         id: props.id ?? generated,
         dir: dir(),
         inline: true,
@@ -135,7 +140,9 @@ function Root(props: ColorPickerRootProps): JSX.Element {
                 value: colorPickerHexOf(details.value),
             }),
     }));
-    const api = createMemo(() => colorPicker.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectColorPickerWeb(service, normalizeSolidProps),
+    );
     const hex = createMemo(() => colorPickerHexOf(api().value));
     const [input, setInput] = createSignal<HTMLInputElement | undefined>(
         undefined,
@@ -170,6 +177,11 @@ function Root(props: ColorPickerRootProps): JSX.Element {
         props.onValueChangeEnd?.({ value: next });
     };
     // The form submits the value as hex, rather than Zag's own format.
+    let hiddenInputRef: ((el: HTMLInputElement | null) => void) | undefined;
+    onCleanup(() => {
+        hiddenInputRef?.(null);
+        hiddenInputRef = undefined;
+    });
     const hidden = () => {
         const {
             defaultValue: _default,
@@ -187,7 +199,14 @@ function Root(props: ColorPickerRootProps): JSX.Element {
                         {props.children}
                         <input
                             {...hidden()}
-                            ref={setInput}
+                            ref={(node) => {
+                                const ref = hidden().ref as
+                                    | ((el: HTMLInputElement | null) => void)
+                                    | undefined;
+                                hiddenInputRef = ref;
+                                ref?.(node);
+                                setInput(node);
+                            }}
                             form={props.form}
                             defaultValue={hex()}
                             readonly
@@ -224,7 +243,7 @@ const machinePart =
         part: "label" | "content" | "control" | "swatchGroup",
         label: string,
         element: "div" | "label",
-        machine: (api: colorPicker.Api<PropTypes>) => object,
+        machine: (api: ColorPickerWebApi) => object,
     ) =>
     (props: ColorPickerPartProps): JSX.Element => {
         const { scope, api } = context.use(label);

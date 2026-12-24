@@ -64,8 +64,10 @@ import {
     componentTokens,
     disabledColor,
     slotStateLayer,
+    surfaceLabelBackgrounds,
     sys,
     touchTarget,
+    withProvidedTokens,
     stateTransition,
     focusRing,
     indicationRoot,
@@ -267,7 +269,10 @@ export const card = pf.slotComponent({
     recipe: () => ({
         base: {
             root: {
-                ...indicationRoot(ref),
+                ...withProvidedTokens(
+                    indicationRoot(ref),
+                    surfaceLabelBackgrounds(ref("container")),
+                ),
                 ...focusRing(ref),
                 transition: stateTransition,
                 position: relative,

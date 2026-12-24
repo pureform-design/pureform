@@ -1,18 +1,10 @@
-import * as zagColorPicker from "@zag-js/color-picker";
-import * as zagDateInput from "@zag-js/date-input";
-import * as zagDatePicker from "@zag-js/date-picker";
-import * as zagFileUpload from "@zag-js/file-upload";
-import * as zagNumberInput from "@zag-js/number-input";
-import * as zagTreeView from "@zag-js/tree-view";
 import { describe, expect, it } from "vitest";
 
 import * as machines from ".";
 import * as colorPicker from "./color-picker";
 
 describe("@pureform/machines", () => {
-    it("re-exports Zag's file upload unchanged, with the parts the preset draws", () => {
-        expect(machines.fileUpload.machine).toBe(zagFileUpload.machine);
-        expect(machines.fileUpload.connect).toBe(zagFileUpload.connect);
+    it("exports file upload's preset parts", () => {
         expect(machines.fileUpload.anatomy.keys()).toEqual(
             expect.arrayContaining(["root", "dropzone", "icon", "error"]),
         );
@@ -47,33 +39,23 @@ describe("@pureform/machines", () => {
         ]);
     });
 
-    it("re-exports Zag's color picker from the root and its subpath, with the fieldset rule and a valueSwatch part", () => {
+    it("exports color picker from the root and its subpath with valueSwatch and areaThumb parts", () => {
         expect(machines.colorPicker.machine).toBe(colorPicker.machine);
         expect(machines.colorPicker.anatomy).toBe(colorPicker.anatomy);
-        expect(colorPicker.machine.states).toBe(zagColorPicker.machine.states);
-        expect(colorPicker.machine).not.toBe(zagColorPicker.machine);
-        expect(colorPicker.connect).toBe(zagColorPicker.connect);
-        expect(colorPicker.parse).toBe(zagColorPicker.parse);
         expect(colorPicker.anatomy.keys()).toContain("valueSwatch");
         expect(colorPicker.anatomy.keys()).toContain("areaThumb");
     });
 
-    it("re-exports Zag's date picker and date input unchanged", () => {
-        expect(machines.datePicker.machine).toBe(zagDatePicker.machine);
-        expect(machines.datePicker.connect).toBe(zagDatePicker.connect);
-        expect(machines.dateInput.machine).toBe(zagDateInput.machine);
-        expect(machines.dateInput.connect).toBe(zagDateInput.connect);
+    it("exports date picker and date input with ISO date conversion", () => {
         expect(
             machines.datePicker.toISO(machines.datePicker.parse("2026-08-17")!),
         ).toBe("2026-08-17");
+        expect(machines.dateInput.anatomy.keys()).toEqual(
+            expect.arrayContaining(["root", "label", "control", "segment"]),
+        );
     });
 
-    it("re-exports Zag's number input (a press ending wherever the pointer is released, the fieldsets by the browser's rule) and exports pin input's preset parts", () => {
-        expect(machines.numberInput.machine.states).toBe(
-            zagNumberInput.machine.states,
-        );
-        expect(machines.numberInput.machine).not.toBe(zagNumberInput.machine);
-        expect(machines.numberInput.connect).not.toBe(zagNumberInput.connect);
+    it("exports number input's and pin input's preset parts", () => {
         expect(machines.numberInput.anatomy.keys()).toEqual(
             expect.arrayContaining([
                 "container",
@@ -92,35 +74,24 @@ describe("@pureform/machines", () => {
         ]);
     });
 
-    it("keeps Zag's states and transitions for the machines that emit to an interaction source", () => {
-        const zag = {
-            treeView: zagTreeView,
-        };
-        const named = Object.entries(zag).map(
-            ([name, own]) =>
-                [name, own, machines[name as keyof typeof zag]] as const,
-        );
-        for (const [name, own, ours] of named) {
-            expect(ours.machine.on, name).toBe(own.machine.on);
-            expect(ours.machine, name).not.toBe(own.machine);
-            expect(ours.connect, name).not.toBe(own.connect);
-            expect(ours.machine.states, name).toBe(own.machine.states);
-            expect(ours.machine.context, name).toBe(own.machine.context);
-        }
-    });
-
     it("gives every pure FSM machine PureForm's shape", () => {
         for (const name of [
             "accordion",
             "avatar",
             "button",
             "buttonGroup",
+            "carousel",
             "checkbox",
             "clipboard",
+            "colorPicker",
             "combobox",
+            "dateInput",
+            "datePicker",
             "dialog",
+            "fileUpload",
             "menu",
             "navigation",
+            "numberInput",
             "paginator",
             "pinInput",
             "popover",
@@ -131,7 +102,9 @@ describe("@pureform/machines", () => {
             "select",
             "selectionList",
             "skeleton",
+            "slider",
             "snackbar",
+            "splitter",
             "stepper",
             "switchControl",
             "table",
@@ -140,10 +113,8 @@ describe("@pureform/machines", () => {
             "textField",
             "timePicker",
             "toast",
-            "slider",
-            "splitter",
-            "carousel",
             "tooltip",
+            "treeView",
         ] as const) {
             const machine = machines[name];
             expect(typeof machine.machine.initialState, name).toBe("function");
