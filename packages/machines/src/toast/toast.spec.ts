@@ -1,10 +1,40 @@
-import { normalizeProps } from "@zag-js/vanilla";
-import { describe, expect, it } from "vitest";
+import {
+    createService,
+    type Machine,
+    type MachineProps,
+    type MachineSchema,
+} from "@pureform/fsm-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as toast from ".";
 
-describe("toast machine", () => {
-    it("adds the icon to Zag's parts", () => {
+function createTestService<S extends MachineSchema>(
+    machine: Machine<S>,
+    initialProps: MachineProps<S>,
+) {
+    let currentProps = initialProps;
+    const service = createService(machine, { props: currentProps });
+    service.start();
+    return {
+        service,
+        send: service.send,
+        state: () => service.state.get(),
+        context: <K extends keyof S["context"] & string>(key: K) =>
+            service.context.get(key),
+        updateProps: (next: MachineProps<S>) => {
+            currentProps = { ...currentProps, ...next };
+            service.updateProps(currentProps);
+        },
+        stop: () => service.stop(),
+    };
+}
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe("toast store and machines (headless)", () => {
+    it("exports the anatomy including icon", () => {
         expect(toast.anatomy.keys()).toEqual([
             "group",
             "root",
@@ -16,43 +46,176 @@ describe("toast machine", () => {
         ]);
     });
 
-    it("gives the icon its part, the toast's type, and hides it", () => {
-        const store = toast.createStore({ placement: "bottom-end" });
-        const group = toast.group.machine;
-        expect(typeof group.initialState).toBe("function");
-        const id = store.create({ title: "Saved", type: "success" });
-        expect(store.getVisibleToasts()).toEqual([
-            expect.objectContaining({ id, type: "success", title: "Saved" }),
-        ]);
-        const api = toast.connect(
-            {
-                state: { hasTag: () => true },
-                send: () => {},
-                prop: (name: string) =>
-                    name === "type"
-                        ? "success"
-                        : name === "parent"
-                          ? {
-                                computed: () => "bottom-end",
-                                state: { matches: () => false },
-                            }
-                          : undefined,
-                scope: { id: "t", ids: {}, getRootNode: () => document },
-                context: {
-                    get: (key: string) =>
-                        key === "rendered"
-                            ? { title: true, description: false }
-                            : undefined,
-                },
-                computed: () => 0,
-            } as unknown as toast.Service,
-            normalizeProps,
+    it("creates, updates, limits by max, and removes toasts in the store", () => {
+        const store = toast.createStore({ placement: "bottom-end", max: 2 });
+        const id1 = store.success({ title: "One" });
+        const id2 = store.error({ title: "Two" });
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([id2, id1]);
+
+        const id3 = store.warning({ title: "Three" });
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([id3, id2]);
+        expect(store.isVisible(id1)).toBe(false);
+
+        store.update(id2, { title: "Two updated", type: "info" });
+        expect(store.getVisibleToasts().find((t) => t.id === id2)?.title).toBe(
+            "Two updated",
         );
-        expect(api.getIconProps()).toMatchObject({
-            "data-scope": "toast",
-            "data-part": "icon",
-            "data-type": "success",
-            "aria-hidden": true,
+
+        store.remove(id2);
+        expect(store.getCount()).toBe(1);
+    });
+
+    it("syncs group machine with store and pauses/resumes on hover", () => {
+        const store = toast.createStore({ placement: "bottom-end" });
+        const group = createTestService(toast.group.machine, {
+            id: "toaster",
+            store,
         });
+        const id = store.info({ title: "Hello", duration: 5000 });
+        expect(toast.group.createApi(group.service).getToasts()).toHaveLength(
+            1,
+        );
+
+        group.send({ type: "GROUP.POINTER_ENTER" });
+        expect(group.state()).toBe("expanded");
+        expect(store.getVisibleToasts()[0]?.paused).toBe(true);
+
+        group.send({ type: "GROUP.POINTER_LEAVE" });
+        expect(group.state()).toBe("idle");
+        expect(store.getVisibleToasts()[0]?.paused).toBe(false);
+
+        toast.group.createApi(group.service).dismiss(id);
+        expect(store.getVisibleToasts()[0]?.dismissing).toBe(true);
+        group.stop();
+    });
+
+    it("auto-dismisses after duration and removes after removeDelay", () => {
+        vi.useFakeTimers();
+        const store = toast.createStore({ duration: 1000, removeDelay: 200 });
+        const group = createTestService(toast.group.machine, {
+            id: "toaster",
+            store,
+        });
+        store.info({ title: "Auto" });
+        const record = store.getVisibleToasts()[0]!;
+        const item = createTestService(toast.machine, {
+            ...record,
+            index: 0,
+            parent: group.service,
+        });
+
+        expect(item.state()).toBe("visible");
+        vi.advanceTimersByTime(1000);
+        expect(item.state()).toBe("dismissing");
+        expect(toast.createApi(item.service).open).toBe(false);
+
+        vi.advanceTimersByTime(200);
+        expect(item.state()).toBe("unmounted");
+        expect(store.getCount()).toBe(0);
+
+        item.stop();
+        group.stop();
+    });
+
+    it("persists loading toasts until dismissed", () => {
+        vi.useFakeTimers();
+        const store = toast.createStore({ duration: 1000, removeDelay: 100 });
+        const group = createTestService(toast.group.machine, {
+            id: "toaster",
+            store,
+        });
+        store.loading({ title: "Uploading", closable: false });
+        const record = store.getVisibleToasts()[0]!;
+        const item = createTestService(toast.machine, {
+            ...record,
+            index: 0,
+            parent: group.service,
+        });
+
+        expect(item.state()).toBe("visible:persist");
+        vi.advanceTimersByTime(10_000);
+        expect(item.state()).toBe("visible:persist");
+
+        toast.createApi(item.service).dismiss();
+        expect(item.state()).toBe("dismissing");
+        vi.advanceTimersByTime(100);
+        expect(store.getCount()).toBe(0);
+
+        item.stop();
+        group.stop();
+    });
+
+    it("transitions promise toasts from loading to success or error", async () => {
+        const store = toast.createStore();
+        await store.promise(Promise.resolve("ok"), {
+            loading: { title: "Loading" },
+            success: (val) => ({ title: `Done: ${val}` }),
+            error: { title: "Failed" },
+        });
+        expect(store.getVisibleToasts()[0]).toMatchObject({
+            type: "success",
+            title: "Done: ok",
+        });
+    });
+
+    it("handles UPDATE_DURATION while paused and stays paused when loading resolves while hovered", () => {
+        vi.useFakeTimers();
+        try {
+            const store = toast.createStore({
+                duration: 2000,
+                removeDelay: 100,
+            });
+            const groupService = createService(toast.groupMachine, {
+                props: { id: "g-paused", store },
+            });
+            groupService.start();
+
+            const id = store.create({
+                title: "Loading...",
+                type: "loading",
+                duration: 2000,
+            });
+            const record = store.getVisibleToasts()[0]!;
+            const baseProps = {
+                ...record,
+                index: 0,
+                parent: groupService,
+                paused: true,
+            };
+            const itemService = createService(toast.machine, {
+                props: baseProps,
+            });
+            itemService.start();
+
+            // Initially in visible:persist because type === "loading"
+            expect(itemService.state.get()).toBe("visible:persist");
+
+            // Resolves to success while still paused -> must enter visible:paused, NOT auto-dismiss
+            itemService.updateProps({
+                ...baseProps,
+                id,
+                type: "success",
+                duration: 2000,
+                paused: true,
+            });
+            expect(itemService.state.get()).toBe("visible:paused");
+            vi.advanceTimersByTime(5000);
+            expect(itemService.state.get()).toBe("visible:paused");
+
+            // Updating to infinite duration while paused enters visible:persist
+            itemService.updateProps({
+                ...baseProps,
+                id,
+                type: "loading",
+                duration: Number.POSITIVE_INFINITY,
+                paused: true,
+            });
+            expect(itemService.state.get()).toBe("visible:persist");
+
+            itemService.stop();
+            groupService.stop();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

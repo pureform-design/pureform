@@ -19,7 +19,15 @@ import type {
     TagsInputContentProps,
     TagsInputRootOwnProps,
 } from "@pureform/binding-core";
-import { tagsInputMachineProps } from "@pureform/binding-web";
+import {
+    connectTagsInputWeb,
+    tagsInputMachineProps,
+} from "@pureform/binding-web";
+import type { TagsInputWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as tagsInput from "@pureform/machines/tags-input";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -45,8 +53,6 @@ import {
     type ItemInteractionSources,
     useMachineButton,
 } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createIconSlot,
@@ -71,7 +77,7 @@ type ChipAnatomy = typeof inputChipAnatomy;
 interface TagsInputContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly chips: ComponentScope<ChipAnatomy>;
-    readonly api: Accessor<tagsInput.Api<PropTypes>>;
+    readonly api: Accessor<TagsInputWebApi>;
     readonly sources: ItemInteractionSources;
     readonly error: Accessor<string | undefined>;
     /** The machine's input value as it is now, not as the last render saw it. */
@@ -137,16 +143,21 @@ function Root(props: TagsInputRootProps): JSX.Element {
     );
     const fieldsetDisabled = useFieldsetDisabled(hidden);
     const sources = itemInteractionSources();
-    const service = useMachine(tagsInput.machine, () => ({
-        id: props.id ?? id,
-        dir: dir(),
-        ...sources.machineProps,
-        ...tagsInputMachineProps(props),
-        // Zag reads a disabled fieldset only for its own form control state.
-        disabled: props.disabled || fieldsetDisabled() || undefined,
-        ...value.machineProps(),
-    }));
-    const api = createMemo(() => tagsInput.connect(service, normalizeProps));
+    const service = useFsmMachine(
+        tagsInput.machine,
+        () =>
+            ({
+                id: props.id ?? id,
+                dir: dir(),
+                ...sources.machineProps,
+                ...tagsInputMachineProps(props),
+                disabled: props.disabled || fieldsetDisabled() || undefined,
+                ...value.machineProps(),
+            }) as tagsInput.TagsInputProps,
+    );
+    const api = createMemo(() =>
+        connectTagsInputWeb(service, normalizeSolidProps, sources.machineProps),
+    );
     const scope = useComponent(tagsInputAnatomy, {
         selection: () => tagsInputSelection(props),
         testId: () => props.testId,

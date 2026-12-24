@@ -1,0 +1,346 @@
+import { createMachine } from "@pureform/fsm-core";
+
+import type {
+    SelectionListMachine,
+    SelectionListSchema,
+} from "./selection-list.types";
+
+function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+    }
+    return true;
+}
+
+export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
+    {
+        props({ props }) {
+            const selectionMode = props.selectionMode ?? "single";
+            return {
+                ...props,
+                id: props.id ?? "",
+                collection: props.collection!,
+                dir: props.dir ?? "ltr",
+                selectionMode,
+                deselectable: props.deselectable ?? selectionMode !== "single",
+                loopFocus: props.loopFocus ?? false,
+                disabled: props.disabled ?? false,
+                orientation: props.orientation ?? "vertical",
+                typeahead: props.typeahead ?? true,
+                selectOnHighlight: props.selectOnHighlight ?? false,
+                disallowSelectAll: props.disallowSelectAll ?? false,
+            };
+        },
+
+        initialState() {
+            return "idle";
+        },
+
+        context({ prop, bindable }) {
+            return {
+                value: bindable<readonly string[]>(() => ({
+                    defaultValue: prop("defaultValue") ?? [],
+                    value: prop("value"),
+                    isEqual: arraysEqual,
+                    onChange(next) {
+                        const collection = prop("collection");
+                        prop("onValueChange")?.({
+                            value: [...next],
+                            items: collection.findMany(next),
+                        });
+                    },
+                })),
+                highlightedValue: bindable<string | null>(() => ({
+                    defaultValue: prop("defaultHighlightedValue") ?? null,
+                    value: prop("highlightedValue"),
+                    onChange(next) {
+                        const collection = prop("collection");
+                        prop("onHighlightChange")?.({
+                            highlightedValue: next,
+                            highlightedItem: collection.find(next),
+                        });
+                    },
+                })),
+                focused: bindable<boolean>(() => ({
+                    defaultValue: false,
+                })),
+            };
+        },
+
+        computed: {
+            empty({ context }) {
+                return context.get("value").length === 0;
+            },
+            multiple({ prop }) {
+                const mode = prop("selectionMode");
+                return mode === "multiple" || mode === "extended";
+            },
+            selectedItems({ context, prop }) {
+                return prop("collection").findMany(context.get("value"));
+            },
+            highlightedItem({ context, prop }) {
+                return prop("collection").find(context.get("highlightedValue"));
+            },
+        },
+
+        states: {
+            idle: {
+                on: {
+                    "CONTENT.FOCUS": {
+                        guard: "isNotDisabled",
+                        actions: ["setFocused", "highlightInitial"],
+                    },
+                    "CONTENT.BLUR": {
+                        actions: ["clearFocused", "clearHighlight"],
+                    },
+                    "HIGHLIGHT.NEXT": {
+                        guard: "isNotDisabled",
+                        actions: ["highlightNext", "maybeSelectHighlighted"],
+                    },
+                    "HIGHLIGHT.PREV": {
+                        guard: "isNotDisabled",
+                        actions: ["highlightPrev", "maybeSelectHighlighted"],
+                    },
+                    "HIGHLIGHT.FIRST": {
+                        guard: "isNotDisabled",
+                        actions: ["highlightFirst", "maybeSelectHighlighted"],
+                    },
+                    "HIGHLIGHT.LAST": {
+                        guard: "isNotDisabled",
+                        actions: ["highlightLast", "maybeSelectHighlighted"],
+                    },
+                    "HIGHLIGHT.SET": {
+                        guard: "isNotDisabled",
+                        actions: ["setHighlight"],
+                    },
+                    "HIGHLIGHT.TYPEAHEAD": {
+                        guard: "canTypeahead",
+                        actions: [
+                            "highlightByTypeahead",
+                            "maybeSelectHighlighted",
+                        ],
+                    },
+                    "ITEM.SELECT": {
+                        guard: "isNotDisabled",
+                        actions: ["selectItem"],
+                    },
+                    "ITEM.CLICK": {
+                        guard: "isNotDisabled",
+                        actions: ["clickItem"],
+                    },
+                    "VALUE.SET": {
+                        actions: ["setValue"],
+                    },
+                    "VALUE.CLEAR": {
+                        actions: ["clearValue"],
+                    },
+                    "VALUE.SELECT_ALL": {
+                        guard: "canSelectAll",
+                        actions: ["selectAll"],
+                    },
+                },
+            },
+        },
+
+        implementations: {
+            guards: {
+                isNotDisabled({ prop }) {
+                    return !prop("disabled");
+                },
+                canTypeahead({ prop }) {
+                    return !prop("disabled") && prop("typeahead");
+                },
+                canSelectAll({ prop, computed }) {
+                    return (
+                        !prop("disabled") &&
+                        computed("multiple") &&
+                        !prop("disallowSelectAll")
+                    );
+                },
+            },
+
+            actions: {
+                setFocused({ context }) {
+                    context.set("focused", true);
+                },
+                clearFocused({ context }) {
+                    context.set("focused", false);
+                },
+                clearHighlight({ context }) {
+                    context.set("highlightedValue", null);
+                },
+                highlightInitial({ context, prop }) {
+                    const collection = prop("collection");
+                    const current = context.get("highlightedValue");
+                    if (
+                        current !== null &&
+                        collection.has(current) &&
+                        !collection.getItemDisabled(collection.find(current))
+                    ) {
+                        return;
+                    }
+                    const selected = context
+                        .get("value")
+                        .find(
+                            (v) =>
+                                collection.has(v) &&
+                                !collection.getItemDisabled(collection.find(v)),
+                        );
+                    context.set(
+                        "highlightedValue",
+                        selected ?? collection.firstValue,
+                    );
+                },
+                highlightNext({ context, prop }) {
+                    const collection = prop("collection");
+                    const current = context.get("highlightedValue");
+                    let next = collection.getNextValue(current);
+                    if (next === null && prop("loopFocus")) {
+                        next = collection.firstValue;
+                    }
+                    if (next !== null) {
+                        context.set("highlightedValue", next);
+                    }
+                },
+                highlightPrev({ context, prop }) {
+                    const collection = prop("collection");
+                    const current = context.get("highlightedValue");
+                    let prev = collection.getPreviousValue(current);
+                    if (prev === null && prop("loopFocus")) {
+                        prev = collection.lastValue;
+                    }
+                    if (prev !== null) {
+                        context.set("highlightedValue", prev);
+                    }
+                },
+                highlightFirst({ context, prop }) {
+                    const first = prop("collection").firstValue;
+                    if (first !== null) {
+                        context.set("highlightedValue", first);
+                    }
+                },
+                highlightLast({ context, prop }) {
+                    const last = prop("collection").lastValue;
+                    if (last !== null) {
+                        context.set("highlightedValue", last);
+                    }
+                },
+                setHighlight({ context, event, prop }) {
+                    if (event.type !== "HIGHLIGHT.SET") return;
+                    if (event.value === null) {
+                        context.set("highlightedValue", null);
+                        return;
+                    }
+                    const collection = prop("collection");
+                    const item = collection.find(event.value);
+                    if (item === null || collection.getItemDisabled(item)) {
+                        return;
+                    }
+                    context.set("highlightedValue", event.value);
+                },
+                highlightByTypeahead({ context, event, prop }) {
+                    if (event.type !== "HIGHLIGHT.TYPEAHEAD") return;
+                    const match = prop("collection").getByTypeahead(
+                        event.query,
+                        context.get("highlightedValue"),
+                    );
+                    if (match !== null) {
+                        context.set("highlightedValue", match);
+                    }
+                },
+                maybeSelectHighlighted({ context, prop }) {
+                    if (!prop("selectOnHighlight")) return;
+                    const mode = prop("selectionMode");
+                    if (mode === "none") return;
+                    const highlighted = context.get("highlightedValue");
+                    if (highlighted !== null) {
+                        context.set("value", [highlighted]);
+                    }
+                },
+                selectItem({ context, event, prop }) {
+                    if (event.type !== "ITEM.SELECT") return;
+                    applySelect(
+                        context,
+                        prop,
+                        event.value,
+                        Boolean(event.replace),
+                    );
+                },
+                clickItem({ context, event, prop }) {
+                    if (event.type !== "ITEM.CLICK") return;
+                    const collection = prop("collection");
+                    const item = collection.find(event.value);
+                    if (item === null || collection.getItemDisabled(item)) {
+                        return;
+                    }
+                    if (context.get("focused")) {
+                        context.set("highlightedValue", event.value);
+                    }
+                    applySelect(context, prop, event.value, false);
+                },
+                setValue({ context, event }) {
+                    if (event.type !== "VALUE.SET") return;
+                    context.set("value", [...event.value]);
+                },
+                clearValue({ context }) {
+                    context.set("value", []);
+                },
+                selectAll({ context, prop }) {
+                    const collection = prop("collection");
+                    const all: string[] = [];
+                    for (const item of collection.items) {
+                        if (!collection.getItemDisabled(item)) {
+                            const val = collection.getItemValue(item);
+                            if (val !== null) all.push(val);
+                        }
+                    }
+                    context.set("value", all);
+                },
+            },
+        },
+    },
+);
+
+function applySelect(
+    context: {
+        get(key: "value"): readonly string[];
+        set(key: "value", val: readonly string[]): void;
+    },
+    prop: {
+        (key: "collection"): SelectionListSchema["props"]["collection"];
+        (key: "selectionMode"): SelectionListSchema["props"]["selectionMode"];
+        (key: "deselectable"): boolean;
+    },
+    target: string,
+    replace: boolean,
+): void {
+    const mode = prop("selectionMode");
+    if (mode === "none") return;
+    const collection = prop("collection");
+    const item = collection.find(target);
+    if (item === null || collection.getItemDisabled(item)) return;
+
+    const current = context.get("value");
+    const alreadySelected = current.includes(target);
+
+    if (mode === "single" || replace) {
+        if (alreadySelected && prop("deselectable")) {
+            context.set("value", []);
+        } else if (!alreadySelected || current.length !== 1) {
+            context.set("value", [target]);
+        }
+        return;
+    }
+
+    if (alreadySelected) {
+        if (prop("deselectable")) {
+            context.set(
+                "value",
+                current.filter((v) => v !== target),
+            );
+        }
+    } else {
+        context.set("value", [...current, target]);
+    }
+}

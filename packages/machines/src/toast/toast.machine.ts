@@ -1,0 +1,387 @@
+import { createMachine } from "@pureform/fsm-core";
+
+import type {
+    ToastGroupMachine,
+    ToastGroupSchema,
+    ToastItemMachine,
+    ToastItemSchema,
+} from "./toast.types";
+
+export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
+    props({ props }) {
+        return {
+            ...props,
+            id: props.id ?? "",
+            store: props.store!,
+            dir: props.dir ?? "ltr",
+        };
+    },
+
+    initialState() {
+        return "idle";
+    },
+
+    context({ prop, bindable }) {
+        return {
+            toasts: bindable(() => ({
+                defaultValue: prop("store").getVisibleToasts(),
+            })),
+            expanded: bindable(() => ({
+                defaultValue: false,
+            })),
+            version: bindable(() => ({
+                defaultValue: 0,
+            })),
+        };
+    },
+
+    computed: {
+        count({ context }) {
+            return context.get("toasts").length;
+        },
+        placement({ prop }) {
+            return prop("store").attrs.placement;
+        },
+        overlap({ prop }) {
+            return prop("store").attrs.overlap;
+        },
+        gap({ prop }) {
+            return prop("store").attrs.gap;
+        },
+    },
+
+    effects: ["subscribeToStore"],
+
+    on: {
+        "STORE.SYNC": {
+            actions: ["syncFromStore"],
+        },
+        DISMISS: {
+            actions: ["dismissOne"],
+        },
+        DISMISS_ALL: {
+            actions: ["dismissAll"],
+        },
+        PAUSE_ALL: {
+            actions: ["pauseAll"],
+        },
+        RESUME_ALL: {
+            actions: ["resumeAll"],
+        },
+    },
+
+    states: {
+        idle: {
+            on: {
+                "GROUP.POINTER_ENTER": {
+                    target: "expanded",
+                    actions: ["setExpanded", "pauseAll"],
+                },
+                "GROUP.FOCUS": {
+                    target: "expanded",
+                    actions: ["setExpanded", "pauseAll"],
+                },
+            },
+        },
+        expanded: {
+            on: {
+                "GROUP.POINTER_LEAVE": {
+                    target: "idle",
+                    actions: ["clearExpanded", "resumeAll"],
+                },
+                "GROUP.BLUR": {
+                    target: "idle",
+                    actions: ["clearExpanded", "resumeAll"],
+                },
+            },
+        },
+    },
+
+    implementations: {
+        effects: {
+            subscribeToStore({ prop, send }) {
+                const store = prop("store");
+                return store.subscribe(() => {
+                    send({ type: "STORE.SYNC" });
+                });
+            },
+        },
+        actions: {
+            syncFromStore({ context, prop }) {
+                context.set("toasts", prop("store").getVisibleToasts());
+                context.set("version", context.get("version") + 1);
+            },
+            setExpanded({ context }) {
+                context.set("expanded", true);
+            },
+            clearExpanded({ context }) {
+                context.set("expanded", false);
+            },
+            dismissOne({ event, prop }) {
+                if (event.type !== "DISMISS") return;
+                prop("store").dismiss(event.id);
+            },
+            dismissAll({ prop }) {
+                prop("store").dismiss();
+            },
+            pauseAll({ prop }) {
+                prop("store").pause();
+            },
+            resumeAll({ prop }) {
+                prop("store").resume();
+            },
+        },
+    },
+});
+
+function isInfiniteDuration(duration: number, type: string): boolean {
+    return type === "loading" || !Number.isFinite(duration);
+}
+
+export const machine: ToastItemMachine = createMachine<ToastItemSchema>({
+    props({ props }) {
+        return {
+            ...props,
+            id: props.id ?? "",
+            type: props.type ?? "info",
+            duration: props.duration ?? 5000,
+            removeDelay: props.removeDelay ?? 200,
+            closable: props.closable ?? true,
+            createdAt: props.createdAt ?? Date.now(),
+            index: props.index ?? 0,
+            parent: props.parent!,
+            dir: props.dir ?? "ltr",
+        };
+    },
+
+    initialState({ prop }) {
+        if (prop("dismissing")) return "dismissing";
+        if (isInfiniteDuration(prop("duration"), prop("type"))) {
+            return "visible:persist";
+        }
+        return prop("paused") ? "visible:paused" : "visible";
+    },
+
+    context({ prop, bindable }) {
+        return {
+            remaining: bindable(() => ({
+                defaultValue: prop("duration"),
+            })),
+            createdAt: bindable(() => ({
+                defaultValue: Date.now(),
+            })),
+            mounted: bindable(() => ({
+                defaultValue: false,
+            })),
+        };
+    },
+
+    computed: {
+        frontmost({ prop }) {
+            return prop("index") === 0;
+        },
+        stacked({ prop }) {
+            const parent = prop("parent");
+            return (
+                parent.computed("overlap") && !parent.context.get("expanded")
+            );
+        },
+        height({ prop }) {
+            return prop("parent").prop("store").getHeight(prop("id"));
+        },
+        offset({ prop }) {
+            const parent = prop("parent");
+            const store = parent.prop("store");
+            const toasts = parent.context.get("toasts");
+            const index = prop("index");
+            const gap = parent.computed("gap");
+            let total = 0;
+            for (let i = 0; i < index && i < toasts.length; i++) {
+                total += store.getHeight(toasts[i]!.id) + gap;
+            }
+            return total;
+        },
+        zIndex({ prop }) {
+            const count = prop("parent").computed("count");
+            return Math.max(1, count - prop("index"));
+        },
+        placement({ prop }) {
+            return prop("parent").computed("placement");
+        },
+    },
+
+    watch({ prop, send, state, track }) {
+        track(
+            () => [prop("dismissing")],
+            () => {
+                if (prop("dismissing") && !state.matches("dismissing")) {
+                    send({ type: "DISMISS" });
+                }
+            },
+        );
+        track(
+            () => [prop("paused")],
+            () => {
+                if (prop("paused") && state.matches("visible")) {
+                    send({ type: "PAUSE" });
+                } else if (!prop("paused") && state.matches("visible:paused")) {
+                    send({ type: "RESUME" });
+                }
+            },
+        );
+        track(
+            () => [prop("duration"), prop("type")],
+            () => {
+                send({ type: "UPDATE_DURATION", duration: prop("duration") });
+            },
+        );
+    },
+
+    on: {
+        MOUNT: {
+            actions: ["setMounted"],
+        },
+    },
+
+    states: {
+        visible: {
+            effects: ["waitForDuration"],
+            on: {
+                PAUSE: {
+                    target: "visible:paused",
+                    actions: ["recordRemaining"],
+                },
+                DISMISS: {
+                    target: "dismissing",
+                    actions: ["markDismissing"],
+                },
+                UPDATE_DURATION: [
+                    {
+                        guard: "isInfinite",
+                        target: "visible:persist",
+                    },
+                    {
+                        target: "visible",
+                        reenter: true,
+                        actions: ["resetDuration"],
+                    },
+                ],
+            },
+        },
+
+        "visible:paused": {
+            on: {
+                RESUME: {
+                    target: "visible",
+                    actions: ["stampNow"],
+                },
+                DISMISS: {
+                    target: "dismissing",
+                    actions: ["markDismissing"],
+                },
+                UPDATE_DURATION: [
+                    {
+                        guard: "isInfinite",
+                        target: "visible:persist",
+                    },
+                    {
+                        actions: ["resetDuration"],
+                    },
+                ],
+            },
+        },
+
+        "visible:persist": {
+            on: {
+                DISMISS: {
+                    target: "dismissing",
+                    actions: ["markDismissing"],
+                },
+                UPDATE_DURATION: [
+                    {
+                        guard: "isFiniteAndPaused",
+                        target: "visible:paused",
+                        actions: ["resetDuration"],
+                    },
+                    {
+                        guard: "isFinite",
+                        target: "visible",
+                        actions: ["resetDuration"],
+                    },
+                ],
+            },
+        },
+
+        dismissing: {
+            effects: ["waitForRemoveDelay"],
+            on: {
+                REMOVE: {
+                    target: "unmounted",
+                    actions: ["removeFromStore"],
+                },
+            },
+        },
+
+        unmounted: {},
+    },
+
+    implementations: {
+        guards: {
+            isInfinite({ prop }) {
+                return isInfiniteDuration(prop("duration"), prop("type"));
+            },
+            isFinite({ prop }) {
+                return !isInfiniteDuration(prop("duration"), prop("type"));
+            },
+            isFiniteAndPaused({ prop }) {
+                return (
+                    !isInfiniteDuration(prop("duration"), prop("type")) &&
+                    Boolean(prop("paused"))
+                );
+            },
+        },
+
+        effects: {
+            waitForDuration({ context, send }) {
+                const remaining = context.get("remaining");
+                if (!Number.isFinite(remaining)) return;
+                const delay = Math.max(0, remaining);
+                const timer = setTimeout(() => {
+                    send({ type: "DISMISS" });
+                }, delay);
+                return () => clearTimeout(timer);
+            },
+            waitForRemoveDelay({ prop, send }) {
+                const delay = Math.max(0, prop("removeDelay"));
+                const timer = setTimeout(() => {
+                    send({ type: "REMOVE" });
+                }, delay);
+                return () => clearTimeout(timer);
+            },
+        },
+
+        actions: {
+            setMounted({ context }) {
+                context.set("mounted", true);
+            },
+            recordRemaining({ context }) {
+                const elapsed = Date.now() - context.get("createdAt");
+                const next = Math.max(0, context.get("remaining") - elapsed);
+                context.set("remaining", next);
+            },
+            stampNow({ context }) {
+                context.set("createdAt", Date.now());
+            },
+            resetDuration({ context, prop }) {
+                context.set("remaining", prop("duration"));
+                context.set("createdAt", Date.now());
+            },
+            markDismissing({ prop }) {
+                prop("parent").prop("store").dismiss(prop("id"));
+            },
+            removeFromStore({ prop }) {
+                prop("parent").prop("store").remove(prop("id"));
+            },
+        },
+    },
+});

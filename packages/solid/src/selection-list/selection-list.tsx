@@ -13,14 +13,29 @@ import type {
     SelectionListItem,
     SelectionListRootOwnProps,
 } from "@pureform/binding-core";
-import { overDefaults, selectionListMachineProps } from "@pureform/binding-web";
+import {
+    connectSelectionListWeb,
+    overDefaults,
+    selectionListMachineProps,
+} from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as selectionList from "@pureform/machines/selection-list";
 import type { JSX } from "@solidjs/web";
-import { createMemo, createUniqueId, For, merge, omit } from "solid-js";
+import {
+    createMemo,
+    createUniqueId,
+    For,
+    merge,
+    omit,
+    onCleanup,
+    untrack,
+} from "solid-js";
 
 import { useControllable } from "../controllable";
 import { itemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
 import { ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import { List } from "../list/list";
@@ -94,17 +109,31 @@ export function SelectionList(props: SelectionListProps): JSX.Element {
         selectionList.collection({ items: selectionListOptions(items()) }),
     );
     const sources = itemInteractionSources();
-    const service = useMachine(selectionList.machine, () => ({
-        id: props.id ?? id,
-        ...sources.machineProps,
-        dir: dir(),
-        collection: collection(),
-        ...selectionListMachineProps(props),
-        ...value.machineProps(),
-    }));
-    const api = createMemo(() =>
-        selectionList.connect(service, normalizeProps),
+    const service = useFsmMachine(
+        selectionList.machine,
+        () =>
+            ({
+                id: props.id ?? id,
+                ...sources.machineProps,
+                dir: dir(),
+                collection: collection(),
+                ...selectionListMachineProps(props),
+                ...value.machineProps(),
+            }) as selectionList.SelectionListProps,
     );
+    const api = createMemo(() =>
+        connectSelectionListWeb(
+            service,
+            normalizeSolidProps,
+            sources.machineProps,
+        ),
+    );
+    onCleanup(() => {
+        const ref = untrack(() => api().getContentProps()["ref"]);
+        if (typeof ref === "function") {
+            (ref as (el: HTMLElement | null) => void)(null);
+        }
+    });
     const slots = createSlotProps<
         typeof listAnatomy,
         never,
@@ -124,6 +153,15 @@ export function SelectionList(props: SelectionListProps): JSX.Element {
         ),
         root,
         () => api().getContentProps(),
+        {
+            get ref() {
+                return [
+                    props.ref,
+                    (root as { ref?: unknown }).ref,
+                    untrack(() => api().getContentProps()["ref"]),
+                ];
+            },
+        },
     ) as ListRootProps;
     return (
         <List.Root {...list}>

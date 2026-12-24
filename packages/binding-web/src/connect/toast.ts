@@ -1,0 +1,316 @@
+// Web DOM connectors for the pure toast group and toast item machines.
+// Zero Zag imports.
+
+import { dataAttr } from "@pureform/fsm-web";
+import { createToastApi, createToastGroupApi } from "@pureform/machines/toast";
+import type {
+    ToastGroupApi,
+    ToastGroupService,
+    ToastItemApi,
+    ToastItemService,
+    ToastPlacement,
+} from "@pureform/machines/toast";
+
+import type { WebNormalizeProps } from "./button";
+
+type Direction = "ltr" | "rtl";
+
+export interface ToastGroupWebApi<T = unknown> extends ToastGroupApi<T> {
+    getGroupProps(props?: {
+        readonly label?: string | undefined;
+    }): Record<string, unknown>;
+}
+
+export interface ToastWebApi<T = unknown> extends ToastItemApi<T> {
+    getRootProps(): Record<string, unknown>;
+    getGhostBeforeProps(): Record<string, unknown>;
+    getGhostAfterProps(): Record<string, unknown>;
+    getIconProps(): Record<string, unknown>;
+    getTitleProps(): Record<string, unknown>;
+    getDescriptionProps(): Record<string, unknown>;
+    getActionTriggerProps(): Record<string, unknown>;
+    getCloseTriggerProps(): Record<string, unknown>;
+}
+
+function groupPlacementStyle(
+    placement: ToastPlacement,
+    dir: Direction,
+    offsets: {
+        readonly left: string;
+        readonly right: string;
+        readonly top: string;
+        readonly bottom: string;
+    },
+): Record<string, string | number> {
+    const isTop = placement.startsWith("top");
+    const isStart = placement.endsWith("start");
+    const isEnd = placement.endsWith("end");
+    const isCenter = !isStart && !isEnd;
+
+    const style: Record<string, string | number> = {
+        position: "fixed",
+        display: "flex",
+        flexDirection: isTop ? "column" : "column-reverse",
+        pointerEvents: "none",
+    };
+
+    if (isTop) {
+        style["top"] = offsets.top;
+    } else {
+        style["bottom"] = offsets.bottom;
+    }
+
+    if (isCenter) {
+        style["left"] = "50%";
+        style["transform"] = "translateX(-50%)";
+        style["alignItems"] = "center";
+    } else {
+        const physicalLeft =
+            (isStart && dir === "ltr") || (isEnd && dir === "rtl");
+        if (physicalLeft) {
+            style["left"] = offsets.left;
+            style["alignItems"] = "flex-start";
+        } else {
+            style["right"] = offsets.right;
+            style["alignItems"] = "flex-end";
+        }
+    }
+
+    return style;
+}
+
+export function connectToastGroupWeb<T = unknown>(
+    service: ToastGroupService<T>,
+    normalize: WebNormalizeProps = (props) => props,
+): ToastGroupWebApi<T> {
+    const api = createToastGroupApi(service);
+
+    return {
+        ...api,
+
+        getGroupProps(props?: { readonly label?: string | undefined }) {
+            const label = props?.label
+                ? `Notifications ${props.label}`
+                : "Notifications";
+            return normalize({
+                id: `toast-group:${service.prop("id")}`,
+                role: "region",
+                tabIndex: -1,
+                dir: api.dir,
+                "aria-label": label,
+                "aria-live": "polite",
+                "data-scope": "toast",
+                "data-part": "group",
+                "data-placement": api.placement,
+                style: groupPlacementStyle(
+                    api.placement,
+                    api.dir,
+                    api.store.attrs.offsets,
+                ),
+                onPointerEnter() {
+                    service.send({ type: "GROUP.POINTER_ENTER" });
+                },
+                onPointerLeave() {
+                    service.send({ type: "GROUP.POINTER_LEAVE" });
+                },
+                onFocus() {
+                    service.send({ type: "GROUP.FOCUS" });
+                },
+                onBlur(event: FocusEvent) {
+                    const current = event.currentTarget as HTMLElement | null;
+                    const related = event.relatedTarget as Node | null;
+                    if (related && current?.contains(related)) return;
+                    service.send({ type: "GROUP.BLUR" });
+                },
+                onKeyDown(event: KeyboardEvent) {
+                    if (event.key === "Escape") {
+                        const front = api.getToasts()[0];
+                        if (front && front.closable) {
+                            event.preventDefault();
+                            service.send({ type: "DISMISS", id: front.id });
+                        }
+                    }
+                },
+            });
+        },
+    };
+}
+
+interface ToastHeightObserver {
+    element: HTMLElement | null;
+    observer: ResizeObserver | undefined;
+    setHeight: (height: number) => void;
+    readonly rootRef: (el: HTMLElement | null) => void;
+}
+
+const observersByService = new WeakMap<object, ToastHeightObserver>();
+
+function getObserver<T>(
+    service: ToastItemService<T>,
+    setHeight: (height: number) => void,
+): ToastHeightObserver {
+    const key = (service as { readonly refs?: object }).refs ?? service;
+    let entry = observersByService.get(key);
+    if (!entry) {
+        const obs: ToastHeightObserver = {
+            element: null,
+            observer: undefined,
+            setHeight,
+            rootRef(el: HTMLElement | null) {
+                if (obs.element === el) return;
+                obs.observer?.disconnect();
+                obs.observer = undefined;
+                obs.element = el;
+                if (!el) return;
+
+                service.send({ type: "MOUNT" });
+                const measure = () => {
+                    const h = el.getBoundingClientRect().height;
+                    if (h > 0) obs.setHeight(h);
+                };
+                measure();
+                if (typeof ResizeObserver === "function") {
+                    const ro = new ResizeObserver(measure);
+                    ro.observe(el);
+                    obs.observer = ro;
+                }
+            },
+        };
+        entry = obs;
+        observersByService.set(key, entry);
+    } else {
+        entry.setHeight = setHeight;
+    }
+    return entry;
+}
+
+export function connectToastWeb<T = unknown>(
+    service: ToastItemService<T>,
+    normalize: WebNormalizeProps = (props) => props,
+): ToastWebApi<T> {
+    const api = createToastApi(service);
+    const heightEntry = getObserver(service, (h) => api.setHeight(h));
+
+    const isTop = api.placement.startsWith("top");
+    const sign = isTop ? 1 : -1;
+    const y = api.stacked ? sign * api.index * 8 : sign * api.offset;
+    const scale = api.stacked ? Math.max(0.85, 1 - api.index * 0.05) : 1;
+    const opacity = api.open ? 1 : 0;
+
+    return {
+        ...api,
+
+        getRootProps() {
+            return normalize({
+                ref: heightEntry.rootRef,
+                id: api.ids.root,
+                role: "status",
+                tabIndex: 0,
+                dir: api.dir,
+                "aria-atomic": "true",
+                "aria-labelledby":
+                    api.title !== undefined ? api.ids.title : undefined,
+                "aria-describedby":
+                    api.description !== undefined
+                        ? api.ids.description
+                        : undefined,
+                "data-scope": "toast",
+                "data-part": "root",
+                "data-type": api.type,
+                "data-state": api.open ? "open" : "closed",
+                "data-placement": api.placement,
+                "data-mounted": dataAttr(api.mounted),
+                "data-front": dataAttr(api.frontmost),
+                "data-stacked": dataAttr(api.stacked),
+                "data-first": dataAttr(api.frontmost),
+                "data-paused": dataAttr(api.paused),
+                style: {
+                    position: "relative",
+                    pointerEvents: "auto",
+                    "--index": api.index,
+                    "--z-index": api.zIndex,
+                    "--offset": `${api.offset}px`,
+                    "--x": "0px",
+                    "--y": `${y}px`,
+                    "--scale": scale,
+                    "--opacity": opacity,
+                    "--height": api.height > 0 ? `${api.height}px` : "auto",
+                },
+            });
+        },
+
+        getGhostBeforeProps() {
+            return normalize({
+                "data-ghost": "before",
+                "aria-hidden": "true",
+                style: {
+                    position: "absolute",
+                    inset: "0",
+                    pointerEvents: "none",
+                },
+            });
+        },
+
+        getGhostAfterProps() {
+            return normalize({
+                "data-ghost": "after",
+                "aria-hidden": "true",
+                style: {
+                    position: "absolute",
+                    inset: "0",
+                    pointerEvents: "none",
+                },
+            });
+        },
+
+        getIconProps() {
+            return normalize({
+                "data-scope": "toast",
+                "data-part": "icon",
+                "data-type": api.type,
+                "aria-hidden": "true",
+            });
+        },
+
+        getTitleProps() {
+            return normalize({
+                id: api.ids.title,
+                "data-scope": "toast",
+                "data-part": "title",
+            });
+        },
+
+        getDescriptionProps() {
+            return normalize({
+                id: api.ids.description,
+                "data-scope": "toast",
+                "data-part": "description",
+            });
+        },
+
+        getActionTriggerProps() {
+            return normalize({
+                id: api.ids.actionTrigger,
+                type: "button",
+                "data-scope": "toast",
+                "data-part": "action-trigger",
+                onClick() {
+                    api.action?.onClick();
+                    api.dismiss();
+                },
+            });
+        },
+
+        getCloseTriggerProps() {
+            return normalize({
+                id: api.ids.closeTrigger,
+                type: "button",
+                "data-scope": "toast",
+                "data-part": "close-trigger",
+                onClick() {
+                    api.dismiss();
+                },
+            });
+        },
+    };
+}

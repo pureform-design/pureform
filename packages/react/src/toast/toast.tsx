@@ -17,13 +17,17 @@ import type {
     ToasterOwnProps,
     ToastInstances,
 } from "@pureform/binding-core";
-import { TOAST_STACK_STYLE, toastGroupStyle } from "@pureform/binding-web";
-import { toasterOptions } from "@pureform/binding-web";
-import type { ToasterOptions } from "@pureform/binding-web";
-import { toastSwipeToDismiss } from "@pureform/binding-web";
+import {
+    connectToastGroupWeb,
+    connectToastWeb,
+    TOAST_STACK_STYLE,
+    toastGroupStyle,
+    toasterOptions,
+    toastSwipeToDismiss,
+} from "@pureform/binding-web";
+import type { ToasterOptions, ToastWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as toast from "@pureform/machines/toast";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type CSSProperties,
     type ReactNode,
@@ -34,7 +38,6 @@ import {
 
 import { CloseIcon, ToastIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -44,7 +47,7 @@ import { useDirection } from "../provider";
 
 type Anatomy = typeof toastAnatomy;
 
-/** A toaster: Zag's toast store. Call `create`, `success`, `error`, `warning`, `info`, `loading`,
+/** A toaster: the toast store. Call `create`, `success`, `error`, `warning`, `info`, `loading`,
  *  `promise`, `update` and `dismiss` on it. */
 export type ToastStore = toast.Store<ReactNode>;
 
@@ -57,13 +60,13 @@ export const createToaster = (options?: ToasterOptions): ToastStore =>
 export type ToastData = toast.Props<ReactNode>;
 
 interface GroupContextValue {
-    readonly service: toast.GroupService;
+    readonly service: toast.GroupService<ReactNode>;
     readonly props: ToasterOwnProps;
 }
 
 interface ToastContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: toast.Api<PropTypes>;
+    readonly api: ToastWebApi<ReactNode>;
 }
 
 const groupContext = createPartContext<GroupContextValue>("Toast");
@@ -83,12 +86,12 @@ export interface ToastGroupProps
 function Group(props: ToastGroupProps): ReactNode {
     const id = useId();
     const dir = useDirection();
-    const service = useMachine(toast.group.machine, {
+    const service = useFsmMachine(toast.group.machine, {
         id,
         dir,
-        store: props.toaster,
-    });
-    const api = toast.group.connect(service, normalizeProps);
+        store: props.toaster as toast.Store<unknown>,
+    }) as unknown as toast.GroupService<ReactNode>;
+    const api = connectToastGroupWeb(service);
     const group = api.getGroupProps({ label: props.label }) as {
         style?: CSSProperties;
     };
@@ -142,13 +145,13 @@ function Root({
 }: ToastRootProps): ReactNode {
     const group = groupContext.use("Root");
     const dir = useDirection();
-    const service = useMachine(toast.machine, {
+    const service = useFsmMachine(toast.machine, {
         ...data,
         dir,
         index,
-        parent: group.service,
-    });
-    const api = toast.connect(service, normalizeProps);
+        parent: group.service as unknown as toast.GroupService<unknown>,
+    }) as unknown as toast.Service<ReactNode>;
+    const api = connectToastWeb(service);
     const scope = useComponent(toastAnatomy, {
         selection: toastSelection(api.type, group.props),
         testId: group.props.testId,

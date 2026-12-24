@@ -18,10 +18,13 @@ import type {
     TagsInputContentProps,
     TagsInputRootOwnProps,
 } from "@pureform/binding-core";
-import { tagsInputMachineProps } from "@pureform/binding-web";
+import {
+    connectTagsInputWeb,
+    tagsInputMachineProps,
+} from "@pureform/binding-web";
+import type { TagsInputWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as tagsInput from "@pureform/machines/tags-input";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId, useState } from "react";
 
 import { useControllable } from "../controllable";
@@ -30,7 +33,6 @@ import { useFieldsetDisabled } from "../form";
 import { CloseIcon } from "../glyphs";
 import { useItemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -45,7 +47,7 @@ type ChipAnatomy = typeof inputChipAnatomy;
 interface TagsInputContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly chips: ComponentScope<ChipAnatomy>;
-    readonly api: tagsInput.Api<PropTypes>;
+    readonly api: TagsInputWebApi;
     readonly sources: ItemInteractionSources;
     readonly error: string | undefined;
 }
@@ -108,16 +110,15 @@ function Root(props: TagsInputRootProps): ReactNode {
     const [hidden, setHidden] = useState<HTMLInputElement | null>(null);
     const fieldsetDisabled = useFieldsetDisabled(hidden);
     const sources = useItemInteractionSources();
-    const service = useMachine(tagsInput.machine, {
+    const service = useFsmMachine(tagsInput.machine, {
         id: props.id ?? id,
         dir,
         ...sources.machineProps,
         ...tagsInputMachineProps(props),
-        // Zag reads a disabled fieldset only for its own form control state.
         disabled: props.disabled || fieldsetDisabled || undefined,
         ...value.machineProps,
-    });
-    const api = tagsInput.connect(service, normalizeProps);
+    } as tagsInput.TagsInputProps);
+    const api = connectTagsInputWeb(service, undefined, sources.machineProps);
     const scope = useComponent(tagsInputAnatomy, {
         selection: tagsInputSelection(props),
         testId: props.testId,

@@ -16,16 +16,18 @@ import type {
     CodeFieldRootOwnProps,
     CodeFieldValueDetails,
 } from "@pureform/binding-core";
-import { codeFieldMachineProps } from "@pureform/binding-web";
+import {
+    codeFieldMachineProps,
+    connectPinInputWeb,
+} from "@pureform/binding-web";
+import type { PinInputWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as pinInput from "@pureform/machines/pin-input";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId, useState } from "react";
 
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled } from "../form";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -38,7 +40,7 @@ type Anatomy = typeof codeFieldAnatomy;
 /** What Root shares with its parts. */
 interface CodeFieldContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: pinInput.Api<PropTypes>;
+    readonly api: PinInputWebApi;
     readonly error: string | undefined;
 }
 
@@ -75,16 +77,15 @@ function Root(props: CodeFieldRootProps): ReactNode {
         props,
     );
     const [hidden, setHidden] = useState<HTMLInputElement | null>(null);
-    // Zag's pin input doesn't follow a disabled fieldset.
     const fieldsetDisabled = useFieldsetDisabled(hidden);
-    const service = useMachine(pinInput.machine, {
+    const service = useFsmMachine(pinInput.machine, {
         id: props.id ?? id,
         dir,
         ...codeFieldMachineProps(props),
         disabled: props.disabled || fieldsetDisabled || undefined,
         ...value.machineProps,
-    });
-    const api = pinInput.connect(service, normalizeProps);
+    } as pinInput.PinInputProps);
+    const api = connectPinInputWeb(service);
     const scope = useComponent(codeFieldAnatomy, {
         selection: codeFieldSelection(props),
         testId: props.testId,
