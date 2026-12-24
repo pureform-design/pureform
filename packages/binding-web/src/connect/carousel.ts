@@ -185,6 +185,16 @@ export function connectCarouselWeb(
 
     const isControlled = () => service.prop("page") !== undefined;
 
+    const restoreIfRejected = (group: HTMLElement | null, landed: number) => {
+        if (!isControlled()) return;
+        queueMicrotask(() => {
+            if (drag.pointerId !== null) return;
+            const currentPage = carousel.createApi(service).page;
+            if (currentPage === landed) return;
+            programmaticScroll(group, currentPage, true);
+        });
+    };
+
     const syncScroll = (instant?: boolean) => {
         const page = api.page;
         if (drag.lastSyncedPage === page) return;
@@ -331,6 +341,7 @@ export function connectCarouselWeb(
                     if (landed === undefined || landed === api.page) return;
                     drag.lastSyncedPage = landed;
                     service.send({ type: "PAGE.SET", page: landed });
+                    restoreIfRejected(group, landed);
                 },
                 onScrollEnd() {
                     clearProgrammatic();
@@ -375,6 +386,7 @@ export function connectCarouselWeb(
                     );
                     if (landed !== undefined) drag.lastSyncedPage = landed;
                     api.endDrag(landed);
+                    if (landed !== undefined) restoreIfRejected(group, landed);
                 },
                 onPointerCancel(event: PointerEvent) {
                     if (drag.pointerId !== event.pointerId) return;
@@ -388,6 +400,7 @@ export function connectCarouselWeb(
                     );
                     if (landed !== undefined) drag.lastSyncedPage = landed;
                     api.endDrag(landed);
+                    if (landed !== undefined) restoreIfRejected(group, landed);
                 },
             });
         },
