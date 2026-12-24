@@ -194,6 +194,12 @@ function ItemGroup(props: CarouselPartProps): JSX.Element {
     const { scope, api, setMetrics } = context.use("ItemGroup");
     let stop: (() => void) | undefined;
     onCleanup(() => stop?.());
+    createEffect(
+        () => api(),
+        (current) => {
+            current.syncScroll();
+        },
+    );
     const rest = omit(props, "unstyled");
     return scope.render("itemGroup", {
         element: "div",
@@ -215,6 +221,12 @@ function Item(props: CarouselItemProps): JSX.Element {
         () => [props.index, props.aspectRatio] as const,
         ([at, ratio]) => {
             setAspectRatio(at, ratio);
+        },
+    );
+    createEffect(
+        () => [props.index, api()] as const,
+        ([at, current]) => {
+            if (at === current.page) current.syncScroll();
         },
     );
     const rest = omit(props, "unstyled", "index", "aspectRatio");

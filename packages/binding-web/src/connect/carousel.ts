@@ -110,10 +110,9 @@ function scrollGroupToIndex(
 ): boolean {
     if (!group) return false;
     const items = [...group.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
-    if (items.length === 0) return false;
-    const clamped = Math.min(Math.max(index, 0), items.length - 1);
+    if (index < 0 || index >= items.length) return false;
     const first = items[0]!;
-    const target = items[clamped]!;
+    const target = items[index]!;
     const behavior: ScrollBehavior = instant ? "instant" : "smooth";
     if (orientation === "horizontal") {
         const left =

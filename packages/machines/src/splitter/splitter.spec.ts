@@ -104,4 +104,38 @@ describe("splitter machine", () => {
         expect(splitter.createApi(controlled).size).toEqual([30, 70]);
         controlled.stop();
     });
+
+    it("resolves pixel defaultSize when moveDrag first supplies room", () => {
+        const service = createService(splitter.machine, {
+            props: {
+                id: "s-move-room",
+                panels,
+                defaultSize: ["200px", "800px"],
+            },
+        });
+        service.start();
+        const api = splitter.createApi(service);
+        api.startDrag("list:detail");
+        api.moveDrag(0, 1000);
+        api.endDrag();
+        expect(splitter.createApi(service).size).toEqual([20, 80]);
+        service.stop();
+    });
+
+    it("preserves user-resized panel proportions when panels are added", () => {
+        const service = createService(splitter.machine, {
+            props: { id: "s-add", panels },
+        });
+        service.start();
+        splitter.createApi(service).setSize([70, 30]);
+        service.updateProps({
+            id: "s-add",
+            panels: [...panels, { id: "extra" }],
+        });
+        const next = splitter.createApi(service).size;
+        expect(next).toHaveLength(3);
+        expect(next[0]! / next[1]!).toBeCloseTo(70 / 30, 5);
+        expect(next[0]! + next[1]! + next[2]!).toBeCloseTo(100, 5);
+        service.stop();
+    });
 });

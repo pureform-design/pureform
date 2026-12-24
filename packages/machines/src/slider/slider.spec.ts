@@ -131,4 +131,33 @@ describe("slider machine", () => {
         expect(slider.createApi(service).focusedIndex).toBe(-1);
         service.stop();
     });
+
+    it("handles scientific-notation steps including extreme exponents without NaN", () => {
+        const s1 = createService(slider.machine, {
+            props: {
+                id: "sci-1",
+                min: 0,
+                max: 1e-6,
+                step: 1e-7,
+                defaultValue: [0],
+            },
+        });
+        s1.start();
+        slider.createApi(s1).increment(0);
+        expect(slider.createApi(s1).value).toEqual([1e-7]);
+        s1.stop();
+
+        const s2 = createService(slider.machine, {
+            props: {
+                id: "sci-2",
+                min: 0,
+                max: 1e-308,
+                step: 1e-309,
+                defaultValue: [0],
+            },
+        });
+        s2.start();
+        expect(Number.isNaN(slider.createApi(s2).value[0])).toBe(false);
+        s2.stop();
+    });
 });

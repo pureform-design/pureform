@@ -30,6 +30,39 @@ const triggerIndex = (
     return panels.findIndex((panel) => panel.id === beforeId);
 };
 
+const reconcileResizedPanels = (
+    prevIds: readonly string[],
+    prevSizes: readonly number[],
+    nextPanels: readonly SplitterPanelData[],
+    defaultSize: readonly SplitterSize[] | undefined,
+    room: number,
+): number[] => {
+    if (nextPanels.length === 0) return [];
+    const defaults = splitterInitialSizes(nextPanels, defaultSize, room);
+    const prevById = new Map<string, number>();
+    for (let i = 0; i < prevIds.length && i < prevSizes.length; i++) {
+        prevById.set(prevIds[i]!, prevSizes[i]!);
+    }
+    let keptTotal = 0;
+    let addedTotal = 0;
+    const raw = nextPanels.map((panel, index) => {
+        const existing = prevById.get(panel.id);
+        if (existing !== undefined) {
+            keptTotal += existing;
+            return { size: existing, kept: true };
+        }
+        const added = defaults[index] ?? 0;
+        addedTotal += added;
+        return { size: added, kept: false };
+    });
+    if (keptTotal <= 0) return defaults;
+    const remainingForKept = Math.max(0, 100 - addedTotal);
+    const keptScale = remainingForKept / keptTotal;
+    return raw.map((entry) =>
+        entry.kept ? entry.size * keptScale : entry.size,
+    );
+};
+
 export const machine: SplitterMachine = createMachine<SplitterSchema>({
     props({ props }) {
         return {
@@ -95,7 +128,13 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
         isRtl: ({ prop }) => prop("dir") === "rtl",
     },
 
-    watch({ track, context, prop }) {
+    refs({ prop }) {
+        return {
+            panelIds: prop("panels").map((p) => p.id),
+        };
+    },
+
+    watch({ track, context, prop, refs }) {
         track(
             () => [
                 prop("panels")
@@ -103,14 +142,27 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     .join("\0"),
             ],
             () => {
-                if (prop("size") !== undefined) return;
                 const panels = prop("panels");
+                const prevIds = refs.get("panelIds");
+                refs.set(
+                    "panelIds",
+                    panels.map((p) => p.id),
+                );
+                if (prop("size") !== undefined) return;
                 const current = context.get("size");
-                if (
-                    !context.get("userResized") ||
-                    current.length !== panels.length
-                ) {
+                if (!context.get("userResized")) {
                     const next = splitterInitialSizes(
+                        panels,
+                        prop("defaultSize"),
+                        context.get("room"),
+                    );
+                    if (!sizesEqual(current, next)) {
+                        context.set("size", next);
+                    }
+                } else if (current.length !== panels.length) {
+                    const next = reconcileResizedPanels(
+                        prevIds,
+                        current,
                         panels,
                         prop("defaultSize"),
                         context.get("room"),
@@ -213,7 +265,26 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 if (id === null) return;
                 const room =
                     event.room !== undefined ? event.room : context.get("room");
-                if (event.room !== undefined) context.set("room", event.room);
+                if (event.room !== undefined && event.room > 0) {
+                    const prevRoom = context.get("room");
+                    context.set("room", event.room);
+                    if (
+                        prevRoom <= 0 &&
+                        prop("size") === undefined &&
+                        !context.get("userResized") &&
+                        prop("defaultSize") !== undefined
+                    ) {
+                        const resolved = splitterInitialSizes(
+                            prop("panels"),
+                            prop("defaultSize"),
+                            event.room,
+                        );
+                        if (!sizesEqual(context.get("size"), resolved)) {
+                            context.set("size", resolved);
+                        }
+                        context.set("dragStartSizes", [...resolved]);
+                    }
+                }
                 const panels = prop("panels");
                 const index = triggerIndex(panels, id);
                 if (index < 0) return;

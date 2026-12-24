@@ -107,7 +107,7 @@ export type SplitterSchema = {
     props: SplitterResolvedProps;
     context: SplitterContext;
     computed: SplitterComputed;
-    refs: Record<string, never>;
+    refs: { panelIds: string[] };
     part: never;
     state: SplitterState;
     event: SplitterEvent;

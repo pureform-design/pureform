@@ -15,6 +15,7 @@ const roundPrecision = (value: number, step: number, min: number): number => {
     const places = Math.max(decimalPlaces(step), decimalPlaces(min));
     if (places === 0) return Math.round(value);
     const factor = 10 ** places;
+    if (!Number.isFinite(factor)) return value;
     return Math.round(value * factor) / factor;
 };
 
