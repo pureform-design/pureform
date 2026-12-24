@@ -104,41 +104,34 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                 on: {
                     "CONTENT.FOCUS": {
                         guard: "isNotDisabled",
-                        actions: [
-                            "setFocused",
-                            "highlightInitial",
-                            "maybeSelectHighlighted",
-                        ],
+                        actions: ["setFocused", "highlightInitial"],
                     },
                     "CONTENT.BLUR": {
                         actions: ["clearFocused", "clearHighlight"],
                     },
                     "HIGHLIGHT.NEXT": {
                         guard: "isNotDisabled",
-                        actions: ["highlightNext", "maybeSelectHighlighted"],
+                        actions: ["highlightNext"],
                     },
                     "HIGHLIGHT.PREV": {
                         guard: "isNotDisabled",
-                        actions: ["highlightPrev", "maybeSelectHighlighted"],
+                        actions: ["highlightPrev"],
                     },
                     "HIGHLIGHT.FIRST": {
                         guard: "isNotDisabled",
-                        actions: ["highlightFirst", "maybeSelectHighlighted"],
+                        actions: ["highlightFirst"],
                     },
                     "HIGHLIGHT.LAST": {
                         guard: "isNotDisabled",
-                        actions: ["highlightLast", "maybeSelectHighlighted"],
+                        actions: ["highlightLast"],
                     },
                     "HIGHLIGHT.SET": {
                         guard: "isNotDisabled",
-                        actions: ["setHighlight", "maybeSelectHighlighted"],
+                        actions: ["setHighlight"],
                     },
                     "HIGHLIGHT.TYPEAHEAD": {
                         guard: "canTypeahead",
-                        actions: [
-                            "highlightByTypeahead",
-                            "maybeSelectHighlighted",
-                        ],
+                        actions: ["highlightByTypeahead"],
                     },
                     "ITEM.SELECT": {
                         guard: "isNotDisabled",
@@ -197,6 +190,7 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                         collection.has(current) &&
                         !collection.getItemDisabled(collection.find(current))
                     ) {
+                        selectHighlightedTarget(context, prop, current);
                         return;
                     }
                     const selected = context
@@ -206,10 +200,11 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                                 collection.has(v) &&
                                 !collection.getItemDisabled(collection.find(v)),
                         );
-                    context.set(
-                        "highlightedValue",
-                        selected ?? collection.firstValue,
-                    );
+                    const target = selected ?? collection.firstValue;
+                    context.set("highlightedValue", target);
+                    if (target !== null) {
+                        selectHighlightedTarget(context, prop, target);
+                    }
                 },
                 highlightNext({ context, prop }) {
                     const collection = prop("collection");
@@ -220,6 +215,7 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     }
                     if (next !== null) {
                         context.set("highlightedValue", next);
+                        selectHighlightedTarget(context, prop, next);
                     }
                 },
                 highlightPrev({ context, prop }) {
@@ -231,18 +227,21 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     }
                     if (prev !== null) {
                         context.set("highlightedValue", prev);
+                        selectHighlightedTarget(context, prop, prev);
                     }
                 },
                 highlightFirst({ context, prop }) {
                     const first = prop("collection").firstValue;
                     if (first !== null) {
                         context.set("highlightedValue", first);
+                        selectHighlightedTarget(context, prop, first);
                     }
                 },
                 highlightLast({ context, prop }) {
                     const last = prop("collection").lastValue;
                     if (last !== null) {
                         context.set("highlightedValue", last);
+                        selectHighlightedTarget(context, prop, last);
                     }
                 },
                 setHighlight({ context, event, prop }) {
@@ -257,6 +256,7 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                         return;
                     }
                     context.set("highlightedValue", event.value);
+                    selectHighlightedTarget(context, prop, event.value);
                 },
                 highlightByTypeahead({ context, event, prop }) {
                     if (event.type !== "HIGHLIGHT.TYPEAHEAD") return;
@@ -266,15 +266,7 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     );
                     if (match !== null) {
                         context.set("highlightedValue", match);
-                    }
-                },
-                maybeSelectHighlighted({ context, prop }) {
-                    if (!prop("selectOnHighlight")) return;
-                    const mode = prop("selectionMode");
-                    if (mode === "none") return;
-                    const highlighted = context.get("highlightedValue");
-                    if (highlighted !== null) {
-                        context.set("value", [highlighted]);
+                        selectHighlightedTarget(context, prop, match);
                     }
                 },
                 selectItem({ context, event, prop }) {
@@ -351,6 +343,25 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
         },
     },
 );
+
+function selectHighlightedTarget<T>(
+    context: {
+        set(key: "value", val: readonly string[]): void;
+    },
+    prop: {
+        (key: "collection"): SelectionListSchema<T>["props"]["collection"];
+        (key: "selectOnHighlight"): boolean;
+        (key: "selectionMode"): SelectionListSchema<T>["props"]["selectionMode"];
+    },
+    target: string,
+): void {
+    if (!prop("selectOnHighlight")) return;
+    if (prop("selectionMode") === "none") return;
+    const collection = prop("collection");
+    const item = collection.find(target);
+    if (item === null || collection.getItemDisabled(item)) return;
+    context.set("value", [target]);
+}
 
 function applySelect(
     context: {
