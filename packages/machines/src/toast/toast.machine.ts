@@ -29,6 +29,12 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
             expanded: bindable(() => ({
                 defaultValue: false,
             })),
+            pointerInside: bindable(() => ({
+                defaultValue: false,
+            })),
+            focusInside: bindable(() => ({
+                defaultValue: false,
+            })),
             version: bindable(() => ({
                 defaultValue: 0,
             })),
@@ -75,41 +81,89 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
             on: {
                 "GROUP.POINTER_ENTER": {
                     target: "expanded",
-                    actions: ["setExpanded", "pauseAll"],
+                    actions: ["setPointerInside", "setExpanded", "pauseAll"],
                 },
                 "GROUP.FOCUS": {
                     target: "expanded",
-                    actions: ["setExpanded", "pauseAll"],
+                    actions: ["setFocusInside", "setExpanded", "pauseAll"],
                 },
             },
         },
         expanded: {
             on: {
-                "GROUP.POINTER_LEAVE": {
-                    target: "idle",
-                    actions: ["clearExpanded", "resumeAll"],
+                "GROUP.POINTER_ENTER": {
+                    actions: ["setPointerInside"],
                 },
-                "GROUP.BLUR": {
-                    target: "idle",
-                    actions: ["clearExpanded", "resumeAll"],
+                "GROUP.FOCUS": {
+                    actions: ["setFocusInside"],
                 },
+                "GROUP.POINTER_LEAVE": [
+                    {
+                        guard: "isFocusInside",
+                        actions: ["clearPointerInside"],
+                    },
+                    {
+                        target: "idle",
+                        actions: [
+                            "clearPointerInside",
+                            "clearExpanded",
+                            "resumeAll",
+                        ],
+                    },
+                ],
+                "GROUP.BLUR": [
+                    {
+                        guard: "isPointerInside",
+                        actions: ["clearFocusInside"],
+                    },
+                    {
+                        target: "idle",
+                        actions: [
+                            "clearFocusInside",
+                            "clearExpanded",
+                            "resumeAll",
+                        ],
+                    },
+                ],
             },
         },
     },
 
     implementations: {
+        guards: {
+            isPointerInside({ context }) {
+                return context.get("pointerInside");
+            },
+            isFocusInside({ context }) {
+                return context.get("focusInside");
+            },
+        },
         effects: {
             subscribeToStore({ prop, send }) {
                 const store = prop("store");
-                return store.subscribe(() => {
+                const unsubscribe = store.subscribe(() => {
                     send({ type: "STORE.SYNC" });
                 });
+                send({ type: "STORE.SYNC" });
+                return unsubscribe;
             },
         },
         actions: {
             syncFromStore({ context, prop }) {
                 context.set("toasts", prop("store").getVisibleToasts());
                 context.set("version", context.get("version") + 1);
+            },
+            setPointerInside({ context }) {
+                context.set("pointerInside", true);
+            },
+            clearPointerInside({ context }) {
+                context.set("pointerInside", false);
+            },
+            setFocusInside({ context }) {
+                context.set("focusInside", true);
+            },
+            clearFocusInside({ context }) {
+                context.set("focusInside", false);
             },
             setExpanded({ context }) {
                 context.set("expanded", true);
@@ -187,10 +241,14 @@ export const machine: ToastItemMachine = createMachine<ToastItemSchema>({
             );
         },
         height({ prop }) {
-            return prop("parent").prop("store").getHeight(prop("id"));
+            const parent = prop("parent");
+            // Read version so height-only store updates invalidate reactive memos.
+            void parent.context.get("version");
+            return parent.prop("store").getHeight(prop("id"));
         },
         offset({ prop }) {
             const parent = prop("parent");
+            void parent.context.get("version");
             const store = parent.prop("store");
             const toasts = parent.context.get("toasts");
             const index = prop("index");

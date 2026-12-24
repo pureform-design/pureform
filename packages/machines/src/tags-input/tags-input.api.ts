@@ -85,7 +85,7 @@ export function createTagsInputApi(service: TagsInputService): TagsInputApi {
             service.send({ type: "VALUE.UPDATE", index, value });
         },
         setInputValue(value: string) {
-            service.send({ type: "INPUT.CHANGE", value });
+            service.send({ type: "INPUT.SET", value });
         },
         clearInputValue() {
             service.send({ type: "INPUT.CLEAR" });

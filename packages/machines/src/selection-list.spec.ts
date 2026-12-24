@@ -130,7 +130,7 @@ describe("selection-list machine (headless)", () => {
         expect(api().value).toEqual(["starred"]);
 
         api().selectAll();
-        expect(api().value).toEqual(["inbox", "starred", "archive"]);
+        expect(api().value).toEqual(["starred", "inbox", "archive"]);
         t.stop();
     });
 

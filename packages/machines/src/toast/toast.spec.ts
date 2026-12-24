@@ -46,23 +46,26 @@ describe("toast store and machines (headless)", () => {
         ]);
     });
 
-    it("creates, updates, limits by max, and removes toasts in the store", () => {
+    it("creates, updates, queues overflow past max, and removes toasts in the store", () => {
         const store = toast.createStore({ placement: "bottom-end", max: 2 });
         const id1 = store.success({ title: "One" });
         const id2 = store.error({ title: "Two" });
         expect(store.getVisibleToasts().map((t) => t.id)).toEqual([id2, id1]);
 
         const id3 = store.warning({ title: "Three" });
-        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([id3, id2]);
-        expect(store.isVisible(id1)).toBe(false);
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([id2, id1]);
+        expect(store.isVisible(id3)).toBe(false);
 
         store.update(id2, { title: "Two updated", type: "info" });
         expect(store.getVisibleToasts().find((t) => t.id === id2)?.title).toBe(
             "Two updated",
         );
 
+        // Removing a visible toast promotes the queued toast
         store.remove(id2);
-        expect(store.getCount()).toBe(1);
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([id3, id1]);
+        expect(store.isVisible(id3)).toBe(true);
+        expect(store.getCount()).toBe(2);
     });
 
     it("syncs group machine with store and pauses/resumes on hover", () => {
@@ -147,12 +150,15 @@ describe("toast store and machines (headless)", () => {
 
     it("transitions promise toasts from loading to success or error", async () => {
         const store = toast.createStore();
-        await store.promise(Promise.resolve("ok"), {
+        const { id, unwrap } = store.promise(Promise.resolve("ok"), {
             loading: { title: "Loading" },
             success: (val) => ({ title: `Done: ${val}` }),
             error: { title: "Failed" },
         });
+        expect(id).toBeTruthy();
+        await unwrap();
         expect(store.getVisibleToasts()[0]).toMatchObject({
+            id,
             type: "success",
             title: "Done: ok",
         });

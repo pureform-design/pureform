@@ -83,18 +83,27 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                         valueAsString: normalized.join(""),
                     };
                     prop("onValueChange")?.(details);
-                    if (
-                        normalized.length === prop("count") &&
-                        normalized.every((v) => v !== "")
-                    ) {
-                        prop("onValueComplete")?.(details);
-                    }
                 },
             })),
             focusedIndex: bindable<number>(() => ({
                 defaultValue: -1,
             })),
         };
+    },
+
+    watch({ computed, prop, track }) {
+        track(
+            () => [computed("isValueComplete")],
+            () => {
+                if (computed("isValueComplete")) {
+                    const normalized = computed("normalizedValue");
+                    prop("onValueComplete")?.({
+                        value: [...normalized],
+                        valueAsString: normalized.join(""),
+                    });
+                }
+            },
+        );
     },
 
     computed: {
@@ -280,8 +289,7 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                         lastFilled = start + i;
                     }
                     context.set("value", current);
-                    const complete = current.every((v) => v !== "");
-                    if (complete && prop("blurOnComplete")) {
+                    if (computed("isValueComplete") && prop("blurOnComplete")) {
                         send({ type: "INPUT.BLUR" });
                     } else {
                         context.set(
@@ -302,8 +310,7 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
 
                 current[event.index] = raw;
                 context.set("value", current);
-                const complete = current.every((v) => v !== "");
-                if (complete && prop("blurOnComplete")) {
+                if (computed("isValueComplete") && prop("blurOnComplete")) {
                     send({ type: "INPUT.BLUR" });
                 } else if (event.index < count - 1) {
                     context.set("focusedIndex", event.index + 1);
@@ -331,8 +338,7 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                     lastFilled = start + i;
                 }
                 context.set("value", current);
-                const complete = current.every((v) => v !== "");
-                if (complete && prop("blurOnComplete")) {
+                if (computed("isValueComplete") && prop("blurOnComplete")) {
                     send({ type: "INPUT.BLUR" });
                 } else {
                     context.set(

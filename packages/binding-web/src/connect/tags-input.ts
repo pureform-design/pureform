@@ -202,7 +202,7 @@ export function connectTagsInputWeb(
                     service.send({ type: "INPUT.PASTE", value: text });
                 },
                 onKeyDown(event: KeyboardEvent) {
-                    if (api.disabled) return;
+                    if (api.disabled || event.isComposing) return;
                     const input = event.currentTarget as HTMLInputElement;
                     const atStart =
                         input.selectionStart === 0 && input.selectionEnd === 0;

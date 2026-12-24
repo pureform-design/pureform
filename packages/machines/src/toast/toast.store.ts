@@ -42,7 +42,10 @@ export function createStore<T = unknown>(
     };
 
     let toasts: ToastRecord<T>[] = [];
+    let queue: ToastRecord<T>[] = [];
+    let storePaused = false;
     const heights = new Map<string, number>();
+    const promiseOwners = new Map<string, symbol>();
     const listeners = new Set<() => void>();
 
     const notify = () => {
@@ -51,10 +54,17 @@ export function createStore<T = unknown>(
         }
     };
 
+    const promoteFromQueue = () => {
+        while (toasts.length < attrs.max && queue.length > 0) {
+            const next = queue.shift()!;
+            toasts = [next, ...toasts];
+            next.onStatusChange?.({ status: "visible" });
+        }
+    };
+
     const create = (options: ToastOptions<T>): string => {
         const id = options.id ?? `toast:${++nextToastId}`;
-        const existingIndex = toasts.findIndex((t) => t.id === id);
-        if (existingIndex !== -1) {
+        if (toasts.some((t) => t.id === id) || queue.some((t) => t.id === id)) {
             update(id, options);
             return id;
         }
@@ -68,26 +78,23 @@ export function createStore<T = unknown>(
             closable: options.closable ?? true,
             createdAt: Date.now(),
             dismissing: false,
-            paused: false,
+            paused: storePaused,
         };
-        toasts = [record, ...toasts];
-        if (toasts.length > attrs.max) {
-            const evicted = toasts.slice(attrs.max);
-            toasts = toasts.slice(0, attrs.max);
-            for (const item of evicted) {
-                heights.delete(item.id);
-                item.onStatusChange?.({ status: "unmounted" });
-            }
+        if (toasts.length >= attrs.max) {
+            queue = [...queue, record];
+        } else {
+            toasts = [record, ...toasts];
+            record.onStatusChange?.({ status: "visible" });
         }
-        record.onStatusChange?.({ status: "visible" });
         notify();
         return id;
     };
 
-    const update = (id: string, options: ToastOptions<T>): void => {
-        const idx = toasts.findIndex((t) => t.id === id);
-        if (idx === -1) return;
-        const prev = toasts[idx]!;
+    const applyUpdate = (
+        prev: ToastRecord<T>,
+        id: string,
+        options: ToastOptions<T>,
+    ): ToastRecord<T> => {
         const nextType: ToastType = options.type ?? prev.type;
         const nextDuration =
             options.duration !== undefined
@@ -95,7 +102,7 @@ export function createStore<T = unknown>(
                 : options.type !== undefined && options.type !== prev.type
                   ? defaultDuration(nextType, attrs.duration)
                   : prev.duration;
-        const next: ToastRecord<T> = {
+        return {
             ...prev,
             ...options,
             id,
@@ -104,12 +111,30 @@ export function createStore<T = unknown>(
             removeDelay: options.removeDelay ?? prev.removeDelay,
             closable: options.closable ?? prev.closable,
         };
-        toasts = toasts.map((item, i) => (i === idx ? next : item));
-        notify();
+    };
+
+    const update = (id: string, options: ToastOptions<T>): void => {
+        const idx = toasts.findIndex((t) => t.id === id);
+        if (idx !== -1) {
+            const next = applyUpdate(toasts[idx]!, id, options);
+            toasts = toasts.map((item, i) => (i === idx ? next : item));
+            notify();
+            return;
+        }
+        const qIdx = queue.findIndex((t) => t.id === id);
+        if (qIdx !== -1) {
+            const next = applyUpdate(queue[qIdx]!, id, options);
+            queue = queue.map((item, i) => (i === qIdx ? next : item));
+            notify();
+        }
     };
 
     const upsert = (options: ToastOptions<T>): string => {
-        if (options.id && toasts.some((t) => t.id === options.id)) {
+        if (
+            options.id &&
+            (toasts.some((t) => t.id === options.id) ||
+                queue.some((t) => t.id === options.id))
+        ) {
             update(options.id, options);
             return options.id;
         }
@@ -125,15 +150,36 @@ export function createStore<T = unknown>(
             item.onStatusChange?.({ status: "dismissing" });
             return { ...item, dismissing: true };
         });
+        if (id === undefined) {
+            if (queue.length > 0) {
+                const dropped = queue;
+                queue = [];
+                changed = true;
+                for (const item of dropped) {
+                    promiseOwners.delete(item.id);
+                    item.onStatusChange?.({ status: "unmounted" });
+                }
+            }
+        } else {
+            const queued = queue.find((t) => t.id === id);
+            if (queued) {
+                queue = queue.filter((t) => t.id !== id);
+                promiseOwners.delete(id);
+                queued.onStatusChange?.({ status: "unmounted" });
+                changed = true;
+            }
+        }
         if (changed) notify();
     };
 
     const remove = (id?: string): void => {
         if (id === undefined) {
-            if (toasts.length === 0) return;
-            const removed = toasts;
+            if (toasts.length === 0 && queue.length === 0) return;
+            const removed = [...toasts, ...queue];
             toasts = [];
+            queue = [];
             heights.clear();
+            promiseOwners.clear();
             for (const item of removed) {
                 item.onStatusChange?.({ status: "unmounted" });
             }
@@ -141,16 +187,36 @@ export function createStore<T = unknown>(
             return;
         }
         const target = toasts.find((t) => t.id === id);
-        if (!target) return;
-        toasts = toasts.filter((t) => t.id !== id);
-        heights.delete(id);
-        target.onStatusChange?.({ status: "unmounted" });
-        notify();
+        if (target) {
+            toasts = toasts.filter((t) => t.id !== id);
+            heights.delete(id);
+            promiseOwners.delete(id);
+            target.onStatusChange?.({ status: "unmounted" });
+            promoteFromQueue();
+            notify();
+            return;
+        }
+        const queued = queue.find((t) => t.id === id);
+        if (queued) {
+            queue = queue.filter((t) => t.id !== id);
+            promiseOwners.delete(id);
+            queued.onStatusChange?.({ status: "unmounted" });
+            notify();
+        }
     };
 
     const pause = (id?: string): void => {
         let changed = false;
+        if (id === undefined) {
+            storePaused = true;
+        }
         toasts = toasts.map((item) => {
+            if (id !== undefined && item.id !== id) return item;
+            if (item.paused) return item;
+            changed = true;
+            return { ...item, paused: true };
+        });
+        queue = queue.map((item) => {
             if (id !== undefined && item.id !== id) return item;
             if (item.paused) return item;
             changed = true;
@@ -161,7 +227,16 @@ export function createStore<T = unknown>(
 
     const resume = (id?: string): void => {
         let changed = false;
+        if (id === undefined) {
+            storePaused = false;
+        }
         toasts = toasts.map((item) => {
+            if (id !== undefined && item.id !== id) return item;
+            if (!item.paused) return item;
+            changed = true;
+            return { ...item, paused: false };
+        });
+        queue = queue.map((item) => {
             if (id !== undefined && item.id !== id) return item;
             if (!item.paused) return item;
             changed = true;
@@ -179,33 +254,42 @@ export function createStore<T = unknown>(
         input: Promise<V> | (() => Promise<V>),
         options: ToastPromiseOptions<V, T>,
         shared?: ToastOptions<T>,
-    ): Promise<V> => {
+    ): { readonly id: string; unwrap(): Promise<V> } => {
         const id = create({
             ...shared,
             ...options.loading,
             type: "loading",
         });
+        const owner = Symbol("toast-promise");
+        promiseOwners.set(id, owner);
         const p = typeof input === "function" ? input() : input;
-        return p.then(
+        const result = p.then(
             (data) => {
-                const resolved =
-                    typeof options.success === "function"
-                        ? options.success(data)
-                        : options.success;
-                update(id, { ...shared, ...resolved, type: "success" });
-                options.finally?.();
+                if (promiseOwners.get(id) === owner) {
+                    promiseOwners.delete(id);
+                    const resolved =
+                        typeof options.success === "function"
+                            ? options.success(data)
+                            : options.success;
+                    update(id, { ...shared, ...resolved, type: "success" });
+                    options.finally?.();
+                }
                 return data;
             },
             (err) => {
-                const resolved =
-                    typeof options.error === "function"
-                        ? options.error(err)
-                        : options.error;
-                update(id, { ...shared, ...resolved, type: "error" });
-                options.finally?.();
+                if (promiseOwners.get(id) === owner) {
+                    promiseOwners.delete(id);
+                    const resolved =
+                        typeof options.error === "function"
+                            ? options.error(err)
+                            : options.error;
+                    update(id, { ...shared, ...resolved, type: "error" });
+                    options.finally?.();
+                }
                 throw err;
             },
         );
+        return { id, unwrap: () => result };
     };
 
     return {

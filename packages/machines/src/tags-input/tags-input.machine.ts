@@ -168,6 +168,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
             guard: "isInteractive",
             actions: ["clearValues"],
         },
+        "INPUT.SET": {
+            actions: ["setInputValue"],
+        },
         "INPUT.CLEAR": {
             actions: ["clearInput"],
         },
@@ -551,15 +554,26 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 if (event.type !== "TAG.DELETE") return;
                 const values = context.get("value");
                 if (event.index < 0 || event.index >= values.length) return;
-                const removedId = tagId(
+                const highlighted = context.get("highlightedTagId");
+                const highlightedIdx = indexOfTagId(
                     { id: prop("id"), ids: prop("ids") },
-                    values[event.index]!,
-                    event.index,
+                    values,
+                    highlighted,
                 );
                 const next = values.filter((_, i) => i !== event.index);
                 context.set("value", next);
-                if (context.get("highlightedTagId") === removedId) {
+                if (highlightedIdx === event.index) {
                     context.set("highlightedTagId", null);
+                } else if (highlightedIdx > event.index) {
+                    const shiftedIdx = highlightedIdx - 1;
+                    context.set(
+                        "highlightedTagId",
+                        tagId(
+                            { id: prop("id"), ids: prop("ids") },
+                            next[shiftedIdx]!,
+                            shiftedIdx,
+                        ),
+                    );
                 }
             },
             startEditingTag({ context, event }) {
@@ -595,12 +609,21 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 );
                 const trimmed = context.get("editedTagValue").trim();
                 if (idx !== -1 && trimmed) {
-                    const next = [...values];
-                    next[idx] = trimmed;
-                    context.set("value", next);
+                    const isDuplicate =
+                        !prop("allowDuplicates") &&
+                        values.some((v, i) => i !== idx && v === trimmed);
+                    if (!isDuplicate) {
+                        const next = [...values];
+                        next[idx] = trimmed;
+                        context.set("value", next);
+                    }
                 }
                 context.set("editedTagId", null);
                 context.set("editedTagValue", "");
+            },
+            setInputValue({ context, event }) {
+                if (event.type !== "INPUT.SET") return;
+                context.set("inputValue", event.value);
             },
             cancelEditedTag({ context }) {
                 context.set("editedTagId", null);

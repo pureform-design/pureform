@@ -288,14 +288,18 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                 },
                 selectAll({ context, prop }) {
                     const collection = prop("collection");
-                    const all: string[] = [];
+                    const merged = [...context.get("value")];
+                    const seen = new Set(merged);
                     for (const item of collection.items) {
                         if (!collection.getItemDisabled(item)) {
                             const val = collection.getItemValue(item);
-                            if (val !== null) all.push(val);
+                            if (val !== null && !seen.has(val)) {
+                                seen.add(val);
+                                merged.push(val);
+                            }
                         }
                     }
-                    context.set("value", all);
+                    context.set("value", merged);
                 },
             },
         },
@@ -334,12 +338,10 @@ function applySelect(
     }
 
     if (alreadySelected) {
-        if (prop("deselectable")) {
-            context.set(
-                "value",
-                current.filter((v) => v !== target),
-            );
-        }
+        context.set(
+            "value",
+            current.filter((v) => v !== target),
+        );
     } else {
         context.set("value", [...current, target]);
     }

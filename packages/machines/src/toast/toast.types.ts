@@ -116,7 +116,7 @@ export interface ToastStore<T = unknown> {
         promise: Promise<V> | (() => Promise<V>),
         options: ToastPromiseOptions<V, T>,
         shared?: ToastOptions<T>,
-    ): Promise<V>;
+    ): { readonly id: string; readonly unwrap: () => Promise<V> };
     setHeight(id: string, height: number): void;
     getHeight(id: string): number;
 }
@@ -136,6 +136,8 @@ export type ResolvedToastGroupProps<T = unknown> = ToastGroupProps<T> & {
 export type ToastGroupContext<T = unknown> = {
     toasts: ToastRecord<T>[];
     expanded: boolean;
+    pointerInside: boolean;
+    focusInside: boolean;
     version: number;
 };
 
@@ -165,6 +167,7 @@ export interface ToastGroupSchema<T = unknown> extends MachineSchema {
     readonly context: ToastGroupContext<T>;
     readonly computed: ToastGroupComputed;
     readonly event: ToastGroupEvent;
+    readonly guard: string;
     readonly action: string;
     readonly effect: string;
 }

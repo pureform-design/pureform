@@ -132,6 +132,7 @@ export type TagsInputEvent =
     | { readonly type: "INPUT.FOCUS" }
     | { readonly type: "ROOT.BLUR" }
     | { readonly type: "INPUT.CHANGE"; readonly value: string }
+    | { readonly type: "INPUT.SET"; readonly value: string }
     | { readonly type: "INPUT.ENTER" }
     | { readonly type: "INPUT.BACKSPACE" }
     | { readonly type: "INPUT.DELETE" }
