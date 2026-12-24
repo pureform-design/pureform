@@ -85,6 +85,46 @@ describe("connectSelectionListWeb", () => {
             "true",
         );
     });
+
+    it("cancels an active item pointer press when the item or list becomes disabled", () => {
+        const items = [{ value: "inbox", label: "Inbox", disabled: false }];
+        const sources = createInteractionSources();
+        const service = createService(selectionListMachine, {
+            props: {
+                id: "sl-disable",
+                collection: selectionListCollection({ items }),
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const connect = () =>
+            connectSelectionListWeb(service, undefined, {
+                itemInteractionSource: (v) => sources(v),
+            });
+
+        const el = document.createElement("div");
+        const itemProps = connect().getItemProps({ item: items[0]! });
+        (itemProps["onPointerDown"] as (e: PointerEvent) => void)({
+            button: 0,
+            pointerType: "mouse",
+            clientX: 10,
+            clientY: 10,
+            currentTarget: el,
+        } as unknown as PointerEvent);
+        expect(sources("inbox").state.pressed).toBe(true);
+
+        // Disabling the item ends the press
+        const disabledItems = [
+            { value: "inbox", label: "Inbox", disabled: true },
+        ];
+        service.updateProps({
+            id: "sl-disable",
+            collection: selectionListCollection({ items: disabledItems }),
+        });
+        connect().getItemProps({ item: disabledItems[0]! });
+        expect(sources("inbox").state.pressed).toBe(false);
+    });
 });
 
 describe("connectPinInputWeb", () => {

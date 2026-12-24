@@ -33,12 +33,26 @@ interface HighlightTracker {
               readonly source: MutableInteractionSource | undefined;
           }
         | undefined;
+    readonly activePointerPresses: Map<string, () => void>;
     typeaheadQuery: string;
     typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
     readonly contentRef: (el: HTMLElement | null) => void;
 }
 
 const trackersByService = new WeakMap<object, HighlightTracker>();
+
+function cancelPointerPress(tracker: HighlightTracker, value: string): void {
+    const cancel = tracker.activePointerPresses.get(value);
+    if (cancel) {
+        cancel();
+    }
+}
+
+function cancelAllPointerPresses(tracker: HighlightTracker): void {
+    for (const cancel of [...tracker.activePointerPresses.values()]) {
+        cancel();
+    }
+}
 
 function getTracker(service: object): HighlightTracker {
     const key = (service as { readonly refs?: object }).refs ?? service;
@@ -48,6 +62,7 @@ function getTracker(service: object): HighlightTracker {
             hoveredValue: null,
             hoveredSource: undefined,
             keyPress: undefined,
+            activePointerPresses: new Map(),
             typeaheadQuery: "",
             typeaheadTimer: undefined,
             contentRef(el: HTMLElement | null) {
@@ -56,6 +71,7 @@ function getTracker(service: object): HighlightTracker {
                     entry.typeaheadTimer = undefined;
                     entry.typeaheadQuery = "";
                     endKeyPress(entry, "cancel", undefined);
+                    cancelAllPointerPresses(entry);
                     syncHighlightHover(entry, null, undefined);
                 }
             },
@@ -106,6 +122,11 @@ export function connectSelectionListWeb<T = unknown>(
     const api = createApi(service);
     const tracker = getTracker(service);
     const getSource = options?.itemInteractionSource;
+
+    if (api.disabled) {
+        endKeyPress(tracker, "cancel", undefined);
+        cancelAllPointerPresses(tracker);
+    }
 
     const activeHighlight =
         api.focused && !api.disabled ? api.highlightedValue : null;
@@ -238,6 +259,9 @@ export function connectSelectionListWeb<T = unknown>(
 
         getItemProps(props: SelectionListItemProps<T>) {
             const state = api.getItemState(props);
+            if (state.disabled) {
+                cancelPointerPress(tracker, state.value);
+            }
             return normalize({
                 id: api.ids.item(state.value),
                 role: "option",
@@ -258,6 +282,7 @@ export function connectSelectionListWeb<T = unknown>(
                     if (!getSource || !tryClaimEvent(event)) return;
                     const source = getSource(state.value);
                     if (!source) return;
+                    cancelPointerPress(tracker, state.value);
                     const id = allocatePressId();
                     const target = event.currentTarget as Element | null;
                     source.emit(
@@ -271,17 +296,34 @@ export function connectSelectionListWeb<T = unknown>(
                     );
                     const win =
                         target?.ownerDocument?.defaultView ?? globalThis;
+                    let finished = false;
+                    const finish = (type: "release" | "cancel") => {
+                        if (finished) return;
+                        finished = true;
+                        tracker.activePointerPresses.delete(state.value);
+                        if (typeof win.removeEventListener === "function") {
+                            win.removeEventListener("pointerup", onUp, true);
+                            win.removeEventListener(
+                                "pointercancel",
+                                onCancel,
+                                true,
+                            );
+                        }
+                        source.emit({ type, id }, target);
+                    };
+                    const onUp = () => finish("release");
+                    const onCancel = () => finish("cancel");
+                    tracker.activePointerPresses.set(state.value, () =>
+                        finish("cancel"),
+                    );
                     if (typeof win.addEventListener === "function") {
-                        const finish = (type: "release" | "cancel") => {
-                            win.removeEventListener("pointerup", onUp);
-                            win.removeEventListener("pointercancel", onCancel);
-                            source.emit({ type, id }, target);
-                        };
-                        const onUp = () => finish("release");
-                        const onCancel = () => finish("cancel");
-                        win.addEventListener("pointerup", onUp, { once: true });
+                        win.addEventListener("pointerup", onUp, {
+                            once: true,
+                            capture: true,
+                        });
                         win.addEventListener("pointercancel", onCancel, {
                             once: true,
+                            capture: true,
                         });
                     }
                 },

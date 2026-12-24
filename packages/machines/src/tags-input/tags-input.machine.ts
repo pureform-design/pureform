@@ -148,7 +148,7 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
             return context.get("value").length >= prop("max");
         },
         valueAsString({ context }) {
-            return context.get("value").join(",");
+            return context.get("value").join(", ");
         },
     },
 

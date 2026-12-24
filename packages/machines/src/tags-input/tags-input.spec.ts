@@ -45,6 +45,7 @@ describe("tags-input machine (headless)", () => {
 
         t.send({ type: "INPUT.ENTER" });
         expect(api().value).toEqual(["red", "blue"]);
+        expect(api().valueAsString).toBe("red, blue");
         expect(api().inputValue).toBe("");
         expect(onValueChange).toHaveBeenLastCalledWith({
             value: ["red", "blue"],

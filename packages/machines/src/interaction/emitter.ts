@@ -8,8 +8,14 @@ import type {
 } from "@pureform/binding-core/interaction";
 
 // Events an inner surface has already claimed, so nested pressables emit a press once, from the
-// innermost: a press bubbles to every ancestor's handlers.
-const claimed = new WeakSet<object>();
+// innermost: a press bubbles to every ancestor's handlers. Shared with @pureform/fsm-web via
+// Symbol.for so legacy InteractionEmitter and pure FSM connectors coordinate on the same event.
+const CLAIMED_EVENTS_KEY = Symbol.for("@pureform/claimed-events");
+const globalRecord = globalThis as Record<PropertyKey, unknown>;
+const claimed: WeakSet<object> =
+    (globalRecord[CLAIMED_EVENTS_KEY] as WeakSet<object> | undefined) ??
+    ((globalRecord[CLAIMED_EVENTS_KEY] =
+        new WeakSet<object>()) as WeakSet<object>);
 
 // React passes its own event object to each handler; the native event under it is shared.
 const nativeEvent = (event: object): object =>
