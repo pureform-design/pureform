@@ -274,6 +274,9 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const lastEmitted = useRef<string | undefined>(
         props.value === undefined ? undefined : props.value.join(","),
     );
+    const lastRequested = useRef<string | undefined>(
+        props.value === undefined ? undefined : props.value.join(","),
+    );
     const syncing = useRef(false);
     const isCompleteDate = (iso: string) =>
         iso !== "" &&
@@ -305,7 +308,11 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                 ? props.value.join(",")
                 : lastEmitted.current;
             if (nextKey === committedKey) return;
-            if (!controlled) lastEmitted.current = nextKey;
+            if (controlled) {
+                lastRequested.current = nextKey;
+            } else {
+                lastEmitted.current = nextKey;
+            }
             props.onValueChange?.({ value: valid });
         },
     });
@@ -318,9 +325,9 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         prevControlled.current = controlledKey;
         if (
             controlledValue !== undefined &&
-            controlledKey !== lastEmitted.current
+            controlledKey !== lastRequested.current
         ) {
-            lastEmitted.current = controlledKey;
+            lastRequested.current = controlledKey;
             syncing.current = true;
             try {
                 service.send({ type: "VALUE.SET", value: controlledValue });

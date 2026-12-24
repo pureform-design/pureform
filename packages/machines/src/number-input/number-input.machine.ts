@@ -47,8 +47,15 @@ export function parseNumber(
         ? { numberingSystem: options.numberingSystem }
         : {};
     try {
+        const {
+            minimumSignificantDigits: _minSig,
+            maximumSignificantDigits: _maxSig,
+            roundingPriority: _roundingPriority,
+            roundingIncrement: _roundingIncrement,
+            ...probeOptions
+        } = options;
         const parts = new Intl.NumberFormat(locale, {
-            ...options,
+            ...probeOptions,
             ...numberingOption,
             minimumFractionDigits: 1,
             maximumFractionDigits: Math.max(

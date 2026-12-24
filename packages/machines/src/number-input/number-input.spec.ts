@@ -254,4 +254,20 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("preserves decimal separator when formatOptions sets maximumSignificantDigits", () => {
+        const t = createTestMachine(machine, {
+            id: "sig-digits",
+            locale: "de-DE",
+            formatOptions: { maximumSignificantDigits: 3 },
+        });
+        connect(t.service).setValue(1.25);
+        expect(connect(t.service).value).toBe("1,25");
+        expect(connect(t.service).valueAsNumber).toBe(1.25);
+        t.service.send({ type: "INPUT.FOCUS" });
+        t.service.send({ type: "INPUT.BLUR" });
+        expect(connect(t.service).value).toBe("1,25");
+        expect(connect(t.service).valueAsNumber).toBe(1.25);
+        t.service.stop();
+    });
 });
