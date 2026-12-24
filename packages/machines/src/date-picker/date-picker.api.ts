@@ -148,7 +148,7 @@ export function connect(service: DatePickerService): DatePickerApi {
                 formattedDate: String(cell.day),
                 focused,
                 ariaLabel,
-                selectable: !cellDisabled && !unavailable,
+                selectable: !cellDisabled && !unavailable && !outsideRange,
             };
         },
 
