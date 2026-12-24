@@ -78,6 +78,25 @@ describe("menu machine (pure FSM)", () => {
         service.stop();
     });
 
+    it("clears synthetic hover when an open highlighted menu stops without closing", () => {
+        const source = createInteractionSource();
+        const service = createService(menu.machine, {
+            props: {
+                id: "unmount",
+                defaultOpen: true,
+                itemInteractionSource: (value) =>
+                    value === "copy" ? source : undefined,
+            },
+        });
+        service.start();
+
+        menu.createApi(service).setHighlightedValue("copy");
+        expect(source.state.hovered).toBe(true);
+
+        service.stop();
+        expect(source.state.hovered).toBe(false);
+    });
+
     it("selects items, toggles option items, and closes the parent/child submenu tree", () => {
         const onSelect = vi.fn();
         const onCheckedChange = vi.fn();

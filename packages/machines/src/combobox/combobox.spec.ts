@@ -195,4 +195,95 @@ describe("combobox machine (pure FSM)", () => {
         );
         nonLooping.service.stop();
     });
+
+    it("rejects missing items in ITEM.SELECT and clears highlight when collection removes it", () => {
+        const onSelect = vi.fn();
+        const t = createTestMachine(combobox.machine, {
+            id: "cb-missing",
+            collection: makeCollection(),
+            defaultOpen: true,
+            onSelect,
+        });
+        t.service.send({ type: "HIGHLIGHT.SET", value: "cherry" });
+        expect(combobox.createApi(t.service).highlightedValue).toBe("cherry");
+
+        const smaller = makeCollection([{ value: "apple", label: "Apple" }]);
+        t.service.updateProps({
+            id: "cb-missing",
+            collection: smaller,
+            defaultOpen: true,
+            onSelect,
+        });
+        expect(combobox.createApi(t.service).highlightedValue).toBeNull();
+
+        t.service.send({ type: "ITEM.SELECT", value: "cherry" });
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(combobox.createApi(t.service).open).toBe(true);
+        t.service.stop();
+    });
+
+    it("syncs hover from controlled highlightedValue owner updates and ignores rejected highlights", () => {
+        const sources = new Map<
+            string,
+            ReturnType<typeof createInteractionSource>
+        >();
+        const sourceFor = (v: string) => {
+            if (!sources.has(v)) sources.set(v, createInteractionSource());
+            return sources.get(v)!;
+        };
+        const t = createTestMachine(combobox.machine, {
+            id: "cb-ctrl-hl",
+            collection: makeCollection(),
+            defaultOpen: true,
+            highlightedValue: null,
+            itemInteractionSource: sourceFor,
+        });
+
+        t.service.send({ type: "HIGHLIGHT.SET", value: "apple" });
+        expect(combobox.createApi(t.service).highlightedValue).toBeNull();
+        expect(sourceFor("apple").state.hovered).toBe(false);
+
+        t.service.updateProps({
+            id: "cb-ctrl-hl",
+            collection: makeCollection(),
+            defaultOpen: true,
+            highlightedValue: "cherry",
+            itemInteractionSource: sourceFor,
+        });
+        expect(sourceFor("cherry").state.hovered).toBe(true);
+
+        t.service.stop();
+        expect(sourceFor("cherry").state.hovered).toBe(false);
+    });
+
+    it("syncs async label on collection arrival without clobbering user typing", () => {
+        const empty = makeCollection([]);
+        const t1 = createTestMachine(combobox.machine, {
+            id: "cb-async-1",
+            collection: empty,
+            value: ["cherry"],
+        });
+        expect(combobox.createApi(t1.service).inputValue).toBe("");
+        t1.service.updateProps({
+            id: "cb-async-1",
+            collection: makeCollection(),
+            value: ["cherry"],
+        });
+        expect(combobox.createApi(t1.service).inputValue).toBe("Cherry");
+        t1.service.stop();
+
+        const t2 = createTestMachine(combobox.machine, {
+            id: "cb-async-2",
+            collection: empty,
+            value: ["cherry"],
+        });
+        t2.service.send({ type: "INPUT.CHANGE", value: "ch" });
+        t2.service.updateProps({
+            id: "cb-async-2",
+            collection: makeCollection(),
+            value: ["cherry"],
+        });
+        expect(combobox.createApi(t2.service).inputValue).toBe("ch");
+        t2.service.stop();
+    });
 });

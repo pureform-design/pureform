@@ -165,6 +165,7 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 ? initialValue.join("\u0000")
                 : "",
             lastSelectedLabel: resolvedLabel || prop("defaultInputValue"),
+            userTypedSinceValueChange: false,
         };
     },
 
@@ -182,9 +183,15 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
             },
         );
         track(
+            () => [context.get("highlightedValue")],
+            () => {
+                action(["syncHighlightedHover"]);
+            },
+        );
+        track(
             () => [prop("collection")],
             () => {
-                action(["reconcileHighlight", "syncValueToInput"]);
+                action(["reconcileHighlight", "syncCollectionValueToInput"]);
             },
         );
         track(
@@ -354,13 +361,16 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 const current = context.get("highlightedValue");
                 if (current === null) return;
                 const item = prop("collection").find(current);
-                if (
-                    item === undefined ||
-                    prop("collection").getItemDisabled(item)
-                ) {
+                if (item == null || prop("collection").getItemDisabled(item)) {
                     context.set("highlightedValue", null);
                     const accepted = context.get("highlightedValue");
                     if (state.hasTag("open")) syncHover(accepted, params);
+                }
+            },
+
+            syncHighlightedHover(params) {
+                if (params.state.hasTag("open")) {
+                    syncHover(params.context.get("highlightedValue"), params);
                 }
             },
 
@@ -432,8 +442,9 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
             },
 
             setInputValueFromChange(params) {
-                const { event, prop, context, state, send } = params;
+                const { event, prop, context, refs, state, send } = params;
                 if (event.type !== "INPUT.CHANGE") return;
+                refs.set("userTypedSinceValueChange", true);
                 if (context.get("highlightedValue") !== null) {
                     context.set("highlightedValue", null);
                 }
@@ -460,6 +471,7 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
             setValueDirect(params) {
                 const { event, context, refs } = params;
                 if (event.type !== "VALUE.SET") return;
+                refs.set("userTypedSinceValueChange", false);
                 context.set("value", event.value);
                 const accepted = context.get("value");
                 refs.set("lastSelectedValueKey", accepted.join("\u0000"));
@@ -474,9 +486,10 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 if (event.type !== "ITEM.SELECT") return;
                 const collection = prop("collection");
                 const item = collection.find(event.value);
-                if (item !== undefined && collection.getItemDisabled(item)) {
+                if (item == null || collection.getItemDisabled(item)) {
                     return;
                 }
+                refs.set("userTypedSinceValueChange", false);
 
                 const current = context.get("value");
                 const multiple = prop("multiple");
@@ -529,6 +542,7 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 const key = current.join("\u0000");
                 if (refs.get("lastSelectedValueKey") === key) return;
 
+                refs.set("userTypedSinceValueChange", false);
                 const label = labelForValues(current, params);
                 // If items haven't loaded yet for a non-empty value, wait for the
                 // collection update rather than locking in an empty label.
@@ -536,6 +550,28 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
 
                 refs.set("lastSelectedValueKey", key);
                 refs.set("lastSelectedLabel", label);
+
+                const behavior = prop("selectionBehavior");
+                if (behavior === "clear") return;
+                if (behavior === "preserve" && current.length === 0) return;
+
+                setInputWithReason(label, "item-select", params);
+            },
+
+            syncCollectionValueToInput(params) {
+                const { prop, context, refs } = params;
+                const current = context.get("value");
+                const key = current.join("\u0000");
+                if (refs.get("lastSelectedValueKey") === key) return;
+
+                const label = labelForValues(current, params);
+                if (current.length > 0 && label.length === 0) return;
+
+                refs.set("lastSelectedValueKey", key);
+                refs.set("lastSelectedLabel", label);
+
+                // Do not clobber text the user is actively typing while async items arrive.
+                if (refs.get("userTypedSinceValueChange")) return;
 
                 const behavior = prop("selectionBehavior");
                 if (behavior === "clear") return;

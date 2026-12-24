@@ -197,6 +197,7 @@ export type ComboboxRefs = {
     hoveredItemValue: string | null;
     lastSelectedValueKey: string;
     lastSelectedLabel: string;
+    userTypedSinceValueChange: boolean;
 };
 
 export interface ComboboxSchema<T = unknown> extends MachineSchema {
@@ -211,6 +212,7 @@ export interface ComboboxSchema<T = unknown> extends MachineSchema {
         | "invokeOnClose"
         | "clearHighlight"
         | "reconcileHighlight"
+        | "syncHighlightedHover"
         | "setHighlightedValue"
         | "highlightNext"
         | "highlightPrev"
@@ -226,6 +228,7 @@ export interface ComboboxSchema<T = unknown> extends MachineSchema {
         | "setCurrentPlacement"
         | "toggleVisibility"
         | "syncValueToInput"
+        | "syncCollectionValueToInput"
         | "handleDisabledChange";
     guard:
         | "isOpenControlled"

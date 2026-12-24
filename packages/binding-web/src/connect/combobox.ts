@@ -375,8 +375,16 @@ export function connectComboboxWeb<T = unknown>(
                     }
                 },
                 onKeyDown(event: KeyboardEvent) {
+                    const nativeEvent = (
+                        event as KeyboardEvent & {
+                            nativeEvent?: KeyboardEvent;
+                        }
+                    ).nativeEvent;
                     if (
                         event.defaultPrevented ||
+                        event.isComposing ||
+                        nativeEvent?.isComposing ||
+                        event.keyCode === 229 ||
                         api.disabled ||
                         api.readOnly
                     ) {
@@ -411,7 +419,6 @@ export function connectComboboxWeb<T = unknown>(
                         return;
                     }
                     if (event.key === "Enter") {
-                        if (event.isComposing || event.keyCode === 229) return;
                         const highlighted =
                             service.context.get("highlightedValue");
                         if (api.open && highlighted !== null) {
