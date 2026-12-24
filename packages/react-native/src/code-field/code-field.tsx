@@ -8,13 +8,8 @@ import { codeFieldAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
 import {
     CODE_FIELD_LENGTH,
-    codeFieldBackspace,
     codeFieldCellLabel,
-    codeFieldCells,
-    codeFieldComplete,
-    codeFieldEnter,
     codeFieldSelection,
-    codeFieldString,
     isPresent,
 } from "@pureform/binding-core";
 import type {
@@ -25,7 +20,9 @@ import type {
     CodeFieldPart,
     CodeFieldVariantProps,
 } from "@pureform/binding-core";
-import { useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as pinInput from "@pureform/machines/pin-input";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
 import type { TextInputKeyPressEvent } from "react-native";
@@ -207,32 +204,60 @@ function CodeFieldImpl(props: CodeFieldProps): ReactNode {
     const nativeSlots = useNativeSlotReader("codeField");
     const length = props.length ?? CODE_FIELD_LENGTH;
     const type = props.type ?? "numeric";
-    const controlled = props.value !== undefined;
-    const [own, setOwn] = useState(() =>
-        codeFieldCells(props.defaultValue, length),
-    );
-    const cells = codeFieldCells(controlled ? props.value : own, length);
+    const invalid = (props.invalid ?? false) || props.error !== undefined;
+    const machineId = useId();
+    const service = useMachine(pinInput.machine, {
+        id: machineId,
+        count: length,
+        type,
+        otp: props.otp,
+        mask: props.mask,
+        blurOnComplete: props.blurOnComplete,
+        placeholder: props.placeholder,
+        disabled: props.disabled,
+        invalid,
+        readOnly: props.readOnly,
+        value: props.value,
+        defaultValue: props.defaultValue,
+        onValueChange: (details) =>
+            props.onValueChange?.({
+                value: [...details.value],
+                valueAsString: details.valueAsString,
+            }),
+        onValueComplete: (details) =>
+            props.onValueComplete?.({
+                value: [...details.value],
+                valueAsString: details.valueAsString,
+            }),
+    });
+    const api = pinInput.createApi(service);
+    const cells = api.value;
     const inputs = useRef<(Focusable | null)[]>([]);
+    const prevFocusedIndex = useRef(api.focusedIndex);
     const [focusedCount, setFocusedCount] = useState(0);
     const [focusedAt, setFocusedAt] = useState<number>();
     const firstEmpty = cells.indexOf("");
     const tabStop =
         focusedAt ?? (firstEmpty === -1 ? cells.length - 1 : firstEmpty);
-    const invalid = (props.invalid ?? false) || props.error !== undefined;
 
-    const change = (next: string[], focus: number) => {
-        if (!controlled) setOwn(next);
-        const details = { value: next, valueAsString: codeFieldString(next) };
-        props.onValueChange?.(details);
-        if (codeFieldComplete(next) && !codeFieldComplete(cells)) {
-            props.onValueComplete?.(details);
-            if (props.blurOnComplete) {
-                inputs.current[focus]?.blur();
-                return;
-            }
+    const syncFocus = (prev: number) => {
+        const next = service.context.get("focusedIndex");
+        prevFocusedIndex.current = next;
+        if (next === -1 && prev >= 0) {
+            inputs.current[prev]?.blur();
+        } else if (next >= 0 && next !== prev) {
+            inputs.current[next]?.focus();
         }
-        inputs.current[focus]?.focus();
     };
+
+    useEffect(() => {
+        const prev = prevFocusedIndex.current;
+        const next = api.focusedIndex;
+        prevFocusedIndex.current = next;
+        if (next === -1 && prev >= 0 && api.complete && props.blurOnComplete) {
+            inputs.current[prev]?.blur();
+        }
+    }, [api.focusedIndex, api.complete, props.blurOnComplete]);
 
     const { styles: s, views: v } = useComponentSlots<CodeFieldPart>(
         "codeField",
@@ -281,27 +306,48 @@ function CodeFieldImpl(props: CodeFieldProps): ReactNode {
                             inputs.current[index] = input;
                         }}
                         onText={(text) => {
-                            const next = codeFieldEnter(
-                                cells,
-                                index,
-                                text,
-                                type,
+                            const prev = index;
+                            if (service.context.get("focusedIndex") !== index) {
+                                service.send({ type: "INPUT.FOCUS", index });
+                            }
+                            service.send(
+                                text.length > 1
+                                    ? {
+                                          type: "INPUT.PASTE",
+                                          index,
+                                          value: text,
+                                      }
+                                    : {
+                                          type: "INPUT.CHANGE",
+                                          index,
+                                          value: text,
+                                      },
                             );
-                            change(next.cells, next.focus);
+                            syncFocus(prev);
                         }}
                         onBackspace={() => {
-                            const next = codeFieldBackspace(cells, index);
-                            change(next.cells, next.focus);
+                            const prev = index;
+                            if (service.context.get("focusedIndex") !== index) {
+                                service.send({ type: "INPUT.FOCUS", index });
+                            }
+                            service.send({ type: "INPUT.BACKSPACE", index });
+                            syncFocus(prev);
                         }}
                         onFocus={() => {
                             setFocusedCount((n) => n + 1);
                             setFocusedAt(index);
+                            prevFocusedIndex.current = index;
+                            service.send({ type: "INPUT.FOCUS", index });
                         }}
                         onBlur={() => {
                             setFocusedCount((n) => Math.max(0, n - 1));
                             setFocusedAt((at) =>
                                 at === index ? undefined : at,
                             );
+                            if (service.context.get("focusedIndex") === index) {
+                                prevFocusedIndex.current = -1;
+                                service.send({ type: "INPUT.BLUR" });
+                            }
                         }}
                     />
                 ))}

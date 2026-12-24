@@ -6,6 +6,8 @@
 
 import type { ChangeDetails, OverlayPositioning } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as tooltip from "@pureform/machines/tooltip";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { Pressable } from "react-native";
@@ -14,7 +16,7 @@ import { Button } from "./button/button";
 import { useInteractionSource } from "./interaction";
 import { Anchored, useAnchor, useDismiss, useMeasuredAnchor } from "./overlay";
 import type { Placed } from "./overlay";
-import { useControllable, useStableCallback } from "./parts";
+import { useStableCallback } from "./parts";
 import { Portal } from "./portal";
 import { usePresence } from "./presence";
 import { useEngine } from "./provider";
@@ -97,14 +99,24 @@ function TooltipOverlay<S extends object>({
     } = props;
     const interactive = props.interactive ?? interactiveByDefault;
     const engine = useEngine();
-    const [open, setOpen] = useControllable(
-        "Tooltip",
-        "open",
-        props.open,
-        defaultOpen,
+    const machineId = useId();
+    const service = useMachine(tooltip.machine, {
+        id: machineId,
+        open: props.open,
+        defaultOpen: defaultOpen ?? false,
+        openDelay,
+        closeDelay,
+        disabled,
+        interactive,
+        closeOnEscape,
+        closeOnClick,
         onOpenChange,
-        false,
-    );
+    });
+    const api = tooltip.createApi(service);
+    const open = api.open;
+    const setOpen = useStableCallback((next: boolean) => {
+        api.setOpen(next);
+    });
     const source = useInteractionSource();
     const anchor = useAnchor(source);
     const [cause, setCause] = useState<Cause>();

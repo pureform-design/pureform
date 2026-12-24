@@ -6,14 +6,16 @@
 import type { TestIdOverride } from "@pureform/anatomy";
 import { closeAsker } from "@pureform/binding-core";
 import type { ChangeDetails, CloseQuestion } from "@pureform/binding-core";
-import { useEffect, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as dialog from "@pureform/machines/dialog";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 
 import { useLayer } from "./layer";
 import { dismissTopOverlay, useDismiss } from "./overlay";
-import { useControllable, useStableCallback } from "./parts";
+import { useStableCallback } from "./parts";
 import { PortalHost } from "./portal-host";
 import { usePresence } from "./presence";
 import type { OverlayMotionName, Presence } from "./presence";
@@ -40,18 +42,23 @@ export interface ModalOverlayOptions {
  *  doesn't, and `asker` asks for the overlay's other ways of closing. Escape and the back button close the topmost overlay: a menu
  *  opened inside first, then this one, unless `closeOnEscape` is `false`. */
 export function useModalOverlay(
-    component: string,
+    _component: string,
     options: ModalOverlayOptions,
     motion: OverlayMotionName = "dialog",
 ) {
-    const [open, setOpen] = useControllable(
-        component,
-        "open",
-        options.open,
-        options.defaultOpen,
-        options.onOpenChange,
-        false,
-    );
+    const machineId = useId();
+    const service = useMachine(dialog.machine, {
+        id: machineId,
+        open: options.open,
+        defaultOpen: options.defaultOpen ?? false,
+        closeOnEscape: options.closeOnEscape ?? true,
+        onOpenChange: options.onOpenChange,
+    });
+    const api = dialog.createApi(service);
+    const open = api.open;
+    const setOpen = useStableCallback((next: boolean) => {
+        api.setOpen(next);
+    });
     const presence = usePresence(open, motion);
     // Every way it closes by itself asks `onClose` through one asker, so a later question
     // makes an earlier answer moot.

@@ -27,13 +27,15 @@ import type {
     TextFieldPart,
     TextFieldVariantProps,
 } from "@pureform/binding-core";
-import { useId, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as textField from "@pureform/machines/text-field";
+import { useId } from "react";
 import type { ReactNode, Ref } from "react";
 import { Platform, Pressable } from "react-native";
 import type { TextInputProps } from "react-native";
 
 import { IconSlot, iconSlot } from "./icon-style";
-import { useControllable, withEngine } from "./parts";
+import { withEngine } from "./parts";
 import { useNativeSlotReader } from "./slot-props";
 import type { NativeSlotProps } from "./slot-props";
 import { useComponentSlots } from "./styles";
@@ -107,29 +109,30 @@ export interface FieldOptions
 
 function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     const nativeSlots = useNativeSlotReader(props.name);
-    const [ownFocus, setFocused] = useState(false);
-    const [value, setValue] = useControllable(
-        props.name,
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        "",
-    );
-    const [revealed, setRevealed] = useState(false);
+    const machineId = useId();
+    const service = useMachine(textField.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? "",
+        disabled: props.disabled,
+        readOnly: props.readOnly,
+        invalid: props.invalid,
+        counterMax: props.counterMax,
+        secure: props.secure,
+        revealLabel: props.revealLabel,
+        onValueChange: props.onValueChange,
+    });
+    const api = textField.createApi(service);
+    const value = api.value;
+    const revealed = api.revealed;
     // The label names the input (`aria-labelledby`), so on the web it's the input's label: a
     // disabled input's label is exempt from the contrast rule, as a `<label>` is. A string label
     // is its `aria-label` too, for iOS, which doesn't follow `aria-labelledby`.
-    const labelId = `pf-field-label${useId().replace(/:/g, "")}`;
+    const labelId = `pf-field-label${machineId.replace(/:/g, "")}`;
     const labelled = isPresent(props.label);
-    const focused = ownFocus || (props.expanded ?? false);
-    const counterText =
-        props.counterMax === undefined
-            ? undefined
-            : `${value.length} / ${props.counterMax}`;
-    const invalid =
-        (props.invalid ?? false) ||
-        (props.counterMax !== undefined && value.length > props.counterMax);
+    const focused = api.focused || (props.expanded ?? false);
+    const counterText = api.counterText;
+    const invalid = api.invalid;
     const mirrored = props.mirrorLeadingIcon || props.mirrorTrailingIcon;
     const {
         styles: s,
@@ -138,9 +141,9 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     } = useComponentSlots<FieldPart>(props.name, props.selection, {
         focus: focused,
         focusVisible: focused,
-        filled: value !== "",
+        filled: api.filled,
         invalid,
-        disabled: props.disabled ?? false,
+        disabled: api.disabled,
         expanded: props.expanded ?? false,
         ...(props.readOnly ? { readOnly: true } : {}),
         ...(mirrored ? { mirrored: true } : {}),
@@ -157,9 +160,9 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
                     role="button"
                     aria-label={props.revealLabel ?? "Show password"}
                     aria-pressed={revealed}
-                    disabled={props.disabled}
+                    disabled={api.disabled}
                     onPress={slot.on(part, "onPress", () =>
-                        setRevealed(!revealed),
+                        api.setRevealed(!revealed),
                     )}
                     style={slot.style(part, s[part])}
                     testID={id(part)}
@@ -223,12 +226,16 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
                     {...slot.props("input")}
                     {...slot.with("input", props.inputProps)}
                     value={value}
-                    onChangeText={slot.on("input", "onChangeText", setValue)}
+                    onChangeText={slot.on(
+                        "input",
+                        "onChangeText",
+                        (next: string) => api.setValue(next),
+                    )}
                     onFocus={slot.on("input", "onFocus", () =>
-                        setFocused(true),
+                        service.send({ type: "FOCUS" }),
                     )}
                     onBlur={slot.on("input", "onBlur", (event: unknown) => {
-                        setFocused(false);
+                        service.send({ type: "BLUR" });
                         props.inputProps?.onBlur?.(event as never);
                     })}
                     editable={

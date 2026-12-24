@@ -20,6 +20,8 @@ import type {
     TimePickerVariantProps,
     TimePickerView,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as timePicker from "@pureform/machines/time-picker";
 import {
     dialHand,
     dialLabels,
@@ -28,7 +30,6 @@ import {
     displayValue,
     nearestTurn,
     periodOf,
-    spokenTime,
     stepTime,
     timeAtEdge,
     timeAtPoint,
@@ -36,11 +37,13 @@ import {
     viewValue,
     withPeriod,
 } from "@pureform/machines/time-picker";
+import type { Time } from "@pureform/machines/time-picker";
 import { settle } from "@pureform/rn-adapter/animated";
 import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
 import {
     Fragment,
     type ReactNode,
+    useId,
     useLayoutEffect,
     useRef,
     useState,
@@ -55,7 +58,7 @@ import { useNativeSlotReader } from "../slot-props";
 import type { PartSlots } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { inFlowInline, useComponentSlots } from "../styles";
-import { TimeButton, timeLocale, useTime } from "../time";
+import { TimeButton } from "../time";
 
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface TimePickerHosts {
@@ -104,15 +107,31 @@ const ADJUST = [{ name: "increment" }, { name: "decrement" }] as const;
 
 function TimePickerImpl(props: TimePickerProps): ReactNode {
     const nativeSlots = useNativeSlotReader("timePicker");
-    const [time, setTime] = useTime(props);
+    const machineId = useId();
+    const service = useMachine(timePicker.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue,
+        onValueChange: props.onValueChange
+            ? ({ value }) => props.onValueChange?.({ value })
+            : undefined,
+        view: props.view,
+        defaultView: props.defaultView,
+        onViewChange: props.onViewChange,
+        hourCycle: props.hourCycle,
+        locale: props.locale,
+        disabled: props.disabled,
+        readOnly: props.readOnly,
+        translations: props.translations,
+    });
+    const api = timePicker.createApi(service);
+    const time = api.time;
+    const setTime = api.setTime;
     const rtl = useDirection() === "rtl";
-    const { cycle, periods } = timeLocale(props);
-    const [ownView, setOwnView] = useState(props.defaultView ?? "hour");
-    const view = props.view ?? ownView;
-    const setView = (next: TimePickerView) => {
-        if (props.view === undefined) setOwnView(next);
-        props.onViewChange?.({ view: next });
-    };
+    const cycle = api.hourCycle;
+    const periods = api.periodNames;
+    const view = api.view;
+    const setView = api.setView;
     const selection = timePickerSelection(props);
     const { styles: s, views: v } = useComponentSlots<TimePickerPart>(
         "timePicker",
@@ -123,11 +142,11 @@ function TimePickerImpl(props: TimePickerProps): ReactNode {
     const slot = nativeSlots(props);
     const scroll = props.mode === "scroll";
     const names = {
-        hour: props.translations?.hour ?? "Hour",
-        minute: props.translations?.minute ?? "Minute",
-        period: props.translations?.period ?? "Period",
+        hour: api.translations.hour,
+        minute: api.translations.minute,
+        period: api.translations.period,
     };
-    const spoken = spokenTime(time, cycle, props.locale);
+    const spoken = api.spokenValue;
     const adjust = (of: TimePickerView) => ({
         accessibilityActions: ADJUST,
         onAccessibilityAction: (event: AccessibilityAction) => {
@@ -338,13 +357,13 @@ function Dial(props: {
     readonly views: Slots["views"];
     readonly id: (part: TimePickerPart) => string;
     readonly slot: PartSlots;
-    readonly time: ReturnType<typeof useTime>[0];
+    readonly time: Time;
     readonly view: TimePickerView;
     readonly cycle: 12 | 24;
     readonly label: string;
     readonly selection: Record<string, unknown>;
     readonly adjust: object;
-    readonly onTime: (time: ReturnType<typeof useTime>[0]) => void;
+    readonly onTime: (time: Time) => void;
     readonly onRelease: () => void;
 }): ReactNode {
     const { slot } = props;

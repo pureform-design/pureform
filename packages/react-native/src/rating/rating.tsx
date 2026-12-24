@@ -14,12 +14,14 @@ import type {
     RatingStarInstance,
     RatingVariantProps,
 } from "@pureform/binding-core";
-import { useRef } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as ratingGroup from "@pureform/machines/rating-group";
+import { useId, useRef } from "react";
 import type { ReactNode } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 
 import { Glyph, IconSlot, iconSlot } from "../icon-style";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
@@ -60,17 +62,24 @@ const defaultText = (index: number) => `${index} stars`;
 
 function RatingImpl(props: RatingProps): ReactNode {
     const nativeSlots = useNativeSlotReader("rating");
-    const count = props.count ?? 5;
     const rtl = useDirection() === "rtl";
-    const interactive = !props.readOnly && !props.disabled;
-    const [value, setValue] = useControllable(
-        "Rating",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        0,
-    );
+    const machineId = useId();
+    const service = useMachine(ratingGroup.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? 0,
+        count: props.count ?? 5,
+        allowHalf: props.allowHalf,
+        readOnly: props.readOnly,
+        disabled: props.disabled,
+        dir: rtl ? "rtl" : "ltr",
+        onValueChange: props.onValueChange,
+    });
+    const api = ratingGroup.createApi(service);
+    const count = api.count;
+    const interactive = api.interactive;
+    const value = api.value;
+    const setValue = (next: number) => api.setValue(next);
     const widths = useRef<Record<number, number>>({});
     const {
         styles: s,

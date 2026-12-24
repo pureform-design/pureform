@@ -20,15 +20,17 @@ import type {
     TagsInputPart,
     TagsInputVariantProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as tagsInput from "@pureform/machines/tags-input";
 import type { InstanceTokens } from "@pureform/styling";
-import { useState } from "react";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import type { TextInputKeyPressEvent } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
 import { ownText } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
@@ -225,18 +227,34 @@ const Chip = withEngine(ChipImpl, "TagsInputChip");
 
 function TagsInputImpl(props: TagsInputProps): ReactNode {
     const nativeSlots = useNativeSlotReader("tagsInput");
-    const [values, setValues] = useControllable<"value", string[]>(
-        "TagsInput",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        [],
-    );
-    const [text, setText] = useState("");
-    const [focused, setFocused] = useState(false);
     const invalid = (props.invalid ?? false) || props.error !== undefined;
     const editable = !props.disabled && !props.readOnly;
+    const machineId = useId();
+    const service = useMachine(tagsInput.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? [],
+        onValueChange: (details) =>
+            props.onValueChange?.({ value: [...details.value] }),
+        disabled: props.disabled,
+        invalid,
+        readOnly: props.readOnly,
+        max: props.max,
+        maxLength: props.maxLength,
+        delimiter: props.delimiter ?? ",",
+        allowDuplicates: props.allowDuplicates,
+        validate: props.validate
+            ? (details) =>
+                  props.validate!({
+                      inputValue: details.inputValue,
+                      value: [...details.value],
+                  })
+            : undefined,
+    });
+    const api = tagsInput.createApi(service);
+    const values = api.value;
+    const text = api.inputValue;
+    const focused = api.focused;
     const {
         styles: s,
         selected,
@@ -261,36 +279,17 @@ function TagsInputImpl(props: TagsInputProps): ReactNode {
         testIdOf(tagsInputAnatomy, part, props.testId);
     const slot = nativeSlots(props);
 
-    // The values with each of `entries` added that may be, or `current` when none may.
-    const added = (current: string[], entries: readonly string[]) => {
-        let next = current;
-        for (const entry of entries) {
-            const value = entry.trim();
-            if (value === "") continue;
-            if (!props.allowDuplicates && next.includes(value)) continue;
-            if (props.max !== undefined && next.length >= props.max) continue;
-            if (
-                props.validate &&
-                !props.validate({ inputValue: value, value: next })
-            )
-                continue;
-            next = [...next, value];
+    const ensureFocused = () => {
+        if (!service.context.get("focused")) {
+            service.send({ type: "INPUT.FOCUS" });
         }
-        return next;
-    };
-    const commit = (entries: readonly string[], rest: string) => {
-        const next = added(values, entries);
-        if (next !== values) setValues(next);
-        setText(rest);
     };
     const onChangeText = (typed: string) => {
-        const delimiter = props.delimiter ?? ",";
-        const pieces = typed.split(delimiter);
-        if (pieces.length < 2) return setText(typed);
-        commit(pieces.slice(0, -1), pieces.at(-1) ?? "");
+        ensureFocused();
+        service.send({ type: "INPUT.CHANGE", value: typed });
     };
     const remove = (index: number) =>
-        setValues(values.filter((_, at) => at !== index));
+        service.send({ type: "TAG.DELETE", index });
 
     const icon = (part: "leadingIcon" | "trailingIcon", node: ReactNode) => {
         const Slot = v[part];
@@ -337,9 +336,11 @@ function TagsInputImpl(props: TagsInputProps): ReactNode {
                         "onChangeText",
                         onChangeText,
                     )}
-                    onSubmitEditing={slot.on("input", "onSubmitEditing", () =>
-                        commit([text], ""),
-                    )}
+                    onSubmitEditing={slot.on("input", "onSubmitEditing", () => {
+                        ensureFocused();
+                        service.send({ type: "INPUT.ENTER" });
+                        service.send({ type: "INPUT.CLEAR" });
+                    })}
                     submitBehavior="submit"
                     blurOnSubmit={false}
                     onKeyPress={slot.on(
@@ -355,9 +356,11 @@ function TagsInputImpl(props: TagsInputProps): ReactNode {
                         },
                     )}
                     onFocus={slot.on("input", "onFocus", () =>
-                        setFocused(true),
+                        service.send({ type: "INPUT.FOCUS" }),
                     )}
-                    onBlur={slot.on("input", "onBlur", () => setFocused(false))}
+                    onBlur={slot.on("input", "onBlur", () =>
+                        service.send({ type: "ROOT.BLUR" }),
+                    )}
                     editable={editable}
                     placeholder={props.placeholder ?? " "}
                     maxLength={props.maxLength}

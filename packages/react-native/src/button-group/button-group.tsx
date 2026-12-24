@@ -8,7 +8,6 @@ import {
     buttonGroupPosition,
     buttonGroupSelection,
     groupedButtonVariants,
-    toggleSelection,
 } from "@pureform/binding-core";
 import type {
     ButtonGroupContentProps,
@@ -16,6 +15,9 @@ import type {
     ButtonGroupPart,
     ButtonGroupRootOwnProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as buttonGroup from "@pureform/machines/button-group";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "../button/button";
@@ -23,7 +25,7 @@ import type { ButtonProps } from "../button/button";
 import { overDefaults } from "../defaults";
 import { IconButton } from "../icon-button/icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader } from "../slot-props";
 import type { InnerPropsOf, NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -59,14 +61,17 @@ function ButtonGroupImpl(props: ButtonGroupProps): ReactNode {
         "buttonGroup",
         buttonGroupSelection(props),
     );
-    const [value, setValue] = useControllable(
-        "ButtonGroup",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        [] as string[],
-    );
+    const machineId = useId();
+    const service = useMachine(buttonGroup.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? [],
+        disabled: props.disabled,
+        multiple: props.selectable === "multiple",
+        deselectable: props.deselectable ?? true,
+        onValueChange: props.onValueChange,
+    });
+    const api = buttonGroup.createApi(service);
     const items = props.items ?? [];
     const id = (part: ButtonGroupPart) =>
         testIdOf(buttonGroupAnatomy, part, props.testId);
@@ -89,20 +94,16 @@ function ButtonGroupImpl(props: ButtonGroupProps): ReactNode {
                     buttonGroupPosition(index, items.length, props.connected),
                 );
                 const selectable = props.selectable !== undefined;
-                const selected = selectable ? value.includes(key) : undefined;
+                const itemState = api.getItemState({
+                    value: key,
+                    disabled: item.disabled,
+                });
+                const selected = selectable ? itemState.pressed : undefined;
                 const onPress = () => {
-                    if (selectable)
-                        setValue(
-                            toggleSelection(
-                                value,
-                                key,
-                                props.selectable === "multiple",
-                                props.deselectable ?? true,
-                            ),
-                        );
+                    if (selectable) api.toggleValue(key, item.disabled);
                     item.onClick?.();
                 };
-                const disabled = item.disabled || props.disabled;
+                const disabled = itemState.disabled;
                 return item.label === undefined ? (
                     <IconButton
                         key={key}

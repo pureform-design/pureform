@@ -10,11 +10,14 @@ import type {
     SwitchPart,
     SwitchVariantProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as switchMachine from "@pureform/machines/switch";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { useCheckKeys } from "../check-keys";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -52,18 +55,22 @@ export interface SwitchProps
 
 function SwitchImpl(props: SwitchProps): ReactNode {
     const nativeSlots = useNativeSlotReader("switchControl");
-    const [checked, setChecked] = useControllable(
-        "Switch",
-        "checked",
-        props.checked,
-        props.defaultChecked,
-        props.onCheckedChange,
-        false,
-    );
+    const machineId = useId();
+    const service = useMachine(switchMachine.machine, {
+        id: machineId,
+        checked: props.checked,
+        defaultChecked: props.defaultChecked ?? false,
+        disabled: props.disabled,
+        readOnly: props.readOnly,
+        invalid: props.invalid,
+        onCheckedChange: props.onCheckedChange,
+    });
+    const api = switchMachine.createApi(service);
+    const checked = api.checked;
     const indication = useSurfaceIndication(INDICATION!, {
         indication: props.indication,
         interactionSource: props.interactionSource,
-        disabled: props.disabled,
+        disabled: api.disabled,
     });
     const {
         styles: s,
@@ -74,9 +81,9 @@ function SwitchImpl(props: SwitchProps): ReactNode {
         indication.select(switchSelection(props)),
         indication.states({
             checked,
-            ...(props.disabled ? { disabled: true } : {}),
-            ...(props.invalid ? { invalid: true } : {}),
-            ...(props.readOnly ? { readOnly: true } : {}),
+            ...(api.disabled ? { disabled: true } : {}),
+            ...(api.invalid ? { invalid: true } : {}),
+            ...(api.readOnly ? { readOnly: true } : {}),
         }),
     );
     const id = (part: SwitchPart) =>
@@ -84,9 +91,9 @@ function SwitchImpl(props: SwitchProps): ReactNode {
     const slot = nativeSlots(props);
     const keys = useCheckKeys(
         () => {
-            if (!props.readOnly) setChecked(!checked);
+            api.toggleChecked();
         },
-        props.disabled,
+        api.disabled,
         indication.handlers.onPressIn,
     );
     const slop = touchTargetSlopOf(s.root ?? {}, s.touchTarget);

@@ -12,7 +12,16 @@ import type {
     InteractionSource,
     MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as popover from "@pureform/machines/popover";
+import {
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import type { ReactNode } from "react";
 import {
     BackHandler,
@@ -29,7 +38,7 @@ import {
     subscribeLocated,
     useInteractionSource,
 } from "./interaction";
-import { useControllable, useStableCallback } from "./parts";
+import { useStableCallback } from "./parts";
 import { useHostBounds, usePortalHost } from "./portal-host";
 import type { EdgeInsets, WindowRect } from "./portal-host";
 import { usePresence } from "./presence";
@@ -423,7 +432,7 @@ export interface AnchoredOverlayProps {
  *  for the trigger. The back button or Escape closes it. Render the overlay while
  *  `presence.present && measured`. */
 export function useAnchoredOverlay(
-    component: string,
+    _component: string,
     props: AnchoredOverlayProps,
     motion: OverlayMotionName = "popup",
     delay?: OverlayDelay,
@@ -436,14 +445,21 @@ export function useAnchoredOverlay(
     readonly toggle: () => void;
     readonly dropdownId: symbol;
 } {
-    const [open, setOpen] = useControllable(
-        component,
-        "open",
-        props.open,
-        props.defaultOpen,
-        props.onOpenChange,
-        false,
-    );
+    const machineId = useId();
+    const service = useMachine(popover.machine, {
+        id: machineId,
+        open: props.open,
+        defaultOpen: props.defaultOpen ?? false,
+        onOpenChange: props.onOpenChange,
+    });
+    const api = popover.createApi(service);
+    const open = api.open;
+    const setOpen = useStableCallback((next: boolean) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+        api.setOpen(next);
+    });
     const source = useInteractionSource();
     const anchor = useAnchor(source);
     const presence = usePresence(open, motion, delay);
