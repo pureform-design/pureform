@@ -3,6 +3,7 @@
 
 import type { DialogApi, DialogService } from "@pureform/machines/dialog";
 import { connect as createDialogApi } from "@pureform/machines/dialog";
+
 import {
     hideBackgroundElements,
     lockBodyScroll,
@@ -37,10 +38,7 @@ interface DialogController {
 
 const controllers = new WeakMap<object, DialogController>();
 
-function syncAriaRefs(
-    service: DialogService,
-    ctrl: DialogController,
-): void {
+function syncAriaRefs(service: DialogService, ctrl: DialogController): void {
     const content = ctrl.contentEl;
     if (!content) return;
     const id = service.prop("id");

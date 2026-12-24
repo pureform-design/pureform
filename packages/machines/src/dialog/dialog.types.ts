@@ -38,7 +38,9 @@ export type DialogProps = {
     readonly restoreFocus?: boolean | undefined;
     readonly closeOnEscape?: boolean | undefined;
     readonly closeOnInteractOutside?: boolean | undefined;
-    readonly onEscapeKeyDown?: ((event: DialogDismissEvent) => void) | undefined;
+    readonly onEscapeKeyDown?:
+        | ((event: DialogDismissEvent) => void)
+        | undefined;
     readonly onInteractOutside?:
         | ((event: DialogDismissEvent) => void)
         | undefined;

@@ -47,6 +47,7 @@ import {
 import { searchViewDomDialogProps } from "@pureform/binding-web";
 import { connectDialogWeb, stackPositioner } from "@pureform/binding-web";
 import type { DialogWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as combobox from "@pureform/machines/combobox";
 import * as dialog from "@pureform/machines/dialog";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -67,7 +68,6 @@ import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import { mergeProps, normalizeProps, useMachine } from "../internal/zag";
 import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";

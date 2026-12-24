@@ -22,6 +22,10 @@ import {
     CARET_STYLE,
 } from "@pureform/binding-web";
 import type { TooltipWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as tooltip from "@pureform/machines/tooltip";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -35,10 +39,6 @@ import {
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
-import {
-    normalizeSolidProps,
-    useMachine as useFsmMachine,
-} from "@pureform/fsm-solid-web";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";

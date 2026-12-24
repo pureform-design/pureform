@@ -135,8 +135,7 @@ export function useBaseMachine<T extends MachineSchema>(
             return service.event;
         },
         send: (event) => untrack(() => baseSend(event)),
-        updateProps: (next, opts) =>
-            untrack(() => baseUpdateProps(next, opts)),
+        updateProps: (next, opts) => untrack(() => baseUpdateProps(next, opts)),
     };
 
     createEffect(

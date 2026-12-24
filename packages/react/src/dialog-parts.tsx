@@ -33,8 +33,8 @@ import {
     stackPositioner,
 } from "@pureform/binding-web";
 import type { DialogFocusProps, DialogWebApi } from "@pureform/binding-web";
-import * as dialog from "@pureform/machines/dialog";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
+import * as dialog from "@pureform/machines/dialog";
 import type { Selection } from "@pureform/styling";
 import {
     type ElementType,

@@ -24,6 +24,10 @@ import type {
     PopoverDomRootOwnProps,
     PopoverWebApi,
 } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as popover from "@pureform/machines/popover";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -41,10 +45,6 @@ import {
     DropdownParentProvider,
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
-import {
-    normalizeSolidProps,
-    useMachine as useFsmMachine,
-} from "@pureform/fsm-solid-web";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";

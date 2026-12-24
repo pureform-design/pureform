@@ -7,6 +7,7 @@ import type {
     PopoverService,
 } from "@pureform/machines/popover";
 import { connect as createPopoverApi } from "@pureform/machines/popover";
+
 import type { OverlayPlacement } from "./overlay-dom";
 import {
     getArrowTipStyle,
@@ -62,10 +63,7 @@ interface PopoverController {
 
 const controllers = new WeakMap<object, PopoverController>();
 
-function syncAriaRefs(
-    service: PopoverService,
-    ctrl: PopoverController,
-): void {
+function syncAriaRefs(service: PopoverService, ctrl: PopoverController): void {
     const content = ctrl.contentEl;
     if (!content) return;
     const id = service.prop("id");
@@ -368,7 +366,8 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
                 "data-scope": "popover",
                 "data-part": "positioner",
                 style: {
-                    position: service.prop("positioning").strategy ?? "absolute",
+                    position:
+                        service.prop("positioning").strategy ?? "absolute",
                 },
                 ref: ctrl.setPositionerEl,
             };

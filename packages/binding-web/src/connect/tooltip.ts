@@ -7,6 +7,7 @@ import type {
     TooltipService,
 } from "@pureform/machines/tooltip";
 import { connect as createTooltipApi } from "@pureform/machines/tooltip";
+
 import type { OverlayPlacement } from "./overlay-dom";
 import { getArrowTipStyle, trackFloatingPosition } from "./overlay-dom";
 
@@ -133,7 +134,11 @@ function getController(service: TooltipService): TooltipController {
                 return;
             }
 
-            if (!ctrl!.positionCleanup && ctrl!.positionerEl && ctrl!.triggerEl) {
+            if (
+                !ctrl!.positionCleanup &&
+                ctrl!.positionerEl &&
+                ctrl!.triggerEl
+            ) {
                 startPositioning();
             }
 
@@ -256,7 +261,8 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
                 "data-scope": "tooltip",
                 "data-part": "positioner",
                 style: {
-                    position: service.prop("positioning").strategy ?? "absolute",
+                    position:
+                        service.prop("positioning").strategy ?? "absolute",
                     pointerEvents: service.prop("interactive")
                         ? undefined
                         : "none",

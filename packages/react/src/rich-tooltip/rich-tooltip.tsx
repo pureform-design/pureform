@@ -22,12 +22,12 @@ import {
     CARET_STYLE,
 } from "@pureform/binding-web";
 import type { TooltipWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as tooltip from "@pureform/machines/tooltip";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { Button } from "../button";
 import { useControllable } from "../controllable";
-import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";

@@ -33,6 +33,7 @@ import {
     stackPositioner,
 } from "@pureform/binding-web";
 import type { DialogFocusProps, DialogWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as dialog from "@pureform/machines/dialog";
 import type { Selection } from "@pureform/styling";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -45,7 +46,6 @@ import {
 } from "solid-js";
 
 import { useControllable } from "./controllable";
-import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import { mergeProps, normalizeProps } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { useComponent } from "./parts";

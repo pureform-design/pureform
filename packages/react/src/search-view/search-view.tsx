@@ -43,6 +43,7 @@ import {
 import { searchViewDomDialogProps } from "@pureform/binding-web";
 import { connectDialogWeb, stackPositioner } from "@pureform/binding-web";
 import type { DialogWebApi } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as combobox from "@pureform/machines/combobox";
 import * as dialog from "@pureform/machines/dialog";
 import { mergeProps, normalizeProps } from "@zag-js/react";
@@ -65,7 +66,6 @@ import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";

@@ -5,10 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { connect, machine, resetTooltipStore } from "./index";
 import type { TooltipProps } from "./index";
 
-function start(
-    props: TooltipProps = {},
-    host = createFakeHost(),
-) {
+function start(props: TooltipProps = {}, host = createFakeHost()) {
     const service = createService(machine, {
         props,
         host: { timer: host.timer },
@@ -106,14 +103,8 @@ describe("tooltip machine", () => {
 
     it("closes an active tooltip and skips openDelay when another opens", () => {
         const host = createFakeHost();
-        const t1 = start(
-            { id: "tt-a", openDelay: 300, closeDelay: 100 },
-            host,
-        );
-        const t2 = start(
-            { id: "tt-b", openDelay: 300, closeDelay: 100 },
-            host,
-        );
+        const t1 = start({ id: "tt-a", openDelay: 300, closeDelay: 100 }, host);
+        const t2 = start({ id: "tt-b", openDelay: 300, closeDelay: 100 }, host);
 
         t1.send({ type: "POINTER_ENTER" });
         host.timer.advanceBy(300);

@@ -83,7 +83,10 @@ export function hideBackgroundElements(keepVisible: Element): () => void {
             if (SKIP_HIDE_TAGS.has(sibling.tagName)) continue;
             if (sibling.hasAttribute("aria-live")) continue;
             const prevCount = ariaHiddenCounts.get(sibling) ?? 0;
-            if (prevCount === 0 && sibling.getAttribute("aria-hidden") === "true") {
+            if (
+                prevCount === 0 &&
+                sibling.getAttribute("aria-hidden") === "true"
+            ) {
                 continue;
             }
             ariaHiddenCounts.set(sibling, prevCount + 1);
@@ -547,11 +550,20 @@ export function trackFloatingPosition(
         if (options.shift !== false) {
             x = Math.max(
                 padding,
-                Math.min(x, Math.max(padding, viewportW - floatingRect.width - padding)),
+                Math.min(
+                    x,
+                    Math.max(padding, viewportW - floatingRect.width - padding),
+                ),
             );
             y = Math.max(
                 padding,
-                Math.min(y, Math.max(padding, viewportH - floatingRect.height - padding)),
+                Math.min(
+                    y,
+                    Math.max(
+                        padding,
+                        viewportH - floatingRect.height - padding,
+                    ),
+                ),
             );
         }
 
@@ -559,8 +571,7 @@ export function trackFloatingPosition(
         let finalX = x;
         let finalY = y;
         if (strategy === "absolute") {
-            const offsetParent =
-                positioner.offsetParent as HTMLElement | null;
+            const offsetParent = positioner.offsetParent as HTMLElement | null;
             if (offsetParent) {
                 const parentRect = offsetParent.getBoundingClientRect();
                 finalX =

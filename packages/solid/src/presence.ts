@@ -5,10 +5,9 @@
 
 import { overlayPresent } from "@pureform/binding-core";
 import { connectPresenceWeb } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as presence from "@pureform/machines/presence";
 import { type Accessor, createEffect, createMemo } from "solid-js";
-
-import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 
 /** An overlay's presence. */
 export interface Presence {
@@ -24,7 +23,9 @@ export function usePresence(
     open: Accessor<boolean>,
     onShow?: (surface: HTMLElement) => (() => void) | void,
 ): Presence {
-    const service = useFsmMachine(presence.machine, () => ({ present: open() }));
+    const service = useFsmMachine(presence.machine, () => ({
+        present: open(),
+    }));
     const api = createMemo(() => connectPresenceWeb(service));
     let node: HTMLElement | undefined;
     // The machine starts once the tree settles, after the surface's ref runs, so it's given the

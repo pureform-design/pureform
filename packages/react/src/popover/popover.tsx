@@ -21,6 +21,7 @@ import type {
     PopoverDomRootOwnProps,
     PopoverWebApi,
 } from "@pureform/binding-web";
+import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as popover from "@pureform/machines/popover";
 import { type ElementType, type ReactNode, useId } from "react";
 
@@ -30,7 +31,6 @@ import {
     DropdownParentProvider,
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
-import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
