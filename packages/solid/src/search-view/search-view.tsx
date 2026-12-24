@@ -45,9 +45,17 @@ import {
     searchViewPositionerLayout,
 } from "@pureform/binding-web";
 import { searchViewDomDialogProps } from "@pureform/binding-web";
-import { connectDialogWeb, stackPositioner } from "@pureform/binding-web";
-import type { DialogWebApi } from "@pureform/binding-web";
-import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
+import {
+    connectComboboxWeb,
+    connectDialogWeb,
+    stackPositioner,
+} from "@pureform/binding-web";
+import type { ComboboxWebApi, DialogWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import * as combobox from "@pureform/machines/combobox";
 import * as dialog from "@pureform/machines/dialog";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -68,8 +76,6 @@ import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { mergeProps, normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createIconSlot,
@@ -99,7 +105,7 @@ interface SearchViewContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
     readonly view: Accessor<DialogWebApi>;
-    readonly query: Accessor<combobox.Api<PropTypes>>;
+    readonly query: Accessor<ComboboxWebApi<SearchViewItem>>;
     readonly matches: Accessor<readonly SearchViewItem[]>;
     readonly variant: Accessor<string | undefined>;
     readonly setTrigger: (element: HTMLElement) => void;
@@ -190,7 +196,7 @@ function Root(props: SearchViewRootProps): JSX.Element {
         if (props.closeOnSelect !== false) viewApi().setOpen(false);
     };
     const sources = itemInteractionSources();
-    const service = useMachine(combobox.machine, () => {
+    const service = useFsmMachine(combobox.machine, () => {
         const text = inputValue.machineProps();
         return {
             id,
@@ -212,9 +218,14 @@ function Root(props: SearchViewRootProps): JSX.Element {
                 });
                 close();
             },
-        };
+        } as combobox.Props;
     });
-    const query = createMemo(() => combobox.connect(service, normalizeProps));
+    const query = createMemo(() =>
+        connectComboboxWeb(
+            service as unknown as combobox.Service<SearchViewItem>,
+            normalizeSolidProps,
+        ),
+    );
     const submit = () => {
         props.onSubmit?.({ inputValue: query().inputValue });
         close();
@@ -302,13 +313,13 @@ function Trigger(props: SearchViewPartProps): JSX.Element {
         element: "button",
         ref: setTrigger,
         machine: () =>
-            mergeProps(
+            mergeWebProps(
                 view().getTriggerProps(),
-                normalizeProps.button({
+                normalizeSolidProps({
                     "aria-label": label(),
                     disabled: disabled(),
                     style: SEARCH_VIEW_TRIGGER_STYLE,
-                    onKeyDown: (event) => {
+                    onKeyDown: (event: KeyboardEvent) => {
                         if (view().open || !opensSearchView(event)) return;
                         event.preventDefault();
                         const carried = searchViewCarriedKey(event.key);
@@ -337,9 +348,9 @@ function Positioner(props: SearchViewPartProps): JSX.Element {
         element: "div",
         ref: setPositioner,
         machine: () =>
-            mergeProps(
-                normalizeProps.element(view().getPositionerProps()),
-                normalizeProps.element(
+            mergeWebProps(
+                normalizeSolidProps(view().getPositionerProps()),
+                normalizeSolidProps(
                     searchViewPositionerLayout(variant(), presence.present()),
                 ),
             ),
@@ -395,9 +406,9 @@ function Input(props: SearchViewPartProps): JSX.Element {
     return scope.render("input", {
         element: "input",
         machine: () =>
-            mergeProps(
+            mergeWebProps(
                 query().getInputProps(),
-                normalizeProps.input({
+                normalizeSolidProps({
                     type: "search",
                     onKeyDown: (event: { readonly key: string }) => {
                         if (

@@ -173,6 +173,7 @@ function TrailingButtonPart(
         "unstyled",
         "interactionSource",
         "children",
+        "ref",
         ...MENU_TRIGGER_ATTRIBUTES,
     );
     return scope.render("trailingButton", {
@@ -186,6 +187,9 @@ function TrailingButtonPart(
             ]),
         unstyled: () => props.unstyled as boolean | undefined,
         props: {
+            get ref() {
+                return props.ref;
+            },
             get children() {
                 return props.children;
             },

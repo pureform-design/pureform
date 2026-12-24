@@ -34,7 +34,9 @@ import type {
     SearchViewVariantProps,
     AutocompleteFilter,
 } from "@pureform/binding-core";
-import { useEffect, useId, useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as combobox from "@pureform/machines/combobox";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -43,7 +45,7 @@ import { IconButton } from "../icon-button/icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
 import { MenuItems } from "../menu/menu";
 import { ModalWindow, modalViewProps, useModalOverlay } from "../modal";
-import { testIdOf, useControllable, useStableCallback } from "../parts";
+import { testIdOf, useStableCallback } from "../parts";
 import { useEngine } from "../provider";
 import { SearchBar } from "../search-bar/search-bar";
 import type { SearchBarProps } from "../search-bar/search-bar";
@@ -165,14 +167,51 @@ export function SearchView(props: SearchViewProps): ReactNode {
         "SearchView",
         props,
     );
-    const [query, setQuery] = useControllable(
-        "SearchView",
-        "inputValue",
-        props.inputValue,
-        props.defaultInputValue,
-        props.onInputValueChange,
-        "",
+    // The suggestions the view's combobox controls.
+    const listId = useId();
+    const allItems = useMemo(() => props.items ?? [], [props.items]);
+    const collection = useMemo(
+        () =>
+            combobox.collection<SearchViewItem>({
+                items: allItems,
+                itemToValue: (item) => item.value,
+                itemToString: (item) => item.label,
+                isItemDisabled: (item) => Boolean(item.disabled),
+            }),
+        [allItems],
     );
+    const service = useMachine(combobox.machine, {
+        id: listId,
+        collection,
+        open,
+        disableLayer: true,
+        allowCustomValue: true,
+        selectionBehavior: "replace",
+        inputValue: props.inputValue,
+        defaultInputValue: props.defaultInputValue ?? "",
+        onInputValueChange: (details) =>
+            props.onInputValueChange?.({ inputValue: details.inputValue }),
+        onSelect: (details) => {
+            if (details.itemValue === undefined) return;
+            const item = allItems.find(
+                (entry) => entry.value === details.itemValue,
+            );
+            props.onSelect?.({ value: details.itemValue, item });
+            if (props.closeOnSelect ?? true) close();
+        },
+        disabled: Boolean(props.disabled),
+    });
+    const api = combobox.createApi(service);
+    const ensureStarted = () => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+    };
+    const query = api.inputValue;
+    const setQuery = (next: string) => {
+        ensureStarted();
+        api.setInputValue(next);
+    };
     const variant = props.variant ?? "fullScreen";
     const anchored = variant === "docked" || variant === "contained";
     const trigger = useRef<Measurable>(null);
@@ -205,14 +244,10 @@ export function SearchView(props: SearchViewProps): ReactNode {
         testIdOf(searchViewOverlayAnatomy, KEYS(part) as Key, props.testId);
     const slot = nativeSlots(props, KEYS);
     const label = searchViewLabel(props);
-    // The suggestions the view's combobox controls.
-    const listId = useId();
-    const matches = searchViewMatches(props.items ?? [], query, props.filter);
+    const matches = searchViewMatches(allItems, query, props.filter);
     const select = (value: string) => {
-        const item = matches.find((entry) => entry.value === value);
-        if (item && item.label !== query) setQuery(item.label);
-        props.onSelect?.({ value, item });
-        if (props.closeOnSelect ?? true) close();
+        ensureStarted();
+        service.send({ type: "ITEM.SELECT", value });
     };
     // On the web, as the web's bar: Enter, the down arrow or a typed character opens it, the
     // character carried into the query.

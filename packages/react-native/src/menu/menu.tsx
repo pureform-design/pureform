@@ -66,7 +66,7 @@ import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 import { Button } from "../button/button";
 import { iconParts } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { Anchored, useAnchoredOverlay } from "../overlay";
+import { Anchored, useMenuOverlay } from "../overlay";
 import {
     testIdOf,
     useStableCallback,
@@ -1457,25 +1457,34 @@ function MenuOverlay(props: MenuProps): ReactNode {
     const testId = props.testId as TestIdOverride<Key> | undefined;
     const container = useContainerFrame(props.container);
     const measureContainer = useMeasureContainer(props.container);
-    const { open, source, measured, presence, close, toggle } =
-        useAnchoredOverlay("Menu", {
-            open: props.open,
-            defaultOpen,
-            onOpenChange,
-        });
+    const {
+        open,
+        source,
+        measured,
+        presence,
+        close,
+        toggle,
+        openContext,
+        selectItem,
+    } = useMenuOverlay({
+        open: props.open,
+        defaultOpen,
+        onOpenChange,
+        closeOnSelect,
+        onSelect,
+    });
     // Where the context trigger was held; a button's own box wins when the menu opens from it.
     const [point, setPoint] = useState<WindowPoint>();
     const opened = (at: WindowPoint) => {
         setPoint(at);
-        if (!open) toggle();
+        openContext(at);
     };
     const select = (details: MenuSelectDetails) => {
-        onSelect?.(details);
         const item = [
             ...(props.items ?? []),
             ...(props.groups ?? []).flatMap((group) => group.items),
         ].find((entry) => entry.value === details.value);
-        if (item?.closeOnSelect ?? closeOnSelect ?? true) close();
+        selectItem(details.value, item?.closeOnSelect);
     };
     const given: MenuTriggerProps = {
         onPress: () => {

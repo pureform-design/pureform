@@ -36,11 +36,13 @@ import type {
     MenuVariantProps,
 } from "@pureform/binding-core";
 import {
+    connectMenuWeb,
     menuItemMachineProps,
     menuMachineProps,
     overlayPositionerProps,
     presentProps,
 } from "@pureform/binding-web";
+import type { MenuWebApi } from "@pureform/binding-web";
 import {
     markMenuGroupEdges,
     menuDrillFrom,
@@ -54,9 +56,11 @@ import {
     springRoleVar,
 } from "@pureform/binding-web";
 import type { MenuDrillSnapshot } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as menu from "@pureform/machines/menu";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     createContext,
     type ElementType,
@@ -80,7 +84,6 @@ import {
 import { ChevronEndIcon, ChevronStartIcon } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -95,7 +98,7 @@ type Anatomy = typeof menuOverlayAnatomy;
 /** What Root shares with its parts. */
 interface MenuContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: menu.Api<PropTypes>;
+    readonly api: MenuWebApi;
     readonly service: menu.Service;
     readonly sources: ItemInteractionSources;
     readonly presence: Presence;
@@ -186,7 +189,7 @@ function useMenu(
         loopFocus: props.loopFocus ?? parent?.behavior.loopFocus,
         typeahead: props.typeahead ?? parent?.behavior.typeahead,
     };
-    const service = useMachine(menu.machine, {
+    const service = useFsmMachine(menu.machine, {
         id,
         ...sources.machineProps,
         dir,
@@ -199,7 +202,7 @@ function useMenu(
         }),
         ...open.machineProps,
     });
-    const api = menu.connect(service, normalizeProps);
+    const api = connectMenuWeb(service, normalizeReactProps);
     const dropdownId = useExclusiveDropdown(api.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );
@@ -224,15 +227,27 @@ function useMenu(
         indication: props.indication,
     });
     const parentService = parent?.service;
+    const parentRefs = parentService?.refs;
+    const ownRefs = service.refs;
+    const parentServiceRef = useRef(parentService);
+    const serviceRef = useRef(service);
+    parentServiceRef.current = parentService;
+    serviceRef.current = service;
     useEffect(() => {
-        if (!parentService) return;
-        menu.connect(parentService, normalizeProps).setChild(service as never);
-        menu.connect(service, normalizeProps).setParent(parentService as never);
-    }, [parentService, service]);
+        const p = parentServiceRef.current;
+        const s = serviceRef.current;
+        if (!p) return;
+        menu.createApi(p).setChild(s);
+        menu.createApi(s).setParent(p);
+        return () => {
+            menu.createApi(p).removeChild(s);
+            menu.createApi(s).setParent(null);
+        };
+    }, [parentRefs, ownRefs]);
     return {
         scope,
         api,
-        service: service as unknown as menu.Service,
+        service,
         sources,
         presence,
         variants,

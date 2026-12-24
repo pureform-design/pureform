@@ -37,6 +37,7 @@ import {
     merge,
     omit,
     Show,
+    untrack,
 } from "solid-js";
 
 import { Button } from "../button";
@@ -105,7 +106,11 @@ function Root(props: PopoverRootProps): JSX.Element {
     const api = createMemo(() => connectPopoverWeb(service));
     const dropdownId = useExclusiveDropdown(
         () => api().open,
-        () => api().setOpen(false, { restoreFocus: false }),
+        () =>
+            untrack(() => {
+                if (service.getStatus() === "NotStarted") service.start();
+                api().setOpen(false, { restoreFocus: false });
+            }),
     );
     const presence = usePresence(() => api().open);
     const scope = useComponent(popoverOverlayAnatomy, {

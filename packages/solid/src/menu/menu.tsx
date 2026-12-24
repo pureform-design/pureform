@@ -37,11 +37,13 @@ import type {
     MenuVariantProps,
 } from "@pureform/binding-core";
 import {
+    connectMenuWeb,
     menuItemMachineProps,
     menuMachineProps,
     overlayPositionerProps,
     presentProps,
 } from "@pureform/binding-web";
+import type { MenuWebApi } from "@pureform/binding-web";
 import {
     markMenuGroupEdges,
     menuDrillFrom,
@@ -55,6 +57,10 @@ import {
     springRoleVar,
 } from "@pureform/binding-web";
 import type { MenuDrillSnapshot } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as menu from "@pureform/machines/menu";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -82,8 +88,6 @@ import {
 import { ChevronEndIcon, ChevronStartIcon } from "../glyphs";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -97,7 +101,7 @@ type Anatomy = typeof menuOverlayAnatomy;
 /** What Root shares with its parts. */
 interface MenuContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<menu.Api<PropTypes>>;
+    readonly api: Accessor<MenuWebApi>;
     readonly service: menu.Service;
     readonly sources: ItemInteractionSources;
     readonly presence: Presence;
@@ -188,7 +192,7 @@ function useMenu(
             typeahead: props.typeahead ?? inherited?.typeahead,
         };
     };
-    const service = useMachine(menu.machine, () => ({
+    const service = useFsmMachine(menu.machine, () => ({
         id,
         ...sources.machineProps,
         dir: dir(),
@@ -202,10 +206,13 @@ function useMenu(
         }),
         ...open.machineProps(),
     }));
-    const api = createMemo(() => menu.connect(service, normalizeProps));
+    const api = createMemo(() => connectMenuWeb(service, normalizeSolidProps));
     const dropdownId = useExclusiveDropdown(
         () => api().open,
-        () => service.send({ type: "CLOSE", restoreFocus: false }),
+        () => {
+            if (service.getStatus() === "NotStarted") service.start();
+            service.send({ type: "CLOSE", restoreFocus: false });
+        },
     );
     const presence = usePresence(() => api().open);
     // A submenu draws as its parent does, unless told otherwise; it isn't grouped.
@@ -231,14 +238,18 @@ function useMenu(
     });
     if (parent) {
         onSettled(() => {
-            parent.api().setChild(service as never);
-            api().setParent(parent.service as never);
+            menu.createApi(parent.service).setChild(service);
+            menu.createApi(service).setParent(parent.service);
+            return () => {
+                menu.createApi(parent.service).removeChild(service);
+                menu.createApi(service).setParent(null);
+            };
         });
     }
     return {
         scope,
         api,
-        service: service as unknown as menu.Service,
+        service,
         sources,
         presence,
         variants,

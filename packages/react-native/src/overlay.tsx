@@ -13,6 +13,7 @@ import type {
     MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
 import { useMachine } from "@pureform/fsm-react-native";
+import * as menu from "@pureform/machines/menu";
 import * as popover from "@pureform/machines/popover";
 import {
     useEffect,
@@ -480,6 +481,112 @@ export function useAnchoredOverlay(
     useDismiss(open, close);
     const dropdownId = useExclusiveDropdown(open, closeWithoutFocus);
     return { open, source, measured, presence, close, toggle, dropdownId };
+}
+
+/** Props for a menu overlay backed by `@pureform/machines/menu`. */
+export interface MenuOverlayProps extends AnchoredOverlayProps {
+    readonly closeOnSelect?: boolean | undefined;
+    readonly onSelect?:
+        | ((details: { readonly value: string }) => void)
+        | undefined;
+}
+
+/** A trigger's menu overlay (menu, FAB menu), backed by `@pureform/machines/menu`: open state,
+ *  trigger interaction source, measured anchor rect, presence, `close`, `toggle`, `openContext`,
+ *  and `selectItem`. */
+export function useMenuOverlay(
+    props: MenuOverlayProps,
+    motion: OverlayMotionName = "popup",
+    delay?: OverlayDelay,
+): {
+    readonly open: boolean;
+    readonly source: MutableInteractionSource;
+    readonly measured: { readonly rect: WindowRect | undefined } | undefined;
+    readonly presence: Presence;
+    readonly close: () => void;
+    readonly toggle: () => void;
+    readonly openContext: (point: {
+        readonly x: number;
+        readonly y: number;
+    }) => void;
+    readonly selectItem: (value: string, closeOnSelect?: boolean) => void;
+    readonly dropdownId: symbol;
+} {
+    const machineId = useId();
+    const service = useMachine(menu.machine, {
+        id: machineId,
+        open: props.open,
+        defaultOpen: props.defaultOpen ?? false,
+        closeOnSelect: props.closeOnSelect ?? true,
+        onOpenChange: (details) => props.onOpenChange?.({ open: details.open }),
+        onSelect: props.onSelect,
+    });
+    const api = menu.createApi(service);
+    const open = api.open;
+    const ensureStarted = () => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+    };
+    const source = useInteractionSource();
+    const anchor = useAnchor(source);
+    const presence = usePresence(open, motion, delay);
+    const measured = useMeasuredAnchor(open, presence.present, source, anchor);
+    const close = useStableCallback(() => {
+        if (!open) return;
+        ensureStarted();
+        service.send({ type: "CLOSE", restoreFocus: true });
+        // Focus goes back to the trigger, as the web's menu returns it.
+        if (Platform.OS === "web") anchor.focus();
+    });
+    const closeWithoutFocus = useStableCallback(() => {
+        if (!open) return;
+        ensureStarted();
+        service.send({ type: "CLOSE", restoreFocus: false });
+    });
+    const toggle = useStableCallback(() => {
+        if (open) {
+            close();
+        } else {
+            ensureStarted();
+            service.send({ type: "OPEN" });
+        }
+    });
+    const openContext = useStableCallback(
+        (point: { readonly x: number; readonly y: number }) => {
+            if (open) return;
+            ensureStarted();
+            service.send({ type: "CONTEXT_MENU", point });
+        },
+    );
+    const selectItem = useStableCallback(
+        (value: string, itemCloseOnSelect?: boolean) => {
+            ensureStarted();
+            const shouldClose =
+                itemCloseOnSelect ?? props.closeOnSelect ?? true;
+            service.send({
+                type: "ITEM.SELECT",
+                value,
+                closeOnSelect: itemCloseOnSelect,
+            });
+            if (shouldClose && open && Platform.OS === "web") {
+                anchor.focus();
+            }
+        },
+    );
+    useDismiss(open, close);
+    const dropdownId = useExclusiveDropdown(open, closeWithoutFocus);
+    return {
+        open,
+        source,
+        measured,
+        presence,
+        close,
+        toggle,
+        openContext,
+        selectItem,
+        dropdownId,
+    };
 }
 
 /** A text field's popup opened by a button over its trailing icon (the autocomplete's
