@@ -351,7 +351,9 @@ function selectHighlightedTarget<T>(
     prop: {
         (key: "collection"): SelectionListSchema<T>["props"]["collection"];
         (key: "selectOnHighlight"): boolean;
-        (key: "selectionMode"): SelectionListSchema<T>["props"]["selectionMode"];
+        (
+            key: "selectionMode",
+        ): SelectionListSchema<T>["props"]["selectionMode"];
     },
     target: string,
 ): void {
