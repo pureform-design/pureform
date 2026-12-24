@@ -3,7 +3,6 @@
 // overlay's parts hide once presence lets it go, at once when no animation runs (an unstyled
 // surface).
 
-import { overlayPresent } from "@pureform/binding-core";
 import { connectPresenceWeb } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
 import * as presence from "@pureform/machines/presence";
@@ -35,8 +34,11 @@ export function usePresence(
         current.setNode(node);
         return onShow?.(node) ?? undefined;
     });
+    // Short-circuit when `open()` is true so `present` does not subscribe to
+    // `api().present` until the overlay closes, avoiding a Solid 2 effect-relay tear.
+    const present = createMemo(() => open() || api().present);
     return {
-        present: () => overlayPresent(open(), api().present),
+        present,
         ref: (element) => {
             node = element;
         },

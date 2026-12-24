@@ -280,18 +280,20 @@ const createPartScope = <A extends ComponentAnatomy>(
                 }
                 const machineRef = renderOptions.machine
                     ? (el: HTMLElement) => {
-                          const fn = untrack(
+                          const rawRef = untrack(
                               () =>
                                   (
                                       renderOptions.machine?.() as
                                           | {
-                                                ref?: (
-                                                    el: HTMLElement | null,
-                                                ) => void;
+                                                ref?: unknown;
                                             }
                                           | undefined
                                   )?.ref,
                           );
+                          const fn =
+                              typeof rawRef === "function"
+                                  ? (rawRef as (el: HTMLElement | null) => void)
+                                  : undefined;
                           if (boundMachineRef && boundMachineRef !== fn) {
                               boundMachineRef(null);
                           }
