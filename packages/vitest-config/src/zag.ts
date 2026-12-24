@@ -22,6 +22,10 @@ export const zagOptimizeDeps = ({
     except = [],
 }: ZagOptimizeOptions = {}): string[] =>
     Object.keys(machines.dependencies)
-        .filter((name) => name.startsWith("@zag-js/"))
-        .filter((name) => !except.includes(name.slice("@zag-js/".length)))
+        .filter((name) => !name.startsWith("@pureform/"))
+        .filter(
+            (name) =>
+                !name.startsWith("@zag-js/") ||
+                !except.includes(name.slice("@zag-js/".length)),
+        )
         .map((name) => [...via, name].join(" > "));
