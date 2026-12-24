@@ -280,8 +280,14 @@ export function connectTagsInputWeb(
                 readOnly: api.readOnly,
                 required: api.required,
                 onChange() {},
-                onInvalid() {
-                    dom.inputEl?.focus();
+                onInvalid(event: Event) {
+                    const hidden = event.currentTarget as HTMLInputElement;
+                    const target = dom.inputEl;
+                    if (!target) return;
+                    event.preventDefault();
+                    target.setCustomValidity(hidden.validationMessage);
+                    target.reportValidity();
+                    target.setCustomValidity("");
                 },
                 style: {
                     border: 0,

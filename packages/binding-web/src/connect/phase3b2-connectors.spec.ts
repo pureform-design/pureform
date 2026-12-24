@@ -168,6 +168,49 @@ describe("connectPinInputWeb", () => {
             valueAsString: "4829",
         });
     });
+
+    it("surfaces partial-PIN validation errors on the first empty visible cell", () => {
+        const service = createService(pinInputMachine, {
+            props: {
+                id: "pin-partial",
+                count: 4,
+                defaultValue: ["1", "2", "", ""],
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const api = connectPinInputWeb(service);
+        const form = document.createElement("form");
+        const cells: HTMLInputElement[] = [];
+        for (let i = 0; i < 4; i++) {
+            const props = api.getInputProps({ index: i });
+            const el = document.createElement("input");
+            el.type = props["type"] as string;
+            el.value = props["value"] as string;
+            (props["ref"] as (node: HTMLInputElement | null) => void)(el);
+            cells.push(el);
+            form.appendChild(el);
+        }
+
+        const hiddenProps = api.getHiddenInputProps();
+        const hidden = document.createElement("input");
+        hidden.type = hiddenProps["type"] as string;
+        hidden.value = hiddenProps["value"] as string;
+        hidden.minLength = hiddenProps["minLength"] as number;
+        hidden.maxLength = hiddenProps["maxLength"] as number;
+        hidden.pattern = hiddenProps["pattern"] as string;
+        hidden.addEventListener("invalid", (e) => {
+            (hiddenProps["onInvalid"] as (event: Event) => void)(e);
+        });
+        form.appendChild(hidden);
+        document.body.appendChild(form);
+
+        expect(form.checkValidity()).toBe(false);
+        expect(form.reportValidity()).toBe(false);
+        expect(document.activeElement).toBe(cells[2]);
+        expect(cells[2]!.validity.customError).toBe(false);
+    });
 });
 
 describe("connectTagsInputWeb", () => {

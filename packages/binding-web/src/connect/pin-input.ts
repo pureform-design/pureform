@@ -313,12 +313,17 @@ export function connectPinInputWeb(
                 readOnly: api.readOnly,
                 required: api.required,
                 onChange() {},
-                onInvalid() {
+                onInvalid(event: Event) {
+                    const hidden = event.currentTarget as HTMLInputElement;
                     const idx = service
                         .computed("normalizedValue")
                         .findIndex((v) => v === "");
                     const target = dom.inputs.get(idx === -1 ? 0 : idx);
-                    target?.focus();
+                    if (!target) return;
+                    event.preventDefault();
+                    target.setCustomValidity(hidden.validationMessage);
+                    target.reportValidity();
+                    target.setCustomValidity("");
                 },
                 style: {
                     border: 0,
