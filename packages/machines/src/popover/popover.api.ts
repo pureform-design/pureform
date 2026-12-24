@@ -9,11 +9,12 @@ export function connect(service: PopoverService): PopoverApi {
         portalled: service.prop("portalled"),
         currentPlacement: service.context.get("currentPlacement"),
         setOpen(next: boolean) {
-            if (next === open) return;
+            const isOpen = service.state.hasTag("open");
+            if (next === isOpen) return;
             service.send({ type: next ? "OPEN" : "CLOSE" });
         },
         close(options) {
-            if (!open) return;
+            if (!service.state.hasTag("open")) return;
             service.send({
                 type: "CLOSE",
                 restoreFocus: options?.restoreFocus,

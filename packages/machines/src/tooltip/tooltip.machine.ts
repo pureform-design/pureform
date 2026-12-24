@@ -44,13 +44,14 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             id: props.id ?? "tooltip",
             dir: props.dir ?? "ltr",
             defaultOpen: props.defaultOpen ?? false,
-            openDelay: props.openDelay ?? 1000,
-            closeDelay: props.closeDelay ?? 500,
+            openDelay: props.openDelay ?? 400,
+            closeDelay: props.closeDelay ?? 150,
             disabled: props.disabled ?? false,
             interactive: props.interactive ?? false,
             closeOnEscape: props.closeOnEscape ?? true,
             closeOnClick: props.closeOnClick ?? true,
-            closeOnPointerDown: props.closeOnPointerDown ?? true,
+            closeOnPointerDown:
+                props.closeOnPointerDown ?? props.closeOnClick ?? true,
             closeOnScroll: props.closeOnScroll ?? true,
             positioning: {
                 placement: "bottom",
@@ -87,6 +88,8 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             },
         );
     },
+
+    exit: ["clearGlobalActive"],
 
     states: {
         closed: {
@@ -140,7 +143,10 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
                         target: "opening",
                     },
                 ],
-                "CONTROLLED.OPEN": { target: "open" },
+                "CONTROLLED.OPEN": {
+                    guard: "isNotDisabled",
+                    target: "open",
+                },
             },
         },
         opening: {

@@ -129,6 +129,7 @@ function getController(service: DialogService): DialogController {
             cleanups.push(
                 registerOverlayLayer(doc, {
                     getContent: () => ctrl!.contentEl,
+                    getExcludeElements: () => [ctrl!.triggerEl],
                     closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside"),

@@ -1,5 +1,7 @@
 // Shared, zero-Zag DOM overlay helpers for dialog, popover, and tooltip connectors.
 
+import type { PartRegistry } from "@pureform/fsm-core";
+import { createWebDismissLayer } from "@pureform/fsm-web";
 import type { PopoverPositioningOptions } from "@pureform/machines/popover";
 
 export type OverlayPlacement = NonNullable<
@@ -64,58 +66,92 @@ export function lockBodyScroll(doc: Document): () => void {
 }
 
 // ---------------------------------------------------------------------------
-// Reference-counted aria-hidden for background siblings (modal overlays)
+// Stack-aware aria-hidden for background siblings (modal overlays)
 // ---------------------------------------------------------------------------
 
-const ariaHiddenCounts = new WeakMap<Element, number>();
+const modalHideStacks = new WeakMap<Document, Element[]>();
+const managedAriaHidden = new WeakMap<Document, Map<Element, string | null>>();
 const SKIP_HIDE_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META"]);
+
+function syncAriaHidden(doc: Document): void {
+    const stack = modalHideStacks.get(doc) ?? [];
+    const managed =
+        managedAriaHidden.get(doc) ?? new Map<Element, string | null>();
+    if (!managedAriaHidden.has(doc)) {
+        managedAriaHidden.set(doc, managed);
+    }
+
+    const desiredHidden = new Set<Element>();
+    const active = stack[stack.length - 1];
+    if (active) {
+        let current: Element | null = active;
+        while (
+            current &&
+            current !== doc.body &&
+            current !== doc.documentElement
+        ) {
+            const parent: Element | null = current.parentElement;
+            if (!parent) break;
+            for (const sibling of Array.from(parent.children)) {
+                if (sibling === current) continue;
+                if (SKIP_HIDE_TAGS.has(sibling.tagName)) continue;
+                if (sibling.hasAttribute("aria-live")) continue;
+                desiredHidden.add(sibling);
+            }
+            current = parent;
+        }
+    }
+
+    for (const [el, prev] of Array.from(managed.entries())) {
+        if (!desiredHidden.has(el)) {
+            if (prev === null) {
+                el.removeAttribute("aria-hidden");
+            } else {
+                el.setAttribute("aria-hidden", prev);
+            }
+            managed.delete(el);
+        }
+    }
+
+    for (const el of desiredHidden) {
+        if (managed.has(el)) continue;
+        const prev = el.getAttribute("aria-hidden");
+        if (prev === "true") continue;
+        managed.set(el, prev);
+        el.setAttribute("aria-hidden", "true");
+    }
+
+    if (stack.length === 0 && managed.size === 0) {
+        modalHideStacks.delete(doc);
+        managedAriaHidden.delete(doc);
+    }
+}
 
 export function hideBackgroundElements(keepVisible: Element): () => void {
     const doc = keepVisible.ownerDocument;
-    const hiddenByThis: Element[] = [];
-
-    let current: Element | null = keepVisible;
-    while (current && current !== doc.body && current !== doc.documentElement) {
-        const parent: Element | null = current.parentElement;
-        if (!parent) break;
-        for (const sibling of Array.from(parent.children)) {
-            if (sibling === current) continue;
-            if (SKIP_HIDE_TAGS.has(sibling.tagName)) continue;
-            if (sibling.hasAttribute("aria-live")) continue;
-            const prevCount = ariaHiddenCounts.get(sibling) ?? 0;
-            if (
-                prevCount === 0 &&
-                sibling.getAttribute("aria-hidden") === "true"
-            ) {
-                continue;
-            }
-            ariaHiddenCounts.set(sibling, prevCount + 1);
-            if (prevCount === 0) {
-                sibling.setAttribute("aria-hidden", "true");
-            }
-            hiddenByThis.push(sibling);
-        }
-        current = parent;
+    let stack = modalHideStacks.get(doc);
+    if (!stack) {
+        stack = [];
+        modalHideStacks.set(doc, stack);
     }
+    stack.push(keepVisible);
+    syncAriaHidden(doc);
 
     let released = false;
     return () => {
         if (released) return;
         released = true;
-        for (const el of hiddenByThis) {
-            const next = (ariaHiddenCounts.get(el) ?? 1) - 1;
-            if (next <= 0) {
-                ariaHiddenCounts.delete(el);
-                el.removeAttribute("aria-hidden");
-            } else {
-                ariaHiddenCounts.set(el, next);
-            }
+        const currentStack = modalHideStacks.get(doc);
+        if (currentStack) {
+            const idx = currentStack.lastIndexOf(keepVisible);
+            if (idx !== -1) currentStack.splice(idx, 1);
         }
+        syncAriaHidden(doc);
     };
 }
 
 // ---------------------------------------------------------------------------
-// LIFO dismissable layer stack (no getComputedStyle, no body pointer-events)
+// LIFO dismissable layer stack (shared with @pureform/fsm-web dismissLayer)
 // ---------------------------------------------------------------------------
 
 export interface OverlayLayerConfig {
@@ -123,18 +159,18 @@ export interface OverlayLayerConfig {
     readonly getExcludeElements?: () => readonly (Element | null)[];
     readonly closeOnEscape: () => boolean;
     readonly closeOnInteractOutside: () => boolean;
+    readonly blockOutsidePointer?: () => boolean;
     readonly onEscapeKeyDown?: (event: OverlayDismissEvent) => void;
     readonly onInteractOutside?: (event: OverlayDismissEvent) => void;
     readonly onDismiss: () => void;
 }
 
-interface ActiveLayer {
-    readonly doc: Document;
-    readonly config: OverlayLayerConfig;
-}
-
-const activeLayers: ActiveLayer[] = [];
-const docLayerCleanups = new WeakMap<Document, () => void>();
+const EXCLUDE_PART_NAMES = [
+    "exclude:0",
+    "exclude:1",
+    "exclude:2",
+    "exclude:3",
+] as const;
 
 function eventHitsElement(el: Element | null, event: Event): boolean {
     if (!el) return false;
@@ -143,70 +179,94 @@ function eventHitsElement(el: Element | null, event: Event): boolean {
     return event.target instanceof Node ? el.contains(event.target) : false;
 }
 
-function isInsideLayer(layer: ActiveLayer, event: Event): boolean {
-    if (eventHitsElement(layer.config.getContent(), event)) return true;
-    const excludes = layer.config.getExcludeElements?.() ?? [];
+function isInsideConfig(config: OverlayLayerConfig, event: Event): boolean {
+    if (eventHitsElement(config.getContent(), event)) return true;
+    const excludes = config.getExcludeElements?.() ?? [];
     for (const el of excludes) {
         if (eventHitsElement(el, event)) return true;
     }
     return false;
 }
 
-function topLayerForDoc(doc: Document): ActiveLayer | undefined {
-    for (let i = activeLayers.length - 1; i >= 0; i--) {
-        if (activeLayers[i]!.doc === doc) return activeLayers[i];
-    }
-    return undefined;
-}
-
-function ensureDocLayerListeners(doc: Document): void {
-    if (docLayerCleanups.has(doc)) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        const top = topLayerForDoc(doc);
-        if (!top) return;
-        const dismissEvent = createOverlayDismissEvent();
-        top.config.onEscapeKeyDown?.(dismissEvent);
-        if (dismissEvent.defaultPrevented) return;
-        if (!top.config.closeOnEscape()) return;
-        event.preventDefault();
-        top.config.onDismiss();
+function createDynamicPartRegistry(config: OverlayLayerConfig): PartRegistry {
+    return {
+        bind() {},
+        unbind() {},
+        get<E = unknown>(part: string): E | null {
+            if (part === "content") {
+                return (config.getContent() as E | null) ?? null;
+            }
+            if (part.startsWith("exclude:")) {
+                const idx = Number(part.slice(8));
+                const excludes = config.getExcludeElements?.();
+                return (excludes?.[idx] as E | null | undefined) ?? null;
+            }
+            return null;
+        },
+        has(part: string): boolean {
+            return this.get(part) !== null;
+        },
+        subscribe() {
+            return () => {};
+        },
     };
-
-    const onPointerDown = (event: PointerEvent) => {
-        const top = topLayerForDoc(doc);
-        if (!top) return;
-        if (isInsideLayer(top, event)) return;
-        const dismissEvent = createOverlayDismissEvent();
-        top.config.onInteractOutside?.(dismissEvent);
-        if (dismissEvent.defaultPrevented) return;
-        if (!top.config.closeOnInteractOutside()) return;
-        top.config.onDismiss();
-    };
-
-    doc.addEventListener("keydown", onKeyDown, true);
-    doc.addEventListener("pointerdown", onPointerDown, true);
-
-    docLayerCleanups.set(doc, () => {
-        doc.removeEventListener("keydown", onKeyDown, true);
-        doc.removeEventListener("pointerdown", onPointerDown, true);
-        docLayerCleanups.delete(doc);
-    });
 }
 
 export function registerOverlayLayer(
     doc: Document,
     config: OverlayLayerConfig,
 ): () => void {
-    const entry: ActiveLayer = { doc, config };
-    activeLayers.push(entry);
-    ensureDocLayerListeners(doc);
+    let active = true;
+    const parts = createDynamicPartRegistry(config);
+    const dismiss = createWebDismissLayer(parts, () => doc);
+    const unregister = dismiss.register({
+        part: "content",
+        excludeParts: EXCLUDE_PART_NAMES,
+        closeOnEscape: true,
+        closeOnInteractOutside: true,
+        onEscape() {
+            const dismissEvent = createOverlayDismissEvent();
+            config.onEscapeKeyDown?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
+            if (!config.closeOnEscape()) return;
+            config.onDismiss();
+        },
+        onInteractOutside() {
+            const dismissEvent = createOverlayDismissEvent();
+            config.onInteractOutside?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
+            if (!config.closeOnInteractOutside()) return;
+            config.onDismiss();
+        },
+    });
+
+    const blockPointer = (event: Event) => {
+        if (!active || !config.blockOutsidePointer?.()) return;
+        if (isInsideConfig(config, event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+    };
+
+    const blockedEvents = [
+        "pointerdown",
+        "pointerup",
+        "mousedown",
+        "mouseup",
+        "click",
+    ] as const;
+    if (config.blockOutsidePointer) {
+        for (const type of blockedEvents) {
+            doc.addEventListener(type, blockPointer, true);
+        }
+    }
+
     return () => {
-        const idx = activeLayers.indexOf(entry);
-        if (idx !== -1) activeLayers.splice(idx, 1);
-        if (!activeLayers.some((l) => l.doc === doc)) {
-            docLayerCleanups.get(doc)?.();
+        active = false;
+        unregister();
+        if (config.blockOutsidePointer) {
+            for (const type of blockedEvents) {
+                doc.removeEventListener(type, blockPointer, true);
+            }
         }
     };
 }
@@ -295,12 +355,36 @@ export interface OverlayFocusOptions {
     readonly fallbackRestoreEl?: (() => HTMLElement | null) | undefined;
 }
 
+interface FocusTrapEntry {
+    readonly container: HTMLElement;
+    readonly doc: Document;
+}
+
+const focusTrapStacks = new WeakMap<Document, FocusTrapEntry[]>();
+
+function topFocusTrap(doc: Document): FocusTrapEntry | undefined {
+    const stack = focusTrapStacks.get(doc);
+    return stack && stack.length > 0 ? stack[stack.length - 1] : undefined;
+}
+
 export function manageOverlayFocus(
     container: HTMLElement,
     options: OverlayFocusOptions,
 ): () => void {
     const doc = container.ownerDocument;
     const previouslyFocused = getDeepActiveElement(doc) as HTMLElement | null;
+    const trapEntry: FocusTrapEntry | null = options.trap
+        ? { container, doc }
+        : null;
+
+    if (trapEntry) {
+        let stack = focusTrapStacks.get(doc);
+        if (!stack) {
+            stack = [];
+            focusTrapStacks.set(doc, stack);
+        }
+        stack.push(trapEntry);
+    }
 
     let rafId: number | undefined;
     const focusInitial = () => {
@@ -325,6 +409,7 @@ export function manageOverlayFocus(
 
     const onKeyDown = (event: KeyboardEvent) => {
         if (!options.trap || event.key !== "Tab") return;
+        if (topFocusTrap(doc) !== trapEntry) return;
         const focusables = getFocusableElements(container);
         if (focusables.length === 0) {
             event.preventDefault();
@@ -348,31 +433,61 @@ export function manageOverlayFocus(
         }
     };
 
+    const onFocusIn = (event: FocusEvent) => {
+        if (!options.trap || topFocusTrap(doc) !== trapEntry) return;
+        const target = event.target;
+        if (
+            target instanceof Node &&
+            !isComposedDescendant(container, target)
+        ) {
+            const focusables = getFocusableElements(container);
+            (focusables[0] ?? container).focus({ preventScroll: true });
+        }
+    };
+
     if (options.trap) {
         doc.addEventListener("keydown", onKeyDown, true);
+        doc.addEventListener("focusin", onFocusIn, true);
     }
 
     return () => {
         if (rafId !== undefined && typeof cancelAnimationFrame === "function") {
             cancelAnimationFrame(rafId);
         }
-        if (options.trap) {
+        if (trapEntry) {
             doc.removeEventListener("keydown", onKeyDown, true);
+            doc.removeEventListener("focusin", onFocusIn, true);
+            const stack = focusTrapStacks.get(doc);
+            if (stack) {
+                const idx = stack.lastIndexOf(trapEntry);
+                if (idx !== -1) stack.splice(idx, 1);
+                if (stack.length === 0) focusTrapStacks.delete(doc);
+            }
         }
         if (!options.shouldRestoreFocus()) return;
+        const surviving = topFocusTrap(doc);
+        const canRestoreTo = (
+            el: HTMLElement | null | undefined,
+        ): el is HTMLElement =>
+            Boolean(
+                el &&
+                el.isConnected &&
+                (!surviving || isComposedDescendant(surviving.container, el)),
+            );
+
         const finalTarget = options.finalFocusEl?.();
-        if (finalTarget instanceof HTMLElement && finalTarget.isConnected) {
+        if (finalTarget instanceof HTMLElement && canRestoreTo(finalTarget)) {
             finalTarget.focus({ preventScroll: true });
             return;
         }
         const fallback = options.fallbackRestoreEl?.();
         if (
             previouslyFocused &&
-            previouslyFocused.isConnected &&
-            previouslyFocused !== doc.body
+            previouslyFocused !== doc.body &&
+            canRestoreTo(previouslyFocused)
         ) {
             previouslyFocused.focus({ preventScroll: true });
-        } else if (fallback && fallback.isConnected) {
+        } else if (canRestoreTo(fallback)) {
             fallback.focus({ preventScroll: true });
         }
     };
@@ -411,12 +526,6 @@ function resolveLogicalPlacement(
     dir: "ltr" | "rtl",
 ): Placement {
     if (dir !== "rtl") return placement;
-    if (placement.startsWith("left")) {
-        return placement.replace("left", "right") as Placement;
-    }
-    if (placement.startsWith("right")) {
-        return placement.replace("right", "left") as Placement;
-    }
     if (placement.endsWith("-start")) {
         return placement.replace("-start", "-end") as Placement;
     }
@@ -517,7 +626,27 @@ export function trackFloatingPosition(
 
         let pos = computeFor(resolved);
 
-        if (options.flip !== false) {
+        const fitsViewport = (candidate: { x: number; y: number }) =>
+            candidate.x >= padding &&
+            candidate.x + floatingRect.width <= viewportW - padding &&
+            candidate.y >= padding &&
+            candidate.y + floatingRect.height <= viewportH - padding;
+
+        if (Array.isArray(options.flip)) {
+            if (!fitsViewport(pos)) {
+                for (const candidate of options.flip) {
+                    const resolvedCandidate = resolveLogicalPlacement(
+                        candidate,
+                        options.dir ?? "ltr",
+                    );
+                    const next = computeFor(resolvedCandidate);
+                    if (fitsViewport(next)) {
+                        pos = next;
+                        break;
+                    }
+                }
+            }
+        } else if (options.flip !== false) {
             const [side, align] = resolved.split("-") as [
                 string,
                 string | undefined,
@@ -602,7 +731,7 @@ export function trackFloatingPosition(
             `${anchorRect.width}px`,
         );
         if (options.sameWidth) {
-            positioner.style.minWidth = `${anchorRect.width}px`;
+            positioner.style.width = `${anchorRect.width}px`;
         }
         const surface =
             targets.getContent?.() ??

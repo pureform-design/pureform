@@ -9,7 +9,11 @@ import type {
 import { connect as createTooltipApi } from "@pureform/machines/tooltip";
 
 import type { OverlayPlacement } from "./overlay-dom";
-import { getArrowTipStyle, trackFloatingPosition } from "./overlay-dom";
+import {
+    getArrowTipStyle,
+    registerOverlayLayer,
+    trackFloatingPosition,
+} from "./overlay-dom";
 
 export interface TooltipWebApi extends TooltipApi {
     readonly reposition: (options?: Partial<TooltipPositioningOptions>) => void;
@@ -46,18 +50,43 @@ function getController(service: TooltipService): TooltipController {
         return ctrl;
     }
 
+    const positioningKeyFor = (
+        svc: TooltipService,
+        overrides?: Partial<TooltipPositioningOptions>,
+    ): string => {
+        const pos = {
+            ...svc.prop("positioning"),
+            ...overrides,
+        };
+        return JSON.stringify([
+            pos.placement ?? "top",
+            svc.prop("dir"),
+            pos.strategy,
+            pos.gutter ?? 8,
+            pos.offset,
+            pos.flip,
+            pos.shift,
+            pos.sameWidth,
+            pos.overflowPadding,
+        ]);
+    };
+
+    let lastPositioningKey: string | null = null;
+
     const startPositioning = (
         overrides?: Partial<TooltipPositioningOptions>,
     ) => {
         const svc = ctrl!.service;
         ctrl!.positionCleanup?.();
         ctrl!.positionCleanup = null;
+        lastPositioningKey = null;
         const state = svc.state.get();
         if (state !== "open" && state !== "closing") return;
         const pos = {
             ...svc.prop("positioning"),
             ...overrides,
         };
+        lastPositioningKey = positioningKeyFor(svc, overrides);
         ctrl!.positionCleanup = trackFloatingPosition(
             {
                 getAnchor: () => ctrl!.triggerEl,
@@ -79,6 +108,7 @@ function getController(service: TooltipService): TooltipController {
                 offset: pos.offset,
                 flip: pos.flip,
                 shift: pos.shift,
+                sameWidth: pos.sameWidth,
                 overflowPadding: pos.overflowPadding,
             },
         );
@@ -123,24 +153,23 @@ function getController(service: TooltipService): TooltipController {
             const svc = ctrl!.service;
             const state = svc.state.get();
             const isOpen = state === "open" || state === "closing";
+            const isActive = state === "opening" || isOpen;
 
             if (!isOpen || !ctrl!.positionerEl || !ctrl!.triggerEl) {
                 ctrl!.positionCleanup?.();
                 ctrl!.positionCleanup = null;
+                lastPositioningKey = null;
+            } else {
+                const nextKey = positioningKeyFor(svc);
+                if (!ctrl!.positionCleanup || nextKey !== lastPositioningKey) {
+                    startPositioning();
+                }
             }
 
-            if (!isOpen || (!ctrl!.triggerEl && !ctrl!.contentEl)) {
+            if (!isActive || (!ctrl!.triggerEl && !ctrl!.contentEl)) {
                 ctrl!.activeCleanup?.();
                 ctrl!.activeCleanup = null;
                 return;
-            }
-
-            if (
-                !ctrl!.positionCleanup &&
-                ctrl!.positionerEl &&
-                ctrl!.triggerEl
-            ) {
-                startPositioning();
             }
 
             if (ctrl!.activeCleanup) return;
@@ -151,15 +180,16 @@ function getController(service: TooltipService): TooltipController {
                 (typeof document !== "undefined" ? document : null);
             if (!doc) return;
 
-            const onKeyDown = (event: KeyboardEvent) => {
-                if (
-                    event.key === "Escape" &&
-                    ctrl!.service.prop("closeOnEscape")
-                ) {
+            const unregisterLayer = registerOverlayLayer(doc, {
+                getContent: () => ctrl!.contentEl,
+                getExcludeElements: () => [ctrl!.triggerEl],
+                closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
+                closeOnInteractOutside: () => false,
+                onDismiss: () => {
                     ctrl!.service.send({ type: "ESCAPE" });
                     ctrl!.sync();
-                }
-            };
+                },
+            });
 
             const onScroll = () => {
                 if (ctrl!.service.prop("closeOnScroll")) {
@@ -168,14 +198,13 @@ function getController(service: TooltipService): TooltipController {
                 }
             };
 
-            doc.addEventListener("keydown", onKeyDown, true);
             doc.addEventListener("scroll", onScroll, {
                 capture: true,
                 passive: true,
             });
 
             ctrl!.activeCleanup = () => {
-                doc.removeEventListener("keydown", onKeyDown, true);
+                unregisterLayer();
                 doc.removeEventListener("scroll", onScroll, { capture: true });
             };
         },

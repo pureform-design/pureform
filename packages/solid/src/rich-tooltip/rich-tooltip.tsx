@@ -233,7 +233,7 @@ function Caret(props: RichTooltipPartProps): JSX.Element {
     return scope.render("caret", {
         element: "div",
         machine: () => {
-            const machine = api().getArrowProps();
+            const machine = normalizeSolidProps(api().getArrowProps());
             return {
                 ...machine,
                 style: {

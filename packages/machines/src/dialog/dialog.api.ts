@@ -8,15 +8,16 @@ export function connect(service: DialogService): DialogApi {
         modal: service.prop("modal"),
         role: service.prop("role"),
         setOpen(next: boolean) {
-            if (next === open) return;
+            const isOpen = service.state.hasTag("open");
+            if (next === isOpen) return;
             service.send({ type: next ? "OPEN" : "CLOSE" });
         },
         openDialog() {
-            if (open) return;
+            if (service.state.hasTag("open")) return;
             service.send({ type: "OPEN" });
         },
         closeDialog() {
-            if (!open) return;
+            if (!service.state.hasTag("open")) return;
             service.send({ type: "CLOSE" });
         },
     };

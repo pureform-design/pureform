@@ -272,10 +272,12 @@ const createPartScope = <A extends ComponentAnatomy>(
                 let boundMachineRef:
                     | ((el: HTMLElement | null) => void)
                     | undefined;
+                let boundElement: HTMLElement | undefined;
                 if (renderOptions.machine) {
                     onCleanup(() => {
                         boundMachineRef?.(null);
                         boundMachineRef = undefined;
+                        boundElement = undefined;
                     });
                 }
                 const machineRef = renderOptions.machine
@@ -294,10 +296,14 @@ const createPartScope = <A extends ComponentAnatomy>(
                               typeof rawRef === "function"
                                   ? (rawRef as (el: HTMLElement | null) => void)
                                   : undefined;
-                          if (boundMachineRef && boundMachineRef !== fn) {
+                          if (
+                              boundMachineRef &&
+                              (boundMachineRef !== fn || boundElement !== el)
+                          ) {
                               boundMachineRef(null);
                           }
                           boundMachineRef = fn;
+                          boundElement = el;
                           fn?.(el);
                       }
                     : undefined;

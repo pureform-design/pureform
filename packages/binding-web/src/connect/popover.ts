@@ -92,17 +92,42 @@ function getController(service: PopoverService): PopoverController {
         return ctrl;
     }
 
+    const positioningKeyFor = (
+        svc: PopoverService,
+        overrides?: Partial<PopoverPositioningOptions>,
+    ): string => {
+        const pos = {
+            ...svc.prop("positioning"),
+            ...overrides,
+        };
+        return JSON.stringify([
+            pos.placement ?? "bottom-start",
+            svc.prop("dir"),
+            pos.strategy,
+            pos.gutter,
+            pos.offset,
+            pos.flip,
+            pos.shift,
+            pos.sameWidth,
+            pos.overflowPadding,
+        ]);
+    };
+
+    let lastPositioningKey: string | null = null;
+
     const startPositioning = (
         overrides?: Partial<PopoverPositioningOptions>,
     ) => {
         const svc = ctrl!.service;
         ctrl!.positionCleanup?.();
         ctrl!.positionCleanup = null;
+        lastPositioningKey = null;
         if (svc.state.get() !== "open") return;
         const pos = {
             ...svc.prop("positioning"),
             ...overrides,
         };
+        lastPositioningKey = positioningKeyFor(svc, overrides);
         ctrl!.positionCleanup = trackFloatingPosition(
             {
                 getAnchor: () => ctrl!.anchorEl ?? ctrl!.triggerEl,
@@ -213,8 +238,11 @@ function getController(service: PopoverService): PopoverController {
                 return;
             }
 
-            if (!ctrl!.positionCleanup && ctrl!.positionerEl) {
-                startPositioning();
+            if (ctrl!.positionerEl) {
+                const nextKey = positioningKeyFor(svc);
+                if (!ctrl!.positionCleanup || nextKey !== lastPositioningKey) {
+                    startPositioning();
+                }
             }
 
             if (ctrl!.activeCleanup) return;
@@ -229,6 +257,7 @@ function getController(service: PopoverService): PopoverController {
                     closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside"),
+                    blockOutsidePointer: () => ctrl!.service.prop("modal"),
                     onEscapeKeyDown: (event) =>
                         ctrl!.service.prop("onEscapeKeyDown")?.(event),
                     onInteractOutside: (event) =>
@@ -303,7 +332,12 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
         ...api,
 
         setOpen(nextOpen: boolean, options?: PopoverCloseOptions) {
-            if (!nextOpen && options?.restoreFocus === false) {
+            if (nextOpen) {
+                ctrl.skipRestoreFocusOnce = false;
+            } else if (
+                options?.restoreFocus === false &&
+                service.state.hasTag("open")
+            ) {
                 ctrl.skipRestoreFocusOnce = true;
             }
             api.setOpen(nextOpen);
@@ -311,7 +345,10 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
         },
 
         close(options?: PopoverCloseOptions) {
-            if (options?.restoreFocus === false) {
+            if (
+                options?.restoreFocus === false &&
+                service.state.hasTag("open")
+            ) {
                 ctrl.skipRestoreFocusOnce = true;
             }
             api.close(options);

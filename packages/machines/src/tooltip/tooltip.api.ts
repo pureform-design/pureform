@@ -7,15 +7,20 @@ export function connect(service: TooltipService): TooltipApi {
         open,
         currentPlacement: service.context.get("currentPlacement"),
         setOpen(next: boolean) {
-            if (next === open) return;
-            service.send({ type: next ? "OPEN" : "CLOSE" });
+            if (next) {
+                if (service.state.hasTag("open")) return;
+                service.send({ type: "OPEN" });
+            } else {
+                if (service.state.get() === "closed") return;
+                service.send({ type: "CLOSE" });
+            }
         },
         openTooltip() {
-            if (open) return;
+            if (service.state.hasTag("open")) return;
             service.send({ type: "OPEN" });
         },
         closeTooltip() {
-            if (!open) return;
+            if (service.state.get() === "closed") return;
             service.send({ type: "CLOSE" });
         },
     };
