@@ -153,9 +153,11 @@ function Positioner(props: RichTooltipPartProps): JSX.Element {
     return scope.render("positioner", {
         element: "div",
         machine: () => {
-            const machine = overlayPositionerProps(
-                api().getPositionerProps(),
-                presence.present(),
+            const machine = normalizeSolidProps(
+                overlayPositionerProps(
+                    api().getPositionerProps(),
+                    presence.present(),
+                ),
             );
             return interactive()
                 ? machine

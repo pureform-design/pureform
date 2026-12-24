@@ -399,9 +399,12 @@ export interface FloatingPositionOptions {
 export interface FloatingPositionTargets {
     readonly getAnchor: () => HTMLElement | null;
     readonly getPositioner: () => HTMLElement | null;
+    readonly getContent?: () => HTMLElement | null;
     readonly getArrow?: () => HTMLElement | null;
     readonly onPlacementChange?: (placement: Placement) => void;
 }
+
+const stackedPositioners = new WeakMap<HTMLElement, string>();
 
 function resolveLogicalPlacement(
     placement: Placement,
@@ -600,6 +603,22 @@ export function trackFloatingPosition(
         );
         if (options.sameWidth) {
             positioner.style.minWidth = `${anchorRect.width}px`;
+        }
+        const surface =
+            targets.getContent?.() ??
+            (positioner.firstElementChild as HTMLElement | null);
+        if (surface) {
+            const own = positioner.style.zIndex;
+            if (!own || own === stackedPositioners.get(positioner)) {
+                const { zIndex } = win.getComputedStyle(surface);
+                if (zIndex === "auto") {
+                    positioner.style.removeProperty("z-index");
+                    stackedPositioners.delete(positioner);
+                } else {
+                    positioner.style.zIndex = zIndex;
+                    stackedPositioners.set(positioner, positioner.style.zIndex);
+                }
+            }
         }
         positioner.dataset.placement = pos.placement;
 

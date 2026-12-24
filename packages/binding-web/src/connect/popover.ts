@@ -107,6 +107,7 @@ function getController(service: PopoverService): PopoverController {
             {
                 getAnchor: () => ctrl!.anchorEl ?? ctrl!.triggerEl,
                 getPositioner: () => ctrl!.positionerEl,
+                getContent: () => ctrl!.contentEl,
                 getArrow: () => ctrl!.arrowEl,
                 onPlacementChange(placement: OverlayPlacement) {
                     ctrl!.service.send({

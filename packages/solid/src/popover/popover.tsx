@@ -148,9 +148,11 @@ function Positioner(props: PopoverPartProps): JSX.Element {
     return scope.render("positioner", {
         element: "div",
         machine: () =>
-            overlayPositionerProps(
-                api().getPositionerProps(),
-                presence.present(),
+            normalizeSolidProps(
+                overlayPositionerProps(
+                    api().getPositionerProps(),
+                    presence.present(),
+                ),
             ),
         unstyled: () => props.unstyled,
         props: rest,
