@@ -20,6 +20,7 @@ import {
     connectSnackbarWeb,
     presentProps,
     snackbarMachineProps,
+    snackbarPlacementStyle,
     SNACKBAR_ANNOUNCEMENT_STYLE,
 } from "@pureform/binding-web";
 import type { SnackbarWebApi } from "@pureform/binding-web";
@@ -123,8 +124,32 @@ function Root(props: SnackbarRootProps): JSX.Element {
                 element: "div",
                 as: () => props.as,
                 ref: presence.ref,
-                machine: () =>
-                    presentProps(api().getRootProps(), presence.present()),
+                machine: () => {
+                    const root = presentProps(
+                        api().getRootProps(),
+                        presence.present(),
+                    ) as Record<string, unknown>;
+                    const placement = snackbarPlacementStyle(
+                        props.placement,
+                        dir(),
+                    );
+                    if (!placement) return root;
+                    const normalizedPlacement = (
+                        normalizeSolidProps({ style: placement }) as {
+                            readonly style?: Record<string, unknown>;
+                        }
+                    ).style;
+                    return {
+                        ...root,
+                        "data-placement": props.placement,
+                        style: {
+                            ...(root.style as
+                                | Record<string, unknown>
+                                | undefined),
+                            ...normalizedPlacement,
+                        },
+                    };
+                },
                 props: rest,
             })}
             <output

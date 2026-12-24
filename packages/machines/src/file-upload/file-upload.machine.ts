@@ -132,8 +132,13 @@ function partitionFiles(
         }
     }
 
+    const finalAccepted =
+        !multiple && newlyAccepted.length === 0
+            ? [...currentAccepted]
+            : accepted;
+
     return {
-        accepted,
+        accepted: finalAccepted,
         rejected,
         newlyAccepted,
         newlyRejected,
@@ -154,9 +159,12 @@ export const machine = createMachine<FileUploadSchema>({
         };
     },
 
+    exit: ["dispose"],
+
     refs({ prop }) {
         return {
             initialFiles: prop("defaultAcceptedFiles") ?? [],
+            onDispose: null,
         };
     },
 
@@ -269,17 +277,43 @@ export const machine = createMachine<FileUploadSchema>({
                 if (event.type !== "FILES.SET") return;
                 const prevAccepted = context.get("acceptedFiles");
                 const prevRejected = context.get("rejectedFiles");
-                const acceptedFiles = [...event.files];
-                const rejectedFiles: FileRejection[] = [];
+                const maxFiles = prop("maxFiles") ?? 1;
+                const result = partitionFiles(event.files, [], [], {
+                    accept: prop("accept"),
+                    maxFiles,
+                    maxFileSize:
+                        prop("maxFileSize") ?? Number.POSITIVE_INFINITY,
+                    minFileSize: prop("minFileSize") ?? 0,
+                    validate: prop("validate"),
+                });
+                const acceptedFiles = result.accepted;
+                const rejectedFiles = result.rejected;
                 const unchanged =
-                    prevRejected.length === 0 &&
                     prevAccepted.length === acceptedFiles.length &&
                     prevAccepted.every((file, index) =>
                         sameFile(file, acceptedFiles[index]!),
-                    );
+                    ) &&
+                    prevRejected.length === rejectedFiles.length &&
+                    prevRejected.every((entry, index) => {
+                        const next = rejectedFiles[index]!;
+                        return (
+                            sameFile(entry.file, next.file) &&
+                            entry.errors.length === next.errors.length &&
+                            entry.errors.every(
+                                (error, errorIndex) =>
+                                    error === next.errors[errorIndex],
+                            )
+                        );
+                    });
                 if (unchanged) return;
                 context.set("acceptedFiles", acceptedFiles);
                 context.set("rejectedFiles", rejectedFiles);
+                if (result.newlyAccepted.length > 0) {
+                    prop("onFileAccept")?.({ files: result.newlyAccepted });
+                }
+                if (result.newlyRejected.length > 0) {
+                    prop("onFileReject")?.({ files: result.newlyRejected });
+                }
                 prop("onFileChange")?.({ acceptedFiles, rejectedFiles });
             },
 
@@ -354,6 +388,10 @@ export const machine = createMachine<FileUploadSchema>({
                     context.set("acceptedFiles", acceptedFiles);
                 }
                 prop("onFileChange")?.({ acceptedFiles, rejectedFiles });
+            },
+
+            dispose({ refs }) {
+                refs.get("onDispose")?.();
             },
         },
     },

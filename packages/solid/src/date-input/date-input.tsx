@@ -35,6 +35,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     Show,
 } from "solid-js";
 
@@ -139,6 +140,11 @@ function Root(props: DateInputRootProps): JSX.Element {
         testId: () => props.testId,
         unstyled: () => props.unstyled,
     });
+    let hiddenInputRef: ((node: unknown) => void) | undefined;
+    onCleanup(() => {
+        hiddenInputRef?.(null);
+        hiddenInputRef = undefined;
+    });
     const children = {
         get children() {
             return (
@@ -148,13 +154,23 @@ function Root(props: DateInputRootProps): JSX.Element {
                         each={props.selectionMode === "range" ? [0, 1] : [0]}
                         keyed={false}
                     >
-                        {(index) => (
-                            <input
-                                {...(api().getHiddenInputProps({
+                        {(index) => {
+                            const hiddenProps = () => {
+                                const p = api().getHiddenInputProps({
                                     index: index(),
-                                }) as object)}
-                            />
-                        )}
+                                }) as Record<string, unknown>;
+                                if (
+                                    index() === 0 &&
+                                    typeof p.ref === "function"
+                                ) {
+                                    hiddenInputRef = p.ref as (
+                                        node: unknown,
+                                    ) => void;
+                                }
+                                return p;
+                            };
+                            return <input {...(hiddenProps() as object)} />;
+                        }}
                     </For>
                 </>
             );

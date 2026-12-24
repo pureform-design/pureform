@@ -49,18 +49,18 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
       },
       "fontSize": {
         ".textField__container:is(:focus-within):is(:focus-within) &": "token(fontSizes.bodySmall)",
-        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
+        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(fontSizes.bodySmall)",
         "base": "token(fontSizes.bodyLarge)",
       },
       "insetInlineStart": "var(--components-textField-paddingInline, token(spacing.4))",
       "letterSpacing": {
         ".textField__container:is(:focus-within):is(:focus-within) &": "token(letterSpacings.bodySmall)",
-        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
+        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(letterSpacings.bodySmall)",
         "base": "token(letterSpacings.bodyLarge)",
       },
       "lineHeight": {
         ".textField__container:is(:focus-within):is(:focus-within) &": "token(lineHeights.bodySmall)",
-        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
+        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(lineHeights.bodySmall)",
         "base": "token(lineHeights.bodyLarge)",
       },
       "pointerEvents": "none",
@@ -105,7 +105,7 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".textField__container:is(:focus-within):is(:focus-within) &": "1",
-        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "1",
+        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-textField-affixGap, 2px)",
@@ -129,7 +129,7 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
       "flexShrink": "0",
       "opacity": {
         ".textField__container:is(:focus-within):is(:focus-within) &": "1",
-        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "1",
+        ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "1",
         "base": "0",
       },
       "paddingInlineEnd": "var(--components-textField-paddingInline, token(spacing.4))",
@@ -187,7 +187,7 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "insetInlineStart": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "var(--components-textField-paddingInline, token(spacing.4))",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "var(--components-textField-paddingInline, token(spacing.4))",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "var(--components-textField-paddingInline, token(spacing.4))",
             "base": "var(--components-textField-textInsetWithIcon, 52px)",
           },
         },
@@ -370,12 +370,12 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "top": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.2) + calc(var(--components-textField-densityOffset, token(sizes.densityOffset)) * 0.5))",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-textField-densityOffset, token(sizes.densityOffset)) * 0.5))",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "calc(token(spacing.2) + calc(var(--components-textField-densityOffset, token(sizes.densityOffset)) * 0.5))",
             "base": "50%",
           },
           "transform": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "none",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "none",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "none",
             "base": "translateY(-50%)",
           },
         },
@@ -422,27 +422,27 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
         "label": {
           "backgroundColor": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "var(--components-textField-labelBackground, token(colors.surface))",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "var(--components-textField-labelBackground, token(colors.surface))",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "var(--components-textField-labelBackground, token(colors.surface))",
             "base": "transparent",
           },
           "marginInlineStart": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "calc(token(spacing.1) * -1)",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "calc(token(spacing.1) * -1)",
             "base": "0px",
           },
           "paddingInlineEnd": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(spacing.1)",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "paddingInlineStart": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "token(spacing.1)",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "token(spacing.1)",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "token(spacing.1)",
             "base": "0px",
           },
           "top": {
             ".textField__container:is(:focus-within):is(:focus-within) &": "0px",
-            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown)), [data-pf-filled]) &": "0px",
+            ".textField__container:is(:is(input, textarea):not(:placeholder-shown), :is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]), :has(:is(input, textarea):not(:placeholder-shown)), :has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])), [data-pf-filled]) &": "0px",
             "base": "50%",
           },
           "transform": "translateY(-50%)",

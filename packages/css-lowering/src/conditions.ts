@@ -29,11 +29,15 @@ import { aliasTarget } from "./css";
 const { hover, pressed, dragged, filled, mirrored, overflowing, descending } =
     STATE_ATTRIBUTES;
 
-// A text input holding a value, or an element containing one. CSS sees a value through
-// `:placeholder-shown`, so the input needs a placeholder (a single space works when none
-// should show).
-const HAS_VALUE =
-    ":is(input, textarea):not(:placeholder-shown), :has(:is(input, textarea):not(:placeholder-shown))";
+// A text input holding a value (or a visible placeholder, so the floating label lifts instead of
+// overlapping it), or an element containing one. CSS sees a value through `:placeholder-shown`,
+// so an empty input without a visible placeholder uses a single space (`placeholder=" "`).
+const HAS_VALUE = [
+    ":is(input, textarea):not(:placeholder-shown)",
+    ':is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])',
+    ":has(:is(input, textarea):not(:placeholder-shown))",
+    ':has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))',
+].join(", ");
 
 // aria-pressed marks a toggle button (a filter chip) and aria-current the current page in
 // navigation, so selected matches both, as the selected slot state does.

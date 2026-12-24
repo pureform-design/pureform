@@ -126,4 +126,132 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("discovers decimal separator independently of display rounding", () => {
+        expect(parseNumber("12,5%", "de-DE", { style: "percent" })).toBe(0.125);
+        expect(
+            parseNumber("1.234,5", "de-DE", { maximumFractionDigits: 0 }),
+        ).toBe(1234.5);
+    });
+
+    it("uses unformatted JS parsing when formatOptions is omitted", () => {
+        expect(parseNumber("1.5", "de-DE")).toBe(1.5);
+        expect(parseNumber("1e-7", "de-DE")).toBe(1e-7);
+        expect(parseNumber("-1.25e-7", "de-DE")).toBe(-1.25e-7);
+        expect(parseNumber("1.5", "de-DE", {})).toBe(15);
+        expect(parseNumber("1,5", "de-DE", {})).toBe(1.5);
+
+        const t = createTestMachine(machine, {
+            id: "unformatted-de",
+            locale: "de-DE",
+            defaultValue: "1.5",
+            step: 0.5,
+        });
+        expect(connect(t.service).valueAsNumber).toBe(1.5);
+        connect(t.service).increment();
+        expect(connect(t.service).value).toBe("2");
+        t.service.stop();
+    });
+
+    it("parses localized numerals emitted by Intl.NumberFormat", () => {
+        const formatted = formatNumber(1234.5, "ar-EG", {
+            maximumFractionDigits: 20,
+        });
+        expect(
+            parseNumber(formatted, "ar-EG", { maximumFractionDigits: 20 }),
+        ).toBe(1234.5);
+
+        const negative = formatNumber(-42.5, "ar-EG", {
+            maximumFractionDigits: 20,
+        });
+        expect(
+            parseNumber(negative, "ar-EG", { maximumFractionDigits: 20 }),
+        ).toBe(-42.5);
+
+        const t = createTestMachine(machine, {
+            id: "ar",
+            locale: "ar-EG",
+            formatOptions: { maximumFractionDigits: 20 },
+            defaultValue: formatted,
+        });
+        connect(t.service).increment();
+        expect(connect(t.service).valueAsNumber).toBe(1235.5);
+        t.service.stop();
+    });
+
+    it("defaults step to 0.01 for percent style unless step is provided", () => {
+        const implicit = createTestMachine(machine, {
+            id: "pct-default",
+            formatOptions: { style: "percent" },
+            defaultValue: "10%",
+        });
+        expect(connect(implicit.service).step).toBe(0.01);
+        connect(implicit.service).increment();
+        expect(connect(implicit.service).valueAsNumber).toBe(0.11);
+        implicit.service.stop();
+
+        const explicit = createTestMachine(machine, {
+            id: "pct-explicit",
+            formatOptions: { style: "percent" },
+            defaultValue: "10%",
+            step: 0.05,
+        });
+        expect(connect(explicit.service).step).toBe(0.05);
+        connect(explicit.service).increment();
+        expect(connect(explicit.service).valueAsNumber).toBe(0.15);
+        explicit.service.stop();
+    });
+
+    it("preserves mantissa precision for scientific notation steps", () => {
+        const t = createTestMachine(machine, {
+            id: "sci",
+            defaultValue: "0",
+            step: 1.25e-7,
+        });
+        connect(t.service).increment();
+        expect(connect(t.service).valueAsNumber).toBe(1.25e-7);
+        connect(t.service).increment();
+        expect(connect(t.service).valueAsNumber).toBe(2.5e-7);
+        connect(t.service).increment();
+        expect(connect(t.service).valueAsNumber).toBe(3.75e-7);
+        t.service.stop();
+
+        const t2 = createTestMachine(machine, {
+            id: "sci-1e-7",
+            defaultValue: "0",
+            step: 1e-7,
+        });
+        connect(t2.service).increment();
+        expect(connect(t2.service).valueAsNumber).toBe(1e-7);
+        t2.service.stop();
+    });
+
+    it("honors allowOverflow when stepping and spinning past min/max", () => {
+        vi.useFakeTimers();
+        const t = createTestMachine(machine, {
+            id: "overflow",
+            defaultValue: "10",
+            min: 0,
+            max: 10,
+            allowOverflow: true,
+        });
+
+        expect(connect(t.service).canIncrement).toBe(true);
+        connect(t.service).increment();
+        expect(connect(t.service).valueAsNumber).toBe(11);
+        expect(connect(t.service).isOutOfRange).toBe(true);
+
+        t.service.send({ type: "TRIGGER.PRESS_DOWN", hint: "increment" });
+        expect(connect(t.service).valueAsNumber).toBe(12);
+        vi.advanceTimersByTime(300 + 50 * 3);
+        expect(connect(t.service).valueAsNumber).toBeGreaterThanOrEqual(14);
+        t.service.send({ type: "TRIGGER.PRESS_UP", hint: "increment" });
+
+        connect(t.service).setValue(0);
+        expect(connect(t.service).canDecrement).toBe(true);
+        connect(t.service).decrement();
+        expect(connect(t.service).valueAsNumber).toBe(-1);
+
+        t.service.stop();
+    });
 });

@@ -24,14 +24,24 @@ import type {
     TreeNodeInstance,
     TreeRootOwnProps,
 } from "@pureform/binding-core";
-import { connectTreeViewWeb, treeMachineProps } from "@pureform/binding-web";
+import {
+    connectTreeViewWeb,
+    endItemInteractions,
+    treeMachineProps,
+} from "@pureform/binding-web";
 import type { TreeViewWebApi } from "@pureform/binding-web";
 import {
     normalizeReactProps,
     useMachine as useFsmMachine,
 } from "@pureform/fsm-react-web";
 import * as treeView from "@pureform/machines/tree-view";
-import { type ElementType, type ReactNode, useId, useMemo } from "react";
+import {
+    type ElementType,
+    type ReactNode,
+    useEffect,
+    useId,
+    useMemo,
+} from "react";
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
@@ -134,6 +144,7 @@ function Root(props: TreeRootProps): ReactNode {
         ...treeControlProps(expanded.machineProps, selected.machineProps),
     });
     const api = connectTreeViewWeb(service, normalizeReactProps);
+    useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
     const scope = useComponent(treeAnatomy, {
         selection: treeSelection(props),
         testId: props.testId,

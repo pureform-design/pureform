@@ -234,12 +234,13 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
     );
     const read = () => setText(element()?.value ?? "");
     const rest = omit(props, "unstyled");
-    // The field's text is the user's until Zag reads it, so it is set here when the date changes,
+    // The field's text is the user's until committed, so it is set here when the date changes,
     // not through a bound `value` that would write the old date back over typing.
     createEffect(
         () => [element(), api().valueAsString[0] ?? ""] as const,
         ([node, text]) => {
             if (node && node.value !== text) node.value = text;
+            setText(text);
         },
     );
     return scope.render("input", {
@@ -250,7 +251,13 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         machine: () =>
             combinePartProps([
                 api().getInputProps() as Record<string, unknown>,
-                { onInput: read, onFocusOut: () => setTimeout(read) },
+                {
+                    onInput: read,
+                    onFocusOut: () => setTimeout(read),
+                    onKeyDown: (event: KeyboardEvent) => {
+                        if (event.key === "Enter") read();
+                    },
+                },
             ]),
         unstyled: () => props.unstyled,
         props: rest,

@@ -88,6 +88,8 @@ export type ColorPickerContext = {
 
 export type ColorPickerRefs = {
     initialValue: Color;
+    pendingValue: Color | null;
+    onDispose: (() => void) | null;
 };
 
 export type ColorPickerState = "idle" | "dragging";

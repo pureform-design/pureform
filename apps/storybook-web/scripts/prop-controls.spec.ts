@@ -289,4 +289,30 @@ describe("arg types", () => {
             ),
         ).toEqual({ control: "color" });
     });
+
+    it("prefers resolved registry options over default anatomy variants", () => {
+        expect(
+            argTypeFor(
+                {
+                    name: "density",
+                    control: "select",
+                    variant: "density",
+                    options: [
+                        "inherit",
+                        "comfortable",
+                        "default",
+                        "compact",
+                        "dense",
+                    ],
+                },
+                {
+                    ...variants,
+                    density: ["0", "inherit", "-1", "-2", "-3"],
+                },
+            ),
+        ).toEqual({
+            control: "select",
+            options: ["inherit", "comfortable", "default", "compact", "dense"],
+        });
+    });
 });

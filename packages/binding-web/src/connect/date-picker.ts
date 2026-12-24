@@ -206,6 +206,13 @@ function getController(service: datePicker.Service): DatePickerDomController {
                         ],
                         closeOnEscape: () => true,
                         closeOnInteractOutside: () => true,
+                        onEscapeKeyDown(event) {
+                            event.preventDefault();
+                            ctrl!.service.send({
+                                type: "CLOSE",
+                                restoreFocus: true,
+                            });
+                        },
                         onDismiss() {
                             ctrl!.service.send({
                                 type: "CLOSE",
@@ -253,6 +260,22 @@ const focusCellByValue = (
         );
         target?.focus();
     });
+};
+
+const focusActiveViewCell = (
+    doc: Document | undefined,
+    contentId: string,
+    service: datePicker.Service,
+): void => {
+    const view = service.context.get("view");
+    const focused = service.context.get("focusedValue");
+    const targetValue =
+        view === "day"
+            ? datePicker.toISO(focused)
+            : view === "month"
+              ? String(focused.month)
+              : String(focused.year);
+    focusCellByValue(doc, contentId, targetValue);
 };
 
 export function connectDatePickerWeb(
@@ -308,6 +331,25 @@ export function connectDatePickerWeb(
         },
 
         getInputProps() {
+            const commitAndSync = (target: HTMLInputElement) => {
+                service.send({
+                    type: "INPUT.CHANGE",
+                    value: target.value,
+                });
+                service.send({ type: "INPUT.COMMIT" });
+                const committed = service.context.get("value")[0];
+                const locale = service.prop("locale") ?? "en-US";
+                const formatted = committed
+                    ? datePicker.formatDateForLocale(committed, locale)
+                    : "";
+                if (target.value !== formatted) {
+                    target.value = formatted;
+                }
+                service.send({
+                    type: "INPUT.CHANGE",
+                    value: formatted,
+                });
+            };
             return normalize({
                 ...parts.input.attrs,
                 id: api.inputId,
@@ -337,21 +379,11 @@ export function connectDatePickerWeb(
                     });
                 },
                 onBlur(event: Event) {
-                    const target = event.currentTarget as HTMLInputElement;
-                    service.send({
-                        type: "INPUT.CHANGE",
-                        value: target.value,
-                    });
-                    service.send({ type: "INPUT.COMMIT" });
+                    commitAndSync(event.currentTarget as HTMLInputElement);
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (event.key === "Enter") {
-                        const target = event.currentTarget as HTMLInputElement;
-                        service.send({
-                            type: "INPUT.CHANGE",
-                            value: target.value,
-                        });
-                        service.send({ type: "INPUT.COMMIT" });
+                        commitAndSync(event.currentTarget as HTMLInputElement);
                     } else if (event.key === "Escape" && api.open) {
                         event.preventDefault();
                         service.send({ type: "CLOSE", restoreFocus: true });
@@ -693,6 +725,11 @@ export function connectDatePickerWeb(
                                     type: "MONTH.SELECT",
                                     month: props.value,
                                 });
+                                focusActiveViewCell(
+                                    doc,
+                                    api.contentId,
+                                    service,
+                                );
                             }
                             return;
                         default:
@@ -768,6 +805,11 @@ export function connectDatePickerWeb(
                                     type: "YEAR.SELECT",
                                     year: props.value,
                                 });
+                                focusActiveViewCell(
+                                    doc,
+                                    api.contentId,
+                                    service,
+                                );
                             }
                             return;
                         default:

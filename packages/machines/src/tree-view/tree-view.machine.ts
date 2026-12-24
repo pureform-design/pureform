@@ -29,8 +29,11 @@ export const machine = createMachine<TreeViewSchema>({
             anchorValue: null,
             typeaheadBuffer: "",
             typeaheadTimer: null,
+            onStop: null,
         };
     },
+
+    effects: ["cleanupOnStop"],
 
     context({ bindable, prop }) {
         return {
@@ -82,7 +85,18 @@ export const machine = createMachine<TreeViewSchema>({
     },
 
     implementations: {
-        effects: {},
+        effects: {
+            cleanupOnStop({ refs }) {
+                return () => {
+                    const timer = refs.get("typeaheadTimer");
+                    if (timer) {
+                        clearTimeout(timer);
+                        refs.set("typeaheadTimer", null);
+                    }
+                    refs.get("onStop")?.();
+                };
+            },
+        },
         guards: {},
         actions: {
             handleNodeClick({ context, prop, refs, event }) {
@@ -154,48 +168,156 @@ export const machine = createMachine<TreeViewSchema>({
                 prop("onFocusChange")?.({ focusedValue: null });
             },
 
-            focusNext({ context, prop }) {
+            focusNext({ context, prop, refs, event }) {
+                if (event.type !== "NODE.ARROW_DOWN") return;
                 const collection = prop("collection");
                 const expanded = context.get("expandedValue");
                 const current = context.get("focusedValue");
                 const next = current
                     ? collection.getNextNode(current, expanded)
                     : collection.getFirstNode(expanded);
-                if (!next || next.value === current) return;
-                context.set("focusedValue", next.value);
-                prop("onFocusChange")?.({ focusedValue: next.value });
+                if (!next) return;
+                if (next.value !== current) {
+                    context.set("focusedValue", next.value);
+                    prop("onFocusChange")?.({ focusedValue: next.value });
+                }
+                if (
+                    event.shiftKey &&
+                    (prop("selectionMode") ?? "single") === "multiple"
+                ) {
+                    const anchor =
+                        refs.get("anchorValue") ?? current ?? next.value;
+                    if (refs.get("anchorValue") === null) {
+                        refs.set("anchorValue", anchor);
+                    }
+                    const nextSelected = collection.getRangeValues(
+                        anchor,
+                        next.value,
+                        expanded,
+                    );
+                    if (
+                        !sameArray(context.get("selectedValue"), nextSelected)
+                    ) {
+                        context.set("selectedValue", nextSelected);
+                        prop("onSelectionChange")?.({
+                            selectedValue: nextSelected,
+                            focusedValue: next.value,
+                        });
+                    }
+                }
             },
 
-            focusPrev({ context, prop }) {
+            focusPrev({ context, prop, refs, event }) {
+                if (event.type !== "NODE.ARROW_UP") return;
                 const collection = prop("collection");
                 const expanded = context.get("expandedValue");
                 const current = context.get("focusedValue");
                 const prev = current
                     ? collection.getPrevNode(current, expanded)
                     : collection.getLastNode(expanded);
-                if (!prev || prev.value === current) return;
-                context.set("focusedValue", prev.value);
-                prop("onFocusChange")?.({ focusedValue: prev.value });
-            },
-
-            focusFirst({ context, prop }) {
-                const first = prop("collection").getFirstNode(
-                    context.get("expandedValue"),
-                );
-                if (!first || first.value === context.get("focusedValue")) {
-                    return;
+                if (!prev) return;
+                if (prev.value !== current) {
+                    context.set("focusedValue", prev.value);
+                    prop("onFocusChange")?.({ focusedValue: prev.value });
                 }
-                context.set("focusedValue", first.value);
-                prop("onFocusChange")?.({ focusedValue: first.value });
+                if (
+                    event.shiftKey &&
+                    (prop("selectionMode") ?? "single") === "multiple"
+                ) {
+                    const anchor =
+                        refs.get("anchorValue") ?? current ?? prev.value;
+                    if (refs.get("anchorValue") === null) {
+                        refs.set("anchorValue", anchor);
+                    }
+                    const nextSelected = collection.getRangeValues(
+                        anchor,
+                        prev.value,
+                        expanded,
+                    );
+                    if (
+                        !sameArray(context.get("selectedValue"), nextSelected)
+                    ) {
+                        context.set("selectedValue", nextSelected);
+                        prop("onSelectionChange")?.({
+                            selectedValue: nextSelected,
+                            focusedValue: prev.value,
+                        });
+                    }
+                }
             },
 
-            focusLast({ context, prop }) {
-                const last = prop("collection").getLastNode(
-                    context.get("expandedValue"),
-                );
-                if (!last || last.value === context.get("focusedValue")) return;
-                context.set("focusedValue", last.value);
-                prop("onFocusChange")?.({ focusedValue: last.value });
+            focusFirst({ context, prop, refs, event }) {
+                if (event.type !== "NODE.HOME") return;
+                const collection = prop("collection");
+                const expanded = context.get("expandedValue");
+                const current = context.get("focusedValue");
+                const first = collection.getFirstNode(expanded);
+                if (!first) return;
+                if (first.value !== current) {
+                    context.set("focusedValue", first.value);
+                    prop("onFocusChange")?.({ focusedValue: first.value });
+                }
+                if (
+                    event.shiftKey &&
+                    (prop("selectionMode") ?? "single") === "multiple"
+                ) {
+                    const anchor =
+                        refs.get("anchorValue") ?? current ?? first.value;
+                    if (refs.get("anchorValue") === null) {
+                        refs.set("anchorValue", anchor);
+                    }
+                    const nextSelected = collection.getRangeValues(
+                        anchor,
+                        first.value,
+                        expanded,
+                    );
+                    if (
+                        !sameArray(context.get("selectedValue"), nextSelected)
+                    ) {
+                        context.set("selectedValue", nextSelected);
+                        prop("onSelectionChange")?.({
+                            selectedValue: nextSelected,
+                            focusedValue: first.value,
+                        });
+                    }
+                }
+            },
+
+            focusLast({ context, prop, refs, event }) {
+                if (event.type !== "NODE.END") return;
+                const collection = prop("collection");
+                const expanded = context.get("expandedValue");
+                const current = context.get("focusedValue");
+                const last = collection.getLastNode(expanded);
+                if (!last) return;
+                if (last.value !== current) {
+                    context.set("focusedValue", last.value);
+                    prop("onFocusChange")?.({ focusedValue: last.value });
+                }
+                if (
+                    event.shiftKey &&
+                    (prop("selectionMode") ?? "single") === "multiple"
+                ) {
+                    const anchor =
+                        refs.get("anchorValue") ?? current ?? last.value;
+                    if (refs.get("anchorValue") === null) {
+                        refs.set("anchorValue", anchor);
+                    }
+                    const nextSelected = collection.getRangeValues(
+                        anchor,
+                        last.value,
+                        expanded,
+                    );
+                    if (
+                        !sameArray(context.get("selectedValue"), nextSelected)
+                    ) {
+                        context.set("selectedValue", nextSelected);
+                        prop("onSelectionChange")?.({
+                            selectedValue: nextSelected,
+                            focusedValue: last.value,
+                        });
+                    }
+                }
             },
 
             handleArrowRight({ context, prop }) {

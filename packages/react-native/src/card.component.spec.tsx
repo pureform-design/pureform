@@ -13,13 +13,20 @@ import { Glyph } from "./icon-style";
 import { presetRegistry } from "./testing/registry";
 import type { TestRegistry } from "./testing/registry";
 import { byTestId, interact, mount, settle } from "./testing/render";
+import { TextField } from "./text-field";
 
 const ids = testIds.card;
 
 let registry: TestRegistry;
 
 beforeAll(async () => {
-    registry = await presetRegistry(["card", "button", "iconButton", "ripple"]);
+    registry = await presetRegistry([
+        "card",
+        "button",
+        "iconButton",
+        "ripple",
+        "textField",
+    ]);
 });
 
 const withRegistry = (view: React.ReactNode) =>
@@ -158,5 +165,18 @@ describe("Card actions as text on React Native", () => {
             getComputedStyle(byTestId(ids.root)).color,
         );
         expect(getComputedStyle(text).color).not.toBe("rgb(0, 0, 0)");
+    });
+
+    it("syncs its surface background color to a nested outlined TextField label", async () => {
+        await withRegistry(
+            <Card variant="filled">
+                <TextField
+                    variant="outlined"
+                    label="Email"
+                    defaultValue="a@b.com"
+                />
+            </Card>,
+        );
+        expect(background("pf-text-field-label")).toBe(background(ids.root));
     });
 });

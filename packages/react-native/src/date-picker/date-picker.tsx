@@ -7,8 +7,6 @@ import { datePickerAnatomy, datePickerOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
     isCurrentCalendarPeriod,
-    addMonths,
-    chooseDate,
     datePickerSelection,
     isPresent,
     partAsRoot,
@@ -22,7 +20,9 @@ import type {
     DatePickerContentProps,
     DatePickerRootOwnProps,
 } from "@pureform/binding-core";
-import { useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as datePicker from "@pureform/machines/date-picker";
+import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 
@@ -37,7 +37,7 @@ import {
 } from "../calendar";
 import { IconButton } from "../icon-button/icon-button";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
-import { useControllable, withEngine } from "../parts";
+import { withEngine } from "../parts";
 import {
     useNativeScrimSlots,
     useNativeSlotReader,
@@ -51,7 +51,31 @@ import { triggerButtonProps } from "../trigger-button";
 type Part = PartName<typeof datePickerAnatomy>;
 const KEYS = overlayKeys(datePickerOverlayAnatomy);
 
-const NONE: readonly string[] = [];
+const parseDates = (
+    values: readonly string[] | undefined,
+): readonly datePicker.DateValue[] | undefined => {
+    if (values === undefined) return undefined;
+    const result: datePicker.DateValue[] = [];
+    for (const value of values) {
+        try {
+            result.push(datePicker.parse(value));
+        } catch {
+            // Ignore unparseable ISO strings.
+        }
+    }
+    return result;
+};
+
+const parseSingle = (
+    value: string | undefined,
+): datePicker.DateValue | undefined => {
+    if (!value) return undefined;
+    try {
+        return datePicker.parse(value);
+    } catch {
+        return undefined;
+    }
+};
 
 /** What each part renders as, for its keyed `style` and `slotProps`: the web's parts. */
 export interface DatePickerHosts {
@@ -98,11 +122,43 @@ interface SurfaceProps extends DatePickerProps {
 
 function SurfaceImpl(props: SurfaceProps): ReactNode {
     const nativeSlots = useNativeSlotReader("datePicker");
+    const generatedId = useId();
     const locale = pickerLocale(props);
     const mode = props.selectionMode ?? "single";
-    const [draft, setDraft] = useState(props.committed);
-    const [month, setMonth] = useState(() => startMonth(props.committed));
-    const [view, setView] = useState<"day" | "year">("day");
+    const committedDates = useMemo(
+        () => parseDates(props.committed) ?? [],
+        [props.committed],
+    );
+    const initialFocus = useMemo(
+        () => datePicker.parse(startMonth(props.committed)),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- initial focused month only
+        [],
+    );
+    const min = useMemo(() => parseSingle(props.min), [props.min]);
+    const max = useMemo(() => parseSingle(props.max), [props.max]);
+    const service = useMachine(datePicker.machine, {
+        id: generatedId,
+        inline: true,
+        closeOnSelect: false,
+        locale,
+        selectionMode: mode,
+        defaultValue: committedDates,
+        defaultFocusedValue: initialFocus,
+        ...(min !== undefined ? { min } : {}),
+        ...(max !== undefined ? { max } : {}),
+        ...(props.isDateUnavailable !== undefined
+            ? {
+                  isDateUnavailable: (date) =>
+                      props.isDateUnavailable!(datePicker.toISO(date)),
+              }
+            : {}),
+        disabled: props.disabled ?? false,
+        readOnly: props.readOnly ?? false,
+    });
+    const api = datePicker.connect(service);
+    const draft = api.value.map(datePicker.toISO);
+    const month = `${datePicker.toISO(api.focusedValue).slice(0, 7)}-01`;
+    const view: "day" | "year" = api.view === "year" ? "year" : "day";
     const {
         styles: s,
         views: v,
@@ -111,7 +167,7 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
     const id = (part: Part) =>
         partId(datePickerOverlayAnatomy, KEYS(part), props.testId);
     const slot = nativeSlots(props, KEYS);
-    const year = Number(month.slice(0, 4));
+    const year = api.focusedValue.year;
     const title = monthTitle(month, locale);
     const shownDate = selectedDateText(draft, locale);
     return (
@@ -192,7 +248,10 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                             undefined,
                         )}
                         onPress={slot.on("viewTrigger", "onPress", () =>
-                            setView(view === "day" ? "year" : "day"),
+                            service.send({
+                                type: "VIEW.SET",
+                                view: view === "day" ? "year" : "day",
+                            }),
                         )}
                     />
                 </v.viewTrigger.View>
@@ -208,7 +267,12 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                                 icon="‹"
                                 mirrorIcon
                                 disabled={props.disabled}
-                                onPress={() => setMonth(addMonths(month, -1))}
+                                onPress={() =>
+                                    service.send({
+                                        type: "VIEW.PREV",
+                                        view: "day",
+                                    })
+                                }
                             />
                         </v.prev.View>
                         <v.next.View
@@ -221,7 +285,12 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                                 icon="›"
                                 mirrorIcon
                                 disabled={props.disabled}
-                                onPress={() => setMonth(addMonths(month, 1))}
+                                onPress={() =>
+                                    service.send({
+                                        type: "VIEW.NEXT",
+                                        view: "day",
+                                    })
+                                }
                             />
                         </v.next.View>
                     </>
@@ -245,7 +314,12 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                     max={props.max}
                     isDateUnavailable={props.isDateUnavailable}
                     disabled={props.disabled || props.readOnly}
-                    onChoose={(day) => setDraft(chooseDate(day, draft, mode))}
+                    onChoose={(day) =>
+                        service.send({
+                            type: "DAY.SELECT",
+                            value: datePicker.parse(day),
+                        })
+                    }
                 />
             ) : (
                 <CellList
@@ -260,10 +334,8 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                         disabled: !!props.disabled,
                     }))}
                     onChoose={(each) => {
-                        setMonth(
-                            `${String(each).padStart(4, "0")}${month.slice(4)}`,
-                        );
-                        setView("day");
+                        service.send({ type: "YEAR.SELECT", year: each });
+                        service.send({ type: "VIEW.SET", view: "day" });
                     }}
                 />
             )}
@@ -277,7 +349,10 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                     variant="text"
                     label={props.cancelLabel ?? "Cancel"}
                     onPress={() => {
-                        setDraft(props.committed);
+                        service.send({
+                            type: "VALUE.SET",
+                            value: committedDates,
+                        });
                         props.onDismiss();
                     }}
                 />
@@ -296,14 +371,36 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
 const Surface = withEngine(SurfaceImpl, "DatePickerSurface");
 
 function useValue(props: DatePickerProps) {
-    return useControllable<"value", readonly string[]>(
-        "DatePicker",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        NONE,
+    const generatedId = useId();
+    const controlledValue = useMemo(
+        () => parseDates(props.value),
+        [props.value],
     );
+    const defaultValue = useMemo(
+        () => parseDates(props.defaultValue),
+        [props.defaultValue],
+    );
+    const service = useMachine(datePicker.machine, {
+        id: generatedId,
+        inline: true,
+        locale: pickerLocale(props),
+        selectionMode: props.selectionMode ?? "single",
+        ...(controlledValue !== undefined ? { value: controlledValue } : {}),
+        ...(defaultValue !== undefined ? { defaultValue } : {}),
+        onValueChange: (details) =>
+            props.onValueChange?.({
+                value: details.value.map(datePicker.toISO),
+            }),
+    });
+    const api = datePicker.connect(service);
+    return [
+        api.value.map(datePicker.toISO),
+        (next: readonly string[]) =>
+            service.send({
+                type: "VALUE.SET",
+                value: parseDates(next) ?? [],
+            }),
+    ] as const;
 }
 
 function StandaloneDatePicker(props: DatePickerProps): ReactNode {

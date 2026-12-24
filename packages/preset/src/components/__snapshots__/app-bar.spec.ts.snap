@@ -36,6 +36,13 @@ exports[`appBar > compiles to a stable Panda slot recipe 1`] = `
       "lineHeight": "1",
     },
     "root": {
+      "--components-autocomplete-labelBackground": "var(--components-appBar-container, token(colors.surface))",
+      "--components-dockedDatePicker-labelBackground": "var(--components-appBar-container, token(colors.surface))",
+      "--components-numberField-labelBackground": "var(--components-appBar-container, token(colors.surface))",
+      "--components-select-labelBackground": "var(--components-appBar-container, token(colors.surface))",
+      "--components-tagsInput-labelBackground": "var(--components-appBar-container, token(colors.surface))",
+      "--components-textArea-labelBackground": "var(--components-appBar-container, token(colors.surface))",
+      "--components-textField-labelBackground": "var(--components-appBar-container, token(colors.surface))",
       "alignItems": "center",
       "backgroundColor": "var(--components-appBar-container, token(colors.surface))",
       "color": "var(--components-appBar-headlineColor, token(colors.onSurface))",

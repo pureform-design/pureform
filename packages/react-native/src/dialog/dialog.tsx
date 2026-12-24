@@ -22,6 +22,7 @@ import { IconSlot, bodyText, iconSlot } from "../icon-style";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
+import { SurfaceTokens } from "../provided-tokens";
 import { useEngine } from "../provider";
 import { resolveText } from "../resolve-text";
 import {
@@ -135,72 +136,81 @@ function DialogImpl(props: DialogProps): ReactNode {
             ? props.actions(NO_ACTIONS)
             : props.actions;
     return (
-        <Root.View
-            {...slot.props("root")}
-            {...slot.with("root", presence.props)}
-            role={props.role ?? "dialog"}
-            {...(label === undefined ? {} : { "aria-label": label })}
-            style={slot.style("root", { ...s.root, ...presence.style })}
-            testID={id("root")}
-        >
-            {isPresent(props.icon) ? (
-                <v.icon.View
-                    {...slot.props("icon")}
-                    style={slot.style("icon", s.icon)}
-                    testID={id("icon")}
-                >
-                    <IconSlot {...iconSlot(selected, "icon")} motion={s.icon}>
-                        {props.icon}
-                    </IconSlot>
-                </v.icon.View>
-            ) : null}
-            {isPresent(props.headline) ? (
-                <v.headline.Text
-                    {...slot.props("headline")}
-                    style={slot.style("headline", s.headline)}
-                    testID={id("headline")}
-                >
-                    {props.headline}
-                </v.headline.Text>
-            ) : null}
-            {props.scrollable === false &&
-            typeof props.children === "string" ? (
-                <v.body.Text
-                    {...slot.props("body")}
-                    style={slot.style("body", s.body)}
-                    testID={id("body")}
-                >
-                    {props.children}
-                </v.body.Text>
-            ) : (
-                <v.body.View
-                    {...slot.props("body")}
-                    style={slot.style("body", s.body)}
-                    testID={id("body")}
-                >
-                    {props.scrollable === false ? (
-                        resolveText(props.children, v.body, bodyText(s.body))
-                    ) : (
-                        <ScrollView>
-                            {resolveText(
+        <SurfaceTokens selected={selected}>
+            <Root.View
+                {...slot.props("root")}
+                {...slot.with("root", presence.props)}
+                role={props.role ?? "dialog"}
+                {...(label === undefined ? {} : { "aria-label": label })}
+                style={slot.style("root", { ...s.root, ...presence.style })}
+                testID={id("root")}
+            >
+                {isPresent(props.icon) ? (
+                    <v.icon.View
+                        {...slot.props("icon")}
+                        style={slot.style("icon", s.icon)}
+                        testID={id("icon")}
+                    >
+                        <IconSlot
+                            {...iconSlot(selected, "icon")}
+                            motion={s.icon}
+                        >
+                            {props.icon}
+                        </IconSlot>
+                    </v.icon.View>
+                ) : null}
+                {isPresent(props.headline) ? (
+                    <v.headline.Text
+                        {...slot.props("headline")}
+                        style={slot.style("headline", s.headline)}
+                        testID={id("headline")}
+                    >
+                        {props.headline}
+                    </v.headline.Text>
+                ) : null}
+                {props.scrollable === false &&
+                typeof props.children === "string" ? (
+                    <v.body.Text
+                        {...slot.props("body")}
+                        style={slot.style("body", s.body)}
+                        testID={id("body")}
+                    >
+                        {props.children}
+                    </v.body.Text>
+                ) : (
+                    <v.body.View
+                        {...slot.props("body")}
+                        style={slot.style("body", s.body)}
+                        testID={id("body")}
+                    >
+                        {props.scrollable === false ? (
+                            resolveText(
                                 props.children,
                                 v.body,
                                 bodyText(s.body),
-                            )}
-                        </ScrollView>
-                    )}
-                </v.body.View>
-            )}
-            {isPresent(actions) ? (
-                <v.actions.View
-                    {...slot.props("actions")}
-                    style={slot.style("actions", s.actions)}
-                    testID={id("actions")}
-                >
-                    {actions}
-                </v.actions.View>
-            ) : null}
-        </Root.View>
+                            )
+                        ) : (
+                            <ScrollView>
+                                {resolveText(
+                                    props.children,
+                                    v.body,
+                                    bodyText(s.body),
+                                )}
+                            </ScrollView>
+                        )}
+                    </v.body.View>
+                )}
+                {isPresent(actions) ? (
+                    <v.actions.View
+                        {...slot.props("actions")}
+                        style={slot.style("actions", s.actions)}
+                        testID={id("actions")}
+                    >
+                        {actions}
+                    </v.actions.View>
+                ) : null}
+            </Root.View>
+        </SurfaceTokens>
     );
 }
 

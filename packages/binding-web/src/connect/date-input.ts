@@ -29,7 +29,14 @@ interface DateInputDomController {
     service: dateInput.Service;
     hiddenInputEl: HTMLInputElement | null;
     cleanupFieldset: (() => void) | null;
+    segmentEls: Map<string, HTMLElement>;
+    segmentCleanups: Map<string, () => void>;
+    segmentRefs: Map<string, (node: unknown) => void>;
     setHiddenInputEl: (node: unknown) => void;
+    getSegmentRef: (
+        index: number,
+        segmentType: EditableSegmentType,
+    ) => (node: unknown) => void;
 }
 
 const controllers = new WeakMap<object, DateInputDomController>();
@@ -45,12 +52,20 @@ function getController(service: dateInput.Service): DateInputDomController {
         service,
         hiddenInputEl: null,
         cleanupFieldset: null,
+        segmentEls: new Map(),
+        segmentCleanups: new Map(),
+        segmentRefs: new Map(),
         setHiddenInputEl(node: unknown) {
             const el = node instanceof HTMLInputElement ? node : null;
             if (ctrl!.hiddenInputEl === el) return;
             ctrl!.cleanupFieldset?.();
             ctrl!.cleanupFieldset = null;
             ctrl!.hiddenInputEl = el;
+            if (!el) {
+                for (const stop of ctrl!.segmentCleanups.values()) stop();
+                ctrl!.segmentCleanups.clear();
+                ctrl!.segmentEls.clear();
+            }
             if (el) {
                 ctrl!.cleanupFieldset = trackFormControl(el, {
                     onFieldsetDisabledChange(disabled) {
@@ -75,6 +90,73 @@ function getController(service: dateInput.Service): DateInputDomController {
                     },
                 });
             }
+        },
+        getSegmentRef(index, segmentType) {
+            const segKey = `${index}:${segmentType}`;
+            let refFn = ctrl!.segmentRefs.get(segKey);
+            if (refFn) return refFn;
+            refFn = (node: unknown) => {
+                const el = node instanceof HTMLElement ? node : null;
+                if (ctrl!.segmentEls.get(segKey) === el) return;
+                ctrl!.segmentCleanups.get(segKey)?.();
+                ctrl!.segmentCleanups.delete(segKey);
+                if (!el) {
+                    ctrl!.segmentEls.delete(segKey);
+                    return;
+                }
+                ctrl!.segmentEls.set(segKey, el);
+                const handleBeforeInput = (event: InputEvent) => {
+                    event.preventDefault();
+                    const svc = ctrl!.service;
+                    const interactive =
+                        !Boolean(svc.prop("disabled")) &&
+                        !svc.context.get("fieldsetDisabled") &&
+                        !Boolean(svc.prop("readOnly"));
+                    if (!interactive) return;
+                    if (
+                        event.inputType === "deleteContentBackward" ||
+                        event.inputType === "deleteContentForward"
+                    ) {
+                        svc.send({
+                            type: "SEGMENT.CLEAR",
+                            index,
+                            segmentType,
+                        });
+                        return;
+                    }
+                    if (event.data) {
+                        for (const ch of event.data) {
+                            if (/^[0-9]$/.test(ch)) {
+                                svc.send({
+                                    type: "SEGMENT.TYPE_DIGIT",
+                                    index,
+                                    segmentType,
+                                    digit: ch,
+                                });
+                                const buf = svc.context.get("digitBuffer");
+                                const fields =
+                                    svc.context.get("partials")[index] ?? {};
+                                if (
+                                    dateInput.shouldAutoAdvance(
+                                        segmentType,
+                                        buf,
+                                        fields,
+                                    )
+                                ) {
+                                    moveSegmentFocus(el, 1);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                };
+                el.addEventListener("beforeinput", handleBeforeInput);
+                ctrl!.segmentCleanups.set(segKey, () => {
+                    el.removeEventListener("beforeinput", handleBeforeInput);
+                });
+            };
+            ctrl!.segmentRefs.set(segKey, refFn);
+            return refFn;
         },
     };
     controllers.set(key, ctrl);
@@ -169,11 +251,28 @@ export function connectDateInputWeb(
             }
 
             const segmentType = segment.type as EditableSegmentType;
+            const handleDigit = (el: HTMLElement, digit: string): boolean => {
+                service.send({
+                    type: "SEGMENT.TYPE_DIGIT",
+                    index,
+                    segmentType,
+                    digit,
+                });
+                const buf = service.context.get("digitBuffer");
+                const fields = service.context.get("partials")[index] ?? {};
+                if (dateInput.shouldAutoAdvance(segmentType, buf, fields)) {
+                    moveSegmentFocus(el, 1);
+                    return true;
+                }
+                return false;
+            };
             return normalize({
                 ...parts.segment.attrs,
                 dir: api.dir,
                 role: "spinbutton",
                 tabIndex: api.disabled ? undefined : 0,
+                contentEditable: interactive || undefined,
+                suppressContentEditableWarning: true,
                 inputMode: "numeric",
                 spellCheck: false,
                 autoCorrect: "off",
@@ -193,6 +292,7 @@ export function connectDateInputWeb(
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
+                ref: ctrl.getSegmentRef(index, segmentType),
                 onFocus() {
                     service.send({
                         type: "SEGMENT.FOCUS",
@@ -272,24 +372,7 @@ export function connectDateInputWeb(
                     }
                     if (/^[0-9]$/.test(event.key)) {
                         event.preventDefault();
-                        service.send({
-                            type: "SEGMENT.TYPE_DIGIT",
-                            index,
-                            segmentType,
-                            digit: event.key,
-                        });
-                        const buf = service.context.get("digitBuffer");
-                        const fields =
-                            service.context.get("partials")[index] ?? {};
-                        if (
-                            dateInput.shouldAutoAdvance(
-                                segmentType,
-                                buf,
-                                fields,
-                            )
-                        ) {
-                            moveSegmentFocus(el, 1);
-                        }
+                        handleDigit(el, event.key);
                     }
                 },
             });

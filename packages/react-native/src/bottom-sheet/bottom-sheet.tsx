@@ -63,6 +63,7 @@ import {
     withEngine,
 } from "../parts";
 import { themeSpring, useOverlayPresence } from "../presence";
+import { SurfaceTokens } from "../provided-tokens";
 import { useEngine, usePureform } from "../provider";
 import { resolveText } from "../resolve-text";
 import {
@@ -153,10 +154,11 @@ function BottomSheetImpl(
 ): ReactNode {
     const nativeSlots = useNativeSlotReader("bottomSheet");
     const engine = useEngine();
-    const { styles: s, views: v } = useComponentSlots<Part>(
-        "bottomSheet",
-        bottomSheetSelection(props),
-    );
+    const {
+        styles: s,
+        selected,
+        views: v,
+    } = useComponentSlots<Part>("bottomSheet", bottomSheetSelection(props));
     const presence = useOverlayPresence(props.open, "bottomSheet");
     const height = useRef(0);
     // A standard sheet asks to close through `onOpenChange`; showing it is the app's.
@@ -390,49 +392,59 @@ function BottomSheetImpl(
                 style={slot.style("root", { ...own, ...presence.style })}
                 testID={id("root")}
             >
-                {props.dragHandle === false ? null : (
-                    <v.dragHandle.View
-                        {...slot.props("dragHandle")}
-                        {...slot.with("dragHandle", pan.panHandlers)}
-                        style={slot.style("dragHandle", s.dragHandle)}
-                        testID={id("dragHandle")}
-                    >
-                        <DragHandle
-                            aria-label={
-                                props.dragHandleLabel ??
-                                sheetDragHandleLabel(rest.rest, rest.movable)
-                            }
-                            onPress={pressHandle}
-                        />
-                    </v.dragHandle.View>
-                )}
-                {props.scrollable === false && typeof content === "string" ? (
-                    <v.content.Text
-                        {...slot.props("content")}
-                        style={slot.style("content", s.content)}
-                        testID={id("content")}
-                    >
-                        {content}
-                    </v.content.Text>
-                ) : (
-                    <v.content.View
-                        {...slot.props("content")}
-                        style={slot.style("content", s.content)}
-                        testID={id("content")}
-                    >
-                        {props.scrollable === false ? (
-                            resolveText(content, v.content, bodyText(s.content))
-                        ) : (
-                            <ScrollView>
-                                {resolveText(
+                <SurfaceTokens selected={selected}>
+                    {props.dragHandle === false ? null : (
+                        <v.dragHandle.View
+                            {...slot.props("dragHandle")}
+                            {...slot.with("dragHandle", pan.panHandlers)}
+                            style={slot.style("dragHandle", s.dragHandle)}
+                            testID={id("dragHandle")}
+                        >
+                            <DragHandle
+                                aria-label={
+                                    props.dragHandleLabel ??
+                                    sheetDragHandleLabel(
+                                        rest.rest,
+                                        rest.movable,
+                                    )
+                                }
+                                onPress={pressHandle}
+                            />
+                        </v.dragHandle.View>
+                    )}
+                    {props.scrollable === false &&
+                    typeof content === "string" ? (
+                        <v.content.Text
+                            {...slot.props("content")}
+                            style={slot.style("content", s.content)}
+                            testID={id("content")}
+                        >
+                            {content}
+                        </v.content.Text>
+                    ) : (
+                        <v.content.View
+                            {...slot.props("content")}
+                            style={slot.style("content", s.content)}
+                            testID={id("content")}
+                        >
+                            {props.scrollable === false ? (
+                                resolveText(
                                     content,
                                     v.content,
                                     bodyText(s.content),
-                                )}
-                            </ScrollView>
-                        )}
-                    </v.content.View>
-                )}
+                                )
+                            ) : (
+                                <ScrollView>
+                                    {resolveText(
+                                        content,
+                                        v.content,
+                                        bodyText(s.content),
+                                    )}
+                                </ScrollView>
+                            )}
+                        </v.content.View>
+                    )}
+                </SurfaceTokens>
             </Root.View>
         </Animated.View>
     );

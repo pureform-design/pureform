@@ -1,3 +1,4 @@
+import { MachineStatus } from "@pureform/fsm-core";
 import * as fileUpload from "@pureform/machines/file-upload";
 
 import type { WebNormalizeProps } from "./button";
@@ -44,8 +45,12 @@ export interface FileUploadWebApi extends fileUpload.Api {
 }
 
 interface FileUploadDomController {
+    service: fileUpload.Service;
     inputEl: HTMLInputElement | null;
+    doc: Document | null;
+    cleanupDocumentDrop: (() => void) | null;
     readonly setInputEl: (el: HTMLElement | null) => void;
+    readonly syncDocumentDrop: () => void;
 }
 
 const controllers = new WeakMap<object, FileUploadDomController>();
@@ -53,14 +58,77 @@ const controllers = new WeakMap<object, FileUploadDomController>();
 function getController(service: fileUpload.Service): FileUploadDomController {
     const key = service.refs as object;
     let ctrl = controllers.get(key);
-    if (ctrl) return ctrl;
+    if (ctrl) {
+        ctrl.service = service;
+        return ctrl;
+    }
+
+    const cleanupDocumentDrop = () => {
+        ctrl!.cleanupDocumentDrop?.();
+        ctrl!.cleanupDocumentDrop = null;
+        ctrl!.doc = null;
+    };
+
+    const syncDocumentDrop = () => {
+        const shouldPrevent =
+            ctrl!.service.getStatus() === MachineStatus.Started &&
+            ctrl!.service.prop("preventDocumentDrop") !== false;
+        const targetDoc =
+            ctrl!.inputEl?.ownerDocument ??
+            (typeof document !== "undefined" ? document : null);
+
+        if (!shouldPrevent || !targetDoc) {
+            cleanupDocumentDrop();
+            return;
+        }
+
+        if (ctrl!.cleanupDocumentDrop && ctrl!.doc === targetDoc) {
+            return;
+        }
+
+        cleanupDocumentDrop();
+
+        const onDragOver = (event: DragEvent) => {
+            event.preventDefault();
+        };
+        const onDrop = (event: DragEvent) => {
+            event.preventDefault();
+        };
+
+        targetDoc.addEventListener("dragover", onDragOver);
+        targetDoc.addEventListener("drop", onDrop);
+        ctrl!.doc = targetDoc;
+        ctrl!.cleanupDocumentDrop = () => {
+            targetDoc.removeEventListener("dragover", onDragOver);
+            targetDoc.removeEventListener("drop", onDrop);
+        };
+    };
+
+    const dispose = () => {
+        cleanupDocumentDrop();
+        ctrl!.inputEl = null;
+    };
 
     ctrl = {
+        service,
         inputEl: null,
+        doc: null,
+        cleanupDocumentDrop: null,
         setInputEl(el) {
-            ctrl!.inputEl = el as HTMLInputElement | null;
+            const nextEl = el as HTMLInputElement | null;
+            if (ctrl!.inputEl === nextEl) return;
+            const wasMounted = ctrl!.inputEl !== null;
+            ctrl!.inputEl = nextEl;
+            if (!nextEl && wasMounted) {
+                cleanupDocumentDrop();
+            } else if (nextEl) {
+                syncDocumentDrop();
+            }
         },
+        syncDocumentDrop,
     };
+
+    service.refs.set("onDispose", dispose);
     controllers.set(key, ctrl);
     return ctrl;
 }
@@ -71,6 +139,7 @@ export function connectFileUploadWeb(
 ): FileUploadWebApi {
     const api = fileUpload.connect(service);
     const ctrl = getController(service);
+    ctrl.syncDocumentDrop();
     const translations = service.prop("translations");
     const interactive = !api.disabled && !api.readOnly;
 
@@ -210,11 +279,21 @@ export function connectFileUploadWeb(
                 name: service.prop("name"),
                 accept: api.acceptAttr,
                 multiple: api.multiple,
-                disabled: api.disabled,
+                disabled: api.disabled || api.readOnly,
                 required: api.required,
                 capture: service.prop("capture"),
                 webkitdirectory: directory ? "" : undefined,
-                style: { display: "none" },
+                style: {
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    padding: 0,
+                    margin: "-1px",
+                    overflow: "hidden",
+                    clip: "rect(0, 0, 0, 0)",
+                    whiteSpace: "nowrap",
+                    border: 0,
+                },
                 "data-scope": "file-upload",
                 "data-part": "hidden-input",
                 ref: ctrl.setInputEl,

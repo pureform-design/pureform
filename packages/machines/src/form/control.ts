@@ -1,5 +1,5 @@
 import { trackFieldsetDisabled } from "./fieldset";
-import { trackFormReset } from "./reset";
+import { getFormOf, trackFormReset } from "./reset";
 
 export interface TrackFormControlOptions {
     /** Called with whether a disabled fieldset disables the control: once at the start,
@@ -23,24 +23,40 @@ export function trackFormControl(
     if (!element) return () => {};
     const { onFieldsetDisabledChange, onBeforeFormReset, onFormReset } =
         options;
-    let cleanups: VoidFunction[] = [];
+    let fieldsetCleanup: VoidFunction | undefined;
+    let resetCleanup: VoidFunction | undefined;
+    let trackedForm: HTMLFormElement | null = null;
+    let lastFieldsetDisabled: boolean | undefined;
     let disposed = false;
 
+    const handleFieldsetDisabledChange = onFieldsetDisabledChange
+        ? (disabled: boolean) => {
+              if (disabled === lastFieldsetDisabled) return;
+              lastFieldsetDisabled = disabled;
+              onFieldsetDisabledChange(disabled);
+          }
+        : undefined;
+
     const attach = () => {
-        for (const cleanup of cleanups) cleanup();
-        cleanups = [];
-        if (onFieldsetDisabledChange) {
-            cleanups.push(
-                trackFieldsetDisabled(element, onFieldsetDisabledChange),
+        if (handleFieldsetDisabledChange) {
+            fieldsetCleanup?.();
+            fieldsetCleanup = trackFieldsetDisabled(
+                element,
+                handleFieldsetDisabledChange,
             );
         }
         if (onFormReset || onBeforeFormReset) {
-            cleanups.push(
-                trackFormReset(element, {
-                    onBeforeReset: onBeforeFormReset,
-                    onReset: () => onFormReset?.(),
-                }),
-            );
+            const form = getFormOf(element);
+            if (form !== trackedForm) {
+                resetCleanup?.();
+                trackedForm = form;
+                resetCleanup = form
+                    ? trackFormReset(element, {
+                          onBeforeReset: onBeforeFormReset,
+                          onReset: () => onFormReset?.(),
+                      })
+                    : undefined;
+            }
         }
     };
 
@@ -55,7 +71,10 @@ export function trackFormControl(
 
     return () => {
         disposed = true;
-        for (const cleanup of cleanups) cleanup();
-        cleanups = [];
+        fieldsetCleanup?.();
+        fieldsetCleanup = undefined;
+        resetCleanup?.();
+        resetCleanup = undefined;
+        trackedForm = null;
     };
 }

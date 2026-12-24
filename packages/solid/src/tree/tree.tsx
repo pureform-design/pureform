@@ -23,7 +23,11 @@ import type {
     TreeNodeInstance,
     TreeRootOwnProps,
 } from "@pureform/binding-core";
-import { connectTreeViewWeb, treeMachineProps } from "@pureform/binding-web";
+import {
+    connectTreeViewWeb,
+    endItemInteractions,
+    treeMachineProps,
+} from "@pureform/binding-web";
 import type { TreeViewWebApi } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
@@ -38,6 +42,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -147,6 +152,7 @@ function Root(props: TreeRootProps): JSX.Element {
     const api = createMemo(() =>
         connectTreeViewWeb(service, normalizeSolidProps),
     );
+    onCleanup(() => endItemInteractions(service));
     const scope = useComponent(treeAnatomy, {
         selection: () => treeSelection(props),
         testId: () => props.testId,

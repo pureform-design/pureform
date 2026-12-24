@@ -19,6 +19,7 @@ import {
     connectSnackbarWeb,
     presentProps,
     snackbarMachineProps,
+    snackbarPlacementStyle,
     SNACKBAR_ANNOUNCEMENT_STYLE,
 } from "@pureform/binding-web";
 import type { SnackbarWebApi } from "@pureform/binding-web";
@@ -105,13 +106,28 @@ function Root(props: SnackbarRootProps): ReactNode {
         indication: props.indication,
     });
     const { as, ...rest } = omitProps(props, SNACKBAR_ROOT_PROPS);
+    const rootMachine = presentProps(
+        api.getRootProps(),
+        presence.present,
+    ) as Record<string, unknown>;
+    const placement = snackbarPlacementStyle(props.placement, dir);
+    const machine = placement
+        ? {
+              ...rootMachine,
+              "data-placement": props.placement,
+              style: {
+                  ...(rootMachine.style as Record<string, unknown> | undefined),
+                  ...placement,
+              },
+          }
+        : rootMachine;
     return (
         <context.Provider value={{ scope, api, announce }}>
             {scope.render("root", {
                 element: "div",
                 as,
                 ref: presence.ref,
-                machine: presentProps(api.getRootProps(), presence.present),
+                machine,
                 props: rest,
             })}
             <output

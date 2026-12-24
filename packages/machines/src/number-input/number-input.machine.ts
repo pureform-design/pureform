@@ -14,11 +14,17 @@ const decimalsOf = (n: number): number => {
     const text = String(n);
     const exp = text.indexOf("e-");
     if (exp !== -1) {
-        return Number(text.slice(exp + 2));
+        const mantissa = text.slice(0, exp);
+        const dot = mantissa.indexOf(".");
+        const mantissaDecimals = dot === -1 ? 0 : mantissa.length - dot - 1;
+        return Number(text.slice(exp + 2)) + mantissaDecimals;
     }
     const dot = text.indexOf(".");
     return dot === -1 ? 0 : text.length - dot - 1;
 };
+
+const defaultStepFor = (options?: Intl.NumberFormatOptions): number =>
+    options?.style === "percent" ? 0.01 : 1;
 
 export function parseNumber(
     text: string,
@@ -27,12 +33,23 @@ export function parseNumber(
 ): number {
     const trimmed = text.trim();
     if (trimmed === "") return Number.NaN;
+    if (!options) {
+        const normalized = trimmed.replace(/\u2212/g, "-");
+        const num = Number(normalized);
+        return Number.isFinite(num) ? num : Number.NaN;
+    }
+
     let group = ",";
     let decimal = ".";
     let minus = "-";
+    const digitMap = new Map<string, string>();
+    const numberingOption = options.numberingSystem
+        ? { numberingSystem: options.numberingSystem }
+        : {};
     try {
         const parts = new Intl.NumberFormat(locale, {
-            ...options,
+            ...numberingOption,
+            minimumFractionDigits: 1,
             useGrouping: true,
         }).formatToParts(-12345.6);
         group = parts.find((p) => p.type === "group")?.value ?? ",";
@@ -40,6 +57,17 @@ export function parseNumber(
         minus = parts.find((p) => p.type === "minusSign")?.value ?? "-";
     } catch {
         // Fallback to default separators.
+    }
+    try {
+        const digitFormatter = new Intl.NumberFormat(locale, {
+            ...numberingOption,
+            useGrouping: false,
+        });
+        for (let i = 0; i <= 9; i++) {
+            digitMap.set(digitFormatter.format(i), String(i));
+        }
+    } catch {
+        // Fallback to ASCII digits only.
     }
 
     let normalized = "";
@@ -51,7 +79,10 @@ export function parseNumber(
         ) {
             continue;
         }
-        if (char === decimal) {
+        const mappedDigit = digitMap.get(char);
+        if (mappedDigit !== undefined) {
+            normalized += mappedDigit;
+        } else if (char === decimal) {
             normalized += ".";
         } else if (char === minus || char === "-" || char === "\u2212") {
             if (normalized === "") normalized += "-";
@@ -65,7 +96,7 @@ export function parseNumber(
     }
     const num = Number(normalized);
     if (Number.isNaN(num)) return Number.NaN;
-    return options?.style === "percent" ? num / 100 : num;
+    return options.style === "percent" ? num / 100 : num;
 }
 
 export function formatNumber(
@@ -93,6 +124,7 @@ function stepNumber(
     step: number,
     min: number,
     max: number,
+    allowOverflow: boolean,
 ): number {
     const from = Number.isNaN(current)
         ? min > Number.MIN_SAFE_INTEGER
@@ -103,7 +135,7 @@ function stepNumber(
     const raw = from + direction * step;
     const rounded =
         places > 0 ? Number(raw.toFixed(Math.min(places, 20))) : raw;
-    return clampNumber(rounded, min, max);
+    return allowOverflow ? rounded : clampNumber(rounded, min, max);
 }
 
 export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
@@ -115,7 +147,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             locale: props.locale ?? "en-US",
             min: props.min ?? Number.MIN_SAFE_INTEGER,
             max: props.max ?? Number.MAX_SAFE_INTEGER,
-            step: props.step ?? 1,
+            step: props.step ?? defaultStepFor(props.formatOptions),
             largeStep: props.largeStep ?? 10,
             allowOverflow: Boolean(props.allowOverflow),
             clampValueOnBlur: props.clampValueOnBlur ?? true,
@@ -337,23 +369,25 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         send({ type: "TRIGGER.PRESS_UP" });
                         return;
                     }
-                    const current = parseNumber(
-                        context.get("value"),
-                        prop("locale"),
-                        prop("formatOptions"),
-                    );
-                    const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
-                    const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
-                    if (
-                        (hint === "increment" &&
-                            !Number.isNaN(current) &&
-                            current >= max) ||
-                        (hint === "decrement" &&
-                            !Number.isNaN(current) &&
-                            current <= min)
-                    ) {
-                        send({ type: "TRIGGER.PRESS_UP" });
-                        return;
+                    if (!prop("allowOverflow")) {
+                        const current = parseNumber(
+                            context.get("value"),
+                            prop("locale"),
+                            prop("formatOptions"),
+                        );
+                        const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
+                        const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
+                        if (
+                            (hint === "increment" &&
+                                !Number.isNaN(current) &&
+                                current >= max) ||
+                            (hint === "decrement" &&
+                                !Number.isNaN(current) &&
+                                current <= min)
+                        ) {
+                            send({ type: "TRIGGER.PRESS_UP" });
+                            return;
+                        }
                     }
                     send({
                         type:
@@ -391,7 +425,8 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 const formatOptions = prop("formatOptions");
                 const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
                 const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
-                const step = prop("step") ?? 1;
+                const step = prop("step") ?? defaultStepFor(formatOptions);
+                const allowOverflow = Boolean(prop("allowOverflow"));
                 const current = parseNumber(
                     context.get("value"),
                     locale,
@@ -403,6 +438,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     step,
                     min,
                     max,
+                    allowOverflow,
                 );
                 const formatted = formatNumber(next, locale, formatOptions);
                 context.set("value", formatted);
@@ -440,13 +476,21 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         ? event.step
                         : undefined) ??
                     prop("step") ??
-                    1;
+                    defaultStepFor(formatOptions);
+                const allowOverflow = Boolean(prop("allowOverflow"));
                 const current = parseNumber(
                     context.get("value"),
                     locale,
                     formatOptions,
                 );
-                const next = stepNumber(current, 1, step, min, max);
+                const next = stepNumber(
+                    current,
+                    1,
+                    step,
+                    min,
+                    max,
+                    allowOverflow,
+                );
                 context.set("value", formatNumber(next, locale, formatOptions));
             },
             decrement({ context, prop, event }) {
@@ -459,13 +503,21 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         ? event.step
                         : undefined) ??
                     prop("step") ??
-                    1;
+                    defaultStepFor(formatOptions);
+                const allowOverflow = Boolean(prop("allowOverflow"));
                 const current = parseNumber(
                     context.get("value"),
                     locale,
                     formatOptions,
                 );
-                const next = stepNumber(current, -1, step, min, max);
+                const next = stepNumber(
+                    current,
+                    -1,
+                    step,
+                    min,
+                    max,
+                    allowOverflow,
+                );
                 context.set("value", formatNumber(next, locale, formatOptions));
             },
             setToMin({ context, prop }) {

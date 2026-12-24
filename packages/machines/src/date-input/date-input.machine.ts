@@ -15,6 +15,37 @@ const daysInMonth = (year: number, month: number): number =>
 const toFields = (date: DateValue | undefined): PartialDateFields =>
     date ? { month: date.month, day: date.day, year: date.year } : {};
 
+const normalizePartialFields = (
+    fields: PartialDateFields,
+): PartialDateFields => {
+    if (fields.day !== undefined && fields.month !== undefined) {
+        const md = daysInMonth(fields.year ?? 2024, fields.month);
+        if (fields.day > md) {
+            return { ...fields, day: md };
+        }
+    }
+    return fields;
+};
+
+const isDateAllowed = (
+    date: DateValue,
+    min: DateValue | undefined,
+    max: DateValue | undefined,
+    isDateUnavailable: ((date: DateValue) => boolean) | undefined,
+): boolean => {
+    if (min && date.compare(min) < 0) return false;
+    if (max && date.compare(max) > 0) return false;
+    if (isDateUnavailable?.(date)) return false;
+    return true;
+};
+
+const valueKey = (
+    values: readonly (DateValue | undefined)[] | undefined,
+): string | undefined =>
+    values === undefined
+        ? undefined
+        : values.map((v) => (v ? v.toString().slice(0, 10) : "")).join("|");
+
 const buildDate = (fields: PartialDateFields): CalendarDate | undefined => {
     if (
         fields.year === undefined ||
@@ -39,6 +70,8 @@ export function computeSegments(
 ): readonly DateSegment[] {
     const fields: PartialDateFields = date ? toFields(date) : (partial ?? {});
     const parts = new Intl.DateTimeFormat(locale, {
+        calendar: "gregory",
+        timeZone: "UTC",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -162,6 +195,7 @@ export const machine = createMachine<DateInputSchema>({
     refs({ prop }) {
         return {
             initialValue: prop("defaultValue") ?? [],
+            lastClearedKey: null,
         };
     },
 
@@ -185,6 +219,22 @@ export const machine = createMachine<DateInputSchema>({
                 defaultValue: false,
             })),
         };
+    },
+
+    watch({ track, prop, context, refs }) {
+        track(
+            () => [valueKey(prop("value"))],
+            () => {
+                const controlled = prop("value");
+                if (controlled === undefined) return;
+                const key = valueKey(controlled) ?? "";
+                const clearedKey = refs.get("lastClearedKey");
+                refs.set("lastClearedKey", null);
+                if (clearedKey !== null && key === clearedKey) return;
+                context.set("partials", controlled.map(toFields));
+                context.set("digitBuffer", "");
+            },
+        );
     },
 
     initialState() {
@@ -278,14 +328,16 @@ export const machine = createMachine<DateInputSchema>({
 
             resetValue({ context, refs, prop }) {
                 const initial = refs.get("initialValue");
+                refs.set("lastClearedKey", null);
                 context.set("value", initial);
                 context.set("partials", initial.map(toFields));
                 context.set("digitBuffer", "");
                 emitChange(prop, initial);
             },
 
-            setValue({ context, prop, event }) {
+            setValue({ context, refs, prop, event }) {
                 if (event.type !== "VALUE.SET") return;
+                refs.set("lastClearedKey", null);
                 context.set("value", event.value);
                 context.set("partials", event.value.map(toFields));
                 context.set("digitBuffer", "");
@@ -306,8 +358,9 @@ export const machine = createMachine<DateInputSchema>({
                 context.set("digitBuffer", "");
             },
 
-            typeDigit({ context, prop, event }) {
+            typeDigit({ context, refs, prop, event }) {
                 if (event.type !== "SEGMENT.TYPE_DIGIT") return;
+                refs.set("lastClearedKey", null);
                 const key = `${event.index}:${event.segmentType}`;
                 const prevKey = context.get("activeSegment");
                 const prevBuf =
@@ -342,43 +395,39 @@ export const machine = createMachine<DateInputSchema>({
                         ? undefined
                         : Math.min(max, Math.max(min, parsed));
 
-                const nextFields: PartialDateFields = {
+                const nextFields = normalizePartialFields({
                     ...currentFields,
                     [event.segmentType]:
                         effectiveValue ?? currentFields[event.segmentType],
-                };
-                if (
-                    event.segmentType !== "day" &&
-                    nextFields.day !== undefined &&
-                    nextFields.month !== undefined
-                ) {
-                    const md = daysInMonth(
-                        nextFields.year ?? 2024,
-                        nextFields.month,
-                    );
-                    if (nextFields.day > md) {
-                        partials[event.index] = { ...nextFields, day: md };
-                    } else {
-                        partials[event.index] = nextFields;
-                    }
-                } else {
-                    partials[event.index] = nextFields;
-                }
+                });
+                partials[event.index] = nextFields;
                 context.set("partials", partials);
 
-                const built = buildDate(partials[event.index]!);
+                const built = buildDate(nextFields);
                 if (built) {
+                    if (
+                        !isDateAllowed(
+                            built,
+                            prop("min"),
+                            prop("max"),
+                            prop("isDateUnavailable"),
+                        )
+                    ) {
+                        return;
+                    }
                     const prevBuilt = values[event.index];
                     values[event.index] = built;
                     if (!prevBuilt || prevBuilt.compare(built) !== 0) {
+                        refs.set("lastClearedKey", valueKey(values) ?? "");
                         context.set("value", values);
                         emitChange(prop, values);
                     }
                 }
             },
 
-            stepSegment({ context, prop, event }) {
+            stepSegment({ context, refs, prop, event }) {
                 if (event.type !== "SEGMENT.STEP") return;
+                refs.set("lastClearedKey", null);
                 context.set("digitBuffer", "");
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
@@ -400,20 +449,33 @@ export const machine = createMachine<DateInputSchema>({
                 const cur = currentFields[event.segmentType];
                 let nextVal: number;
                 if (cur === undefined) {
-                    nextVal = fallback;
+                    nextVal = Math.min(max, Math.max(min, fallback));
                 } else {
                     nextVal = cur + event.delta;
                     if (nextVal > max) nextVal = min;
                     if (nextVal < min) nextVal = max;
                 }
-                const nextFields: PartialDateFields = {
+                const nextFields = normalizePartialFields({
                     ...currentFields,
                     [event.segmentType]: nextVal,
-                };
+                });
+
+                const built = buildDate(nextFields);
+                if (
+                    built &&
+                    !isDateAllowed(
+                        built,
+                        prop("min"),
+                        prop("max"),
+                        prop("isDateUnavailable"),
+                    )
+                ) {
+                    return;
+                }
+
                 partials[event.index] = nextFields;
                 context.set("partials", partials);
 
-                const built = buildDate(nextFields);
                 if (built) {
                     values[event.index] = built;
                     context.set("value", values);
@@ -421,8 +483,9 @@ export const machine = createMachine<DateInputSchema>({
                 }
             },
 
-            setSegmentBound({ context, prop, event }) {
+            setSegmentBound({ context, refs, prop, event }) {
                 if (event.type !== "SEGMENT.SET_BOUND") return;
+                refs.set("lastClearedKey", null);
                 context.set("digitBuffer", "");
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
@@ -434,14 +497,27 @@ export const machine = createMachine<DateInputSchema>({
                     event.segmentType,
                     currentFields,
                 );
-                const nextFields: PartialDateFields = {
+                const nextFields = normalizePartialFields({
                     ...currentFields,
                     [event.segmentType]: event.bound === "min" ? min : max,
-                };
+                });
+
+                const built = buildDate(nextFields);
+                if (
+                    built &&
+                    !isDateAllowed(
+                        built,
+                        prop("min"),
+                        prop("max"),
+                        prop("isDateUnavailable"),
+                    )
+                ) {
+                    return;
+                }
+
                 partials[event.index] = nextFields;
                 context.set("partials", partials);
 
-                const built = buildDate(nextFields);
                 if (built) {
                     values[event.index] = built;
                     context.set("value", values);
@@ -449,7 +525,7 @@ export const machine = createMachine<DateInputSchema>({
                 }
             },
 
-            clearSegment({ context, prop, event }) {
+            clearSegment({ context, refs, prop, event }) {
                 if (event.type !== "SEGMENT.CLEAR") return;
                 context.set("digitBuffer", "");
                 const values = [...context.get("value")];
@@ -467,6 +543,7 @@ export const machine = createMachine<DateInputSchema>({
 
                 if (values[event.index] !== undefined) {
                     values[event.index] = undefined;
+                    refs.set("lastClearedKey", valueKey(values) ?? null);
                     context.set("value", values);
                     emitChange(prop, values);
                 }

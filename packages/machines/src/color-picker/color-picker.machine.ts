@@ -8,6 +8,18 @@ const DEFAULT_COLOR = parse("#000000");
 const toColor = (value: string | Color): Color =>
     typeof value === "string" ? parse(value) : value;
 
+const isSameColorValue = (a: Color, b: Color): boolean => {
+    const ah = a.toFormat("hsba");
+    const bh = b.toFormat("hsba");
+    return (
+        a.format === b.format &&
+        ah.getChannelValue("hue") === bh.getChannelValue("hue") &&
+        ah.getChannelValue("saturation") === bh.getChannelValue("saturation") &&
+        ah.getChannelValue("brightness") === bh.getChannelValue("brightness") &&
+        ah.getChannelValue("alpha") === bh.getChannelValue("alpha")
+    );
+};
+
 export const machine = createMachine<ColorPickerSchema>({
     props({ props }) {
         return {
@@ -20,9 +32,13 @@ export const machine = createMachine<ColorPickerSchema>({
         };
     },
 
+    exit: ["dispose"],
+
     refs({ prop }) {
         return {
             initialValue: prop("defaultValue") ?? DEFAULT_COLOR,
+            pendingValue: null,
+            onDispose: null,
         };
     },
 
@@ -146,6 +162,7 @@ export const machine = createMachine<ColorPickerSchema>({
 
             resetValue({ context, refs, prop }) {
                 const next = refs.get("initialValue");
+                refs.set("pendingValue", null);
                 context.set("value", next);
                 prop("onValueChange")?.({
                     value: next,
@@ -160,13 +177,14 @@ export const machine = createMachine<ColorPickerSchema>({
                 prop("onFormatChange")?.({ format: event.format });
             },
 
-            setValue({ context, prop, event }) {
+            setValue({ context, refs, prop, event }) {
                 if (event.type !== "VALUE.SET") return;
                 const next = toColor(event.value).toFormat(
                     context.get("format"),
                 );
                 const prev = context.get("value");
-                if (prev.isEqual(next)) return;
+                if (isSameColorValue(prev, next)) return;
+                refs.set("pendingValue", null);
                 context.set("value", next);
                 const details = {
                     value: next,
@@ -178,7 +196,7 @@ export const machine = createMachine<ColorPickerSchema>({
                 }
             },
 
-            applyAreaValue({ context, prop, event }) {
+            applyAreaValue({ context, refs, prop, event }) {
                 if (event.type !== "AREA.SET") return;
                 const current = context.get("value").toFormat("hsba");
                 const xRange = current.getChannelRange(event.xChannel);
@@ -192,6 +210,7 @@ export const machine = createMachine<ColorPickerSchema>({
                 const next = current
                     .withChannelValue(event.xChannel, xVal)
                     .withChannelValue(event.yChannel, yVal);
+                refs.set("pendingValue", next);
                 context.set("value", next);
                 prop("onValueChange")?.({
                     value: next,
@@ -199,13 +218,14 @@ export const machine = createMachine<ColorPickerSchema>({
                 });
             },
 
-            applyChannelValue({ context, prop, event }) {
+            applyChannelValue({ context, refs, prop, event }) {
                 if (event.type !== "CHANNEL.SET") return;
-                const current = context.get("value");
+                const current = context.get("value").toFormat("hsba");
                 const next = current.withChannelValue(
                     event.channel,
                     event.value,
                 );
+                refs.set("pendingValue", next);
                 context.set("value", next);
                 prop("onValueChange")?.({
                     value: next,
@@ -213,12 +233,18 @@ export const machine = createMachine<ColorPickerSchema>({
                 });
             },
 
-            notifyValueChangeEnd({ context, prop }) {
-                const current = context.get("value");
+            notifyValueChangeEnd({ context, refs, prop }) {
+                const settled =
+                    refs.get("pendingValue") ?? context.get("value");
+                refs.set("pendingValue", null);
                 prop("onValueChangeEnd")?.({
-                    value: current,
-                    valueAsString: current.toString("css"),
+                    value: settled,
+                    valueAsString: settled.toString("css"),
                 });
+            },
+
+            dispose({ refs }) {
+                refs.get("onDispose")?.();
             },
         },
     },

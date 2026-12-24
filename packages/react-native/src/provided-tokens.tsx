@@ -7,6 +7,7 @@ import {
     mergeProvidedTokens,
     providedTokenPaths,
     providedTokensFor,
+    providedTokensFromPaths,
 } from "@pureform/binding-core";
 import type { ProvidedTokens as Provided } from "@pureform/binding-core";
 import { OverridesLayer } from "@pureform/rn-adapter/react";
@@ -42,4 +43,22 @@ export function useProvidedTokens(
     component: string,
 ): Readonly<Record<string, string | number>> | undefined {
     return providedTokensFor(useContext(ProvidedTokensContext), component);
+}
+
+/** Propagates a surface slot's `providedTokens` to its subtree on React Native, mirroring CSS
+ *  custom property inheritance on the web. */
+export function SurfaceTokens(props: {
+    readonly selected: {
+        readonly providedTokens: Readonly<
+            Record<string, Parameters<typeof providedTokensFromPaths>[0]>
+        >;
+    };
+    readonly slot?: string;
+    readonly children?: ReactNode;
+}): ReactNode {
+    const tokens = providedTokensFromPaths(
+        props.selected.providedTokens[props.slot ?? "root"],
+    );
+    if (!tokens) return props.children;
+    return createElement(ProvidedTokens, { tokens }, props.children);
 }

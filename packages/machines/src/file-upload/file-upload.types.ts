@@ -108,6 +108,7 @@ export type FileUploadContext = {
 
 export type FileUploadRefs = {
     initialFiles: File[];
+    onDispose: (() => void) | null;
 };
 
 export type FileUploadState = "idle" | "focused" | "dragging";

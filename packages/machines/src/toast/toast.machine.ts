@@ -53,7 +53,7 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
             return context.get("toasts").length;
         },
         placement({ prop }) {
-            return prop("store").attrs.placement;
+            return prop("placement") ?? prop("store").attrs.placement;
         },
         overlap({ prop }) {
             return prop("store").attrs.overlap;

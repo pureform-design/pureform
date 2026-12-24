@@ -75,4 +75,120 @@ describe("file-upload machine", () => {
         expect(formatFileSize(512)).toBe("512 B");
         expect(formatFileSize(1500)).toBe("1.5 KB");
     });
+
+    it("preserves existing selected file when single-file replacement is rejected and replaces on valid selection", () => {
+        const onFileAccept = vi.fn();
+        const onFileReject = vi.fn();
+        const onFileChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "single-replace",
+            maxFiles: 1,
+            maxFileSize: 50,
+            onFileAccept,
+            onFileReject,
+            onFileChange,
+        });
+
+        const valid1 = makeFile("valid1.txt", 20);
+        const tooBig = makeFile("huge.txt", 200);
+        const valid2 = makeFile("valid2.txt", 30);
+
+        t.service.send({ type: "FILES.ADD", files: [valid1] });
+        expect(connect(t.service).acceptedFiles).toEqual([valid1]);
+        expect(connect(t.service).rejectedFiles).toEqual([]);
+
+        onFileAccept.mockClear();
+        onFileReject.mockClear();
+        onFileChange.mockClear();
+
+        t.service.send({ type: "FILES.ADD", files: [tooBig] });
+        expect(connect(t.service).acceptedFiles).toEqual([valid1]);
+        expect(connect(t.service).rejectedFiles).toEqual([
+            { file: tooBig, errors: ["FILE_TOO_LARGE"] },
+        ]);
+        expect(onFileAccept).not.toHaveBeenCalled();
+        expect(onFileReject).toHaveBeenCalledWith({
+            files: [{ file: tooBig, errors: ["FILE_TOO_LARGE"] }],
+        });
+        expect(onFileChange).toHaveBeenCalledWith({
+            acceptedFiles: [valid1],
+            rejectedFiles: [{ file: tooBig, errors: ["FILE_TOO_LARGE"] }],
+        });
+
+        t.service.send({ type: "FILES.ADD", files: [valid2] });
+        expect(connect(t.service).acceptedFiles).toEqual([valid2]);
+        expect(connect(t.service).rejectedFiles).toEqual([]);
+
+        t.service.stop();
+    });
+
+    it("validates files in setFiles with replacement semantics", () => {
+        const onFileAccept = vi.fn();
+        const onFileReject = vi.fn();
+        const onFileChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "set-files",
+            accept: ["image/*"],
+            maxFiles: 2,
+            minFileSize: 10,
+            maxFileSize: 100,
+            validate: (file) =>
+                file.name.startsWith("blocked") ? ["CUSTOM_BLOCKED"] : null,
+            onFileAccept,
+            onFileReject,
+            onFileChange,
+        });
+
+        const initial = makeFile("initial.png", 20, "image/png");
+        t.service.send({ type: "FILES.ADD", files: [initial] });
+        expect(connect(t.service).acceptedFiles).toEqual([initial]);
+
+        onFileAccept.mockClear();
+        onFileReject.mockClear();
+        onFileChange.mockClear();
+
+        const ok1 = makeFile("ok1.png", 20, "image/png");
+        const ok2 = makeFile("ok2.png", 30, "image/png");
+        const extra = makeFile("ok3.png", 40, "image/png");
+        const wrongType = makeFile("doc.txt", 20, "text/plain");
+        const tooSmall = makeFile("tiny.png", 2, "image/png");
+        const tooLarge = makeFile("huge.png", 200, "image/png");
+        const customBad = makeFile("blocked.png", 20, "image/png");
+
+        connect(t.service).setFiles([
+            ok1,
+            wrongType,
+            tooSmall,
+            tooLarge,
+            customBad,
+            ok2,
+            extra,
+        ]);
+
+        const api = connect(t.service);
+        expect(api.acceptedFiles).toEqual([ok1, ok2]);
+        expect(api.rejectedFiles).toEqual([
+            { file: wrongType, errors: ["FILE_INVALID_TYPE"] },
+            { file: tooSmall, errors: ["FILE_TOO_SMALL"] },
+            { file: tooLarge, errors: ["FILE_TOO_LARGE"] },
+            { file: customBad, errors: ["CUSTOM_BLOCKED"] },
+            { file: extra, errors: ["TOO_MANY_FILES"] },
+        ]);
+        expect(onFileAccept).toHaveBeenCalledWith({ files: [ok1, ok2] });
+        expect(onFileReject).toHaveBeenCalledWith({ files: api.rejectedFiles });
+        expect(onFileChange).toHaveBeenCalledWith({
+            acceptedFiles: [ok1, ok2],
+            rejectedFiles: api.rejectedFiles,
+        });
+
+        t.service.stop();
+    });
+
+    it("invokes registered onDispose callback when service stops", () => {
+        const onDispose = vi.fn();
+        const t = createTestMachine(machine, { id: "dispose" });
+        t.service.refs.set("onDispose", onDispose);
+        t.service.stop();
+        expect(onDispose).toHaveBeenCalledTimes(1);
+    });
 });

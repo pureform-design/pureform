@@ -76,6 +76,7 @@ export type DateInputContext = {
 
 export type DateInputRefs = {
     initialValue: readonly (DateValue | undefined)[];
+    lastClearedKey: string | null;
 };
 
 export type DateInputState = "idle" | "focused";

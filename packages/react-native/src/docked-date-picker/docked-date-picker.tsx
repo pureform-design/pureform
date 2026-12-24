@@ -7,15 +7,11 @@
 import { dockedDatePickerAnatomy } from "@pureform/anatomy";
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
-    addMonths,
-    chooseDate,
     dateFormatHint,
     dockedDatePickerSelection,
-    formatDateText,
     monthName,
     isPresent,
     isCurrentCalendarPeriod,
-    parseDateText,
     pickerLocale,
     pickerWeekStart,
     calendarYears,
@@ -25,15 +21,16 @@ import type {
     DockedDatePickerContentProps,
     DockedDatePickerRootOwnProps,
 } from "@pureform/binding-core";
-import { useEffect, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as datePicker from "@pureform/machines/date-picker";
+import { useEffect, useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { Button } from "../button/button";
-import { CellList, DayGrid, gridSlide, startMonth } from "../calendar";
+import { CellList, DayGrid, gridSlide } from "../calendar";
 import { IconButton } from "../icon-button/icon-button";
 import { Anchored, useFieldPopup } from "../overlay";
-import { useControllable } from "../parts";
 import { Portal } from "../portal";
 import { useEngine } from "../provider";
 import { resolveText } from "../resolve-text";
@@ -44,9 +41,34 @@ import { Field, partId } from "../text-input";
 
 type Part = PartName<typeof dockedDatePickerAnatomy>;
 
-const NONE: readonly string[] = [];
 const POSITIONING = {} as const;
 const POPUP_ORIGIN = { transformOrigin: "top left" } as const;
+
+const parseDates = (
+    values: readonly string[] | undefined,
+): readonly datePicker.DateValue[] | undefined => {
+    if (values === undefined) return undefined;
+    const result: datePicker.DateValue[] = [];
+    for (const value of values) {
+        try {
+            result.push(datePicker.parse(value));
+        } catch {
+            // Ignore unparseable ISO strings.
+        }
+    }
+    return result;
+};
+
+const parseSingle = (
+    value: string | undefined,
+): datePicker.DateValue | undefined => {
+    if (!value) return undefined;
+    try {
+        return datePicker.parse(value);
+    } catch {
+        return undefined;
+    }
+};
 
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface DockedDatePickerHosts {
@@ -97,14 +119,16 @@ type CalendarView = "day" | "month" | "year";
 
 function Popup(
     props: DockedDatePickerProps & {
+        readonly service: datePicker.Service;
+        readonly api: datePicker.Api;
         readonly value: readonly string[];
-        readonly onChoose: (day: string) => void;
     },
 ): ReactNode {
     const nativeSlots = useNativeSlotReader("dockedDatePicker");
+    const { service, api } = props;
     const locale = pickerLocale(props);
-    const [month, setMonth] = useState(() => startMonth(props.value));
-    const [view, setView] = useState<CalendarView>("day");
+    const month = `${datePicker.toISO(api.focusedValue).slice(0, 7)}-01`;
+    const view: CalendarView = api.view;
     const {
         styles: s,
         views: v,
@@ -121,8 +145,8 @@ function Popup(
     const id = (part: Part) =>
         partId(dockedDatePickerAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    const year = Number(month.slice(0, 4));
-    const monthNumber = Number(month.slice(5, 7));
+    const year = api.focusedValue.year;
+    const monthNumber = api.focusedValue.month;
     const slots = {
         styles: s,
         views: v,
@@ -150,7 +174,10 @@ function Popup(
                     disabled={props.disabled}
                     onLongPress={slot.on(part, "onLongPress", undefined)}
                     onPress={slot.on(part, "onPress", () =>
-                        setView(view === target ? "day" : target),
+                        service.send({
+                            type: "VIEW.SET",
+                            view: view === target ? "day" : target,
+                        }),
                     )}
                 />
             </Slot.View>
@@ -159,7 +186,7 @@ function Popup(
     const arrow = (
         part: "prev" | "next",
         label: string,
-        months: number,
+        unit: "day" | "month",
         withId: boolean,
     ) => {
         const Slot = v[part];
@@ -173,7 +200,12 @@ function Popup(
                     icon={part === "prev" ? "‹" : "›"}
                     mirrorIcon
                     disabled={props.disabled || view !== "day"}
-                    onPress={() => setMonth(addMonths(month, months))}
+                    onPress={() =>
+                        service.send({
+                            type: part === "prev" ? "VIEW.PREV" : "VIEW.NEXT",
+                            view: unit,
+                        })
+                    }
                 />
             </Slot.View>
         );
@@ -196,18 +228,18 @@ function Popup(
                 testID={id("controls")}
             >
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    {arrow("prev", "Previous month", -1, true)}
+                    {arrow("prev", "Previous month", "day", true)}
                     {toggle(
                         "monthButton",
                         "month",
                         monthName(locale, monthNumber, props.monthFormat),
                     )}
-                    {arrow("next", "Next month", 1, true)}
+                    {arrow("next", "Next month", "day", true)}
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    {arrow("prev", "Previous year", -12, false)}
+                    {arrow("prev", "Previous year", "month", false)}
                     {toggle("yearButton", "year", String(year))}
-                    {arrow("next", "Next year", 12, false)}
+                    {arrow("next", "Next year", "month", false)}
                 </View>
             </v.controls.View>
             {view === "day" ? (
@@ -222,7 +254,12 @@ function Popup(
                     max={props.max}
                     isDateUnavailable={props.isDateUnavailable}
                     disabled={props.disabled || props.readOnly}
-                    onChoose={props.onChoose}
+                    onChoose={(day) =>
+                        service.send({
+                            type: "DAY.SELECT",
+                            value: datePicker.parse(day),
+                        })
+                    }
                 />
             ) : view === "month" ? (
                 <CellList
@@ -240,12 +277,9 @@ function Popup(
                         ),
                         disabled: !!props.disabled,
                     }))}
-                    onChoose={(chosen) => {
-                        setMonth(
-                            `${month.slice(0, 5)}${String(chosen).padStart(2, "0")}-01`,
-                        );
-                        setView("day");
-                    }}
+                    onChoose={(chosen) =>
+                        service.send({ type: "MONTH.SELECT", month: chosen })
+                    }
                 />
             ) : (
                 <CellList
@@ -260,10 +294,8 @@ function Popup(
                         disabled: !!props.disabled,
                     }))}
                     onChoose={(chosen) => {
-                        setMonth(
-                            `${String(chosen).padStart(4, "0")}${month.slice(4)}`,
-                        );
-                        setView("day");
+                        service.send({ type: "YEAR.SELECT", year: chosen });
+                        service.send({ type: "VIEW.SET", view: "day" });
                     }}
                 />
             )}
@@ -284,42 +316,65 @@ function Popup(
  *  `<DockedDatePicker label="Date" locale="en-US" onValueChange={({ value }) => …} />`. */
 export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
     const nativeSlots = useNativeSlotReader("dockedDatePicker");
+    const generatedId = useId();
     const locale = pickerLocale(props);
     const mode = props.selectionMode ?? "single";
-    const [value, setValue] = useControllable<"value", readonly string[]>(
-        "DockedDatePicker",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        NONE,
+    const controlledValue = useMemo(
+        () => parseDates(props.value),
+        [props.value],
     );
-    const [open, setOpen] = useControllable(
-        "DockedDatePicker",
-        "open",
-        props.open,
-        props.defaultOpen,
-        props.onOpenChange,
-        false,
+    const defaultValue = useMemo(
+        () => parseDates(props.defaultValue),
+        [props.defaultValue],
     );
-    const shownText = value[0] ? formatDateText(value[0], locale) : "";
-    const [text, setText] = useState(shownText);
-    // oxlint-disable-next-line react/set-state-in-effect -- the field's text follows the shown value when it changes from outside
-    useEffect(() => setText(shownText), [shownText]);
+    const min = useMemo(() => parseSingle(props.min), [props.min]);
+    const max = useMemo(() => parseSingle(props.max), [props.max]);
+    const service = useMachine(datePicker.machine, {
+        id: generatedId,
+        locale,
+        selectionMode: mode,
+        closeOnSelect: props.closeOnSelect ?? true,
+        ...(controlledValue !== undefined ? { value: controlledValue } : {}),
+        ...(defaultValue !== undefined ? { defaultValue } : {}),
+        ...(props.open !== undefined ? { open: props.open } : {}),
+        ...(props.defaultOpen !== undefined
+            ? { defaultOpen: props.defaultOpen }
+            : {}),
+        ...(min !== undefined ? { min } : {}),
+        ...(max !== undefined ? { max } : {}),
+        ...(props.isDateUnavailable !== undefined
+            ? {
+                  isDateUnavailable: (date) =>
+                      props.isDateUnavailable!(datePicker.toISO(date)),
+              }
+            : {}),
+        disabled: props.disabled ?? false,
+        readOnly: props.readOnly ?? false,
+        onValueChange: (details) =>
+            props.onValueChange?.({
+                value: details.value.map(datePicker.toISO),
+            }),
+        onOpenChange: (details) => props.onOpenChange?.(details),
+    });
+    const api = datePicker.connect(service);
+    const value = api.value.map(datePicker.toISO);
+    const disabled = props.disabled || props.readOnly;
+    const shownText = api.valueAsString[0] ?? "";
+    const prevShown = useRef(shownText);
+    useEffect(() => {
+        if (disabled || prevShown.current === shownText) return;
+        prevShown.current = shownText;
+        service.send({ type: "INPUT.CHANGE", value: shownText });
+    }, [disabled, shownText, service]);
+    const open = api.open;
+    const setOpen = (next: boolean) =>
+        service.send({ type: next ? "OPEN" : "CLOSE" });
     const engine = useEngine();
     const { presence, container, anchor, show, close, trigger } = useFieldPopup(
         open,
         setOpen,
     );
-    const commitText = () => {
-        if (text.trim() === "") {
-            if (value.length > 0) setValue([]);
-            return;
-        }
-        const iso = parseDateText(text, locale);
-        if (iso && iso !== value[0]) setValue([iso]);
-    };
-    const disabled = props.disabled || props.readOnly;
+    const commitText = () => service.send({ type: "INPUT.COMMIT" });
     const slot = nativeSlots(props);
     return (
         <View>
@@ -361,8 +416,10 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
                     placeholder: dateFormatHint(locale),
                     inputMode: "numeric",
                 }}
-                value={text}
-                onValueChange={(details) => setText(details.value)}
+                value={disabled ? shownText : service.context.get("inputValue")}
+                onValueChange={(details) =>
+                    service.send({ type: "INPUT.CHANGE", value: details.value })
+                }
                 expanded={open}
                 container={container}
             />
@@ -406,16 +463,9 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
                             >
                                 <Popup
                                     {...props}
+                                    service={service}
+                                    api={api}
                                     value={value}
-                                    onChoose={(day) => {
-                                        setValue(chooseDate(day, value, mode));
-                                        if (
-                                            (props.closeOnSelect ?? true) &&
-                                            (mode === "single" ||
-                                                value.length === 1)
-                                        )
-                                            close();
-                                    }}
                                 />
                             </engine.View>
                         )}

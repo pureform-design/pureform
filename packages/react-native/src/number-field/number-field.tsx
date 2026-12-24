@@ -1,40 +1,31 @@
 // The number field: a text field for a number with a decrement and an increment button at its end.
-// React Native has no Zag machine, so binding-core's arithmetic runs here: the text is parsed in
-// the locale, a step stops at the limits, leaving the field clamps and formats the value, and
-// holding a button repeats (after 300ms, every 50ms), as Zag's does on the web.
+// Driven by @pureform/machines/number-input: locale parsing/formatting, clamping on blur, and
+// press-and-hold spinning all live in the shared machine.
 
 import { numberFieldAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
 import {
     isPresent,
     NUMBER_FIELD_LABELS,
-    NUMBER_FIELD_SPIN_DELAY,
-    NUMBER_FIELD_SPIN_INTERVAL,
-    numberFieldCanStep,
-    numberFieldClamp,
-    numberFieldFormat,
-    numberFieldOutOfRange,
-    numberFieldParse,
     numberFieldPlaceholder,
-    numberFieldRange,
     numberFieldSelection,
-    numberFieldStep,
 } from "@pureform/binding-core";
 import type {
     IndicationProps,
     NumberFieldBehaviorProps,
     NumberFieldContentProps,
     NumberFieldPart,
-    NumberFieldRange,
     NumberFieldVariantProps,
 } from "@pureform/binding-core";
-import { useEffect, useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as numberInput from "@pureform/machines/number-input";
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useStableCallback, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -100,14 +91,15 @@ interface TriggerOptions {
     readonly props: NumberFieldProps;
     readonly part: "decrementTrigger" | "incrementTrigger";
     readonly disabled: boolean;
-    readonly onStep: () => void;
+    readonly onPressIn: () => void;
+    readonly onPressOut: () => void;
     readonly children: ReactNode;
 }
 
 const id = (part: NumberFieldPart, props: NumberFieldProps) =>
     testIdOf(numberFieldAnatomy, part, props.testId);
 
-// One button: a press steps once, and holding it keeps stepping until it's let go or disabled.
+// One button: press/release events feed the number-input machine's step & spin states.
 function TriggerImpl(options: TriggerOptions): ReactNode {
     const nativeSlots = useNativeSlotReader("numberField");
     const { props, part, disabled } = options;
@@ -132,17 +124,6 @@ function TriggerImpl(options: TriggerOptions): ReactNode {
         ),
         indication.states(disabled ? { disabled: true } : {}),
     );
-    const step = useStableCallback(options.onStep);
-    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const stop = () => {
-        clearTimeout(timer.current);
-        clearInterval(timer.current);
-        timer.current = undefined;
-    };
-    useEffect(() => stop, []);
-    useEffect(() => {
-        if (disabled) stop();
-    }, [disabled]);
     const Slot = v[part];
     return (
         <Slot.Pressable
@@ -155,23 +136,14 @@ function TriggerImpl(options: TriggerOptions): ReactNode {
                     : (props.incrementLabel ?? NUMBER_FIELD_LABELS.increment)
             }
             disabled={disabled}
-            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             onPressIn={slot.on(part, "onPressIn", (event: unknown) => {
                 indication.handlers.onPressIn?.(event as never);
                 if (disabled) return;
-                step();
-                if (props.spinOnPress === false) return;
-                timer.current = setTimeout(() => {
-                    timer.current = setInterval(
-                        step,
-                        NUMBER_FIELD_SPIN_INTERVAL,
-                    );
-                }, NUMBER_FIELD_SPIN_DELAY);
+                options.onPressIn();
             })}
-            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             onPressOut={slot.on(part, "onPressOut", (event: unknown) => {
                 indication.handlers.onPressOut?.(event as never);
-                stop();
+                options.onPressOut();
             })}
             style={slot.style(part, withUnselectable(s[part]))}
             testID={id(part, props)}
@@ -188,40 +160,43 @@ const Trigger = withEngine(TriggerImpl, "NumberFieldTrigger");
 
 function NumberFieldImpl(props: NumberFieldProps): ReactNode {
     const nativeSlots = useNativeSlotReader("numberField");
-    const locale = props.locale;
-    const options = props.formatOptions;
-    const range: NumberFieldRange = numberFieldRange(props);
-    const controlled = props.value !== undefined;
-    const [own, setOwn] = useState(props.defaultValue ?? "");
-    const value = controlled ? (props.value ?? "") : own;
-    // The text while it's typed; the value once it's left.
-    const [text, setText] = useState<string | undefined>(undefined);
-    const [focused, setFocused] = useState(false);
-    const shown = text ?? value;
-    const number = numberFieldParse(shown, locale, options);
-
-    const commit = (next: number) => {
-        const formatted = numberFieldFormat(next, locale, options);
-        setText(undefined);
-        if (!controlled) setOwn(formatted);
-        if (formatted !== value)
-            props.onValueChange?.({ value: formatted, valueAsNumber: next });
-    };
-    // A held button steps from the latest value, not the one its press began with.
-    const latest = useRef(number);
-    // oxlint-disable-next-line react/refs -- the latest value for callbacks and gestures that run after render
-    latest.current = number;
-    const stepBy = (direction: 1 | -1) => {
-        const next = numberFieldStep(latest.current, direction, range);
-        latest.current = next;
-        commit(next);
-    };
-
-    const editable = !props.disabled && !props.readOnly;
-    const invalid =
-        (props.invalid ?? false) ||
-        props.error !== undefined ||
-        numberFieldOutOfRange(number, range);
+    const generatedId = useId();
+    const service = useMachine(numberInput.machine, {
+        id: generatedId,
+        ...(props.value !== undefined ? { value: props.value } : {}),
+        ...(props.defaultValue !== undefined
+            ? { defaultValue: props.defaultValue }
+            : {}),
+        ...(props.onValueChange !== undefined
+            ? { onValueChange: props.onValueChange }
+            : {}),
+        ...(props.min !== undefined ? { min: props.min } : {}),
+        ...(props.max !== undefined ? { max: props.max } : {}),
+        ...(props.step !== undefined ? { step: props.step } : {}),
+        ...(props.allowOverflow !== undefined
+            ? {
+                  allowOverflow: props.allowOverflow,
+                  clampValueOnBlur: !props.allowOverflow,
+              }
+            : {}),
+        ...(props.spinOnPress !== undefined
+            ? { spinOnPress: props.spinOnPress }
+            : {}),
+        ...(props.locale !== undefined ? { locale: props.locale } : {}),
+        formatOptions: props.formatOptions ?? {},
+        disabled: props.disabled ?? false,
+        readOnly: props.readOnly ?? false,
+        invalid: (props.invalid ?? false) || props.error !== undefined,
+    });
+    const api = numberInput.connect(service);
+    const focused =
+        service.state.matches("focused") ||
+        (service.refs.get("focusedBeforeSpin") &&
+            !service.state.matches("idle"));
+    const shown = api.value;
+    const number = api.valueAsNumber;
+    const editable = !api.disabled && !api.readOnly;
+    const invalid = api.invalid || props.error !== undefined;
     const {
         styles: s,
         selected,
@@ -237,7 +212,11 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
         {
             focus: focused,
             focusVisible: focused,
-            filled: shown !== "",
+            filled:
+                shown !== "" ||
+                (typeof props.placeholder === "string" &&
+                    props.placeholder !== "" &&
+                    props.placeholder !== " "),
             invalid,
             disabled: props.disabled ?? false,
             ...(props.readOnly ? { readOnly: true } : {}),
@@ -290,20 +269,18 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                     {...slot.props("input")}
                     keyboardType="decimal-pad"
                     value={shown}
-                    onChangeText={slot.on("input", "onChangeText", setText)}
-                    onFocus={slot.on("input", "onFocus", () =>
-                        setFocused(true),
+                    onChangeText={slot.on(
+                        "input",
+                        "onChangeText",
+                        (next: string) =>
+                            service.send({ type: "INPUT.CHANGE", value: next }),
                     )}
-                    onBlur={slot.on("input", "onBlur", () => {
-                        setFocused(false);
-                        if (text === undefined) return;
-                        const parsed = numberFieldParse(text, locale, options);
-                        commit(
-                            props.allowOverflow
-                                ? parsed
-                                : numberFieldClamp(parsed, range),
-                        );
-                    })}
+                    onFocus={slot.on("input", "onFocus", () =>
+                        service.send({ type: "INPUT.FOCUS" }),
+                    )}
+                    onBlur={slot.on("input", "onBlur", () =>
+                        service.send({ type: "INPUT.BLUR" }),
+                    )}
                     editable={editable || (WEB && !!props.disabled)}
                     {...(WEB && props.disabled
                         ? ({ disabled: true } as object)
@@ -339,10 +316,16 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                     <Trigger
                         props={props}
                         part="decrementTrigger"
-                        disabled={
-                            !editable || !numberFieldCanStep(number, -1, range)
+                        disabled={!api.canDecrement}
+                        onPressIn={() =>
+                            service.send({
+                                type: "TRIGGER.PRESS_DOWN",
+                                hint: "decrement",
+                            })
                         }
-                        onStep={() => stepBy(-1)}
+                        onPressOut={() =>
+                            service.send({ type: "TRIGGER.PRESS_UP" })
+                        }
                     >
                         {isPresent(props.decrementIcon)
                             ? props.decrementIcon
@@ -351,10 +334,16 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                     <Trigger
                         props={props}
                         part="incrementTrigger"
-                        disabled={
-                            !editable || !numberFieldCanStep(number, 1, range)
+                        disabled={!api.canIncrement}
+                        onPressIn={() =>
+                            service.send({
+                                type: "TRIGGER.PRESS_DOWN",
+                                hint: "increment",
+                            })
                         }
-                        onStep={() => stepBy(1)}
+                        onPressOut={() =>
+                            service.send({ type: "TRIGGER.PRESS_UP" })
+                        }
                     >
                         {isPresent(props.incrementIcon)
                             ? props.incrementIcon

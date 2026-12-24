@@ -81,6 +81,7 @@ export type TreeViewRefs = {
     anchorValue: string | null;
     typeaheadBuffer: string;
     typeaheadTimer: ReturnType<typeof setTimeout> | null;
+    onStop: (() => void) | null;
 };
 
 export type TreeViewState = "idle";
@@ -96,12 +97,12 @@ export type TreeViewEvent =
       }
     | { type: "NODE.FOCUS"; value: string }
     | { type: "NODE.BLUR" }
-    | { type: "NODE.ARROW_DOWN" }
-    | { type: "NODE.ARROW_UP" }
+    | { type: "NODE.ARROW_DOWN"; shiftKey?: boolean | undefined }
+    | { type: "NODE.ARROW_UP"; shiftKey?: boolean | undefined }
     | { type: "NODE.ARROW_RIGHT" }
     | { type: "NODE.ARROW_LEFT" }
-    | { type: "NODE.HOME" }
-    | { type: "NODE.END" }
+    | { type: "NODE.HOME"; shiftKey?: boolean | undefined }
+    | { type: "NODE.END"; shiftKey?: boolean | undefined }
     | {
           type: "NODE.SELECT";
           value: string;

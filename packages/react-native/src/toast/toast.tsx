@@ -23,6 +23,7 @@ import type {
     ToastInstance,
     ToastInstances,
     ToastPart,
+    ToastPlacement,
     ToastVariantProps,
 } from "@pureform/binding-core";
 import * as toast from "@pureform/machines/toast";
@@ -76,6 +77,8 @@ export interface ToasterProps
         IndicationProps,
         NativeSlotProps<ToasterHosts, ToastInstances> {
     readonly toaster: ToastStore;
+    /** Where the toasts stack, overriding the toaster store's default placement. */
+    readonly placement?: ToastPlacement | undefined;
     /** The close buttons' name for assistive technology. Default "Dismiss". */
     readonly closeLabel?: string | undefined;
     readonly testId?: TestIdOverride<ToastPart> | undefined;
@@ -344,7 +347,8 @@ function ToasterImpl(props: ToasterProps): ReactNode {
         "toast",
         toastSelection(undefined, props),
     );
-    const { placement, gap } = props.toaster.attrs;
+    const placement = props.placement ?? props.toaster.attrs.placement;
+    const { gap } = props.toaster.attrs;
     const [side, align = "center"] = placement.split("-");
     const top = side === "top";
     return (

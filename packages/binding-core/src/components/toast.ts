@@ -75,6 +75,8 @@ export interface ToastVariantProps {
 
 /** What the toaster (the ready-made group) takes for itself. */
 export interface ToasterOwnProps extends ToastVariantProps, IndicationProps {
+    /** Where the toasts stack, overriding the toaster store's default placement. */
+    readonly placement?: ToastPlacement | undefined;
     /** The region's accessible name. @default "Notifications" */
     readonly label?: string | undefined;
     /** The close buttons' accessible name. @default "Dismiss" */
@@ -110,6 +112,7 @@ export interface ToastInstances {
 export const TOASTER_PROPS = [
     "tokens",
     "indication",
+    "placement",
     "label",
     "closeLabel",
     "testId",

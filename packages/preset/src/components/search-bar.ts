@@ -73,8 +73,12 @@ export const searchBar = pf.slotComponent({
     recipe: () => ({
         base: {
             root: {
-                ...indicationRoot(ref),
-                ...surface(ref("container"), ref("inputColor"), "level0"),
+                ...surface(
+                    ref("container"),
+                    ref("inputColor"),
+                    "level0",
+                    indicationRoot(ref),
+                ),
                 ...focusRing(ref, slot("root", "focusVisibleWithin")),
                 transition: stateTransition,
                 position: relative,

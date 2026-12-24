@@ -10,8 +10,10 @@ export function connect(service: NumberInputService): NumberInputApi {
     const valueAsNumber = parseNumber(value, locale, formatOptions);
     const min = service.prop("min") ?? Number.MIN_SAFE_INTEGER;
     const max = service.prop("max") ?? Number.MAX_SAFE_INTEGER;
-    const step = service.prop("step") ?? 1;
+    const step =
+        service.prop("step") ?? (formatOptions?.style === "percent" ? 0.01 : 1);
     const largeStep = service.prop("largeStep") ?? 10;
+    const allowOverflow = Boolean(service.prop("allowOverflow"));
     const disabled =
         Boolean(service.prop("disabled")) ||
         service.context.get("fieldsetDisabled");
@@ -26,11 +28,11 @@ export function connect(service: NumberInputService): NumberInputApi {
     const canIncrement =
         !disabled &&
         !readOnly &&
-        (Number.isNaN(valueAsNumber) || valueAsNumber < max);
+        (allowOverflow || Number.isNaN(valueAsNumber) || valueAsNumber < max);
     const canDecrement =
         !disabled &&
         !readOnly &&
-        (Number.isNaN(valueAsNumber) || valueAsNumber > min);
+        (allowOverflow || Number.isNaN(valueAsNumber) || valueAsNumber > min);
 
     return {
         focused,

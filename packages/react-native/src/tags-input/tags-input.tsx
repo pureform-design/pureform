@@ -269,7 +269,11 @@ function TagsInputImpl(props: TagsInputProps): ReactNode {
         {
             focus: focused,
             focusVisible: focused,
-            filled: tagsInputFilled(values.length, text),
+            filled:
+                tagsInputFilled(values.length, text) ||
+                (typeof props.placeholder === "string" &&
+                    props.placeholder !== "" &&
+                    props.placeholder !== " "),
             invalid,
             disabled: props.disabled ?? false,
             ...(props.readOnly ? { readOnly: true } : {}),

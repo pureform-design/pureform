@@ -129,6 +129,7 @@ export type ToastGroupProps<T = unknown> = {
     readonly id: string;
     readonly dir?: Direction | undefined;
     readonly store: ToastStore<T>;
+    readonly placement?: ToastPlacement | undefined;
 };
 
 export type ResolvedToastGroupProps<T = unknown> = ToastGroupProps<T> & {

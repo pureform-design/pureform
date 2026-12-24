@@ -27,6 +27,7 @@ export function formatDateForLocale(
 ): string {
     const jsDate = new Date(Date.UTC(date.year, date.month - 1, date.day));
     return new Intl.DateTimeFormat(locale, {
+        calendar: "gregory",
         timeZone: "UTC",
         ...(opts ?? {
             year: "numeric",
@@ -36,11 +37,28 @@ export function formatDateForLocale(
     }).format(jsDate);
 }
 
+const normalizeLocaleDigits = (text: string, locale: string): string => {
+    const formatter = new Intl.NumberFormat(locale, { useGrouping: false });
+    const map = new Map<string, string>();
+    for (let d = 0; d <= 9; d++) {
+        const localized = formatter.format(d);
+        if (localized !== String(d)) {
+            map.set(localized, String(d));
+        }
+    }
+    if (map.size === 0) return text;
+    let out = "";
+    for (const ch of text) {
+        out += map.get(ch) ?? ch;
+    }
+    return out;
+};
+
 export function parseLocaleDateInput(
     text: string,
     locale: string,
 ): CalendarDate | null {
-    const trimmed = text.trim();
+    const trimmed = normalizeLocaleDigits(text.trim(), locale);
     if (!trimmed) return null;
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
@@ -54,6 +72,8 @@ export function parseLocaleDateInput(
     const nums = trimmed.match(/\d+/g);
     if (!nums || nums.length !== 3) return null;
     const parts = new Intl.DateTimeFormat(locale, {
+        calendar: "gregory",
+        timeZone: "UTC",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -517,10 +537,34 @@ export const machine = createMachine<DatePickerSchema>({
                 if (!parsed) return;
                 if (isDateOutOfBounds(parsed, prop("min"), prop("max"))) return;
                 if (prop("isDateUnavailable")?.(parsed)) return;
-                const next = [parsed];
+                const mode = prop("selectionMode") ?? "single";
+                const prev = context.get("value");
+                let next: DateValue[];
+                if (mode === "single") {
+                    next = [parsed];
+                } else {
+                    next = [...prev];
+                    next[0] = parsed;
+                    if (
+                        mode === "range" &&
+                        next.length === 2 &&
+                        next[0] &&
+                        next[1] &&
+                        next[0].compare(next[1]) > 0
+                    ) {
+                        next = [next[1], next[0]];
+                    }
+                }
+                const unchanged =
+                    next.length === prev.length &&
+                    next.every((d, i) => prev[i] && d.compare(prev[i]) === 0);
+                context.set(
+                    "inputValue",
+                    next[0] ? formatDateForLocale(next[0], locale) : "",
+                );
+                if (unchanged) return;
                 context.set("value", next);
                 context.set("focusedValue", parsed);
-                context.set("inputValue", formatDateForLocale(parsed, locale));
                 prop("onValueChange")?.({
                     value: next,
                     valueAsString: next.map((d) =>

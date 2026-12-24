@@ -297,6 +297,68 @@ describe("trackFormControl", () => {
         expect(onFieldsetDisabledChange.mock.calls).toEqual([[false], [true]]);
         expect(onFormReset).toHaveBeenCalledOnce();
     });
+
+    it("preserves a pending reset callback when a detached form connects before the microtask", async () => {
+        const form = document.createElement("form");
+        const input = document.createElement("input");
+        form.append(input);
+        const onFormReset = vi.fn<() => void>();
+        cleanups.push(trackFormControl(input, { onFormReset }));
+
+        form.reset();
+        document.body.append(form);
+        await settle();
+
+        expect(onFormReset).toHaveBeenCalledOnce();
+    });
+
+    it("cancels a pending reset callback on explicit disposal after reattachment", async () => {
+        const form = document.createElement("form");
+        const input = document.createElement("input");
+        form.append(input);
+        const onFormReset = vi.fn<() => void>();
+        const stop = trackFormControl(input, { onFormReset });
+
+        form.reset();
+        document.body.append(form);
+        await Promise.resolve();
+        stop();
+        await settle();
+
+        expect(onFormReset).not.toHaveBeenCalled();
+    });
+
+    it("suppresses unchanged fieldset notifications on reattachment", async () => {
+        const input = document.createElement("input");
+        const onFieldsetDisabledChange = vi.fn<(disabled: boolean) => void>();
+        cleanups.push(trackFormControl(input, { onFieldsetDisabledChange }));
+
+        document.body.append(input);
+        await settle();
+
+        expect(onFieldsetDisabledChange.mock.calls).toEqual([[false]]);
+    });
+
+    it("reports fieldset disabled when a disconnected input is inserted into a disabled fieldset", async () => {
+        const fieldset = document.createElement("fieldset");
+        fieldset.disabled = true;
+        document.body.append(fieldset);
+
+        const input = document.createElement("input");
+        const onFieldsetDisabledChange = vi.fn<(disabled: boolean) => void>();
+        cleanups.push(trackFormControl(input, { onFieldsetDisabledChange }));
+
+        fieldset.append(input);
+        await settle();
+        fieldset.disabled = false;
+        await settle();
+
+        expect(onFieldsetDisabledChange.mock.calls).toEqual([
+            [false],
+            [true],
+            [false],
+        ]);
+    });
 });
 
 // How a binding wires these into a Zag machine: the native default is what a reset should

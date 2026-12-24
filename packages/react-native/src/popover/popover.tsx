@@ -24,6 +24,7 @@ import { Anchored, useAnchoredOverlay } from "../overlay";
 import { testIdOf, withEngine } from "../parts";
 import { Portal } from "../portal";
 import { useOverlayPresence } from "../presence";
+import { SurfaceTokens } from "../provided-tokens";
 import { useEngine } from "../provider";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader, overlayKeys } from "../slot-props";
@@ -109,10 +110,11 @@ function PopoverSurface(
 ): ReactNode {
     const nativeSlots = useNativeSlotReader("popover");
     const engine = useEngine();
-    const { styles: s, views: v } = useComponentSlots<Part>(
-        "popover",
-        popoverSelection(props),
-    );
+    const {
+        styles: s,
+        selected,
+        views: v,
+    } = useComponentSlots<Part>("popover", popoverSelection(props));
     const presence = useOverlayPresence(props.open, "popup");
     const id = (part: Part) =>
         testIdOf(popoverOverlayAnatomy, KEYS(part) as Key, props.testId);
@@ -125,44 +127,46 @@ function PopoverSurface(
     // The engine's view where it enters and leaves, the slot's own while it's still.
     const Root = props.open === undefined ? v.root : engine;
     return (
-        <Root.View
-            {...slot.props("root")}
-            {...slot.with("root", presence.props)}
-            role="dialog"
-            {...(label === undefined ? {} : { "aria-label": label })}
-            style={slot.style("root", { ...s.root, ...presence.style })}
-            testID={id("root")}
-        >
-            {isPresent(props.heading) ? (
-                <v.title.Text
-                    {...slot.props("title")}
-                    // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- React Native has no aria-level; the heading role is all a Text carries
-                    role="heading"
-                    style={slot.style("title", s.title)}
-                    testID={id("title")}
-                >
-                    {props.heading}
-                </v.title.Text>
-            ) : null}
-            {isPresent(props.body) ? (
-                <v.body.View
-                    {...slot.props("body")}
-                    style={slot.style("body", s.body)}
-                    testID={id("body")}
-                >
-                    {resolveText(props.body, v.body, ownText(s.body))}
-                </v.body.View>
-            ) : null}
-            {isPresent(props.actions) ? (
-                <v.actions.View
-                    {...slot.props("actions")}
-                    style={slot.style("actions", s.actions)}
-                    testID={id("actions")}
-                >
-                    {props.actions}
-                </v.actions.View>
-            ) : null}
-        </Root.View>
+        <SurfaceTokens selected={selected}>
+            <Root.View
+                {...slot.props("root")}
+                {...slot.with("root", presence.props)}
+                role="dialog"
+                {...(label === undefined ? {} : { "aria-label": label })}
+                style={slot.style("root", { ...s.root, ...presence.style })}
+                testID={id("root")}
+            >
+                {isPresent(props.heading) ? (
+                    <v.title.Text
+                        {...slot.props("title")}
+                        // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- React Native has no aria-level; the heading role is all a Text carries
+                        role="heading"
+                        style={slot.style("title", s.title)}
+                        testID={id("title")}
+                    >
+                        {props.heading}
+                    </v.title.Text>
+                ) : null}
+                {isPresent(props.body) ? (
+                    <v.body.View
+                        {...slot.props("body")}
+                        style={slot.style("body", s.body)}
+                        testID={id("body")}
+                    >
+                        {resolveText(props.body, v.body, ownText(s.body))}
+                    </v.body.View>
+                ) : null}
+                {isPresent(props.actions) ? (
+                    <v.actions.View
+                        {...slot.props("actions")}
+                        style={slot.style("actions", s.actions)}
+                        testID={id("actions")}
+                    >
+                        {props.actions}
+                    </v.actions.View>
+                ) : null}
+            </Root.View>
+        </SurfaceTokens>
     );
 }
 

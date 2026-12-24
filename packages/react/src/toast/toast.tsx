@@ -89,6 +89,7 @@ function Group(props: ToastGroupProps): ReactNode {
     const service = useFsmMachine(toast.group.machine, {
         id,
         dir,
+        placement: props.placement,
         store: props.toaster as toast.Store<unknown>,
     }) as unknown as toast.GroupService<ReactNode>;
     const api = connectToastGroupWeb(service);

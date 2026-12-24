@@ -20,8 +20,10 @@ export interface NumberInputWebApi extends numberInput.Api {
 }
 
 interface NumberInputDomController {
+    service: numberInput.Service;
     inputEl: HTMLInputElement | null;
     stopFormControl: (() => void) | null;
+    stopWheel: (() => void) | null;
     stopRelease: (() => void) | null;
     pressedByPointer: boolean;
     readonly setInputEl: (el: HTMLElement | null) => void;
@@ -33,11 +35,19 @@ const controllers = new WeakMap<object, NumberInputDomController>();
 function getController(service: numberInput.Service): NumberInputDomController {
     const key = service.refs as object;
     let ctrl = controllers.get(key);
-    if (ctrl) return ctrl;
+    if (ctrl) {
+        ctrl.service = service;
+        return ctrl;
+    }
 
     const cleanupForm = () => {
         ctrl?.stopFormControl?.();
         if (ctrl) ctrl.stopFormControl = null;
+    };
+
+    const cleanupWheel = () => {
+        ctrl?.stopWheel?.();
+        if (ctrl) ctrl.stopWheel = null;
     };
 
     const cleanupRelease = () => {
@@ -46,8 +56,10 @@ function getController(service: numberInput.Service): NumberInputDomController {
     };
 
     ctrl = {
+        service,
         inputEl: null,
         stopFormControl: null,
+        stopWheel: null,
         stopRelease: null,
         pressedByPointer: false,
         cleanupRelease,
@@ -55,19 +67,19 @@ function getController(service: numberInput.Service): NumberInputDomController {
             const input = el as HTMLInputElement | null;
             if (ctrl!.inputEl === input) return;
             cleanupForm();
+            cleanupWheel();
             ctrl!.inputEl = input;
             if (input) {
                 ctrl!.stopFormControl = trackFormControl(input, {
                     onFieldsetDisabledChange(disabled) {
-                        service.send({
+                        const svc = ctrl!.service;
+                        svc.send({
                             type: "FIELDSET.DISABLED_CHANGE",
                             disabled,
                         });
-                        if (
-                            service.context.get("fieldsetDisabled") !== disabled
-                        ) {
+                        if (svc.context.get("fieldsetDisabled") !== disabled) {
                             setTimeout(() => {
-                                service.send({
+                                ctrl!.service.send({
                                     type: "FIELDSET.DISABLED_CHANGE",
                                     disabled,
                                 });
@@ -75,9 +87,37 @@ function getController(service: numberInput.Service): NumberInputDomController {
                         }
                     },
                     onFormReset() {
-                        service.send({ type: "FORM.RESET" });
+                        ctrl!.service.send({ type: "FORM.RESET" });
                     },
                 });
+                const handleWheel = (event: WheelEvent) => {
+                    const svc = ctrl!.service;
+                    const focused = !svc.state.matches("idle");
+                    const disabled =
+                        Boolean(svc.prop("disabled")) ||
+                        svc.context.get("fieldsetDisabled");
+                    const readOnly = Boolean(svc.prop("readOnly"));
+                    if (
+                        !svc.prop("allowMouseWheel") ||
+                        !focused ||
+                        disabled ||
+                        readOnly
+                    ) {
+                        return;
+                    }
+                    event.preventDefault();
+                    if (event.deltaY < 0) {
+                        svc.send({ type: "INPUT.INCREMENT" });
+                    } else if (event.deltaY > 0) {
+                        svc.send({ type: "INPUT.DECREMENT" });
+                    }
+                };
+                input.addEventListener("wheel", handleWheel, {
+                    passive: false,
+                });
+                ctrl!.stopWheel = () => {
+                    input.removeEventListener("wheel", handleWheel);
+                };
             }
         },
     };
@@ -307,19 +347,6 @@ export function connectNumberInputWeb(
                             }
                             break;
                     }
-                },
-                onWheel(event: WheelEvent) {
-                    if (
-                        !service.prop("allowMouseWheel") ||
-                        !api.focused ||
-                        api.disabled ||
-                        api.readOnly
-                    ) {
-                        return;
-                    }
-                    event.preventDefault();
-                    if (event.deltaY < 0) api.increment();
-                    else if (event.deltaY > 0) api.decrement();
                 },
             });
         },

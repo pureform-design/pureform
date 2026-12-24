@@ -107,6 +107,11 @@ export interface FieldOptions
     readonly "aria-label"?: string | undefined;
 }
 
+const hasVisiblePlaceholder = (placeholder: unknown): boolean =>
+    typeof placeholder === "string" &&
+    placeholder !== "" &&
+    placeholder !== " ";
+
 function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     const nativeSlots = useNativeSlotReader(props.name);
     const machineId = useId();
@@ -134,6 +139,13 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     const counterText = api.counterText;
     const invalid = api.invalid;
     const mirrored = props.mirrorLeadingIcon || props.mirrorTrailingIcon;
+    const slot = nativeSlots(props);
+    const inputSlotProps = slot.props("input") as
+        | { readonly placeholder?: unknown }
+        | undefined;
+    const visiblePlaceholder = hasVisiblePlaceholder(
+        props.inputProps?.placeholder ?? inputSlotProps?.placeholder,
+    );
     const {
         styles: s,
         selected,
@@ -141,7 +153,7 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     } = useComponentSlots<FieldPart>(props.name, props.selection, {
         focus: focused,
         focusVisible: focused,
-        filled: api.filled,
+        filled: api.filled || visiblePlaceholder,
         invalid,
         disabled: api.disabled,
         expanded: props.expanded ?? false,
@@ -149,7 +161,6 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
         ...(mirrored ? { mirrored: true } : {}),
     });
     const id = props.testId;
-    const slot = nativeSlots(props);
     const icon = (part: "leadingIcon" | "trailingIcon", node: ReactNode) => {
         const Slot = v[part];
         // A secure field's trailing icon is the button that shows or hides the text.
@@ -257,11 +268,6 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
                     {...(labelled ? { "aria-labelledby": labelId } : {})}
                     aria-invalid={invalid}
                     {...(props.secure ? { secureTextEntry: !revealed } : {})}
-                    // The label rests where the placeholder would be until the field is focused,
-                    // so the placeholder shows only then (the web's `placeholder=" "` rule).
-                    {...(labelled && !focused
-                        ? { placeholder: undefined }
-                        : {})}
                     multiline={props.name === "textArea"}
                     numberOfLines={props.lines}
                     // A multiline input grows with its text on iOS and Android by itself (the

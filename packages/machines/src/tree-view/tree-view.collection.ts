@@ -63,7 +63,7 @@ export class TreeCollection<T = unknown> {
 
     isBranchNode(node: T): boolean {
         const children = this.nodeToChildrenFn(node);
-        return Array.isArray(children) && children.length > 0;
+        return Array.isArray(children);
     }
 
     isNodeDisabled(node: T): boolean {

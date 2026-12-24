@@ -44,6 +44,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     onSettled,
     Show,
 } from "solid-js";
@@ -176,6 +177,11 @@ function Root(props: ColorPickerRootProps): JSX.Element {
         props.onValueChangeEnd?.({ value: next });
     };
     // The form submits the value as hex, rather than Zag's own format.
+    let hiddenInputRef: ((el: HTMLInputElement | null) => void) | undefined;
+    onCleanup(() => {
+        hiddenInputRef?.(null);
+        hiddenInputRef = undefined;
+    });
     const hidden = () => {
         const {
             defaultValue: _default,
@@ -194,13 +200,11 @@ function Root(props: ColorPickerRootProps): JSX.Element {
                         <input
                             {...hidden()}
                             ref={(node) => {
-                                (
-                                    hidden().ref as
-                                        | ((
-                                              el: HTMLInputElement | null,
-                                          ) => void)
-                                        | undefined
-                                )?.(node);
+                                const ref = hidden().ref as
+                                    | ((el: HTMLInputElement | null) => void)
+                                    | undefined;
+                                hiddenInputRef = ref;
+                                ref?.(node);
                                 setInput(node);
                             }}
                             form={props.form}

@@ -1,7 +1,11 @@
 import * as treeView from "@pureform/machines/tree-view";
 
 import type { WebNormalizeProps } from "./button";
-import { chainHandler, itemInteractionHandlers } from "./item-interaction";
+import {
+    chainHandler,
+    endItemInteractions,
+    itemInteractionHandlers,
+} from "./item-interaction";
 
 const dataAttr = (condition: boolean | undefined): "" | undefined =>
     condition ? "" : undefined;
@@ -10,6 +14,51 @@ const ariaAttr = (condition: boolean | undefined): "true" | undefined =>
     condition ? "true" : undefined;
 
 const pressKey = (key: string) => key === "Enter" || key === " ";
+
+const isEditableTarget = (target: EventTarget | null): boolean => {
+    if (!target || typeof target !== "object") return false;
+    const el =
+        "tagName" in target
+            ? (target as HTMLElement)
+            : ((target as { parentElement?: HTMLElement | null })
+                  .parentElement ?? null);
+    if (!el) return false;
+    const tag = el.tagName?.toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        return true;
+    }
+    const contentEditable = el.getAttribute?.("contenteditable");
+    if (contentEditable === "false") return false;
+    if (el.isContentEditable) return true;
+    if (contentEditable !== null && contentEditable !== undefined) return true;
+    return (
+        typeof el.closest === "function" &&
+        el.closest("[contenteditable]:not([contenteditable='false'])") !== null
+    );
+};
+
+interface TreeViewDomState {
+    readonly rootRef: (el: HTMLElement | null) => void;
+}
+
+const domByService = new WeakMap<object, TreeViewDomState>();
+
+function getDomState<T>(service: treeView.Service<T>): TreeViewDomState {
+    const key = service.refs ?? service;
+    let state = domByService.get(key);
+    if (!state) {
+        state = {
+            rootRef(el: HTMLElement | null) {
+                if (el === null) {
+                    endItemInteractions(service);
+                }
+            },
+        };
+        domByService.set(key, state);
+        service.refs.set("onStop", () => endItemInteractions(service));
+    }
+    return state;
+}
 
 export interface TreeViewWebApi<T = unknown> extends treeView.Api<T> {
     readonly getRootProps: () => Record<string, unknown>;
@@ -52,6 +101,7 @@ export function connectTreeViewWeb<T = unknown>(
     normalize: WebNormalizeProps,
 ): TreeViewWebApi<T> {
     const api = treeView.connect(service);
+    const dom = getDomState(service);
     const getSource = (value: string) =>
         service.prop("itemInteractionSource")?.(value);
 
@@ -74,6 +124,7 @@ export function connectTreeViewWeb<T = unknown>(
         ...api,
         getRootProps() {
             return normalize({
+                ref: dom.rootRef,
                 id: api.rootId,
                 dir: api.dir,
                 "data-scope": "tree-view",
@@ -100,6 +151,7 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-part": "tree",
                 onKeyDown(event: KeyboardEvent) {
                     if (event.defaultPrevented) return;
+                    if (isEditableTarget(event.target)) return;
                     const doc = (event.currentTarget as Element | null)
                         ?.ownerDocument;
                     const focused = service.context.get("focusedValue");
@@ -108,12 +160,18 @@ export function connectTreeViewWeb<T = unknown>(
                     switch (event.key) {
                         case "ArrowDown":
                             event.preventDefault();
-                            service.send({ type: "NODE.ARROW_DOWN" });
+                            service.send({
+                                type: "NODE.ARROW_DOWN",
+                                shiftKey: event.shiftKey,
+                            });
                             syncDomFocus(doc);
                             return;
                         case "ArrowUp":
                             event.preventDefault();
-                            service.send({ type: "NODE.ARROW_UP" });
+                            service.send({
+                                type: "NODE.ARROW_UP",
+                                shiftKey: event.shiftKey,
+                            });
                             syncDomFocus(doc);
                             return;
                         case "ArrowRight":
@@ -136,12 +194,18 @@ export function connectTreeViewWeb<T = unknown>(
                             return;
                         case "Home":
                             event.preventDefault();
-                            service.send({ type: "NODE.HOME" });
+                            service.send({
+                                type: "NODE.HOME",
+                                shiftKey: event.shiftKey,
+                            });
                             syncDomFocus(doc);
                             return;
                         case "End":
                             event.preventDefault();
-                            service.send({ type: "NODE.END" });
+                            service.send({
+                                type: "NODE.END",
+                                shiftKey: event.shiftKey,
+                            });
                             syncDomFocus(doc);
                             return;
                         case "Enter": {
@@ -170,12 +234,25 @@ export function connectTreeViewWeb<T = unknown>(
                         case " ": {
                             if (!focused) return;
                             event.preventDefault();
+                            const entry = api.collection.findVisibleNode(
+                                focused,
+                                service.context.get("expandedValue"),
+                            );
                             service.send({
                                 type: "NODE.SELECT",
                                 value: focused,
                                 shiftKey: event.shiftKey,
                                 toggle: api.selectionMode === "multiple",
                             });
+                            if (
+                                entry?.isBranch &&
+                                service.prop("expandOnClick") !== false
+                            ) {
+                                service.send({
+                                    type: "NODE.TOGGLE_EXPAND",
+                                    value: focused,
+                                });
+                            }
                             return;
                         }
                         case "*": {

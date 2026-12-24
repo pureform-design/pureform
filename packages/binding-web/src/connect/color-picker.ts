@@ -1,3 +1,4 @@
+import { MachineStatus } from "@pureform/fsm-core";
 import { trackFormControl } from "@pureform/machines";
 import * as colorPicker from "@pureform/machines/color-picker";
 import type {
@@ -60,6 +61,13 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
         ctrl.service = service;
         return ctrl;
     }
+    const dispose = () => {
+        ctrl!.cleanupDrag?.();
+        ctrl!.cleanupDrag = null;
+        ctrl!.cleanupFieldset?.();
+        ctrl!.cleanupFieldset = null;
+        ctrl!.hiddenInputEl = null;
+    };
     ctrl = {
         service,
         hiddenInputEl: null,
@@ -70,6 +78,10 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
             if (ctrl!.hiddenInputEl === el) return;
             ctrl!.cleanupFieldset?.();
             ctrl!.cleanupFieldset = null;
+            if (!el) {
+                ctrl!.cleanupDrag?.();
+                ctrl!.cleanupDrag = null;
+            }
             ctrl!.hiddenInputEl = el;
             if (el) {
                 ctrl!.cleanupFieldset = trackFormControl(el, {
@@ -94,6 +106,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
             }
         },
     };
+    service.refs.set("onDispose", dispose);
     controllers.set(key, ctrl);
     return ctrl;
 }
@@ -129,6 +142,7 @@ export function connectColorPickerWeb(
         onEnd: () => void,
     ) => {
         ctrl.cleanupDrag?.();
+        if (service.getStatus() !== MachineStatus.Started) return;
         const handleMove = (e: PointerEvent) => {
             onMove(e);
         };

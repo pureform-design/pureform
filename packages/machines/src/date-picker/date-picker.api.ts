@@ -216,6 +216,8 @@ export function connect(service: DatePickerService): DatePickerApi {
         }) {
             const columns = props?.columns ?? 3;
             const fmt = new Intl.DateTimeFormat(locale, {
+                calendar: "gregory",
+                timeZone: "UTC",
                 month: props?.format ?? "short",
             });
             const rows: { value: number; label: string }[][] = [];
