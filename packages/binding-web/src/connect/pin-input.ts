@@ -151,6 +151,13 @@ export function connectPinInputWeb(
         getInputProps({ index }: { readonly index: number }) {
             const cellValue = api.value[index] ?? "";
             const isFocused = api.focusedIndex === index;
+            const firstEmpty = api.value.findIndex((v) => !v);
+            const tabbableIndex =
+                api.focusedIndex >= 0
+                    ? api.focusedIndex
+                    : firstEmpty >= 0
+                      ? firstEmpty
+                      : Math.max(0, api.count - 1);
             const inputType = api.mask
                 ? "password"
                 : api.type === "numeric"
@@ -165,6 +172,11 @@ export function connectPinInputWeb(
                 autoComplete: api.otp ? "one-time-code" : "off",
                 autoCapitalize: "none",
                 dir: api.dir,
+                tabIndex: api.disabled
+                    ? undefined
+                    : index === tabbableIndex
+                      ? 0
+                      : -1,
                 value: cellValue,
                 placeholder: isFocused ? "" : api.placeholder,
                 disabled: api.disabled,

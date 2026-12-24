@@ -106,6 +106,8 @@ describe("connectPinInputWeb", () => {
         const input0 = api.getInputProps({ index: 0 });
         expect(input0["autoComplete"]).toBe("one-time-code");
         expect(input0["inputMode"]).toBe("numeric");
+        expect(input0["tabIndex"]).toBe(0);
+        expect(api.getInputProps({ index: 1 })["tabIndex"]).toBe(-1);
 
         // Focus input 0, then paste distributes all 4 digits
         const el0 = document.createElement("input");
