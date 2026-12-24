@@ -84,12 +84,31 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
             },
         },
 
+        watch({ track, context, prop }) {
+            track(
+                () => [prop("collection")],
+                () => {
+                    const collection = prop("collection");
+                    const current = context.get("highlightedValue");
+                    if (current === null) return;
+                    const item = collection.find(current);
+                    if (item === null || collection.getItemDisabled(item)) {
+                        context.set("highlightedValue", null);
+                    }
+                },
+            );
+        },
+
         states: {
             idle: {
                 on: {
                     "CONTENT.FOCUS": {
                         guard: "isNotDisabled",
-                        actions: ["setFocused", "highlightInitial"],
+                        actions: [
+                            "setFocused",
+                            "highlightInitial",
+                            "maybeSelectHighlighted",
+                        ],
                     },
                     "CONTENT.BLUR": {
                         actions: ["clearFocused", "clearHighlight"],
@@ -112,7 +131,7 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     },
                     "HIGHLIGHT.SET": {
                         guard: "isNotDisabled",
-                        actions: ["setHighlight"],
+                        actions: ["setHighlight", "maybeSelectHighlighted"],
                     },
                     "HIGHLIGHT.TYPEAHEAD": {
                         guard: "canTypeahead",
@@ -274,8 +293,35 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     if (item === null || collection.getItemDisabled(item)) {
                         return;
                     }
+                    const prevHighlighted = context.get("highlightedValue");
                     if (context.get("focused")) {
                         context.set("highlightedValue", event.value);
+                    }
+                    const mode = prop("selectionMode");
+                    if (mode === "extended") {
+                        if (event.shiftKey) {
+                            const current = context.get("value");
+                            const anchor =
+                                prevHighlighted ??
+                                current[current.length - 1] ??
+                                collection.firstValue;
+                            const range =
+                                anchor !== null
+                                    ? selectRange(
+                                          collection,
+                                          anchor,
+                                          event.value,
+                                      )
+                                    : [event.value];
+                            context.set("value", range);
+                            return;
+                        }
+                        if (event.ctrlKey || event.metaKey) {
+                            applySelect(context, prop, event.value, false);
+                            return;
+                        }
+                        applySelect(context, prop, event.value, true);
+                        return;
                     }
                     applySelect(context, prop, event.value, false);
                 },
@@ -345,4 +391,26 @@ function applySelect(
     } else {
         context.set("value", [...current, target]);
     }
+}
+
+function selectRange<T>(
+    collection: SelectionListSchema<T>["props"]["collection"],
+    anchor: string,
+    target: string,
+): string[] {
+    const enabledValues: string[] = [];
+    for (const item of collection.items) {
+        if (!collection.getItemDisabled(item)) {
+            const val = collection.getItemValue(item);
+            if (val !== null) enabledValues.push(val);
+        }
+    }
+    const startIdx = enabledValues.indexOf(anchor);
+    const endIdx = enabledValues.indexOf(target);
+    if (startIdx === -1 || endIdx === -1) {
+        return [target];
+    }
+    const lo = Math.min(startIdx, endIdx);
+    const hi = Math.max(startIdx, endIdx);
+    return enabledValues.slice(lo, hi + 1);
 }

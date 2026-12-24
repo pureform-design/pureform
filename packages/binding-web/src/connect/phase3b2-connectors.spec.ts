@@ -273,4 +273,34 @@ describe("connectToastGroupWeb & connectToastWeb", () => {
             rootProps["ref"],
         );
     });
+
+    it("replays MOUNT after service startup when rootRef runs before service.start()", async () => {
+        const store = createToastStore({ duration: 5000 });
+        store.create({ title: "Delayed start" });
+
+        const groupService = createService(toastGroupMachine, {
+            props: { id: "tg-replay", store },
+        });
+        groupService.start();
+        cleanups.push(() => groupService.stop());
+
+        const record = store.getVisibleToasts()[0]!;
+        const toastService = createService(toastMachine, {
+            props: { ...record, index: 0, parent: groupService },
+        });
+        cleanups.push(() => toastService.stop());
+
+        // Simulate React commit: rootRef runs BEFORE toastService.start()
+        const rootProps = connectToastWeb(toastService).getRootProps();
+        const el = document.createElement("div");
+        (rootProps["ref"] as (node: HTMLElement | null) => void)(el);
+        expect(toastService.context.get("mounted")).toBe(false);
+
+        // Simulate React useEffect: service starts after commit
+        toastService.start();
+
+        // Next animation frame / timer replays MOUNT
+        await new Promise((r) => setTimeout(r, 30));
+        expect(toastService.context.get("mounted")).toBe(true);
+    });
 });

@@ -224,4 +224,36 @@ describe("toast store and machines (headless)", () => {
             vi.useRealTimers();
         }
     });
+
+    it("invalidates promise ownership when create/upsert reuses an ID and still calls finally", async () => {
+        const store = toast.createStore();
+        let resolvePromise!: (v: string) => void;
+        const p = new Promise<string>((r) => {
+            resolvePromise = r;
+        });
+        const onFinally = vi.fn();
+
+        const { id, unwrap } = store.promise(
+            p,
+            {
+                loading: { title: "Saving..." },
+                success: { title: "Saved!" },
+                error: { title: "Failed" },
+                finally: onFinally,
+            },
+            { id: "shared-id" },
+        );
+
+        // Non-promise upsert reuses the same ID, invalidating the pending promise's ownership
+        store.upsert({ id, title: "Replaced", type: "info" });
+        expect(store.getVisibleToasts()[0]!.title).toBe("Replaced");
+
+        resolvePromise("ok");
+        await expect(unwrap()).resolves.toBe("ok");
+
+        // Stale promise does not overwrite the replacement, but finally still runs
+        expect(store.getVisibleToasts()[0]!.title).toBe("Replaced");
+        expect(store.getVisibleToasts()[0]!.type).toBe("info");
+        expect(onFinally).toHaveBeenCalledTimes(1);
+    });
 });

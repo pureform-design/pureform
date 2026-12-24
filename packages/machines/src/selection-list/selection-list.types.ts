@@ -88,7 +88,13 @@ export type SelectionListEvent =
           readonly value: string;
           readonly replace?: boolean | undefined;
       }
-    | { readonly type: "ITEM.CLICK"; readonly value: string }
+    | {
+          readonly type: "ITEM.CLICK";
+          readonly value: string;
+          readonly ctrlKey?: boolean | undefined;
+          readonly metaKey?: boolean | undefined;
+          readonly shiftKey?: boolean | undefined;
+      }
     | { readonly type: "VALUE.SET"; readonly value: readonly string[] }
     | { readonly type: "VALUE.CLEAR" }
     | { readonly type: "VALUE.SELECT_ALL" };

@@ -150,4 +150,48 @@ describe("selection-list machine (headless)", () => {
         expect(t.context("value")).toEqual([]);
         t.stop();
     });
+
+    it("clears highlightedValue when the highlighted item is removed from collection", () => {
+        const t = make();
+        t.send({ type: "CONTENT.FOCUS" });
+        t.send({ type: "HIGHLIGHT.SET", value: "archive" });
+        expect(t.context("highlightedValue")).toBe("archive");
+
+        const nextCollection = selectionList.collection({
+            items: [{ value: "inbox", label: "Inbox" }],
+        });
+        t.service.updateProps({ id: "list", collection: nextCollection });
+        expect(t.context("highlightedValue")).toBeNull();
+        t.stop();
+    });
+
+    it("applies selectOnHighlight on focus and HIGHLIGHT.SET", () => {
+        const t = make({ selectOnHighlight: true });
+        t.send({ type: "CONTENT.FOCUS" });
+        expect(t.context("value")).toEqual(["inbox"]);
+
+        t.send({ type: "HIGHLIGHT.SET", value: "archive" });
+        expect(t.context("value")).toEqual(["archive"]);
+        t.stop();
+    });
+
+    it("supports extended selection mode with plain, ctrl/meta, and shift clicks", () => {
+        const t = make({ selectionMode: "extended" });
+        // Plain click replaces selection
+        t.send({ type: "ITEM.CLICK", value: "inbox" });
+        expect(t.context("value")).toEqual(["inbox"]);
+        t.send({ type: "ITEM.CLICK", value: "archive" });
+        expect(t.context("value")).toEqual(["archive"]);
+
+        // Ctrl+click toggles individual items
+        t.send({ type: "ITEM.CLICK", value: "inbox", ctrlKey: true });
+        expect(t.context("value")).toEqual(["archive", "inbox"]);
+        t.send({ type: "ITEM.CLICK", value: "archive", metaKey: true });
+        expect(t.context("value")).toEqual(["inbox"]);
+
+        // Shift+click selects enabled range (skipping disabled "sent")
+        t.send({ type: "ITEM.CLICK", value: "archive", shiftKey: true });
+        expect(t.context("value")).toEqual(["inbox", "starred", "archive"]);
+        t.stop();
+    });
 });

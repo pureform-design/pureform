@@ -46,7 +46,7 @@ import {
 
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
-import { useFieldsetDisabled } from "../form";
+import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon } from "../glyphs";
 import {
     itemInteractionSources,
@@ -158,6 +158,19 @@ function Root(props: TagsInputRootProps): JSX.Element {
     const api = createMemo(() =>
         connectTagsInputWeb(service, normalizeSolidProps, sources.machineProps),
     );
+    useFormReset(hidden, {
+        resetsTo: () => (value.resetsTo() ?? []).join(", "),
+        onBeforeReset: value.beforeReset,
+        onReset: () => {
+            value.reset(() => {
+                service.send({
+                    type: "VALUE.SET",
+                    value: value.defaultValue ?? [],
+                });
+                service.send({ type: "INPUT.SET", value: "" });
+            });
+        },
+    });
     const scope = useComponent(tagsInputAnatomy, {
         selection: () => tagsInputSelection(props),
         testId: () => props.testId,

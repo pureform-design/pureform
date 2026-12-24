@@ -29,7 +29,7 @@ import { type ElementType, type ReactNode, useId, useState } from "react";
 
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
-import { useFieldsetDisabled } from "../form";
+import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon } from "../glyphs";
 import { useItemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
@@ -119,6 +119,19 @@ function Root(props: TagsInputRootProps): ReactNode {
         ...value.machineProps,
     } as tagsInput.TagsInputProps);
     const api = connectTagsInputWeb(service, undefined, sources.machineProps);
+    useFormReset(hidden, {
+        resetsTo: (value.resetsTo ?? []).join(", "),
+        onBeforeReset: value.beforeReset,
+        onReset: () => {
+            value.reset(() => {
+                service.send({
+                    type: "VALUE.SET",
+                    value: value.defaultValue ?? [],
+                });
+                service.send({ type: "INPUT.SET", value: "" });
+            });
+        },
+    });
     const scope = useComponent(tagsInputAnatomy, {
         selection: tagsInputSelection(props),
         testId: props.testId,

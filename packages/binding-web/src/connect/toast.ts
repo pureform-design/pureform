@@ -139,11 +139,21 @@ export function connectToastGroupWeb<T = unknown>(
 interface ToastHeightObserver {
     element: HTMLElement | null;
     observer: ResizeObserver | undefined;
+    cancelMountReplay: (() => void) | undefined;
     setHeight: (height: number) => void;
     readonly rootRef: (el: HTMLElement | null) => void;
 }
 
 const observersByService = new WeakMap<object, ToastHeightObserver>();
+
+function scheduleMountReplay(callback: () => void): () => void {
+    if (typeof requestAnimationFrame === "function") {
+        const id = requestAnimationFrame(callback);
+        return () => cancelAnimationFrame(id);
+    }
+    const id = setTimeout(callback, 0);
+    return () => clearTimeout(id);
+}
 
 function getObserver<T>(
     service: ToastItemService<T>,
@@ -155,15 +165,28 @@ function getObserver<T>(
         const obs: ToastHeightObserver = {
             element: null,
             observer: undefined,
+            cancelMountReplay: undefined,
             setHeight,
             rootRef(el: HTMLElement | null) {
                 if (obs.element === el) return;
                 obs.observer?.disconnect();
                 obs.observer = undefined;
+                obs.cancelMountReplay?.();
+                obs.cancelMountReplay = undefined;
                 obs.element = el;
                 if (!el) return;
 
                 service.send({ type: "MOUNT" });
+                // React runs ref callbacks during commit, before useEffect starts the
+                // service, so replay MOUNT on the next frame if it was dropped pre-start.
+                if (!service.context.get("mounted")) {
+                    obs.cancelMountReplay = scheduleMountReplay(() => {
+                        obs.cancelMountReplay = undefined;
+                        if (obs.element && !service.context.get("mounted")) {
+                            service.send({ type: "MOUNT" });
+                        }
+                    });
+                }
                 const measure = () => {
                     const h = el.getBoundingClientRect().height;
                     if (h > 0) obs.setHeight(h);

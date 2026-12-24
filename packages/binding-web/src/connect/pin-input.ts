@@ -300,13 +300,31 @@ export function connectPinInputWeb(
         getHiddenInputProps() {
             return normalize({
                 id: api.ids.hiddenInput,
-                type: "hidden",
+                type: "text",
+                tabIndex: -1,
+                "aria-hidden": "true",
                 name: api.name,
                 form: api.form,
                 value: api.valueAsString,
+                minLength: api.count,
+                maxLength: api.count,
+                pattern: api.count > 0 ? `.{${api.count}}` : undefined,
                 disabled: api.disabled,
                 readOnly: api.readOnly,
                 required: api.required,
+                onChange() {},
+                style: {
+                    border: 0,
+                    clip: "rect(0 0 0 0)",
+                    height: "1px",
+                    margin: "-1px",
+                    overflow: "hidden",
+                    padding: 0,
+                    position: "absolute",
+                    width: "1px",
+                    whiteSpace: "nowrap",
+                    wordWrap: "normal",
+                },
             });
         },
     };

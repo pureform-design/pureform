@@ -418,6 +418,7 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 }
                 const trailing = parts.pop() ?? "";
                 let current = [...context.get("value")];
+                const rejected: string[] = [];
                 for (const part of parts) {
                     const next = tryAddTag(part, current, {
                         max: prop("max"),
@@ -425,10 +426,20 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                         validate: prop("validate"),
                         onValueInvalid: prop("onValueInvalid"),
                     });
-                    if (next) current = next;
+                    if (next) {
+                        current = next;
+                    } else if (part.trim().length > 0) {
+                        rejected.push(part);
+                    }
                 }
                 context.set("value", current);
-                context.set("inputValue", trailing);
+                const nextInput =
+                    rejected.length > 0
+                        ? trailing
+                            ? `${rejected.join(" ")} ${trailing}`
+                            : rejected.join(" ")
+                        : trailing;
+                context.set("inputValue", nextInput);
             },
             commitInputValue({ context, prop }) {
                 const next = tryAddTag(
@@ -639,17 +650,45 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 });
                 if (next) context.set("value", next);
             },
-            setValue({ context, event }) {
+            setValue({ context, event, prop }) {
                 if (event.type !== "VALUE.SET") return;
-                context.set("value", [...event.value]);
+                const next = [...event.value];
+                context.set("value", next);
+                const highlighted = context.get("highlightedTagId");
+                if (
+                    highlighted !== null &&
+                    indexOfTagId(
+                        { id: prop("id"), ids: prop("ids") },
+                        next,
+                        highlighted,
+                    ) === -1
+                ) {
+                    context.set("highlightedTagId", null);
+                }
             },
-            updateValueAtIndex({ context, event }) {
+            updateValueAtIndex({ context, event, prop }) {
                 if (event.type !== "VALUE.UPDATE") return;
                 const values = context.get("value");
                 if (event.index < 0 || event.index >= values.length) return;
+                const highlighted = context.get("highlightedTagId");
+                const highlightedIdx = indexOfTagId(
+                    { id: prop("id"), ids: prop("ids") },
+                    values,
+                    highlighted,
+                );
                 const next = [...values];
                 next[event.index] = event.value;
                 context.set("value", next);
+                if (highlightedIdx === event.index) {
+                    context.set(
+                        "highlightedTagId",
+                        tagId(
+                            { id: prop("id"), ids: prop("ids") },
+                            event.value,
+                            event.index,
+                        ),
+                    );
+                }
             },
             clearValues({ context }) {
                 context.set("value", []);

@@ -25,6 +25,8 @@ export interface SelectionListWebApi<T = unknown> extends SelectionListApi<T> {
 }
 
 interface HighlightTracker {
+    contentEl: HTMLElement | null;
+    lastScrolledHighlight: string | null;
     hoveredValue: string | null;
     hoveredSource: MutableInteractionSource | undefined;
     keyPress:
@@ -59,6 +61,8 @@ function getTracker(service: object): HighlightTracker {
     let tracker = trackersByService.get(key);
     if (!tracker) {
         const entry: HighlightTracker = {
+            contentEl: null,
+            lastScrolledHighlight: null,
             hoveredValue: null,
             hoveredSource: undefined,
             keyPress: undefined,
@@ -66,7 +70,9 @@ function getTracker(service: object): HighlightTracker {
             typeaheadQuery: "",
             typeaheadTimer: undefined,
             contentRef(el: HTMLElement | null) {
+                entry.contentEl = el;
                 if (el === null) {
+                    entry.lastScrolledHighlight = null;
                     clearTimeout(entry.typeaheadTimer);
                     entry.typeaheadTimer = undefined;
                     entry.typeaheadQuery = "";
@@ -131,6 +137,18 @@ export function connectSelectionListWeb<T = unknown>(
     const activeHighlight =
         api.focused && !api.disabled ? api.highlightedValue : null;
     syncHighlightHover(tracker, activeHighlight, getSource);
+
+    if (api.highlightedValue !== tracker.lastScrolledHighlight) {
+        tracker.lastScrolledHighlight = api.highlightedValue;
+        if (api.highlightedValue !== null && tracker.contentEl) {
+            const itemEl = tracker.contentEl.ownerDocument.getElementById(
+                api.ids.item(api.highlightedValue),
+            );
+            if (itemEl && typeof itemEl.scrollIntoView === "function") {
+                itemEl.scrollIntoView({ block: "nearest" });
+            }
+        }
+    }
 
     return {
         ...api,
@@ -327,9 +345,15 @@ export function connectSelectionListWeb<T = unknown>(
                         });
                     }
                 },
-                onClick() {
+                onClick(event: MouseEvent) {
                     if (state.disabled) return;
-                    service.send({ type: "ITEM.CLICK", value: state.value });
+                    service.send({
+                        type: "ITEM.CLICK",
+                        value: state.value,
+                        ctrlKey: event.ctrlKey,
+                        metaKey: event.metaKey,
+                        shiftKey: event.shiftKey,
+                    });
                 },
             });
         },

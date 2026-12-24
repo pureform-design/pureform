@@ -155,4 +155,45 @@ describe("tags-input machine (headless)", () => {
         expect(tagsInput.createApi(t.service).value).toEqual(["blue"]);
         t.stop();
     });
+
+    it("reconciles highlightedTagId on VALUE.SET and VALUE.UPDATE", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red", "blue"],
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.ARROW_LEFT" });
+        expect(api().highlightedTagId).toBe(
+            api().getItemState({ index: 1, value: "blue" }).id,
+        );
+
+        // Updating the highlighted tag keeps highlight pointing to its new ID
+        api().setValueAtIndex(1, "green");
+        expect(api().value).toEqual(["red", "green"]);
+        expect(api().highlightedTagId).toBe(
+            api().getItemState({ index: 1, value: "green" }).id,
+        );
+
+        // Replacing values without the highlighted tag clears highlight
+        api().setValue(["yellow"]);
+        expect(api().highlightedTagId).toBeNull();
+        t.stop();
+    });
+
+    it("retains rejected delimiter tokens in inputValue instead of dropping them", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags",
+            defaultValue: ["red"],
+            allowDuplicates: false,
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS" });
+        t.send({ type: "INPUT.CHANGE", value: "red," });
+        expect(api().value).toEqual(["red"]);
+        expect(api().inputValue).toBe("red");
+        t.stop();
+    });
 });

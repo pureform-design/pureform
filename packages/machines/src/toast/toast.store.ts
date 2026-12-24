@@ -64,6 +64,7 @@ export function createStore<T = unknown>(
 
     const create = (options: ToastOptions<T>): string => {
         const id = options.id ?? `toast:${++nextToastId}`;
+        promiseOwners.delete(id);
         if (toasts.some((t) => t.id === id) || queue.some((t) => t.id === id)) {
             update(id, options);
             return id;
@@ -135,6 +136,7 @@ export function createStore<T = unknown>(
             (toasts.some((t) => t.id === options.id) ||
                 queue.some((t) => t.id === options.id))
         ) {
+            promiseOwners.delete(options.id);
             update(options.id, options);
             return options.id;
         }
@@ -272,8 +274,8 @@ export function createStore<T = unknown>(
                             ? options.success(data)
                             : options.success;
                     update(id, { ...shared, ...resolved, type: "success" });
-                    options.finally?.();
                 }
+                options.finally?.();
                 return data;
             },
             (err) => {
@@ -284,8 +286,8 @@ export function createStore<T = unknown>(
                             ? options.error(err)
                             : options.error;
                     update(id, { ...shared, ...resolved, type: "error" });
-                    options.finally?.();
                 }
+                options.finally?.();
                 throw err;
             },
         );
