@@ -28,7 +28,11 @@ export default defineConfig({
                 include: [
                     "storybook/theming",
                     ...zagOptimizeDeps({
-                        via: ["@pureform/react", "@pureform/machines"],
+                        via: [
+                            "@pureform/react",
+                            "@pureform/solid",
+                            "@pureform/machines",
+                        ],
                     }),
                 ],
             },

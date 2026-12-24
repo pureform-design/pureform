@@ -101,7 +101,7 @@ describe("date-input machine", () => {
 
     it("clamps partial day when stepping month and clamps undefined-day fallback", () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date(Date.UTC(2026, 0, 31, 12)));
+        vi.setSystemTime(new Date(2026, 0, 31, 12));
         try {
             const t = createTestMachine(machine, {
                 id: "di-clamp",

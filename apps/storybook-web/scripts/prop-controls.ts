@@ -503,7 +503,7 @@ export const argTypeFor = (
     // custom config such as density steps) over the default preset anatomy's variants.
     const values = prop.variant
         ? prop.options?.length
-            ? prop.options
+            ? [...new Set(prop.options)]
             : variants[prop.variant]
         : undefined;
     if (values && !prop.tagged) return controlFor(values);

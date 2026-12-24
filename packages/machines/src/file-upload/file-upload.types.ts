@@ -115,6 +115,7 @@ export type FileUploadState = "idle" | "focused" | "dragging";
 
 export type FileUploadEvent =
     | { type: "FILES.SET"; files: File[] }
+    | { type: "FILES.RESET"; files: File[] }
     | { type: "FILES.ADD"; files: File[] }
     | { type: "FILES.CLEAR" }
     | { type: "REJECTED_FILES.CLEAR" }
@@ -152,6 +153,7 @@ export interface FileUploadApi {
     readonly acceptedFiles: File[];
     readonly rejectedFiles: FileRejection[];
     readonly setFiles: (files: File[]) => void;
+    readonly resetFiles: (files: File[]) => void;
     readonly clearFiles: () => void;
     readonly clearRejectedFiles: () => void;
     readonly deleteFile: (file: File, type?: ItemType) => void;

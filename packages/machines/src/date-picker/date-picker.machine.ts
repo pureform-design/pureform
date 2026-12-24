@@ -542,11 +542,15 @@ export const machine = createMachine<DatePickerSchema>({
                 let next: DateValue[];
                 if (mode === "single") {
                     next = [parsed];
+                } else if (mode === "multiple") {
+                    next = [
+                        parsed,
+                        ...prev.slice(1).filter((d) => d.compare(parsed) !== 0),
+                    ];
                 } else {
                     next = [...prev];
                     next[0] = parsed;
                     if (
-                        mode === "range" &&
                         next.length === 2 &&
                         next[0] &&
                         next[1] &&
@@ -562,9 +566,9 @@ export const machine = createMachine<DatePickerSchema>({
                     "inputValue",
                     next[0] ? formatDateForLocale(next[0], locale) : "",
                 );
+                context.set("focusedValue", parsed);
                 if (unchanged) return;
                 context.set("value", next);
-                context.set("focusedValue", parsed);
                 prop("onValueChange")?.({
                     value: next,
                     valueAsString: next.map((d) =>

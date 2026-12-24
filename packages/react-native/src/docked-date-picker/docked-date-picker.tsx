@@ -358,6 +358,14 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
     });
     const api = datePicker.connect(service);
     const value = api.value.map(datePicker.toISO);
+    const prevOpen = useRef(api.open);
+    useEffect(() => {
+        const wasOpen = prevOpen.current;
+        prevOpen.current = api.open;
+        if (!wasOpen && api.open && api.value[0]) {
+            api.setFocusedValue(api.value[0]);
+        }
+    }, [api.open, api.value, api]);
     const disabled = props.disabled || props.readOnly;
     const shownText = api.valueAsString[0] ?? "";
     const prevShown = useRef(shownText);

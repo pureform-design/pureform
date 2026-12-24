@@ -93,6 +93,7 @@ export const machine = createMachine<TreeViewSchema>({
                         clearTimeout(timer);
                         refs.set("typeaheadTimer", null);
                     }
+                    refs.set("typeaheadBuffer", "");
                     refs.get("onStop")?.();
                 };
             },
@@ -326,7 +327,7 @@ export const machine = createMachine<TreeViewSchema>({
                 const collection = prop("collection");
                 const expanded = context.get("expandedValue");
                 const entry = collection.findVisibleNode(current, expanded);
-                if (!entry || !entry.isBranch) return;
+                if (!entry || !entry.isBranch || entry.disabled) return;
                 if (!expanded.includes(current)) {
                     const nextExpanded = [...expanded, current];
                     context.set("expandedValue", nextExpanded);
@@ -350,7 +351,11 @@ export const machine = createMachine<TreeViewSchema>({
                 const expanded = context.get("expandedValue");
                 const entry = collection.findVisibleNode(current, expanded);
                 if (!entry) return;
-                if (entry.isBranch && expanded.includes(current)) {
+                if (
+                    entry.isBranch &&
+                    !entry.disabled &&
+                    expanded.includes(current)
+                ) {
                     const nextExpanded = expanded.filter((v) => v !== current);
                     context.set("expandedValue", nextExpanded);
                     prop("onExpandedChange")?.({

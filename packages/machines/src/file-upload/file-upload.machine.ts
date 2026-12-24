@@ -188,6 +188,9 @@ export const machine = createMachine<FileUploadSchema>({
         "FILES.SET": {
             actions: ["setFiles"],
         },
+        "FILES.RESET": {
+            actions: ["resetFiles"],
+        },
         "FILES.ADD": {
             guard: "isInteractive",
             actions: ["addFiles"],
@@ -315,6 +318,26 @@ export const machine = createMachine<FileUploadSchema>({
                     prop("onFileReject")?.({ files: result.newlyRejected });
                 }
                 prop("onFileChange")?.({ acceptedFiles, rejectedFiles });
+            },
+
+            resetFiles({ context, prop, event }) {
+                if (event.type !== "FILES.RESET") return;
+                const prevAccepted = context.get("acceptedFiles");
+                const prevRejected = context.get("rejectedFiles");
+                const nextAccepted = [...event.files];
+                const unchanged =
+                    prevRejected.length === 0 &&
+                    prevAccepted.length === nextAccepted.length &&
+                    prevAccepted.every((file, index) =>
+                        sameFile(file, nextAccepted[index]!),
+                    );
+                if (unchanged) return;
+                context.set("acceptedFiles", nextAccepted);
+                context.set("rejectedFiles", []);
+                prop("onFileChange")?.({
+                    acceptedFiles: nextAccepted,
+                    rejectedFiles: [],
+                });
             },
 
             addFiles({ context, prop, event }) {

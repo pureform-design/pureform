@@ -175,7 +175,7 @@ function Root(props: FileUploadRootProps): JSX.Element {
             // once they change.
             const input = hidden();
             if (input) writeInputFiles(input, api().acceptedFiles);
-            value.reset(() => api().setFiles(value.defaultValue ?? []));
+            value.reset(() => api().resetFiles(value.defaultValue ?? []));
         },
     });
     const scope = useComponent(fileUploadAnatomy, {

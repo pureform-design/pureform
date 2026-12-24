@@ -327,7 +327,8 @@ function TreeImpl(props: TreeProps): ReactNode {
                 },
                 nodeToValue: (node) => node.value,
                 nodeToString: (node) =>
-                    typeof node.label === "string" ? node.label : "",
+                    node.textValue ??
+                    (typeof node.label === "string" ? node.label : node.value),
                 nodeToChildren: (node) =>
                     node.children ? [...node.children] : undefined,
                 isNodeDisabled: (node) => !!node.disabled,

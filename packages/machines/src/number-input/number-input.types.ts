@@ -86,6 +86,7 @@ export type NumberInputEvent =
     | { type: "INPUT.CHANGE"; value: string }
     | { type: "INPUT.INCREMENT"; step?: number | undefined }
     | { type: "INPUT.DECREMENT"; step?: number | undefined }
+    | { type: "INPUT.WHEEL"; deltaY: number; preventDefault?: () => void }
     | { type: "INPUT.SET_MIN" }
     | { type: "INPUT.SET_MAX" }
     | {

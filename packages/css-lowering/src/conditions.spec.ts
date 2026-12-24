@@ -117,10 +117,10 @@ describe("state selectors", () => {
         const filled = conditionKey("filled", ctx);
         const slotFilled = slotKey("filled");
         expect(filled).toContain(
-            ':is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])',
+            ':where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))',
         );
         expect(slotFilled).toContain(
-            ':has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))',
+            ':where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])))',
         );
     });
 });

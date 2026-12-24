@@ -6,7 +6,9 @@ import { numberFieldAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
 import {
     isPresent,
+    NUMBER_FIELD_FORMAT,
     NUMBER_FIELD_LABELS,
+    numberFieldLocale,
     numberFieldPlaceholder,
     numberFieldSelection,
 } from "@pureform/binding-core";
@@ -182,8 +184,8 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
         ...(props.spinOnPress !== undefined
             ? { spinOnPress: props.spinOnPress }
             : {}),
-        ...(props.locale !== undefined ? { locale: props.locale } : {}),
-        formatOptions: props.formatOptions ?? {},
+        locale: numberFieldLocale(props),
+        formatOptions: props.formatOptions ?? NUMBER_FIELD_FORMAT,
         disabled: props.disabled ?? false,
         readOnly: props.readOnly ?? false,
         invalid: (props.invalid ?? false) || props.error !== undefined,

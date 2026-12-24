@@ -18,9 +18,10 @@ import { useEffect, type ReactNode } from "react";
 import { AccessibilityInfo, Platform, Text, View } from "react-native";
 
 import { testIdOf, useControllable, withEngine } from "../parts";
+import { Portal } from "../portal";
 import { usePortalHost } from "../portal-host";
 import { useOverlayPresence } from "../presence";
-import { useEngine } from "../provider";
+import { useDirection, useEngine } from "../provider";
 import { useNativeSlotReader } from "../slot-props";
 import type { NativeSlotProps, NativePartProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -223,29 +224,32 @@ function SnackbarImpl(props: SnackbarProps): ReactNode {
     }
     const [side, align = "center"] = props.placement.split("-");
     const top = side === "top";
+    const rtl = useDirection() === "rtl";
     return (
         <>
             {announcer}
-            <View
-                pointerEvents="box-none"
-                style={{
-                    position: "absolute",
-                    ...(top
-                        ? { top: insets.top + margin }
-                        : { bottom: insets.bottom + margin }),
-                    start: insets.left + margin,
-                    end: insets.right + margin,
-                    alignItems:
-                        align === "start"
-                            ? "flex-start"
-                            : align === "end"
-                              ? "flex-end"
-                              : "center",
-                    zIndex: s.root?.zIndex as number | undefined,
-                }}
-            >
-                {surface}
-            </View>
+            <Portal layer="snackbar">
+                <View
+                    pointerEvents="box-none"
+                    style={{
+                        position: "absolute",
+                        ...(top
+                            ? { top: insets.top + margin }
+                            : { bottom: insets.bottom + margin }),
+                        start: (rtl ? insets.right : insets.left) + margin,
+                        end: (rtl ? insets.left : insets.right) + margin,
+                        alignItems:
+                            align === "start"
+                                ? "flex-start"
+                                : align === "end"
+                                  ? "flex-end"
+                                  : "center",
+                        zIndex: s.root?.zIndex as number | undefined,
+                    }}
+                >
+                    {surface}
+                </View>
+            </Portal>
         </>
     );
 }

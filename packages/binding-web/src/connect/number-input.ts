@@ -36,7 +36,6 @@ function getController(service: numberInput.Service): NumberInputDomController {
     const key = service.refs as object;
     let ctrl = controllers.get(key);
     if (ctrl) {
-        ctrl.service = service;
         return ctrl;
     }
 
@@ -91,26 +90,11 @@ function getController(service: numberInput.Service): NumberInputDomController {
                     },
                 });
                 const handleWheel = (event: WheelEvent) => {
-                    const svc = ctrl!.service;
-                    const focused = !svc.state.matches("idle");
-                    const disabled =
-                        Boolean(svc.prop("disabled")) ||
-                        svc.context.get("fieldsetDisabled");
-                    const readOnly = Boolean(svc.prop("readOnly"));
-                    if (
-                        !svc.prop("allowMouseWheel") ||
-                        !focused ||
-                        disabled ||
-                        readOnly
-                    ) {
-                        return;
-                    }
-                    event.preventDefault();
-                    if (event.deltaY < 0) {
-                        svc.send({ type: "INPUT.INCREMENT" });
-                    } else if (event.deltaY > 0) {
-                        svc.send({ type: "INPUT.DECREMENT" });
-                    }
+                    ctrl!.service.send({
+                        type: "INPUT.WHEEL",
+                        deltaY: event.deltaY,
+                        preventDefault: () => event.preventDefault(),
+                    });
                 };
                 input.addEventListener("wheel", handleWheel, {
                     passive: false,

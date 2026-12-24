@@ -163,7 +163,7 @@ function Root(props: FileUploadRootProps): ReactNode {
             // Put back the files shown, then report the default; the input follows the files
             // once they change.
             if (hidden) writeInputFiles(hidden, api.acceptedFiles);
-            value.reset(() => api.setFiles(value.defaultValue ?? []));
+            value.reset(() => api.resetFiles(value.defaultValue ?? []));
         },
     });
     const scope = useComponent(fileUploadAnatomy, {

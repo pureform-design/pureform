@@ -48,8 +48,13 @@ export function parseNumber(
         : {};
     try {
         const parts = new Intl.NumberFormat(locale, {
+            ...options,
             ...numberingOption,
             minimumFractionDigits: 1,
+            maximumFractionDigits: Math.max(
+                2,
+                options.maximumFractionDigits ?? 2,
+            ),
             useGrouping: true,
         }).formatToParts(-12345.6);
         group = parts.find((p) => p.type === "group")?.value ?? ",";
@@ -264,6 +269,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     target: "idle",
                     actions: ["clampAndFormat", "notifyBlur"],
                 },
+                "INPUT.WHEEL": {
+                    guard: "canWheel",
+                    actions: ["handleWheel"],
+                },
                 "TRIGGER.PRESS_DOWN": [
                     {
                         guard: "canStartSpin",
@@ -288,6 +297,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 "SPIN.START": {
                     target: "spinning",
                 },
+                "INPUT.WHEEL": {
+                    guard: "canWheel",
+                    actions: ["handleWheel"],
+                },
                 "TRIGGER.PRESS_UP": [
                     {
                         guard: "shouldReturnToFocused",
@@ -309,6 +322,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
         spinning: {
             effects: ["spinInterval"],
             on: {
+                "INPUT.WHEEL": {
+                    guard: "canWheel",
+                    actions: ["handleWheel"],
+                },
                 "TRIGGER.PRESS_UP": [
                     {
                         guard: "shouldReturnToFocused",
@@ -332,6 +349,14 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
         guards: {
             isInteractive({ prop, context }) {
                 return (
+                    !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
+                    !prop("readOnly")
+                );
+            },
+            canWheel({ prop, context }) {
+                return (
+                    Boolean(prop("allowMouseWheel")) &&
                     !prop("disabled") &&
                     !context.get("fieldsetDisabled") &&
                     !prop("readOnly")
@@ -513,6 +538,32 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 const next = stepNumber(
                     current,
                     -1,
+                    step,
+                    min,
+                    max,
+                    allowOverflow,
+                );
+                context.set("value", formatNumber(next, locale, formatOptions));
+            },
+            handleWheel({ context, prop, event }) {
+                if (event.type !== "INPUT.WHEEL") return;
+                event.preventDefault?.();
+                if (event.deltaY === 0) return;
+                const direction = event.deltaY < 0 ? 1 : -1;
+                const locale = prop("locale") ?? "en-US";
+                const formatOptions = prop("formatOptions");
+                const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
+                const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
+                const step = prop("step") ?? defaultStepFor(formatOptions);
+                const allowOverflow = Boolean(prop("allowOverflow"));
+                const current = parseNumber(
+                    context.get("value"),
+                    locale,
+                    formatOptions,
+                );
+                const next = stepNumber(
+                    current,
+                    direction,
                     step,
                     min,
                     max,

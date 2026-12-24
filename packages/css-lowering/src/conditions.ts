@@ -34,9 +34,9 @@ const { hover, pressed, dragged, filled, mirrored, overflowing, descending } =
 // so an empty input without a visible placeholder uses a single space (`placeholder=" "`).
 const HAS_VALUE = [
     ":is(input, textarea):not(:placeholder-shown)",
-    ':is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])',
+    ':where(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))',
     ":has(:is(input, textarea):not(:placeholder-shown))",
-    ':has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "]))',
+    ':where(:has(:is(input, textarea)[placeholder]:not([placeholder=""]):not([placeholder=" "])))',
 ].join(", ");
 
 // aria-pressed marks a toggle button (a filter chip) and aria-current the current page in

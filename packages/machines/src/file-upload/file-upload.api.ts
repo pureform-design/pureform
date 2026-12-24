@@ -29,6 +29,9 @@ export function connect(service: FileUploadService): FileUploadApi {
         setFiles(files: File[]) {
             send({ type: "FILES.SET", files });
         },
+        resetFiles(files: File[]) {
+            send({ type: "FILES.RESET", files });
+        },
         clearFiles() {
             send({ type: "FILES.CLEAR" });
         },

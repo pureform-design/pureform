@@ -275,6 +275,10 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         props.value === undefined ? undefined : props.value.join(","),
     );
     const syncing = useRef(false);
+    const isCompleteDate = (iso: string) =>
+        iso !== "" &&
+        Number(iso.slice(0, 4)) >= 1000 &&
+        isSelectableDate(iso, props);
     const service = useMachine(dateInput.machine, {
         id: generatedId,
         dir,
@@ -294,12 +298,14 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         invalid: props.error !== undefined || !!props.invalid,
         onValueChange: (details) => {
             if (syncing.current) return;
-            const valid = details.valueAsString.filter(
-                (iso) => iso !== "" && isSelectableDate(iso, props),
-            );
+            const valid = details.valueAsString.filter(isCompleteDate);
             const nextKey = valid.join(",");
-            if (nextKey === lastEmitted.current) return;
-            lastEmitted.current = nextKey;
+            const controlled = props.value !== undefined;
+            const committedKey = controlled
+                ? props.value.join(",")
+                : lastEmitted.current;
+            if (nextKey === committedKey) return;
+            if (!controlled) lastEmitted.current = nextKey;
             props.onValueChange?.({ value: valid });
         },
     });
@@ -323,9 +329,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
             }
         }
     }, [controlledKey, controlledValue, service]);
-    const value = api.valueAsString.filter(
-        (iso) => iso !== "" && isSelectableDate(iso, props),
-    );
+    const value = api.valueAsString.filter(isCompleteDate);
     const focused = service.state.matches("focused");
     const activeSegment = service.context.get("activeSegment");
     const digitBuffer = service.context.get("digitBuffer");

@@ -538,6 +538,7 @@ export function connectDatePickerWeb(
             return normalize({
                 ...parts.tableHead.attrs,
                 dir: api.dir,
+                "aria-hidden": true,
                 "data-view": props.view ?? api.view,
             });
         },
