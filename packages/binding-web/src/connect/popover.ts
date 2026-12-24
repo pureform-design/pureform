@@ -65,7 +65,7 @@ const controllers = new WeakMap<object, PopoverController>();
 
 function syncAriaRefs(service: PopoverService, ctrl: PopoverController): void {
     const content = ctrl.contentEl;
-    if (!content) return;
+    if (!content || service.state.get() !== "open") return;
     const id = service.prop("id");
     const ids = service.prop("ids");
     const titleId = ids?.title ?? `popover:${id}:title`;
@@ -374,8 +374,10 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
         },
 
         getContentProps() {
-            const hasTitle = Boolean(ctrl.titleEl);
-            const hasDescription = Boolean(ctrl.descriptionEl);
+            const hasTitle =
+                !api.open || !ctrl.contentEl || Boolean(ctrl.titleEl);
+            const hasDescription =
+                !api.open || !ctrl.contentEl || Boolean(ctrl.descriptionEl);
             return {
                 id: contentId,
                 role: "dialog",
