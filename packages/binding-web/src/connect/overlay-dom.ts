@@ -572,6 +572,9 @@ export function trackFloatingPosition(
         if (!anchor || !positioner || !win) return;
 
         const anchorRect = anchor.getBoundingClientRect();
+        if (options.sameWidth) {
+            positioner.style.width = `${anchorRect.width}px`;
+        }
         const floatingRect = positioner.getBoundingClientRect();
         const mainOffset = options.offset?.mainAxis ?? options.gutter ?? 8;
         const crossOffset = options.offset?.crossAxis ?? 0;
@@ -680,23 +683,26 @@ export function trackFloatingPosition(
         let x = pos.x;
         let y = pos.y;
         if (options.shift !== false) {
-            x = Math.max(
-                padding,
-                Math.min(
-                    x,
-                    Math.max(padding, viewportW - floatingRect.width - padding),
-                ),
-            );
-            y = Math.max(
-                padding,
-                Math.min(
-                    y,
-                    Math.max(
-                        padding,
-                        viewportH - floatingRect.height - padding,
-                    ),
-                ),
-            );
+            if (floatingRect.width <= viewportW - 2 * padding) {
+                x = Math.max(
+                    padding,
+                    Math.min(x, viewportW - floatingRect.width - padding),
+                );
+            } else {
+                const minX = Math.min(0, viewportW - floatingRect.width);
+                const maxX = Math.max(0, viewportW - floatingRect.width);
+                x = Math.max(minX, Math.min(x, maxX));
+            }
+            if (floatingRect.height <= viewportH - 2 * padding) {
+                y = Math.max(
+                    padding,
+                    Math.min(y, viewportH - floatingRect.height - padding),
+                );
+            } else {
+                const minY = Math.min(0, viewportH - floatingRect.height);
+                const maxY = Math.max(0, viewportH - floatingRect.height);
+                y = Math.max(minY, Math.min(y, maxY));
+            }
         }
 
         const strategy = options.strategy ?? "absolute";

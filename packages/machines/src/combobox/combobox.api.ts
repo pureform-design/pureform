@@ -11,6 +11,7 @@ export function createApi<T = unknown>(
     const id = service.prop("id");
     const ids = service.prop("ids");
     const collection = service.prop("collection");
+    const disabled = service.prop("disabled");
     const open = service.state.hasTag("open");
     const value = service.context.get("value");
     const inputValue = service.context.get("inputValue");
@@ -31,7 +32,7 @@ export function createApi<T = unknown>(
         highlightedValue,
         highlightedItem,
         currentPlacement,
-        disabled: service.prop("disabled"),
+        disabled,
         readOnly: service.prop("readOnly"),
         invalid: service.prop("invalid"),
         required: service.prop("required"),
@@ -88,7 +89,7 @@ export function createApi<T = unknown>(
             const itemValue = collection.getItemValue(props.item) ?? "";
             return {
                 value: itemValue,
-                disabled: collection.getItemDisabled(props.item),
+                disabled: disabled || collection.getItemDisabled(props.item),
                 selected: value.includes(itemValue),
                 highlighted: highlightedValue === itemValue,
             };

@@ -107,6 +107,9 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 teardown();
                 return;
             }
+            if (srv.prop("disabled")) {
+                endItemInteractions(srv.refs);
+            }
             if (disableLayer) {
                 teardownOverlay();
                 return;

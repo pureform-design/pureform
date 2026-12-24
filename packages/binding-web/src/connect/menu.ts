@@ -676,6 +676,11 @@ export function connectMenuWeb(
                         return;
                     }
                     if (event.key === "Tab") {
+                        const hasTabbableItems =
+                            ctrl.contentEl?.querySelector(
+                                '[role^="menuitem"][tabindex]:not([tabindex="-1"]):not([data-disabled])',
+                            ) != null;
+                        if (hasTabbableItems) return;
                         let root: menu.Service = service;
                         let p = root.refs.get("parent");
                         while (p) {
@@ -765,6 +770,17 @@ export function connectMenuWeb(
                 "data-scope": "menu",
                 "data-part": "item",
                 ...handlers,
+                onFocus(event: FocusEvent) {
+                    (
+                        handlers.onFocus as
+                            | ((e: FocusEvent) => void)
+                            | undefined
+                    )?.(event);
+                    if (disabled) return;
+                    if (api.highlightedValue !== props.value) {
+                        api.setHighlightedValue(props.value);
+                    }
+                },
                 onPointerMove() {
                     if (disabled) return;
                     closeOpenChildrenExcept();
@@ -817,6 +833,17 @@ export function connectMenuWeb(
                 "data-scope": "menu",
                 "data-part": "item",
                 ...handlers,
+                onFocus(event: FocusEvent) {
+                    (
+                        handlers.onFocus as
+                            | ((e: FocusEvent) => void)
+                            | undefined
+                    )?.(event);
+                    if (disabled) return;
+                    if (api.highlightedValue !== props.value) {
+                        api.setHighlightedValue(props.value);
+                    }
+                },
                 onPointerMove() {
                     if (disabled) return;
                     closeOpenChildrenExcept();
@@ -869,6 +896,16 @@ export function connectMenuWeb(
                 "data-part": "trigger-item",
                 ref: childCtrl?.setTriggerEl,
                 ...handlers,
+                onFocus(event: FocusEvent) {
+                    (
+                        handlers.onFocus as
+                            | ((e: FocusEvent) => void)
+                            | undefined
+                    )?.(event);
+                    if (api.highlightedValue !== triggerId) {
+                        api.setHighlightedValue(triggerId);
+                    }
+                },
                 onPointerMove() {
                     closeOpenChildrenExcept(childApi.service);
                     if (api.highlightedValue !== triggerId) {
