@@ -2523,7 +2523,13 @@ export function Page() {
                             <h2 class={d.headline} id="dialog-title">
                                 Discard draft?
                             </h2>
-                            <p class={d.body} style={{ margin: 0 }}>
+                            <p
+                                class={d.body}
+                                style={{
+                                    "margin-inline": 0,
+                                    "margin-block-end": 0,
+                                }}
+                            >
                                 This removes the draft from your device. You
                                 can't undo it.
                             </p>

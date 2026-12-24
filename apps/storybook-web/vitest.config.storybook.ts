@@ -27,12 +27,13 @@ export default defineConfig({
             optimizeDeps: {
                 include: [
                     "storybook/theming",
+                    "@pureform/solid > @zag-js/core",
+                    "@pureform/solid > @zag-js/utils",
                     ...zagOptimizeDeps({
-                        via: [
-                            "@pureform/react",
-                            "@pureform/solid",
-                            "@pureform/machines",
-                        ],
+                        via: ["@pureform/react", "@pureform/machines"],
+                    }),
+                    ...zagOptimizeDeps({
+                        via: ["@pureform/solid", "@pureform/machines"],
                     }),
                 ],
             },
