@@ -23,6 +23,9 @@ import type {
     StepperVariantProps,
 } from "@pureform/binding-core";
 import type { Indication } from "@pureform/binding-core/indication";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as stepper from "@pureform/machines/stepper";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { Expanding } from "../expand";
@@ -33,7 +36,7 @@ import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizo
 import { IconSlot, iconSlot } from "../icon-style";
 import { ownText } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { PartSlots } from "../slot-props";
@@ -279,14 +282,20 @@ function StepperImpl(props: StepperProps): ReactNode {
         "stepper",
         selection,
     );
-    const [step, setStep] = useControllable(
-        "Stepper",
-        "step",
-        props.step,
-        props.defaultStep,
-        props.onStepChange,
-        0,
-    );
+    const machineId = useId();
+    const service = useMachine(stepper.machine, {
+        id: machineId,
+        step: props.step,
+        defaultStep: props.defaultStep ?? 0,
+        count: props.items.length,
+        linear: props.linear,
+        orientation:
+            props.orientation === "vertical" ? "vertical" : "horizontal",
+        onStepChange: props.onStepChange,
+    });
+    const api = stepper.createApi(service);
+    const step = api.value;
+    const setStep = (next: number) => api.setStep(next);
     const id = (part: StepperPart) =>
         testIdOf(stepperAnatomy, part, props.testId);
     const slot = nativeSlots(props);

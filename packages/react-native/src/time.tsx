@@ -10,15 +10,11 @@ import type {
 } from "@pureform/anatomy";
 import type { TimeBehaviorProps } from "@pureform/binding-core";
 import type { Indication } from "@pureform/binding-core/indication";
-import {
-    localeHourCycle,
-    localePeriods,
-    MIDNIGHT,
-    formatTime,
-    parseTime,
-} from "@pureform/machines/time-picker";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as timePicker from "@pureform/machines/time-picker";
+import { localeHourCycle, localePeriods } from "@pureform/machines/time-picker";
 import type { HourCycle, Time } from "@pureform/machines/time-picker";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId } from "react";
 
 import { useSurfaceIndication } from "./indication";
 import { testIdOf, withEngine } from "./parts";
@@ -30,19 +26,22 @@ import { useComponentSlots } from "./styles";
 export function useTime(
     props: TimeBehaviorProps,
 ): readonly [Time, (time: Time) => void] {
-    const [own, setOwn] = useState(
-        () => parseTime(props.defaultValue) ?? MIDNIGHT,
-    );
-    const time =
-        props.value === undefined ? own : (parseTime(props.value) ?? MIDNIGHT);
-    const interactive = !props.disabled && !props.readOnly;
-    const set = (next: Time) => {
-        if (!interactive) return;
-        if (next.hour === time.hour && next.minute === time.minute) return;
-        if (props.value === undefined) setOwn(next);
-        props.onValueChange?.({ value: formatTime(next) });
-    };
-    return [time, set];
+    const machineId = useId();
+    const service = useMachine(timePicker.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue,
+        onValueChange: props.onValueChange
+            ? ({ value }) => props.onValueChange?.({ value })
+            : undefined,
+        hourCycle: props.hourCycle,
+        locale: props.locale,
+        disabled: props.disabled,
+        readOnly: props.readOnly,
+        translations: props.translations,
+    });
+    const api = timePicker.createApi(service);
+    return [api.time, api.setTime];
 }
 
 /** The clock and the period names, from the props or the locale. */

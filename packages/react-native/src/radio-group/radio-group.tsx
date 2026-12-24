@@ -14,7 +14,9 @@ import type {
     RadioVariantProps,
 } from "@pureform/binding-core";
 import type { Indication } from "@pureform/binding-core/indication";
-import { createContext, memo, useContext, useMemo } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as radioGroup from "@pureform/machines/radio-group";
+import { createContext, memo, useContext, useId, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { useCheckKeys } from "../check-keys";
@@ -22,7 +24,6 @@ import { overDefaults } from "../defaults";
 import { useSurfaceIndication } from "../indication";
 import {
     testIdOf,
-    useControllable,
     useStableCallback,
     useStableSelection,
     withEngine,
@@ -191,16 +192,20 @@ export function RadioGroup(props: RadioGroupProps): ReactNode {
     const { styles: s, views: v } = useComponentSlots<"root">("radioGroup", {
         orientation: props.orientation,
     });
-    const [value, setValue] = useControllable<"value", string | null>(
-        "RadioGroup",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        null,
-    );
+    const machineId = useId();
+    const service = useMachine(radioGroup.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? null,
+        disabled: props.disabled,
+        invalid: props.invalid,
+        orientation,
+        onValueChange: props.onValueChange,
+    });
+    const api = radioGroup.createApi(service);
+    const value = api.value;
     const pick = useStableCallback((next: string) => {
-        if (next !== value) setValue(next);
+        api.setValue(next);
     });
     const variants = useStableSelection({
         ...(props.color === undefined ? {} : { color: props.color }),

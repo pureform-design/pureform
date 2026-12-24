@@ -7,7 +7,6 @@ import { paginatorAnatomy } from "@pureform/anatomy";
 import {
     DEFAULT_PAGE_SIZE,
     paginatorClampPage,
-    paginatorPageAfterSize,
     paginatorPageSizes,
     paginatorRange,
     paginatorRangeLabel,
@@ -20,11 +19,13 @@ import type {
     PaginatorPart,
     PaginatorRootOwnProps,
 } from "@pureform/binding-core";
-import { useRef } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as paginator from "@pureform/machines/paginator";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { IconButton } from "../icon-button/icon-button";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { ProvidedTokens } from "../provided-tokens";
 import { Select } from "../select/select";
 import type { SelectProps } from "../select/select";
@@ -72,31 +73,20 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
         paginatorSelection(props),
     );
     const count = Math.max(props.count ?? 0, 0);
-    const [pageSize, setPageSize] = useControllable(
-        "Paginator",
-        "pageSize",
-        props.pageSize,
-        props.defaultPageSize,
-        props.onPageSizeChange,
-        DEFAULT_PAGE_SIZE,
-    );
-    // The page size a page change reports: the new one, when the change comes with it.
-    const reported = useRef(pageSize);
-    // oxlint-disable-next-line react/refs -- the latest value for callbacks and gestures that run after render
-    reported.current = pageSize;
-    const [rawPage, setPage] = useControllable(
-        "Paginator",
-        "page",
-        props.page,
-        props.defaultPage,
-        (details) =>
-            props.onPageChange?.({
-                page: details.page,
-                pageSize: reported.current,
-            }),
-        1,
-    );
-    const page = paginatorClampPage(rawPage, count, pageSize);
+    const machineId = useId();
+    const service = useMachine(paginator.machine, {
+        id: machineId,
+        count,
+        page: props.page,
+        defaultPage: props.defaultPage ?? 1,
+        pageSize: props.pageSize,
+        defaultPageSize: props.defaultPageSize ?? DEFAULT_PAGE_SIZE,
+        onPageChange: props.onPageChange,
+        onPageSizeChange: props.onPageSizeChange,
+    });
+    const api = paginator.createApi(service);
+    const pageSize = api.pageSize;
+    const page = paginatorClampPage(api.page, count, pageSize);
     const pages = paginatorTotalPages(count, pageSize);
     const id = (part: PaginatorPart) =>
         testIdOf(paginatorAnatomy, part, props.testId);
@@ -104,14 +94,11 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
     const words = props.translations;
     const go = (next: number) => {
         const target = paginatorClampPage(next, count, pageSize);
-        if (target !== page) setPage(target);
+        if (target !== page) api.setPage(target);
     };
     const choose = (size: number) => {
         if (size === pageSize) return;
-        const target = paginatorPageAfterSize(page, pageSize, size);
-        reported.current = size;
-        setPageSize(size);
-        if (target !== page) setPage(target);
+        api.setPageSize(size);
     };
     const first = page <= 1;
     const last = page >= pages;

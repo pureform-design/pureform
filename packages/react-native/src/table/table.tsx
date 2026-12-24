@@ -15,7 +15,6 @@ import {
     tableSelection,
 } from "@pureform/binding-core";
 import type {
-    ChangeDetails,
     TableCellInstance,
     TableColumn,
     TableColumnInstance,
@@ -26,22 +25,17 @@ import type {
     TableRowInstance,
     TableSort,
 } from "@pureform/binding-core";
-import {
-    arrowDirection,
-    nextSort,
-    selectAllState,
-    sortRows,
-    toggleAll,
-    toggleRow,
-} from "@pureform/machines/table";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as table from "@pureform/machines/table";
+import { arrowDirection, sortRows } from "@pureform/machines/table";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Checkbox } from "../checkbox";
 import type { CheckboxProps } from "../checkbox";
 import { Glyph, IconSlot, iconSlot } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { PartSlots } from "../slot-props";
 import type { InnerPropsOf, NativeSlotProps } from "../slot-props";
@@ -300,36 +294,6 @@ function BodyRow<Row>(props: {
 
 function TableImpl<Row>(props: TableProps<Row>): ReactNode {
     const nativeSlots = useNativeSlotReader("dataTable");
-    const [sort, setSort] = useControllable<"sort", TableSort | null>(
-        "Table",
-        "sort",
-        props.sort,
-        props.defaultSort,
-        props.onSortChange as
-            | ((details: ChangeDetails<"sort", TableSort | null>) => void)
-            | undefined,
-        null,
-    );
-    const [selection, setSelection] = useControllable<
-        "selection",
-        readonly string[]
-    >(
-        "Table",
-        "selection",
-        props.selection,
-        props.defaultSelection,
-        props.onSelectionChange as
-            | ((details: ChangeDetails<"selection", readonly string[]>) => void)
-            | undefined,
-        [],
-    );
-    const registry = tableSelection(props);
-    const { styles: s, views: v } = useComponentSlots<TablePart>(
-        "dataTable",
-        registry,
-    );
-    const id: Id = (part) => testIdOf(dataTableAnatomy, part, props.testId);
-    const slot = nativeSlots(props);
     const columns = props.columns ?? [];
     const selectable = props.selectionMode !== undefined;
     const entries = (props.rows ?? []).map((row, index) => ({
@@ -337,14 +301,40 @@ function TableImpl<Row>(props: TableProps<Row>): ReactNode {
         value: tableRowValue(row, index, props.rowValue),
     }));
     const values = entries.map((entry) => entry.value);
+    const machineId = useId();
+    const service = useMachine(table.machine, {
+        id: machineId,
+        sort: props.sort,
+        defaultSort: props.defaultSort,
+        onSortChange: props.onSortChange,
+        sortStart: props.sortStart,
+        sortClearable: props.sortClearable,
+        selectionMode: props.selectionMode,
+        selection: props.selection ? [...props.selection] : undefined,
+        defaultSelection: props.defaultSelection
+            ? [...props.defaultSelection]
+            : undefined,
+        onSelectionChange: props.onSelectionChange,
+        rows: values,
+        translations: props.translations,
+    });
+    const api = table.createApi(service);
+    const sort = api.sort;
+    const registry = tableSelection(props);
+    const { styles: s, views: v } = useComponentSlots<TablePart>(
+        "dataTable",
+        registry,
+    );
+    const id: Id = (part) => testIdOf(dataTableAnatomy, part, props.testId);
+    const slot = nativeSlots(props);
     const sortColumn = columns.find((each) => each.id === sort?.column);
     const rows = sortColumn
         ? sortRows(entries, sort, (entry) =>
               tableCellValue(sortColumn, entry.row),
           )
         : entries;
-    const selectAll = props.translations?.selectAll ?? "Select all rows";
-    const selectRow = props.translations?.selectRow ?? "Select row";
+    const selectAll = api.translations.selectAll;
+    const selectRow = api.translations.selectRow;
     const hasFooter = columns.some((column) => isPresent(column.footer));
     const eachHeader =
         slot.each("headerCell") ||
@@ -415,12 +405,8 @@ function TableImpl<Row>(props: TableProps<Row>): ReactNode {
                                 <Checkbox
                                     {...props.checkboxProps}
                                     aria-label={selectAll}
-                                    checked={selectAllState(selection, values)}
-                                    onCheckedChange={() =>
-                                        setSelection(
-                                            toggleAll(selection, values),
-                                        )
-                                    }
+                                    checked={api.selectAll}
+                                    onCheckedChange={() => api.toggleAll()}
                                 />
                             ) : null}
                         </v.selectionCell.View>
@@ -453,17 +439,7 @@ function TableImpl<Row>(props: TableProps<Row>): ReactNode {
                                     slot={slot}
                                     instance={header}
                                     start={props.sortStart}
-                                    onPress={() =>
-                                        setSort(
-                                            nextSort(sort, column.id, {
-                                                start:
-                                                    props.sortStart ??
-                                                    "ascending",
-                                                clearable:
-                                                    props.sortClearable ?? true,
-                                            }),
-                                        )
-                                    }
+                                    onPress={() => api.toggleSort(column.id)}
                                 />
                             </v.headerCell.View>
                         ) : (
@@ -494,17 +470,9 @@ function TableImpl<Row>(props: TableProps<Row>): ReactNode {
                         index={index}
                         striped={props.striped}
                         selectable={selectable}
-                        selected={selection.includes(entry.value)}
+                        selected={api.isSelected(entry.value)}
                         selectLabel={selectRow}
-                        onToggle={() =>
-                            setSelection(
-                                toggleRow(
-                                    selection,
-                                    entry.value,
-                                    props.selectionMode,
-                                ),
-                            )
-                        }
+                        onToggle={() => api.toggleRow(entry.value)}
                         columns={columns}
                         id={id}
                         slot={slot}

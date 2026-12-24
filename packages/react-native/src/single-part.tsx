@@ -35,9 +35,11 @@ import type {
     SupportingTextVariantProps,
     TextVariantProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as avatar from "@pureform/machines/avatar";
 import type { Selected, Style } from "@pureform/rn-adapter/factory";
 import { useTokens } from "@pureform/rn-adapter/react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Image, Text as NativeText, View } from "react-native";
 import type {
@@ -134,14 +136,31 @@ function AvatarImpl(props: AvatarProps): ReactNode {
     const style = rootOf(selected);
     const Drawing = engine.Drawing;
     // The picture's load, per `src`: a new one starts over.
-    const [status, setStatus] = useState<{
-        src: string | undefined;
-        loaded: boolean;
-    }>({ src: props.src, loaded: false });
-    const loaded = status.src === props.src && status.loaded;
+    const machineId = useId();
+    const service = useMachine(avatar.machine, {
+        id: machineId,
+        onStatusChange: props.onStatusChange,
+    });
+    const api = avatar.createApi(service);
+    const [loadedSrc, setLoadedSrc] = useState<string>();
+    const prevSrc = useRef(props.src);
+    useEffect(() => {
+        if (prevSrc.current !== props.src) {
+            prevSrc.current = props.src;
+            setLoadedSrc(undefined);
+            api.setSrcChange();
+        }
+    }, [props.src, api]);
+    const loaded =
+        api.loaded && props.src !== undefined && loadedSrc === props.src;
     const settle = (next: "loaded" | "error") => {
-        setStatus({ src: props.src, loaded: next === "loaded" });
-        props.onStatusChange?.({ status: next });
+        if (next === "loaded") {
+            setLoadedSrc(props.src);
+            api.setLoaded();
+        } else {
+            setLoadedSrc(undefined);
+            api.setError();
+        }
     };
     return (
         <View

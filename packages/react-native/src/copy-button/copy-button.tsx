@@ -13,7 +13,9 @@ import type {
     IconButtonPart,
     InteractiveProps,
 } from "@pureform/binding-core";
-import { useEffect, useRef, useState } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as clipboard from "@pureform/machines/clipboard";
+import { useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo } from "react-native";
 import type { GestureResponderEvent } from "react-native";
@@ -40,19 +42,17 @@ export interface CopyButtonProps
 const DEFAULT_TIMEOUT = 3000;
 
 const webClipboard = (value: string): void | Promise<void> => {
-    const clipboard = (globalThis as { navigator?: { clipboard?: Clipboard } })
-        .navigator?.clipboard;
-    if (!clipboard) {
+    const nativeClipboard = (
+        globalThis as { navigator?: { clipboard?: Clipboard } }
+    ).navigator?.clipboard;
+    if (!nativeClipboard) {
         warnOnce(
             "pureform: CopyButton has no clipboard. Pass `copy`, for example `Clipboard.setString` from @react-native-clipboard/clipboard.",
         );
         throw new Error("no clipboard");
     }
-    return clipboard.writeText(value);
+    return nativeClipboard.writeText(value);
 };
-
-const asError = (cause: unknown): Error =>
-    cause instanceof Error ? cause : new Error(String(cause));
 
 /** An icon button that copies `value` and confirms it:
  *  `<CopyButton value={token} copy={Clipboard.setString} />`. */
@@ -70,16 +70,26 @@ export function CopyButton(props: CopyButtonProps): ReactNode {
         onPress,
         ...rest
     } = props;
-    const [copied, setCopied] = useState(false);
-    const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const mounted = useRef(true);
-    useEffect(() => {
-        mounted.current = true;
-        return () => {
-            mounted.current = false;
-            clearTimeout(timer.current);
-        };
-    }, []);
+    const machineId = useId();
+    const copiedValue = useRef(value);
+    const service = useMachine(clipboard.machine, {
+        id: machineId,
+        value,
+        timeout,
+        copy: async (text) => {
+            copiedValue.current = text;
+            await copy(text);
+        },
+        onCopyError,
+        onStatusChange: ({ copied }) => {
+            if (copied) {
+                onCopy?.(copiedValue.current);
+                AccessibilityInfo.announceForAccessibility(copiedLabel);
+            }
+        },
+    });
+    const api = clipboard.createApi(service);
+    const copied = api.copied;
     return (
         <IconButton
             {...rest}
@@ -91,26 +101,7 @@ export function CopyButton(props: CopyButtonProps): ReactNode {
             }
             onPress={(event: GestureResponderEvent) => {
                 onPress?.(event);
-                const written = () => {
-                    if (!mounted.current) return;
-                    setCopied(true);
-                    onCopy?.(value);
-                    AccessibilityInfo.announceForAccessibility(copiedLabel);
-                    clearTimeout(timer.current);
-                    timer.current = setTimeout(() => setCopied(false), timeout);
-                };
-                const denied = (cause: unknown) =>
-                    onCopyError?.({ value, error: asError(cause) });
-                let pending: void | Promise<void>;
-                try {
-                    pending = copy(value);
-                } catch (cause) {
-                    denied(cause);
-                    return;
-                }
-                // A synchronous copy (`Clipboard.setString`) shows at once.
-                if (pending instanceof Promise) pending.then(written, denied);
-                else written();
+                api.copy();
             }}
         />
     );

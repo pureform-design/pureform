@@ -15,14 +15,16 @@ import type {
     SelectionListItem,
     SelectionListRootOwnProps,
 } from "@pureform/binding-core";
-import { useMemo } from "react";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as selectionList from "@pureform/machines/selection-list";
+import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { overDefaults } from "../defaults";
 import { ListDefaults, ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import type { ListItemDefaults } from "../list/list";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -57,23 +59,37 @@ function SelectionListImpl(props: SelectionListProps): ReactNode {
         () => ({ density, color, leadingType }),
         [density, color, leadingType],
     );
-    const [value, setValue] = useControllable(
-        "SelectionList",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        [] as string[],
-    );
-    const { selectionMode, deselectable } = selectionListDefaults(props);
-    const press = (key: string) => {
-        const on = value.includes(key);
-        if (selectionMode === "multiple")
-            setValue(on ? value.filter((v) => v !== key) : [...value, key]);
-        else if (!on) setValue([key]);
-        else if (deselectable) setValue([]);
-    };
     const items = props.items ?? [];
+    const { selectionMode, deselectable } = selectionListDefaults(props);
+    const collection = useMemo(
+        () =>
+            selectionList.collection({
+                items,
+                itemToValue: (item) => item.value,
+                itemToString: (item) =>
+                    item.textValue ??
+                    (typeof item.headline === "string"
+                        ? item.headline
+                        : item.value),
+                isItemDisabled: (item) => Boolean(item.disabled),
+            }),
+        [items],
+    );
+    const machineId = useId();
+    const service = useMachine(selectionList.machine, {
+        id: machineId,
+        collection,
+        value: props.value,
+        defaultValue: props.defaultValue ?? [],
+        selectionMode,
+        deselectable,
+        disabled: props.disabled,
+        onValueChange: (details) =>
+            props.onValueChange?.({ value: [...details.value] }),
+    });
+    const api = selectionList.createApi(service);
+    const value = api.value;
+    const press = (key: string) => api.selectValue(key);
     const segmented = props.variant === "segmented";
     const id = (part: ListPart) => testIdOf(listAnatomy, part, props.testId);
     const slot = nativeSlots(props);

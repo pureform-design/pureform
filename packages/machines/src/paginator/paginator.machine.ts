@@ -152,12 +152,14 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
             setPageSize({ context, event, prop }) {
                 if (event.type !== "SET_PAGE_SIZE") return;
                 const size = Math.max(1, Math.floor(event.size));
+                const currentSize = context.get("pageSize");
+                const displayedPage = clampPage(
+                    context.get("page"),
+                    prop("count"),
+                    currentSize,
+                );
                 const nextPage = clampPage(
-                    pageAfterSize(
-                        context.get("page"),
-                        context.get("pageSize"),
-                        size,
-                    ),
+                    pageAfterSize(displayedPage, currentSize, size),
                     prop("count"),
                     size,
                 );

@@ -30,9 +30,13 @@ import type {
     TabsVariantProps,
 } from "@pureform/binding-core";
 import type { Indication } from "@pureform/binding-core/indication";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as dialog from "@pureform/machines/dialog";
+import * as navigation from "@pureform/machines/navigation";
+import * as tabs from "@pureform/machines/tabs";
 import type { SlideMotion } from "@pureform/rn-adapter/animated";
 import type { Selection } from "@pureform/styling";
-import { Fragment, memo, useEffect, useRef } from "react";
+import { Fragment, memo, useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import {
     Modal,
@@ -52,7 +56,6 @@ import { dismissTopOverlay, useDismiss } from "./overlay";
 import {
     testIdOf,
     unselectable,
-    useControllable,
     useStableCallback,
     useStableSelection,
     withEngine,
@@ -241,17 +244,25 @@ function TabsImpl(props: TabsProps): ReactNode {
     const nativeSlots = useNativeSlotReader("tabs");
     const slot = nativeSlots(props, TABS_KEYS);
     const icon = tabsHaveIcons(props.items);
-    const [value, setValue] = useControllable(
-        "Tabs",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        props.items[0]?.value ?? "",
-    );
+    const machineId = useId();
+    const service = useMachine(tabs.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? props.items[0]?.value ?? "",
+        onValueChange: (details) => {
+            if (details.value !== null) {
+                props.onValueChange?.({ value: details.value });
+            }
+        },
+    });
+    const api = tabs.createApi(service);
+    const value = api.value ?? props.items[0]?.value ?? "";
     const selection = useStableSelection(tabsSelection({ ...props, icon }));
     const pick = useStableCallback((next: string) => {
-        if (next !== value) setValue(next);
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+        api.setValue(next);
     });
     const {
         styles: s,
@@ -541,21 +552,29 @@ function NavigationImpl<C extends NavigationComponent>(
 ): ReactNode {
     const nativeSlots = useNativeSlotReader(props.name);
     const slot = nativeSlots(props);
-    const [value, setValue] = useControllable(
-        props.name,
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        props.items[0]?.value ?? "",
-    );
+    const machineId = useId();
+    const service = useMachine(navigation.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? props.items[0]?.value ?? "",
+        onValueChange: (details) => {
+            if (details.value !== null) {
+                props.onValueChange?.({ value: details.value });
+            }
+        },
+    });
+    const api = navigation.createApi(service);
+    const value = api.value;
     const selection = useStableSelection(
         navigationSelection(
             props as unknown as NavigationProps<NavigationComponent>,
         ) as Record<string, unknown>,
     );
     const pick = useStableCallback((next: string) => {
-        if (next !== value) setValue(next);
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+        api.clickItem(next);
     });
     const { styles: s, views: v } = useComponentSlots<NavigationPart>(
         props.name,
@@ -673,14 +692,20 @@ function ModalRail(props: NavigationRailProps): ReactNode {
         closeOnInteractOutside = true,
         ...rail
     } = props;
-    const [open, setOpen] = useControllable(
-        "NavigationRail",
-        "open",
-        props.open,
-        defaultOpen,
+    const machineId = useId();
+    const service = useMachine(dialog.machine, {
+        id: machineId,
+        open: props.open,
+        defaultOpen: defaultOpen ?? false,
+        closeOnEscape,
+        closeOnInteractOutside,
         onOpenChange,
-        false,
-    );
+    });
+    const api = dialog.createApi(service);
+    const open = api.open;
+    const setOpen = useStableCallback((next: boolean) => {
+        api.setOpen(next);
+    });
     const layer = useLayer("dialog");
     const slot = nativeSlots(props);
     const scrimSlot = scrimSlots(props);

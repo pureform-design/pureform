@@ -15,12 +15,15 @@ import type {
     AccordionVariantProps,
     IndicationProps,
 } from "@pureform/binding-core";
+import { useMachine } from "@pureform/fsm-react-native";
+import * as accordion from "@pureform/machines/accordion";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { Expanding } from "../expand";
 import { iconParts, ownText } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
-import { testIdOf, useControllable, withEngine } from "../parts";
+import { testIdOf, withEngine } from "../parts";
 import { resolveText } from "../resolve-text";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps, PartSlots } from "../slot-props";
@@ -178,47 +181,59 @@ function Item(props: ItemProps): ReactNode {
 function AccordionImpl(props: AccordionProps): ReactNode {
     const nativeSlots = useNativeSlotReader("accordion");
     const slot = nativeSlots(props);
-    const [value, setValue] = useControllable<"value", string[]>(
-        "Accordion",
-        "value",
-        props.value,
-        props.defaultValue,
-        props.onValueChange,
-        [],
-    );
+    const machineId = useId();
+    const service = useMachine(accordion.machine, {
+        id: machineId,
+        value: props.value,
+        defaultValue: props.defaultValue ?? [],
+        multiple: props.multiple,
+        collapsible: props.collapsible ?? true,
+        disabled: props.disabled,
+        onValueChange: props.onValueChange,
+    });
+    const api = accordion.createApi(service);
     const { styles: s, views: v } = useComponentSlots<AccordionPart>(
         "accordion",
         accordionSelection(props),
     );
-    const collapsible = props.collapsible ?? true;
-    const toggle = (item: string) => {
-        if (value.includes(item)) {
-            if (collapsible || value.length > 1)
-                setValue(value.filter((open) => open !== item));
-            return;
-        }
-        setValue(props.multiple ? [...value, item] : [item]);
-    };
     return (
         <v.root.View
             {...slot.props("root")}
             style={slot.style("root", s.root)}
             testID={testIdOf(accordionAnatomy, "root", props.testId)}
         >
-            {props.items.map((item, index) => (
-                <Item
-                    slot={slot}
-                    key={item.value}
-                    item={item}
-                    index={index}
-                    selection={props}
-                    expanded={value.includes(item.value)}
-                    disabled={!!(item.disabled || props.disabled)}
-                    onToggle={() => toggle(item.value)}
-                    indication={props.indication}
-                    testId={props.testId}
-                />
-            ))}
+            {props.items.map((item, index) => {
+                const state = api.getItemState({
+                    value: item.value,
+                    disabled: item.disabled,
+                });
+                return (
+                    <Item
+                        slot={slot}
+                        key={item.value}
+                        item={item}
+                        index={index}
+                        selection={props}
+                        expanded={state.expanded}
+                        disabled={state.disabled}
+                        onToggle={() => {
+                            if (
+                                props.multiple &&
+                                props.collapsible === false &&
+                                state.expanded &&
+                                api.value.length <= 1
+                            )
+                                return;
+                            service.send({
+                                type: "TRIGGER.CLICK",
+                                value: item.value,
+                            });
+                        }}
+                        indication={props.indication}
+                        testId={props.testId}
+                    />
+                );
+            })}
         </v.root.View>
     );
 }

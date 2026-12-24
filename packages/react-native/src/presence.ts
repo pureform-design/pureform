@@ -10,6 +10,8 @@
 // engine reports (Animated's completion, Reanimated's `onCSSAnimationEnd`), so a `Modal` or the
 // surface itself goes only then.
 
+import { useMachine } from "@pureform/fsm-react-native";
+import * as presenceMachine from "@pureform/machines/presence";
 import { slowSpring } from "@pureform/rn-adapter/animated";
 import type {
     PresenceDriver,
@@ -549,17 +551,23 @@ export function useOverlayPresence(
         () => (moves ? engine.presence?.() : undefined),
         [engine, moves],
     );
-    const [present, setPresent] = useState(shownNow);
-    if (shownNow && !present) setPresent(true);
-    const shown = shownNow || present;
+    const presenceService = useMachine(presenceMachine.machine, {
+        present: shownNow,
+        immediate: !driver,
+    });
+    const presenceApi = presenceMachine.createApi(presenceService);
+    const shown = shownNow || presenceApi.present;
     const latest = useRef(phase);
     const entered = useRef(onEntered);
+    const presenceRef = useRef(presenceService);
     useLayoutEffect(() => {
         latest.current = phase;
         entered.current = onEntered;
+        presenceRef.current = presenceService;
     });
     const done = useCallback((ended: PresencePhase) => {
-        if (ended === "exit" && latest.current === "exit") setPresent(false);
+        if (ended === "exit" && latest.current === "exit")
+            presenceRef.current.send({ type: "ANIMATION.END" });
         if (ended === "enter" && latest.current === "enter")
             entered.current?.();
     }, []);
@@ -568,6 +576,11 @@ export function useOverlayPresence(
     // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     const measuring = sized && phase === "enter" && held.current === undefined;
     useLayoutEffect(() => {
+        // Ensure the presence machine has started and committed `present: shownNow` before the
+        // animation driver runs (on native React Native, useMachine commits props in useEffect).
+        const svc = presenceRef.current;
+        if (svc.getStatus() === "NotStarted") svc.start();
+        svc.updateProps({ present: shownNow, immediate: !driver });
         // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
         if (!shown || measuring) return;
         if (!driver) {
@@ -580,7 +593,7 @@ export function useOverlayPresence(
         if (Math.max(step.duration, step.fade?.duration ?? 0) <= 0) done(phase);
         return stop;
         // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
-    }, [driver, resolved, phase, shown, measuring, done]);
+    }, [driver, resolved, phase, shown, shownNow, measuring, done]);
     if (!driver) return { present: shownNow, style: STILL, props: STILL };
     // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     if (measuring)
