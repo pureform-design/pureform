@@ -192,6 +192,16 @@ describe("selection-list machine (headless)", () => {
         // Shift+click selects enabled range (skipping disabled "sent")
         t.send({ type: "ITEM.CLICK", value: "archive", shiftKey: true });
         expect(t.context("value")).toEqual(["inbox", "starred", "archive"]);
+
+        // Plain click on an already-selected item replaces selection with just that item
+        t.send({ type: "ITEM.CLICK", value: "inbox" });
+        expect(t.context("value")).toEqual(["inbox"]);
+        t.send({ type: "ITEM.CLICK", value: "inbox" });
+        expect(t.context("value")).toEqual(["inbox"]);
+
+        // Programmatic / keyboard ITEM.SELECT replaces selection in extended mode
+        t.send({ type: "ITEM.SELECT", value: "starred" });
+        expect(t.context("value")).toEqual(["starred"]);
         t.stop();
     });
 });

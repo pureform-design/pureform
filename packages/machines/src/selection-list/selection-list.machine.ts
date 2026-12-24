@@ -271,12 +271,9 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                 },
                 selectItem({ context, event, prop }) {
                     if (event.type !== "ITEM.SELECT") return;
-                    applySelect(
-                        context,
-                        prop,
-                        event.value,
-                        Boolean(event.replace),
-                    );
+                    const replace =
+                        event.replace ?? prop("selectionMode") === "extended";
+                    applySelect(context, prop, event.value, replace);
                 },
                 clickItem({ context, event, prop }) {
                     if (event.type !== "ITEM.CLICK") return;
@@ -387,10 +384,17 @@ function applySelect(
     const current = context.get("value");
     const alreadySelected = current.includes(target);
 
-    if (mode === "single" || replace) {
+    if (mode === "single") {
         if (alreadySelected && prop("deselectable")) {
             context.set("value", []);
         } else if (!alreadySelected || current.length !== 1) {
+            context.set("value", [target]);
+        }
+        return;
+    }
+
+    if (replace) {
+        if (!alreadySelected || current.length !== 1) {
             context.set("value", [target]);
         }
         return;
