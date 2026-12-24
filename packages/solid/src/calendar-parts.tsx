@@ -27,6 +27,7 @@ import {
     scrollCellIntoList,
     slidePage,
 } from "@pureform/binding-web";
+import type { DatePickerWebApi } from "@pureform/binding-web";
 import * as datePicker from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -42,7 +43,6 @@ import {
 import { useControllable } from "./controllable";
 import { ChevronEndIcon, ChevronStartIcon } from "./glyphs";
 import { useInteractionHandlers, useOwnInteractionSource } from "./interaction";
-import type { PropTypes } from "./internal/zag";
 import { useComponent } from "./parts";
 import type { PartScope, SlotPropsOf } from "./parts";
 import { combinePartProps } from "./props";
@@ -51,7 +51,7 @@ import type { PartProps } from "./props";
 /** What the calendar parts read of Root's context. */
 export interface CalendarContext {
     readonly scope: PartScope<ComponentAnatomy>;
-    readonly picker: Accessor<datePicker.Api<PropTypes>>;
+    readonly picker: Accessor<DatePickerWebApi>;
     /** The locale and month format the month list writes its names in. */
     readonly locale?: Accessor<string> | undefined;
     readonly monthFormat?: Accessor<MonthFormat> | undefined;
@@ -146,7 +146,7 @@ const YEAR_COLUMNS = 3;
 // The ref of the page that slides in when the shown month changes, from the side the month lies
 // on, over the grid's `transform` transition. The first month shown doesn't slide.
 function useMonthSlide(
-    picker: Accessor<datePicker.Api<PropTypes>>,
+    picker: Accessor<DatePickerWebApi>,
 ): (element: HTMLElement) => void {
     let page: HTMLElement | undefined;
     let shown: number | undefined;
@@ -302,14 +302,16 @@ export function calendarParts(use: (name: string) => CalendarContext) {
                 ? api.getMonthTableCellState(cell)
                 : api.getYearTableCellState(cell);
         });
+        const dayState = () => state() as datePicker.DayTableCellState;
+        const tableState = () => state() as datePicker.TableCellState;
         const selection = () => {
             // The lists mark the year and month being shown, as Material's do.
             if (view() === "year")
-                return state().value.year === picker().focusedValue.year
+                return tableState().value.year === picker().focusedValue.year
                     ? "selected"
                     : "none";
             if (view() === "month")
-                return state().value.month === picker().focusedValue.month
+                return tableState().value.month === picker().focusedValue.month
                     ? "selected"
                     : "none";
             const api = picker();
@@ -321,11 +323,11 @@ export function calendarParts(use: (name: string) => CalendarContext) {
         };
         const today = () =>
             view() === "day"
-                ? (state() as datePicker.DayTableCellState).today
+                ? dayState().today
                 : isCurrentCalendarPeriod(
                       view() as "month" | "year",
-                      state().value.year,
-                      state().value.month,
+                      tableState().value.year,
+                      tableState().value.month,
                   );
         const instance = (): CalendarCellInstance => ({
             view: view(),
@@ -333,7 +335,7 @@ export function calendarParts(use: (name: string) => CalendarContext) {
             selected: selection() !== "none",
             today: today(),
             // Month/year lists have no overflow-day cells; disabled reports availability.
-            outside: view() === "day" && state().outsideRange,
+            outside: view() === "day" && dayState().outsideRange,
             disabled: state().disabled,
         });
         // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
@@ -352,7 +354,7 @@ export function calendarParts(use: (name: string) => CalendarContext) {
                     view: view(),
                     selection: selection(),
                     today: today(),
-                    outside: view() === "day" && state().outsideRange,
+                    outside: view() === "day" && dayState().outsideRange,
                 }),
             interactionSource: source,
         });
@@ -379,7 +381,9 @@ export function calendarParts(use: (name: string) => CalendarContext) {
             get children() {
                 return (
                     props.children ??
-                    (view() === "day" ? String(day()!.day) : state().valueText)
+                    (view() === "day"
+                        ? String(day()!.day)
+                        : tableState().valueText)
                 );
             },
         };

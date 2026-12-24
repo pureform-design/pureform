@@ -31,9 +31,9 @@ import {
     scrollCellIntoList,
     slidePage,
 } from "@pureform/binding-web";
+import type { DatePickerWebApi } from "@pureform/binding-web";
 import * as datePicker from "@pureform/machines/date-picker";
 import type { InstanceTokens } from "@pureform/styling";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type ReactNode,
@@ -55,7 +55,7 @@ import type { PartProps } from "./props";
 /** What a picker's Root shares with the calendar's parts. */
 export interface CalendarContext {
     readonly scope: ComponentScope<ComponentAnatomy>;
-    readonly picker: datePicker.Api<PropTypes>;
+    readonly picker: DatePickerWebApi;
     /** The dates the calendar shows chosen, as ISO dates: the draft, in the modal picker. */
     readonly selected: readonly string[];
     readonly selectionMode: DateSelectionMode;
@@ -166,7 +166,7 @@ export function useDateValue(
 
 /** A day cell as a ready-made's `cell` key sees it. */
 const dayInstance = (
-    picker: datePicker.Api<PropTypes>,
+    picker: DatePickerWebApi,
     iso: string,
     selected: readonly string[],
     selectionMode: DateSelectionMode,
@@ -185,7 +185,7 @@ const dayInstance = (
 
 /** A month or year cell as a ready-made's `cell` key sees it. */
 const listInstance = (
-    picker: datePicker.Api<PropTypes>,
+    picker: DatePickerWebApi,
     view: "year" | "month",
     value: number,
     columns: number,
@@ -214,7 +214,7 @@ const listInstance = (
 
 // The ref of the page that slides in when the shown month changes, from the side the month lies
 // on, over the grid's `transform` transition. The first month shown doesn't slide.
-function useMonthSlide(picker: datePicker.Api<PropTypes>) {
+function useMonthSlide(picker: DatePickerWebApi) {
     const element = useRef<HTMLElement | null>(null);
     const shown = useRef<number | undefined>(undefined);
     const month = monthIndex(

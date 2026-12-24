@@ -17,10 +17,16 @@ import type {
     NumberFieldRootOwnProps,
     NumberFieldValueDetails,
 } from "@pureform/binding-core";
-import { numberFieldMachineProps } from "@pureform/binding-web";
+import {
+    connectNumberInputWeb,
+    numberFieldMachineProps,
+} from "@pureform/binding-web";
+import type { NumberInputWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as numberInput from "@pureform/machines/number-input";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { useControllable } from "../controllable";
@@ -28,7 +34,6 @@ import { renderErrorSupportingText } from "../error-supporting-text";
 import { AddIcon, RemoveIcon } from "../glyphs";
 import { useMachineButton } from "../interaction";
 import type { MachineButtonProps } from "../interaction";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -41,7 +46,7 @@ type Anatomy = typeof numberFieldAnatomy;
 /** What Root shares with its parts. */
 interface NumberFieldContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: numberInput.Api<PropTypes>;
+    readonly api: NumberInputWebApi;
     readonly placeholder: string;
     readonly error: string | undefined;
 }
@@ -82,14 +87,13 @@ function Root(props: NumberFieldRootProps): ReactNode {
         "value",
         props,
     );
-    // Zag follows a disabled fieldset around the input itself.
-    const service = useMachine(numberInput.machine, {
+    const service = useFsmMachine(numberInput.machine, {
         id: props.id ?? id,
         dir,
         ...numberFieldMachineProps(props),
         ...value.machineProps,
     });
-    const api = numberInput.connect(service, normalizeProps);
+    const api = connectNumberInputWeb(service, normalizeReactProps);
     const scope = useComponent(numberFieldAnatomy, {
         selection: numberFieldSelection(props),
         testId: props.testId,

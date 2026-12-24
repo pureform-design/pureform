@@ -23,17 +23,39 @@ export function trackFormControl(
     if (!element) return () => {};
     const { onFieldsetDisabledChange, onBeforeFormReset, onFormReset } =
         options;
-    const cleanups: VoidFunction[] = [];
-    if (onFieldsetDisabledChange) {
-        cleanups.push(trackFieldsetDisabled(element, onFieldsetDisabledChange));
+    let cleanups: VoidFunction[] = [];
+    let disposed = false;
+
+    const attach = () => {
+        for (const cleanup of cleanups) cleanup();
+        cleanups = [];
+        if (onFieldsetDisabledChange) {
+            cleanups.push(
+                trackFieldsetDisabled(element, onFieldsetDisabledChange),
+            );
+        }
+        if (onFormReset || onBeforeFormReset) {
+            cleanups.push(
+                trackFormReset(element, {
+                    onBeforeReset: onBeforeFormReset,
+                    onReset: () => onFormReset?.(),
+                }),
+            );
+        }
+    };
+
+    attach();
+    if (!element.isConnected) {
+        queueMicrotask(() => {
+            if (!disposed && element.isConnected) {
+                attach();
+            }
+        });
     }
-    if (onFormReset || onBeforeFormReset) {
-        cleanups.push(
-            trackFormReset(element, {
-                onBeforeReset: onBeforeFormReset,
-                onReset: () => onFormReset?.(),
-            }),
-        );
-    }
-    return () => cleanups.forEach((cleanup) => cleanup());
+
+    return () => {
+        disposed = true;
+        for (const cleanup of cleanups) cleanup();
+        cleanups = [];
+    };
 }

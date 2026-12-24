@@ -28,9 +28,15 @@ import type {
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    connectDatePickerWeb,
     dateMachineProps,
     dialogPositionerLayout,
 } from "@pureform/binding-web";
+import type { DatePickerWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as datePicker from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -63,8 +69,6 @@ import {
     EditIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import { createSlotProps, plainParts, Present, asRoot } from "../parts";
 import type {
@@ -133,7 +137,7 @@ const chrome = dialogParts({
 /** What the picker inside the dialog shares with its parts. */
 interface PickerContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly picker: Accessor<datePicker.Api<PropTypes>>;
+    readonly picker: Accessor<DatePickerWebApi>;
     /** The dates chosen in the calendar, not yet confirmed. */
     readonly draft: Accessor<readonly string[]>;
     readonly locale: Accessor<string>;
@@ -167,13 +171,13 @@ function Picker(props: {
     const [draft, setDraft] = createSignal<readonly string[]>(
         untrack(confirmed),
     );
-    const service = useMachine(datePicker.machine, () => ({
+    const service = useFsmMachine(datePicker.machine, () => ({
         id,
         dir: dir(),
         ...dateMachineProps(root, parseDate),
         inline: true,
         closeOnSelect: false,
-        // Zag finds the focused day inside its content: here, the dialog's.
+        // Finds the focused day inside its content: here, the dialog's.
         ids: {
             content: (dialog().getContentProps() as { id?: string }).id,
         },
@@ -186,7 +190,7 @@ function Picker(props: {
         },
     }));
     const picker = createMemo(() =>
-        datePicker.connect(service, normalizeProps),
+        connectDatePickerWeb(service, normalizeSolidProps),
     );
     // Each opening starts over from the confirmed dates, on the day view of the first.
     createEffect(

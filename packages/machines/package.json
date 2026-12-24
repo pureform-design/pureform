@@ -198,20 +198,10 @@
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-host": "workspace:^",
         "@pureform/js-effects": "workspace:^",
-        "@zag-js/anatomy": "catalog:",
         "@zag-js/checkbox": "catalog:",
-        "@zag-js/collection": "catalog:",
-        "@zag-js/color-picker": "catalog:",
         "@zag-js/core": "catalog:",
-        "@zag-js/date-input": "catalog:",
-        "@zag-js/date-picker": "catalog:",
         "@zag-js/dom-query": "catalog:",
-        "@zag-js/file-upload": "catalog:",
-        "@zag-js/number-input": "catalog:",
-        "@zag-js/select": "catalog:",
-        "@zag-js/tree-view": "catalog:",
-        "@zag-js/types": "catalog:",
-        "@zag-js/utils": "catalog:"
+        "@zag-js/types": "catalog:"
     },
     "devDependencies": {
         "@pureform/anatomy": "workspace:^",

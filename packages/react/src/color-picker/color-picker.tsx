@@ -27,18 +27,28 @@ import type {
     ColorPickerRootOwnProps,
     ColorPickerValueDetails,
 } from "@pureform/binding-core";
+import { connectColorPickerWeb } from "@pureform/binding-web";
+import type { ColorPickerWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as colorPicker from "@pureform/machines/color-picker";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import type { ElementType, KeyboardEvent, ReactNode } from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 
 import { useControllable } from "../controllable";
 import { useFormReset } from "../form";
 import { ColorizeIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps } from "../parts";
 import type {
@@ -61,7 +71,7 @@ type Color = colorPicker.Color;
 /** What Root shares with its parts. */
 interface ColorPickerContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: colorPicker.Api<PropTypes>;
+    readonly api: ColorPickerWebApi;
     readonly hex: string;
     /** Sets the color from the text field or the eye dropper, and reports it settled. */
     readonly settle: (hex: string) => void;
@@ -100,7 +110,7 @@ function Root(props: ColorPickerRootProps): ReactNode {
     const latest = useRef(props);
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
     latest.current = props;
-    const service = useMachine(colorPicker.machine, {
+    const service = useFsmMachine(colorPicker.machine, {
         id: props.id ?? generated,
         dir,
         inline: true,
@@ -124,7 +134,7 @@ function Root(props: ColorPickerRootProps): ReactNode {
                 value: colorPickerHexOf(details.value),
             }),
     });
-    const api = colorPicker.connect(service, normalizeProps);
+    const api = connectColorPickerWeb(service, normalizeReactProps);
     const [input, setInput] = useState<HTMLInputElement | null>(null);
     useFormReset(input, {
         resetsTo: colorPickerHexOf(
@@ -148,8 +158,20 @@ function Root(props: ColorPickerRootProps): ReactNode {
     const { as, children, ...rest } = omitProps(props, COLOR_PICKER_ROOT_PROPS);
     const hex = colorPickerHexOf(api.value);
     // The form submits the value as hex, rather than Zag's own format.
-    const { defaultValue: _default, ...hidden } =
-        api.getHiddenInputProps() as Record<string, unknown>;
+    const {
+        defaultValue: _default,
+        ref: hiddenRef,
+        ...hidden
+    } = api.getHiddenInputProps() as Record<string, unknown>;
+    const setHiddenInput = useCallback(
+        (node: HTMLInputElement | null) => {
+            (
+                hiddenRef as ((el: HTMLInputElement | null) => void) | undefined
+            )?.(node);
+            setInput(node);
+        },
+        [hiddenRef],
+    );
     return (
         <context.Provider
             value={{
@@ -172,7 +194,7 @@ function Root(props: ColorPickerRootProps): ReactNode {
                             {children}
                             <input
                                 {...hidden}
-                                ref={setInput}
+                                ref={setHiddenInput}
                                 form={props.form}
                                 value={hex}
                                 readOnly

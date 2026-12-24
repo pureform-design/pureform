@@ -24,17 +24,19 @@ import type {
     TreeNodeInstance,
     TreeRootOwnProps,
 } from "@pureform/binding-core";
-import { treeMachineProps } from "@pureform/binding-web";
+import { connectTreeViewWeb, treeMachineProps } from "@pureform/binding-web";
+import type { TreeViewWebApi } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as treeView from "@pureform/machines/tree-view";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import { type ElementType, type ReactNode, useId, useMemo } from "react";
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
-import { useMachine } from "../machine";
 import { collapsible } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -54,7 +56,7 @@ type Node = TreeNode<ReactNode>;
 /** What Root shares with its parts. */
 interface TreeContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: treeView.Api<PropTypes>;
+    readonly api: TreeViewWebApi;
     readonly sources: ItemInteractionSources;
     /** Whether a `Label` names the tree: a label renders before the tree, so it's known by the
      *  time the tree renders. */
@@ -123,15 +125,15 @@ function Root(props: TreeRootProps): ReactNode {
         () => treeView.collection<Node>(treeCollectionOptions(props.items)),
         [props.items],
     );
-    const service = useMachine(treeView.machine, {
+    const service = useFsmMachine(treeView.machine, {
         id: props.id ?? own,
         ...sources.machineProps,
         dir,
-        collection,
+        collection: collection as treeView.TreeCollection<unknown>,
         ...treeMachineProps(props),
         ...treeControlProps(expanded.machineProps, selected.machineProps),
     });
-    const api = treeView.connect(service, normalizeProps);
+    const api = connectTreeViewWeb(service, normalizeReactProps);
     const scope = useComponent(treeAnatomy, {
         selection: treeSelection(props),
         testId: props.testId,
@@ -207,7 +209,7 @@ function Row({
     ...props
 }: TreeRowProps & {
     readonly name: string;
-    readonly machine: (api: treeView.Api<PropTypes>, ref: NodeRef) => object;
+    readonly machine: (api: TreeViewWebApi, ref: NodeRef) => object;
 }): ReactNode {
     const { scope, api, sources } = context.use(name);
     const { ref } = nodeContext.use(name);
@@ -221,10 +223,9 @@ function Row({
     });
 }
 
-const branchControl = (api: treeView.Api<PropTypes>, ref: NodeRef) =>
+const branchControl = (api: TreeViewWebApi, ref: NodeRef) =>
     api.getBranchControlProps(ref);
-const itemRow = (api: treeView.Api<PropTypes>, ref: NodeRef) =>
-    api.getItemProps(ref);
+const itemRow = (api: TreeViewWebApi, ref: NodeRef) => api.getItemProps(ref);
 
 /** A branch's row, plain inside its treeitem: a click (or Enter on the treeitem) selects it and
  *  expands or collapses it. */

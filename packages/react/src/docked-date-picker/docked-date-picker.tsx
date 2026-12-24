@@ -21,9 +21,16 @@ import type {
     DockedDatePickerRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
-import { dateMachineProps, presentProps } from "@pureform/binding-web";
+import {
+    connectDatePickerWeb,
+    dateMachineProps,
+    presentProps,
+} from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as datePicker from "@pureform/machines/date-picker";
-import { normalizeProps } from "@zag-js/react";
 import {
     type ElementType,
     type FormEvent,
@@ -54,7 +61,6 @@ import {
     DropDownArrow,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps, asRoot } from "../parts";
@@ -127,7 +133,7 @@ function Root(props: DockedDatePickerRootProps): ReactNode {
         props,
     );
     const lastView = useRef<datePicker.DateView>("day");
-    const service = useMachine(datePicker.machine, {
+    const service = useFsmMachine(datePicker.machine, {
         id,
         dir,
         ...dateMachineProps(props, parseIso),
@@ -147,7 +153,7 @@ function Root(props: DockedDatePickerRootProps): ReactNode {
         },
         ...open.machineProps,
     });
-    const picker = datePicker.connect(service, normalizeProps);
+    const picker = connectDatePickerWeb(service, normalizeReactProps);
     useExclusiveDropdown(picker.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
     );

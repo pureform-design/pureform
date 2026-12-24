@@ -19,7 +19,12 @@ import type {
     DateInputContentProps,
     DateInputRootOwnProps,
 } from "@pureform/binding-core";
-import { dateMachineProps } from "@pureform/binding-web";
+import { connectDateInputWeb, dateMachineProps } from "@pureform/binding-web";
+import type { DateInputWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as dateInput from "@pureform/machines/date-input";
 import { toISO } from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -37,8 +42,6 @@ import { Button } from "../button";
 import { parseDate, useDateValue } from "../calendar-parts";
 import { CalendarIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createSlotProps,
@@ -65,7 +68,7 @@ type Anatomy = typeof dateInputAnatomy;
 /** What Root shares with its parts. */
 interface DateInputContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<dateInput.Api<PropTypes>>;
+    readonly api: Accessor<DateInputWebApi>;
     /** The chosen dates, as ISO dates. */
     readonly value: Accessor<readonly string[]>;
     readonly locale: Accessor<string>;
@@ -120,14 +123,16 @@ function Root(props: DateInputRootProps): JSX.Element {
     const id = createUniqueId();
     const dir = useDirection();
     const value = useDateValue("DateInput", props);
-    const service = useMachine(dateInput.machine, () => ({
+    const service = useFsmMachine(dateInput.machine, () => ({
         id,
         dir: dir(),
         ...dateMachineProps(props, parseDate),
         invalid: props.invalid || props.error !== undefined,
         ...value(),
     }));
-    const api = createMemo(() => dateInput.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectDateInputWeb(service, normalizeSolidProps),
+    );
     const dates = createMemo(() => api().value.filter(Boolean).map(toISO));
     const scope = useComponent(dateInputAnatomy, {
         selection: () => dateInputSelection(props),

@@ -1,0 +1,78 @@
+import { parseNumber } from "./number-input.machine";
+import type { NumberInputApi, NumberInputService } from "./number-input.types";
+
+export function connect(service: NumberInputService): NumberInputApi {
+    const id = service.prop("id");
+    const ids = service.prop("ids");
+    const locale = service.prop("locale") ?? "en-US";
+    const formatOptions = service.prop("formatOptions");
+    const value = service.context.get("value");
+    const valueAsNumber = parseNumber(value, locale, formatOptions);
+    const min = service.prop("min") ?? Number.MIN_SAFE_INTEGER;
+    const max = service.prop("max") ?? Number.MAX_SAFE_INTEGER;
+    const step = service.prop("step") ?? 1;
+    const largeStep = service.prop("largeStep") ?? 10;
+    const disabled =
+        Boolean(service.prop("disabled")) ||
+        service.context.get("fieldsetDisabled");
+    const readOnly = Boolean(service.prop("readOnly"));
+    const required = Boolean(service.prop("required"));
+    const empty = value.trim() === "";
+    const isOutOfRange =
+        !Number.isNaN(valueAsNumber) &&
+        (valueAsNumber < min || valueAsNumber > max);
+    const invalid = Boolean(service.prop("invalid")) || isOutOfRange;
+    const focused = !service.state.matches("idle");
+    const canIncrement =
+        !disabled &&
+        !readOnly &&
+        (Number.isNaN(valueAsNumber) || valueAsNumber < max);
+    const canDecrement =
+        !disabled &&
+        !readOnly &&
+        (Number.isNaN(valueAsNumber) || valueAsNumber > min);
+
+    return {
+        focused,
+        invalid,
+        empty,
+        disabled,
+        readOnly,
+        required,
+        value,
+        valueAsNumber,
+        min,
+        max,
+        step,
+        largeStep,
+        isOutOfRange,
+        canIncrement,
+        canDecrement,
+        dir: service.prop("dir") ?? "ltr",
+        locale,
+        rootId: ids?.root ?? `number-input:${id}`,
+        labelId: ids?.label ?? `number-input:${id}:label`,
+        controlId: ids?.control ?? `number-input:${id}:control`,
+        inputId: ids?.input ?? `number-input:${id}:input`,
+        incrementTriggerId: ids?.incrementTrigger ?? `number-input:${id}:inc`,
+        decrementTriggerId: ids?.decrementTrigger ?? `number-input:${id}:dec`,
+        setValue(next) {
+            service.send({ type: "VALUE.SET", value: next });
+        },
+        clearValue() {
+            service.send({ type: "VALUE.CLEAR" });
+        },
+        increment(by) {
+            service.send({ type: "INPUT.INCREMENT", step: by });
+        },
+        decrement(by) {
+            service.send({ type: "INPUT.DECREMENT", step: by });
+        },
+        setToMax() {
+            service.send({ type: "INPUT.SET_MAX" });
+        },
+        setToMin() {
+            service.send({ type: "INPUT.SET_MIN" });
+        },
+    };
+}

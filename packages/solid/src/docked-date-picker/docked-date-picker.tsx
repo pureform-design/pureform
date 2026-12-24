@@ -22,7 +22,16 @@ import type {
     DockedDatePickerRootOwnProps,
     MonthFormat,
 } from "@pureform/binding-core";
-import { dateMachineProps, presentProps } from "@pureform/binding-web";
+import {
+    connectDatePickerWeb,
+    dateMachineProps,
+    presentProps,
+} from "@pureform/binding-web";
+import type { DatePickerWebApi } from "@pureform/binding-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
 import * as datePicker from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
@@ -56,8 +65,6 @@ import {
     DropDownArrow,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { normalizeProps, useMachine } from "../internal/zag";
-import type { PropTypes } from "../internal/zag";
 import { createPartContext } from "../part-context";
 import {
     createSlotProps,
@@ -85,7 +92,7 @@ type Anatomy = typeof dockedDatePickerOverlayAnatomy;
 /** What Root shares with its parts. */
 interface DockedContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: Accessor<datePicker.Api<PropTypes>>;
+    readonly api: Accessor<DatePickerWebApi>;
     readonly supportingTextId: Accessor<string>;
     readonly errorText: Accessor<string | undefined>;
     readonly presence: Presence;
@@ -144,7 +151,7 @@ function Root(props: DockedDatePickerRootProps): JSX.Element {
     const [text, setText] = createSignal("");
     // Material's docked picker goes from the years straight back to the days.
     let lastView: datePicker.DateView = "day";
-    const service = useMachine(datePicker.machine, () => {
+    const service = useFsmMachine(datePicker.machine, () => {
         return {
             id,
             dir: dir(),
@@ -164,7 +171,9 @@ function Root(props: DockedDatePickerRootProps): JSX.Element {
             ...open.machineProps(),
         };
     });
-    const api = createMemo(() => datePicker.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectDatePickerWeb(service, normalizeSolidProps),
+    );
     useExclusiveDropdown(
         () => api().open,
         () => service.send({ type: "CLOSE", restoreFocus: false }),
@@ -215,13 +224,7 @@ function Container(props: DockedDatePickerPartProps): JSX.Element {
     });
 }
 
-// Zag's initial text goes out as `defaultValue`: in the server markup, and not written over typing.
-const asDefaultValue = ({ value, ...rest }: Record<string, unknown>) => ({
-    ...rest,
-    defaultValue: value,
-});
-
-/** The date as text, in the locale's format: Zag reads it once the field loses focus, or on
+/** The date as text, in the locale's format: reads it once the field loses focus, or on
  *  Enter. */
 function Input(props: DockedDatePickerPartProps): JSX.Element {
     const { scope, api, setText } = context.use("Input");
@@ -246,9 +249,7 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         },
         machine: () =>
             combinePartProps([
-                asDefaultValue(
-                    api().getInputProps() as Record<string, unknown>,
-                ),
+                api().getInputProps() as Record<string, unknown>,
                 { onInput: read, onFocusOut: () => setTimeout(read) },
             ]),
         unstyled: () => props.unstyled,

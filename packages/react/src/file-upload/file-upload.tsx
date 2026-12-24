@@ -24,6 +24,7 @@ import {
 import type { FileUploadInstances } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import {
+    connectFileUploadWeb,
     overDefaults,
     fileUploadMachineProps,
     fileUploadValueProps,
@@ -32,11 +33,14 @@ import type {
     FileUploadDomContentProps,
     FileUploadDomRootOwnProps,
     FileUploadDomValueDetails,
+    FileUploadWebApi,
 } from "@pureform/binding-web";
 import { writeInputFiles } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-react-web";
 import * as fileUpload from "@pureform/machines/file-upload";
-import { normalizeProps } from "@zag-js/react";
-import type { PropTypes } from "@zag-js/react";
 import {
     type ElementType,
     type ReactNode,
@@ -54,7 +58,6 @@ import { IconButton } from "../icon-button";
 import { useOwnInteractionSource } from "../interaction";
 import { LinearProgress } from "../linear-progress";
 import { ListItem } from "../list-item";
-import { useMachine } from "../machine";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -68,7 +71,7 @@ type Instances = FileUploadInstances<File>;
 /** What Root shares with its parts. */
 interface FileUploadContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: fileUpload.Api<PropTypes>;
+    readonly api: FileUploadWebApi;
     readonly source: MutableInteractionSource | undefined;
     readonly props: FileUploadDomRootOwnProps;
 }
@@ -138,15 +141,14 @@ function Root(props: FileUploadRootProps): ReactNode {
     const [hidden, setHidden] = useState<HTMLInputElement | null>(null);
     const fieldsetDisabled = useFieldsetDisabled(hidden);
     const source = useOwnInteractionSource(props.interactionSource);
-    const service = useMachine(fileUpload.machine, {
+    const service = useFsmMachine(fileUpload.machine, {
         id: props.id ?? id,
         dir,
         ...fileUploadMachineProps(props),
-        // Zag reads a disabled fieldset only for its own form control state.
         disabled: props.disabled || fieldsetDisabled || undefined,
         ...fileUploadValueProps(value.machineProps),
     });
-    const api = fileUpload.connect(service, normalizeProps);
+    const api = connectFileUploadWeb(service, normalizeReactProps);
     // Keep browser submission in sync with owner-driven changes too, including clearing files.
     // Native uses picked-file records and has no HTML file input to synchronize.
     useEffect(() => {
