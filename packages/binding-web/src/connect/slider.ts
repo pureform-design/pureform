@@ -401,8 +401,7 @@ export function connectSliderWeb(
 
         getInputProps(index: number) {
             const name = service.prop("name");
-            const inputName =
-                name && api.value.length > 1 ? `${name}[${index}]` : name;
+            const inputName = name && api.value.length > 1 ? `${name}[]` : name;
             return normalize({
                 id: inputId(index),
                 type: "hidden",

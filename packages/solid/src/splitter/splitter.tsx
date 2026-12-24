@@ -151,7 +151,7 @@ function Root(props: SplitterRootProps): JSX.Element {
             if (typeof ResizeObserver === "undefined") return;
             const observer = new ResizeObserver(measure);
             observer.observe(el);
-            onCleanup(() => observer.disconnect());
+            return () => observer.disconnect();
         },
     );
     const api = createMemo(() =>

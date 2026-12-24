@@ -70,6 +70,18 @@ function nearestGroupIndex(
     if (!group) return undefined;
     const items = [...group.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
     if (items.length === 0) return undefined;
+    if (orientation === "horizontal") {
+        const maxScroll = Math.max(0, group.scrollWidth - group.clientWidth);
+        if (maxScroll > 0) {
+            const scrolled = Math.abs(group.scrollLeft);
+            if (scrolled >= maxScroll - 1) return items.length - 1;
+        }
+    } else {
+        const maxScroll = Math.max(0, group.scrollHeight - group.clientHeight);
+        if (maxScroll > 0 && group.scrollTop >= maxScroll - 1) {
+            return items.length - 1;
+        }
+    }
     const groupRect = group.getBoundingClientRect();
     let bestIndex = 0;
     let bestDistance = Number.POSITIVE_INFINITY;
@@ -95,10 +107,10 @@ function scrollGroupToIndex(
     orientation: carousel.CarouselOrientation,
     dir: carousel.CarouselDirection,
     instant: boolean,
-): void {
-    if (!group) return;
+): boolean {
+    if (!group) return false;
     const items = [...group.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
-    if (items.length === 0) return;
+    if (items.length === 0) return false;
     const clamped = Math.min(Math.max(index, 0), items.length - 1);
     const first = items[0]!;
     const target = items[clamped]!;
@@ -117,6 +129,7 @@ function scrollGroupToIndex(
             first.getBoundingClientRect().top;
         group.scrollTo({ top, behavior });
     }
+    return true;
 }
 
 export function connectCarouselWeb(
@@ -145,12 +158,22 @@ export function connectCarouselWeb(
         group: HTMLElement | null,
         page: number,
         instant: boolean,
-    ) => {
-        drag.lastSyncedPage = page;
-        if (!group) return;
+    ): boolean => {
+        if (!group) return false;
         clearProgrammatic();
         drag.programmatic = true;
-        scrollGroupToIndex(group, page, api.orientation, api.dir, instant);
+        const scrolled = scrollGroupToIndex(
+            group,
+            page,
+            api.orientation,
+            api.dir,
+            instant,
+        );
+        if (!scrolled) {
+            drag.programmatic = false;
+            return false;
+        }
+        drag.lastSyncedPage = page;
         drag.programmaticTimer = setTimeout(
             () => {
                 drag.programmatic = false;
@@ -158,14 +181,19 @@ export function connectCarouselWeb(
             },
             instant ? 50 : 450,
         );
+        return true;
     };
+
+    const isControlled = () => service.prop("page") !== undefined;
 
     const syncScroll = (instant?: boolean) => {
         const page = api.page;
         if (drag.lastSyncedPage === page) return;
         const initial = drag.lastSyncedPage === null;
-        drag.lastSyncedPage = page;
-        if (initial && page === 0) return;
+        if (initial && page === 0) {
+            drag.lastSyncedPage = 0;
+            return;
+        }
         programmaticScroll(
             getGroup(),
             page,
@@ -179,7 +207,13 @@ export function connectCarouselWeb(
             Math.max(0, api.slideCount - 1),
         );
         api.scrollTo(clamped);
-        programmaticScroll(getGroup(), clamped, instant ?? api.reducedMotion);
+        if (!isControlled()) {
+            programmaticScroll(
+                getGroup(),
+                clamped,
+                instant ?? api.reducedMotion,
+            );
+        }
     };
 
     const scrollNext = (instant?: boolean) => {
@@ -189,7 +223,9 @@ export function connectCarouselWeb(
         const next =
             api.page < max ? api.page + 1 : service.prop("loop") ? 0 : max;
         api.scrollNext();
-        programmaticScroll(getGroup(), next, instant ?? api.reducedMotion);
+        if (!isControlled()) {
+            programmaticScroll(getGroup(), next, instant ?? api.reducedMotion);
+        }
     };
 
     const scrollPrev = (instant?: boolean) => {
@@ -199,7 +235,9 @@ export function connectCarouselWeb(
         const next =
             api.page > 0 ? api.page - 1 : service.prop("loop") ? max : 0;
         api.scrollPrev();
-        programmaticScroll(getGroup(), next, instant ?? api.reducedMotion);
+        if (!isControlled()) {
+            programmaticScroll(getGroup(), next, instant ?? api.reducedMotion);
+        }
     };
 
     return {
@@ -279,7 +317,9 @@ export function connectCarouselWeb(
                         ?.querySelector<HTMLElement>(MASK_SELECTOR)
                         ?.focus({ preventScroll: true });
                     api.scrollToIndex(next);
-                    programmaticScroll(group, next, api.reducedMotion);
+                    if (!isControlled()) {
+                        programmaticScroll(group, next, api.reducedMotion);
+                    }
                 },
                 onScroll(event: Event) {
                     if (drag.programmatic || drag.pointerId !== null) return;

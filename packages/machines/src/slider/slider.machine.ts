@@ -6,9 +6,9 @@ const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
 
 const decimalPlaces = (n: number): number => {
-    const str = String(n);
-    const dot = str.indexOf(".");
-    return dot === -1 ? 0 : str.length - dot - 1;
+    if (!Number.isFinite(n)) return 0;
+    const match = /(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(String(n));
+    return Math.max(0, (match?.[1]?.length ?? 0) - Number(match?.[2] ?? 0));
 };
 
 const roundPrecision = (value: number, step: number, min: number): number => {
@@ -65,6 +65,26 @@ export const closestThumbIndex = (
         }
     }
     return best;
+};
+
+const normalizeSliderValues = (
+    values: readonly number[],
+    min: number,
+    max: number,
+    step: number,
+    minStepsBetweenThumbs: number,
+): number[] => {
+    const gap = Math.max(0, minStepsBetweenThumbs) * (step > 0 ? step : 0);
+    const out = values.map((v) => snapSliderValue(v, min, max, step));
+    for (let i = 1; i < out.length; i++) {
+        const floor = Math.min(max, out[i - 1]! + gap);
+        if (out[i]! < floor) out[i] = snapSliderValue(floor, min, max, step);
+    }
+    for (let i = out.length - 2; i >= 0; i--) {
+        const ceil = Math.max(min, out[i + 1]! - gap);
+        if (out[i]! > ceil) out[i] = snapSliderValue(ceil, min, max, step);
+    }
+    return out;
 };
 
 const moveThumbAt = (
@@ -128,9 +148,21 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
             value: bindable<number[]>(() => ({
                 value:
                     prop("value") !== undefined
-                        ? [...prop("value")!]
+                        ? normalizeSliderValues(
+                              prop("value")!,
+                              prop("min"),
+                              prop("max"),
+                              prop("step"),
+                              prop("minStepsBetweenThumbs"),
+                          )
                         : undefined,
-                defaultValue: [...prop("defaultValue")],
+                defaultValue: normalizeSliderValues(
+                    prop("defaultValue"),
+                    prop("min"),
+                    prop("max"),
+                    prop("step"),
+                    prop("minStepsBetweenThumbs"),
+                ),
                 isEqual: sameNumbers,
                 onChange(value) {
                     prop("onValueChange")?.({ value: [...value] });
@@ -153,6 +185,28 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     focusedIndex: context.get("focusedIndex"),
                     value: [...context.get("value")],
                 });
+            },
+        );
+        track(
+            () => [
+                prop("min"),
+                prop("max"),
+                prop("step"),
+                prop("minStepsBetweenThumbs"),
+            ],
+            () => {
+                if (prop("value") !== undefined) return;
+                const current = context.get("value");
+                const normalized = normalizeSliderValues(
+                    current,
+                    prop("min"),
+                    prop("max"),
+                    prop("step"),
+                    prop("minStepsBetweenThumbs"),
+                );
+                if (!sameNumbers(current, normalized)) {
+                    context.set("value", normalized);
+                }
             },
         );
         track(
@@ -358,12 +412,15 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
             },
             setValue({ context, event, prop }) {
                 if (event.type !== "VALUE.SET") return;
-                const min = prop("min");
-                const max = prop("max");
-                const step = prop("step");
                 context.set(
                     "value",
-                    event.value.map((v) => snapSliderValue(v, min, max, step)),
+                    normalizeSliderValues(
+                        event.value,
+                        prop("min"),
+                        prop("max"),
+                        prop("step"),
+                        prop("minStepsBetweenThumbs"),
+                    ),
                 );
             },
             setThumbValue({ context, event, prop }) {

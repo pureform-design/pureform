@@ -72,7 +72,16 @@ export const machine = createMachine<CarouselSchema>({
                 const current = context.get("page");
                 const clamped = clampPage(current, prop("slideCount"));
                 if (clamped !== current) {
-                    context.set("page", clamped);
+                    if (prop("page") === undefined) {
+                        context.set("page", clamped);
+                    }
+                    prop("onPageChange")?.({
+                        page: clamped,
+                        pageSnapPoint: snapPointAt(
+                            context.get("pageSnapPoints"),
+                            clamped,
+                        ),
+                    });
                 }
             },
         );

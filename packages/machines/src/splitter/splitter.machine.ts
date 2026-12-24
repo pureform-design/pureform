@@ -95,6 +95,34 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
         isRtl: ({ prop }) => prop("dir") === "rtl",
     },
 
+    watch({ track, context, prop }) {
+        track(
+            () => [
+                prop("panels")
+                    .map((p) => p.id)
+                    .join("\0"),
+            ],
+            () => {
+                if (prop("size") !== undefined) return;
+                const panels = prop("panels");
+                const current = context.get("size");
+                if (
+                    !context.get("userResized") ||
+                    current.length !== panels.length
+                ) {
+                    const next = splitterInitialSizes(
+                        panels,
+                        prop("defaultSize"),
+                        context.get("room"),
+                    );
+                    if (!sizesEqual(current, next)) {
+                        context.set("size", next);
+                    }
+                }
+            },
+        );
+    },
+
     on: {
         "SIZE.SET": { actions: ["setSize"] },
         "ROOM.SET": { actions: ["setRoom"] },
@@ -154,7 +182,25 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
         actions: {
             startDrag({ context, event, prop }) {
                 if (event.type !== "POINTER.DOWN") return;
-                if (event.room !== undefined) context.set("room", event.room);
+                if (event.room !== undefined && event.room > 0) {
+                    const prevRoom = context.get("room");
+                    context.set("room", event.room);
+                    if (
+                        prevRoom <= 0 &&
+                        prop("size") === undefined &&
+                        !context.get("userResized") &&
+                        prop("defaultSize") !== undefined
+                    ) {
+                        const resolved = splitterInitialSizes(
+                            prop("panels"),
+                            prop("defaultSize"),
+                            event.room,
+                        );
+                        if (!sizesEqual(context.get("size"), resolved)) {
+                            context.set("size", resolved);
+                        }
+                    }
+                }
                 context.set("activeResizeId", event.id);
                 context.set("focusedId", event.id);
                 context.set("dragStartSizes", [...context.get("size")]);
@@ -206,7 +252,25 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 if (event.type !== "KEYBOARD.MOVE") return;
                 const room =
                     event.room !== undefined ? event.room : context.get("room");
-                if (event.room !== undefined) context.set("room", event.room);
+                if (event.room !== undefined && event.room > 0) {
+                    const prevRoom = context.get("room");
+                    context.set("room", event.room);
+                    if (
+                        prevRoom <= 0 &&
+                        prop("size") === undefined &&
+                        !context.get("userResized") &&
+                        prop("defaultSize") !== undefined
+                    ) {
+                        const resolved = splitterInitialSizes(
+                            prop("panels"),
+                            prop("defaultSize"),
+                            event.room,
+                        );
+                        if (!sizesEqual(context.get("size"), resolved)) {
+                            context.set("size", resolved);
+                        }
+                    }
+                }
                 const panels = prop("panels");
                 const index = triggerIndex(panels, event.id);
                 if (index < 0) return;

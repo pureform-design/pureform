@@ -130,9 +130,9 @@ function Root(props: CarouselRootProps): JSX.Element {
         connectCarouselWeb(service, normalizeSolidProps),
     );
     createEffect(
-        () => api().page,
-        () => {
-            api().syncScroll();
+        () => api(),
+        (current) => {
+            current.syncScroll();
         },
     );
     const scope = useComponent(carouselAnatomy, {

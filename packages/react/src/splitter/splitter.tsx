@@ -31,7 +31,7 @@ import type { SplitterWebApi } from "@pureform/binding-web";
 import { normalizeReactProps, useMachine } from "@pureform/fsm-react-web";
 import * as splitter from "@pureform/machines/splitter";
 import type { ElementType, PointerEvent, ReactNode } from "react";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useId, useRef } from "react";
 
 import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
@@ -138,7 +138,7 @@ function Root(props: SplitterRootProps): ReactNode {
         () => () => endSplitterInteractions(service.refs),
         [service.refs],
     );
-    useLayoutEffect(() => {
+    useEffect(() => {
         const el = rootRef.current;
         if (!el) return;
         const measure = () => {
