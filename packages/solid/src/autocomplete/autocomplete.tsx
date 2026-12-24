@@ -217,7 +217,10 @@ function Root(props: AutocompleteRootProps): JSX.Element {
     );
     useExclusiveDropdown(
         () => api().open,
-        () => service.send({ type: "CLOSE", restoreFocus: false }),
+        () => {
+            if (service.getStatus() === "NotStarted") service.start();
+            service.send({ type: "CLOSE", restoreFocus: false });
+        },
     );
     const presence = usePresence(() => api().open);
     useFormReset(input, {

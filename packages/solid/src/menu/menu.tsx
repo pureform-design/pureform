@@ -209,7 +209,10 @@ function useMenu(
     const api = createMemo(() => connectMenuWeb(service, normalizeSolidProps));
     const dropdownId = useExclusiveDropdown(
         () => api().open,
-        () => service.send({ type: "CLOSE", restoreFocus: false }),
+        () => {
+            if (service.getStatus() === "NotStarted") service.start();
+            service.send({ type: "CLOSE", restoreFocus: false });
+        },
     );
     const presence = usePresence(() => api().open);
     // A submenu draws as its parent does, unless told otherwise; it isn't grouped.

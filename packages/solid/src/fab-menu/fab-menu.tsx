@@ -117,7 +117,10 @@ function Root(props: FabMenuRootProps): JSX.Element {
     const api = createMemo(() => connectMenuWeb(service, normalizeSolidProps));
     useExclusiveDropdown(
         () => api().open,
-        () => service.send({ type: "CLOSE", restoreFocus: false }),
+        () => {
+            if (service.getStatus() === "NotStarted") service.start();
+            service.send({ type: "CLOSE", restoreFocus: false });
+        },
     );
     const presence = usePresence(() => api().open);
     const scope = useComponent(fabMenuAnatomy, {
