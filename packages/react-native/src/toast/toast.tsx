@@ -82,29 +82,19 @@ export interface ToasterProps
 }
 
 // A toast the store holds, and whether it's on its way out.
-type Shown = ToastData & { readonly message?: string };
+type Shown = ToastData & { readonly dismissing?: boolean };
 
 // The store's visible toasts, newest first, each with its latest data.
 function useToasts(store: ToastStore): readonly Shown[] {
     const [toasts, setToasts] = useState<readonly Shown[]>(
         () => store.getVisibleToasts() as Shown[],
     );
-    useEffect(
-        () =>
-            store.subscribe((next: Shown & { dismiss?: boolean }) => {
-                setToasts((prev) => {
-                    if (next.dismiss) {
-                        return prev.filter((item) => item.id !== next.id);
-                    }
-                    const index = prev.findIndex((item) => item.id === next.id);
-                    if (index === -1) return [next, ...prev];
-                    return prev.map((item, i) =>
-                        i === index ? { ...item, ...next } : item,
-                    );
-                });
-            }),
-        [store],
-    );
+    useEffect(() => {
+        setToasts(store.getVisibleToasts() as Shown[]);
+        return store.subscribe(() => {
+            setToasts(store.getVisibleToasts() as Shown[]);
+        });
+    }, [store]);
     return toasts;
 }
 
@@ -230,7 +220,7 @@ function ToastItem(props: {
     const { item, toaster } = props;
     const store = toaster.toaster;
     const engine = useEngine();
-    const open = item.message !== "DISMISS";
+    const open = !item.dismissing;
     const presence = usePresence(open, "popup");
     const { styles: s, views: v } = useComponentSlots<ToastPart>(
         "toast",
