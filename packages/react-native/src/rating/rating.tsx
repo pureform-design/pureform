@@ -64,33 +64,25 @@ function RatingImpl(props: RatingProps): ReactNode {
     const nativeSlots = useNativeSlotReader("rating");
     const rtl = useDirection() === "rtl";
     const machineId = useId();
-    const userSelecting = useRef(false);
     const service = useMachine(ratingGroup.machine, {
         id: machineId,
         value: props.value,
         defaultValue: props.defaultValue ?? 0,
         count: props.count ?? 5,
-        allowHalf: props.allowHalf,
+        // Native enforces `props.allowHalf` in `pick`; keeping the machine's `allowHalf`
+        // fixed avoids rounding an existing half value or emitting `onValueChange` when
+        // `props.allowHalf` toggles from `true` to `false`.
+        allowHalf: true,
         readOnly: props.readOnly,
         disabled: props.disabled,
         dir: rtl ? "rtl" : "ltr",
-        onValueChange: (details) => {
-            if (!userSelecting.current) return;
-            props.onValueChange?.(details);
-        },
+        onValueChange: props.onValueChange,
     });
     const api = ratingGroup.createApi(service);
     const count = api.count;
     const interactive = api.interactive;
     const value = api.value;
-    const setValue = (next: number) => {
-        userSelecting.current = true;
-        try {
-            api.setValue(next);
-        } finally {
-            userSelecting.current = false;
-        }
-    };
+    const setValue = (next: number) => api.setValue(next);
     const widths = useRef<Record<number, number>>({});
     const {
         styles: s,

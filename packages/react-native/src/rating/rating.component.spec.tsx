@@ -1,4 +1,5 @@
 import { testIds } from "@pureform/anatomy";
+import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -120,6 +121,38 @@ describe("Rating on React Native", () => {
 
     it("draws a half star for a half value", async () => {
         await withRegistry(<Rating allowHalf defaultValue={2.5} />);
+        expect(all(ids.fill)).toHaveLength(2);
+        expect(all(ids.halfFill)).toHaveLength(1);
+    });
+
+    it("does not mutate value or emit onValueChange when allowHalf changes from true to false", async () => {
+        const onValueChange =
+            vi.fn<(details: ChangeDetails<"value", number>) => void>();
+        function Harness() {
+            const [allowHalf, setAllowHalf] = useState(true);
+            return (
+                <>
+                    <Rating
+                        allowHalf={allowHalf}
+                        defaultValue={2.5}
+                        onValueChange={onValueChange}
+                    />
+                    <button
+                        type="button"
+                        data-testid="toggle-half"
+                        onClick={() => setAllowHalf(false)}
+                    >
+                        disable half
+                    </button>
+                </>
+            );
+        }
+        await withRegistry(<Harness />);
+        expect(all(ids.fill)).toHaveLength(2);
+        expect(all(ids.halfFill)).toHaveLength(1);
+
+        await interact(() => userEvent.click(byTestId("toggle-half")));
+        expect(onValueChange).not.toHaveBeenCalled();
         expect(all(ids.fill)).toHaveLength(2);
         expect(all(ids.halfFill)).toHaveLength(1);
     });
