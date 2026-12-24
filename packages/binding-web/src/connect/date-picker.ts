@@ -584,6 +584,7 @@ export function connectDatePickerWeb(
                 "data-value": iso,
                 "data-view": "day",
                 "data-disabled": dataAttr(state.disabled),
+                "data-selectable": dataAttr(state.selectable),
                 "data-selected": dataAttr(state.selected),
                 "data-today": dataAttr(state.today),
                 "data-focus": dataAttr(state.focused),
@@ -693,6 +694,7 @@ export function connectDatePickerWeb(
                 "data-value": props.value,
                 "data-view": "month",
                 "data-disabled": dataAttr(state.disabled),
+                "data-selectable": dataAttr(state.selectable),
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
                 onClick() {
@@ -773,6 +775,7 @@ export function connectDatePickerWeb(
                 "data-value": props.value,
                 "data-view": "year",
                 "data-disabled": dataAttr(state.disabled),
+                "data-selectable": dataAttr(state.selectable),
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
                 onClick() {
