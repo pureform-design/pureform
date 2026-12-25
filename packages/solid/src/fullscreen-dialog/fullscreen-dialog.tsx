@@ -31,9 +31,17 @@ import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
+
+function FullscreenDialogCloseIcon(): JSX.Element {
+    const icon = useIcon("fullscreenDialog", "close", {
+        fallback: () => <CloseIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof fullscreenDialogOverlayAnatomy;
 
@@ -174,7 +182,7 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
                             icon={
                                 <Present
                                     value={props.closeIcon}
-                                    fallback={<CloseIcon />}
+                                    fallback={<FullscreenDialogCloseIcon />}
                                 />
                             }
                             {...asRoot(closeTrigger)}

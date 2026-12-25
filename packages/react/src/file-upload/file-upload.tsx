@@ -55,6 +55,7 @@ import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon, FileIcon, UploadIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { useOwnInteractionSource } from "../interaction";
 import { LinearProgress } from "../linear-progress";
 import { ListItem } from "../list-item";
@@ -64,6 +65,21 @@ import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function FileUploadUploadIcon(): ReactNode {
+    return useIcon("fileUpload", "upload", { fallback: <UploadIcon /> });
+}
+
+function FileUploadFileIcon(): ReactNode {
+    return useIcon("fileUpload", "file", { fallback: <FileIcon /> });
+}
+
+function FileUploadRemoveIcon(): ReactNode {
+    return useIcon("fileUpload", "remove", {
+        semantic: "close",
+        fallback: <CloseIcon />,
+    });
+}
 
 type Anatomy = typeof fileUploadAnatomy;
 type Instances = FileUploadInstances<File>;
@@ -343,7 +359,7 @@ function Item({
                             image ? (
                                 <Preview file={file} type={type} />
                             ) : (
-                                (icon ?? <FileIcon />)
+                                (icon ?? <FileUploadFileIcon />)
                             )
                         }
                         headline={file.name}
@@ -371,7 +387,7 @@ function Item({
                                     root.removeLabel?.(file) ??
                                     `Remove ${file.name}`
                                 }
-                                icon={removeIcon ?? <CloseIcon />}
+                                icon={removeIcon ?? <FileUploadRemoveIcon />}
                             />
                         }
                     />
@@ -425,7 +441,9 @@ function ReadyMadeContent({
                 <Label {...slot("label")}>{own.label}</Label>
             ) : null}
             <Dropzone {...slot("dropzone")}>
-                <Icon {...slot("icon")}>{own.icon ?? <UploadIcon />}</Icon>
+                <Icon {...slot("icon")}>
+                    {own.icon ?? <FileUploadUploadIcon />}
+                </Icon>
                 <Headline {...slot("headline")}>
                     {own.headline ?? "Drop files here"}
                 </Headline>

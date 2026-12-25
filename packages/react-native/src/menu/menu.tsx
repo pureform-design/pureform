@@ -65,6 +65,7 @@ import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 
 import { Button } from "../button/button";
 import { iconParts } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { Anchored, useMenuOverlay } from "../overlay";
 import {
@@ -268,6 +269,15 @@ const forRow = (
     };
 };
 
+function MenuSubmenuIcon(props: {
+    readonly role: "submenuStart" | "submenuEnd";
+}): ReactNode {
+    return useIcon("menu", props.role, {
+        semantic: props.role === "submenuStart" ? "chevronStart" : "chevronEnd",
+        fallback: props.role === "submenuStart" ? "‹" : "›",
+    });
+}
+
 function MenuItemImpl(props: ItemProps): ReactNode {
     const { item } = props;
     const indication = useSurfaceIndication(INDICATION!, {
@@ -415,9 +425,11 @@ function MenuItemImpl(props: ItemProps): ReactNode {
             </v.itemContent.View>
             {icon(
                 "itemTrailing",
-                hasSubmenu(item) && !isPresent(item.trailingIcon)
-                    ? "›"
-                    : item.trailingIcon,
+                hasSubmenu(item) && !isPresent(item.trailingIcon) ? (
+                    <MenuSubmenuIcon role="submenuEnd" />
+                ) : (
+                    item.trailingIcon
+                ),
             )}
             {isPresent(item.trailingText) ? (
                 <v.itemTrailingText.Text
@@ -1016,7 +1028,9 @@ function MenuImpl(
                                 {
                                     value: MENU_BACK_VALUE,
                                     label: submenu.label,
-                                    leadingIcon: "‹",
+                                    leadingIcon: (
+                                        <MenuSubmenuIcon role="submenuStart" />
+                                    ),
                                     mirrorLeadingIcon: true,
                                     closeOnSelect: false,
                                 },

@@ -3,6 +3,7 @@
 
 import {
     ReanimatedSvgDrawing,
+    SvgIcon,
     useReanimatedSvgRipple,
 } from "@pureform/rn-adapter/reanimated-svg";
 
@@ -16,4 +17,5 @@ export const reanimatedSvg: MotionEngine = {
     svg: true,
     useRipple: useReanimatedSvgRipple,
     Drawing: ReanimatedSvgDrawing,
+    Icon: SvgIcon,
 };

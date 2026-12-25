@@ -50,6 +50,7 @@ import {
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import {
     useInteractionHandlers,
     useOwnInteractionSource,
@@ -250,6 +251,10 @@ const Trailing = iconPart("trailing", "Trailing");
 /** Text after the text, such as a count. */
 const TrailingText = textPart("trailingText", "TrailingText", "span");
 
+function ListItemExpandIcon(): ReactNode {
+    return useIcon("listItem", "expand", { fallback: <ExpandIcon /> });
+}
+
 /** An expandable item's indicator, after the text: a chevron (or its children) that turns over
  *  while the item is expanded, hidden from assistive technology. */
 function Indicator({
@@ -262,7 +267,7 @@ function Indicator({
         element: "span",
         machine: { "aria-hidden": "true" },
         unstyled,
-        props: { ...props, children: children ?? <ExpandIcon /> },
+        props: { ...props, children: children ?? <ListItemExpandIcon /> },
     });
 }
 

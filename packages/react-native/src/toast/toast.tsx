@@ -34,6 +34,8 @@ import type { ReactNode } from "react";
 import { Animated, Easing, Pressable } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 
+import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { useHeldTimeout } from "../overlay";
 import { testIdOf, withEngine } from "../parts";
 import { usePortalHost } from "../portal-host";
@@ -62,7 +64,7 @@ export const createToaster = (options?: ToasterOptions): ToastStore => {
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface ToasterHosts {
     readonly root: "View";
-    readonly icon: "Text";
+    readonly icon: "View";
     readonly title: "Text";
     readonly description: "Text";
     readonly group: "View";
@@ -212,6 +214,18 @@ const TOAST_PARTS = [
     "closeTrigger",
 ] as const;
 
+function ToastStatusIcon(props: {
+    readonly type: keyof typeof TOAST_GLYPHS;
+}): ReactNode {
+    return useIcon("toast", props.type, {
+        fallback: TOAST_GLYPHS[props.type],
+    });
+}
+
+function ToastCloseIcon(): ReactNode {
+    return useIcon("toast", "close", { fallback: "×" });
+}
+
 function ToastItem(props: {
     readonly item: Shown;
     readonly toaster: ToasterProps;
@@ -225,7 +239,11 @@ function ToastItem(props: {
     const engine = useEngine();
     const open = !item.dismissing;
     const presence = usePresence(open, "popup");
-    const { styles: s, views: v } = useComponentSlots<ToastPart>(
+    const {
+        styles: s,
+        selected,
+        views: v,
+    } = useComponentSlots<ToastPart>(
         "toast",
         toastSelection(item.type, toaster),
     );
@@ -239,10 +257,10 @@ function ToastItem(props: {
     useLayoutEffect(() => {
         if (!presence.present) store.remove(item.id);
     }, [presence.present, store, item.id]);
+    const type = isToastType(item.type) ? item.type : "info";
     if (!presence.present) return null;
     const id = (part: ToastPart) =>
         testIdOf(toastAnatomy, part, toaster.testId);
-    const type = isToastType(item.type) ? item.type : "info";
     const toast = TOAST_PARTS.some((part) => slot.each(part))
         ? { id: item.id!, type, index: props.index }
         : undefined;
@@ -272,14 +290,19 @@ function ToastItem(props: {
                         )}
                         testID={id("root")}
                     >
-                        <v.icon.Text
+                        <v.icon.View
                             {...slot.props("icon", toast)}
                             aria-hidden
                             style={slot.style("icon", s.icon, toast)}
                             testID={id("icon")}
                         >
-                            {TOAST_GLYPHS[type]}
-                        </v.icon.Text>
+                            <IconSlot
+                                {...iconSlot(selected, "icon")}
+                                motion={s.icon}
+                            >
+                                <ToastStatusIcon type={type} />
+                            </IconSlot>
+                        </v.icon.View>
                         {isPresent(item.title) ? (
                             <v.title.Text
                                 {...slot.props("title", toast)}
@@ -326,7 +349,7 @@ function ToastItem(props: {
                                 label={toaster.closeLabel ?? "Dismiss"}
                                 onPress={() => store.dismiss(item.id)}
                             >
-                                ×
+                                <ToastCloseIcon />
                             </ToastButton>
                         ) : null}
                     </v.root.View>

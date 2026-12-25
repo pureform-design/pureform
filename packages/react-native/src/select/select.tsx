@@ -44,6 +44,7 @@ import {
 } from "react-native";
 
 import { useExclusiveDropdown } from "../exclusive-dropdown";
+import { useIcon } from "../icons";
 import { isTypedKey, MenuKeys, MenuListbox, typeahead } from "../menu/menu";
 import type { MenuProps } from "../menu/menu";
 import { useControllable } from "../parts";
@@ -90,6 +91,17 @@ export type SelectProps = SelectBaseProps & SelectValueProps;
 
 // The menu grows from the field's side, as the web's grows from its positioner's origin.
 const MENU_ORIGIN = { transformOrigin: "top left" } as const;
+
+function SelectIndicatorIcon(): ReactNode {
+    return useIcon("select", "indicator", {
+        semantic: "dropDown",
+        fallback: "▾",
+    });
+}
+
+function SelectCheckIcon(): ReactNode {
+    return useIcon("select", "check", { fallback: "✓" });
+}
 
 /** Material's select: `<Select label="Size" items={sizes} defaultValue="m" />`. */
 export function Select(props: SelectProps): ReactNode {
@@ -240,13 +252,13 @@ export function Select(props: SelectProps): ReactNode {
     const checked = (entry: SelectItem) => ({
         ...entry,
         leadingIcon: (
-            <Text
+            <View
                 style={{
                     opacity: many?.includes(entry.value) ? 1 : 0,
                 }}
             >
-                ✓
-            </Text>
+                <SelectCheckIcon />
+            </View>
         ),
     });
     const options = multiple ? items.map(checked) : items;
@@ -273,7 +285,7 @@ export function Select(props: SelectProps): ReactNode {
                     suffixText: isPresent(props.suffixText),
                 })}
                 testId={(part) => partId(selectAnatomy, part, testId)}
-                trailingIcon={props.trailingIcon ?? "▾"}
+                trailingIcon={props.trailingIcon ?? <SelectIndicatorIcon />}
                 value={shown}
                 display
                 expanded={expanded}

@@ -49,6 +49,7 @@ import { useFormReset } from "../form";
 import { ColorizeIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps } from "../parts";
 import type {
@@ -428,6 +429,13 @@ export type ColorPickerEyeDropperTriggerProps = Omit<
 
 /** The eye dropper: an icon button that picks a color from the screen. It renders only where the
  *  browser has an eye dropper (Chromium's `EyeDropper`), once mounted. */
+function ColorPickerEyeDropperIcon(): ReactNode {
+    return useIcon("colorPicker", "eyeDropper", {
+        semantic: "colorize",
+        fallback: <ColorizeIcon />,
+    });
+}
+
 function EyeDropperTrigger(
     props: ColorPickerEyeDropperTriggerProps,
 ): ReactNode {
@@ -443,7 +451,7 @@ function EyeDropperTrigger(
     };
     return (
         <IconButton
-            icon={icon ?? <ColorizeIcon />}
+            icon={icon ?? <ColorPickerEyeDropperIcon />}
             aria-label="Pick a color from the screen"
             disabled={disabled}
             onClick={onClick}

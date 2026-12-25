@@ -82,6 +82,7 @@ import {
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
 import { ChevronEndIcon, ChevronStartIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -92,6 +93,20 @@ import type { Presence } from "../presence";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useComponentState, useDirection } from "../provider";
+
+function MenuSubmenuStartIcon(): ReactNode {
+    return useIcon("menu", "submenuStart", {
+        semantic: "chevronStart",
+        fallback: <ChevronStartIcon />,
+    });
+}
+
+function MenuSubmenuEndIcon(): ReactNode {
+    return useIcon("menu", "submenuEnd", {
+        semantic: "chevronEnd",
+        fallback: <ChevronEndIcon />,
+    });
+}
 
 type Anatomy = typeof menuOverlayAnatomy;
 
@@ -622,7 +637,7 @@ function ItemEntry({
             >
                 <ItemParts item={item} slot={slot} row={row} />
                 <ItemTrailing mirror {...slot("itemTrailing", row)}>
-                    <ChevronEndIcon />
+                    <MenuSubmenuEndIcon />
                 </ItemTrailing>
             </Item>
         );
@@ -634,7 +649,7 @@ function ItemEntry({
                 <TriggerItem {...slot("item", row)}>
                     <ItemParts item={item} slot={slot} row={row} />
                     <ItemTrailing mirror {...slot("itemTrailing", row)}>
-                        <ChevronEndIcon />
+                        <MenuSubmenuEndIcon />
                     </ItemTrailing>
                 </TriggerItem>
                 <Positioner {...slot("positioner")}>
@@ -1030,7 +1045,7 @@ function ReadyMade(props: MenuProps): ReactNode {
                                     mirror
                                     {...slot("itemLeading", back)}
                                 >
-                                    <ChevronStartIcon />
+                                    <MenuSubmenuStartIcon />
                                 </ItemLeading>
                                 <ItemContent {...slot("itemContent", back)}>
                                     <ItemLabel {...slot("itemLabel", back)}>

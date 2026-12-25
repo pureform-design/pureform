@@ -26,6 +26,7 @@ import type { ReactNode } from "react";
 import { Text } from "react-native";
 
 import { IconSlot, iconSlot, ownText } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { Menu } from "../menu";
 import type { MenuProps, MenuTriggerProps } from "../menu";
@@ -158,6 +159,13 @@ const SplitButtonButton = withEngine(
     "SplitButtonButton",
 );
 
+function SplitButtonDropdownIcon(): ReactNode {
+    return useIcon("splitButton", "dropdown", {
+        semantic: "dropDown",
+        fallback: "▾",
+    });
+}
+
 function SplitButtonImpl(props: SplitButtonProps): ReactNode {
     const nativeSlots = useNativeSlotReader("splitButton");
     const slot = nativeSlots(props);
@@ -187,7 +195,11 @@ function SplitButtonImpl(props: SplitButtonProps): ReactNode {
                 interactionSource={given.interactionSource}
                 onPress={given.onPress}
             >
-                {isPresent(props.trailingIcon) ? props.trailingIcon : "▾"}
+                {isPresent(props.trailingIcon) ? (
+                    props.trailingIcon
+                ) : (
+                    <SplitButtonDropdownIcon />
+                )}
             </SplitButtonButton>
         </v.root.View>
     );

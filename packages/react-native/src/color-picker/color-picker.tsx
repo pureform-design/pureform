@@ -38,7 +38,7 @@ import type {
 import { overDefaults } from "../defaults";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
-import { Glyph } from "../icon-style";
+import { useIcon } from "../icons";
 import { testIdOf, useControllable, withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
@@ -52,6 +52,13 @@ type Color = colorPicker.Color;
 type Channel = "hue" | "alpha";
 
 const ADJUSTABLE = [{ name: "increment" }, { name: "decrement" }];
+
+function ColorPickerEyeDropperIcon(): ReactNode {
+    return useIcon("colorPicker", "eyeDropper", {
+        semantic: "colorize",
+        fallback: COLORIZE,
+    });
+}
 
 /** The eye dropper's glyph. */
 const COLORIZE = "⊙";
@@ -647,7 +654,7 @@ function ColorPickerImpl(props: ColorPickerProps): ReactNode {
                     {dropper && props.eyeDropper !== false ? (
                         <IconButton
                             {...props.iconButtonProps}
-                            icon={<Glyph glyph={COLORIZE} />}
+                            icon={<ColorPickerEyeDropperIcon />}
                             aria-label={
                                 props.eyeDropperLabel ??
                                 "Pick a color from the screen"

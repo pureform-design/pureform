@@ -31,6 +31,7 @@ import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -348,6 +349,13 @@ export interface TagsInputProps
         SlotKeyedProps<Anatomy>,
         TagsInputContentProps<ReactNode> {}
 
+function TagsInputRemoveIcon(): ReactNode {
+    return useIcon("tagsInput", "remove", {
+        semantic: "close",
+        fallback: <CloseIcon />,
+    });
+}
+
 const NO_CHIP_PROPS: InnerPropsOf<typeof inputChipAnatomy> = {};
 
 // Inside Root, so it can read the values and whether an error shows.
@@ -392,7 +400,7 @@ function ReadyMadeContent({
                                 {isPresent(own.removeIcon) ? (
                                     own.removeIcon
                                 ) : (
-                                    <CloseIcon />
+                                    <TagsInputRemoveIcon />
                                 )}
                             </ChipRemove>
                         </Chip>

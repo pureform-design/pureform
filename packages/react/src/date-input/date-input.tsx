@@ -34,6 +34,7 @@ import { Button } from "../button";
 import { parseIso, useDateValue } from "../calendar-parts";
 import { CalendarIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -321,6 +322,10 @@ export interface DateInputProps
 
 type ButtonInnerProps = InnerPropsOf<typeof buttonAnatomy>;
 
+function DateInputCalendarIcon(): ReactNode {
+    return useIcon("dateInput", "calendar", { fallback: <CalendarIcon /> });
+}
+
 // Inside Root, so it can read the date typed.
 function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
     const { value, locale } = context.use("Root");
@@ -339,7 +344,7 @@ function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
                 {own.onModeToggle ? (
                     <ModeToggle
                         as={IconButton}
-                        icon={<CalendarIcon />}
+                        icon={<DateInputCalendarIcon />}
                         aria-label={own.modeToggleLabel ?? "Switch to calendar"}
                         onClick={own.onModeToggle}
                         {...asRoot(slot("modeToggle"))}

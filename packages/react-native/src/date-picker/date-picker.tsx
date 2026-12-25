@@ -36,6 +36,7 @@ import {
     startMonth,
 } from "../calendar";
 import { IconButton } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import { withEngine } from "../parts";
 import {
@@ -49,6 +50,17 @@ import { partId } from "../text-input";
 import { triggerButtonProps } from "../trigger-button";
 
 type Part = PartName<typeof datePickerAnatomy>;
+
+function DatePickerIcon(props: {
+    readonly role: "edit" | "dropdown" | "prev" | "next";
+    readonly semantic?: string;
+    readonly fallback: string;
+}): ReactNode {
+    return useIcon("datePicker", props.role, {
+        ...(props.semantic !== undefined ? { semantic: props.semantic } : {}),
+        fallback: props.fallback,
+    });
+}
 const KEYS = overlayKeys(datePickerOverlayAnatomy);
 
 const parseDates = (
@@ -211,7 +223,7 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                             aria-label={
                                 props.modeToggleLabel ?? "Switch to text input"
                             }
-                            icon="✎"
+                            icon={<DatePickerIcon role="edit" fallback="✎" />}
                             onPress={props.onModeToggle}
                         />
                     </v.modeToggle.View>
@@ -235,7 +247,13 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                     <Button
                         variant="text"
                         label={title}
-                        secondaryIcon={view === "day" ? "▾" : "▴"}
+                        secondaryIcon={
+                            <DatePickerIcon
+                                role="dropdown"
+                                semantic="dropDown"
+                                fallback={view === "day" ? "▾" : "▴"}
+                            />
+                        }
                         aria-label={
                             view === "day"
                                 ? `${title}, choose year`
@@ -264,7 +282,13 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                         >
                             <IconButton
                                 aria-label="Previous month"
-                                icon="‹"
+                                icon={
+                                    <DatePickerIcon
+                                        role="prev"
+                                        semantic="chevronStart"
+                                        fallback="‹"
+                                    />
+                                }
                                 mirrorIcon
                                 disabled={props.disabled}
                                 onPress={() =>
@@ -282,7 +306,13 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                         >
                             <IconButton
                                 aria-label="Next month"
-                                icon="›"
+                                icon={
+                                    <DatePickerIcon
+                                        role="next"
+                                        semantic="chevronEnd"
+                                        fallback="›"
+                                    />
+                                }
                                 mirrorIcon
                                 disabled={props.disabled}
                                 onPress={() =>

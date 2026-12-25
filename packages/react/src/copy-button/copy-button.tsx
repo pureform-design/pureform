@@ -25,6 +25,7 @@ import { type ReactNode, useId } from "react";
 import { CheckIcon, CopyIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
+import { useIcon } from "../icons";
 import { omitProps } from "../props";
 
 /** The copy button's props: the icon button's, except what a copy button sets itself (the name,
@@ -44,6 +45,20 @@ export type CopyButtonProps = Omit<
 > &
     CopyButtonBehaviorProps &
     CopyButtonContentProps<ReactNode>;
+
+function CopyButtonCopyIcon(): ReactNode {
+    return useIcon("copyButton", "copy", {
+        semantic: "copy",
+        fallback: <CopyIcon />,
+    });
+}
+
+function CopyButtonCopiedIcon(): ReactNode {
+    return useIcon("copyButton", "copied", {
+        semantic: "check",
+        fallback: <CheckIcon />,
+    });
+}
 
 /** An icon button that copies `value` and confirms it:
  *  `<CopyButton value={token} onCopy={() => toast("Copied")} />`. */
@@ -69,8 +84,8 @@ export function CopyButton(props: CopyButtonProps): ReactNode {
                 data-copied={api.copied ? "" : undefined}
                 icon={
                     api.copied
-                        ? (props.copiedIcon ?? <CheckIcon />)
-                        : (props.icon ?? <CopyIcon />)
+                        ? (props.copiedIcon ?? <CopyButtonCopiedIcon />)
+                        : (props.icon ?? <CopyButtonCopyIcon />)
                 }
                 onClick={(event) => {
                     onClick?.(event);

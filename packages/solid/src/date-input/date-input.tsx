@@ -43,6 +43,7 @@ import { Button } from "../button";
 import { parseDate, useDateValue } from "../calendar-parts";
 import { CalendarIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import {
     createSlotProps,
@@ -63,6 +64,13 @@ import type { PickerActionProps } from "../picker-actions";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { affixFieldParts } from "../select-field-parts";
+
+function DateInputCalendarIcon(): JSX.Element {
+    const icon = useIcon("dateInput", "calendar", {
+        fallback: () => <CalendarIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof dateInputAnatomy;
 
@@ -401,7 +409,7 @@ function ReadyMadeContent(props: {
                 <Show when={own.onModeToggle}>
                     <ModeToggle
                         as={IconButton}
-                        icon={<CalendarIcon />}
+                        icon={<DateInputCalendarIcon />}
                         aria-label={own.modeToggleLabel ?? "Switch to calendar"}
                         onClick={() => own.onModeToggle?.()}
                         {...asRoot(slots("modeToggle"))}

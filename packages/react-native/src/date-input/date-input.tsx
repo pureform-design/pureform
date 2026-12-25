@@ -33,6 +33,7 @@ import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
 import { IconSlot, iconSlot, ownText } from "../icon-style";
+import { useIcon } from "../icons";
 import { withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader } from "../slot-props";
@@ -76,6 +77,10 @@ const SEGMENT_LABEL: Record<DateSegmentKind, string> = {
     day: "day",
     year: "year",
 };
+
+function DateInputCalendarIcon(): ReactNode {
+    return useIcon("dateInput", "calendar", { fallback: "📅" });
+}
 
 interface SegmentOptions {
     readonly kind: DateSegmentKind;
@@ -516,7 +521,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                             aria-label={
                                 props.modeToggleLabel ?? "Switch to calendar"
                             }
-                            icon="📅"
+                            icon={<DateInputCalendarIcon />}
                             onPress={props.onModeToggle}
                         />
                     </v.modeToggle.View>

@@ -41,6 +41,7 @@ import { useControllable } from "../controllable";
 import { useField } from "../field/context";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import {
     useInteractionHandlers,
     useOwnInteractionSource,
@@ -309,6 +310,13 @@ const options = (
     });
 };
 
+function NativeSelectIndicatorIcon(): ReactNode {
+    return useIcon("nativeSelect", "indicator", {
+        semantic: "dropDown",
+        fallback: <DropDownArrow />,
+    });
+}
+
 /** The ready-made native select: Root around the `<select>` with its options, and the chevron. */
 function ReadyMade(props: NativeSelectProps): ReactNode {
     const slot = useSlotProps<Anatomy, never, NativeSelectInstances>(props);
@@ -344,7 +352,9 @@ function ReadyMade(props: NativeSelectProps): ReactNode {
                 {options(props.items ?? [], slot)}
                 {props.children}
             </Select>
-            <Icon {...slot("icon")}>{props.icon ?? <DropDownArrow />}</Icon>
+            <Icon {...slot("icon")}>
+                {props.icon ?? <NativeSelectIndicatorIcon />}
+            </Icon>
         </Root>
     );
 }

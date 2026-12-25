@@ -70,6 +70,7 @@ import {
 import { useControllable } from "../controllable";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -86,6 +87,17 @@ import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { SearchBar } from "../search-bar";
+
+function SearchViewBackIcon(): ReactNode {
+    return useIcon("searchView", "back", { fallback: <BackIcon /> });
+}
+
+function SearchViewClearIcon(): ReactNode {
+    return useIcon("searchView", "clear", {
+        semantic: "close",
+        fallback: <CloseIcon />,
+    });
+}
 
 type Anatomy = typeof searchViewOverlayAnatomy;
 type MenuAnatomy = typeof searchViewMenuAnatomy;
@@ -587,7 +599,7 @@ function ReadyMadeContent({
                                     isPresent(own.leading) ? (
                                         own.leading
                                     ) : (
-                                        <BackIcon />
+                                        <SearchViewBackIcon />
                                     )
                                 }
                                 onClick={() => view.setOpen(false)}
@@ -602,7 +614,7 @@ function ReadyMadeContent({
                                     <IconButton
                                         {...own.clearButtonProps}
                                         aria-label={own.clearLabel ?? "Clear"}
-                                        icon={<CloseIcon />}
+                                        icon={<SearchViewClearIcon />}
                                         onClick={() => {
                                             query.setInputValue(
                                                 "",

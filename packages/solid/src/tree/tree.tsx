@@ -49,6 +49,7 @@ import {
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { useCollapsible } from "../motion";
@@ -293,10 +294,12 @@ function Text(props: TreePartProps): JSX.Element {
 function Indicator(props: TreePartProps): JSX.Element {
     const { scope, api } = context.use("Indicator");
     const { ref } = nodeContext.use("Indicator");
+    const expandIcon = useIcon("tree", "expand", {
+        fallback: () => <ExpandIcon />,
+    });
     const merged = merge(omit(props, "unstyled"), {
         get children() {
-            // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
-            return props.children ?? <ExpandIcon />;
+            return props.children ?? expandIcon();
         },
     });
     return scope.render("indicator", {

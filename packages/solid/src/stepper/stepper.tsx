@@ -51,6 +51,7 @@ import type { FadeThroughProps } from "../fade-through/fade-through";
 import { ToastIcon } from "../glyphs";
 import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-shared-axis";
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { useCollapsible } from "../motion";
@@ -61,6 +62,22 @@ import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { pickerAction } from "../picker-actions";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function StepperErrorIcon(): JSX.Element {
+    const icon = useIcon("stepper", "error", {
+        semantic: "warning",
+        fallback: () => <ToastIcon type="warning" />,
+    });
+    return <>{icon()}</>;
+}
+
+function StepperCompleteIcon(): JSX.Element {
+    const icon = useIcon("stepper", "complete", {
+        semantic: "success",
+        fallback: () => <ToastIcon type="success" />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof stepperAnatomy;
 
@@ -387,9 +404,9 @@ function StepIndicator(props: {
     return (
         <Indicator {...props.slot}>
             {kind() === "error" ? (
-                <ToastIcon type="warning" />
+                <StepperErrorIcon />
             ) : kind() === "check" ? (
-                <ToastIcon type="success" />
+                <StepperCompleteIcon />
             ) : kind() === "icon" ? (
                 iconContent()
             ) : (

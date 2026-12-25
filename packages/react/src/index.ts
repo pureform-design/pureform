@@ -12,6 +12,13 @@ export type {
 export { useFieldsetDisabled, useFormReset } from "./form";
 export type { FormResetOptions } from "./form";
 export { IconPartContext, useIconStyle } from "./icon-style";
+export { useIcon } from "./icons";
+export type {
+    ReactIconOverride,
+    ReactProviderIcons,
+    UseIconOptions,
+} from "./icons";
+export type { IconRenderProps } from "@pureform/binding-core";
 export { ProvidedTokens, useProvidedTokens } from "./provided-tokens";
 export {
     useIndication,

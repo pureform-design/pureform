@@ -32,6 +32,7 @@ import { type ElementType, type ReactNode, useId } from "react";
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
 import { AddIcon, RemoveIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useMachineButton } from "../interaction";
 import type { MachineButtonProps } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -237,6 +238,20 @@ export interface NumberFieldProps
         SlotKeyedProps<Anatomy>,
         NumberFieldContentProps<ReactNode> {}
 
+function NumberFieldDecrementIcon(): ReactNode {
+    return useIcon("numberField", "decrement", {
+        semantic: "remove",
+        fallback: <RemoveIcon />,
+    });
+}
+
+function NumberFieldIncrementIcon(): ReactNode {
+    return useIcon("numberField", "increment", {
+        semantic: "add",
+        fallback: <AddIcon />,
+    });
+}
+
 // Inside Root, so it can read whether an error shows.
 function ReadyMadeContent({
     own,
@@ -273,14 +288,14 @@ function ReadyMadeContent({
                         {isPresent(own.decrementIcon) ? (
                             own.decrementIcon
                         ) : (
-                            <RemoveIcon />
+                            <NumberFieldDecrementIcon />
                         )}
                     </DecrementTrigger>
                     <IncrementTrigger {...slot("incrementTrigger")}>
                         {isPresent(own.incrementIcon) ? (
                             own.incrementIcon
                         ) : (
-                            <AddIcon />
+                            <NumberFieldIncrementIcon />
                         )}
                     </IncrementTrigger>
                 </Control>

@@ -42,6 +42,7 @@ import { Platform, Pressable, Text } from "react-native";
 import { isDev } from "../env";
 import { useField } from "../field/context";
 import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { Menu } from "../menu/menu";
 import { testIdOf, unselectable, useControllable, withEngine } from "../parts";
@@ -193,6 +194,13 @@ const menuActions = (
     );
 };
 
+function NativeSelectIndicatorIcon(): ReactNode {
+    return useIcon("nativeSelect", "indicator", {
+        semantic: "dropDown",
+        fallback: "▾",
+    });
+}
+
 function NativeSelectImpl(props: NativeSelectProps): ReactNode {
     const nativeSlots = useNativeSlotReader("nativeSelect");
     const items = props.items ?? [];
@@ -274,7 +282,7 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
             testID={id("icon")}
         >
             <IconSlot {...iconSlot(selected, "icon")} motion={s.icon}>
-                {props.icon ?? "▾"}
+                {props.icon ?? <NativeSelectIndicatorIcon />}
             </IconSlot>
         </v.icon.View>
     );

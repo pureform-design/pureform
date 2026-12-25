@@ -24,6 +24,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Button } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
 import { bodyText } from "../icon-style";
+import { useIcon } from "../icons";
 import { ModalWindow, modalViewProps, useModalOverlay } from "../modal";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
@@ -109,6 +110,10 @@ export interface FullscreenDialogProps
     readonly testId?: TestIdOverride<Key> | undefined;
 }
 
+function FullscreenDialogCloseIcon(): ReactNode {
+    return useIcon("fullscreenDialog", "close", { fallback: "✕" });
+}
+
 const NEEDS_CLOSE: () => void = () => {};
 
 function FullscreenDialogImpl(
@@ -175,7 +180,9 @@ function FullscreenDialogImpl(
                     >
                         <IconButton
                             aria-label={props.closeLabel ?? "Close"}
-                            icon={props.closeIcon ?? "✕"}
+                            icon={
+                                props.closeIcon ?? <FullscreenDialogCloseIcon />
+                            }
                             onPress={close}
                         />
                     </v.closeTrigger.View>

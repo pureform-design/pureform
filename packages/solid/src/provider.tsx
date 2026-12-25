@@ -6,6 +6,7 @@
 // the provider's element and `usePureform()` use, so switching a theme runs no component again.
 
 import {
+    mergeProviderIcons,
     requireRegistry,
     resolveProvider,
     ROOT_PROVIDER,
@@ -54,6 +55,7 @@ import {
     useContext,
 } from "solid-js";
 
+import { IconContext, type SolidProviderIcons } from "./icons";
 import { mergePartProps, mergeStyles } from "./props";
 import type { PartProps } from "./props";
 
@@ -78,6 +80,8 @@ export interface PureformProviderProps
         Omit<JSX.HTMLAttributes<HTMLDivElement>, "dir"> {
     /** Props per component and part, applied to every part under the provider. */
     readonly slotProps?: ProviderSlotProps<ProviderPartProps> | undefined;
+    /** Runtime icon overrides for semantic icon names and component roles under this provider. */
+    readonly icons?: SolidProviderIcons | undefined;
     children?: JSX.Element;
 }
 
@@ -87,6 +91,7 @@ const OPTIONS = [
     "motion",
     "defaults",
     "slotProps",
+    "icons",
     "theme",
     "overrides",
     "hydrate",
@@ -100,7 +105,11 @@ const OPTIONS = [
  *  theme-level tokens of its `indication` under them. */
 export function PureformProvider(props: PureformProviderProps): JSX.Element {
     const parent = useContext(PureformContext);
+    const parentIcons = useContext(IconContext);
     const parentVars = useContext(ThemeVarsContext);
+    const resolvedIcons = createMemo(() =>
+        mergeProviderIcons(parentIcons(), props.icons),
+    );
     // The fields components read resolve over the parent's same fields alone, so a theme change,
     // here or above, leaves them as they are. The own options compare by identity, as when they
     // come from one object (`{...options()}`) that changes with the theme.
@@ -173,25 +182,27 @@ export function PureformProvider(props: PureformProviderProps): JSX.Element {
         props.theme === undefined ? parentVars() : themeBlock()?.vars;
     return (
         <PureformContext value={state}>
-            <ThemeVarsContext value={themeVars}>
-                <div
-                    {...rest}
-                    {...attributes()}
-                    style={mergeStyles([
-                        { display: "contents" },
-                        overrideVars(
-                            withIndicationOverrides(
-                                props.indication,
-                                props.overrides,
+            <IconContext value={resolvedIcons}>
+                <ThemeVarsContext value={themeVars}>
+                    <div
+                        {...rest}
+                        {...attributes()}
+                        style={mergeStyles([
+                            { display: "contents" },
+                            overrideVars(
+                                withIndicationOverrides(
+                                    props.indication,
+                                    props.overrides,
+                                ),
+                                state().registry,
                             ),
-                            state().registry,
-                        ),
-                        props.style,
-                    ])}
-                >
-                    {props.children}
-                </div>
-            </ThemeVarsContext>
+                            props.style,
+                        ])}
+                    >
+                        {props.children}
+                    </div>
+                </ThemeVarsContext>
+            </IconContext>
         </PureformContext>
     );
 }

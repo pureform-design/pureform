@@ -23,6 +23,7 @@ import { Platform } from "react-native";
 
 import { Expanding } from "../expand";
 import { iconParts } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
 import { useDirection } from "../provider";
@@ -129,6 +130,10 @@ const forNode = (
         each: slot.each,
     };
 };
+
+function TreeExpandIcon(): ReactNode {
+    return useIcon("tree", "expand", { fallback: "⌄" });
+}
 
 function Row(props: {
     readonly node: Node;
@@ -259,7 +264,7 @@ function Row(props: {
             >
                 {node.label}
             </v.text.Text>
-            {branch ? icon("indicator", "⌄") : null}
+            {branch ? icon("indicator", <TreeExpandIcon />) : null}
             {indication.layer(selected)}
         </v.node.Pressable>
     );

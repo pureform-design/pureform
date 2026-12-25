@@ -31,6 +31,7 @@ import { Animated, View } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { useInteractionSource } from "../interaction";
 import { Anchored, useMenuOverlay } from "../overlay";
@@ -275,6 +276,10 @@ function FabMenuItemImpl(props: {
 
 const Item = withEngine(FabMenuItemImpl, "FabMenuItem");
 
+function FabMenuCloseIcon(): ReactNode {
+    return useIcon("fabMenu", "close", { fallback: "×" });
+}
+
 function CloseTriggerImpl(props: {
     readonly menu: FabMenuProps;
     readonly open: boolean;
@@ -296,11 +301,15 @@ function CloseTriggerImpl(props: {
         indication.select(fabMenuSelection(props.menu)),
         indication.states(props.open ? { expanded: true } : {}),
     );
-    const icon = props.open
-        ? isPresent(props.menu.closeIcon)
-            ? props.menu.closeIcon
-            : "×"
-        : props.menu.icon;
+    const icon = props.open ? (
+        isPresent(props.menu.closeIcon) ? (
+            props.menu.closeIcon
+        ) : (
+            <FabMenuCloseIcon />
+        )
+    ) : (
+        props.menu.icon
+    );
     return (
         <v.closeTrigger.Pressable
             {...slot.props("closeTrigger")}

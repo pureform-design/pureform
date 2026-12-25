@@ -33,6 +33,7 @@ import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { useIcon } from "../icons";
 import { MenuListbox } from "../menu/menu";
 import type { MenuProps } from "../menu/menu";
 import { Anchored, useFieldPopup } from "../overlay";
@@ -86,6 +87,13 @@ export interface AutocompleteProps
 // The list grows from the field's side, as the web's grows from its positioner's origin.
 const MENU_ORIGIN = { transformOrigin: "top left" } as const;
 const POSITIONING = { sameWidth: true } as const;
+
+function AutocompleteIndicatorIcon(): ReactNode {
+    return useIcon("autocomplete", "indicator", {
+        semantic: "dropDown",
+        fallback: "▾",
+    });
+}
 
 /** Material's editable exposed dropdown:
  *  `<Autocomplete label="City" items={cities} onValueChange={…} />`. */
@@ -257,7 +265,9 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                     suffixText: isPresent(props.suffixText),
                 })}
                 testId={(part) => partId(autocompleteAnatomy, part, testId)}
-                trailingIcon={props.trailingIcon ?? "▾"}
+                trailingIcon={
+                    props.trailingIcon ?? <AutocompleteIndicatorIcon />
+                }
                 inputProps={{
                     role: "combobox",
                     // Expanded once the list shows, which then names it.

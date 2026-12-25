@@ -22,6 +22,7 @@ import type { ReactNode } from "react";
 
 import { Expanding } from "../expand";
 import { iconParts, ownText } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
 import { resolveText } from "../resolve-text";
@@ -96,6 +97,10 @@ const forItem = (
     };
 };
 
+function AccordionExpandIcon(): ReactNode {
+    return useIcon("accordion", "expand", { fallback: "⌄" });
+}
+
 function Item(props: ItemProps): ReactNode {
     const { item } = props;
     const indication = useSurfaceIndication(INDICATION!, {
@@ -162,7 +167,7 @@ function Item(props: ItemProps): ReactNode {
                         </v.description.Text>
                     ) : null}
                 </v.text.View>
-                {icon("indicator", "⌄")}
+                {icon("indicator", <AccordionExpandIcon />)}
                 {indication.layer(selected)}
             </v.trigger.Pressable>
             <Expanding open={props.expanded}>

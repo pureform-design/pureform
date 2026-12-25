@@ -23,6 +23,7 @@ import { splitButtonMachineProps } from "@pureform/binding-web";
 import type { ElementType, ReactNode } from "react";
 
 import { DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import {
     useInteractionHandlers,
     useMachineButton,
@@ -211,6 +212,13 @@ export interface SplitButtonProps
         SlotKeyedProps<Anatomy>,
         SplitButtonContentProps<ReactNode> {}
 
+function SplitButtonDropdownIcon(): ReactNode {
+    return useIcon("splitButton", "dropdown", {
+        semantic: "dropDown",
+        fallback: <DropDownArrow />,
+    });
+}
+
 /** The ready-made split button: the leading button with its icon and label, the trailing button
  *  with its arrow, and the menu with an item per entry of `items`. */
 function ReadyMade(props: SplitButtonProps): ReactNode {
@@ -246,7 +254,11 @@ function ReadyMade(props: SplitButtonProps): ReactNode {
                 {...slot("trailingButton")}
             >
                 <TrailingIcon {...slot("trailingIcon")}>
-                    {isPresent(trailingIcon) ? trailingIcon : <DropDownArrow />}
+                    {isPresent(trailingIcon) ? (
+                        trailingIcon
+                    ) : (
+                        <SplitButtonDropdownIcon />
+                    )}
                 </TrailingIcon>
             </TrailingButton>
             <Menu.Positioner {...menuSlot("positioner")}>

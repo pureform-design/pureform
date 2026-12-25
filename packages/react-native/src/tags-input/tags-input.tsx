@@ -29,6 +29,7 @@ import type { TextInputKeyPressEvent } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
 import { ownText } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
 import { resolveText } from "../resolve-text";
@@ -113,6 +114,13 @@ const chipId = (part: InputChipPart, props: TagsInputProps) =>
         props.chipProps?.testId ?? tagsInputChipTestId(props.testId),
     );
 
+function TagsInputRemoveIcon(): ReactNode {
+    return useIcon("tagsInput", "remove", {
+        semantic: "close",
+        fallback: "✕",
+    });
+}
+
 function RemoveImpl(options: ChipOptions): ReactNode {
     const nativeSlots = useNativeSlotReader("inputChip");
     const { props, value } = options;
@@ -145,7 +153,11 @@ function RemoveImpl(options: ChipOptions): ReactNode {
             testID={chipId("remove", props)}
         >
             <IconSlot {...iconSlot(selected, "remove")} motion={s.remove}>
-                {isPresent(props.removeIcon) ? props.removeIcon : "✕"}
+                {isPresent(props.removeIcon) ? (
+                    props.removeIcon
+                ) : (
+                    <TagsInputRemoveIcon />
+                )}
             </IconSlot>
             {indication.layer(selected)}
         </v.remove.Pressable>

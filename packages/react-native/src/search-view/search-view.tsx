@@ -43,6 +43,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { overDefaults } from "../defaults";
 import { IconButton } from "../icon-button/icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { MenuItems } from "../menu/menu";
 import { ModalWindow, modalViewProps, useModalOverlay } from "../modal";
 import { testIdOf, useStableCallback } from "../parts";
@@ -150,6 +151,13 @@ export interface SearchViewProps
 const COVERED_INPUT = {
     slotProps: { input: { editable: false, focusable: false } },
 } as const;
+
+function SearchViewIcon(props: { readonly role: "back" | "clear" }): ReactNode {
+    return useIcon("searchView", props.role, {
+        ...(props.role === "clear" ? { semantic: "close" } : {}),
+        fallback: props.role === "back" ? "←" : "✕",
+    });
+}
 
 export function SearchView(props: SearchViewProps): ReactNode {
     const nativeSlots = useNativeSlotReader("searchView");
@@ -366,7 +374,11 @@ export function SearchView(props: SearchViewProps): ReactNode {
                                     <IconButton
                                         {...props.backButtonProps}
                                         aria-label={props.backLabel ?? "Back"}
-                                        icon={props.leading ?? "←"}
+                                        icon={
+                                            props.leading ?? (
+                                                <SearchViewIcon role="back" />
+                                            )
+                                        }
                                         onPress={close}
                                     />
                                 </v.leading.View>
@@ -424,7 +436,9 @@ export function SearchView(props: SearchViewProps): ReactNode {
                                             aria-label={
                                                 props.clearLabel ?? "Clear"
                                             }
-                                            icon="✕"
+                                            icon={
+                                                <SearchViewIcon role="clear" />
+                                            }
                                             onPress={() => setQuery("")}
                                         />
                                     </v.trailing.View>

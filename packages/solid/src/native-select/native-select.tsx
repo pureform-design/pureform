@@ -44,6 +44,7 @@ import { useControllable } from "../controllable";
 import { useField } from "../field/context";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import {
     useInteractionHandlers,
     useOwnInteractionSource,
@@ -53,6 +54,14 @@ import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
+
+function NativeSelectIndicatorIcon(): JSX.Element {
+    const icon = useIcon("nativeSelect", "indicator", {
+        semantic: "dropDown",
+        fallback: () => <DropDownArrow />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof nativeSelectAnatomy;
 
@@ -406,7 +415,9 @@ function ReadyMade(props: NativeSelectProps): JSX.Element {
                 </For>
                 {props.children}
             </Select>
-            <Icon {...slots("icon")}>{props.icon ?? <DropDownArrow />}</Icon>
+            <Icon {...slots("icon")}>
+                {props.icon ?? <NativeSelectIndicatorIcon />}
+            </Icon>
         </Root>
     );
 }

@@ -63,6 +63,7 @@ import { useControllable } from "../controllable";
 import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CheckIcon, DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -76,6 +77,17 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+
+function SelectIndicatorIcon(): ReactNode {
+    return useIcon("select", "indicator", {
+        semantic: "dropDown",
+        fallback: <DropDownArrow />,
+    });
+}
+
+function SelectCheckIcon(): ReactNode {
+    return useIcon("select", "check", { fallback: <CheckIcon /> });
+}
 
 type Anatomy = typeof selectAnatomy;
 type MenuAnatomy = typeof selectMenuAnatomy;
@@ -466,7 +478,7 @@ function ItemLeading({ unstyled, ...props }: SelectPartProps): ReactNode {
                 visibility: chosen ? undefined : "hidden",
                 ...props.style,
             },
-            children: <CheckIcon />,
+            children: props.children ?? <SelectCheckIcon />,
         },
     });
 }
@@ -535,7 +547,7 @@ function ReadyMadeContent({ own }: { readonly own: SelectProps }): ReactNode {
                     {isPresent(own.trailingIcon) ? (
                         own.trailingIcon
                     ) : (
-                        <DropDownArrow />
+                        <SelectIndicatorIcon />
                     )}
                 </TrailingIcon>
             </Container>

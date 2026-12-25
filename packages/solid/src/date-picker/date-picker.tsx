@@ -69,6 +69,7 @@ import {
     EditIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { createSlotProps, plainParts, Present, asRoot } from "../parts";
 import type {
@@ -80,6 +81,37 @@ import type {
 import { pickerAction } from "../picker-actions";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function DatePickerEditIcon(): JSX.Element {
+    const icon = useIcon("datePicker", "edit", {
+        fallback: () => <EditIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function DatePickerDropdownIcon(): JSX.Element {
+    const icon = useIcon("datePicker", "dropdown", {
+        semantic: "dropDown",
+        fallback: () => <DropDownArrow />,
+    });
+    return <>{icon()}</>;
+}
+
+function DatePickerPrevIcon(): JSX.Element {
+    const icon = useIcon("datePicker", "prev", {
+        semantic: "chevronStart",
+        fallback: () => <ChevronStartIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function DatePickerNextIcon(): JSX.Element {
+    const icon = useIcon("datePicker", "next", {
+        semantic: "chevronEnd",
+        fallback: () => <ChevronEndIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof datePickerOverlayAnatomy;
 
@@ -317,7 +349,7 @@ function ViewTrigger(props: DatePickerTriggerProps): JSX.Element {
                 props.children ?? (
                     <>
                         {monthAndYear(locale(), picker().focusedValue)}
-                        <DropDownArrow />
+                        <DatePickerDropdownIcon />
                     </>
                 )
             );
@@ -338,7 +370,7 @@ function ViewTrigger(props: DatePickerTriggerProps): JSX.Element {
             if (!props.as) return props["secondaryIcon"];
             // oxlint-disable-next-line solid/components-return-once -- same getter
             return props.children == null
-                ? (props["secondaryIcon"] ?? <DropDownArrow />)
+                ? (props["secondaryIcon"] ?? <DatePickerDropdownIcon />)
                 : undefined;
         },
     };
@@ -372,7 +404,7 @@ const calendar = calendarParts((name) => {
         picker,
         yearBounds,
     };
-});
+}, "datePicker");
 
 /** The button that shows the previous month (or the previous years). Its chevron flips under
  *  `rtl` unless `mirror={false}`. */
@@ -466,7 +498,7 @@ function ReadyMadeContent(props: {
                 <Show when={own.onModeToggle}>
                     <ModeToggle
                         as={IconButton}
-                        icon={<EditIcon />}
+                        icon={<DatePickerEditIcon />}
                         aria-label={
                             own.modeToggleLabel ?? "Switch to text input"
                         }
@@ -481,18 +513,18 @@ function ReadyMadeContent(props: {
                     as={Button}
                     variant="text"
                     label={monthAndYear(locale(), picker().focusedValue)}
-                    secondaryIcon={<DropDownArrow />}
+                    secondaryIcon={<DatePickerDropdownIcon />}
                     {...asRoot(slots("viewTrigger"))}
                 />
                 <Show when={picker().view === "day"}>
                     <Prev
                         as={IconButton}
-                        icon={<ChevronStartIcon />}
+                        icon={<DatePickerPrevIcon />}
                         {...asRoot(slots("prev"))}
                     />
                     <Next
                         as={IconButton}
-                        icon={<ChevronEndIcon />}
+                        icon={<DatePickerNextIcon />}
                         {...asRoot(slots("next"))}
                     />
                 </Show>

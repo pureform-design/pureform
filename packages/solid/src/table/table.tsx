@@ -48,6 +48,7 @@ import {
 import { Checkbox } from "../checkbox";
 import { useControllable } from "../controllable";
 import { ArrowUpwardIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useMachineButton } from "../interaction";
 import { createPartContext } from "../part-context";
 import { createSlotProps, machinePart, useComponent } from "../parts";
@@ -59,6 +60,14 @@ import type {
 } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function TableSortIcon(): JSX.Element {
+    const icon = useIcon("dataTable", "sortAsc", {
+        semantic: "arrowUpward",
+        fallback: () => <ArrowUpwardIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof dataTableAnatomy;
 type Api = TableWebApi;
@@ -309,7 +318,7 @@ function SortHeader(props: TableSortHeaderProps): JSX.Element {
         get children() {
             const indicator = merge(
                 omit(props.indicatorProps ?? {}, "unstyled"),
-                { children: <ArrowUpwardIcon /> },
+                { children: <TableSortIcon /> },
             );
             const label = merge(omit(props.labelProps ?? {}, "unstyled"), {
                 get children() {

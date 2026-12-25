@@ -39,6 +39,7 @@ import {
     LastPageIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { machinePart, useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
@@ -176,12 +177,24 @@ const TRIGGERS = {
     { part: PartName<Anatomy>; label: string }
 >;
 
-const GLYPHS: Record<TriggerKind, () => ReactNode> = {
-    first: () => <FirstPageIcon />,
-    prev: () => <ChevronStartIcon />,
-    next: () => <ChevronEndIcon />,
-    last: () => <LastPageIcon />,
+const PAGINATOR_ICONS: Record<
+    TriggerKind,
+    { readonly semantic: string; readonly fallback: () => ReactNode }
+> = {
+    first: { semantic: "firstPage", fallback: () => <FirstPageIcon /> },
+    prev: { semantic: "chevronStart", fallback: () => <ChevronStartIcon /> },
+    next: { semantic: "chevronEnd", fallback: () => <ChevronEndIcon /> },
+    last: { semantic: "lastPage", fallback: () => <LastPageIcon /> },
 };
+
+function PaginatorTriggerIcon({
+    kind,
+}: {
+    readonly kind: TriggerKind;
+}): ReactNode {
+    const { semantic, fallback } = PAGINATOR_ICONS[kind];
+    return useIcon("paginator", kind, { semantic, fallback: fallback() });
+}
 
 const trigger = (kind: TriggerKind) =>
     function Trigger({
@@ -193,7 +206,7 @@ const trigger = (kind: TriggerKind) =>
     }: PaginatorTriggerProps): ReactNode {
         const { part, label } = TRIGGERS[kind];
         const { scope, api, props: root } = context.use(label);
-        const content = children ?? GLYPHS[kind]();
+        const content = children ?? <PaginatorTriggerIcon kind={kind} />;
         const zag = {
             first: api.getFirstTriggerProps,
             prev: api.getPrevTriggerProps,

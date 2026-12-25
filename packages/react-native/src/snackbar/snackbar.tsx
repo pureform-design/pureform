@@ -17,6 +17,7 @@ import { useTokens } from "@pureform/rn-adapter/react";
 import { useEffect, type ReactNode } from "react";
 import { AccessibilityInfo, Platform, Text, View } from "react-native";
 
+import { useIcon } from "../icons";
 import { testIdOf, useControllable, withEngine } from "../parts";
 import { Portal } from "../portal";
 import { usePortalHost } from "../portal-host";
@@ -99,6 +100,10 @@ function SnackbarButtonImpl(props: {
 }
 
 const SnackbarButton = withEngine(SnackbarButtonImpl, "SnackbarButton");
+
+function SnackbarCloseIcon(): ReactNode {
+    return useIcon("snackbar", "close", { fallback: "×" });
+}
 
 function SnackbarImpl(props: SnackbarProps): ReactNode {
     const nativeSlots = useNativeSlotReader("snackbar");
@@ -209,7 +214,11 @@ function SnackbarImpl(props: SnackbarProps): ReactNode {
                         close();
                     }}
                 >
-                    {props.closeIcon ?? "×"}
+                    {isPresent(props.closeIcon) ? (
+                        props.closeIcon
+                    ) : (
+                        <SnackbarCloseIcon />
+                    )}
                 </SnackbarButton>
             </v.actions.View>
         </Root.View>

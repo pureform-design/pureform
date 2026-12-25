@@ -41,6 +41,7 @@ import {
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { useCollapsible } from "../motion";
@@ -214,10 +215,12 @@ const leading = iconParts<Anatomy, AccordionIconProps>(
 function Indicator(props: AccordionPartProps): JSX.Element {
     const { scope, api } = context.use("Indicator");
     const { props: item } = itemContext.use("Indicator");
+    const expandIcon = useIcon("accordion", "expand", {
+        fallback: () => <ExpandIcon />,
+    });
     const merged = merge(omit(props, "unstyled"), {
         get children() {
-            // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
-            return props.children ?? <ExpandIcon />;
+            return props.children ?? expandIcon();
         },
     });
     return scope.render("indicator", {

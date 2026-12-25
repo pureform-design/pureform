@@ -6,6 +6,7 @@
 // provider's element and `usePureform()` use, so switching a theme doesn't render them again.
 
 import {
+    mergeProviderIcons,
     requireRegistry,
     resolveProvider,
     ROOT_PROVIDER,
@@ -53,6 +54,7 @@ import {
 } from "react";
 
 import { isDev, isServer } from "./env";
+import { IconContext, type ReactProviderIcons } from "./icons";
 import { mergePartProps } from "./props";
 import type { PartProps } from "./props";
 
@@ -82,6 +84,8 @@ export interface PureformProviderProps
         Omit<HTMLAttributes<HTMLDivElement>, "dir"> {
     /** Props per component and part, applied to every part under the provider. */
     readonly slotProps?: ProviderSlotProps<ProviderPartProps> | undefined;
+    /** Runtime icon overrides for semantic icon names and component roles under this provider. */
+    readonly icons?: ReactProviderIcons | undefined;
     children?: ReactNode;
     ref?: Ref<HTMLDivElement> | undefined;
 }
@@ -100,6 +104,7 @@ export function PureformProvider({
     motion,
     defaults,
     slotProps,
+    icons,
     theme,
     overrides,
     hydrate,
@@ -110,7 +115,12 @@ export function PureformProvider({
 }: PureformProviderProps): ReactNode {
     const parent = useContext(PureformContext);
     const parentComponents = useContext(ComponentContext);
+    const parentIcons = useContext(IconContext);
     const parentVars = useContext(ThemeVarsContext);
+    const resolvedIcons = useMemo(
+        () => mergeProviderIcons(parentIcons, icons),
+        [parentIcons, icons],
+    );
     // Resolved over the parent's component state alone, which a theme change above leaves as is.
     const components = useMemo((): ComponentState => {
         const resolved = resolveProvider(
@@ -166,26 +176,31 @@ export function PureformProvider({
     return (
         <PureformContext value={state}>
             <ComponentContext value={components}>
-                <ThemeVarsContext
-                    value={theme === undefined ? parentVars : block?.vars}
-                >
-                    {block?.css === undefined ? null : (
-                        <style href={block.scope} precedence={THEME_PRECEDENCE}>
-                            {block.css}
-                        </style>
-                    )}
-                    <div
-                        {...rest}
-                        {...providerAttributes({ motion, theme }, state)}
-                        style={{
-                            display: "contents",
-                            ...(vars as CSSProperties | undefined),
-                            ...style,
-                        }}
+                <IconContext value={resolvedIcons}>
+                    <ThemeVarsContext
+                        value={theme === undefined ? parentVars : block?.vars}
                     >
-                        {children}
-                    </div>
-                </ThemeVarsContext>
+                        {block?.css === undefined ? null : (
+                            <style
+                                href={block.scope}
+                                precedence={THEME_PRECEDENCE}
+                            >
+                                {block.css}
+                            </style>
+                        )}
+                        <div
+                            {...rest}
+                            {...providerAttributes({ motion, theme }, state)}
+                            style={{
+                                display: "contents",
+                                ...(vars as CSSProperties | undefined),
+                                ...style,
+                            }}
+                        >
+                            {children}
+                        </div>
+                    </ThemeVarsContext>
+                </IconContext>
             </ComponentContext>
         </PureformContext>
     );

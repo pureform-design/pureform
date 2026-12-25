@@ -65,6 +65,7 @@ import { useControllable } from "../controllable";
 import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CheckIcon, DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -87,6 +88,21 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+
+function SelectIndicatorIcon(): JSX.Element {
+    const icon = useIcon("select", "indicator", {
+        semantic: "dropDown",
+        fallback: () => <DropDownArrow />,
+    });
+    return <>{icon()}</>;
+}
+
+function SelectCheckIcon(): JSX.Element {
+    const icon = useIcon("select", "check", {
+        fallback: () => <CheckIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof selectAnatomy;
 type MenuAnatomy = typeof selectMenuAnatomy;
@@ -502,7 +518,7 @@ function ItemLeading(props: SelectPartProps): JSX.Element {
     // Always drawn, so the labels line up; unseen until the option is chosen.
     const merged = merge(rest, {
         get children() {
-            return <CheckIcon />;
+            return <SelectCheckIcon />;
         },
         get style() {
             return {
@@ -663,7 +679,7 @@ function ReadyMadeContent(props: {
                 <TrailingIcon {...trailingIcon}>
                     <Present
                         value={own.trailingIcon}
-                        fallback={<DropDownArrow />}
+                        fallback={<SelectIndicatorIcon />}
                     />
                 </TrailingIcon>
             </Container>

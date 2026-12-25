@@ -54,6 +54,7 @@ import { useFormReset } from "../form";
 import { ColorizeIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type {
@@ -475,10 +476,14 @@ function EyeDropperTrigger(
             disabled?: boolean;
         };
     const rest = omit(props, "icon");
+    const eyeDropperIcon = useIcon("colorPicker", "eyeDropper", {
+        semantic: "colorize",
+        fallback: () => <ColorizeIcon />,
+    });
     return (
         <Show when={supported()}>
             <IconButton
-                icon={props.icon ?? <ColorizeIcon />}
+                icon={props.icon ?? eyeDropperIcon()}
                 aria-label="Pick a color from the screen"
                 disabled={trigger().disabled}
                 onClick={() => trigger().onClick()}

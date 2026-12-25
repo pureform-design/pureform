@@ -40,6 +40,7 @@ import {
 
 import { useControllable } from "../controllable";
 import { CloseIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useMachineButton } from "../interaction";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
@@ -257,6 +258,13 @@ const READY_MADE_PROPS = [
     ...SNACKBAR_CONTENT_PROPS,
 ] as const;
 
+function SnackbarCloseIcon(): JSX.Element {
+    const icon = useIcon("snackbar", "close", {
+        fallback: () => <CloseIcon />,
+    });
+    return <>{icon()}</>;
+}
+
 /** The ready-made snackbar: the message, the action when given a label, and the close button when
  *  given a name. */
 function ReadyMade(props: SnackbarProps): JSX.Element {
@@ -282,7 +290,7 @@ function ReadyMade(props: SnackbarProps): JSX.Element {
                         <Close aria-label={props.closeLabel} {...close}>
                             <Present
                                 value={props.closeIcon}
-                                fallback={<CloseIcon />}
+                                fallback={<SnackbarCloseIcon />}
                             />
                         </Close>
                     </Show>

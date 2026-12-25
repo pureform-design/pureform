@@ -41,10 +41,25 @@ import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection, usePureform } from "../provider";
+
+function SideSheetBackIcon(): JSX.Element {
+    const icon = useIcon("sideSheet", "back", {
+        fallback: () => <BackIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function SideSheetCloseIcon(): JSX.Element {
+    const icon = useIcon("sideSheet", "close", {
+        fallback: () => <CloseIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof sideSheetOverlayAnatomy;
 
@@ -252,7 +267,7 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                                 icon={
                                     <Present
                                         value={props.backIcon}
-                                        fallback={<BackIcon />}
+                                        fallback={<SideSheetBackIcon />}
                                     />
                                 }
                                 mirrorIcon
@@ -271,7 +286,7 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                             icon={
                                 <Present
                                     value={props.closeIcon}
-                                    fallback={<CloseIcon />}
+                                    fallback={<SideSheetCloseIcon />}
                                 />
                             }
                             {...asRoot(closeTrigger)}

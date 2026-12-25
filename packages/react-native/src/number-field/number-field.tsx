@@ -26,6 +26,7 @@ import type { ReactNode } from "react";
 import { Platform } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
@@ -159,6 +160,15 @@ function TriggerImpl(options: TriggerOptions): ReactNode {
 }
 
 const Trigger = withEngine(TriggerImpl, "NumberFieldTrigger");
+
+function NumberFieldIcon(props: {
+    readonly role: "decrement" | "increment";
+}): ReactNode {
+    return useIcon("numberField", props.role, {
+        semantic: props.role === "decrement" ? "remove" : "add",
+        fallback: props.role === "decrement" ? "−" : "+",
+    });
+}
 
 function NumberFieldImpl(props: NumberFieldProps): ReactNode {
     const nativeSlots = useNativeSlotReader("numberField");
@@ -329,9 +339,11 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                             service.send({ type: "TRIGGER.PRESS_UP" })
                         }
                     >
-                        {isPresent(props.decrementIcon)
-                            ? props.decrementIcon
-                            : "−"}
+                        {isPresent(props.decrementIcon) ? (
+                            props.decrementIcon
+                        ) : (
+                            <NumberFieldIcon role="decrement" />
+                        )}
                     </Trigger>
                     <Trigger
                         props={props}
@@ -347,9 +359,11 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                             service.send({ type: "TRIGGER.PRESS_UP" })
                         }
                     >
-                        {isPresent(props.incrementIcon)
-                            ? props.incrementIcon
-                            : "+"}
+                        {isPresent(props.incrementIcon) ? (
+                            props.incrementIcon
+                        ) : (
+                            <NumberFieldIcon role="increment" />
+                        )}
                     </Trigger>
                 </v.control.View>
             </v.container.View>

@@ -35,6 +35,7 @@ import { Linking } from "react-native";
 import { Expanding } from "../expand";
 import { iconParts } from "../icon-style";
 import { ownText } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, useControllable, withEngine } from "../parts";
 import { useDirection } from "../provider";
@@ -86,6 +87,10 @@ export interface ListItemProps
 
 /** A list's variants, its items' defaults: an item's own win. */
 export const ListDefaults = createContext<ListVariantProps | null>(null);
+
+function ListItemExpandIcon(): ReactNode {
+    return useIcon("listItem", "expand", { fallback: "⌄" });
+}
 
 function ListItemImpl(props: ListItemProps): ReactNode {
     const nativeSlots = useNativeSlotReader("listItem");
@@ -319,7 +324,7 @@ function ListItemImpl(props: ListItemProps): ReactNode {
             testID={id("root")}
         >
             {content}
-            {expandable ? icon("indicator", "⌄") : null}
+            {expandable ? icon("indicator", <ListItemExpandIcon />) : null}
             {indication.layer(selected)}
         </v.root.Pressable>
     );

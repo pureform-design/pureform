@@ -45,6 +45,7 @@ import {
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { collapsible } from "../motion";
@@ -286,6 +287,10 @@ function Text({ unstyled, ...props }: TreePartProps): ReactNode {
     });
 }
 
+function TreeExpandIcon(): ReactNode {
+    return useIcon("tree", "expand", { fallback: <ExpandIcon /> });
+}
+
 /** A branch's expand indicator, hidden from assistive technology, turned over while it's
  *  expanded. Without children it shows Material's chevron. */
 function Indicator({ unstyled, children, ...props }: TreePartProps): ReactNode {
@@ -295,7 +300,7 @@ function Indicator({ unstyled, children, ...props }: TreePartProps): ReactNode {
         element: "span",
         machine: api.getBranchIndicatorProps(ref),
         unstyled,
-        props: { ...props, children: children ?? <ExpandIcon /> },
+        props: { ...props, children: children ?? <TreeExpandIcon /> },
     });
 }
 

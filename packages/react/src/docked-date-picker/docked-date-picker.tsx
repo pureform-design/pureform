@@ -63,6 +63,7 @@ import {
     DropDownArrow,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps, asRoot } from "../parts";
@@ -73,6 +74,33 @@ import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { affixFieldParts } from "../select-field-parts";
+
+function DockedDatePickerCalendarIcon(): ReactNode {
+    return useIcon("dockedDatePicker", "calendar", {
+        fallback: <CalendarIcon />,
+    });
+}
+
+function DockedDatePickerDropdownIcon(): ReactNode {
+    return useIcon("dockedDatePicker", "dropdown", {
+        semantic: "dropDown",
+        fallback: <DropDownArrow />,
+    });
+}
+
+function DockedDatePickerPrevIcon(): ReactNode {
+    return useIcon("dockedDatePicker", "prev", {
+        semantic: "chevronStart",
+        fallback: <ChevronStartIcon />,
+    });
+}
+
+function DockedDatePickerNextIcon(): ReactNode {
+    return useIcon("dockedDatePicker", "next", {
+        semantic: "chevronEnd",
+        fallback: <ChevronEndIcon />,
+    });
+}
 
 type Anatomy = typeof dockedDatePickerOverlayAnatomy;
 
@@ -363,7 +391,7 @@ const viewButton = (
                         : {
                               label: props["label"] ?? text,
                               secondaryIcon: props["secondaryIcon"] ?? (
-                                  <DropDownArrow />
+                                  <DockedDatePickerDropdownIcon />
                               ),
                           }
                     : {}),
@@ -433,7 +461,7 @@ function ReadyMadeContent({ own }: { readonly own: DockedDatePickerProps }) {
         <>
             <Prev
                 as={IconButton}
-                icon={<ChevronStartIcon />}
+                icon={<DockedDatePickerPrevIcon />}
                 unit={unit}
                 mirror
                 {...asRoot(slot("prev"))}
@@ -445,7 +473,7 @@ function ReadyMadeContent({ own }: { readonly own: DockedDatePickerProps }) {
                     label={picker.format(picker.focusedValue, {
                         month: monthFormat,
                     })}
-                    secondaryIcon={<DropDownArrow />}
+                    secondaryIcon={<DockedDatePickerDropdownIcon />}
                     {...asRoot(slot("monthButton"))}
                 />
             ) : (
@@ -455,13 +483,13 @@ function ReadyMadeContent({ own }: { readonly own: DockedDatePickerProps }) {
                     label={picker.format(picker.focusedValue, {
                         year: "numeric",
                     })}
-                    secondaryIcon={<DropDownArrow />}
+                    secondaryIcon={<DockedDatePickerDropdownIcon />}
                     {...asRoot(slot("yearButton"))}
                 />
             )}
             <Next
                 as={IconButton}
-                icon={<ChevronEndIcon />}
+                icon={<DockedDatePickerNextIcon />}
                 unit={unit}
                 mirror
                 {...asRoot(slot("next"))}
@@ -501,7 +529,7 @@ function ReadyMadeContent({ own }: { readonly own: DockedDatePickerProps }) {
                     aria-label={own.triggerLabel ?? "Open calendar"}
                     {...slot("trailingIcon")}
                 >
-                    <CalendarIcon />
+                    <DockedDatePickerCalendarIcon />
                 </TrailingIcon>
             </Container>
             <SupportingText {...slot("supportingText")}>
