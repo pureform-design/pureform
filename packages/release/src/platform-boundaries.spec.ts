@@ -132,6 +132,7 @@ describe("platform production dependencies", () => {
                     "solid",
                     "fsm-web",
                     "fsm-react-web",
+                    "fsm-solid",
                     "fsm-solid-web",
                 ),
                 "react-dom",
@@ -203,6 +204,10 @@ const webPackages = names(
     "tailwind-adapter",
     "react",
     "solid",
+    "fsm-web",
+    "fsm-react-web",
+    "fsm-solid",
+    "fsm-solid-web",
 );
 const webRuntimes = [
     "react-dom",
@@ -227,6 +232,7 @@ describe("platform source imports", () => {
         "fsm-core",
         "fsm-host",
         "fsm-behaviors",
+        "machines",
     ])(
         "%s source and tests import no web package, web runtime, or UI framework",
         (name) => {
@@ -243,6 +249,18 @@ describe("platform source imports", () => {
             ).toEqual([]);
         },
     );
+
+    test("fsm-react source and tests import no web package or web runtime", () => {
+        expect(
+            violations(
+                "fsm-react",
+                true,
+                (specifier) =>
+                    webPackages.includes(packageOf(specifier)) ||
+                    isWebRuntime(specifier),
+            ),
+        ).toEqual([]);
+    });
 
     test.each(["react-native", "rn-adapter"])(
         "%s source and tests import no web package or web runtime",
@@ -309,6 +327,7 @@ describe("portable packages compile without DOM types", () => {
         "fsm-behaviors",
         "fsm-react",
         "fsm-solid",
+        "machines",
     ])("%s has no DOM global in its source", (name) => {
         const directory = join(root, pkg(`@pureform/${name}`).path, "src");
         const globals = join(directory, "platform-globals.d.ts");
@@ -646,5 +665,92 @@ describe("portable public surfaces", () => {
         expect([...publicExports(`@pureform/${name}`)]).toEqual(
             expect.arrayContaining([...owned]),
         );
+    });
+});
+
+const IGNORED_SCAN_DIRS = new Set([
+    "node_modules",
+    "dist",
+    ".pureform",
+    "styled-system",
+    ".output",
+    ".solid",
+    ".vinxi",
+    ".vitest",
+    "coverage",
+    "storybook-static",
+]);
+
+const workspaceScriptFiles = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+            if (!IGNORED_SCAN_DIRS.has(entry.name)) {
+                out.push(...workspaceScriptFiles(join(dir, entry.name)));
+            }
+            continue;
+        }
+        if (/\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name)) {
+            out.push(join(dir, entry.name));
+        }
+    }
+    return out;
+};
+
+describe("no @zag-js dependencies remain in workspace", () => {
+    test("root manifest and catalog contain no @zag-js/* entries", () => {
+        const rootManifest = JSON.parse(
+            readFileSync(join(root, "package.json"), "utf8"),
+        ) as Manifest & {
+            catalog?: Record<string, string>;
+            devDependencies?: Record<string, string>;
+        };
+        const zagEntries = [
+            ...Object.keys(rootManifest.catalog ?? {}),
+            ...Object.keys(rootManifest.dependencies ?? {}),
+            ...Object.keys(rootManifest.devDependencies ?? {}),
+            ...Object.keys(rootManifest.peerDependencies ?? {}),
+            ...Object.keys(rootManifest.optionalDependencies ?? {}),
+        ].filter((name) => name.startsWith("@zag-js/"));
+        expect(zagEntries).toEqual([]);
+    });
+
+    test("no workspace package manifest depends on @zag-js/*", () => {
+        const violations: string[] = [];
+        for (const [name, { path }] of workspace) {
+            const manifest = JSON.parse(
+                readFileSync(join(root, path, "package.json"), "utf8"),
+            ) as Manifest & { devDependencies?: Record<string, string> };
+            const allDeps = [
+                ...Object.keys(manifest.dependencies ?? {}),
+                ...Object.keys(manifest.devDependencies ?? {}),
+                ...Object.keys(manifest.peerDependencies ?? {}),
+                ...Object.keys(manifest.optionalDependencies ?? {}),
+            ];
+            for (const dep of allDeps) {
+                if (dep.startsWith("@zag-js/")) {
+                    violations.push(`${name} -> ${dep}`);
+                }
+            }
+        }
+        expect(violations).toEqual([]);
+    });
+
+    test("no workspace package source, script, config, or test imports @zag-js/*", () => {
+        const zagImports: string[] = [];
+        for (const [name, { path }] of workspace) {
+            const pkgDir = join(root, path);
+            if (!existsSync(pkgDir)) continue;
+            for (const file of workspaceScriptFiles(pkgDir)) {
+                for (const specifier of specifiers(file)) {
+                    if (packageOf(specifier).startsWith("@zag-js/")) {
+                        zagImports.push(
+                            `${name}: ${relative(root, file)} -> ${specifier}`,
+                        );
+                    }
+                }
+            }
+        }
+        expect(zagImports).toEqual([]);
     });
 });

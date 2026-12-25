@@ -8,7 +8,6 @@
 import { fileURLToPath } from "node:url";
 
 import { pandacss } from "@pandacss/vite";
-import { zagOptimizeDeps } from "@pureform/vitest-config/zag";
 import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -98,11 +97,7 @@ export default {
                 "solid",
                 () => solid({ ssr: true, solid: { hydratable: true } }),
                 [
-                    "@pureform/solid > @zag-js/core",
-                    "@pureform/solid > @zag-js/utils",
-                    ...zagOptimizeDeps({
-                        via: ["@pureform/solid", "@pureform/machines"],
-                    }),
+                    "@pureform/solid > @pureform/machines > @internationalized/date",
                     "axe-core",
                 ],
             ),
@@ -111,10 +106,7 @@ export default {
                 "react-dom",
                 "react-dom/client",
                 "react/jsx-dev-runtime",
-                "@pureform/react > @zag-js/react",
-                ...zagOptimizeDeps({
-                    via: ["@pureform/react", "@pureform/machines"],
-                }),
+                "@pureform/react > @pureform/machines > @internationalized/date",
                 "axe-core",
             ]),
         ],

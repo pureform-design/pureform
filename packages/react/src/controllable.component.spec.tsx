@@ -1,7 +1,12 @@
+import { connectCheckboxWeb, syncCheckedInput } from "@pureform/binding-web";
+import {
+    normalizeReactProps,
+    useMachine,
+    usePartRef,
+} from "@pureform/fsm-react-web";
+import * as checkbox from "@pureform/machines/checkbox";
 import { act, screen } from "@testing-library/react";
-import * as checkbox from "@zag-js/checkbox";
-import { normalizeProps, useMachine } from "@zag-js/react";
-import { useId, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 
@@ -47,7 +52,18 @@ function Checkbox(props: CheckboxProps) {
         disabled: props.disabled || fieldsetDisabled,
         ...checked.machineProps,
     });
-    const api = checkbox.connect(service, normalizeProps);
+    const inputPartRef = usePartRef(service, "input");
+    const bindInput = useCallback(
+        (element: HTMLInputElement | null) => {
+            setInput(element);
+            inputPartRef(element);
+        },
+        [inputPartRef],
+    );
+    const api = connectCheckboxWeb(service, normalizeReactProps);
+    useLayoutEffect(() => {
+        if (input) syncCheckedInput(input, api.checkedState);
+    }, [input, api.checkedState]);
     useFormReset(input, {
         resetsTo: checked.resetsTo === true,
         onBeforeReset: checked.beforeReset,
@@ -74,7 +90,7 @@ function Checkbox(props: CheckboxProps) {
         >
             <input
                 data-testid="cb-input"
-                ref={setInput}
+                ref={bindInput}
                 {...hiddenInput}
                 style={OVERLAY}
             />

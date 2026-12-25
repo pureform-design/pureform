@@ -6,7 +6,7 @@ group, chip, icon button, FAB, text inputs, overlays, tabs, navigation, and list
 It mirrors `@pureform/solid`'s API with React's idioms (values instead of accessors, `className`
 instead of `class`, `useMemo`, `use()` for lazy entries, `useId`). Each component wires its
 anatomy to a machine to the registry, and comes ready-made and as compound parts. Machines run
-through `@zag-js/react`'s `useMachine`.
+through `@pureform/fsm-react-web`'s `useMachine`.
 
 ## Where it sits
 
@@ -15,7 +15,7 @@ through `@zag-js/react`'s `useMachine`.
         │              │          │            │
         └──────────────┴────┬─────┴────────────┘
                             │
-                    @pureform/react  ──► @zag-js/react, @zag-js/core (types)
+                    @pureform/react  ──► @pureform/fsm-react-web, @pureform/fsm-web, @pureform/fsm-core
                             │
                  react 19, react-dom 19    (peers)
 ```

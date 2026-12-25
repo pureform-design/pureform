@@ -23,20 +23,9 @@ const ROUTES = ["/", "/budget", "/budget/transactions"];
 /** How long compiling them may take, on a cold cache and a loaded machine. */
 const WARM_UP_LIMIT = 5 * 60_000;
 
-/** The Zag packages the pages import through pureform's. */
-const zag = [
-    ...["core", "types", "utils"].map(
-        (name) => `@pureform/solid > @zag-js/${name}`,
-    ),
-    ...[
-        "anatomy",
-        "collection",
-        "dialog",
-        "dom-query",
-        "presence",
-        "select",
-        "tabs",
-    ].map((name) => `@pureform/solid > @pureform/machines > @zag-js/${name}`),
+/** Third-party dependencies imported through pureform's machines. */
+const preoptimizedDeps = [
+    "@pureform/solid > @pureform/machines > @internationalized/date",
 ];
 
 export default async function setup(project: TestProject) {
@@ -48,7 +37,7 @@ export default async function setup(project: TestProject) {
         server: { port: 0 },
         // Bundled up front: found as the pages load, they'd make Vite bundle the dependencies
         // again and reload the page, and the warm-up visit every page again.
-        optimizeDeps: { include: zag },
+        optimizeDeps: { include: preoptimizedDeps },
     });
     await server.listen();
     const url = server.resolvedUrls!.local[0]!;

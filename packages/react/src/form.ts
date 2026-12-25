@@ -6,8 +6,8 @@ import {
     setNativeDefault,
     trackFieldsetDisabled,
     trackFormReset,
-} from "@pureform/machines/form";
-import type { NativeDefault } from "@pureform/machines/form";
+} from "@pureform/fsm-web";
+import type { NativeDefault } from "@pureform/fsm-web";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface FormResetOptions {

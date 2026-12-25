@@ -1,3 +1,5 @@
+import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
+
 export {
     allocatePressId,
     claimEvent,
@@ -6,18 +8,18 @@ export {
     isFocusVisible,
     pointerKind,
 } from "./emitter";
-export { pressableItemProps } from "./pressable";
+export type { InteractionElementLike } from "./emitter";
 export { rovingIndex } from "./roving";
 export type { RovingOptions } from "./roving";
-export {
-    chainProps,
-    emittersOf,
-    isOwnFocusEvent,
-    withInteraction,
-} from "./zag";
-export type {
-    InteractionProps,
-    ItemInteractionProps,
-    SchemaOf,
-    WithProps,
-} from "./zag";
+
+/** The prop a machine accepts when its own surface emits interactions. */
+export interface InteractionProps {
+    readonly interactionSource?: MutableInteractionSource | undefined;
+}
+
+/** The prop a composite machine accepts when each item is its own surface. */
+export interface ItemInteractionProps {
+    readonly itemInteractionSource?:
+        | ((value: string) => MutableInteractionSource)
+        | undefined;
+}

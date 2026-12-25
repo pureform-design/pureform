@@ -46,7 +46,7 @@ import {
     partRef,
     useMachine,
 } from "@pureform/fsm-solid-web";
-import type { NativeDefault } from "@pureform/machines/form";
+import type { NativeDefault } from "@pureform/fsm-web";
 import * as select from "@pureform/machines/select";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {

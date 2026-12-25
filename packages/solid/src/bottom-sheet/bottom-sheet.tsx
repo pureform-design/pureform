@@ -44,6 +44,8 @@ import {
     focusableWhileOverflowing,
 } from "@pureform/binding-web";
 import type { SheetDrag } from "@pureform/binding-web";
+import { normalizeSolidProps } from "@pureform/fsm-solid-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     createEffect,
@@ -58,7 +60,6 @@ import {
 import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { DragHandle as DragHandleComponent } from "../drag-handle";
-import { mergeProps, normalizeProps } from "../internal/zag";
 import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
@@ -205,14 +206,14 @@ function DragHandle(props: BottomSheetTriggerProps): JSX.Element {
             );
         },
         machine: () =>
-            mergeProps(
-                // A press asks `onClose` too, rather than closing through Zag at once.
+            mergeWebProps(
+                // A press asks `onClose` too, rather than closing immediately.
                 closeTriggerProps(
                     api().getCloseTriggerProps(),
                     onClose(),
                     requestClose,
                 ),
-                normalizeProps.element(sheetDragHandleLayout),
+                normalizeSolidProps(sheetDragHandleLayout),
             ),
         unstyled: () => props.unstyled,
         props: merged,

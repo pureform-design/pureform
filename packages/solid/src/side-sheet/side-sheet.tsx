@@ -33,6 +33,7 @@ import {
 } from "@pureform/binding-web";
 import type { DialogFocusProps } from "@pureform/binding-web";
 import { sideSheetDragToDismiss, springRoleVar } from "@pureform/binding-web";
+import { normalizeSolidProps } from "@pureform/fsm-solid-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit, onSettled, Show, untrack } from "solid-js";
 
@@ -40,7 +41,6 @@ import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
-import { normalizeProps } from "../internal/zag";
 import { createSlotProps, asRoot, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
@@ -184,7 +184,7 @@ const Body: (props: SideSheetPartProps) => JSX.Element = chrome.part(
     "div",
     (api) => ({
         ...api.getDescriptionProps(),
-        ...normalizeProps.element(sideSheetBodyLayout),
+        ...normalizeSolidProps(sideSheetBodyLayout),
     }),
 );
 

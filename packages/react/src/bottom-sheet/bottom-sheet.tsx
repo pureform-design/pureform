@@ -44,7 +44,8 @@ import {
     springRoleVar,
 } from "@pureform/binding-web";
 import type { SheetDrag } from "@pureform/binding-web";
-import { mergeProps, normalizeProps } from "@zag-js/react";
+import { normalizeReactProps } from "@pureform/fsm-react-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import {
     type ElementType,
     type ReactNode,
@@ -231,10 +232,10 @@ function DragHandle({
         element: "button",
         as: (as as ElementType | undefined) ?? DragHandleComponent,
         ref,
-        // A press asks `onClose` too, rather than closing through Zag at once.
-        machine: mergeProps(
+        // A press asks `onClose` too, rather than closing immediately.
+        machine: mergeWebProps(
             closeTriggerProps(close, onClose(), requestClose),
-            normalizeProps.element(sheetDragHandleLayout),
+            normalizeReactProps(sheetDragHandleLayout),
         ),
         unstyled,
         props: {

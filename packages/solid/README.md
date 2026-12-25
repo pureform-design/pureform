@@ -3,8 +3,8 @@
 pureform's bindings for Solid 2: the provider, the style registry's hooks, the helpers
 components build their parts from, and the components themselves (button, checkbox, switch, radio
 group, chip, icon button, FAB, text inputs, overlays, tabs, navigation, and lists so far),
-on top of a port of Zag.js's Solid adapter to Solid 2. Each component wires its anatomy to a
-machine to the registry, and comes ready-made and as compound parts.
+running pureform's zero-DOM state machines through `@pureform/fsm-solid-web`. Each component wires
+its anatomy to a machine to the registry, and comes ready-made and as compound parts.
 
 ## Where it sits
 
@@ -13,7 +13,7 @@ machine to the registry, and comes ready-made and as compound parts.
         │              │          │            │
         └──────────────┴────┬─────┴────────────┘
                             │
-@pureform/solid  ── internal/zag ──► @zag-js/core, types, utils
+                    @pureform/solid  ──► @pureform/fsm-solid-web, @pureform/fsm-web, @pureform/fsm-core
                             │
           solid-js 2, @solidjs/web     (peers, pinned to the tested release candidate)
 ```

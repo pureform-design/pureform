@@ -37,9 +37,29 @@ export const pointerKind = (pointerType: string | undefined): PointerKind =>
         ? pointerType
         : "virtual";
 
+/** Structural shape of a DOM element for interaction emitters so `@pureform/machines` stays free
+ *  of `lib.dom` types while still accepting any DOM `Element`. */
+export interface InteractionElementLike {
+    matches(selector: string): boolean;
+    readonly ownerDocument?: {
+        readonly defaultView?: {
+            addEventListener(
+                type: string,
+                listener: () => void,
+                options?: boolean,
+            ): void;
+            removeEventListener(
+                type: string,
+                listener: () => void,
+                options?: boolean,
+            ): void;
+        } | null;
+    } | null;
+}
+
 /** Whether the browser shows a focus ring for this element's focus, which `:focus-visible`
  *  already decides. */
-export const isFocusVisible = (element: Element): boolean => {
+export const isFocusVisible = (element: InteractionElementLike): boolean => {
     try {
         return element.matches(":focus-visible");
     } catch {
@@ -149,7 +169,7 @@ export class InteractionEmitter {
     /** A primary pointer going down on `element`, unless an inner surface claimed it: starts a
      *  press from where it went down, which ends wherever the pointer is let go, as `:active`
      *  does. Returns whether it pressed. */
-    pointerDown(event: PointerLike, element: Element): boolean {
+    pointerDown(event: PointerLike, element: InteractionElementLike): boolean {
         if (event.button !== 0 || this.#press || !claimEvent(event)) {
             return false;
         }
@@ -158,7 +178,7 @@ export class InteractionEmitter {
             pointerKind(event.pointerType),
             element,
         );
-        const win = element.ownerDocument.defaultView;
+        const win = element.ownerDocument?.defaultView;
         if (!win) return true;
         const release = () => this.release(element);
         const cancel = () => this.cancel(element);
@@ -208,7 +228,7 @@ export class InteractionEmitter {
     }
 
     /** Focus arriving on `element`, visible as `:focus-visible` says. */
-    focusIn(element: Element): void {
+    focusIn(element: InteractionElementLike): void {
         this.focus(isFocusVisible(element), element);
     }
 

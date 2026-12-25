@@ -313,7 +313,7 @@ describe("scanUsage", () => {
             "src/app.ts": `
                 import type { ButtonProps } from "@pureform/solid/button";
                 import { type ChipProps } from "@pureform/solid/chip";
-                import { normalizeProps } from "@pureform/solid/internal/zag";
+                import { normalizeSolidProps } from "@pureform/solid/internal/props";
                 const a: typeof Fab = 1;
             `,
         });

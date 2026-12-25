@@ -21,6 +21,7 @@ import type {
     MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
 import { systemReducedMotion } from "@pureform/binding-web";
+import { pressableItemProps } from "@pureform/binding-web";
 import type { Indication } from "@pureform/binding-web/indication";
 import {
     DEFAULT_INDICATION,
@@ -33,10 +34,8 @@ import type {
     ForwardedStates,
     IndicationRole,
 } from "@pureform/binding-web/indication";
-import {
-    InteractionEmitter,
-    pressableItemProps,
-} from "@pureform/machines/interaction";
+import { normalizeSolidProps } from "@pureform/fsm-solid-web";
+import { InteractionEmitter } from "@pureform/machines/interaction";
 import { isDev, isServer } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import {
@@ -49,7 +48,6 @@ import {
     untrack,
 } from "solid-js";
 
-import { normalizeProps } from "./internal/zag";
 import { usePureform } from "./provider";
 import type { PureformState } from "./provider";
 
@@ -360,7 +358,7 @@ export function useIndication(
         {},
         emitter,
         false,
-        normalizeProps,
+        normalizeSolidProps,
     ) as JSX.HTMLAttributes<HTMLElement>;
     const states = createMemo(() => part.states(undefined));
     const surface = {

@@ -1,5 +1,5 @@
 import { MachineStatus } from "@pureform/fsm-core";
-import { trackFormControl } from "@pureform/machines";
+import { trackFormControl } from "@pureform/fsm-web";
 import * as colorPicker from "@pureform/machines/color-picker";
 import type {
     AreaProps,

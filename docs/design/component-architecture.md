@@ -20,8 +20,9 @@ Status: accepted. Supersedes layer 3 ("copy-paste delivery") of
    Tailwind, plain CSS, and React Native each fill the registry with their own factories.
 6. **Components focus on behavior.** Accessibility, keyboard, focus, state, stable test
    ids, overridability. Compound anatomy: `Button.Root`, `Button.Label`, `Button.Icon`.
-7. **Solid 2.0 first.** Zag.js for behavior where Material fits it; our own machines where
-   it doesn't.
+7. **Solid 2.0 first.** Pure, zero-DOM finite state machines (`@pureform/fsm-core` +
+   `@pureform/machines`) shared across Solid 2, React web, and React Native (see
+   `docs/design/fsm-migration-plan.md` — supersedes the earlier Zag.js adoption in §8).
 
 Non-goals: shadcn-style copying of source (§10).
 
@@ -79,9 +80,15 @@ Ryzen 5 5600 under Node 26; `--jitless` stands in for Hermes, which has no JIT):
                             Selection, instance tokens. Framework- and target-free.
 @pureform/anatomy           NEW. Per component: parts, their roles, data attributes,
                             test ids, prop contract, state shape. Pure TS, no framework.
-@pureform/machines          NEW. Behavior: Zag.js machines re-exported, plus our own
-                            (ripple, state layer, morphing shapes, Material-specific
-                            controls). Framework-free.
+@pureform/fsm-core,         Zero-DOM FSM engine, host contracts, headless interaction
+  fsm-host, fsm-behaviors,  behaviors, and list collections. Strictly portable (no DOM
+  fsm-collections           globals, no framework imports).
+@pureform/fsm-web,          Platform and framework adapters for the FSM runtime: DOM
+  fsm-react, fsm-react-web, helpers and form tracking (`fsm-web`), React/Solid hooks
+  fsm-solid, fsm-solid-web, (`fsm-react*`, `fsm-solid*`), and React Native (`fsm-react-native`).
+  fsm-react-native
+@pureform/machines          Behavior: zero-DOM, platform-agnostic state machines for all
+                            components, built on `@pureform/fsm-core`. Framework-free.
 
 @pureform/*-adapter         Exist. Each gains a `/codegen` subpath (§5.2), run at build
                             time by `@pureform/generate`, that emits ClassFactory (web) or

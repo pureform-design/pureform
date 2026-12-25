@@ -25,7 +25,7 @@ export type RippleProps = {
     /** Classes for each ripple element, usually the preset's ripple slot class. */
     readonly rippleClass?: string | undefined;
     /** Binding-owned decoration of the imperative ink element. */
-    readonly decorateElement?: ((element: HTMLElement) => void) | undefined;
+    readonly decorateElement?: ((element: unknown) => void) | undefined;
     /** The ripple color. */
     readonly color?: string | undefined;
     /** Fixed timing. */
@@ -35,9 +35,7 @@ export type RippleProps = {
     /** Tuning for the `ink-sparkle` variant. */
     readonly sparkle?: SparkleOptions | undefined;
     /** The surface whose presses ripple. */
-    readonly getSurfaceEl?:
-        | ((layer: HTMLElement) => HTMLElement | null)
-        | undefined;
+    readonly getSurfaceEl?: ((layer: unknown) => unknown) | undefined;
 };
 
 export type ResolvedRippleProps = RippleProps & {

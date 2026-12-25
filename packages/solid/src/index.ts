@@ -1,5 +1,5 @@
 // pureform's Solid 2 bindings: the provider, the style registry's hooks, and what components build
-// their parts from. The Zag.js port is at `@pureform/solid/internal/zag`.
+// their parts from.
 
 export { useClasses, useClassFactory, useLazyClassFactory } from "./classes";
 export { useControllable } from "./controllable";

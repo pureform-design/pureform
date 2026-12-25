@@ -5,7 +5,6 @@
 import { createRequire } from "node:module";
 import { dirname } from "node:path";
 
-import { zagOptimizeDeps } from "@pureform/vitest-config/zag";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import type { UserWorkspaceConfig } from "vitest/config";
@@ -65,7 +64,7 @@ export default {
             "react-native-web/asset-registry",
             "react-native-reanimated",
             "react-native-svg",
-            ...zagOptimizeDeps({ via: ["@pureform/machines"] }),
+            "@pureform/machines > @internationalized/date",
         ],
         rolldownOptions: {
             resolve: { extensions: WEB_EXTENSIONS },

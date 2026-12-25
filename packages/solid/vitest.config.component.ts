@@ -2,7 +2,6 @@
 // Set CHROMIUM_PATH to use a system Chromium instead of Playwright's download.
 
 import componentTestConfig from "@pureform/vitest-config/component";
-import { zagOptimizeDeps } from "@pureform/vitest-config/zag";
 import solid from "@solidjs/vite-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { mergeConfig, type UserWorkspaceConfig } from "vitest/config";
@@ -21,17 +20,7 @@ export default mergeConfig(mergeConfig(baseConfig, componentTestConfig), {
     oxc: {},
     // Optimized up front, so Vite doesn't reload a test when it finds them.
     optimizeDeps: {
-        include: [
-            "@zag-js/checkbox",
-            "@zag-js/core",
-            "@zag-js/radio-group",
-            "@zag-js/switch",
-            "@zag-js/utils",
-            ...zagOptimizeDeps({
-                via: ["@pureform/machines"],
-                except: ["checkbox", "radio-group", "switch"],
-            }),
-        ],
+        include: ["@pureform/machines > @internationalized/date"],
     },
     resolve: { dedupe: ["solid-js", "@solidjs/web"] },
     test: {
