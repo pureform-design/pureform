@@ -130,27 +130,17 @@ export interface DockedDatePickerProps
 
 type CalendarView = "day" | "month" | "year";
 
-const Popup = memo(function Popup(
-    props: {
-        readonly pickerProps: DockedDatePickerProps;
-        readonly send: datePicker.Service["send"];
-        readonly view: CalendarView;
-        readonly year: number;
-        readonly monthNumber: number;
-        readonly month: string;
-        readonly value: readonly string[];
-    },
-): ReactNode {
+const Popup = memo(function Popup(props: {
+    readonly pickerProps: DockedDatePickerProps;
+    readonly send: datePicker.Service["send"];
+    readonly view: CalendarView;
+    readonly year: number;
+    readonly monthNumber: number;
+    readonly month: string;
+    readonly value: readonly string[];
+}): ReactNode {
     const nativeSlots = useNativeSlotReader("dockedDatePicker");
-    const {
-        pickerProps,
-        send,
-        view,
-        year,
-        monthNumber,
-        month,
-        value,
-    } = props;
+    const { pickerProps, send, view, year, monthNumber, month, value } = props;
     const locale = pickerLocale(pickerProps);
     const {
         styles: s,
@@ -275,11 +265,7 @@ const Popup = memo(function Popup(
                     {toggle(
                         "monthButton",
                         "month",
-                        monthName(
-                            locale,
-                            monthNumber,
-                            pickerProps.monthFormat,
-                        ),
+                        monthName(locale, monthNumber, pickerProps.monthFormat),
                     )}
                     {arrow("next", "Next month", "day", true)}
                 </View>
@@ -428,7 +414,8 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
             !wasOpen &&
             api.open &&
             api.value[0] &&
-            datePicker.toISO(api.focusedValue) !== datePicker.toISO(api.value[0])
+            datePicker.toISO(api.focusedValue) !==
+                datePicker.toISO(api.value[0])
         ) {
             api.setFocusedValue(api.value[0]);
         }
@@ -446,7 +433,8 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
         if (
             next &&
             api.value[0] &&
-            datePicker.toISO(api.focusedValue) !== datePicker.toISO(api.value[0])
+            datePicker.toISO(api.focusedValue) !==
+                datePicker.toISO(api.value[0])
         ) {
             api.setFocusedValue(api.value[0]);
         }

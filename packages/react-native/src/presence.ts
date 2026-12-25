@@ -576,8 +576,8 @@ export function useOverlayPresence(
     // A sized motion's enter waits for its first measure, and a caller may hold enter until
     // placement is ready (`ready === false`), unseen meanwhile; then the engine's view takes over
     // from its first frame.
-    // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     const measuring =
+        // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
         phase === "enter" && (!ready || (sized && held.current === undefined));
     useLayoutEffect(() => {
         // Ensure the presence machine has started and committed `present: shownNow` before the
