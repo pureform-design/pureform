@@ -1,6 +1,6 @@
 import { testIds } from "@pureform/anatomy";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -66,6 +66,60 @@ describe("FabMenu on React Native", () => {
         expect(
             all(ids.itemLabel).map((each) => getComputedStyle(each).opacity),
         ).toEqual(["1", "0.5"]);
+    });
+
+    it("moves Tab from the focused FAB button into the opened menu items instead of later DOM siblings", async () => {
+        await render(
+            <>
+                <FabMenu
+                    icon="+"
+                    fabLabel="Create"
+                    items={[
+                        { value: "message", label: "Message", icon: "✉" },
+                        { value: "call", label: "Call", icon: "☎" },
+                    ]}
+                />
+                <Pressable testID="after-fab" role="button">
+                    <Text>After</Text>
+                </Pressable>
+            </>,
+        );
+        const trigger = byTestId(ids.closeTrigger);
+        trigger.focus();
+        await interact(() => userEvent.keyboard("{Enter}"));
+        await until(() => expect(all(ids.item)).toHaveLength(2));
+        const items = all(ids.item);
+
+        // Next Tab from the focused FAB button lands on the first menu entry, not the sibling after.
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(items[0]);
+
+        // Shift+Tab from the first item returns to the FAB button (keeping the menu open).
+        await interact(() => userEvent.keyboard("{Shift>}{Tab}{/Shift}"));
+        expect(document.activeElement).toBe(trigger);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+        // Pressing Enter on the focused FAB button closes the menu; Enter opens it again.
+        await interact(() => userEvent.keyboard("{Enter}"));
+        await until(() =>
+            expect(trigger.getAttribute("aria-expanded")).toBe("false"),
+        );
+        await interact(() => userEvent.keyboard("{Enter}"));
+        await until(() => expect(all(ids.item)).toHaveLength(2));
+        const reopened = all(ids.item);
+
+        // Tab through items; forward Tab from the last item closes the menu and lets Tab move on.
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(reopened[0]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(reopened[1]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(trigger);
+        await until(() =>
+            expect(trigger.getAttribute("aria-expanded")).toBe("false"),
+        );
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(byTestId("after-fab"));
     });
 });
 

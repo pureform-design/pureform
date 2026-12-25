@@ -618,6 +618,36 @@ describe("DockedDatePicker", () => {
         await interact(() => setOutside([]));
         expect(input().value).toBe("");
     });
+
+    it("does not re-render calendar cells during placement when opening", async () => {
+        const cellRenders = vi.fn<() => undefined>(() => undefined);
+        await mount(
+            <PureformProvider registry={registry} engine={animated}>
+                <View style={{ width: 600, height: 700 }}>
+                    <DockedDatePicker
+                        label="Date"
+                        locale="en-US"
+                        defaultValue={["2026-08-17"]}
+                        style={{ cell: cellRenders }}
+                    />
+                </View>
+            </PureformProvider>,
+        );
+        await interact(() =>
+            userEvent.click(byTestId("pf-docked-date-picker-trigger")),
+        );
+        await until(() => {
+            const content = byTestId("pf-docked-date-picker-content");
+            const moving = content.parentElement!;
+            expect(Number(getComputedStyle(moving).opacity)).toBeGreaterThan(
+                0.95,
+            );
+        });
+        const renderedCells = all('[data-testid="pf-calendar-cell-root"]');
+        expect(renderedCells.length).toBeGreaterThan(0);
+        // Opening mounts each cell once without extra re-renders from placement or initial height measurement.
+        expect(cellRenders).toHaveBeenCalledTimes(renderedCells.length);
+    });
 });
 
 const segments = () =>

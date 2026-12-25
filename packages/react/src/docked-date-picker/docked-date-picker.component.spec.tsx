@@ -116,8 +116,8 @@ describe("DockedDatePicker, ready-made", () => {
             "Open calendar",
         );
         expect(byTestId(ids.supportingText).textContent).toBe("mm/dd/yyyy");
-        // The input's placeholder is the format too, as React Native's (the preset shows it once
-        // the field is focused and the label has floated).
+        // The input's placeholder is the format too, as React Native's (shown while empty with the
+        // label floated).
         expect(byTestId<HTMLInputElement>(ids.input).placeholder).toBe(
             "mm/dd/yyyy",
         );

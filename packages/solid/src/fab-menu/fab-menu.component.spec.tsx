@@ -2,11 +2,12 @@ import { testIds } from "@pureform/anatomy";
 import { springRoleVar } from "@pureform/binding-web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { FabMenu } from ".";
 import { PureformProvider } from "..";
 import { overlaysRegistry } from "../__fixtures__/registry";
-import { mount, settle } from "../testing/mount";
+import { mount, settle, until } from "../testing/mount";
 
 const ids = testIds.fabMenu;
 
@@ -166,5 +167,30 @@ describe("FabMenu, ready-made", () => {
         expect(all(ids.itemIcon)[1]!.style.opacity).toBe("0.5");
         expect(all(ids.itemLabel)[1]!.title).toBe("label 1");
         expect(all(ids.list)[0]!.classList.contains("actions")).toBe(true);
+    });
+
+    it("opens and closes when pressing Enter on the FAB button", async () => {
+        withRegistry(() => (
+            <FabMenu
+                icon="+"
+                fabLabel="Create"
+                items={[
+                    { value: "message", label: "Message", icon: "✉" },
+                    { value: "call", label: "Call", icon: "☎" },
+                ]}
+            />
+        ));
+        await settle();
+        const trigger = all(ids.closeTrigger)[0]!;
+        trigger.focus();
+        await userEvent.keyboard("{Enter}");
+        await until(() =>
+            expect(trigger.getAttribute("aria-expanded")).toBe("true"),
+        );
+        trigger.focus();
+        await userEvent.keyboard("{Enter}");
+        await until(() =>
+            expect(trigger.getAttribute("aria-expanded")).toBe("false"),
+        );
     });
 });

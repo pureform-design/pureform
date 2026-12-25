@@ -198,10 +198,8 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
         ensureStarted();
         api.setOpen(next);
     });
-    const { presence, container, anchor, show, close, trigger } = useFieldPopup(
-        open,
-        setOpen,
-    );
+    const { presence, container, anchor, onPlaced, show, close, trigger } =
+        useFieldPopup(open, setOpen);
     const listShown = open && presence.present && anchor !== undefined;
     // The option the keys highlight, while the list shows.
     const highlighted = api.highlightedValue ?? undefined;
@@ -311,6 +309,7 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                         placement="bottom-start"
                         gutter={0}
                         onPressOutside={close}
+                        onPlaced={onPlaced}
                     >
                         {() => (
                             <engine.View

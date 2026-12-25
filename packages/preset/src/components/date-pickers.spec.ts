@@ -173,15 +173,13 @@ describe("dockedDatePicker", () => {
         });
     });
 
-    it("shows the format placeholder only once focused, when the label has floated", () => {
+    it("shows the format placeholder in the supporting color even when unfocused", () => {
         const input = recipe("dockedDatePicker", dockedDatePicker)?.base
             ?.input as Record<string, Record<string, string> | undefined>;
         expect(input["&::placeholder"]?.["color"]).toContain(
             "--components-dockedDatePicker-supportingColor",
         );
-        expect(input["&:not(:focus)::placeholder"]).toEqual({
-            color: "transparent",
-        });
+        expect(input["&:not(:focus)::placeholder"]).toBeUndefined();
     });
 
     it("keeps the field's one compound", () => {
