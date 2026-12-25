@@ -35,6 +35,21 @@ const key = (name: string): string =>
 export const moduleSpecifier = (path: string): string =>
     `./${path.replace(/\.(?:tsx?|m?js)$/, "")}`;
 
+const serializeCssIconManifest = (manifest: CssIconManifest): string => {
+    const parts: string[] = [];
+    if (manifest.semantic !== undefined) {
+        parts.push(`"semantic":${JSON.stringify(manifest.semantic)}`);
+    }
+    if (manifest.components !== undefined) {
+        const entries = Object.entries(manifest.components).map(
+            ([name, roles]) =>
+                `${name === "__proto__" ? '["__proto__"]' : JSON.stringify(name)}:${JSON.stringify(roles)}`,
+        );
+        parts.push(`"components":{${entries.join(",")}}`);
+    }
+    return `{${parts.join(",")}}`;
+};
+
 // The registry's options: the version, then the theme attribute, var prefixes, and cssIcons when
 // the target has them.
 const registryOptions = (
@@ -53,7 +68,7 @@ const registryOptions = (
     if (cssIcons === true) {
         options.push("cssIcons: true");
     } else if (cssIcons) {
-        options.push(`cssIcons: ${JSON.stringify(cssIcons)}`);
+        options.push(`cssIcons: ${serializeCssIconManifest(cssIcons)}`);
     }
     return `{ ${options.join(", ")} }`;
 };

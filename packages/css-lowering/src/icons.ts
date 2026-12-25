@@ -110,10 +110,11 @@ export const collectCssIconManifest = (
     }
     if (semanticSet.size === 0 && componentMap.size === 0) return undefined;
     const semantic = semanticSet.size > 0 ? [...semanticSet].sort() : undefined;
-    const components: Record<string, readonly string[]> = {};
-    for (const cmp of [...componentMap.keys()].sort()) {
-        components[cmp] = [...componentMap.get(cmp)!].sort();
-    }
+    const components: Record<string, readonly string[]> = Object.fromEntries(
+        [...componentMap.keys()]
+            .sort()
+            .map((cmp) => [cmp, [...componentMap.get(cmp)!].sort()]),
+    );
     return {
         ...(semantic ? { semantic } : {}),
         ...(componentMap.size > 0 ? { components } : {}),

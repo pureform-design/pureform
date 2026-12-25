@@ -182,5 +182,16 @@ describe("panda-adapter icons", () => {
             components: { snackbar: ["badge", "close"] },
         });
         expect(iconOutput.themeAttribute).toBe("data-panda-theme");
+
+        // Panda's stylesheet comes from compilePreset(fullConfig), so allow-listing a subset of
+        // components in codegen must still preserve semantic icons emitted by the preset.
+        const subsetOutput = await codegen.codegen({
+            ...codegenContext(iconConfig()),
+            components: [],
+        });
+        expect(subsetOutput.cssIcons).toEqual({
+            semantic: ["close", "star"],
+            components: { snackbar: ["badge", "close"] },
+        });
     });
 });

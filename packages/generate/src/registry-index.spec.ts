@@ -103,5 +103,23 @@ describe("registryIndex", () => {
         expect(text).toContain(
             'cssIcons: {"semantic":["close"],"components":{"snackbar":["close"]}}',
         );
+
+        const protoText = registryIndex(
+            [],
+            [],
+            "0.1.0",
+            "web",
+            "data-theme",
+            undefined,
+            {
+                components: Object.fromEntries([
+                    ["__proto__", ["close"]],
+                    ["snackbar", ["close"]],
+                ]),
+            },
+        );
+        expect(protoText).toContain(
+            'cssIcons: {"components":{["__proto__"]:["close"],"snackbar":["close"]}}',
+        );
     });
 });

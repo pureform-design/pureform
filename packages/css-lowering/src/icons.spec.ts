@@ -140,4 +140,22 @@ describe("CSS-native icon lowering", () => {
             },
         });
     });
+
+    it("preserves __proto__ component entries as own properties in CssIconManifest", () => {
+        const protoSpec = defineSlotComponent({
+            name: "__proto__",
+            slots: ["root", "close"],
+            icons: { close: icon("M0 0") },
+            recipe: { base: { root: {}, close: {} } },
+        });
+        const config = defineConfig({
+            tokens: { colors: { primary: hex("#6750a4") } },
+            semanticTokens: {},
+            components: Object.fromEntries([["__proto__", protoSpec]]),
+        });
+        const manifest = collectCssIconManifest(config);
+        expect(manifest?.components).toBeDefined();
+        expect(Object.hasOwn(manifest!.components!, "__proto__")).toBe(true);
+        expect(manifest!.components!["__proto__"]).toEqual(["close"]);
+    });
 });
