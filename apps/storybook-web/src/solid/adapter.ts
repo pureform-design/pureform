@@ -85,7 +85,7 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
         // decorators) return it. Solid runs a machine's effects as it renders, and those that
         // find their parts by id (the ripple's layer) would find nothing in a detached element,
         // so it draws once the element is in.
-        let dispose: () => void = () => {};
+        let dispose: (() => void) | undefined;
         let disposed = false;
         let drawn = false;
         const drawOnce = () => {
@@ -101,7 +101,11 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
                 const remount = nextKeys !== keys;
                 if (remount) {
                     keys = nextKeys;
-                    if (drawn && !disposed) dispose();
+                    if (drawn && !disposed) {
+                        const prev = dispose;
+                        dispose = undefined;
+                        prev?.();
+                    }
                 }
                 setCurrent(resolveStoryIcons({ ...next }, renderSolidIcon));
                 // Leaves, not fresh objects: only what changed notifies its readers.
@@ -109,13 +113,15 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
                     assignLeaves(draft.theme, nextContext.theme);
                     assignLeaves(draft.globals, nextContext.globals);
                 });
-                if (remount && drawn && !disposed) {
+                if (drawn && !disposed && (remount || !dispose)) {
                     dispose = draw();
                 }
             },
             unmount: () => {
                 disposed = true;
-                dispose();
+                const prev = dispose;
+                dispose = undefined;
+                prev?.();
             },
         };
     },

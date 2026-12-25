@@ -136,6 +136,36 @@ export const RemountOnce = {
             pending.unmount();
             detached.remove();
         }
+
+        // If a key-changing remount throws, a subsequent same-key update retries draw().
+        let shouldThrow = false;
+        const Flaky = (props: { label: string; extra?: string }) => {
+            if (shouldThrow) throw new Error("boom");
+            const span = document.createElement("span");
+            span.textContent = `${props.label}:${props.extra ?? ""}`;
+            return span;
+        };
+        const retryHost = document.createElement("div");
+        canvasElement.append(retryHost);
+        const flakyContext = { ...context, decorators: [] };
+        const flaky = solidAdapter.mount(
+            retryHost,
+            Flaky,
+            { label: "Ok" },
+            flakyContext,
+        );
+        try {
+            shouldThrow = true;
+            await expect(() =>
+                flaky.update({ label: "Ok", extra: "bad" }, flakyContext),
+            ).toThrow("boom");
+            shouldThrow = false;
+            flaky.update({ label: "Ok", extra: "recovered" }, flakyContext);
+            await expect(retryHost.textContent).toBe("Ok:recovered");
+        } finally {
+            flaky.unmount();
+            retryHost.remove();
+        }
     },
 } satisfies StoryObj;
 
