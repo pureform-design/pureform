@@ -160,6 +160,7 @@ export type DatePickerContext = {
 export type DatePickerRefs = {
     initialValue: readonly DateValue[];
     restoreFocusOnClose: boolean;
+    preservedInvalidInput: boolean;
 };
 
 export type DatePickerState = "closed" | "open";
@@ -178,6 +179,7 @@ export type DatePickerEvent =
     | { type: "YEAR.SELECT"; year: number }
     | { type: "VALUE.SET"; value: readonly DateValue[] }
     | { type: "INPUT.CHANGE"; value: string }
+    | { type: "INPUT.SYNC"; value: string }
     | { type: "INPUT.COMMIT" }
     | { type: "FIELDSET.DISABLED_CHANGE"; disabled: boolean }
     | { type: "FORM.RESET" };

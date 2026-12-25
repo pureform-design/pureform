@@ -569,7 +569,9 @@ export interface DockedDatePickerRootOwnProps
     /** Whether choosing a date closes the calendar. @default true */
     readonly closeOnSelect?: boolean | undefined;
     /** Keep invalid, out-of-bounds, or unavailable text in the input on blur/Enter instead of
-     *  reverting to the last committed date. Useful with external validation. @default false */
+     *  reverting to the last committed date. Useful with external validation; when enabled on a
+     *  named HTML form field, the caller owns preventing form submission of unparsed draft text.
+     *  @default false */
     readonly preserveInvalidInput?: boolean | undefined;
     /** Called when typed text is rejected on commit (blur or Enter). */
     readonly onInvalidInput?:

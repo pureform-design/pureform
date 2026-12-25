@@ -427,10 +427,10 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
     const shownText = api.valueAsString[0] ?? "";
     const prevShown = useRef(shownText);
     useEffect(() => {
-        if (disabled || prevShown.current === shownText) return;
+        if (prevShown.current === shownText) return;
         prevShown.current = shownText;
-        service.send({ type: "INPUT.CHANGE", value: shownText });
-    }, [disabled, shownText, service]);
+        service.send({ type: "INPUT.SYNC", value: shownText });
+    }, [shownText, service]);
     const open = api.open;
     const setOpen = (next: boolean) => {
         if (

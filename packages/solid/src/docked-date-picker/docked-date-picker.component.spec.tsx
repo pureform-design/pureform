@@ -190,6 +190,31 @@ describe("DockedDatePicker, ready-made", () => {
         });
     });
 
+    it("keeps preserved invalid text when onInvalidInput sets error or the calendar opens", async () => {
+        const [error, setError] = createSignal<string | undefined>(undefined);
+        withRegistry(() => (
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                preserveInvalidInput
+                error={error()}
+                onInvalidInput={() => setError("Invalid date")}
+            />
+        ));
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        await userEvent.click(input);
+        await userEvent.keyboard("not-a-date");
+        input.blur();
+        await settle();
+        expect(input.value).toBe("not-a-date");
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+
+        await userEvent.click(byTestId(ids.trailingIcon));
+        await until(() => expect(byTestId(ids.positioner).hidden).toBe(false));
+        expect(input.value).toBe("not-a-date");
+    });
+
     it("opens from the trigger, and closes on choosing a day", async () => {
         const onValueChange =
             vi.fn<(details: { readonly value: readonly string[] }) => void>();

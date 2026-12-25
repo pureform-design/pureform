@@ -231,6 +231,7 @@ function FabMenuItemImpl(props: {
                         {...slot.props("item", copy)}
                         {...slot.with("item", indication.handlers, copy)}
                         role="menuitem"
+                        {...(Platform.OS === "web" ? { tabIndex: -1 } : {})}
                         disabled={item.disabled}
                         onPress={slot.on(
                             "item",
@@ -489,12 +490,17 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
         );
         const { key, shiftKey } = event.nativeEvent;
         if (key === "Tab") {
-            if (!shiftKey && at === enabled.length - 1) {
-                event.preventDefault();
-                tabbedPastItems.current = true;
-                focusTrigger();
-            } else if (shiftKey && at === 0) {
-                event.preventDefault();
+            event.preventDefault();
+            if (!shiftKey) {
+                if (at >= 0 && at < enabled.length - 1) {
+                    enabled[at + 1]?.focus();
+                } else {
+                    tabbedPastItems.current = true;
+                    focusTrigger();
+                }
+            } else if (at > 0) {
+                enabled[at - 1]?.focus();
+            } else {
                 tabbedPastItems.current = false;
                 focusTrigger();
             }

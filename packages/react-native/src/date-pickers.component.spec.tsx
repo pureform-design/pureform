@@ -642,6 +642,7 @@ describe("DockedDatePicker", () => {
     it("syncs the text field when a controlled value changes externally, including while disabled", async () => {
         let setOutside: (value: readonly string[]) => void = () => {};
         let setDisabled: (next: boolean) => void = () => {};
+        const onInputValueChange = vi.fn();
         function Controlled() {
             const [value, setValue] = useState<readonly string[]>([
                 "2026-08-17",
@@ -656,6 +657,7 @@ describe("DockedDatePicker", () => {
                     disabled={disabled}
                     value={value}
                     onValueChange={(details) => setValue(details.value)}
+                    onInputValueChange={onInputValueChange}
                 />
             );
         }
@@ -672,6 +674,7 @@ describe("DockedDatePicker", () => {
         expect(input().value).toBe("11/02/2028");
         await interact(() => setOutside([]));
         expect(input().value).toBe("");
+        expect(onInputValueChange).not.toHaveBeenCalled();
     });
 
     it("does not re-render calendar cells during placement when opening", async () => {

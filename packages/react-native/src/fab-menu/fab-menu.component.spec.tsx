@@ -121,6 +121,41 @@ describe("FabMenu on React Native", () => {
         expect(document.activeElement).toBe(byTestId("after-fab"));
         expect(trigger.getAttribute("aria-expanded")).toBe("true");
     });
+
+    it("does not loop forward Tab back into portaled items when the FAB is the last tab stop", async () => {
+        await render(
+            <FabMenu
+                icon="+"
+                fabLabel="Create"
+                items={[
+                    { value: "one", label: "One" },
+                    { value: "two", label: "Two" },
+                ]}
+            />,
+        );
+        const trigger = byTestId(ids.closeTrigger);
+        trigger.focus();
+        await interact(() => userEvent.keyboard("{Enter}"));
+        await until(() => expect(all(ids.item)).toHaveLength(2));
+        const items = all(ids.item);
+
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(items[0]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(items[1]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(trigger);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(items).not.toContain(document.activeElement);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+        await interact(() => userEvent.keyboard("{Escape}"));
+        await until(() =>
+            expect(trigger.getAttribute("aria-expanded")).toBe("false"),
+        );
+    });
 });
 
 // Each item is revealed from the menu's aligned edge as Compose's is: its content is laid out at

@@ -188,6 +188,7 @@ export const machine = createMachine<DatePickerSchema>({
         return {
             initialValue: prop("defaultValue") ?? [],
             restoreFocusOnClose: true,
+            preservedInvalidInput: false,
         };
     },
 
@@ -275,6 +276,9 @@ export const machine = createMachine<DatePickerSchema>({
         "INPUT.CHANGE": {
             guard: "isInteractive",
             actions: ["changeInput"],
+        },
+        "INPUT.SYNC": {
+            actions: ["syncInput"],
         },
         "INPUT.COMMIT": {
             guard: "isInteractive",
@@ -548,7 +552,13 @@ export const machine = createMachine<DatePickerSchema>({
                 );
             },
 
-            commitInput({ context, prop }) {
+            syncInput({ context, event }) {
+                if (event.type !== "INPUT.SYNC") return;
+                context.set("inputValue", event.value);
+            },
+
+            commitInput({ context, prop, refs }) {
+                refs.set("preservedInvalidInput", false);
                 const locale = prop("locale") ?? "en-US";
                 const current = context.get("inputValue");
                 const raw = current.trim();
@@ -566,7 +576,10 @@ export const machine = createMachine<DatePickerSchema>({
                 }
                 const reject = (reason: InvalidInputReason) => {
                     prop("onInvalidInput")?.({ inputValue: current, reason });
-                    if (prop("preserveInvalidInput")) return;
+                    if (prop("preserveInvalidInput")) {
+                        refs.set("preservedInvalidInput", true);
+                        return;
+                    }
                     const committed = context.get("value")[0];
                     syncInputValue(
                         context,

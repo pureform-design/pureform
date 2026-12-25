@@ -271,10 +271,11 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
     );
     const read = () => setText(element()?.value ?? "");
     const rest = omit(props, "unstyled");
+    const committedText = createMemo(() => api().valueAsString[0] ?? "");
     // The field's text is the user's until committed, so it is set here when the date changes,
     // not through a bound `value` that would write the old date back over typing.
     createEffect(
-        () => [element(), api().valueAsString[0] ?? ""] as const,
+        () => [element(), committedText()] as const,
         ([node, text]) => {
             if (node && node.value !== text) node.value = text;
             setText(text);
@@ -287,7 +288,10 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         },
         machine: () =>
             combinePartProps([
-                api().getInputProps() as Record<string, unknown>,
+                omit(
+                    api().getInputProps() as Record<string, unknown>,
+                    "value",
+                ),
                 {
                     onInput: read,
                     onFocusOut: () => setTimeout(read),
