@@ -20,10 +20,10 @@ import { type Accessor, createContext, For, useContext } from "solid-js";
 import { useIconStyle } from "./icon-style";
 import { usePureform } from "./provider";
 
-/** A runtime icon override in Solid: an element/node, a component or render function receiving
- *  `IconRenderProps`, or portable `ResolvedIcon` data. */
+/** A runtime icon override in Solid: a component or render function receiving `IconRenderProps`,
+ *  or portable `ResolvedIcon` data. Solid JSX elements are single-instance DOM nodes, so provider
+ *  overrides use functions (`() => <MyIcon />`) to give each consumer its own reactive instance. */
 export type SolidIconOverride =
-    | JSX.Element
     | ((props: IconRenderProps) => JSX.Element)
     | ResolvedIcon;
 
@@ -44,9 +44,6 @@ export interface UseIconOptions extends IconRenderProps {
      *  build-time CSS icons (`registry.cssIcons === false`). */
     readonly fallback?: (() => JSX.Element) | undefined;
 }
-
-const isDomNode = (value: unknown): value is Node =>
-    typeof Node !== "undefined" && value instanceof Node;
 
 function StyledResolvedIcon(props: {
     readonly icon: ResolvedIcon;
@@ -100,22 +97,12 @@ const renderOverride = (
     props: IconRenderProps,
 ): JSX.Element => {
     if (typeof override === "function") {
-        return (
-            <StyledIconOverride
-                render={override as (p: IconRenderProps) => JSX.Element}
-                options={props}
-            />
-        );
-    }
-    if (isDomNode(override)) {
-        // Clone static DOM nodes so multiple consumers (e.g. Rating stars, multiple Snackbars)
-        // each receive an independent node instance instead of moving one shared node.
-        return override.cloneNode(true) as JSX.Element;
+        return <StyledIconOverride render={override} options={props} />;
     }
     if (isResolvedIcon(override)) {
         return <StyledResolvedIcon icon={override} options={props} />;
     }
-    return override as JSX.Element;
+    return null;
 };
 
 /** Resolves a component icon role from the nearest `<PureformProvider icons={...}>`, falling

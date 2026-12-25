@@ -221,19 +221,14 @@ describe("Solid centralized icon provision", () => {
         ).toBe(1);
     });
 
-    it("clones static DOM element overrides so multiple consumers each render an icon", async () => {
+    it("gives each consumer an independent reactive instance that updates on signal changes", async () => {
+        const [label, setLabel] = createSignal("X");
         mount(() => (
             <PureformProvider
                 registry={cssIconsRegistry()}
                 icons={{
-                    close: (
-                        <svg
-                            data-testid="shared-close"
-                            viewBox="0 0 16 16"
-                            aria-hidden="true"
-                        >
-                            <path d="M0 0L16 16" />
-                        </svg>
+                    close: () => (
+                        <span data-testid="reactive-close">{label()}</span>
                     ),
                 }}
             >
@@ -252,16 +247,22 @@ describe("Solid centralized icon provision", () => {
             </PureformProvider>
         ));
         await settle();
-        expect(
-            byTestId("sb-1-close").querySelector(
-                '[data-testid="shared-close"]',
-            ),
-        ).not.toBeNull();
-        expect(
-            byTestId("sb-2-close").querySelector(
-                '[data-testid="shared-close"]',
-            ),
-        ).not.toBeNull();
+        const first = byTestId("sb-1-close").querySelector(
+            '[data-testid="reactive-close"]',
+        );
+        const second = byTestId("sb-2-close").querySelector(
+            '[data-testid="reactive-close"]',
+        );
+        expect(first).not.toBeNull();
+        expect(second).not.toBeNull();
+        expect(first).not.toBe(second);
+        expect(first?.textContent).toBe("X");
+        expect(second?.textContent).toBe("X");
+
+        setLabel("Close");
+        await settle();
+        expect(first?.textContent).toBe("Close");
+        expect(second?.textContent).toBe("Close");
     });
 
     it("applies inherited IconPartContext filled state to ResolvedIcon overrides", async () => {
