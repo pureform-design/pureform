@@ -36,8 +36,8 @@ Users can override individual icons per component instance (e.g. `<Snackbar clos
 - **Options considered:**
     - _Option A:_ Emit a single generic JSON icon map into `.pureform/` and interpret it with a shared runtime `<svg>` / `<Svg>` renderer on every platform.
     - _Option B (chosen):_ Lower portable `IconNode`s into each platform's fastest native representation during `@pureform/generate` codegen:
-        - **Web (`css`, `panda`, `tailwind`):** Emit CSS custom properties (`--pf-icon-*`) with pre-encoded `url("data:image/svg+xml,...")` `mask-image` rules (and `[data-theme="<name>"]` overrides for `ThemeOverride.icons`). Build-time icons render as lightweight CSS-backed elements with zero JS icon payload, zero JS re-renders on theme switches, and zero `useIconStyle()` observer overhead (`currentColor`, `1em`, and `filledPath` resolve in CSS).
-        - **React Native (`@pureform/rn-adapter`):** Transpile icons at build time into flat, pre-resolved `O(1)` lookup tables in `.pureform/rn/` (`viewBox`, `paths`, `filledPaths?`, `fallback`), with all `IconRefNode` aliases and `ThemeOverride.icons` already resolved. Runtime renders via `react-native-svg` when `engine.svg` is `true`, or `<Glyph glyph={fallback} />` when `engine.svg` is `false` (keeping `react-native-svg` optional).
+        - **Web (`css`, `panda`, `tailwind`):** Emit CSS custom properties (`--pf-icon-*`) with pre-encoded `url("data:image/svg+xml,...")` `mask-image` rules, scoping `ThemeOverride.icons` overrides with the target's configured `themeAttribute` (`[<themeAttribute>="<name>"]`, defaulting to `data-theme`) to match existing theme rules. Build-time icons render as lightweight CSS-backed elements with zero JS icon payload, zero JS re-renders on theme switches, and zero `useIconStyle()` observer overhead (`currentColor`, `1em`, and `filledPath` resolve in CSS).
+        - **React Native (`@pureform/rn-adapter`):** Transpile icons at build time into flat, pre-resolved `O(1)` lookup tables in `.pureform/rn/` (`viewBox`, `paths`, `filledPaths?`, `fallback`), with all `IconRefNode` aliases and `ThemeOverride.icons` already resolved. Runtime renders via `react-native-svg` when `engine.svg` is `true`, or `<Glyph glyph={fallback} />` when `engine.svg` is `false` (keeping `react-native-svg` optional). When `engine.svg` is `false` and an `IconNode` omits `fallback`, the RN icon renderer returns `null` (never passing `undefined` to `<Glyph />`) and emits a one-time dev warning (`warnOnce`) suggesting adding `fallback`, enabling an `engine.svg` engine, or supplying a runtime override via `PureformProvider.icons`.
 - **Reason:** Minimizes client bundle size and runtime work on both platforms, and matches Pureform's existing split between CSS-var web lowering and precomputed RN tables.
 
 ### 4. Role-keyed `BaseComponentSpec.icons` with optional metadata, plus composite declarations
@@ -52,7 +52,7 @@ Users can override individual icons per component instance (e.g. `<Snackbar clos
 - **Resolution precedence (highest to lowest):**
     1. Instance prop (e.g. `<Snackbar closeIcon={...} />`)
     2. Runtime `<PureformProvider icons={...}>` (innermost provider wins; `components[cmp][role]` > top-level semantic `[key]`)
-    3. Active `ThemeOverride.icons` (web: via CSS `[data-theme="..."]`; RN: via pre-resolved theme icon table)
+    3. Active `ThemeOverride.icons` (web: via CSS `[<themeAttribute>="<name>"]`; RN: via pre-resolved theme icon table)
     4. Base `CoreConfig.icons` / `BaseComponentSpec.icons`
     5. Framework built-in fallback (when no registry or icon entry exists)
 - **Context isolation:** Runtime icon overrides live in a dedicated `IconContext` separate from `ComponentContext` so theme/token switches never cause unnecessary component re-renders.

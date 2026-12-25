@@ -61,6 +61,7 @@ The finished system must pass automated tests exercising this exact end-to-end s
 - **Edge cases:**
     - `defineConfig()` throws `ConfigPathError` on `pf.icon("nonexistent")` and `AliasCycleError` on cyclic icon refs (`a -> b -> a`), and throws when `slot` names a slot not in `spec.slots`.
     - Component rendered with no `icons` in config (or fake test registry without icons) falls back cleanly to built-in default glyphs without throwing.
+    - React Native non-SVG engine (`engine.svg === false`) rendering an `IconNode` that omits `fallback` renders `null` cleanly (never passing `undefined` to `<Glyph />`) and emits a single dev-mode `warnOnce` warning.
     - Pruned build (`narrowConfig` / `components: ["snackbar"]`, `themes: ["sharp"]`) drops icons only reachable by excluded components or excluded themes.
     - SSR + hydration in React and Solid produces zero hydration mismatches for both CSS-backed build-time icons and runtime provider overrides.
     - RTL (`dir="rtl"`) mirrors icons with `mirror: true` (declared explicitly or inherited from slot anatomy).
@@ -75,7 +76,7 @@ The finished system must pass automated tests exercising this exact end-to-end s
 - `@pureform/preset`: `materialIcons` preset definitions and `icons` declarations on all preset component specs that render default icons.
 - `@pureform/anatomy`: `IconAnatomy`, `deriveAnatomy()` emission, regenerated `packages/anatomy/src/generated.ts`, and composite icon declarations in `packages/anatomy/src/composites.ts`.
 - `@pureform/styling` & `@pureform/styling-web`: `IconRegistry`, `ComponentRegistry[name].icons`, optional registry icon metadata/tables.
-- `@pureform/css-lowering`, `@pureform/css-adapter`, `@pureform/panda-adapter`, `@pureform/tailwind-adapter`: CSS-native `--pf-icon-*` + `mask-image` emission (base + `[data-theme="..."]` + `filledPath` state).
+- `@pureform/css-lowering`, `@pureform/css-adapter`, `@pureform/panda-adapter`, `@pureform/tailwind-adapter`: CSS-native `--pf-icon-*` + `mask-image` emission (base + `[<themeAttribute>="<name>"]` + `filledPath` state).
 - `@pureform/rn-adapter`: Pre-resolved RN icon tables in `.pureform/rn/` + `MotionEngine` SVG/Glyph rendering support.
 - `@pureform/generate`: `ComponentShape.icons`, `registry.d.ts` augmentation (`IconRegistry`), icon pruning alongside `narrowConfig`, `OUTPUT_FORMAT` bump.
 - `@pureform/binding-core`, `@pureform/binding-web`, `@pureform/react`, `@pureform/solid`, `@pureform/react-native`: `IconContext`, `PureformProvider.icons`, `useIcon()`, and migration of all ~27–28 default-icon components.
@@ -100,7 +101,7 @@ The finished system must pass automated tests exercising this exact end-to-end s
 
 ### Open Questions
 
-- None blocking Step 1. All costly architectural choices are settled in [`docs/decisions/centralized-icon-provision.md`](/home/rencedm112/Repositories/pureform/docs/decisions/centralized-icon-provision.md).
+- None blocking Step 1. All costly architectural choices are settled in [`docs/decisions/centralized-icon-provision.md`](../decisions/centralized-icon-provision.md).
 
 ---
 
@@ -123,7 +124,7 @@ The finished system must pass automated tests exercising this exact end-to-end s
 
 ## Approach
 
-See [`docs/decisions/centralized-icon-provision.md`](/home/rencedm112/Repositories/pureform/docs/decisions/centralized-icon-provision.md) for full rationale and rejected options.
+See [`docs/decisions/centralized-icon-provision.md`](../decisions/centralized-icon-provision.md) for full rationale and rejected options.
 
 Summary of the chosen approach:
 
@@ -144,8 +145,8 @@ Summary of the chosen approach:
     - `@pureform/core`: Add `IconNode`, `IconRefNode`, `IconDeclaration`, `ComponentIconEntry`, `icon()`, `iconRef()`, `CoreConfig.icons`, `BaseComponentSpec.icons`, `ThemeOverride.icons`, `pf.icon()`, `validateConfig()`, and atomic `mergeConfigs()`.
     - `@pureform/preset` & `@pureform/anatomy`: Add `materialIcons` (initial subset for `snackbar` + `toast`) and `icons` on `snackbar` and `toast`; extend `deriveAnatomy` and regenerate `packages/anatomy/src/generated.ts`.
     - `@pureform/styling`, `@pureform/css-lowering`, `@pureform/css-adapter`, `@pureform/rn-adapter`, `@pureform/generate`:
-        - Emit CSS `--pf-icon-*` + `mask-image` (base + `[data-theme="..."]` + `[data-pf-filled]`) in `css-adapter`.
-        - Emit pre-resolved flat RN icon tables in `rn-adapter` and wire `engine.svg` vs. `Glyph` fallback.
+        - Emit CSS `--pf-icon-*` + `mask-image` (base + `[<themeAttribute>="<name>"]` + `[data-pf-filled]`) in `css-adapter`.
+        - Emit pre-resolved flat RN icon tables in `rn-adapter` and wire `engine.svg` vs. `Glyph` fallback (rendering `null` + dev `warnOnce` when `fallback` is absent).
         - Emit `IconRegistry` and `ComponentRegistry[name].icons` in `registry.d.ts`.
     - `@pureform/binding-core`, `@pureform/react`, `@pureform/solid`, `@pureform/react-native`:
         - Add `IconContext`, `PureformProvider.icons`, and `useIcon()`.
@@ -177,7 +178,7 @@ Summary of the chosen approach:
 - **Goal:** Ensure `panda` and `tailwind` targets emit the same CSS-native `--pf-icon-*` + `mask-image` rules as `css-adapter`.
 - **Changes:**
     - Wire shared `@pureform/css-lowering` icon CSS emission into `packages/panda-adapter/` and `packages/tailwind-adapter/`.
-    - Add unit tests verifying identical icon CSS output (base, `[data-theme]`, `filledPath`) across `css`, `panda`, and `tailwind`.
+    - Add unit tests verifying identical icon CSS output (base, configured `themeAttribute` including default `data-theme` and custom `themeAttribute: "data-pf-theme"`, and `filledPath`) across `css`, `panda`, and `tailwind`.
 - **Verification:**
     - `omni -i run test:unit -p @pureform/panda-adapter -p @pureform/tailwind-adapter`
 - **Undo:** Revert Step 3 commit(s).
