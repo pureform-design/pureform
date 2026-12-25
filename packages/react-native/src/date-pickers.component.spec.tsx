@@ -554,6 +554,61 @@ describe("DockedDatePicker", () => {
         expect(onValueChange).toHaveBeenCalledWith({ value: ["2026-08-17"] });
     });
 
+    it("reverts invalid typed text on blur to the last committed date or empty", async () => {
+        const onValueChange =
+            vi.fn<(details: { readonly value: readonly string[] }) => void>();
+        await render(
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                onValueChange={onValueChange}
+            />,
+        );
+        const input = byTestId(
+            "pf-docked-date-picker-input",
+        ) as HTMLInputElement;
+        await interact(() => userEvent.fill(input, "not-a-date"));
+        await interact(() => input.blur());
+        expect(input.value).toBe("");
+        expect(onValueChange).not.toHaveBeenCalled();
+
+        await interact(() => userEvent.fill(input, "08/17/2026"));
+        await interact(() => input.blur());
+        expect(input.value).toBe("08/17/2026");
+
+        await interact(() => userEvent.fill(input, "99/99/9999"));
+        await interact(() => input.blur());
+        expect(input.value).toBe("08/17/2026");
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("preserves invalid typed text and reports onInvalidInput and onInputValueChange when configured", async () => {
+        const onInvalidInput = vi.fn();
+        const onInputValueChange = vi.fn();
+        await render(
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                preserveInvalidInput
+                onInvalidInput={onInvalidInput}
+                onInputValueChange={onInputValueChange}
+            />,
+        );
+        const input = byTestId(
+            "pf-docked-date-picker-input",
+        ) as HTMLInputElement;
+        await interact(() => userEvent.fill(input, "not-a-date"));
+        await interact(() => input.blur());
+        expect(input.value).toBe("not-a-date");
+        expect(onInvalidInput).toHaveBeenCalledWith({
+            inputValue: "not-a-date",
+            reason: "format",
+        });
+        expect(onInputValueChange).toHaveBeenLastCalledWith({
+            inputValue: "not-a-date",
+        });
+    });
+
     it("opens the calendar and closes on a chosen day", async () => {
         const onValueChange =
             vi.fn<(details: { readonly value: readonly string[] }) => void>();
@@ -587,6 +642,7 @@ describe("DockedDatePicker", () => {
     it("syncs the text field when a controlled value changes externally, including while disabled", async () => {
         let setOutside: (value: readonly string[]) => void = () => {};
         let setDisabled: (next: boolean) => void = () => {};
+        const onInputValueChange = vi.fn();
         function Controlled() {
             const [value, setValue] = useState<readonly string[]>([
                 "2026-08-17",
@@ -601,6 +657,7 @@ describe("DockedDatePicker", () => {
                     disabled={disabled}
                     value={value}
                     onValueChange={(details) => setValue(details.value)}
+                    onInputValueChange={onInputValueChange}
                 />
             );
         }
@@ -617,6 +674,7 @@ describe("DockedDatePicker", () => {
         expect(input().value).toBe("11/02/2028");
         await interact(() => setOutside([]));
         expect(input().value).toBe("");
+        expect(onInputValueChange).not.toHaveBeenCalled();
     });
 
     it("does not re-render calendar cells during placement when opening", async () => {

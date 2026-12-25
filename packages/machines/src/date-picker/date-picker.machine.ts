@@ -14,6 +14,8 @@ import type {
     DatePickerSchema,
     DateValue,
     DateView,
+    InputValueChangeDetails,
+    InvalidInputReason,
 } from "./date-picker.types";
 
 export const parse = (value: string): CalendarDate => parseDate(value);
@@ -149,6 +151,21 @@ export function getToday(timeZone?: string): CalendarDate {
 
 export { isSameDay, isWeekend };
 
+const syncInputValue = (
+    context: {
+        get(key: "inputValue"): string;
+        set(key: "inputValue", value: string): void;
+    },
+    onInputValueChange:
+        | ((details: InputValueChangeDetails) => void)
+        | undefined,
+    next: string,
+) => {
+    if (context.get("inputValue") === next) return;
+    context.set("inputValue", next);
+    onInputValueChange?.({ inputValue: next });
+};
+
 export const machine = createMachine<DatePickerSchema>({
     props({ props }) {
         return {
@@ -159,6 +176,7 @@ export const machine = createMachine<DatePickerSchema>({
             selectionMode: "single",
             inline: false,
             closeOnSelect: true,
+            preserveInvalidInput: false,
             defaultView: "day",
             defaultValue: [],
             defaultOpen: false,
@@ -170,6 +188,7 @@ export const machine = createMachine<DatePickerSchema>({
         return {
             initialValue: prop("defaultValue") ?? [],
             restoreFocusOnClose: true,
+            preservedInvalidInput: false,
         };
     },
 
@@ -258,6 +277,9 @@ export const machine = createMachine<DatePickerSchema>({
             guard: "isInteractive",
             actions: ["changeInput"],
         },
+        "INPUT.SYNC": {
+            actions: ["syncInput"],
+        },
         "INPUT.COMMIT": {
             guard: "isInteractive",
             actions: ["commitInput"],
@@ -327,8 +349,9 @@ export const machine = createMachine<DatePickerSchema>({
                 const initial = refs.get("initialValue");
                 const locale = prop("locale") ?? "en-US";
                 context.set("value", initial);
-                context.set(
-                    "inputValue",
+                syncInputValue(
+                    context,
+                    prop("onInputValueChange"),
                     initial[0] ? formatDateForLocale(initial[0], locale) : "",
                 );
                 prop("onValueChange")?.({
@@ -423,8 +446,9 @@ export const machine = createMachine<DatePickerSchema>({
                 if (event.type !== "VALUE.SET") return;
                 const locale = prop("locale") ?? "en-US";
                 context.set("value", event.value);
-                context.set(
-                    "inputValue",
+                syncInputValue(
+                    context,
+                    prop("onInputValueChange"),
                     event.value[0]
                         ? formatDateForLocale(event.value[0], locale)
                         : "",
@@ -473,8 +497,9 @@ export const machine = createMachine<DatePickerSchema>({
 
                 context.set("value", next);
                 context.set("focusedValue", date);
-                context.set(
-                    "inputValue",
+                syncInputValue(
+                    context,
+                    prop("onInputValueChange"),
                     next[0] ? formatDateForLocale(next[0], locale) : "",
                 );
                 prop("onValueChange")?.({
@@ -518,15 +543,27 @@ export const machine = createMachine<DatePickerSchema>({
                 prop("onViewChange")?.({ view: "month" });
             },
 
-            changeInput({ context, event }) {
+            changeInput({ context, prop, event }) {
                 if (event.type !== "INPUT.CHANGE") return;
+                syncInputValue(
+                    context,
+                    prop("onInputValueChange"),
+                    event.value,
+                );
+            },
+
+            syncInput({ context, event }) {
+                if (event.type !== "INPUT.SYNC") return;
                 context.set("inputValue", event.value);
             },
 
-            commitInput({ context, prop }) {
+            commitInput({ context, prop, refs }) {
+                refs.set("preservedInvalidInput", false);
                 const locale = prop("locale") ?? "en-US";
-                const raw = context.get("inputValue").trim();
+                const current = context.get("inputValue");
+                const raw = current.trim();
                 if (!raw) {
+                    syncInputValue(context, prop("onInputValueChange"), "");
                     if (context.get("value").length > 0) {
                         context.set("value", []);
                         prop("onValueChange")?.({
@@ -537,10 +574,32 @@ export const machine = createMachine<DatePickerSchema>({
                     }
                     return;
                 }
+                const reject = (reason: InvalidInputReason) => {
+                    prop("onInvalidInput")?.({ inputValue: current, reason });
+                    if (prop("preserveInvalidInput")) {
+                        refs.set("preservedInvalidInput", true);
+                        return;
+                    }
+                    const committed = context.get("value")[0];
+                    syncInputValue(
+                        context,
+                        prop("onInputValueChange"),
+                        committed ? formatDateForLocale(committed, locale) : "",
+                    );
+                };
                 const parsed = parseLocaleDateInput(raw, locale);
-                if (!parsed) return;
-                if (isDateOutOfBounds(parsed, prop("min"), prop("max"))) return;
-                if (prop("isDateUnavailable")?.(parsed)) return;
+                if (!parsed) {
+                    reject("format");
+                    return;
+                }
+                if (isDateOutOfBounds(parsed, prop("min"), prop("max"))) {
+                    reject("range");
+                    return;
+                }
+                if (prop("isDateUnavailable")?.(parsed)) {
+                    reject("unavailable");
+                    return;
+                }
                 const mode = prop("selectionMode") ?? "single";
                 const prev = context.get("value");
                 let next: DateValue[];
@@ -566,8 +625,9 @@ export const machine = createMachine<DatePickerSchema>({
                 const unchanged =
                     next.length === prev.length &&
                     next.every((d, i) => prev[i] && d.compare(prev[i]) === 0);
-                context.set(
-                    "inputValue",
+                syncInputValue(
+                    context,
+                    prop("onInputValueChange"),
                     next[0] ? formatDateForLocale(next[0], locale) : "",
                 );
                 context.set("focusedValue", parsed);

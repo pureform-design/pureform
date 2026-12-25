@@ -352,23 +352,27 @@ export function connectDatePickerWeb(
 
         getInputProps() {
             const commitAndSync = (target: HTMLInputElement) => {
+                if (api.disabled || api.readOnly) return;
                 service.send({
                     type: "INPUT.CHANGE",
                     value: target.value,
                 });
                 service.send({ type: "INPUT.COMMIT" });
-                const committed = service.context.get("value")[0];
-                const locale = service.prop("locale") ?? "en-US";
-                const formatted = committed
-                    ? datePicker.formatDateForLocale(committed, locale)
-                    : "";
-                if (target.value !== formatted) {
-                    target.value = formatted;
+                const nextText = service.refs.get("preservedInvalidInput")
+                    ? service.context.get("inputValue")
+                    : (() => {
+                          const committed = service.context.get("value")[0];
+                          const locale = service.prop("locale") ?? "en-US";
+                          return committed
+                              ? datePicker.formatDateForLocale(
+                                    committed,
+                                    locale,
+                                )
+                              : "";
+                      })();
+                if (target.value !== nextText) {
+                    target.value = nextText;
                 }
-                service.send({
-                    type: "INPUT.CHANGE",
-                    value: formatted,
-                });
             };
             return normalize({
                 ...parts.input.attrs,

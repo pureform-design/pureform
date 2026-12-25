@@ -159,6 +159,62 @@ describe("DockedDatePicker, ready-made", () => {
         );
     });
 
+    it("preserves invalid typed text and reports onInvalidInput and onInputValueChange when configured", async () => {
+        const onInvalidInput = vi.fn();
+        const onInputValueChange = vi.fn();
+        withRegistry(() => (
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                preserveInvalidInput
+                onInvalidInput={onInvalidInput}
+                onInputValueChange={onInputValueChange}
+            />
+        ));
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        await userEvent.type(input, "not-a-date");
+        await settle();
+        input.blur();
+        await settle();
+        expect(input.value).toBe("not-a-date");
+        expect(byTestId(ids.container).hasAttribute("data-pf-filled")).toBe(
+            true,
+        );
+        expect(onInvalidInput).toHaveBeenCalledWith({
+            inputValue: "not-a-date",
+            reason: "format",
+        });
+        expect(onInputValueChange).toHaveBeenLastCalledWith({
+            inputValue: "not-a-date",
+        });
+    });
+
+    it("keeps preserved invalid text when onInvalidInput sets error or the calendar opens", async () => {
+        const [error, setError] = createSignal<string | undefined>(undefined);
+        withRegistry(() => (
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                preserveInvalidInput
+                error={error()}
+                onInvalidInput={() => setError("Invalid date")}
+            />
+        ));
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        await userEvent.click(input);
+        await userEvent.keyboard("not-a-date");
+        input.blur();
+        await settle();
+        expect(input.value).toBe("not-a-date");
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+
+        await userEvent.click(byTestId(ids.trailingIcon));
+        await until(() => expect(byTestId(ids.positioner).hidden).toBe(false));
+        expect(input.value).toBe("not-a-date");
+    });
+
     it("opens from the trigger, and closes on choosing a day", async () => {
         const onValueChange =
             vi.fn<(details: { readonly value: readonly string[] }) => void>();

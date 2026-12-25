@@ -108,18 +108,53 @@ describe("FabMenu on React Native", () => {
         await until(() => expect(all(ids.item)).toHaveLength(2));
         const reopened = all(ids.item);
 
-        // Tab through items; forward Tab from the last item closes the menu and lets Tab move on.
+        // Tab through items; forward Tab from the last item returns to the FAB while keeping the
+        // menu open, and the next Tab moves on to the following sibling without closing it.
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(reopened[0]);
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(reopened[1]);
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(trigger);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(byTestId("after-fab"));
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("does not loop forward Tab back into portaled items when the FAB is the last tab stop", async () => {
+        await render(
+            <FabMenu
+                icon="+"
+                fabLabel="Create"
+                items={[
+                    { value: "one", label: "One" },
+                    { value: "two", label: "Two" },
+                ]}
+            />,
+        );
+        const trigger = byTestId(ids.closeTrigger);
+        trigger.focus();
+        await interact(() => userEvent.keyboard("{Enter}"));
+        await until(() => expect(all(ids.item)).toHaveLength(2));
+        const items = all(ids.item);
+
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(items[0]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(items[1]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(trigger);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(items).not.toContain(document.activeElement);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+        await interact(() => userEvent.keyboard("{Escape}"));
         await until(() =>
             expect(trigger.getAttribute("aria-expanded")).toBe("false"),
         );
-        await interact(() => userEvent.keyboard("{Tab}"));
-        expect(document.activeElement).toBe(byTestId("after-fab"));
     });
 });
 

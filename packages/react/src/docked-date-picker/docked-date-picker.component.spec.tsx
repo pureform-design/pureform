@@ -154,6 +154,82 @@ describe("DockedDatePicker, ready-made", () => {
         );
     });
 
+    it("preserves invalid typed text and reports onInvalidInput and onInputValueChange when configured", async () => {
+        const onInvalidInput = vi.fn();
+        const onInputValueChange = vi.fn();
+        withRegistry(
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                preserveInvalidInput
+                onInvalidInput={onInvalidInput}
+                onInputValueChange={onInputValueChange}
+            />,
+        );
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        await interact(() => userEvent.click(input));
+        await interact(() => userEvent.keyboard("not-a-date"));
+        await interact(async () => input.blur());
+        expect(input.value).toBe("not-a-date");
+        expect(byTestId(ids.container).hasAttribute("data-pf-filled")).toBe(
+            true,
+        );
+        expect(onInvalidInput).toHaveBeenCalledWith({
+            inputValue: "not-a-date",
+            reason: "format",
+        });
+        expect(onInputValueChange).toHaveBeenLastCalledWith({
+            inputValue: "not-a-date",
+        });
+    });
+
+    it("restores the controlled date when the owner rejects a commit and preserves external updates when readOnly", async () => {
+        const onValueChange = vi.fn();
+        withRegistry(
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                value={["2026-08-17"]}
+                onValueChange={onValueChange}
+            />,
+        );
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        await interact(() => userEvent.fill(input, "08/20/2026"));
+        await interact(async () => input.blur());
+        expect(onValueChange).toHaveBeenLastCalledWith({
+            value: ["2026-08-20"],
+        });
+        expect(input.value).toBe("08/17/2026");
+
+        await interact(() => userEvent.clear(input));
+        await interact(async () => input.blur());
+        expect(input.value).toBe("08/17/2026");
+
+        const controlled = outside<readonly string[]>(["2026-08-17"]);
+        document.body.innerHTML = "";
+        withRegistry(
+            <controlled.Holder>
+                {(value) => (
+                    <DockedDatePicker
+                        label="Date"
+                        locale="en-US"
+                        readOnly
+                        value={value}
+                    />
+                )}
+            </controlled.Holder>,
+        );
+        await settle();
+        await controlled.set(["2026-08-20"]);
+        const readOnlyInput = byTestId<HTMLInputElement>(ids.input);
+        expect(readOnlyInput.value).toBe("08/20/2026");
+        await interact(async () => readOnlyInput.focus());
+        await interact(async () => readOnlyInput.blur());
+        expect(readOnlyInput.value).toBe("08/20/2026");
+    });
+
     it("opens with the trigger and closes on a choice", async () => {
         const onValueChange =
             vi.fn<(details: { readonly value: readonly string[] }) => void>();

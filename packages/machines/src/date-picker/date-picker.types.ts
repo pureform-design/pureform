@@ -5,6 +5,16 @@ export type { CalendarDate, DateValue };
 
 export type DateView = "day" | "month" | "year";
 export type SelectionMode = "single" | "range" | "multiple";
+export type InvalidInputReason = "format" | "range" | "unavailable";
+
+export interface InvalidInputDetails {
+    readonly inputValue: string;
+    readonly reason: InvalidInputReason;
+}
+
+export interface InputValueChangeDetails {
+    readonly inputValue: string;
+}
 
 export interface ValueChangeDetails {
     readonly value: readonly DateValue[];
@@ -105,6 +115,7 @@ export type DatePickerProps = {
     readonly placeholder?: string | undefined;
     readonly inline?: boolean | undefined;
     readonly closeOnSelect?: boolean | undefined;
+    readonly preserveInvalidInput?: boolean | undefined;
     readonly min?: DateValue | undefined;
     readonly max?: DateValue | undefined;
     readonly isDateUnavailable?: ((date: DateValue) => boolean) | undefined;
@@ -128,6 +139,12 @@ export type DatePickerProps = {
     readonly onFocusChange?:
         | ((details: FocusChangeDetails) => void)
         | undefined;
+    readonly onInvalidInput?:
+        | ((details: InvalidInputDetails) => void)
+        | undefined;
+    readonly onInputValueChange?:
+        | ((details: InputValueChangeDetails) => void)
+        | undefined;
 };
 
 export type DatePickerContext = {
@@ -143,6 +160,7 @@ export type DatePickerContext = {
 export type DatePickerRefs = {
     initialValue: readonly DateValue[];
     restoreFocusOnClose: boolean;
+    preservedInvalidInput: boolean;
 };
 
 export type DatePickerState = "closed" | "open";
@@ -161,6 +179,7 @@ export type DatePickerEvent =
     | { type: "YEAR.SELECT"; year: number }
     | { type: "VALUE.SET"; value: readonly DateValue[] }
     | { type: "INPUT.CHANGE"; value: string }
+    | { type: "INPUT.SYNC"; value: string }
     | { type: "INPUT.COMMIT" }
     | { type: "FIELDSET.DISABLED_CHANGE"; disabled: boolean }
     | { type: "FORM.RESET" };

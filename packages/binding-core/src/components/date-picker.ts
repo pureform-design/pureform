@@ -547,6 +547,18 @@ export interface DockedDatePickerVariantProps {
     readonly tokens?: InstanceTokens<"dockedDatePicker"> | undefined;
 }
 
+/** Why typed text in a docked date picker was rejected on commit. */
+export type DatePickerInvalidInputReason = "format" | "range" | "unavailable";
+
+export interface DatePickerInvalidInputDetails {
+    readonly inputValue: string;
+    readonly reason: DatePickerInvalidInputReason;
+}
+
+export interface DatePickerInputValueChangeDetails {
+    readonly inputValue: string;
+}
+
 /** What the docked date picker's Root takes for itself. Choosing a date sets `value` and closes
  *  the calendar; typing a date sets it once the field loses focus. `open` is the calendar's. */
 export interface DockedDatePickerRootOwnProps
@@ -556,6 +568,19 @@ export interface DockedDatePickerRootOwnProps
         Controllable<"open", boolean> {
     /** Whether choosing a date closes the calendar. @default true */
     readonly closeOnSelect?: boolean | undefined;
+    /** Keep invalid, out-of-bounds, or unavailable text in the input on blur/Enter instead of
+     *  reverting to the last committed date. Useful with external validation; when enabled on a
+     *  named HTML form field, the caller owns preventing form submission of unparsed draft text.
+     *  @default false */
+    readonly preserveInvalidInput?: boolean | undefined;
+    /** Called when typed text is rejected on commit (blur or Enter). */
+    readonly onInvalidInput?:
+        | ((details: DatePickerInvalidInputDetails) => void)
+        | undefined;
+    /** Called whenever the text input's value changes. */
+    readonly onInputValueChange?:
+        | ((details: DatePickerInputValueChangeDetails) => void)
+        | undefined;
     /** How the month button and the month list write a month's name: in full, as three letters
      *  or so ("Sep"), or as one. @default "short" */
     readonly monthFormat?: MonthFormat | undefined;
@@ -579,6 +604,9 @@ export const DOCKED_DATE_PICKER_ROOT_PROPS = [
     "defaultOpen",
     "onOpenChange",
     "closeOnSelect",
+    "preserveInvalidInput",
+    "onInvalidInput",
+    "onInputValueChange",
     "monthFormat",
     "error",
     "testId",

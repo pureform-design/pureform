@@ -112,6 +112,92 @@ describe("date-picker machine", () => {
         t.service.stop();
     });
 
+    it("reverts inputValue to the last committed date (or empty) when committing invalid, out-of-bounds, or unavailable text", () => {
+        const empty = createTestMachine(machine, {
+            id: "dp-invalid-empty",
+            locale: "en-US",
+        });
+        empty.service.send({ type: "INPUT.CHANGE", value: "not-a-date" });
+        empty.service.send({ type: "INPUT.COMMIT" });
+        expect(empty.service.context.get("inputValue")).toBe("");
+        expect(connect(empty.service).value).toEqual([]);
+
+        empty.service.send({ type: "INPUT.CHANGE", value: "   " });
+        empty.service.send({ type: "INPUT.COMMIT" });
+        expect(empty.service.context.get("inputValue")).toBe("");
+        empty.service.stop();
+
+        const seeded = createTestMachine(machine, {
+            id: "dp-invalid-seeded",
+            locale: "en-US",
+            defaultValue: [parse("2026-08-17")],
+            min: parse("2026-08-01"),
+            max: parse("2026-08-31"),
+            isDateUnavailable: (d) => toISO(d) === "2026-08-20",
+        });
+
+        seeded.service.send({ type: "INPUT.CHANGE", value: "99/99/9999" });
+        seeded.service.send({ type: "INPUT.COMMIT" });
+        expect(seeded.service.context.get("inputValue")).toBe("08/17/2026");
+
+        seeded.service.send({ type: "INPUT.CHANGE", value: "09/05/2026" });
+        seeded.service.send({ type: "INPUT.COMMIT" });
+        expect(seeded.service.context.get("inputValue")).toBe("08/17/2026");
+
+        seeded.service.send({ type: "INPUT.CHANGE", value: "08/20/2026" });
+        seeded.service.send({ type: "INPUT.COMMIT" });
+        expect(seeded.service.context.get("inputValue")).toBe("08/17/2026");
+        expect(connect(seeded.service).value.map(toISO)).toEqual([
+            "2026-08-17",
+        ]);
+        seeded.service.stop();
+    });
+
+    it("preserves invalid input and notifies onInvalidInput and onInputValueChange when configured", () => {
+        const onInvalidInput = vi.fn();
+        const onInputValueChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "dp-preserve",
+            locale: "en-US",
+            preserveInvalidInput: true,
+            min: parse("2026-08-01"),
+            max: parse("2026-08-31"),
+            isDateUnavailable: (d) => toISO(d) === "2026-08-20",
+            onInvalidInput,
+            onInputValueChange,
+        });
+
+        t.service.send({ type: "INPUT.CHANGE", value: "not-a-date" });
+        t.service.send({ type: "INPUT.COMMIT" });
+        expect(t.service.context.get("inputValue")).toBe("not-a-date");
+        expect(onInvalidInput).toHaveBeenLastCalledWith({
+            inputValue: "not-a-date",
+            reason: "format",
+        });
+
+        t.service.send({ type: "INPUT.CHANGE", value: "09/05/2026" });
+        t.service.send({ type: "INPUT.COMMIT" });
+        expect(t.service.context.get("inputValue")).toBe("09/05/2026");
+        expect(onInvalidInput).toHaveBeenLastCalledWith({
+            inputValue: "09/05/2026",
+            reason: "range",
+        });
+
+        t.service.send({ type: "INPUT.CHANGE", value: "08/20/2026" });
+        t.service.send({ type: "INPUT.COMMIT" });
+        expect(t.service.context.get("inputValue")).toBe("08/20/2026");
+        expect(onInvalidInput).toHaveBeenLastCalledWith({
+            inputValue: "08/20/2026",
+            reason: "unavailable",
+        });
+
+        expect(
+            onInputValueChange.mock.calls.map(([d]) => d.inputValue),
+        ).toEqual(["not-a-date", "09/05/2026", "08/20/2026"]);
+        expect(connect(t.service).value).toEqual([]);
+        t.service.stop();
+    });
+
     it("returns only the weeks needed for the shown month unless fixedWeeks is set", () => {
         // February 2026 starts on Sunday and has 28 days (4 weeks).
         const feb = createTestMachine(machine, {

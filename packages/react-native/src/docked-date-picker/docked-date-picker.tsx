@@ -372,6 +372,7 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
         locale,
         selectionMode: mode,
         closeOnSelect: props.closeOnSelect ?? true,
+        preserveInvalidInput: props.preserveInvalidInput ?? false,
         ...(controlledValue !== undefined ? { value: controlledValue } : {}),
         ...(defaultValue !== undefined ? { defaultValue } : {}),
         ...(initialFocused !== undefined
@@ -396,6 +397,8 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
                 value: details.value.map(datePicker.toISO),
             }),
         onOpenChange: (details) => props.onOpenChange?.(details),
+        onInvalidInput: (details) => props.onInvalidInput?.(details),
+        onInputValueChange: (details) => props.onInputValueChange?.(details),
     });
     const api = datePicker.connect(service);
     const valueIso = api.value.map(datePicker.toISO);
@@ -424,10 +427,10 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
     const shownText = api.valueAsString[0] ?? "";
     const prevShown = useRef(shownText);
     useEffect(() => {
-        if (disabled || prevShown.current === shownText) return;
+        if (prevShown.current === shownText) return;
         prevShown.current = shownText;
-        service.send({ type: "INPUT.CHANGE", value: shownText });
-    }, [disabled, shownText, service]);
+        service.send({ type: "INPUT.SYNC", value: shownText });
+    }, [shownText, service]);
     const open = api.open;
     const setOpen = (next: boolean) => {
         if (

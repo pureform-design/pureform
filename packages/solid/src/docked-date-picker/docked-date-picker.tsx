@@ -33,6 +33,7 @@ import {
     useMachine as useFsmMachine,
 } from "@pureform/fsm-solid-web";
 import * as datePicker from "@pureform/machines/date-picker";
+import { isServer } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
@@ -193,6 +194,11 @@ function Root(props: DockedDatePickerRootProps): JSX.Element {
             // field is focused and the label has floated (Material's hint).
             placeholder: dateFormatHint(pickerLocale(props)),
             closeOnSelect: props.closeOnSelect ?? true,
+            preserveInvalidInput: props.preserveInvalidInput ?? false,
+            onInvalidInput: (details: datePicker.InvalidInputDetails) =>
+                props.onInvalidInput?.(details),
+            onInputValueChange: (details: datePicker.InputValueChangeDetails) =>
+                props.onInputValueChange?.(details),
             ...value(),
             onViewChange: (details: datePicker.ViewChangeDetails) => {
                 const from = lastView;
@@ -266,10 +272,11 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
     );
     const read = () => setText(element()?.value ?? "");
     const rest = omit(props, "unstyled");
+    const committedText = createMemo(() => api().valueAsString[0] ?? "");
     // The field's text is the user's until committed, so it is set here when the date changes,
     // not through a bound `value` that would write the old date back over typing.
     createEffect(
-        () => [element(), api().valueAsString[0] ?? ""] as const,
+        () => [element(), committedText()] as const,
         ([node, text]) => {
             if (node && node.value !== text) node.value = text;
             setText(text);
@@ -280,9 +287,10 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         ref: (node) => {
             setElement(node as HTMLInputElement);
         },
-        machine: () =>
-            combinePartProps([
-                api().getInputProps() as Record<string, unknown>,
+        machine: () => {
+            const inputProps = api().getInputProps() as Record<string, unknown>;
+            return combinePartProps([
+                isServer ? inputProps : omit(inputProps, "value"),
                 {
                     onInput: read,
                     onFocusOut: () => setTimeout(read),
@@ -290,7 +298,8 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
                         if (event.key === "Enter") read();
                     },
                 },
-            ]),
+            ]);
+        },
         unstyled: () => props.unstyled,
         props: rest,
     });
