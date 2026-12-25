@@ -2,6 +2,8 @@
 // fixed when the registry is created, so the server and the client take the same path. A web
 // target's registry adds its theme attribute and var prefixes (`@pureform/styling-web`).
 
+import type { NativeIconTable } from "./types";
+
 /** Any factory: a function of a selection. */
 export type AnyFactory = (selection: never) => unknown;
 
@@ -77,11 +79,15 @@ export interface RegistryOptions {
     /** The core's version the generated registry was made with. Bindings compare it with
      *  the running `@pureform/styling`'s `VERSION` in development. */
     version?: string;
+    /** Pre-resolved native icon tables keyed by theme name (`"base"` plus named themes). */
+    icons?: Readonly<Record<string, NativeIconTable>>;
 }
 
 export interface Registry<E extends RegistryInput = RegistryInput> {
     /** The core's version the registry was made with, when it recorded one. */
     readonly version: string | undefined;
+    /** Pre-resolved native icon tables keyed by theme name, when the registry emitted them. */
+    readonly icons?: Readonly<Record<string, NativeIconTable>> | undefined;
     /** Every entry's name, in the order given. */
     readonly names: readonly (keyof E & string)[];
     /** Whether the registry has an entry by this name. */
@@ -160,6 +166,7 @@ export const createRegistry = <const E extends RegistryInput>(
     };
     return Object.freeze({
         version: options.version,
+        ...(options.icons ? { icons: options.icons } : {}),
         names,
         has: (name: string): name is keyof E & string => entries.has(name),
         entry: (name: string) => get(name),

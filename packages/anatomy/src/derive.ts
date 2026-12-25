@@ -2,6 +2,7 @@
 // the extra parts the design names. The generator writes the preset's anatomy with this, and the
 // drift test checks the written anatomy against it.
 
+import { iconDeclaration } from "@pureform/core";
 import type { AnyComponentSpec } from "@pureform/core";
 import type { StyleMap } from "@pureform/core/ast";
 
@@ -10,6 +11,7 @@ import { EXTRA_PARTS } from "./extras";
 import type {
     ComponentAnatomy,
     ExtraPart,
+    IconAnatomy,
     IndicationAnatomy,
     PartAnatomy,
 } from "./types";
@@ -129,22 +131,51 @@ export const deriveAnatomy = (
             };
         },
     );
+    const parts: Record<string, PartAnatomy> = Object.fromEntries([
+        ...slots.map((slot) => [
+            slot,
+            part(slot, true, slotStyles(spec, slot).some(readsMirrored)),
+        ]),
+        ...extras.map((extra) => [extra.name, part(extra.name, false, false)]),
+    ]);
+    const iconEntries = spec.icons ? Object.entries(spec.icons) : [];
+    const icons: Record<string, IconAnatomy> | undefined =
+        iconEntries.length > 0
+            ? Object.fromEntries(
+                  iconEntries.map(([role, entry]) => {
+                      const decl = iconDeclaration(entry);
+                      if (decl.slot !== undefined && !known.has(decl.slot)) {
+                          throw new Error(
+                              `${name}: icon "${role}" names "${decl.slot}", which is not a part`,
+                          );
+                      }
+                      const mirror =
+                          decl.mirror ??
+                          (decl.slot !== undefined
+                              ? parts[decl.slot]!.mirror
+                              : false);
+                      const anatomy: IconAnatomy = {
+                          name: role,
+                          ...(decl.value.type === "iconRef"
+                              ? { semantic: decl.value.name }
+                              : {}),
+                          ...(decl.slot !== undefined
+                              ? { slot: decl.slot }
+                              : {}),
+                          mirror,
+                      };
+                      return [role, anatomy];
+                  }),
+              )
+            : undefined;
     return {
         name,
         scope,
         root,
         partNames,
-        parts: Object.fromEntries([
-            ...slots.map((slot) => [
-                slot,
-                part(slot, true, slotStyles(spec, slot).some(readsMirrored)),
-            ]),
-            ...extras.map((extra) => [
-                extra.name,
-                part(extra.name, false, false),
-            ]),
-        ]),
+        parts,
         ...(indication ? { indication } : {}),
+        ...(icons ? { icons } : {}),
         variants: Object.fromEntries(
             Object.entries(spec.recipe.variants ?? {}).map(
                 ([variant, values]) => [variant, Object.keys(values)],

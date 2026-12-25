@@ -61,7 +61,8 @@ import type { GradientValue, Transition } from "./values";
 export { placeGradient, shapePath } from "./geometry";
 export type { RippleOptions, Ripples } from "./animate/ripple";
 export type { Box, GradientStop, PlacedGradient } from "./geometry";
-export type { SvgDrawingProps } from "./svg-parts";
+export { SvgIcon } from "./svg-parts";
+export type { SvgDrawingProps, SvgIconProps } from "./svg-parts";
 
 const WEB = Platform.OS === "web";
 

@@ -30,6 +30,9 @@ export interface WebOptions {
     /** How the target names its CSS vars, for providers that write token overrides and runtime
      *  themes. */
     vars?: VarOptions;
+    /** Whether the target's stylesheet emitted CSS icon vars (`--pf-icon-*`) and `[data-pf-icon]`
+     *  rules. Bindings render CSS mask icons when `true` and fall back to inline SVGs otherwise. */
+    cssIcons?: boolean;
 }
 
 /** What `createWebRegistry` takes besides the entries. */
@@ -47,6 +50,8 @@ export interface WebRegistry<
     themeAttributes(name: string | undefined): ThemeAttributes;
     /** How the target names its CSS vars. Empty when the registry recorded none. */
     readonly vars: VarOptions;
+    /** Whether the target's stylesheet emitted CSS icon vars (`--pf-icon-*`). */
+    readonly cssIcons: boolean;
 }
 
 /** Any web registry, whatever its entries. */
@@ -64,6 +69,7 @@ export const webRegistry = <E extends RegistryInput>(
     const { themeAttribute } = options;
     return Object.freeze({
         version: registry.version,
+        ...(registry.icons ? { icons: registry.icons } : {}),
         names: registry.names,
         has: registry.has.bind(registry),
         entry: registry.entry.bind(registry),
@@ -74,6 +80,7 @@ export const webRegistry = <E extends RegistryInput>(
                 ? Object.freeze({ [themeAttribute]: name })
                 : NO_ATTRIBUTES,
         vars: options.vars ? Object.freeze({ ...options.vars }) : NO_VARS,
+        cssIcons: options.cssIcons ?? false,
     });
 };
 

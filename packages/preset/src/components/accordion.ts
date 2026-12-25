@@ -27,6 +27,7 @@ import {
     add,
     column,
     flex,
+    iconRef,
     px,
     slot,
     start,
@@ -79,6 +80,7 @@ export const createAccordion = <D extends string = MaterialDensity>(
                     "Expansion panels (Angular Material's accordion) as Material list rows: each item a tile with a header button and its content. Mark the header aria-expanded while its item is open.",
             },
             tokens,
+            icons: { expand: iconRef("expand") },
             slots: [
                 "root",
                 "item",

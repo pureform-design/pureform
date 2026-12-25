@@ -22,6 +22,7 @@ import {
     flex,
     px,
     row,
+    iconRef,
     unitless,
     wrap,
 } from "@pureform/core/ast";
@@ -75,6 +76,12 @@ export const createPaginator = <D extends string = MaterialDensity>(
                     "Paginator (Angular Material parity, not in M3): the page-size select, the range label, and first, previous, next and last icon buttons. The triggers are icon buttons; the page-size select is the select.",
             },
             tokens,
+            icons: {
+                first: { value: iconRef("firstPage"), mirror: true },
+                prev: { value: iconRef("chevronStart"), mirror: true },
+                next: { value: iconRef("chevronEnd"), mirror: true },
+                last: { value: iconRef("lastPage"), mirror: true },
+            },
             slots: [
                 "root",
                 "pageSize",

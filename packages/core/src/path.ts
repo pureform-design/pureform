@@ -10,12 +10,22 @@
 
 import type {
     AliasNode,
+    IconNode,
+    IconRefNode,
+    IconValue,
     LinearEasingPoint,
     SpringNode,
     ValueNode,
 } from "./ast";
 import { linearPointsProblem, springProblem } from "./spring";
-import type { CoreConfig, Token, UtilityDef } from "./types";
+import type {
+    AnyComponentSpec,
+    ComponentIconEntry,
+    CoreConfig,
+    IconDeclaration,
+    Token,
+    UtilityDef,
+} from "./types";
 
 /** Thrown when a path does not resolve to a config entry. */
 export class ConfigPathError extends Error {
@@ -135,6 +145,55 @@ export const resolveAlias = (
     }
     return node;
 };
+
+/** Follow an `IconRefNode` into `CoreConfig.icons` (with optional theme icon overrides layered
+ *  on top), unwrapping `meta(...)` and detecting cycles. Returns the concrete `IconNode`. */
+export const resolveIconRef = (
+    config: CoreConfig,
+    ref: IconRefNode,
+    themeIcons?: Record<string, Token<IconValue>>,
+    stack: string[] = [],
+): IconNode => {
+    const { name } = ref;
+    if (stack.includes(name)) {
+        throw new AliasCycleError(
+            `icon cycle: ${[...stack, name].join(" -> ")}`,
+        );
+    }
+    const entry =
+        themeIcons && Object.hasOwn(themeIcons, name)
+            ? themeIcons[name]
+            : config.icons && Object.hasOwn(config.icons, name)
+              ? config.icons[name]
+              : undefined;
+    if (entry === undefined) {
+        const nearest =
+            config.icons !== undefined || themeIcons !== undefined
+                ? "icons"
+                : "(root)";
+        throw new ConfigPathError(
+            `icons.${name} not found, nearest: ${nearest}`,
+        );
+    }
+    const node = unwrap(entry) as IconValue;
+    if (isRecord(node) && node.type === "iconRef") {
+        return resolveIconRef(config, node as IconRefNode, themeIcons, [
+            ...stack,
+            name,
+        ]);
+    }
+    return node as IconNode;
+};
+
+/** Resolve an `IconValue` (literal `IconNode` or `IconRefNode`) to its concrete `IconNode`. */
+export const resolveIcon = (
+    config: CoreConfig,
+    value: IconValue,
+    themeIcons?: Record<string, Token<IconValue>>,
+): IconNode =>
+    value.type === "iconRef"
+        ? resolveIconRef(config, value, themeIcons)
+        : value;
 
 /** Walk every value in the config, invoking `onNode` for each AST node (an object with a
  *  `type` discriminant) and `onApply` for each `StyleMap.apply` block. Skips `$meta`
@@ -338,6 +397,67 @@ const validateMotion = (node: Record<string, unknown>): void => {
     }
 };
 
+const unwrapIconDecl = (entry: ComponentIconEntry): IconDeclaration => {
+    const raw = unwrap(entry) as IconValue | IconDeclaration;
+    return isRecord(raw) && typeof raw.type === "string"
+        ? { value: raw as unknown as IconValue }
+        : (raw as IconDeclaration);
+};
+
+const validateIconSlot = (
+    componentName: string,
+    role: string,
+    slot: string,
+    spec: AnyComponentSpec,
+): void => {
+    const allowed = spec.kind === "slotComponent" ? spec.slots : ["root"];
+    if (!allowed.includes(slot)) {
+        throw new SlotConditionError(
+            `${componentName} icon "${role}" references unknown slot "${slot}"; expected one of ${allowed.join(", ")}`,
+        );
+    }
+};
+
+const validateIcons = (config: CoreConfig): void => {
+    for (const entry of Object.values(config.icons ?? {})) {
+        const node = unwrap(entry) as IconValue;
+        if (isRecord(node) && node.type === "iconRef") {
+            resolveIconRef(config, node as IconRefNode);
+        }
+    }
+    for (const [name, spec] of Object.entries(config.components)) {
+        for (const [role, entry] of Object.entries(spec.icons ?? {})) {
+            const decl = unwrapIconDecl(entry);
+            if (decl.slot !== undefined) {
+                validateIconSlot(name, role, decl.slot, spec);
+            }
+            resolveIcon(config, decl.value);
+        }
+    }
+    for (const theme of Object.values(config.themes ?? {})) {
+        for (const entry of Object.values(theme.icons ?? {})) {
+            const node = unwrap(entry) as IconValue;
+            if (isRecord(node) && node.type === "iconRef") {
+                resolveIconRef(config, node as IconRefNode, theme.icons);
+            }
+        }
+        for (const [name, compOverride] of Object.entries(
+            theme.components ?? {},
+        )) {
+            const spec = config.components[name];
+            for (const [role, entry] of Object.entries(
+                compOverride.icons ?? {},
+            )) {
+                const decl = unwrapIconDecl(entry);
+                if (decl.slot !== undefined && spec !== undefined) {
+                    validateIconSlot(name, role, decl.slot, spec);
+                }
+                resolveIcon(config, decl.value, theme.icons);
+            }
+        }
+    }
+};
+
 /** Run the hard-error pass. Throws on the first problem; returns normally when the config is
  *  valid. */
 export const validateConfig = (config: CoreConfig): void => {
@@ -353,6 +473,7 @@ export const validateConfig = (config: CoreConfig): void => {
         (apply) => validateApply(config, apply),
     );
     validateSlotConditions(config);
+    validateIcons(config);
 };
 
 /** The value node of the token at `path` (unwrapping `meta(...)`), or `undefined` when the path

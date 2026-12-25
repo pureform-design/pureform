@@ -27,6 +27,7 @@ import {
     pct,
     px,
     row,
+    iconRef,
     spaceBetween,
     unitless,
 } from "@pureform/core/ast";
@@ -55,6 +56,7 @@ export const toolbar = pf.slotComponent({
             'M3 Expressive toolbar holding buttons and icon buttons. placement floating is a pill at level 3 hugging its elements; docked fills its edge and spreads them out (it replaces the bottom app bar). orientation vertical stands a floating toolbar up. color vibrant takes the primary container colors. overflow clips the bar, for bindings that move what does not fit into a menu. Give the root role="toolbar" and a label.',
     },
     tokens,
+    icons: { overflow: iconRef("more") },
     slots: ["root"],
     variants: {
         placement: ["floating", "docked"],

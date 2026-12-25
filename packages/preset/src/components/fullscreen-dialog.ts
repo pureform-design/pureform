@@ -22,6 +22,7 @@ import {
     center,
     column,
     flex,
+    iconRef,
     pct,
     px,
     row,
@@ -51,6 +52,7 @@ export const fullscreenDialog = pf.slotComponent({
             "Material full-screen dialog: a surface that fills the screen, with a header (close trigger, headline, confirm action) over a scrolling body. It has no icon, actions row or scrim.",
     },
     tokens,
+    icons: { close: iconRef("close") },
     slots: [
         "root",
         "header",

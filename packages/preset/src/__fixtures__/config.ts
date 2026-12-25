@@ -14,6 +14,8 @@ import {
 } from "@pureform/material";
 import { resolveTheme } from "@pureform/theme";
 
+import { materialIcons } from "../icons";
+
 const theme = resolveTheme({
     color: materialColor(),
     typography: materialTypescale(),
@@ -30,6 +32,7 @@ export const configWith = (...components: AnyComponentSpec[]): CoreConfig =>
             { tokens: {}, semanticTokens: {}, components: {} },
             theme.config,
             {
+                icons: materialIcons,
                 components: Object.fromEntries(
                     components.map((c) => [c.name, c]),
                 ),

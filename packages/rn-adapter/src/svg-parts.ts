@@ -25,6 +25,28 @@ import type { Box, PlacedGradient } from "./geometry";
 import type { Drawing } from "./select";
 import type { GradientValue, ShapeValue } from "./values";
 
+/** Props for rendering a portable vector icon with `react-native-svg`. */
+export interface SvgIconProps {
+    readonly viewBox: string;
+    readonly paths: readonly string[];
+    readonly size?: number | undefined;
+    readonly color?: string | undefined;
+}
+
+/** Draws a portable vector icon with `react-native-svg`. */
+export function SvgIcon({
+    viewBox,
+    paths,
+    size = 24,
+    color = "currentColor",
+}: SvgIconProps): ReactNode {
+    return h(
+        Svg,
+        { viewBox, width: size, height: size, fill: color, accessible: false },
+        ...paths.map((d, index) => h(Path, { key: index, d, fill: color })),
+    );
+}
+
 /** An id for SVG references, unique to the component. */
 export const useSvgId = () => `pf${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 

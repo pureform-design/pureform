@@ -322,3 +322,94 @@ describe("narrowConfig (tokens and themes)", () => {
         expect(prune({ themes: [] }).themes).toEqual({});
     });
 });
+
+describe("narrowConfig (icons)", () => {
+    const iconNode = (path: string) => ({ type: "icon", path });
+    const iconRefNode = (name: string) => ({ type: "iconRef", name });
+    const iconConfig = {
+        tokens: {},
+        icons: {
+            close: iconNode("M1 1"),
+            upload: iconNode("M2 2"),
+            aliasClose: iconRefNode("close"),
+            appOnly: iconNode("M9 9"),
+        },
+        themes: {
+            sharp: {
+                icons: {
+                    close: iconNode("M10 10"),
+                    upload: iconNode("M20 20"),
+                },
+                components: {
+                    snackbar: { icons: { close: iconNode("M11 11") } },
+                    fileUpload: { icons: { upload: iconNode("M22 22") } },
+                },
+            },
+            excluded: {
+                icons: { close: iconNode("M30 30") },
+            },
+        },
+        components: {
+            snackbar: {
+                kind: "component",
+                name: "snackbar",
+                icons: { close: iconRefNode("aliasClose") },
+                recipe: { base: {} },
+            },
+            fileUpload: {
+                kind: "component",
+                name: "fileUpload",
+                icons: { upload: iconRefNode("upload") },
+                recipe: { base: {} },
+            },
+        },
+    } as unknown as CoreConfig;
+
+    it("drops semantic icons and theme overrides only left-out components used, keeping transitive refs and standalone app icons", () => {
+        const narrowed = narrowConfig(
+            iconConfig,
+            ["snackbar"],
+            {},
+            { themes: ["sharp"] },
+        );
+        expect(Object.keys(narrowed.icons!).sort()).toEqual([
+            "aliasClose",
+            "appOnly",
+            "close",
+        ]);
+        expect(Object.keys(narrowed.themes!)).toEqual(["sharp"]);
+        expect(Object.keys(narrowed.themes!["sharp"]!.icons!).sort()).toEqual([
+            "close",
+        ]);
+        expect(Object.keys(narrowed.themes!["sharp"]!.components!)).toEqual([
+            "snackbar",
+        ]);
+    });
+
+    it("keeps component-owned icons transitively aliased by a standalone app icon even when their components are pruned", () => {
+        const configWithStandaloneAlias = {
+            ...iconConfig,
+            icons: {
+                ...iconConfig.icons,
+                dismiss: iconRefNode("close"),
+            },
+        } as unknown as CoreConfig;
+
+        const narrowed = narrowConfig(
+            configWithStandaloneAlias,
+            ["fileUpload"],
+            {},
+            { themes: ["sharp"] },
+        );
+        expect(Object.keys(narrowed.icons!).sort()).toEqual([
+            "appOnly",
+            "close",
+            "dismiss",
+            "upload",
+        ]);
+        expect(Object.keys(narrowed.themes!["sharp"]!.icons!).sort()).toEqual([
+            "close",
+            "upload",
+        ]);
+    });
+});

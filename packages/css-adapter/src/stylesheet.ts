@@ -11,15 +11,19 @@ import type {
     Token,
 } from "@pureform/core/types";
 import {
+    ICON_BASE_RULES,
     MOTION_STYLES,
     aliasTarget,
     compileConditional,
+    compileIconVars,
     compileNodeToCSS,
-    springTokenEntries,
     compileStyleMap,
+    compileThemeIconVars,
     componentTokenVars,
+    hasConfigIcons,
     registeredProperties,
     slotAncestors,
+    springTokenEntries,
     tokenVarName,
     usesColorScheme,
 } from "@pureform/css-lowering";
@@ -90,6 +94,7 @@ const themeRules = (
     rule(`[${themeAttributeOf(options)}="${name}"]`, {
         ...tokenVars(override, ctx, options.tokenPrefix),
         ...componentTokenVars(override, ctx),
+        ...compileThemeIconVars(override, ctx.config, options.tokenPrefix),
     });
 
 const keyframes = (config: CoreConfig, ctx: LowerCtx): string[] =>
@@ -125,11 +130,17 @@ const tokenRules = (config: CoreConfig, ctx: LowerCtx, options: CssOptions) => [
     ...Object.entries(MOTION_STYLES).flatMap(([selector, style]) =>
         rule(selector, style),
     ),
+    ...(hasConfigIcons(config)
+        ? Object.entries(ICON_BASE_RULES).flatMap(([selector, style]) =>
+              rule(selector, style),
+          )
+        : []),
     ...rule(
         ":root",
         {
             ...(usesColorScheme(config) ? { colorScheme: "light dark" } : {}),
             ...tokenVars(config, ctx, options.tokenPrefix),
+            ...compileIconVars(config, options.tokenPrefix),
             ...(usesColorScheme(config)
                 ? {
                       "&.light": { colorScheme: "light" },

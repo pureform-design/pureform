@@ -32,6 +32,7 @@ import {
     center,
     column,
     flex,
+    iconRef,
     pct,
     px,
     transparent,
@@ -122,6 +123,12 @@ export const createDockedDatePicker = <
                     "Material docked date picker: a text field whose trailing icon opens a calendar under it, with month and year menu buttons, previous and next buttons, the weekday row over the grid of days (calendarCell), the month or year list, and the actions.",
             },
             tokens,
+            icons: {
+                calendar: iconRef("calendar"),
+                prev: { value: iconRef("chevronStart"), mirror: true },
+                next: { value: iconRef("chevronEnd"), mirror: true },
+                dropdown: iconRef("dropDown"),
+            },
             slots: [...AFFIX_FIELD_SLOTS, ...DOCKED_DATE_PICKER_POPUP_SLOTS],
             structure: {
                 ...AFFIX_FIELD_STRUCTURE,

@@ -10,6 +10,7 @@ import type { ComponentModule } from "@pureform/generate";
 import { precompute, splitPrecomputed } from "./build";
 import type { BuildOptions } from "./build";
 import { selectionOrder } from "./factory";
+import { hasNativeIcons, precomputeIcons } from "./icons";
 import type { PrecomputedStyles } from "./resolve";
 
 /** The native target's build options: `precompute`'s, but the components, which are the
@@ -19,6 +20,10 @@ export type RnCodegenOptions = Omit<BuildOptions, "components">;
 /** The themes' values and formulas every module reads, relative to `.pureform/`. Not a
  *  component's path, which can't hold `-`. */
 export const THEMES_FILE = "native/theme-values.ts";
+
+/** Pre-resolved native icon tables by theme, relative to `.pureform/`. Not a component's path,
+ *  which can't hold `-`. */
+export const ICONS_FILE = "native/icon-tables.ts";
 
 /** The theme key each instance token sets, by token: a `dynamic` token's own path, else the
  *  component's key for it, as a theme override names it. */
@@ -121,6 +126,17 @@ export const themesModule = (styles: PrecomputedStyles): string =>
         "",
     ].join("\n");
 
+/** `native/icons.ts`: pre-resolved flat icon tables per theme (`base` + named themes). */
+export const iconsModule = (
+    tables: ReturnType<typeof precomputeIcons>,
+): string =>
+    [
+        'import type { NativeIconTable } from "@pureform/styling";',
+        "",
+        `export const icons: Readonly<Record<string, NativeIconTable>> = ${json(tables)};`,
+        "",
+    ].join("\n");
+
 /** The React Native adapter's codegen: `native/<name>.ts` per component, and
  *  `native/theme-values.ts`. */
 export const codegen = defineCodegen<RnCodegenOptions>({
@@ -155,9 +171,21 @@ export const codegen = defineCodegen<RnCodegenOptions>({
                 states: selectionOrder(styles.templates[name]!).states,
             },
         }));
+        const emitIcons = hasNativeIcons(config);
         return {
             components,
-            files: [{ path: THEMES_FILE, contents: themesModule(styles) }],
+            files: [
+                { path: THEMES_FILE, contents: themesModule(styles) },
+                ...(emitIcons
+                    ? [
+                          {
+                              path: ICONS_FILE,
+                              contents: iconsModule(precomputeIcons(config)),
+                          },
+                      ]
+                    : []),
+            ],
+            ...(emitIcons ? { iconsModule: ICONS_FILE } : {}),
         };
     },
 });

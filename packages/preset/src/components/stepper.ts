@@ -43,6 +43,7 @@ import {
     start,
     stretch,
     sub,
+    iconRef,
     unitless,
     when,
 } from "@pureform/core/ast";
@@ -131,6 +132,10 @@ export const createStepper = <D extends string = MaterialDensity>(
                     "Stepper: a header per step (an indicator, a label and an optional caption) joined by a connector, with the current step's content. orientation horizontal or vertical. Mark the current step's header aria-selected, a completed indicator aria-checked and an error header aria-invalid.",
             },
             tokens,
+            icons: {
+                complete: iconRef("success"),
+                error: iconRef("warning"),
+            },
             slots: [
                 "root",
                 "list",

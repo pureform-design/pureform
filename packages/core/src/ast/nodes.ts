@@ -858,3 +858,29 @@ export interface Atan2Node {
     fn: "atan2";
     args: [NumericValue, NumericValue];
 }
+
+/* Icons: portable vector glyphs and references into `CoreConfig.icons`.
+ * Neither node is part of `ValueNode`, so they cannot appear in a `StyleMap`. */
+
+/** A portable vector glyph, with an optional text fallback for targets without SVG rendering
+ *  (such as React Native with a non-SVG engine). */
+export interface IconNode {
+    type: "icon";
+    /** SVG path `d` data (one path or multiple) inside `viewBox`. */
+    path: string | readonly string[];
+    /** ViewBox string. Defaults to `"0 0 24 24"`. */
+    viewBox?: string;
+    /** Optional filled variant path(s) used when the icon slot requests `filled`. */
+    filledPath?: string | readonly string[];
+    /** Optional text glyph fallback (e.g. `"×"`, `"✓"`) when vector rendering is unavailable. */
+    fallback?: string;
+}
+
+/** A reference to a semantic icon in `CoreConfig.icons`. */
+export interface IconRefNode {
+    type: "iconRef";
+    name: string;
+}
+
+/** An icon value: either a concrete `IconNode` or an `IconRefNode` into `CoreConfig.icons`. */
+export type IconValue = IconNode | IconRefNode;

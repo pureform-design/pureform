@@ -18,6 +18,7 @@ export const componentShape = (
         variants[group] = Object.keys(values);
     }
     const tokens = Object.entries(spec.tokens ?? {});
+    const icons = Object.keys(spec.icons ?? {});
     return {
         variants,
         defaults: { ...spec.recipe.defaultVariants },
@@ -26,5 +27,6 @@ export const componentShape = (
         springs: tokens
             .filter(([, entry]) => isSpringToken(tokenValue(entry), { config }))
             .map(([name]) => name),
+        ...(icons.length > 0 ? { icons } : {}),
     };
 };

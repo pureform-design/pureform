@@ -36,6 +36,7 @@ import {
     px,
     start,
     add,
+    iconRef,
     transparent,
 } from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
@@ -102,6 +103,10 @@ export const createMenu = <
                     "Material menu and its items, optionally in labelled groups (grouped draws them as tiles). Mark the chosen item with aria-selected or aria-checked; vibrant swaps to the tertiary colors.",
             },
             tokens,
+            icons: {
+                submenuStart: { value: iconRef("chevronStart"), mirror: true },
+                submenuEnd: { value: iconRef("chevronEnd"), mirror: true },
+            },
             slots: [
                 "root",
                 "itemGroup",

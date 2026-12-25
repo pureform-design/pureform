@@ -50,6 +50,7 @@ import {
     solid,
     start,
     transparent,
+    iconRef,
     unitless,
     when,
 } from "@pureform/core/ast";
@@ -183,6 +184,9 @@ export const createTable = <D extends string = MaterialDensity>(
                     "Data table: header, body and footer rows of cells, sortable column headers with an arrow, and an optional selection column. Striped tables render every other body row as alternateRow; stickyHeader keeps the header in view while the table scrolls.",
             },
             tokens,
+            icons: {
+                sortAsc: iconRef("arrowUpward"),
+            },
             slots: [
                 "root",
                 "header",

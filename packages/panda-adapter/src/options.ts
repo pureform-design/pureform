@@ -17,6 +17,8 @@ export interface CompileOptions {
     /** The `prefix` in your Panda config, if any. Panda prefixes recipe class names with it,
      *  and slot conditions select slots by class. Default none. */
     pandaPrefix?: string;
+    /** The prefix of the token and icon vars. Default `pandaPrefix`. */
+    tokenPrefix?: string;
     /** Emit a reset scoped to pureform component parts (`:where([data-pf-part])`) in `globalCss`
      *  (`@layer base`, ahead of `@layer recipes` and `@layer utilities`), or omit it (`false`).
      *  Default `"components"`; pass `false` to omit it. */

@@ -17,3 +17,4 @@ export * from "./motion";
 export * from "./math";
 export * from "./utility";
 export * from "./shape";
+export * from "./icon";
