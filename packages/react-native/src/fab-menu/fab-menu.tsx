@@ -449,10 +449,11 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
         );
         const { key, shiftKey } = event.nativeEvent;
         if (key === "Tab") {
-            if (
-                (!shiftKey && at === enabled.length - 1) ||
-                (shiftKey && at === 0)
-            ) {
+            if (!shiftKey && at === enabled.length - 1) {
+                event.preventDefault();
+                close();
+                focusTrigger();
+            } else if (shiftKey && at === 0) {
                 event.preventDefault();
                 focusTrigger();
             }

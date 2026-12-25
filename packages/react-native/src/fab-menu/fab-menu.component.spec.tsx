@@ -94,23 +94,32 @@ describe("FabMenu on React Native", () => {
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(items[0]);
 
-        // Shift+Tab from the first item returns to the FAB button.
+        // Shift+Tab from the first item returns to the FAB button (keeping the menu open).
         await interact(() => userEvent.keyboard("{Shift>}{Tab}{/Shift}"));
         expect(document.activeElement).toBe(trigger);
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
 
-        // Tab through items and back to the FAB button from the last item.
-        await interact(() => userEvent.keyboard("{Tab}"));
-        expect(document.activeElement).toBe(items[0]);
-        await interact(() => userEvent.keyboard("{Tab}"));
-        expect(document.activeElement).toBe(items[1]);
-        await interact(() => userEvent.keyboard("{Tab}"));
-        expect(document.activeElement).toBe(trigger);
-
-        // Pressing Enter on the focused FAB button closes the menu.
+        // Pressing Enter on the focused FAB button closes the menu; Enter opens it again.
         await interact(() => userEvent.keyboard("{Enter}"));
         await until(() =>
             expect(trigger.getAttribute("aria-expanded")).toBe("false"),
         );
+        await interact(() => userEvent.keyboard("{Enter}"));
+        await until(() => expect(all(ids.item)).toHaveLength(2));
+        const reopened = all(ids.item);
+
+        // Tab through items; forward Tab from the last item closes the menu and lets Tab move on.
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(reopened[0]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(reopened[1]);
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(trigger);
+        await until(() =>
+            expect(trigger.getAttribute("aria-expanded")).toBe("false"),
+        );
+        await interact(() => userEvent.keyboard("{Tab}"));
+        expect(document.activeElement).toBe(byTestId("after-fab"));
     });
 });
 
