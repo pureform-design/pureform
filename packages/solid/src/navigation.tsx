@@ -48,6 +48,7 @@ import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
 } from "@pureform/fsm-solid-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import * as dialog from "@pureform/machines/dialog";
 import * as navigation from "@pureform/machines/navigation";
 import type { Selection } from "@pureform/styling";
@@ -71,7 +72,6 @@ import {
 import { useControllable } from "./controllable";
 import { itemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
-import { mergeProps, normalizeProps } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { createSlotProps, Present, useComponent } from "./parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
@@ -245,9 +245,9 @@ export function createNavigation<C extends NavigationComponent>(config: {
             | (PartProps & { readonly unstyled?: boolean })
             | undefined;
         const positioner = createMemo(() =>
-            mergeProps(
-                normalizeProps.element(api().getPositionerProps()),
-                normalizeProps.element(
+            mergeWebProps(
+                normalizeSolidProps(api().getPositionerProps()),
+                normalizeSolidProps(
                     navigationModalPositionerLayout(api().open),
                 ),
             ),
@@ -255,9 +255,9 @@ export function createNavigation<C extends NavigationComponent>(config: {
         const dialogSlot = slots?.dialog;
         const content = createMemo(() =>
             combinePartProps([
-                mergeProps(
+                mergeWebProps(
                     api().getContentProps(),
-                    normalizeProps.element(
+                    normalizeSolidProps(
                         navigationModalContentLayout(api().open),
                     ),
                 ) as Record<string, unknown>,
@@ -282,9 +282,9 @@ export function createNavigation<C extends NavigationComponent>(config: {
                 {scrim.render("root", {
                     element: "div",
                     machine: () =>
-                        mergeProps(
+                        mergeWebProps(
                             api().getBackdropProps(),
-                            normalizeProps.element(
+                            normalizeSolidProps(
                                 dialogBackdropLayout(api().open),
                             ),
                         ),

@@ -1,4 +1,6 @@
-import * as checkbox from "@zag-js/checkbox";
+import { connectCheckboxWeb } from "@pureform/binding-web";
+import { normalizeSolidProps, useMachine } from "@pureform/fsm-solid-web";
+import * as checkbox from "@pureform/machines/checkbox";
 import { createMemo, createSignal, createUniqueId, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
@@ -11,7 +13,6 @@ import {
     useReducedMotion,
 } from ".";
 import type { ChangeDetails, Controllable } from ".";
-import { normalizeProps, useMachine } from "./internal/zag";
 import { byTestId, mount, settle, until } from "./testing/mount";
 
 // The preset's `input` slot: a native input stretched invisibly over the control.
@@ -51,7 +52,9 @@ function Checkbox(props: CheckboxProps) {
         disabled: props.disabled || fieldsetDisabled(),
         ...checked.machineProps(),
     }));
-    const api = createMemo(() => checkbox.connect(service, normalizeProps));
+    const api = createMemo(() =>
+        connectCheckboxWeb(service, normalizeSolidProps),
+    );
     useFormReset(input, {
         resetsTo: () => checked.resetsTo() === true,
         onBeforeReset: checked.beforeReset,

@@ -156,24 +156,33 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
                 send({ type: "STORE.SYNC" });
 
                 let removeVisibilityListener: (() => void) | undefined;
-                if (
-                    store.attrs.pauseOnPageIdle &&
-                    typeof document !== "undefined"
-                ) {
+                const doc = (
+                    globalThis as {
+                        document?: {
+                            readonly visibilityState?: string;
+                            addEventListener(
+                                type: string,
+                                listener: () => void,
+                            ): void;
+                            removeEventListener(
+                                type: string,
+                                listener: () => void,
+                            ): void;
+                        };
+                    }
+                ).document;
+                if (store.attrs.pauseOnPageIdle && doc) {
                     const syncVisibility = () => {
-                        if (document.visibilityState === "hidden") {
+                        if (doc.visibilityState === "hidden") {
                             store.acquirePause(visibilityOwner);
                         } else {
                             store.releasePause(visibilityOwner);
                         }
                     };
                     syncVisibility();
-                    document.addEventListener(
-                        "visibilitychange",
-                        syncVisibility,
-                    );
+                    doc.addEventListener("visibilitychange", syncVisibility);
                     removeVisibilityListener = () => {
-                        document.removeEventListener(
+                        doc.removeEventListener(
                             "visibilitychange",
                             syncVisibility,
                         );

@@ -4,7 +4,6 @@
 // Narrow a run by project and story: `bunx vitest run -c vitest.config.storybook.ts
 // --project storybook/native -t Button`.
 
-import { zagOptimizeDeps } from "@pureform/vitest-config/zag";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
@@ -27,14 +26,8 @@ export default defineConfig({
             optimizeDeps: {
                 include: [
                     "storybook/theming",
-                    "@pureform/solid > @zag-js/core",
-                    "@pureform/solid > @zag-js/utils",
-                    ...zagOptimizeDeps({
-                        via: ["@pureform/react", "@pureform/machines"],
-                    }),
-                    ...zagOptimizeDeps({
-                        via: ["@pureform/solid", "@pureform/machines"],
-                    }),
+                    "@pureform/react > @pureform/machines > @internationalized/date",
+                    "@pureform/solid > @pureform/machines > @internationalized/date",
                 ],
             },
             plugins: [

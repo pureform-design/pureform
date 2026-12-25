@@ -248,11 +248,6 @@
             "solid": "./dist/text-field.jsx",
             "import": "./dist/text-field.jsx"
         },
-        "./internal/zag": {
-            "types": "./dist/internal/zag/index.d.ts",
-            "solid": "./dist/internal/zag/index.jsx",
-            "import": "./dist/internal/zag/index.jsx"
-        },
         "./color-picker": {
             "types": "./dist/color-picker/index.d.ts",
             "solid": "./dist/color-picker.jsx",
@@ -449,10 +444,7 @@
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-solid-web": "workspace:^",
         "@pureform/fsm-web": "workspace:^",
-        "@pureform/machines": "workspace:^",
-        "@zag-js/core": "catalog:",
-        "@zag-js/types": "catalog:",
-        "@zag-js/utils": "catalog:"
+        "@pureform/machines": "workspace:^"
     },
     "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
@@ -465,9 +457,6 @@
         "@solidjs/web": "catalog:",
         "@types/node": "catalog:",
         "@vitest/browser-playwright": "catalog:",
-        "@zag-js/checkbox": "catalog:",
-        "@zag-js/radio-group": "catalog:",
-        "@zag-js/switch": "catalog:",
         "eslint-plugin-solid": "catalog:",
         "playwright": "catalog:",
         "solid-js": "catalog:",

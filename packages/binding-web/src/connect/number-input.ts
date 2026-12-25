@@ -1,4 +1,4 @@
-import { trackFormControl } from "@pureform/machines";
+import { trackFormControl } from "@pureform/fsm-web";
 import * as numberInput from "@pureform/machines/number-input";
 
 import type { WebNormalizeProps } from "./button";

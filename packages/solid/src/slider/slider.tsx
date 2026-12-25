@@ -39,7 +39,7 @@ import {
     partRef,
     useMachine,
 } from "@pureform/fsm-solid-web";
-import { setNativeDefault } from "@pureform/machines/form";
+import { setNativeDefault } from "@pureform/fsm-web";
 import * as slider from "@pureform/machines/slider";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {

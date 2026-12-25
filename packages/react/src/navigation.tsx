@@ -47,10 +47,10 @@ import {
     normalizeReactProps,
     useMachine as useFsmMachine,
 } from "@pureform/fsm-react-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import * as dialog from "@pureform/machines/dialog";
 import * as navigation from "@pureform/machines/navigation";
 import type { Selection } from "@pureform/styling";
-import { mergeProps, normalizeProps } from "@zag-js/react";
 import {
     createContext,
     type ElementType,
@@ -227,26 +227,26 @@ export function createNavigation<C extends NavigationComponent>(config: {
             <>
                 {scrim.render("root", {
                     element: "div",
-                    machine: mergeProps(
+                    machine: mergeWebProps(
                         api.getBackdropProps(),
-                        normalizeProps.element(dialogBackdropLayout(api.open)),
+                        normalizeReactProps(dialogBackdropLayout(api.open)),
                     ),
                     unstyled: scrimUnstyled,
                     props: scrimProps,
                 })}
                 <div
-                    {...mergeProps(
+                    {...mergeWebProps(
                         api.getPositionerProps(),
-                        normalizeProps.element(
+                        normalizeReactProps(
                             navigationModalPositionerLayout(api.open),
                         ),
                     )}
                 >
                     <Dialog
                         {...(combinePartProps([
-                            mergeProps(
+                            mergeWebProps(
                                 dialogContentProps,
-                                normalizeProps.element(
+                                normalizeReactProps(
                                     navigationModalContentLayout(api.open),
                                 ),
                             ),

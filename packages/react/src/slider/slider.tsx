@@ -38,7 +38,7 @@ import {
     useMachine,
     usePartRef,
 } from "@pureform/fsm-react-web";
-import { setNativeDefault } from "@pureform/machines/form";
+import { setNativeDefault } from "@pureform/fsm-web";
 import * as slider from "@pureform/machines/slider";
 import {
     Fragment,

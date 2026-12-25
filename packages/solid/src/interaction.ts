@@ -7,10 +7,9 @@ import {
     createInteractionSources,
     type MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
-import {
-    InteractionEmitter,
-    pressableItemProps,
-} from "@pureform/machines/interaction";
+import { pressableItemProps } from "@pureform/binding-web";
+import { normalizeSolidProps } from "@pureform/fsm-solid-web";
+import { InteractionEmitter } from "@pureform/machines/interaction";
 import { isServer } from "@solidjs/web";
 import {
     type Accessor,
@@ -20,7 +19,6 @@ import {
     untrack,
 } from "solid-js";
 
-import { normalizeProps } from "./internal/zag";
 import { combinePartProps } from "./props";
 
 /** A component's source: the app's when it passes one, else its own (none on the server). Pass it
@@ -93,9 +91,12 @@ export const useInteractionHandlers = (
             } else emitter.dragStop();
         });
     return () =>
-        pressableItemProps({}, emitter, disabled(), normalizeProps) as Readonly<
-            Record<string, unknown>
-        >;
+        pressableItemProps(
+            {},
+            emitter,
+            disabled(),
+            normalizeSolidProps,
+        ) as Readonly<Record<string, unknown>>;
 };
 
 type Dict = Readonly<Record<string, unknown>>;

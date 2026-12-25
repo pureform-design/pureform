@@ -1,4 +1,4 @@
-// Framework-free behavior. Each machine is a namespace in Zag's shape (`machine`, `connect`,
+// Framework-free, platform-agnostic behavior. Each machine is a namespace (`machine`, `connect`,
 // `anatomy`, `props`, and its types), also importable from its own subpath.
 
 export * as accordion from "./accordion";
@@ -41,9 +41,4 @@ export * as popover from "./popover";
 export * as tooltip from "./tooltip";
 export * as treeView from "./tree-view";
 
-export * from "./form";
-
 export type { InteractionProps, ItemInteractionProps } from "./interaction";
-
-export type { Machine, MachineSchema, Service } from "@zag-js/core";
-export type { NormalizeProps, PropTypes } from "@zag-js/types";

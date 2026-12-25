@@ -1,7 +1,7 @@
 {
     "name": "@pureform/machines",
     "version": "0.1.0-rc.8",
-    "description": "Framework-free behavior: Zag machines and pureform's own, in Zag's shape",
+    "description": "Framework-free, zero-DOM state machines for pureform components",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
         "url": "https://github.com/pureform-design/pureform/issues"
@@ -178,10 +178,6 @@
             "types": "./dist/toast/index.d.ts",
             "import": "./dist/toast.mjs"
         },
-        "./form": {
-            "types": "./dist/form/index.d.ts",
-            "import": "./dist/form.mjs"
-        },
         "./interaction": {
             "types": "./dist/interaction/index.d.ts",
             "import": "./dist/interaction.mjs"
@@ -197,11 +193,7 @@
         "@pureform/fsm-collections": "workspace:^",
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-host": "workspace:^",
-        "@pureform/js-effects": "workspace:^",
-        "@zag-js/checkbox": "catalog:",
-        "@zag-js/core": "catalog:",
-        "@zag-js/dom-query": "catalog:",
-        "@zag-js/types": "catalog:"
+        "@pureform/js-effects": "workspace:^"
     },
     "devDependencies": {
         "@pureform/anatomy": "workspace:^",
@@ -209,9 +201,6 @@
         "@pureform/vite-config": "workspace:^",
         "@pureform/vitest-config": "workspace:^",
         "@types/node": "catalog:",
-        "@vitest/browser-playwright": "catalog:",
-        "@zag-js/vanilla": "catalog:",
-        "playwright": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "catalog:"

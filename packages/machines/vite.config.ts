@@ -49,7 +49,6 @@ export default createConfig({
                     combobox: "src/combobox/index.ts",
                     "date-picker": "src/date-picker/index.ts",
                     "date-input": "src/date-input/index.ts",
-                    form: "src/form/index.ts",
                     interaction: "src/interaction/index.ts",
                 },
                 formats: ["es"],

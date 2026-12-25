@@ -20,7 +20,7 @@ import type {
     InteractionState,
     MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
-import { systemReducedMotion } from "@pureform/binding-web";
+import { pressableItemProps, systemReducedMotion } from "@pureform/binding-web";
 import type { Indication } from "@pureform/binding-web/indication";
 import {
     DEFAULT_INDICATION,
@@ -33,12 +33,9 @@ import type {
     ForwardedStates,
     IndicationRole,
 } from "@pureform/binding-web/indication";
-import {
-    InteractionEmitter,
-    pressableItemProps,
-} from "@pureform/machines/interaction";
+import { normalizeReactProps } from "@pureform/fsm-react-web";
+import { InteractionEmitter } from "@pureform/machines/interaction";
 import type { SlotClasses } from "@pureform/styling-web";
-import { normalizeProps } from "@zag-js/react";
 import {
     type DOMAttributes,
     type ReactElement,
@@ -349,7 +346,7 @@ export function useIndication(
         {},
         emitter,
         false,
-        normalizeProps,
+        normalizeReactProps,
     ) as DOMAttributes<HTMLElement>;
     return {
         surface: withForwarded({ ...handlers, ref }, forwarded),

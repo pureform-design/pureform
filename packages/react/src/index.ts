@@ -1,7 +1,7 @@
 "use client";
 
 // pureform's React bindings: the provider, the style registry's hooks, and what components build
-// their parts from. Machines run through `@zag-js/react`'s `useMachine`.
+// their parts from. Machines run through `@pureform/fsm-react-web`'s `useMachine`.
 
 export { useClasses, useClassFactory, useLazyClassFactory } from "./classes";
 export { useControllable } from "./controllable";

@@ -361,9 +361,7 @@
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-react-web": "workspace:^",
         "@pureform/fsm-web": "workspace:^",
-        "@pureform/machines": "workspace:^",
-        "@zag-js/core": "catalog:",
-        "@zag-js/react": "catalog:"
+        "@pureform/machines": "workspace:^"
     },
     "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
@@ -379,7 +377,6 @@
         "@types/react-dom": "catalog:",
         "@vitejs/plugin-react": "catalog:",
         "@vitest/browser-playwright": "catalog:",
-        "@zag-js/checkbox": "catalog:",
         "playwright": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",

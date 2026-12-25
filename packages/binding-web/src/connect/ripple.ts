@@ -78,7 +78,9 @@ export function attachRippleWeb(
         }
         const getSurface =
             options?.getSurfaceEl ?? getService().prop("getSurfaceEl");
-        const surface = getSurface?.(layer) ?? layer.parentElement;
+        const surface =
+            (getSurface?.(layer) as HTMLElement | null | undefined) ??
+            layer.parentElement;
         if (!surface) {
             detach?.();
             detach = null;

@@ -7,11 +7,9 @@ import {
     createInteractionSources,
     type MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
-import {
-    InteractionEmitter,
-    pressableItemProps,
-} from "@pureform/machines/interaction";
-import { normalizeProps } from "@zag-js/react";
+import { pressableItemProps } from "@pureform/binding-web";
+import { normalizeReactProps } from "@pureform/fsm-react-web";
+import { InteractionEmitter } from "@pureform/machines/interaction";
 import { useEffect, useRef, useState } from "react";
 
 import { isServer } from "./env";
@@ -99,7 +97,7 @@ export function useInteractionHandlers(
         {},
         emitter,
         disabled,
-        normalizeProps,
+        normalizeReactProps,
     ) as Readonly<Record<string, unknown>>;
 }
 

@@ -2,7 +2,6 @@
 // CHROMIUM_PATH to use a system Chromium instead of Playwright's download.
 
 import componentTestConfig from "@pureform/vitest-config/component";
-import { zagOptimizeDeps } from "@pureform/vitest-config/zag";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { mergeConfig, type UserWorkspaceConfig } from "vitest/config";
@@ -22,12 +21,7 @@ export default mergeConfig(mergeConfig(baseConfig, componentTestConfig), {
             "react-dom/client",
             "react/jsx-dev-runtime",
             "@testing-library/react",
-            "@zag-js/react",
-            "@zag-js/checkbox",
-            ...zagOptimizeDeps({
-                via: ["@pureform/machines"],
-                except: ["checkbox"],
-            }),
+            "@pureform/machines > @internationalized/date",
         ],
     },
     test: {

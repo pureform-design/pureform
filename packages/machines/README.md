@@ -1,32 +1,33 @@
 # @pureform/machines
 
-Framework-free behavior for pureform's components: Zag.js's machines, re-exported, and
-pureform's own machines in Zag's shape, plus the form helpers every binding wires in. A
-binding (`@pureform/solid`, `@pureform/react`) takes a machine from here, runs it with its
-framework's Zag adapter, and spreads the part props `connect` returns on its elements. Nothing
-here imports a framework.
+Framework-free, zero-DOM state machines for pureform's components, built on `@pureform/fsm-core`,
+`@pureform/fsm-host`, `@pureform/fsm-behaviors`, and `@pureform/fsm-collections`. Every machine is
+strictly platform-agnostic (no DOM types, no browser globals, no UI framework imports) and runs
+identically in Node, browsers, and React Native.
 
-It depends on Zag's framework-free packages (`@zag-js/core`, `anatomy`, `dom-query`, `types`,
-`utils`, `collection`, and the `checkbox`, `switch`, `radio-group`, `select`, `menu`, `dialog`,
-`tooltip`, `tabs`, `toggle-group`, and `presence` machines), on `@pureform/js-effects` for the ripple, and on
-`@pureform/binding-core/interaction` for the interaction source its machines emit to. The bindings
-depend on it.
+Web bindings (`@pureform/solid`, `@pureform/react`) pair a machine from here with its framework
+adapter (`@pureform/fsm-solid-web` or `@pureform/fsm-react-web`) and a web DOM connector from
+`@pureform/binding-web`. React Native (`@pureform/react-native`) pairs the same machine with
+`@pureform/fsm-react-native` and `createApi`.
+
+It depends only on portable packages (`@pureform/fsm-core`, `@pureform/fsm-host`,
+`@pureform/fsm-behaviors`, `@pureform/fsm-collections`, `@pureform/binding-core`,
+`@pureform/js-effects`, and `@internationalized/date`). Web form helpers (`trackFormControl`,
+`trackFormReset`, `trackFieldsetDisabled`, `setNativeDefault`) live in `@pureform/fsm-web`.
 
 ## Architecture
 
 ```
-@zag-js/checkbox, switch, radio-group, ──re-exported─┐
-  select, menu, dialog, tooltip, tabs, presence      │
-own machines (button, ripple, text field,            ├──► @pureform/machines ──► bindings:
-  snackbar, navigation, slider) ────── Zag's shape ─┤                         useMachine(machine, props)
-                                                     │                         connect(service, normalize)
-form helpers (native defaults, reset, fieldsets) ────┘                         spread part props
+@pureform/fsm-core + fsm-host + fsm-behaviors + fsm-collections
+                            │
+                    @pureform/machines  (zero-DOM, zero-framework)
+                      ├── web: @pureform/binding-web connectors + @pureform/fsm-{react,solid}-web
+                      └── native: createApi + @pureform/fsm-react-native
 
 machine ──emit──► InteractionSource (props.interactionSource / itemInteractionSource(value))
 ```
 
-Migrated FSM machines (`button`, `checkbox`, `select`) are built on `@pureform/fsm-core` and
-export:
+Every machine subpath exports:
 
 | Member            | What it is                                                            |
 | ----------------- | --------------------------------------------------------------------- |
@@ -34,21 +35,7 @@ export:
 | `createApi`       | `(service) => Api`: platform-agnostic state and semantic actions      |
 | `Props`, `Api`, … | the types: `Props`, `Api`, `Machine`, `Service`, `Schema`, and others |
 
-Web bindings pair migrated machines with `@pureform/binding-web`'s connectors (such as
-`connectButtonWeb`), and React Native pairs them with `@pureform/fsm-react-native` and
-`createApi`.
-
-Remaining Zag machines, Zag's or ours, are namespaces with the Zag contract:
-
-| Member                | What it is                                                                |
-| --------------------- | ------------------------------------------------------------------------- |
-| `machine`             | the Zag machine (`createMachine` from `@zag-js/core`)                     |
-| `connect`             | `(service, normalize) => Api`: the state and each part's props            |
-| `anatomy`             | Zag's anatomy (`data-scope`, `data-part` per part)                        |
-| `props`, `splitProps` | the machine's prop names, and a splitter for a component's props          |
-| `Props`, `Api`, …     | the types: `Props`, `Api`, `Machine`, `Service`, `ElementIds`, and others |
-
-Our own machines keep controllable state the way Zag does (its `bindable`): a prop that isn't
+Machines keep controllable state via `bindable` from `@pureform/fsm-core`: a prop that isn't
 `undefined` controls the state, its `default*` prop is read at the start, and the change
 callback reports user actions only, with a details object.
 

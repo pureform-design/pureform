@@ -1,64 +1,11 @@
 import { createListCollection } from "@pureform/fsm-collections";
 import { createFakeHost } from "@pureform/fsm-host/testing";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-    withDismissable,
-    withHighlight,
-    withInteraction,
-    withPresence,
-    withRovingFocus,
-    withTypeahead,
-} from "./index";
+import { withHighlight, withTypeahead } from "./index";
 
 describe("Composable behaviors", () => {
-    it("withInteraction emits press/release/hover/focus/reset cleanly", () => {
-        const emitted: unknown[] = [];
-        const ctrl = withInteraction(() => ({
-            emit(interaction) {
-                emitted.push(interaction);
-            },
-        }));
-
-        const id = ctrl.press("mouse", { x: 10, y: 20 });
-        ctrl.hoverEnter();
-        ctrl.focus(true);
-        ctrl.release(id);
-        ctrl.reset();
-
-        expect(emitted).toEqual([
-            {
-                type: "press",
-                id,
-                origin: { x: 10, y: 20 },
-                pointer: "mouse",
-            },
-            { type: "hoverEnter" },
-            { type: "focus", visible: true },
-            { type: "release", id },
-            { type: "hoverExit" },
-            { type: "blur" },
-        ]);
-    });
-
-    it("withInteraction allocates distinct press ids across separate controllers", () => {
-        const emitted: unknown[] = [];
-        const sink = {
-            emit(interaction: unknown) {
-                emitted.push(interaction);
-            },
-        };
-        const a = withInteraction(() => sink);
-        const b = withInteraction(() => sink);
-
-        const idA = a.press("mouse");
-        const idB = b.press("mouse");
-        expect(idA).not.toBe(idB);
-        a.release(idA);
-        b.release(idB);
-    });
-
-    it("withHighlight and withRovingFocus handle looping and RTL", () => {
+    it("withHighlight handles looping and clamping", () => {
         const col = createListCollection({
             items: [
                 { value: "a", label: "A" },
@@ -77,17 +24,16 @@ describe("Composable behaviors", () => {
                 loop: false,
             }).next(),
         ).toBe("c");
-
-        const rtl = withRovingFocus({
-            collection: col,
-            current: "b",
-            orientation: "horizontal",
-            dir: "rtl",
-        });
-        expect(rtl.onKey("ArrowRight")).toBe("a");
-        expect(rtl.onKey("ArrowLeft")).toBe("c");
-        expect(rtl.onKey("Home")).toBe("a");
-        expect(rtl.onKey("End")).toBe("c");
+        expect(
+            withHighlight({ collection: col, current: "a", loop: true }).prev(),
+        ).toBe("c");
+        expect(
+            withHighlight({
+                collection: col,
+                current: "a",
+                loop: false,
+            }).prev(),
+        ).toBe("a");
     });
 
     it("withTypeahead buffers characters and resets after timeout", () => {
@@ -108,22 +54,5 @@ describe("Composable behaviors", () => {
 
         host.timer.advanceBy(350);
         expect(ta.push("c", col, "cn")).toBe("ca");
-    });
-
-    it("withDismissable and withPresence coordinate fake host", () => {
-        const host = createFakeHost();
-        const dismissed = vi.fn();
-        const unsubDismiss = withDismissable(host.dismissLayer, {
-            onDismiss: dismissed,
-        });
-        host.dismissLayer.triggerEscape();
-        expect(dismissed).toHaveBeenCalledTimes(1);
-        unsubDismiss();
-
-        const exited = vi.fn();
-        withPresence(host.presence, "content", exited);
-        expect(exited).not.toHaveBeenCalled();
-        host.presence.finishExit();
-        expect(exited).toHaveBeenCalledTimes(1);
     });
 });

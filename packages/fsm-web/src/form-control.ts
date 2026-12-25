@@ -71,12 +71,14 @@ export function getFormOf(
     return element.closest("form");
 }
 
+export interface TrackFormResetOptions {
+    readonly onBeforeReset?: (() => void) | undefined;
+    readonly onReset: () => void;
+}
+
 export function trackFormReset(
     element: Element | null | undefined,
-    options: {
-        readonly onBeforeReset?: (() => void) | undefined;
-        readonly onReset: () => void;
-    },
+    options: TrackFormResetOptions,
 ): () => void {
     const form = getFormOf(element);
     if (!form) return () => {};
@@ -97,6 +99,150 @@ export function trackFormReset(
         form.removeEventListener("reset", onResetEvent, { capture: true });
         for (const timer of timers) win.clearTimeout(timer);
         timers.clear();
+    };
+}
+
+/** A component's `default*` value, in any shape a native control resets to. */
+export type NativeDefault =
+    | boolean
+    | string
+    | number
+    | readonly string[]
+    | null
+    | undefined;
+
+const toValues = (value: NativeDefault): string[] => {
+    if (Array.isArray(value)) return [...value];
+    if (value === null || value === undefined || typeof value === "boolean")
+        return [];
+    return [String(value)];
+};
+
+const writeTextDefault = (
+    element: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+) => {
+    if (element.defaultValue === value) return;
+    const shown = element.value;
+    element.defaultValue = value;
+    if (element.value !== shown) element.value = shown;
+};
+
+/**
+ * Sets what a native control resets to, from a component's `default*` prop rather than its
+ * current state, while keeping the currently shown value intact.
+ */
+export function setNativeDefault(
+    element: Element | null | undefined,
+    value: NativeDefault,
+): void {
+    if (!element) return;
+    switch (element.localName) {
+        case "input": {
+            const input = element as HTMLInputElement;
+            if (input.type === "checkbox" || input.type === "radio") {
+                input.defaultChecked = value === true;
+            } else {
+                writeTextDefault(input, toValues(value)[0] ?? "");
+            }
+            return;
+        }
+        case "textarea":
+            writeTextDefault(
+                element as HTMLTextAreaElement,
+                toValues(value)[0] ?? "",
+            );
+            return;
+        case "select": {
+            const select = element as HTMLSelectElement;
+            const values = new Set(toValues(value));
+            const shown = [...select.options].map((option) => option.selected);
+            for (const option of select.options) {
+                option.defaultSelected = values.has(option.value);
+            }
+            if (!shown.includes(true)) select.selectedIndex = -1;
+            else
+                [...select.options].forEach((option, index) => {
+                    if (option.selected !== shown[index])
+                        option.selected = shown[index]!;
+                });
+            return;
+        }
+    }
+}
+
+export interface TrackFormControlOptions {
+    /** Called with whether a disabled fieldset disables the control: once at the start,
+     *  then on every change. */
+    onFieldsetDisabledChange?: ((disabled: boolean) => void) | undefined;
+    /** Called during the form's `reset` event, before the browser resets its controls. */
+    onBeforeFormReset?: (() => void) | undefined;
+    /** Called once the browser's reset of the control's form has run. */
+    onFormReset?: (() => void) | undefined;
+}
+
+/** Tracks both ancestor `<fieldset disabled>` state and form reset on `element`, re-attaching on
+ *  a microtask if `element` is initially disconnected. */
+export function trackFormControl(
+    element: Element | null | undefined,
+    options: TrackFormControlOptions,
+): () => void {
+    if (!element) return () => {};
+    const { onFieldsetDisabledChange, onBeforeFormReset, onFormReset } =
+        options;
+    let fieldsetCleanup: (() => void) | undefined;
+    let resetCleanup: (() => void) | undefined;
+    let trackedForm: HTMLFormElement | null = null;
+    let lastFieldsetDisabled: boolean | undefined;
+    let disposed = false;
+
+    const handleFieldsetDisabledChange = onFieldsetDisabledChange
+        ? (disabled: boolean) => {
+              if (disabled === lastFieldsetDisabled) return;
+              lastFieldsetDisabled = disabled;
+              onFieldsetDisabledChange(disabled);
+          }
+        : undefined;
+
+    const attach = () => {
+        if (handleFieldsetDisabledChange) {
+            fieldsetCleanup?.();
+            fieldsetCleanup = trackFieldsetDisabled(
+                element,
+                handleFieldsetDisabledChange,
+            );
+        }
+        if (onFormReset || onBeforeFormReset) {
+            const form = getFormOf(element);
+            if (form !== trackedForm) {
+                resetCleanup?.();
+                trackedForm = form;
+                resetCleanup = form
+                    ? trackFormReset(element, {
+                          onBeforeReset: onBeforeFormReset,
+                          onReset: () => onFormReset?.(),
+                      })
+                    : undefined;
+            }
+        }
+    };
+
+    attach();
+    if (!element.isConnected) {
+        queueMicrotask(() => {
+            if (!disposed && element.isConnected) {
+                attach();
+            }
+        });
+    }
+
+    return () => {
+        disposed = true;
+        fieldsetCleanup?.();
+        fieldsetCleanup = undefined;
+        resetCleanup?.();
+        resetCleanup = undefined;
+        trackedForm = null;
     };
 }
 

@@ -16,6 +16,7 @@ import type { IconStyle as PortableIconStyle } from "@pureform/binding-core";
 import { REDUCED_MOTION_QUERY } from "@pureform/web-contracts";
 
 export { resolveWebSlotCustomization } from "./slot-props";
+export { pressableItemProps } from "./connect/pressable";
 export * from "./components";
 export { overDefaults } from "./defaults";
 export { partAttributes } from "./anatomy";
@@ -167,7 +168,9 @@ export const syncCheckedInput = (
 ): void => {
     const on = checked === true;
     const mixed = checked === "indeterminate";
-    if (input.checked !== on) input.checked = on;
+    // Assign unconditionally: native form.reset() updates input.checked without triggering
+    // React's value-tracker setter, which would otherwise suppress the next onChange.
+    input.checked = on;
     if (input.indeterminate !== mixed) input.indeterminate = mixed;
 };
 
@@ -186,8 +189,7 @@ export const syncRadioInputs = (
     value: string | null,
 ): void => {
     for (const input of radioInputs(group)) {
-        const on = input.value === value;
-        if (input.checked !== on) input.checked = on;
+        input.checked = input.value === value;
     }
 };
 

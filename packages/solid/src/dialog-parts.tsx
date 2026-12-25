@@ -33,7 +33,11 @@ import {
     stackPositioner,
 } from "@pureform/binding-web";
 import type { DialogFocusProps, DialogWebApi } from "@pureform/binding-web";
-import { useMachine as useFsmMachine } from "@pureform/fsm-solid-web";
+import {
+    normalizeSolidProps,
+    useMachine as useFsmMachine,
+} from "@pureform/fsm-solid-web";
+import { mergeWebProps } from "@pureform/fsm-web";
 import * as dialog from "@pureform/machines/dialog";
 import type { Selection } from "@pureform/styling";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -46,7 +50,6 @@ import {
 } from "solid-js";
 
 import { useControllable } from "./controllable";
-import { mergeProps, normalizeProps } from "./internal/zag";
 import { createPartContext } from "./part-context";
 import { useComponent } from "./parts";
 import type { ComponentOf, ComponentScope } from "./parts";
@@ -55,7 +58,7 @@ import type { Presence } from "./presence";
 import type { PartProps } from "./props";
 import { useDirection } from "./provider";
 
-type Layout = Parameters<typeof normalizeProps.element>[0];
+type Layout = Parameters<typeof normalizeSolidProps>[0];
 
 /** What a dialog-machine Root takes for the shared parts: `open`'s props, the focus elements,
  *  `testId`, `unstyled` and `as`. */
@@ -302,9 +305,9 @@ export function dialogParts<
         return backdrop!.render("root", {
             element: "div",
             machine: () =>
-                mergeProps(
+                mergeWebProps(
                     api().getBackdropProps(),
-                    normalizeProps.element(
+                    normalizeSolidProps(
                         dialogBackdropLayout(modal() && presence.present()),
                     ),
                 ),
@@ -326,9 +329,9 @@ export function dialogParts<
             element: "div",
             ref: setPositioner,
             machine: () =>
-                mergeProps(
-                    normalizeProps.element(api().getPositionerProps()),
-                    normalizeProps.element(
+                mergeWebProps(
+                    normalizeSolidProps(api().getPositionerProps()),
+                    normalizeSolidProps(
                         options.positionerLayout(presence.present(), root),
                     ),
                 ),
@@ -346,12 +349,12 @@ export function dialogParts<
             ref: setSurface,
             machine: () =>
                 layout
-                    ? mergeProps(
+                    ? mergeWebProps(
                           presentProps(
                               api().getContentProps(),
                               presence.present(),
                           ),
-                          normalizeProps.element(layout),
+                          normalizeSolidProps(layout),
                       )
                     : presentProps(api().getContentProps(), presence.present()),
             unstyled: () => props.unstyled,
