@@ -14,6 +14,7 @@ import type {
 } from "@pureform/binding-core";
 import { cssIconStyle } from "@pureform/binding-web";
 import type { ResolvedIcon } from "@pureform/styling";
+import { hasCssIcon } from "@pureform/styling-web";
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, For, useContext } from "solid-js";
 
@@ -136,7 +137,15 @@ export function useIcon<C extends IconComponentName>(
             });
         }
         const registry = state().registry;
-        if (registry?.cssIcons) {
+        if (
+            registry &&
+            hasCssIcon(
+                registry,
+                component,
+                resolvedRole,
+                resolvedOptions?.semantic,
+            )
+        ) {
             const style: JSX.CSSProperties = {
                 ...(cssIconStyle(
                     component,

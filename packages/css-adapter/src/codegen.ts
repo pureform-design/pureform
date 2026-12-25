@@ -3,7 +3,10 @@
 // those components. The bundler plugin (`@pureform/bundler`) and `pureform generate` run it.
 
 import type { CoreConfig } from "@pureform/core/types";
-import { hasConfigIcons, instanceSpringVars } from "@pureform/css-lowering";
+import {
+    collectCssIconManifest,
+    instanceSpringVars,
+} from "@pureform/css-lowering";
 import { defineCodegen, narrowConfig } from "@pureform/generate";
 import type {
     CodegenContext,
@@ -74,6 +77,7 @@ export const codegen = defineCodegen<CssCodegenOptions>({
             context.variants,
             context.pruning,
         );
+        const cssIcons = collectCssIconManifest(subset);
         return {
             components: componentModules(context),
             files: [
@@ -87,7 +91,7 @@ export const codegen = defineCodegen<CssCodegenOptions>({
                 prefix: context.options.prefix,
                 tokenPrefix: context.options.tokenPrefix,
             },
-            ...(hasConfigIcons(subset) ? { cssIcons: true } : {}),
+            ...(cssIcons ? { cssIcons } : {}),
         };
     },
 });

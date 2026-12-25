@@ -8,7 +8,7 @@ export type {
     ComponentClasses,
     ComponentManifest,
 } from "./component-classes";
-export { createWebRegistry, webRegistry } from "./registry";
+export { createWebRegistry, hasCssIcon, webRegistry } from "./registry";
 export type {
     AnyWebRegistry,
     ThemeAttributes,
@@ -17,6 +17,7 @@ export type {
     WebRegistry,
     WebRegistryOptions,
 } from "./registry";
+export type { CssIconManifest } from "@pureform/css-lowering";
 export {
     defineRuntimeTheme,
     isRuntimeTheme,

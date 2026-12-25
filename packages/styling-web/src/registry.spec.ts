@@ -2,7 +2,7 @@ import { createRegistry } from "@pureform/styling";
 import type { LazyEntry, StaticEntry } from "@pureform/styling";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { createWebRegistry, webRegistry } from "./registry";
+import { createWebRegistry, hasCssIcon, webRegistry } from "./registry";
 import type { WebRegistry } from "./registry";
 import type { ClassFactory } from "./types";
 
@@ -136,5 +136,33 @@ describe("webRegistry", () => {
         webRegistry(neutral, { themeAttribute: "data-theme" });
         expect(Object.isFrozen(neutral)).toBe(true);
         expect("themeAttribute" in neutral).toBe(false);
+    });
+});
+
+describe("hasCssIcon", () => {
+    it("checks boolean and per-icon manifest availability with own-property lookup", () => {
+        expect(hasCssIcon(undefined, "snackbar", "close")).toBe(false);
+
+        const noIcons = createWebRegistry({ chip });
+        expect(hasCssIcon(noIcons, "snackbar", "close")).toBe(false);
+
+        const allIcons = createWebRegistry({ chip }, { cssIcons: true });
+        expect(hasCssIcon(allIcons, "snackbar", "close")).toBe(true);
+
+        const partial = createWebRegistry(
+            { chip },
+            {
+                cssIcons: {
+                    semantic: ["copy"],
+                    components: { snackbar: ["close"] },
+                },
+            },
+        );
+        expect(hasCssIcon(partial, "snackbar", "close")).toBe(true);
+        expect(hasCssIcon(partial, "snackbar", "missing")).toBe(false);
+        expect(hasCssIcon(partial, "copyButton", "copy", "copy")).toBe(true);
+        expect(hasCssIcon(partial, "copyButton", "copy")).toBe(false);
+        expect(hasCssIcon(partial, "copyButton", "check", "check")).toBe(false);
+        expect(hasCssIcon(partial, "toString", "valueOf")).toBe(false);
     });
 });

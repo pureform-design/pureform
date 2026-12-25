@@ -1,7 +1,7 @@
 // The web registry: the neutral registry plus how the target's stylesheet scopes named themes and
 // names its CSS vars. It adds options, never entries, so its entries are the neutral registry's.
 
-import type { VarPrefix } from "@pureform/css-lowering";
+import type { CssIconManifest, VarPrefix } from "@pureform/css-lowering";
 import { createRegistry } from "@pureform/styling";
 import type {
     Registry,
@@ -31,8 +31,9 @@ export interface WebOptions {
      *  themes. */
     vars?: VarOptions;
     /** Whether the target's stylesheet emitted CSS icon vars (`--pf-icon-*`) and `[data-pf-icon]`
-     *  rules. Bindings render CSS mask icons when `true` and fall back to inline SVGs otherwise. */
-    cssIcons?: boolean;
+     *  rules. Pass a `CssIconManifest` for per-icon availability (falling back to built-in SVGs
+     *  for undeclared icons), or `true` to treat all icons as CSS-backed. */
+    cssIcons?: boolean | CssIconManifest;
 }
 
 /** What `createWebRegistry` takes besides the entries. */
@@ -50,12 +51,36 @@ export interface WebRegistry<
     themeAttributes(name: string | undefined): ThemeAttributes;
     /** How the target names its CSS vars. Empty when the registry recorded none. */
     readonly vars: VarOptions;
-    /** Whether the target's stylesheet emitted CSS icon vars (`--pf-icon-*`). */
-    readonly cssIcons: boolean;
+    /** Whether the target's stylesheet emitted CSS icon vars (`--pf-icon-*`), or the manifest of
+     *  declared semantic names and component roles. */
+    readonly cssIcons: boolean | CssIconManifest;
 }
 
 /** Any web registry, whatever its entries. */
 export type AnyWebRegistry = WebRegistry<any>;
+
+/** Whether a web registry's stylesheet emitted CSS icon vars for a component's icon role (or its
+ *  explicit semantic fallback). Returns `false` when `cssIcons` is falsy or when a manifest omits
+ *  both the component role and semantic fallback so bindings keep their built-in SVG fallbacks. */
+export const hasCssIcon = (
+    registry: AnyWebRegistry | undefined,
+    component: string,
+    role: string,
+    semantic?: string,
+): boolean => {
+    const cssIcons = registry?.cssIcons;
+    if (!cssIcons) return false;
+    if (cssIcons === true) return true;
+    const roles =
+        cssIcons.components && Object.hasOwn(cssIcons.components, component)
+            ? cssIcons.components[component]
+            : undefined;
+    if (roles?.includes(role)) return true;
+    if (semantic !== undefined && cssIcons.semantic?.includes(semantic)) {
+        return true;
+    }
+    return false;
+};
 
 const NO_ATTRIBUTES: ThemeAttributes = Object.freeze({});
 const NO_VARS: VarOptions = Object.freeze({});

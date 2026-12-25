@@ -165,7 +165,7 @@ describe("panda-adapter icons", () => {
         ).toBe("var(--app-icon-s-close)");
     });
 
-    it("omits icon CSS and cssIcons when config has no icons, and sets cssIcons: true when icons exist", async () => {
+    it("omits icon CSS and cssIcons when config has no icons, and emits a CssIconManifest when icons exist", async () => {
         const plain = plainConfig();
         const preset = compilePreset(plain);
         const globalCss = preset.globalCss as Record<string, unknown>;
@@ -177,7 +177,21 @@ describe("panda-adapter icons", () => {
         expect(plainOutput.cssIcons).toBeUndefined();
 
         const iconOutput = await codegen.codegen(codegenContext(iconConfig()));
-        expect(iconOutput.cssIcons).toBe(true);
+        expect(iconOutput.cssIcons).toEqual({
+            semantic: ["close", "star"],
+            components: { snackbar: ["badge", "close"] },
+        });
         expect(iconOutput.themeAttribute).toBe("data-panda-theme");
+
+        // Panda's stylesheet comes from compilePreset(fullConfig), so allow-listing a subset of
+        // components in codegen must still preserve semantic icons emitted by the preset.
+        const subsetOutput = await codegen.codegen({
+            ...codegenContext(iconConfig()),
+            components: [],
+        });
+        expect(subsetOutput.cssIcons).toEqual({
+            semantic: ["close", "star"],
+            components: { snackbar: ["badge", "close"] },
+        });
     });
 });

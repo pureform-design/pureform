@@ -137,7 +137,7 @@ describe("tailwind-adapter icons", () => {
         );
     });
 
-    it("omits icon CSS and cssIcons when config has no icons, and sets cssIcons: true when icons exist", async () => {
+    it("omits icon CSS and cssIcons when config has no icons, and emits a CssIconManifest when icons exist", async () => {
         const plain = plainConfig();
         const css = compileTailwind(plain);
         expect(css).not.toContain("[data-pf-icon]");
@@ -149,7 +149,10 @@ describe("tailwind-adapter icons", () => {
         const iconOutput = await codegen.codegen(
             codegenContext(iconConfig(), { themeAttribute: "data-pf-theme" }),
         );
-        expect(iconOutput.cssIcons).toBe(true);
+        expect(iconOutput.cssIcons).toEqual({
+            semantic: ["close", "star"],
+            components: { snackbar: ["badge", "close"] },
+        });
         expect(iconOutput.themeAttribute).toBe("data-pf-theme");
     });
 });

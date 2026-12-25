@@ -3,6 +3,7 @@ import { hex, icon, iconRef } from "@pureform/core/ast";
 import { describe, expect, it } from "vitest";
 
 import {
+    collectCssIconManifest,
     compileIconVars,
     compileThemeIconVars,
     componentFilledIconVarName,
@@ -102,15 +103,59 @@ describe("CSS-native icon lowering", () => {
         );
     });
 
-    it("detects theme-only icons in hasConfigIcons", () => {
-        const config = defineConfig({
+    it("detects theme-only icons in hasConfigIcons and collects sorted CssIconManifest", () => {
+        const empty = defineConfig({
             tokens: { colors: { primary: hex("#6750a4") } },
             semanticTokens: {},
             components: {},
+        });
+        expect(collectCssIconManifest(empty)).toBeUndefined();
+
+        const config = defineConfig({
+            tokens: { colors: { primary: hex("#6750a4") } },
+            semanticTokens: {},
+            icons: { star: icon("M1 1") },
+            components: {
+                snackbar: defineSlotComponent({
+                    name: "snackbar",
+                    slots: ["root", "close"],
+                    icons: { close: icon("M0 0") },
+                    recipe: { base: { root: {}, close: {} } },
+                }),
+            },
             themes: {
-                compact: { icons: { close: icon("M0 0") } },
+                compact: {
+                    icons: { close: icon("M0 0") },
+                    components: {
+                        snackbar: { icons: { badge: icon("M2 2") } },
+                    },
+                },
             },
         });
         expect(hasConfigIcons(config)).toBe(true);
+        expect(collectCssIconManifest(config)).toEqual({
+            semantic: ["close", "star"],
+            components: {
+                snackbar: ["badge", "close"],
+            },
+        });
+    });
+
+    it("preserves __proto__ component entries as own properties in CssIconManifest", () => {
+        const protoSpec = defineSlotComponent({
+            name: "__proto__",
+            slots: ["root", "close"],
+            icons: { close: icon("M0 0") },
+            recipe: { base: { root: {}, close: {} } },
+        });
+        const config = defineConfig({
+            tokens: { colors: { primary: hex("#6750a4") } },
+            semanticTokens: {},
+            components: Object.fromEntries([["__proto__", protoSpec]]),
+        });
+        const manifest = collectCssIconManifest(config);
+        expect(manifest?.components).toBeDefined();
+        expect(Object.hasOwn(manifest!.components!, "__proto__")).toBe(true);
+        expect(manifest!.components!["__proto__"]).toEqual(["close"]);
     });
 });
