@@ -111,4 +111,34 @@ describe("date-picker machine", () => {
         expect(connect(t.service).value).toEqual([]);
         t.service.stop();
     });
+
+    it("returns only the weeks needed for the shown month unless fixedWeeks is set", () => {
+        // February 2026 starts on Sunday and has 28 days (4 weeks).
+        const feb = createTestMachine(machine, {
+            id: "dp-feb",
+            locale: "en-US",
+            startOfWeek: 0,
+            inline: true,
+            defaultFocusedValue: parse("2026-02-11"),
+        });
+        expect(connect(feb.service).weeks).toHaveLength(4);
+        // March 2026 starts on Sunday and has 31 days (5 weeks).
+        feb.service.send({ type: "VIEW.NEXT" });
+        expect(connect(feb.service).weeks).toHaveLength(5);
+        // August 2026 starts on Saturday and has 31 days (6 weeks).
+        feb.service.send({ type: "FOCUS.SET", value: parse("2026-08-17") });
+        expect(connect(feb.service).weeks).toHaveLength(6);
+        feb.service.stop();
+
+        const fixed = createTestMachine(machine, {
+            id: "dp-fixed",
+            locale: "en-US",
+            startOfWeek: 0,
+            fixedWeeks: true,
+            inline: true,
+            defaultFocusedValue: parse("2026-02-11"),
+        });
+        expect(connect(fixed.service).weeks).toHaveLength(6);
+        fixed.service.stop();
+    });
 });

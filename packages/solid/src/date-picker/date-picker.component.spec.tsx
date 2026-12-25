@@ -200,6 +200,19 @@ describe("DatePicker, ready-made", () => {
         await until(() => expect(byTestId(ids.positioner).hidden).toBe(true));
     });
 
+    it("renders only the weeks needed for the shown month", async () => {
+        withRegistry(() => (
+            <DatePicker
+                locale="en-US"
+                defaultValue={["2026-02-11"]}
+                defaultOpen
+            />
+        ));
+        await settle();
+        expect(all(`[data-testid="${ids.week}"]`)).toHaveLength(4);
+        expect(all('[data-part="table-cell-trigger"]')).toHaveLength(28);
+    });
+
     it.each([
         ["just after local midnight", new Date(2026, 7, 15, 0, 30)],
         ["just before local midnight", new Date(2026, 7, 15, 23, 30)],

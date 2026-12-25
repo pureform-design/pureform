@@ -98,6 +98,7 @@ export type DatePickerProps = {
     readonly locale?: string | undefined;
     readonly timeZone?: string | undefined;
     readonly startOfWeek?: number | undefined;
+    readonly fixedWeeks?: boolean | undefined;
     readonly selectionMode?: SelectionMode | undefined;
     readonly name?: string | undefined;
     readonly form?: string | undefined;

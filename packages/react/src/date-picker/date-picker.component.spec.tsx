@@ -198,6 +198,23 @@ describe("DatePicker, ready-made", () => {
         expect(onOpenChange).toHaveBeenLastCalledWith({ open: false });
     });
 
+    it("renders only the weeks needed for the shown month", async () => {
+        withRegistry(
+            <DatePicker
+                locale="en-US"
+                defaultValue={["2026-02-11"]}
+                defaultOpen
+            />,
+        );
+        await settle();
+        expect(
+            document.querySelectorAll(`[data-testid="${ids.week}"]`),
+        ).toHaveLength(4);
+        expect(
+            document.querySelectorAll(`[data-testid="${cell.root}"]`),
+        ).toHaveLength(28);
+    });
+
     it.each([
         ["just after local midnight", new Date(2026, 7, 15, 0, 30)],
         ["just before local midnight", new Date(2026, 7, 15, 23, 30)],

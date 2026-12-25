@@ -135,6 +135,13 @@ describe("DateInput, ready-made", () => {
             }),
         );
         expect(byTestId(ids.selectedDate).textContent).toBe("Mon, Aug 17");
+        expect(
+            segments()
+                .filter(
+                    (segment) => segment.getAttribute("role") === "spinbutton",
+                )
+                .map((segment) => segment.textContent),
+        ).toEqual(["08", "17", "2026"]);
         const [cancel, ok] = byTestId(ids.actions).querySelectorAll("button");
         await userEvent.click(ok!);
         expect(onConfirm).toHaveBeenCalledWith(["2026-08-17"]);
@@ -205,6 +212,6 @@ describe("DateInput, ready-made", () => {
                     (segment) => segment.getAttribute("role") === "spinbutton",
                 )
                 .map((segment) => segment.textContent),
-        ).toEqual(["8", "17", "2026"]);
+        ).toEqual(["08", "17", "2026"]);
     });
 });

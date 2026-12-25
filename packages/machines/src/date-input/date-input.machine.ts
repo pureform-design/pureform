@@ -61,12 +61,18 @@ const buildDate = (fields: PartialDateFields): CalendarDate | undefined => {
     return new CalendarDate(fields.year, fields.month, day);
 };
 
+const pad2 = (n: number): string => String(n).padStart(2, "0");
 const pad4 = (n: number): string => String(n).padStart(4, "0");
 
 export function computeSegments(
     locale: string,
     date: DateValue | undefined,
     partial: PartialDateFields | undefined,
+    active?: {
+        readonly index: number;
+        readonly activeSegment: string | null;
+        readonly digitBuffer: string;
+    },
 ): readonly DateSegment[] {
     const fields: PartialDateFields = date ? toFields(date) : (partial ?? {});
     const parts = new Intl.DateTimeFormat(locale, {
@@ -84,42 +90,52 @@ export function computeSegments(
               ? daysInMonth(2024, fields.month)
               : 31;
 
+    const bufferFor = (type: EditableSegmentType): string | undefined =>
+        active &&
+        active.digitBuffer !== "" &&
+        active.activeSegment === `${active.index}:${type}`
+            ? active.digitBuffer
+            : undefined;
+
     const segments: DateSegment[] = [];
     for (const part of parts) {
         if (part.type === "month") {
             const val = fields.month;
+            const buf = bufferFor("month");
             segments.push({
                 type: "month",
-                text: val !== undefined ? String(val) : "mm",
+                text: buf ?? (val !== undefined ? pad2(val) : "mm"),
                 value: val,
                 minValue: 1,
                 maxValue: 12,
                 placeholder: "mm",
-                isPlaceholder: val === undefined,
+                isPlaceholder: buf === undefined && val === undefined,
                 isEditable: true,
             });
         } else if (part.type === "day") {
             const val = fields.day;
+            const buf = bufferFor("day");
             segments.push({
                 type: "day",
-                text: val !== undefined ? String(val) : "dd",
+                text: buf ?? (val !== undefined ? pad2(val) : "dd"),
                 value: val,
                 minValue: 1,
                 maxValue: maxDay,
                 placeholder: "dd",
-                isPlaceholder: val === undefined,
+                isPlaceholder: buf === undefined && val === undefined,
                 isEditable: true,
             });
         } else if (part.type === "year") {
             const val = fields.year;
+            const buf = bufferFor("year");
             segments.push({
                 type: "year",
-                text: val !== undefined ? pad4(val) : "yyyy",
+                text: buf ?? (val !== undefined ? pad4(val) : "yyyy"),
                 value: val,
                 minValue: 1,
                 maxValue: 9999,
                 placeholder: "yyyy",
-                isPlaceholder: val === undefined,
+                isPlaceholder: buf === undefined && val === undefined,
                 isEditable: true,
             });
         } else if (part.type === "literal") {

@@ -231,8 +231,12 @@ function MonthSlide(props: {
         if (next <= 0 || next === lastHeight.current) return;
         const previous = lastHeight.current;
         lastHeight.current = next;
+        if (previous === undefined) {
+            animatedHeight.setValue(next);
+            return;
+        }
         setHeight(next);
-        if (previous === undefined || !props.timing) {
+        if (!props.timing) {
             animatedHeight.setValue(next);
             return;
         }

@@ -444,11 +444,15 @@ export function connectMenuWeb(
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (event.defaultPrevented) return;
-                    if (
-                        event.key === "ArrowDown" ||
-                        event.key === "Enter" ||
-                        event.key === " "
-                    ) {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        if (service.state.hasTag("open")) {
+                            service.send({ type: "CLOSE" });
+                        } else {
+                            service.send({ type: "OPEN", highlight: "first" });
+                        }
+                        ctrl.sync();
+                    } else if (event.key === "ArrowDown") {
                         event.preventDefault();
                         service.send({ type: "OPEN", highlight: "first" });
                         ctrl.sync();

@@ -345,6 +345,8 @@ export interface AnchoredProps {
     readonly onPressOutside?: (() => void) | undefined;
     /** It takes presses itself. Default true. */
     readonly interactive?: boolean | undefined;
+    /** Called when placement becomes ready (or resets on unmount). */
+    readonly onPlaced?: ((placed: boolean) => void) | undefined;
     /** Renders it with its placement: its position, and the point it grows from. */
     readonly children: (placed: Placed | undefined) => ReactNode;
 }
@@ -381,6 +383,12 @@ export function Anchored(props: AnchoredProps): ReactNode {
                   padding: 8,
               })
             : undefined;
+    const isPlaced = placed !== undefined;
+    const notifyPlaced = useStableCallback(props.onPlaced ?? (() => {}));
+    useLayoutEffect(() => {
+        notifyPlaced(isPlaced);
+    }, [isPlaced, notifyPlaced]);
+    useLayoutEffect(() => () => notifyPlaced(false), [notifyPlaced]);
     const onLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         if (size?.width !== width || size.height !== height) {
@@ -596,7 +604,8 @@ export function useMenuOverlay(
  *  cover the trailing icon at the field's height. The back button or Escape closes it. Render
  *  the popup while `presence.present && anchor`. */
 export function useFieldPopup(open: boolean, setOpen: (open: boolean) => void) {
-    const presence = usePresence(open, "popup");
+    const [placed, setPlaced] = useState(false);
+    const presence = usePresence(open, "popup", undefined, placed);
     const container = useRef<Measurable>(null);
     const [anchor, setAnchor] = useState<WindowRect>();
     const [height, setHeight] = useState(0);
@@ -607,6 +616,9 @@ export function useFieldPopup(open: boolean, setOpen: (open: boolean) => void) {
         });
     const close = useStableCallback(() => {
         if (open) setOpen(false);
+    });
+    const onPlaced = useStableCallback((next: boolean) => {
+        setPlaced((prev) => (prev === next ? prev : next));
     });
     useDismiss(open, close);
     useExclusiveDropdown(open, close);
@@ -621,6 +633,7 @@ export function useFieldPopup(open: boolean, setOpen: (open: boolean) => void) {
         presence,
         container,
         anchor,
+        onPlaced,
         show,
         close,
         trigger: {

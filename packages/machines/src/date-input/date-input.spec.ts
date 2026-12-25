@@ -248,4 +248,41 @@ describe("date-input machine", () => {
         expect(onValueChange).toHaveBeenCalledTimes(2);
         t.service.stop();
     });
+
+    it("preserves leading zeros while typing and formats month and day as two digits", () => {
+        const t = createTestMachine(machine, {
+            id: "di-pad",
+            locale: "en-US",
+        });
+        t.service.send({
+            type: "SEGMENT.FOCUS",
+            index: 0,
+            segmentType: "day",
+        });
+        t.service.send({
+            type: "SEGMENT.TYPE_DIGIT",
+            index: 0,
+            segmentType: "day",
+            digit: "0",
+        });
+        const afterZero = connect(t.service)
+            .getSegments()
+            .find((s) => s.type === "day");
+        expect(afterZero?.text).toBe("0");
+        expect(afterZero?.isPlaceholder).toBe(false);
+
+        t.service.send({
+            type: "SEGMENT.TYPE_DIGIT",
+            index: 0,
+            segmentType: "day",
+            digit: "2",
+        });
+        t.service.send({ type: "SEGMENT.BLUR" });
+        const afterTwo = connect(t.service)
+            .getSegments()
+            .find((s) => s.type === "day");
+        expect(afterTwo?.text).toBe("02");
+        expect(afterTwo?.value).toBe(2);
+        t.service.stop();
+    });
 });

@@ -493,8 +493,9 @@ export function usePresence(
     open: boolean,
     motion: OverlayMotionName = "popup",
     delay?: OverlayDelay,
+    ready = true,
 ): Presence {
-    return useOverlayPresence(open, motion, delay);
+    return useOverlayPresence(open, motion, delay, undefined, ready);
 }
 
 /** As `usePresence`, for a surface whose `open` is optional: without it, the surface is always
@@ -506,6 +507,7 @@ export function useOverlayPresence(
     motion: OverlayMotionName,
     delay?: OverlayDelay,
     onEntered?: () => void,
+    ready = true,
 ): Presence {
     const engine = useEngine();
     const tokens = useTokens();
@@ -571,10 +573,12 @@ export function useOverlayPresence(
         if (ended === "enter" && latest.current === "enter")
             entered.current?.();
     }, []);
-    // A sized motion's enter waits for its first measure, unseen meanwhile; then the engine's
-    // view takes over from its first frame.
+    // A sized motion's enter waits for its first measure, and a caller may hold enter until
+    // placement is ready (`ready === false`), unseen meanwhile; then the engine's view takes over
+    // from its first frame.
     // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
-    const measuring = sized && phase === "enter" && held.current === undefined;
+    const measuring =
+        phase === "enter" && (!ready || (sized && held.current === undefined));
     useLayoutEffect(() => {
         // Ensure the presence machine has started and committed `present: shownNow` before the
         // animation driver runs (on native React Native, useMachine commits props in useEffect).
@@ -597,7 +601,11 @@ export function useOverlayPresence(
     if (!driver) return { present: shownNow, style: STILL, props: STILL };
     // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     if (measuring)
-        return { present: shown, style: UNSEEN, props: { onLayout } };
+        return {
+            present: shown,
+            style: UNSEEN,
+            props: sized ? { onLayout } : STILL,
+        };
     // oxlint-disable-next-line react/refs -- the measured size is held per phase in a ref, which the step starts from in the same render
     const view = driver.view(phase, resolved, done);
     return {

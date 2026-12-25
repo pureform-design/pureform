@@ -29,7 +29,11 @@ export function connect(service: DateInputService): DateInputApi {
         controlId: `date-input:${id}:control`,
         getSegments(props?: SegmentGroupProps) {
             const index = props?.index ?? 0;
-            return computeSegments(locale, value[index], partials[index]);
+            return computeSegments(locale, value[index], partials[index], {
+                index,
+                activeSegment: context.get("activeSegment"),
+                digitBuffer: context.get("digitBuffer"),
+            });
         },
         setValue(next) {
             send({ type: "VALUE.SET", value: next });

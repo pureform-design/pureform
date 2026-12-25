@@ -1,5 +1,6 @@
 import {
     CalendarDate,
+    endOfMonth,
     getLocalTimeZone,
     isSameDay,
     isWeekend,
@@ -118,6 +119,7 @@ export function isDateOutOfBounds(
 export function getMonthWeeks(
     focused: DateValue,
     startOfWeek: number,
+    fixedWeeks = false,
 ): readonly (readonly CalendarDate[])[] {
     const first = startOfMonth(
         new CalendarDate(focused.year, focused.month, 1),
@@ -126,9 +128,11 @@ export function getMonthWeeks(
         Date.UTC(first.year, first.month - 1, first.day),
     ).getUTCDay();
     const diff = (jsDow - startOfWeek + 7) % 7;
+    const daysInMonth = endOfMonth(first).day;
+    const count = fixedWeeks ? 6 : Math.ceil((diff + daysInMonth) / 7);
     let cursor = first.subtract({ days: diff });
     const weeks: CalendarDate[][] = [];
-    for (let w = 0; w < 6; w++) {
+    for (let w = 0; w < count; w++) {
         const row: CalendarDate[] = [];
         for (let d = 0; d < 7; d++) {
             row.push(cursor);

@@ -38,7 +38,11 @@ export function connect(service: DatePickerService): DatePickerApi {
     const isDateUnavailable = prop("isDateUnavailable");
     const todayDate = getToday(prop("timeZone"));
 
-    const weeks = getMonthWeeks(focusedValue, startOfWeek);
+    const weeks = getMonthWeeks(
+        focusedValue,
+        startOfWeek,
+        Boolean(prop("fixedWeeks")),
+    );
     const firstWeek = weeks[0]!;
     const weekDays: WeekDay[] = firstWeek.map((day) => ({
         value: day,

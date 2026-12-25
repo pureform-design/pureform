@@ -26,14 +26,14 @@ import type { Indication } from "@pureform/binding-core/indication";
 import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
 import type { Selection } from "@pureform/styling";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { Animated, View } from "react-native";
+import type { ComponentRef, ReactNode } from "react";
+import { Animated, Platform, View } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
 import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
-import { useInteractionSource } from "../interaction";
+import { locatedView, useInteractionSource } from "../interaction";
 import { Anchored, useMenuOverlay } from "../overlay";
 import { testIdOf, useStableCallback, withEngine } from "../parts";
 import { Portal } from "../portal";
@@ -282,11 +282,28 @@ function FabMenuCloseIcon(): ReactNode {
     return useIcon("fabMenu", "close", { fallback: "×" });
 }
 
+interface WebElement {
+    focus(): void;
+    querySelectorAll(selector: string): ArrayLike<WebElement>;
+}
+
+interface WebKeyEvent {
+    readonly nativeEvent: {
+        readonly key: string;
+        readonly shiftKey?: boolean | undefined;
+    };
+    readonly defaultPrevented?: boolean | undefined;
+    preventDefault(): void;
+}
+
+const MENU_ITEM = '[role="menuitem"]:not([aria-disabled="true"])';
+
 function CloseTriggerImpl(props: {
     readonly menu: FabMenuProps;
     readonly open: boolean;
     readonly source: ReturnType<typeof useInteractionSource>;
     readonly onPress: () => void;
+    readonly onKeyDown?: ((event: WebKeyEvent) => void) | undefined;
 }): ReactNode {
     const nativeSlots = useNativeSlotReader("fabMenu");
     const slot = nativeSlots(props.menu);
@@ -312,10 +329,14 @@ function CloseTriggerImpl(props: {
     ) : (
         props.menu.icon
     );
+    const handlers =
+        Platform.OS === "web" && props.onKeyDown
+            ? { ...indication.handlers, onKeyDown: props.onKeyDown }
+            : indication.handlers;
     return (
         <v.closeTrigger.Pressable
             {...slot.props("closeTrigger")}
-            {...slot.with("closeTrigger", indication.handlers)}
+            {...(slot.with("closeTrigger", handlers) as object)}
             role="button"
             {...(props.menu.fabLabel === undefined
                 ? {}
@@ -390,6 +411,68 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
     const select = useStableCallback((value: string) => {
         selectItem(value);
     });
+    const listRef = useRef<ComponentRef<typeof View>>(null);
+    const listItems = (): WebElement[] =>
+        Array.from(
+            (listRef.current as unknown as WebElement | null)?.querySelectorAll(
+                MENU_ITEM,
+            ) ?? [],
+        );
+    const focusTrigger = () => {
+        (
+            locatedView(source) as
+                | Partial<Pick<WebElement, "focus">>
+                | undefined
+        )?.focus?.();
+    };
+    // The list renders in a portal, detached from the FAB's DOM position; on the web, bridge
+    // Tab/Shift+Tab between the FAB and the portaled items and let arrow keys move through them.
+    const onTriggerKeyDown = (event: WebKeyEvent) => {
+        if (!open || event.defaultPrevented) return;
+        const enabled = listItems();
+        if (enabled.length === 0) return;
+        const { key, shiftKey } = event.nativeEvent;
+        if ((key === "Tab" && !shiftKey) || key === "ArrowDown") {
+            event.preventDefault();
+            enabled[0]?.focus();
+        } else if (key === "ArrowUp") {
+            event.preventDefault();
+            enabled.at(-1)?.focus();
+        }
+    };
+    const onListKeyDown = (event: WebKeyEvent) => {
+        if (event.defaultPrevented) return;
+        const enabled = listItems();
+        if (enabled.length === 0) return;
+        const at = enabled.indexOf(
+            globalThis.document?.activeElement as unknown as WebElement,
+        );
+        const { key, shiftKey } = event.nativeEvent;
+        if (key === "Tab") {
+            if (
+                (!shiftKey && at === enabled.length - 1) ||
+                (shiftKey && at === 0)
+            ) {
+                event.preventDefault();
+                focusTrigger();
+            }
+            return;
+        }
+        const go = (index: number) => {
+            event.preventDefault();
+            enabled[(index + enabled.length) % enabled.length]?.focus();
+        };
+        switch (key) {
+            case "ArrowDown":
+                return go(at + 1);
+            case "ArrowUp":
+                return go(at < 0 ? -1 : at - 1);
+            case "Home":
+                return go(0);
+            case "End":
+                return go(-1);
+        }
+    };
     const id = (part: FabMenuPart) =>
         testIdOf(fabMenuAnatomy, part, props.testId);
     const slot = nativeSlots(props);
@@ -409,42 +492,51 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
                         onPressOutside={close}
                     >
                         {(placed) => (
-                            <engine.View
-                                {...slot.props("list")}
-                                {...slot.with("list", presence.props)}
-                                role="menu"
-                                {...(props["aria-label"] === undefined
-                                    ? {}
-                                    : { "aria-label": props["aria-label"] })}
-                                style={slot.style("list", {
-                                    ...inFlow(s.list),
-                                    pointerEvents: open ? "auto" : "none",
-                                    ...(placed
-                                        ? {
-                                              transformOrigin:
-                                                  placed.transformOrigin,
-                                          }
-                                        : {}),
-                                    ...presence.style,
-                                })}
-                                testID={id("list")}
+                            <View
+                                ref={listRef}
+                                {...(Platform.OS === "web"
+                                    ? { onKeyDown: onListKeyDown }
+                                    : {})}
                             >
-                                {items.map((item, index) => (
-                                    <Item
-                                        key={item.value}
-                                        item={item}
-                                        index={index}
-                                        enterDelay={waits.enter[index] ?? 0}
-                                        exitDelay={waits.exit[index] ?? 0}
-                                        open={open}
-                                        selection={selection}
-                                        indication={props.indication}
-                                        testId={props.testId}
-                                        slot={slot}
-                                        onSelect={select}
-                                    />
-                                ))}
-                            </engine.View>
+                                <engine.View
+                                    {...slot.props("list")}
+                                    {...slot.with("list", presence.props)}
+                                    role="menu"
+                                    {...(props["aria-label"] === undefined
+                                        ? {}
+                                        : {
+                                              "aria-label": props["aria-label"],
+                                          })}
+                                    style={slot.style("list", {
+                                        ...inFlow(s.list),
+                                        pointerEvents: open ? "auto" : "none",
+                                        ...(placed
+                                            ? {
+                                                  transformOrigin:
+                                                      placed.transformOrigin,
+                                              }
+                                            : {}),
+                                        ...presence.style,
+                                    })}
+                                    testID={id("list")}
+                                >
+                                    {items.map((item, index) => (
+                                        <Item
+                                            key={item.value}
+                                            item={item}
+                                            index={index}
+                                            enterDelay={waits.enter[index] ?? 0}
+                                            exitDelay={waits.exit[index] ?? 0}
+                                            open={open}
+                                            selection={selection}
+                                            indication={props.indication}
+                                            testId={props.testId}
+                                            slot={slot}
+                                            onSelect={select}
+                                        />
+                                    ))}
+                                </engine.View>
+                            </View>
                         )}
                     </Anchored>
                 </Portal>
@@ -454,6 +546,7 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
                 open={open}
                 source={source}
                 onPress={toggle}
+                onKeyDown={onTriggerKeyDown}
             />
         </v.root.View>
     );

@@ -142,6 +142,11 @@ describe("DateInput, ready-made", () => {
             }),
         );
         expect(byTestId(ids.selectedDate).textContent).toBe("Mon, Aug 17");
+        expect(segments().map((s) => s.textContent)).toEqual([
+            "08",
+            "17",
+            "2026",
+        ]);
         await interact(() =>
             userEvent.click(screen.getByRole("button", { name: "OK" })),
         );
