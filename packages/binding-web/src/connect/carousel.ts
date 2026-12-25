@@ -314,6 +314,59 @@ export function connectCarouselWeb(
                     const items = [
                         ...group.querySelectorAll<HTMLElement>(ITEM_SELECTOR),
                     ];
+                    if (
+                        event.key === "Tab" &&
+                        !event.altKey &&
+                        !event.ctrlKey &&
+                        !event.metaKey
+                    ) {
+                        const targetMask = (
+                            event.target as Element | null
+                        )?.closest<HTMLElement>(MASK_SELECTOR);
+                        if (!targetMask) return;
+                        const masks = items
+                            .map((el) =>
+                                el.querySelector<HTMLElement>(MASK_SELECTOR),
+                            )
+                            .filter(
+                                (m): m is HTMLElement =>
+                                    m !== null &&
+                                    !m.hasAttribute("disabled") &&
+                                    m.getAttribute("aria-disabled") !==
+                                        "true" &&
+                                    m.tabIndex >= 0,
+                            );
+                        const at = masks.indexOf(targetMask);
+                        if (at === -1) return;
+                        const nextMask = masks[at + (event.shiftKey ? -1 : 1)];
+                        if (!nextMask) return;
+                        const nextItem =
+                            nextMask.closest<HTMLElement>(ITEM_SELECTOR);
+                        const nextIndex = nextItem
+                            ? items.indexOf(nextItem)
+                            : -1;
+                        if (nextIndex === -1 || !nextItem) return;
+                        event.preventDefault();
+                        nextMask.focus({ preventScroll: true });
+                        const groupRect = group.getBoundingClientRect();
+                        const itemRect = nextItem.getBoundingClientRect();
+                        const outside = isHorizontal
+                            ? itemRect.left < groupRect.left + 1 ||
+                              itemRect.right > groupRect.right - 1
+                            : itemRect.top < groupRect.top + 1 ||
+                              itemRect.bottom > groupRect.bottom - 1;
+                        if (outside) {
+                            api.scrollToIndex(nextIndex);
+                            if (!isControlled()) {
+                                programmaticScroll(
+                                    group,
+                                    nextIndex,
+                                    api.reducedMotion,
+                                );
+                            }
+                        }
+                        return;
+                    }
                     const next = rovingIndex(
                         event.key,
                         items.indexOf(item as HTMLElement),

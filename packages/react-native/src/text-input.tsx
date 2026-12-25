@@ -14,6 +14,7 @@ import type {
     TestIdOverride,
 } from "@pureform/anatomy";
 import {
+    hasVisiblePlaceholder,
     isPresent,
     textAreaSelection,
     textFieldSelection,
@@ -56,6 +57,8 @@ export interface FieldProps
     readonly invalid?: boolean | undefined;
     readonly disabled?: boolean | undefined;
     readonly readOnly?: boolean | undefined;
+    /** Hint shown when the field is empty. */
+    readonly placeholder?: string | undefined;
     /** The most characters the counter allows: it shows `count / counterMax`, and a longer
      *  value marks the field invalid. */
     readonly counterMax?: number | undefined;
@@ -107,11 +110,6 @@ export interface FieldOptions
     readonly "aria-label"?: string | undefined;
 }
 
-const hasVisiblePlaceholder = (placeholder: unknown): boolean =>
-    typeof placeholder === "string" &&
-    placeholder !== "" &&
-    placeholder !== " ";
-
 function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     const nativeSlots = useNativeSlotReader(props.name);
     const machineId = useId();
@@ -143,9 +141,13 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     const inputSlotProps = slot.props("input") as
         | { readonly placeholder?: unknown }
         | undefined;
-    const visiblePlaceholder = hasVisiblePlaceholder(
-        props.inputProps?.placeholder ?? inputSlotProps?.placeholder,
-    );
+    const placeholder =
+        props.inputProps?.placeholder ??
+        props.placeholder ??
+        (typeof inputSlotProps?.placeholder === "string"
+            ? inputSlotProps.placeholder
+            : undefined);
+    const visiblePlaceholder = hasVisiblePlaceholder(placeholder);
     const {
         styles: s,
         selected,
@@ -236,6 +238,7 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
                 <v.input.TextInput
                     {...slot.props("input")}
                     {...slot.with("input", props.inputProps)}
+                    {...(placeholder !== undefined ? { placeholder } : {})}
                     value={value}
                     onChangeText={slot.on(
                         "input",

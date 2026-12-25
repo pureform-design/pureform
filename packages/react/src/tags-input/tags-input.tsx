@@ -6,6 +6,7 @@
 
 import { inputChipAnatomy, tagsInputAnatomy } from "@pureform/anatomy";
 import {
+    hasVisiblePlaceholder,
     inputChipSelection,
     isPresent,
     TAGS_INPUT_ROOT_PROPS,
@@ -25,7 +26,13 @@ import {
 import type { TagsInputWebApi } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as tagsInput from "@pureform/machines/tags-input";
-import { type ElementType, type ReactNode, useId, useState } from "react";
+import {
+    type ElementType,
+    type ReactNode,
+    useId,
+    useLayoutEffect,
+    useState,
+} from "react";
 
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
@@ -51,6 +58,9 @@ interface TagsInputContextValue {
     readonly api: TagsInputWebApi;
     readonly sources: ItemInteractionSources;
     readonly error: string | undefined;
+    readonly rootPlaceholderFilled: boolean;
+    readonly placeholderFilled: boolean;
+    readonly setPlaceholderFilled: (filled: boolean) => void;
 }
 
 const context = createPartContext<TagsInputContextValue>("TagsInput");
@@ -155,9 +165,19 @@ function Root(props: TagsInputRootProps): ReactNode {
         chipProps: _chipProps,
         ...rest
     } = omitProps(props, TAGS_INPUT_ROOT_PROPS);
+    const [placeholderFilled, setPlaceholderFilled] = useState(false);
     return (
         <context.Provider
-            value={{ scope, chips, api, sources, error: props.error }}
+            value={{
+                scope,
+                chips,
+                api,
+                sources,
+                error: props.error,
+                rootPlaceholderFilled: hasVisiblePlaceholder(props.placeholder),
+                placeholderFilled,
+                setPlaceholderFilled,
+            }}
         >
             {scope.render("root", {
                 element: "div",
@@ -187,11 +207,17 @@ function Root(props: TagsInputRootProps): ReactNode {
 /** The filled or outlined box holding the icons, the chips, the input, and the label. It counts
  *  as filled while it holds a chip, so the label floats. */
 function Container({ unstyled, ...props }: TagsInputPartProps): ReactNode {
-    const { scope, api } = context.use("Container");
+    const { scope, api, rootPlaceholderFilled, placeholderFilled } =
+        context.use("Container");
     return scope.render("container", {
         element: "div",
         machine: api.getContainerProps(),
-        states: { filled: tagsInputFilled(api.count, api.inputValue) },
+        states: {
+            filled:
+                tagsInputFilled(api.count, api.inputValue) ||
+                rootPlaceholderFilled ||
+                placeholderFilled,
+        },
         unstyled,
         props,
     });
@@ -199,7 +225,13 @@ function Container({ unstyled, ...props }: TagsInputPartProps): ReactNode {
 
 /** The native input the values are typed into. The label names it. */
 function Input({ unstyled, ...props }: TagsInputPartProps): ReactNode {
-    const { scope, api } = context.use("Input");
+    const { scope, api, setPlaceholderFilled } = context.use("Input");
+    const visiblePlaceholder = hasVisiblePlaceholder(
+        (props as { readonly placeholder?: unknown }).placeholder,
+    );
+    useLayoutEffect(() => {
+        setPlaceholderFilled(visiblePlaceholder);
+    }, [setPlaceholderFilled, visiblePlaceholder]);
     return scope.render("input", {
         element: "input",
         machine: api.getInputProps(),

@@ -933,6 +933,7 @@ export type {
     TagsInputVariantProps,
 } from "./components/tags-input";
 export {
+    hasVisiblePlaceholder,
     TEXT_AREA_INPUT_PROPS,
     TEXT_AREA_ROOT_PROPS,
     TEXT_FIELD_AFFIX_PROPS,

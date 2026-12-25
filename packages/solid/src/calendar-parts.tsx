@@ -151,18 +151,33 @@ function useMonthSlide(
 ): (element: HTMLElement) => void {
     let page: HTMLElement | undefined;
     let shown: number | undefined;
+    let lastHeight: number | undefined;
     createEffect(
         () =>
             monthIndex(picker().focusedValue.year, picker().focusedValue.month),
         (month) => {
             const before = shown;
             shown = month;
-            if (before === undefined || before === month || !page) return;
-            slidePage(page, month > before ? 1 : -1, CALENDAR_SLIDE_DISTANCE);
+            if (!page) return;
+            const fromHeight = lastHeight;
+            if (before !== undefined && before !== month) {
+                const nextHeight = slidePage(
+                    page,
+                    month > before ? 1 : -1,
+                    CALENDAR_SLIDE_DISTANCE,
+                    fromHeight,
+                );
+                if (nextHeight !== undefined) lastHeight = nextHeight;
+                return;
+            }
+            const height = page.getBoundingClientRect().height;
+            if (height > 0) lastHeight = height;
         },
     );
     return (element) => {
         page = element;
+        const height = element.getBoundingClientRect().height;
+        if (height > 0) lastHeight = height;
     };
 }
 

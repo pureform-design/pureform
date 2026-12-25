@@ -6,6 +6,7 @@
 
 import { inputChipAnatomy, tagsInputAnatomy } from "@pureform/anatomy";
 import {
+    hasVisiblePlaceholder,
     inputChipSelection,
     isPresent,
     TAGS_INPUT_CONTENT_PROPS,
@@ -91,6 +92,9 @@ interface TagsInputContextValue {
     readonly error: Accessor<string | undefined>;
     /** The machine's input value as it is now, not as the last render saw it. */
     readonly inputValue: () => string;
+    readonly rootPlaceholderFilled: Accessor<boolean>;
+    readonly placeholderFilled: Accessor<boolean>;
+    readonly setPlaceholderFilled: (filled: boolean) => void;
 }
 
 const context = createPartContext<TagsInputContextValue>("TagsInput");
@@ -214,6 +218,7 @@ function Root(props: TagsInputRootProps): JSX.Element {
             },
         },
     );
+    const [placeholderFilled, setPlaceholderFilled] = createSignal(false);
     return (
         <context.Provider
             value={{
@@ -224,6 +229,10 @@ function Root(props: TagsInputRootProps): JSX.Element {
                 error: () => props.error,
                 inputValue: () =>
                     untrack(() => service.context.get("inputValue")),
+                rootPlaceholderFilled: () =>
+                    hasVisiblePlaceholder(props.placeholder),
+                placeholderFilled,
+                setPlaceholderFilled,
             }}
         >
             {scope.render("root", {
@@ -239,13 +248,17 @@ function Root(props: TagsInputRootProps): JSX.Element {
 /** The filled or outlined box holding the icons, the chips, the input, and the label. It counts
  *  as filled while it holds a chip, so the label floats. */
 function Container(props: TagsInputPartProps): JSX.Element {
-    const { scope, api } = context.use("Container");
+    const { scope, api, rootPlaceholderFilled, placeholderFilled } =
+        context.use("Container");
     const rest = omit(props, "unstyled");
     return scope.render("container", {
         element: "div",
         machine: () => api().getContainerProps(),
         states: () => ({
-            filled: tagsInputFilled(api().count, api().inputValue),
+            filled:
+                tagsInputFilled(api().count, api().inputValue) ||
+                rootPlaceholderFilled() ||
+                placeholderFilled(),
         }),
         unstyled: () => props.unstyled,
         props: rest,
@@ -254,7 +267,17 @@ function Container(props: TagsInputPartProps): JSX.Element {
 
 /** The native input the values are typed into. The label names it. */
 function Input(props: TagsInputPartProps): JSX.Element {
-    const { scope, api, inputValue } = context.use("Input");
+    const { scope, api, inputValue, setPlaceholderFilled } =
+        context.use("Input");
+    createEffect(
+        () =>
+            hasVisiblePlaceholder(
+                (props as { readonly placeholder?: unknown }).placeholder,
+            ),
+        (visible) => {
+            setPlaceholderFilled(visible);
+        },
+    );
     const rest = omit(props, "unstyled");
     let element: HTMLInputElement | undefined;
     // Zag adds the tag on the delimiter without taking it into its input value, so the input is

@@ -98,6 +98,7 @@ interface ItemProps {
     /** Web only: the mask's ref, and the arrow keys moving focus between masks. */
     readonly maskRef: ((mask: unknown) => void) | undefined;
     readonly onKey: ((index: number, key: string) => boolean) | undefined;
+    readonly onFocus: ((index: number) => void) | undefined;
 }
 
 function ItemImpl({
@@ -112,6 +113,7 @@ function ItemImpl({
     slot,
     maskRef,
     onKey,
+    onFocus,
 }: ItemProps): ReactNode {
     const indication = useSurfaceIndication(MASK_INDICATION, {
         indication: given,
@@ -152,7 +154,21 @@ function ItemImpl({
                           },
                       } as object)
                     : {})}
-                {...slot.with("mask", indication.handlers, each)}
+                {...slot.with(
+                    "mask",
+                    {
+                        ...indication.handlers,
+                        onFocus: (
+                            ...args: Parameters<
+                                NonNullable<typeof indication.handlers.onFocus>
+                            >
+                        ) => {
+                            indication.handlers.onFocus?.(...args);
+                            onFocus?.(index);
+                        },
+                    },
+                    each,
+                )}
                 role="button"
                 {...(item["aria-label"] === undefined
                     ? {}
@@ -319,6 +335,25 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         });
         return true;
     };
+    const onFocus = (index: number) => {
+        const start = offsets[index] ?? 0;
+        const end = start + (sizes[index]?.slot ?? 0);
+        const viewport = metrics?.viewport;
+        if (
+            viewport !== undefined &&
+            start >= scroll - 1 &&
+            end <= scroll + viewport + 1
+        ) {
+            return;
+        }
+        if (viewport === undefined && index === shown.current) return;
+        shown.current = index;
+        if (index !== page) setPage(index);
+        row.current?.scrollTo({
+            x: start,
+            animated: !reducedMotion,
+        });
+    };
     const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
         setScroll(Math.abs(event.nativeEvent.contentOffset.x));
     const onSettle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -397,6 +432,7 @@ function CarouselImpl(props: CarouselProps): ReactNode {
                                 : undefined
                         }
                         onKey={Platform.OS === "web" ? onKey : undefined}
+                        onFocus={onFocus}
                     />
                 ))}
             </ScrollView>

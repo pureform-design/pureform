@@ -8,7 +8,23 @@ import { createComponent, createSignal, createStore, untrack } from "solid-js";
 import type { Component } from "solid-js";
 
 import { registry } from "../../.pureform";
+import { resolveStoryIcons } from "../renderers/icons";
 import type { Args, MountContext, RendererAdapter } from "../renderers/types";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const renderSolidIcon = (_glyph: string, d: string): SVGSVGElement => {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "1em");
+    svg.setAttribute("height", "1em");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
+};
 
 export const solidAdapter: RendererAdapter<Component<any>> = {
     name: "solid",
@@ -17,7 +33,9 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
         // The args in a signal behind getters, not a store: a store hands out its arrays and
         // objects as proxies, which a machine keeping a default (a chip set's `["vegan"]`) then
         // reads through, so its own changes never show.
-        const [current, setCurrent] = createSignal<Args>({ ...args });
+        const [current, setCurrent] = createSignal<Args>(
+            resolveStoryIcons({ ...args }, renderSolidIcon),
+        );
         // Which keys the props have is read where Solid's `omit` and `mergeProps` ask in a
         // component's body, outside tracking, and can't follow a change. So it's a snapshot, and
         // a change in the set of keys remounts; the values behind the getters stay reactive.
@@ -68,7 +86,7 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
         else queueMicrotask(drawOnce);
         return {
             update: (next: Args, nextContext: MountContext) => {
-                setCurrent({ ...next });
+                setCurrent(resolveStoryIcons({ ...next }, renderSolidIcon));
                 // Leaves, not fresh objects: only what changed notifies its readers.
                 setCtx((draft) => {
                     assignLeaves(draft.theme, nextContext.theme);

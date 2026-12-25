@@ -1,7 +1,7 @@
 import { carouselKeylines } from "@pureform/binding-core";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Carousel } from ".";
 import { PureformProvider } from "..";
@@ -150,5 +150,21 @@ describe.each([animated, reanimated])("the carousel with $name", (engine) => {
                 (content) => getComputedStyle(content).opacity,
             ),
         ).toEqual(["1", "0.5", "1"]);
+    });
+
+    it("scrolls an off-screen item into view when it receives keyboard focus", async () => {
+        const onPageChange = vi.fn();
+        await render(
+            <Carousel
+                items={ITEMS}
+                itemWidth={200}
+                onPageChange={onPageChange}
+            />,
+        );
+        const masks = all("pf-carousel-mask");
+        const last = masks[masks.length - 1]!;
+        last.focus();
+        await settle();
+        expect(onPageChange).toHaveBeenCalledWith({ page: ITEMS.length - 1 });
     });
 });
