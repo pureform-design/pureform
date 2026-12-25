@@ -7,6 +7,11 @@ import type { LowerCtx, VarPrefix } from "@pureform/css-lowering";
 /** The attribute Panda scopes its themes by: `[data-panda-theme=teal]`. */
 export const THEME_ATTRIBUTE = "data-panda-theme";
 
+/** The attribute a Panda preset or registry scopes named themes by. */
+export const themeAttributeOf = (
+    options: { themeAttribute?: string } = {},
+): string => options.themeAttribute ?? THEME_ATTRIBUTE;
+
 export interface CompileOptions {
     /** Preset name. Default `"pureform"`. */
     name?: string;
@@ -17,6 +22,10 @@ export interface CompileOptions {
     /** The `prefix` in your Panda config, if any. Panda prefixes recipe class names with it,
      *  and slot conditions select slots by class. Default none. */
     pandaPrefix?: string;
+    /** The prefix of the token and icon vars. Default `pandaPrefix`. */
+    tokenPrefix?: string;
+    /** The attribute named themes scope under. Default `"data-panda-theme"`. */
+    themeAttribute?: string;
     /** Emit a reset scoped to pureform component parts (`:where([data-pf-part])`) in `globalCss`
      *  (`@layer base`, ahead of `@layer recipes` and `@layer utilities`), or omit it (`false`).
      *  Default `"components"`; pass `false` to omit it. */

@@ -39,6 +39,7 @@ import {
     slot,
     translateY,
     transform,
+    iconRef,
     unitless,
     when,
 } from "@pureform/core/ast";
@@ -141,6 +142,10 @@ export const createNumberField = <
                     "Number field (pureform's own, not in M3): a text field, filled or outlined, whose input is a spinbutton, with decrement and increment buttons in a control at its end. Give the input a placeholder (a space works) and put the label after it; mark errors with aria-invalid. Turn on leadingIcon, prefixText or suffixText when you render one.",
             },
             tokens,
+            icons: {
+                decrement: iconRef("remove"),
+                increment: iconRef("add"),
+            },
             slots: [
                 "root",
                 "container",

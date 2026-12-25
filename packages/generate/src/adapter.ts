@@ -41,6 +41,8 @@ export interface ComponentShape {
     /** The tokens among `tokens` that hold a spring. An instance passes these a spring or a
      *  spring role's name, and the others a plain value. */
     readonly springs?: readonly string[];
+    /** The icon role names declared on this component. */
+    readonly icons?: readonly string[];
 }
 
 /** What an adapter's codegen is given. */
@@ -118,6 +120,12 @@ export interface CodegenOutput {
      *  web registry, so providers can write token overrides and runtime themes under the same
      *  names. A native target's index ignores it. */
     readonly vars?: CodegenVars;
+    /** Whether a web target's stylesheet emitted CSS icon vars (`--pf-icon-*`). Passed to
+     *  `createWebRegistry`. */
+    readonly cssIcons?: boolean;
+    /** Relative path (within `outDir`) to a native target's pre-resolved icon tables module
+     *  exporting `icons`. Passed to `createRegistry`. */
+    readonly iconsModule?: string;
 }
 
 /** A target's var prefixes: the component var prefix (a string for every tier, or one per

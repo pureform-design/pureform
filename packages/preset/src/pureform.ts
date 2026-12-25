@@ -10,11 +10,16 @@
 // `mergeConfigs`.
 
 import { defineConfig, mergeConfigs } from "@pureform/core";
-import type { CornerShapeKeyword, StyleMap } from "@pureform/core/ast";
+import type {
+    CornerShapeKeyword,
+    IconValue,
+    StyleMap,
+} from "@pureform/core/ast";
 import type {
     AnyComponentSpec,
     CoreConfig,
     ThemeOverride,
+    Token,
     UtilityDef,
 } from "@pureform/core/types";
 import {
@@ -153,6 +158,7 @@ import {
 } from "./corners";
 import { createComponentHelpers } from "./helpers";
 import type { ComponentHelpers } from "./helpers";
+import { materialIcons } from "./icons";
 
 type ThemeConfig = Theme<string, string, string>["config"];
 
@@ -216,6 +222,8 @@ export interface PureformOptions<
     /** Extra utilities merged alongside the theme's utilities, for custom components that use
      *  `apply`. */
     utilities?: Record<string, UtilityDef>;
+    /** Semantic icon overrides merged over `materialIcons`. */
+    icons?: Record<string, Token<IconValue>>;
     /** Extra WCAG contrast pairs checked when `requireComponentContrast` is enabled, keyed by
      *  component name. */
     componentContrast?: Record<string, ContrastPair<string, G>[]>;
@@ -627,6 +635,9 @@ export const pureform = <
                     ...options.keyframes,
                 },
                 ...(options.utilities ? { utilities: options.utilities } : {}),
+                icons: options.icons
+                    ? { ...materialIcons, ...options.icons }
+                    : materialIcons,
                 components,
                 ...(Object.keys(themes).length > 0 ? { themes } : {}),
             },

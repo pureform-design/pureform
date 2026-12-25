@@ -20,6 +20,7 @@ import type {
     ConditionalNode,
     ContainerBreakpointCondition,
     DynamicNode,
+    IconRefNode,
     SlotCondition,
     SlotState,
     StyleMap,
@@ -30,12 +31,14 @@ import {
     alias as rawAlias,
     containerBreakpoint,
     dynamic as rawDynamic,
+    iconRef as rawIconRef,
     slot as rawSlot,
     viewportBreakpoint,
     when as rawWhen,
 } from "./ast/helpers";
 import { defineComponent, defineSlotComponent } from "./define";
 import type {
+    ComponentIconEntry,
     ComponentSpec,
     IndicationDeclaration,
     Metadata,
@@ -62,6 +65,7 @@ type Open = {
     textStyles: Record<string, unknown>;
     breakpoints: Record<string, unknown>;
     utilities: Record<string, unknown>;
+    icons: Record<string, unknown>;
     components: Record<string, { tokens?: Record<string, unknown> }>;
 };
 
@@ -311,6 +315,8 @@ interface TypedComponentSpec<
     /** Where it shows indication, its one slot being `root`. */
     indication?: IndicationDeclaration<"root">[];
     tokens?: T;
+    /** Icons this component renders by role name. */
+    icons?: Record<string, ComponentIconEntry<"root">>;
     /** The variant groups and their values. Each value gets an entry, empty unless the
      *  recipe styles it. */
     variants?: V;
@@ -357,6 +363,8 @@ interface TypedSlotComponentSpec<
     /** Where it shows indication, one entry per interactive surface, naming declared slots. */
     indication?: IndicationDeclaration<NoInfer<S>>[];
     tokens?: T;
+    /** Icons this component renders by role name; optional `slot` must be a declared slot. */
+    icons?: Record<string, ComponentIconEntry<NoInfer<S>>>;
     /** The variant groups and their values. Each value gets an entry, empty unless the
      *  recipe styles it. */
     variants?: V;
@@ -523,6 +531,10 @@ export const typed = <C extends Vocabulary = RegisteredConfig>(_config?: C) => {
         textStyle: (name: Keys<Field<C, "textStyles">>): AliasNode =>
             rawAlias("textStyles", name as string),
 
+        /** A reference to a semantic icon in `CoreConfig.icons`. Not a `ValueNode`. */
+        icon: (name: Keys<Field<C, "icons">>): IconRefNode =>
+            rawIconRef(name as string),
+
         /** Utilities to apply, by name, each with a value it accepts. */
         apply: (map: ApplyMap<C>): NonNullable<StyleMap["apply"]> =>
             map as NonNullable<StyleMap["apply"]>,
@@ -563,6 +575,7 @@ export const typed = <C extends Vocabulary = RegisteredConfig>(_config?: C) => {
                     $meta: spec.$meta,
                     indication: spec.indication,
                     tokens: spec.tokens,
+                    icons: spec.icons,
                     recipe: definedOnly({
                         base: own(recipe.base),
                         variants: fillVariants<StyleMap>(
@@ -617,6 +630,7 @@ export const typed = <C extends Vocabulary = RegisteredConfig>(_config?: C) => {
                     $meta: spec.$meta,
                     indication: spec.indication,
                     tokens: spec.tokens,
+                    icons: spec.icons,
                     slots: spec.slots,
                     structure: spec.structure,
                     recipe: definedOnly({

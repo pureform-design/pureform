@@ -32,6 +32,8 @@ export interface ComponentShape {
     tokens?: string;
     /** The tokens among `tokens` that hold a spring, as a union. Default none. */
     springs?: string;
+    /** The icon role names declared on this component, as a union. Default none. */
+    icons?: string;
     /** `true` when the registry entry loads on demand. */
     lazy?: boolean;
 }
@@ -59,6 +61,33 @@ export interface SpringRoleRegistry {}
  *  `"components.button.container"`), each valued by its category. Generated declarations augment
  *  it from the config and its `overridableTokens`. */
 export interface TokenRegistry {}
+
+/** Semantic icons declared in `CoreConfig.icons`, by name. Generated declarations augment it. */
+export interface IconRegistry {}
+
+/** A registered semantic icon name, or any string while none is registered. */
+export type IconName = [keyof IconRegistry] extends [never]
+    ? string
+    : // oxlint-disable-next-line typescript/no-redundant-type-constituents -- `& string` drops the number and symbol keys `keyof` may add; redundant only while a registry is augmented
+      keyof IconRegistry & string;
+
+/** A resolved portable vector icon, with an optional text fallback for targets without SVG
+ *  rendering (such as React Native with a non-SVG engine). */
+export interface ResolvedIcon {
+    readonly viewBox: string;
+    readonly paths: readonly string[];
+    readonly filledPaths?: readonly string[];
+    readonly fallback?: string;
+}
+
+/** Build-time resolved icon tables for native registries, keyed by semantic icon name and by
+ *  component/role. */
+export interface NativeIconTable {
+    readonly semantic: Readonly<Record<string, ResolvedIcon>>;
+    readonly components: Readonly<
+        Record<string, Readonly<Record<string, ResolvedIcon>>>
+    >;
+}
 
 /** An overridable token's path, or any string while none is registered. */
 export type TokenPath = [keyof TokenRegistry] extends [never]
@@ -97,6 +126,7 @@ interface OpenShape {
     states: ComponentState;
     tokens: string;
     springs: string;
+    icons: string;
 }
 
 /** The shape of a component reference: the registered one for a name, or the shape itself. */
@@ -146,6 +176,10 @@ export type States<C extends ComponentRef> = { [S in StateOf<C>]?: boolean };
 /** The `dynamic` tokens an instance may set. */
 export type TokenOf<C extends ComponentRef> =
     ShapeOf<C> extends { tokens: infer T extends string } ? T : never;
+
+/** The icon role names declared on a component. */
+export type IconRoleOf<C extends ComponentRef> =
+    ShapeOf<C> extends { icons: infer I extends string } ? I : never;
 
 /** A token's value on an instance: a CSS value on the web, a number or string on native. */
 export type TokenValue = string | number;

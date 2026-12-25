@@ -45,7 +45,7 @@ import { compareFiles, readGenerated, writeFiles } from "./write";
 import type { FileResult, PlannedFile } from "./write";
 
 /** Bumped when what `generate` itself writes changes, so older output reads as stale. */
-const OUTPUT_FORMAT = 2;
+const OUTPUT_FORMAT = 3;
 
 /** The default folder, relative to the root. */
 export const DEFAULT_OUT_DIR = ".pureform";
@@ -487,6 +487,8 @@ const generateUnlocked = async <Options = Record<string, unknown>>(
             adapter.platform,
             output.themeAttribute,
             output.vars,
+            output.cssIcons,
+            output.iconsModule,
         ),
     );
     // The tokens the stylesheet keeps, so the types never name one it dropped.
@@ -513,6 +515,7 @@ const generateUnlocked = async <Options = Record<string, unknown>>(
         entries,
         Object.keys(config.springs ?? {}),
         overridable,
+        Object.keys(config.icons ?? {}),
     );
     if (writeDeclarations) add(DECLARATIONS_FILE, declarations);
 

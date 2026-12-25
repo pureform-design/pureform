@@ -42,6 +42,19 @@ export interface IndicationAnatomy<P extends string = string> {
     readonly layer?: P;
 }
 
+/** An icon role declared on a component's spec. */
+export interface IconAnatomy<P extends string = string> {
+    /** The role name (e.g. `close`, `prev`, `success`). */
+    readonly name: string;
+    /** The semantic icon key in `CoreConfig.icons`, when the role references one via `iconRef`. */
+    readonly semantic?: string;
+    /** The part this icon renders inside, when declared on the spec. */
+    readonly slot?: P;
+    /** Whether this icon mirrors in RTL. Defaults to `parts[slot].mirror` when `slot` is set,
+     *  else `false`. */
+    readonly mirror: boolean;
+}
+
 /** A component's anatomy: its parts, by name, and where they sit. */
 export interface ComponentAnatomy<
     N extends string = string,
@@ -67,6 +80,8 @@ export interface ComponentAnatomy<
     /** Where it shows indication, one entry per interactive surface; left out when it isn't
      *  interactive. */
     readonly indication?: readonly IndicationAnatomy<P>[];
+    /** Icon roles declared on this component, keyed by role name; left out when it declares none. */
+    readonly icons?: { readonly [role: string]: IconAnatomy<P> };
     /** Its variants and their values, in the recipe's order (`variant: ["filled", …]`; a boolean
      *  one is `["true", "false"]` as the recipe keys it): what a story's controls offer. Every
      *  generated anatomy has it (`{}` for none); a composite's, written by hand, leaves it out. */

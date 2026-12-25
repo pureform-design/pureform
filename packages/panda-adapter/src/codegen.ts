@@ -2,15 +2,15 @@
 // `ClassFactory` module per component over the recipe functions Panda's codegen writes, and
 // the `staticCss` entries that keep their variants in Panda's stylesheet.
 
-import { instanceSpringVars } from "@pureform/css-lowering";
+import { hasConfigIcons, instanceSpringVars } from "@pureform/css-lowering";
 import type { VarPrefix } from "@pureform/css-lowering";
-import { defineCodegen } from "@pureform/generate";
+import { defineCodegen, narrowConfig } from "@pureform/generate";
 import type { CodegenContext } from "@pureform/generate";
 
 import { factoryModule, recipeFile, tokenVars } from "./codegen/factory";
 import { staticCssModule } from "./codegen/static-css";
 import type { StaticCssRule } from "./codegen/static-css";
-import { THEME_ATTRIBUTE } from "./options";
+import { themeAttributeOf } from "./options";
 
 export { factoryModule, recipeFile, tokenVars } from "./codegen/factory";
 export type { FactoryModuleInput } from "./codegen/factory";
@@ -30,6 +30,8 @@ export interface PandaCodegenOptions {
     /** The prefix of the token vars, which providers write for token overrides and runtime
      *  themes and a spring role's instance vars read. Default `pandaPrefix`. */
     tokenPrefix?: string;
+    /** The attribute named themes scope under. Default `"data-panda-theme"`. */
+    themeAttribute?: string;
 }
 
 // The token vars' prefix: the app's own, else Panda's.
@@ -63,6 +65,12 @@ export const codegen = defineCodegen<PandaCodegenOptions>({
     codegen: (context) => {
         const outdir = context.options.outdir ?? "styled-system";
         const tokenPrefix = tokenPrefixOf(context.options);
+        const subset = narrowConfig(
+            context.config,
+            context.components,
+            context.variants,
+            context.pruning,
+        );
         const components = context.components.map((name) => {
             const spec = context.config.components[name]!;
             const path = `web/${name}.ts`;
@@ -97,11 +105,12 @@ export const codegen = defineCodegen<PandaCodegenOptions>({
                     ),
                 },
             ],
-            themeAttribute: THEME_ATTRIBUTE,
+            themeAttribute: themeAttributeOf(context.options),
             vars: {
                 prefix: context.options.prefix,
                 tokenPrefix,
             },
+            ...(hasConfigIcons(subset) ? { cssIcons: true } : {}),
         };
     },
 });

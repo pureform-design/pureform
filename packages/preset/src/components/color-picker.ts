@@ -38,6 +38,7 @@ import { typed } from "@pureform/core";
 import {
     absolute,
     center,
+    iconRef,
     column,
     flex,
     hidden,
@@ -111,6 +112,7 @@ export const colorPicker = pf.slotComponent({
             "Inline color picker over Zag's color picker: a saturation and brightness area, a hue slider and an optional alpha slider, the value's swatch, a hex text field and the eye dropper, and preset swatches. Pureform's own design (M3 has none).",
     },
     tokens,
+    icons: { eyeDropper: iconRef("colorize") },
     slots: [
         "root",
         "label",

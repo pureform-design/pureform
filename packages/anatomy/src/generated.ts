@@ -409,6 +409,7 @@ export const fabMenuAnatomy = {
         },
         { trigger: "item", surface: "item", centered: false, focus: "item" },
     ],
+    icons: { close: { name: "close", semantic: "close", mirror: false } },
     variants: {
         color: [
             "primary",
@@ -480,6 +481,9 @@ export const splitButtonAnatomy = {
             focus: "trailingButton",
         },
     ],
+    icons: {
+        dropdown: { name: "dropdown", semantic: "dropDown", mirror: false },
+    },
     variants: {
         color: [
             "primary",
@@ -1156,6 +1160,7 @@ export const tagsInputAnatomy = {
             mirror: false,
         },
     },
+    icons: { remove: { name: "remove", semantic: "close", mirror: false } },
     variants: {
         variant: ["filled", "outlined"],
         color: [
@@ -1312,6 +1317,10 @@ export const numberFieldAnatomy = {
             focus: "incrementTrigger",
         },
     ],
+    icons: {
+        decrement: { name: "decrement", semantic: "remove", mirror: false },
+        increment: { name: "increment", semantic: "add", mirror: false },
+    },
     variants: {
         variant: ["filled", "outlined"],
         color: [
@@ -1495,6 +1504,11 @@ export const fileUploadAnatomy = {
             mirror: false,
         },
     },
+    icons: {
+        upload: { name: "upload", semantic: "upload", mirror: false },
+        file: { name: "file", semantic: "file", mirror: false },
+        remove: { name: "remove", semantic: "close", mirror: false },
+    },
     variants: {
         color: [
             "primary",
@@ -1579,6 +1593,7 @@ export const ratingAnatomy = {
             mirror: false,
         },
     },
+    icons: { star: { name: "star", semantic: "star", mirror: false } },
     variants: {
         color: [
             "primary",
@@ -1727,6 +1742,10 @@ export const searchViewAnatomy = {
             mirror: false,
         },
     },
+    icons: {
+        back: { name: "back", semantic: "back", mirror: true },
+        clear: { name: "clear", semantic: "close", mirror: false },
+    },
     variants: {
         variant: ["fullScreen", "docked", "contained"],
         scrollable: ["true", "false"],
@@ -1848,6 +1867,10 @@ export const selectAnatomy = {
             mirror: false,
         },
     },
+    icons: {
+        indicator: { name: "indicator", semantic: "dropDown", mirror: false },
+        check: { name: "check", semantic: "check", mirror: false },
+    },
     variants: {
         variant: ["filled", "outlined"],
         color: [
@@ -1927,6 +1950,9 @@ export const nativeSelectAnatomy = {
             focus: "select",
         },
     ],
+    icons: {
+        indicator: { name: "indicator", semantic: "dropDown", mirror: false },
+    },
     variants: {},
 } as const satisfies ComponentAnatomy;
 
@@ -2034,6 +2060,9 @@ export const autocompleteAnatomy = {
             styled: true,
             mirror: false,
         },
+    },
+    icons: {
+        indicator: { name: "indicator", semantic: "dropDown", mirror: false },
     },
     variants: {
         variant: ["filled", "outlined"],
@@ -2276,6 +2305,12 @@ export const datePickerAnatomy = {
             styled: true,
             mirror: false,
         },
+    },
+    icons: {
+        prev: { name: "prev", semantic: "chevronStart", mirror: true },
+        next: { name: "next", semantic: "chevronEnd", mirror: true },
+        dropdown: { name: "dropdown", semantic: "dropDown", mirror: false },
+        edit: { name: "edit", semantic: "edit", mirror: false },
     },
     variants: {},
 } as const satisfies ComponentAnatomy;
@@ -2522,6 +2557,12 @@ export const dockedDatePickerAnatomy = {
             mirror: false,
         },
     },
+    icons: {
+        calendar: { name: "calendar", semantic: "calendar", mirror: false },
+        prev: { name: "prev", semantic: "chevronStart", mirror: true },
+        next: { name: "next", semantic: "chevronEnd", mirror: true },
+        dropdown: { name: "dropdown", semantic: "dropDown", mirror: false },
+    },
     variants: {
         variant: ["filled", "outlined"],
         color: [
@@ -2725,6 +2766,9 @@ export const dateInputAnatomy = {
             styled: true,
             mirror: false,
         },
+    },
+    icons: {
+        calendar: { name: "calendar", semantic: "calendar", mirror: false },
     },
     variants: {
         variant: ["filled", "outlined"],
@@ -3860,6 +3904,7 @@ export const listItemAnatomy = {
     indication: [
         { trigger: "root", surface: "root", centered: false, focus: "root" },
     ],
+    icons: { expand: { name: "expand", semantic: "expand", mirror: false } },
     variants: {
         lines: ["one", "two", "three"],
         interactive: ["true", "false"],
@@ -3996,6 +4041,18 @@ export const menuAnatomy = {
     indication: [
         { trigger: "item", surface: "item", centered: false, focus: "item" },
     ],
+    icons: {
+        submenuStart: {
+            name: "submenuStart",
+            semantic: "chevronStart",
+            mirror: true,
+        },
+        submenuEnd: {
+            name: "submenuEnd",
+            semantic: "chevronEnd",
+            mirror: true,
+        },
+    },
     variants: {
         density: ["0", "inherit", "-1", "-2", "-3"],
         color: [
@@ -4814,6 +4871,7 @@ export const fullscreenDialogAnatomy = {
             mirror: false,
         },
     },
+    icons: { close: { name: "close", semantic: "close", mirror: false } },
     variants: { scrollable: ["true", "false"] },
 } as const satisfies ComponentAnatomy;
 
@@ -4935,6 +4993,10 @@ export const sideSheetAnatomy = {
             styled: true,
             mirror: false,
         },
+    },
+    icons: {
+        back: { name: "back", semantic: "back", mirror: true },
+        close: { name: "close", semantic: "close", mirror: false },
     },
     variants: {
         modal: ["true", "false"],
@@ -5180,6 +5242,9 @@ export const colorPickerAnatomy = {
             mirror: false,
         },
     },
+    icons: {
+        eyeDropper: { name: "eyeDropper", semantic: "colorize", mirror: false },
+    },
     variants: {},
 } as const satisfies ComponentAnatomy;
 
@@ -5244,6 +5309,14 @@ export const snackbarAnatomy = {
         },
         { trigger: "close", surface: "close", centered: false, focus: "close" },
     ],
+    icons: {
+        close: {
+            name: "close",
+            semantic: "close",
+            slot: "close",
+            mirror: false,
+        },
+    },
     variants: { layout: ["oneLine", "twoLine", "longAction"] },
 } as const satisfies ComponentAnatomy;
 
@@ -5345,6 +5418,39 @@ export const toastAnatomy = {
             focus: "closeTrigger",
         },
     ],
+    icons: {
+        close: {
+            name: "close",
+            semantic: "close",
+            slot: "closeTrigger",
+            mirror: false,
+        },
+        info: { name: "info", semantic: "info", slot: "icon", mirror: false },
+        success: {
+            name: "success",
+            semantic: "success",
+            slot: "icon",
+            mirror: false,
+        },
+        warning: {
+            name: "warning",
+            semantic: "warning",
+            slot: "icon",
+            mirror: false,
+        },
+        error: {
+            name: "error",
+            semantic: "error",
+            slot: "icon",
+            mirror: false,
+        },
+        loading: {
+            name: "loading",
+            semantic: "loading",
+            slot: "icon",
+            mirror: false,
+        },
+    },
     variants: { type: ["info", "success", "warning", "error", "loading"] },
 } as const satisfies ComponentAnatomy;
 
@@ -5364,6 +5470,7 @@ export const toolbarAnatomy = {
             mirror: false,
         },
     },
+    icons: { overflow: { name: "overflow", semantic: "more", mirror: false } },
     variants: {
         placement: ["floating", "docked"],
         orientation: ["horizontal", "vertical"],
@@ -5631,6 +5738,12 @@ export const paginatorAnatomy = {
             styled: true,
             mirror: false,
         },
+    },
+    icons: {
+        first: { name: "first", semantic: "firstPage", mirror: true },
+        prev: { name: "prev", semantic: "chevronStart", mirror: true },
+        next: { name: "next", semantic: "chevronEnd", mirror: true },
+        last: { name: "last", semantic: "lastPage", mirror: true },
     },
     variants: { density: ["0", "inherit", "-1", "-2", "-3"] },
 } as const satisfies ComponentAnatomy;
@@ -5982,6 +6095,7 @@ export const accordionAnatomy = {
             focus: "trigger",
         },
     ],
+    icons: { expand: { name: "expand", semantic: "expand", mirror: false } },
     variants: { density: ["0", "inherit", "-1", "-2", "-3"] },
 } as const satisfies ComponentAnatomy;
 
@@ -6086,6 +6200,7 @@ export const treeAnatomy = {
     indication: [
         { trigger: "node", surface: "node", centered: false, focus: "node" },
     ],
+    icons: { expand: { name: "expand", semantic: "expand", mirror: false } },
     variants: {
         density: ["0", "inherit", "-1", "-2", "-3"],
         color: [
@@ -6206,6 +6321,10 @@ export const stepperAnatomy = {
             focus: "trigger",
         },
     ],
+    icons: {
+        complete: { name: "complete", semantic: "success", mirror: false },
+        error: { name: "error", semantic: "warning", mirror: false },
+    },
     variants: {
         orientation: ["horizontal", "vertical"],
         density: ["0", "inherit", "-1", "-2", "-3"],
@@ -6378,6 +6497,14 @@ export const dataTableAnatomy = {
             focus: "sortHeader",
         },
     ],
+    icons: {
+        sortAsc: { name: "sortAsc", semantic: "arrowUpward", mirror: false },
+        sortDesc: {
+            name: "sortDesc",
+            semantic: "arrowDownward",
+            mirror: false,
+        },
+    },
     variants: {
         stickyHeader: ["true", "false"],
         rowHover: ["true", "false"],

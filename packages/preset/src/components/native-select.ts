@@ -35,6 +35,7 @@ import {
     slot,
     translateY,
     transparent,
+    iconRef,
     unitless,
     when,
 } from "@pureform/core/ast";
@@ -80,6 +81,7 @@ export const createNativeSelect = () =>
                 "Native select (pureform's own, not in M3): a styled native <select> with optgroups, drawn as the plain input and a chevron in the theme's color. The platform draws the list. Mark errors with aria-invalid.",
         },
         tokens,
+        icons: { indicator: iconRef("dropDown") },
         slots: ["root", "select", "icon", "group", "option"],
         indication: [
             {

@@ -5,16 +5,20 @@ import { validateConfig } from "@pureform/core";
 import type { ValueNode } from "@pureform/core/ast";
 import type { CoreConfig, ThemeOverride, Token } from "@pureform/core/types";
 import {
+    ICON_BASE_RULES,
     REDUCED_MOTION_RULES,
     MOTION_SAFE_RULES,
     MOTION_STYLES,
+    compileIconVars,
+    compileThemeIconVars,
     componentResetStyles,
     componentTokenVars,
+    hasConfigIcons,
     registeredProperties,
     usesColorScheme,
 } from "@pureform/css-lowering";
 
-import { THEME_ATTRIBUTE, pandaContext, tokenCurly } from "./options";
+import { pandaContext, themeAttributeOf, tokenCurly } from "./options";
 import type { CompileCtx, CompileOptions } from "./options";
 import { compileRecipes } from "./recipes";
 import {
@@ -89,16 +93,24 @@ const MOTION_CONDITIONS = {
     motionSafe: motionCondition(MOTION_SAFE_RULES),
 };
 
-// Tell the browser which schemes the page supports, so its own controls and scrollbars match.
-// Only emitted when some semantic token actually varies by scheme.
-const colorSchemeCss = (config: CoreConfig) =>
-    usesColorScheme(config)
-        ? {
-              ":root": { colorScheme: "light dark" },
-              ":root.light": { colorScheme: "light" },
-              ":root.dark": { colorScheme: "dark" },
-          }
-        : undefined;
+// Tell the browser which schemes the page supports, so its own controls and scrollbars match,
+// and emit `:root` icon custom properties when the config declares icons.
+const rootCss = (
+    config: CoreConfig,
+    tokenPrefix: string | undefined,
+): Record<string, Record<string, string>> | undefined => {
+    const root: Record<string, string> = {
+        ...(usesColorScheme(config) ? { colorScheme: "light dark" } : {}),
+        ...compileIconVars(config, tokenPrefix),
+    };
+    const rules: Record<string, Record<string, string>> = {};
+    if (Object.keys(root).length > 0) rules[":root"] = root;
+    if (usesColorScheme(config)) {
+        rules[":root.light"] = { colorScheme: "light" };
+        rules[":root.dark"] = { colorScheme: "dark" };
+    }
+    return Object.keys(rules).length > 0 ? rules : undefined;
+};
 
 const compileThemeOverride = (override: ThemeOverride, ctx: CompileCtx) => {
     // Fonts and motion live beside the token groups in core, and among them in Panda.
@@ -125,14 +137,23 @@ const compileThemeOverride = (override: ThemeOverride, ctx: CompileCtx) => {
     };
 };
 
-// Panda themes carry tokens only, so a theme's component token overrides become the
-// components' vars, set under the theme's selector, which is where Panda applies the theme.
-const themeComponentVars = (config: CoreConfig, ctx: CompileCtx) => {
+// Panda themes carry tokens only, so a theme's component token overrides and icon overrides
+// become CSS vars set under the theme's selector, which is where Panda applies the theme.
+const themeGlobalVars = (
+    config: CoreConfig,
+    ctx: CompileCtx,
+    options: CompileOptions,
+) => {
+    const tokenPrefix = options.tokenPrefix ?? options.pandaPrefix;
+    const attr = themeAttributeOf(options);
     const rules: Record<string, Record<string, string>> = {};
     for (const [name, override] of Object.entries(config.themes ?? {})) {
-        const vars = componentTokenVars(override, ctx);
+        const vars = {
+            ...componentTokenVars(override, ctx),
+            ...compileThemeIconVars(override, config, tokenPrefix),
+        };
         if (Object.keys(vars).length > 0) {
-            rules[`[${THEME_ATTRIBUTE}=${name}]`] = vars;
+            rules[`[${attr}=${name}]`] = vars;
         }
     }
     return Object.keys(rules).length > 0 ? rules : undefined;
@@ -182,13 +203,15 @@ export const compilePreset = (
             },
         },
         globalCss: (() => {
+            const tokenPrefix = options.tokenPrefix ?? options.pandaPrefix;
             const css = {
                 ...(options.reset !== false
                     ? componentResetStyles(config)
                     : undefined),
                 ...MOTION_STYLES,
-                ...colorSchemeCss(config),
-                ...themeComponentVars(config, ctx),
+                ...(hasConfigIcons(config) ? ICON_BASE_RULES : undefined),
+                ...rootCss(config, tokenPrefix),
+                ...themeGlobalVars(config, ctx, options),
             };
             return Object.keys(css).length > 0 ? css : undefined;
         })(),

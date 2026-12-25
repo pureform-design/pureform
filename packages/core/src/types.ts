@@ -8,6 +8,7 @@
 import type {
     EasingNode,
     FontFamilyNode,
+    IconValue,
     NumericScalarNode,
     ScalarNode,
     SpringNode,
@@ -65,6 +66,23 @@ export interface IndicationDeclaration<S extends string = string> {
     layer?: S;
 }
 
+/** An icon role declared on a component, with optional slot and RTL mirroring metadata. */
+export interface IconDeclaration<S extends string = string> {
+    /** The icon value: an `iconRef(name)` / `pf.icon(name)` or a component-local `icon(...)`. */
+    value: IconValue;
+    /** Optional slot this icon renders inside (validated against `slots`). */
+    slot?: S;
+    /** Whether this icon mirrors in RTL. If omitted, inherits from the slot's `mirrored` state
+     *  when `slot` is set, else `false`. */
+    mirror?: boolean;
+}
+
+/** A component icon entry: bare `IconValue` shorthand, full `IconDeclaration`, or either wrapped
+ *  in `meta(...)`. */
+export type ComponentIconEntry<S extends string = string> = Token<
+    IconValue | IconDeclaration<S>
+>;
+
 interface BaseComponentSpec {
     name: string;
     /** The component's token set, created here (not aliased from a central map). Entries are
@@ -72,6 +90,10 @@ interface BaseComponentSpec {
      *  recipe references them by path. Metadata-wrappable through `meta(...)`
      *  (`Token<ValueNode>`). */
     tokens?: Record<string, Token<ValueNode>>;
+    /** Icons this component renders, keyed by role name (e.g. `close`, `prev`, `success`).
+     *  Entries are bare `IconValue`s (`pf.icon("close")` or `icon("M...")`), `IconDeclaration`s
+     *  carrying optional `slot` / `mirror` metadata, or either wrapped in `meta(...)`. */
+    icons?: Record<string, ComponentIconEntry>;
     /** Spec-level annotations (`description`, `deprecated`), plus the per-adapter emission
      *  escape through `platformHints`. The emitted class name and JSX binding are derived from
      *  `name` by default (the adapter owns casing: web/Panda produce a `className` and a `jsx`
@@ -147,8 +169,16 @@ export interface ThemeOverride {
     durations?: Record<string, Token<NumericScalarNode>>;
     easings?: Record<string, Token<EasingNode>>;
     springs?: Record<string, Token<SpringNode>>;
-    /** Per-component token rebinds, keyed by component name. */
-    components?: Record<string, { tokens?: Record<string, Token<ValueNode>> }>;
+    /** Semantic icon overrides for this theme (portable `IconNode` / `IconRefNode` data only). */
+    icons?: Record<string, Token<IconValue>>;
+    /** Per-component token and icon rebinds, keyed by component name. */
+    components?: Record<
+        string,
+        {
+            tokens?: Record<string, Token<ValueNode>>;
+            icons?: Record<string, ComponentIconEntry>;
+        }
+    >;
 }
 
 /** A reusable property transform (lowering to Panda `utilities`), invoked from a `StyleMap`
@@ -236,6 +266,10 @@ export interface CoreConfig {
      *  `::selection`) is deliberately not here: it reaches outside our output into the host
      *  page, so it is an adapter or app concern (the Panda adapter owns its own `globalCss`). */
     componentBaseStyles?: StyleMap;
+    /** Semantic icons shared across components (e.g. `close`, `check`, `expand`). Portable
+     *  `IconNode` data (or `IconRefNode` aliases), metadata-wrappable through `meta(...)`.
+     *  Referenced from components through `iconRef(name)` / `pf.icon(name)`. Optional. */
+    icons?: Record<string, Token<IconValue>>;
     /** Named themes: partial token overrides layered over this (base) config. The base is the
      *  default theme; each named theme emits under `[data-theme=<name>]`. */
     themes?: Record<string, ThemeOverride>;

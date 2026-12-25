@@ -29,6 +29,7 @@ import { typed } from "@pureform/core";
 import {
     center,
     flex,
+    iconRef,
     none,
     px,
     row,
@@ -134,6 +135,7 @@ export const createDateInput = <
                     "Material modal date input: a surface with a header (headline, the date so far, mode toggle), a text field whose input is a group of date segments, and the actions.",
             },
             tokens,
+            icons: { calendar: iconRef("calendar") },
             slots: [
                 "root",
                 ...PICKER_HEADER_SLOTS,

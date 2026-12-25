@@ -24,7 +24,8 @@ import {
 import type { RippleCircleProps, SvgDrawingProps } from "./svg-parts";
 
 export type { RippleOptions, Ripples } from "./animate/ripple";
-export type { SvgDrawingProps } from "./svg-parts";
+export { SvgIcon } from "./svg-parts";
+export type { SvgDrawingProps, SvgIconProps } from "./svg-parts";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);

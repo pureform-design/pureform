@@ -33,6 +33,7 @@ import {
     px,
     row,
     solid,
+    iconRef,
     sub,
     unitless,
 } from "@pureform/core/ast";
@@ -77,6 +78,10 @@ export const sideSheet = pf.slotComponent({
             "Material side sheet at the end or start edge: a header (back button, headline, close button), content, and optional actions. modal stacks it over a scrim; coplanar puts a standard sheet in the page's layout.",
     },
     tokens,
+    icons: {
+        back: { value: iconRef("back"), mirror: true },
+        close: iconRef("close"),
+    },
     slots: [
         "root",
         "header",

@@ -34,6 +34,7 @@ import {
     column,
     flex,
     hidden,
+    iconRef,
     literal,
     px,
     relative,
@@ -124,6 +125,14 @@ export const toast = pf.slotComponent({
         "actionTrigger",
         "closeTrigger",
     ],
+    icons: {
+        close: { value: iconRef("close"), slot: "closeTrigger" },
+        info: { value: iconRef("info"), slot: "icon" },
+        success: { value: iconRef("success"), slot: "icon" },
+        warning: { value: iconRef("warning"), slot: "icon" },
+        error: { value: iconRef("error"), slot: "icon" },
+        loading: { value: iconRef("loading"), slot: "icon" },
+    },
     structure: {
         group: ["root"],
         root: ["icon", "title", "description", "actionTrigger", "closeTrigger"],

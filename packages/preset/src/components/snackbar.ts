@@ -21,6 +21,7 @@ import {
     auto,
     center,
     flex,
+    iconRef,
     pct,
     px,
     row,
@@ -75,6 +76,9 @@ export const snackbar = pf.slotComponent({
     },
     tokens,
     slots: ["root", "supportingText", "actions", "action", "close"],
+    icons: {
+        close: { value: iconRef("close"), slot: "close" },
+    },
     structure: {
         root: ["supportingText", "actions"],
         actions: ["action", "close"],

@@ -2,7 +2,12 @@
 // variant values it selects. The bundler plugin finds it by scanning the app; `generate` narrows
 // the components to it and hands adapters the variants, which they narrow their styles to.
 
-import type { AnyComponentSpec, CoreConfig } from "@pureform/core/types";
+import { iconDeclaration, tokenValue } from "@pureform/core";
+import type {
+    AnyComponentSpec,
+    CoreConfig,
+    ThemeOverride,
+} from "@pureform/core/types";
 
 import type { ComponentShape } from "./adapter";
 import { pruneConfigTokens } from "./tokens";
@@ -188,19 +193,166 @@ const keptKeyframes = (
     );
 };
 
+// Collect semantic icon names transitively referenced by `components` and `themes[*].components`
+// through `iconRef` entries in `config.icons` and `themes[*].icons`.
+const referencedIcons = (
+    components: CoreConfig["components"],
+    baseIcons: CoreConfig["icons"],
+    themes: CoreConfig["themes"],
+    extraRoots?: Iterable<string>,
+): Set<string> => {
+    const refs = new Set<string>();
+    const queue: string[] = [];
+    const enqueue = (name: string) => {
+        if (refs.has(name)) return;
+        refs.add(name);
+        queue.push(name);
+    };
+    const scanComponentIcons = (
+        icons: AnyComponentSpec["icons"] | undefined,
+    ) => {
+        for (const entry of Object.values(icons ?? {})) {
+            const decl = iconDeclaration(entry);
+            if (decl.value.type === "iconRef") enqueue(decl.value.name);
+        }
+    };
+    for (const spec of Object.values(components)) {
+        scanComponentIcons(spec.icons);
+    }
+    for (const theme of Object.values(themes ?? {})) {
+        for (const compOverride of Object.values(theme.components ?? {})) {
+            scanComponentIcons(compOverride.icons);
+        }
+    }
+    if (extraRoots) {
+        for (const name of extraRoots) enqueue(name);
+    }
+    while (queue.length > 0) {
+        const name = queue.shift()!;
+        const baseEntry = baseIcons?.[name];
+        if (baseEntry !== undefined) {
+            const val = tokenValue(baseEntry);
+            if (val.type === "iconRef") enqueue(val.name);
+        }
+        for (const theme of Object.values(themes ?? {})) {
+            const themeEntry = theme.icons?.[name];
+            if (themeEntry !== undefined) {
+                const val = tokenValue(themeEntry);
+                if (val.type === "iconRef") enqueue(val.name);
+            }
+        }
+    }
+    return refs;
+};
+
+// Drop semantic icons only left-out components used (and theme component overrides for left-out
+// components), keeping icons reached by kept components and standalone app icons not owned by any
+// component.
+const pruneIcons = (
+    original: CoreConfig,
+    narrowed: CoreConfig,
+    keptComponents: ReadonlySet<string>,
+): CoreConfig => {
+    const hasBaseIcons =
+        original.icons !== undefined && Object.keys(original.icons).length > 0;
+    const hasThemeOverrides =
+        narrowed.themes !== undefined &&
+        Object.values(narrowed.themes).some(
+            (t) =>
+                (t.icons !== undefined && Object.keys(t.icons).length > 0) ||
+                (t.components !== undefined &&
+                    Object.keys(t.components).length > 0),
+        );
+    if (!hasBaseIcons && !hasThemeOverrides) return narrowed;
+
+    const narrowedThemes = narrowed.themes
+        ? Object.fromEntries(
+              Object.entries(narrowed.themes).map(
+                  ([name, theme]): [string, ThemeOverride] => [
+                      name,
+                      theme.components
+                          ? {
+                                ...theme,
+                                components: Object.fromEntries(
+                                    Object.entries(theme.components).filter(
+                                        ([cmp]) => keptComponents.has(cmp),
+                                    ),
+                                ),
+                            }
+                          : theme,
+                  ],
+              ),
+          )
+        : undefined;
+
+    const owned = referencedIcons(
+        original.components,
+        original.icons,
+        original.themes,
+    );
+    const standaloneRoots = new Set<string>();
+    for (const name of Object.keys(narrowed.icons ?? {})) {
+        if (!owned.has(name)) standaloneRoots.add(name);
+    }
+    for (const theme of Object.values(narrowedThemes ?? {})) {
+        for (const name of Object.keys(theme.icons ?? {})) {
+            if (!owned.has(name)) standaloneRoots.add(name);
+        }
+    }
+    const used = referencedIcons(
+        narrowed.components,
+        narrowed.icons,
+        narrowedThemes,
+        standaloneRoots,
+    );
+    const keepIcon = (name: string) => !owned.has(name) || used.has(name);
+
+    return {
+        ...narrowed,
+        ...(narrowed.icons && {
+            icons: Object.fromEntries(
+                Object.entries(narrowed.icons).filter(([name]) =>
+                    keepIcon(name),
+                ),
+            ),
+        }),
+        ...(narrowedThemes && {
+            themes: Object.fromEntries(
+                Object.entries(narrowedThemes).map(
+                    ([name, theme]): [string, ThemeOverride] => [
+                        name,
+                        theme.icons
+                            ? {
+                                  ...theme,
+                                  icons: Object.fromEntries(
+                                      Object.entries(theme.icons).filter(
+                                          ([iconName]) => keepIcon(iconName),
+                                      ),
+                                  ),
+                              }
+                            : theme,
+                    ],
+                ),
+            ),
+        }),
+    };
+};
+
 /** The config with only these components, each narrowed to the variant values in use: the values
  *  left out lose their styles, and so do the compound variants that match them. Tokens, themes,
  *  and everything else stay. For adapters that compile styles from the config (stylesheets,
  *  precomputed tables). Keyframes go that name a left-out component's tokens, or that only left-out
- *  components or unselected variant values used; one nothing in the config names stays. Given
- *  `pruning`, named themes the app doesn't select and tokens nothing reaches go too (see
- *  `TokenPruning`). The factory modules keep reading the whole config. */
+ *  components or unselected variant values used; one nothing in the config names stays. Semantic
+ *  icons only left-out components used go too. Given `pruning`, named themes the app doesn't select
+ *  and tokens nothing reaches go too (see `TokenPruning`). The factory modules keep reading the
+ *  whole config. */
 export const narrowConfig = (
     config: CoreConfig,
     components: readonly string[],
     variants: VariantUsage = {},
     pruning: TokenPruning = {},
 ): CoreConfig => {
+    const keptSet = new Set(components);
     const narrowed: CoreConfig = {
         ...config,
         components: Object.fromEntries(
@@ -210,16 +362,23 @@ export const narrowConfig = (
             ]),
         ),
     };
-    if (!config.keyframes) return pruneConfigTokens(narrowed, pruning);
-    // Keyframes that name a left-out component's tokens go too.
-    const named = Object.fromEntries(
-        Object.entries(config.keyframes).filter(
-            ([, stops]) => !namesOtherComponent(stops, components),
-        ),
-    );
-    const pruned = keptKeyframes(
-        { ...config, keyframes: named },
-        { ...narrowed, keyframes: named },
-    );
-    return pruneConfigTokens({ ...narrowed, keyframes: pruned! }, pruning);
+    const withTokens = config.keyframes
+        ? (() => {
+              // Keyframes that name a left-out component's tokens go too.
+              const named = Object.fromEntries(
+                  Object.entries(config.keyframes).filter(
+                      ([, stops]) => !namesOtherComponent(stops, components),
+                  ),
+              );
+              const pruned = keptKeyframes(
+                  { ...config, keyframes: named },
+                  { ...narrowed, keyframes: named },
+              );
+              return pruneConfigTokens(
+                  { ...narrowed, keyframes: pruned! },
+                  pruning,
+              );
+          })()
+        : pruneConfigTokens(narrowed, pruning);
+    return pruneIcons(config, withTokens, keptSet);
 };

@@ -17,7 +17,15 @@
 // split button's four: `filled` (default), `tonal`, `outlined` and `elevated`.
 
 import { typed } from "@pureform/core";
-import { add, inlineFlex, px, row, slot, when } from "@pureform/core/ast";
+import {
+    add,
+    iconRef,
+    inlineFlex,
+    px,
+    row,
+    slot,
+    when,
+} from "@pureform/core/ast";
 import type { NumericValue, StyleMap } from "@pureform/core/ast";
 import { radius, spacing, textStyle } from "@pureform/theme";
 import type { MaterialDensity } from "@pureform/theme";
@@ -163,6 +171,7 @@ export const createSplitButton = <
                     "M3 Expressive split button: a leading button for the main action and a trailing button that opens a menu (mark it aria-expanded while open; its trailingIcon turns over). Both share the fill, color, size and density.",
             },
             tokens,
+            icons: { dropdown: iconRef("dropDown") },
             slots: ["root", "leadingButton", "trailingButton", "trailingIcon"],
             structure: {
                 root: ["leadingButton", "trailingButton"],

@@ -9,6 +9,20 @@ export {
     buttonSelection,
 } from "./components/button";
 export {
+    EMPTY_PROVIDER_ICONS,
+    isResolvedIcon,
+    lookupProviderIcon,
+    mergeProviderIcons,
+} from "./icons";
+export type {
+    ComponentIconOverrides,
+    CompositeComponentIcons,
+    IconComponentName,
+    IconRenderProps,
+    IconRoleFor,
+    ProviderIcons,
+} from "./icons";
+export {
     SKELETON_ROOT_PROPS,
     skeletonMachineProps,
     skeletonSelection,

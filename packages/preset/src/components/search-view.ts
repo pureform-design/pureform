@@ -35,6 +35,7 @@ import {
     row,
     transform,
     translateX,
+    iconRef,
     unitless,
     when,
 } from "@pureform/core/ast";
@@ -155,6 +156,10 @@ export const searchView = pf.slotComponent({
             "Material search view: the surface a search bar opens into, a header (leading icon button, search input, trailing icons) over a divider and the suggestions. variant fullScreen covers the viewport; docked drops over the bar inside its positioned container; contained (Expressive) keeps the header as a pill, drops the divider, and moves its icons outward as it opens.",
     },
     tokens,
+    icons: {
+        back: { value: iconRef("back"), mirror: true },
+        clear: iconRef("close"),
+    },
     slots: [
         "root",
         "trigger",

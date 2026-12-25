@@ -35,6 +35,7 @@ import {
     pointer,
     px,
     relative,
+    iconRef,
     start,
     unitless,
 } from "@pureform/core/ast";
@@ -127,6 +128,7 @@ export const createRating = <const G extends string = ColorGroup>(
                     "Rating: a radiogroup of star icons with half values and a read-only display. Each item holds the empty icon; the binding adds fill or halfFill over it for the stars the value reaches.",
             },
             tokens,
+            icons: { star: iconRef("star") },
             slots: [
                 "root",
                 "label",

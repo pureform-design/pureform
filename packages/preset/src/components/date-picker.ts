@@ -25,7 +25,7 @@
 //   </div>
 
 import { typed } from "@pureform/core";
-import { auto, flex, unitless } from "@pureform/core/ast";
+import { auto, flex, iconRef, unitless } from "@pureform/core/ast";
 import { zIndex } from "@pureform/theme";
 
 import {
@@ -52,6 +52,12 @@ export const datePicker = pf.slotComponent({
             "Material modal date picker: a dialog with a header (headline, selected date, mode toggle), the month controls, the weekday row over the grid of days (calendarCell) or the year list, and the actions.",
     },
     tokens,
+    icons: {
+        prev: { value: iconRef("chevronStart"), mirror: true },
+        next: { value: iconRef("chevronEnd"), mirror: true },
+        dropdown: iconRef("dropDown"),
+        edit: iconRef("edit"),
+    },
     slots: [
         "root",
         "header",

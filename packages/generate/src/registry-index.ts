@@ -30,11 +30,12 @@ const key = (name: string): string =>
 export const moduleSpecifier = (path: string): string =>
     `./${path.replace(/\.(?:tsx?|m?js)$/, "")}`;
 
-// The registry's options: the version, then the theme attribute and the var prefixes when the
-// target has them.
+// The registry's options: the version, then the theme attribute, var prefixes, and cssIcons when
+// the target has them.
 const registryOptions = (
     themeAttribute: string | undefined,
     vars: CodegenVars | undefined,
+    cssIcons: boolean | undefined,
 ): string => {
     const options = ["version"];
     if (themeAttribute !== undefined) {
@@ -44,6 +45,7 @@ const registryOptions = (
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
     if (named.length > 0) options.push(`vars: { ${named.join(", ")} }`);
+    if (cssIcons) options.push("cssIcons: true");
     return `{ ${options.join(", ")} }`;
 };
 
@@ -66,14 +68,23 @@ export const registryIndex = (
     platform: Platform,
     themeAttribute?: string,
     vars?: CodegenVars,
+    cssIcons?: boolean,
+    iconsModule?: string,
 ): string => {
     const [create, from] = REGISTRY_IMPORT[platform];
-    const imports = entries
-        .filter((entry) => !entry.lazy)
-        .map(
-            (entry) =>
-                `import { ${entry.exportName === entry.name ? entry.name : `${entry.exportName} as ${entry.name}`} } from ${JSON.stringify(moduleSpecifier(entry.path))};`,
-        );
+    const imports = [
+        ...entries
+            .filter((entry) => !entry.lazy)
+            .map(
+                (entry) =>
+                    `import { ${entry.exportName === entry.name ? entry.name : `${entry.exportName} as ${entry.name}`} } from ${JSON.stringify(moduleSpecifier(entry.path))};`,
+            ),
+        ...(platform === "native" && iconsModule
+            ? [
+                  `import { icons } from ${JSON.stringify(moduleSpecifier(iconsModule))};`,
+              ]
+            : []),
+    ];
     const registry = entries.map((entry) => {
         if (!entry.lazy) return `        ${entry.name},`;
         const load = `import(${JSON.stringify(moduleSpecifier(entry.path))})`;
@@ -82,6 +93,7 @@ export const registryIndex = (
             : `        ${entry.name}: { lazy: () => ${load}.then((module) => module.${entry.exportName}) },`;
     });
     const names = entries.map((entry) => JSON.stringify(entry.name));
+    const nativeOptions = iconsModule ? "{ version, icons }" : "{ version }";
     return [
         `import { ${create} } from ${JSON.stringify(from)};`,
         ...(imports.length > 0 ? ["", ...imports] : []),
@@ -93,7 +105,7 @@ export const registryIndex = (
         ...(registry.length > 0
             ? ["    {", ...registry, "    },"]
             : ["    {},"]),
-        `    ${platform === "web" ? registryOptions(themeAttribute, vars) : "{ version }"},`,
+        `    ${platform === "web" ? registryOptions(themeAttribute, vars, cssIcons) : nativeOptions},`,
         ");",
         "",
         `export const themes = [${themes.map((theme) => JSON.stringify(theme)).join(", ")}] as const;`,
@@ -115,6 +127,7 @@ export const registryDeclarations = (
     entries: readonly GeneratedEntry[],
     springRoles: readonly string[] = [],
     tokens: readonly { ref: string; category: string }[] = [],
+    icons: readonly string[] = [],
 ): string => {
     const components = entries.flatMap((entry) => {
         const { shape } = entry;
@@ -141,6 +154,9 @@ export const registryDeclarations = (
             ...(shape.springs && shape.springs.length > 0
                 ? [`            springs: ${union(shape.springs)};`]
                 : []),
+            ...(shape.icons && shape.icons.length > 0
+                ? [`            icons: ${union(shape.icons)};`]
+                : []),
             ...(entry.lazy ? ["            lazy: true;"] : []),
             "        };",
         ];
@@ -164,6 +180,13 @@ export const registryDeclarations = (
                       ({ ref, category }) =>
                           `        ${key(ref)}: ${JSON.stringify(category)};`,
                   ),
+                  "    }",
+              ]
+            : []),
+        ...(icons.length > 0
+            ? [
+                  "    interface IconRegistry {",
+                  ...icons.map((name) => `        ${key(name)}: true;`),
                   "    }",
               ]
             : []),

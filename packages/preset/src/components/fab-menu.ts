@@ -23,6 +23,7 @@ import {
     column,
     end,
     flex,
+    iconRef,
     inlineFlex,
     literal,
     numeric,
@@ -214,6 +215,7 @@ export const createFabMenu = <const G extends string = ColorGroup>(
                     "M3 Expressive FAB menu: the FAB (closeTrigger, aria-expanded while open) turns into a round close button, and the menu's items (in list, the menu's content) stack above it, each a pill with an icon and a label.",
             },
             tokens,
+            icons: { close: iconRef("close") },
             slots: [
                 "root",
                 "list",

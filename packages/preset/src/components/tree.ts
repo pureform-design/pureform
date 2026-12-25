@@ -43,6 +43,7 @@ import {
     slot,
     solid,
     transform,
+    iconRef,
     transparent,
     unitless,
 } from "@pureform/core/ast";
@@ -144,6 +145,7 @@ export const createTree = <
                     "A tree (Angular Material's tree) of Material list rows. Each node is a row; a branch's row ends in the expand indicator and its children sit in a group indented from the start. Mark a row aria-selected or aria-current, and a branch's row aria-expanded.",
             },
             tokens,
+            icons: { expand: iconRef("expand") },
             slots: [
                 "root",
                 "label",

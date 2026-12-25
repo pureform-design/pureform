@@ -33,6 +33,7 @@ import {
     column,
     dashed,
     flex,
+    iconRef,
     none,
     px,
     solid,
@@ -92,6 +93,11 @@ export const createFileUpload = <const G extends string = ColorGroup>(
                     "File upload: a label, a dropzone (an icon, a headline, supporting text and the trigger button) and a list of files, each a list item with an optional progress bar under it. Set error for the error outline; dragged files tint the dropzone with the color group. A rejected file's reason goes in the error slot.",
             },
             tokens,
+            icons: {
+                upload: iconRef("upload"),
+                file: iconRef("file"),
+                remove: iconRef("close"),
+            },
             slots: [
                 "root",
                 "label",

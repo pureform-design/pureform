@@ -89,6 +89,7 @@ export * from "./contrast";
 export * from "./corners";
 export * from "./density";
 export * from "./helpers";
+export * from "./icons";
 export * from "./motion";
 export * from "./shapes";
 export * from "./styles";

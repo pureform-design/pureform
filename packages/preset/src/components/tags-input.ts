@@ -28,6 +28,7 @@ import {
     mul,
     px,
     row,
+    iconRef,
     unitless,
     wrap,
 } from "@pureform/core/ast";
@@ -138,6 +139,7 @@ export const createTagsInput = <
                     "Material text field whose values are input chips, filled or outlined. Render an inputChip per value in the container before the input; give the input a placeholder (a space works) and put the label after it. Mark the container filled while it holds a chip. Turn on leadingIcon or trailingIcon when you render one.",
             },
             tokens,
+            icons: { remove: iconRef("close") },
             slots: [...FIELD_SLOTS],
             structure: { ...FIELD_STRUCTURE },
             variants: {

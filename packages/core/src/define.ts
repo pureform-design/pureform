@@ -7,11 +7,14 @@
 
 import { unitless } from "./ast";
 import type { NumericScalarNode, StyleMap } from "./ast";
+import type { IconValue } from "./ast";
 import { validateConfig } from "./path";
 import type {
+    ComponentIconEntry,
     ComponentSpec,
     CoreConfig,
     DynamicUtilityDef,
+    IconDeclaration,
     Metadata,
     SlottedComponentSpec,
     StaticUtilityDef,
@@ -28,10 +31,15 @@ export const defineComponent = (
 /** Multi-slot component; the Panda adapter emits a `defineSlotRecipe`. Injects
  *  `kind: "slotComponent"`. */
 export const defineSlotComponent = <const S extends string>(
-    spec: Omit<SlottedComponentSpec, "kind" | "slots" | "structure"> & {
+    spec: Omit<
+        SlottedComponentSpec,
+        "kind" | "slots" | "structure" | "icons"
+    > & {
         slots: S[];
         /** How the slots nest; keys and children must be declared slots. */
         structure?: { [K in NoInfer<S>]?: NoInfer<S>[] };
+        /** Icons this component renders by role name; optional `slot` must be a declared slot. */
+        icons?: Record<string, ComponentIconEntry<NoInfer<S>>>;
     },
 ): SlottedComponentSpec =>
     ({ kind: "slotComponent", ...spec }) as SlottedComponentSpec;
@@ -83,11 +91,17 @@ export const mergeConfigs = (
 const isPlainRecord = (v: unknown): v is Record<string, unknown> =>
     v !== null && typeof v === "object" && !Array.isArray(v);
 
-// A node is atomic for merge purposes if it carries a `type` discriminant (a ValueNode) or a
-// `$value` sentinel (a metadata envelope). Component specs also carry `kind`, so they too are
-// replaced wholesale rather than field-merged.
+// A node is atomic for merge purposes if it carries a `type` discriminant (a ValueNode or
+// IconValue), a `$value` sentinel (a metadata envelope), a `kind` discriminant (a component
+// spec), or is an `IconDeclaration` (`{ value: IconNode | IconRefNode, ... }`).
+const isIconValueObject = (v: unknown): boolean =>
+    isPlainRecord(v) && (v.type === "icon" || v.type === "iconRef");
+
 const isAtomic = (v: Record<string, unknown>): boolean =>
-    typeof v.type === "string" || "$value" in v || typeof v.kind === "string";
+    typeof v.type === "string" ||
+    "$value" in v ||
+    typeof v.kind === "string" ||
+    isIconValueObject(v.value);
 
 const mergeValue = (a: unknown, b: unknown): unknown => {
     if (b === undefined) return a;
@@ -123,6 +137,15 @@ export const tokenValue = <T>(t: Token<T>): T =>
     t !== null && typeof t === "object" && "$value" in t
         ? (t as WithMeta<T>).$value
         : (t as T);
+
+/** Normalize a component icon entry (bare `IconValue`, `IconDeclaration`, or either wrapped in
+ *  `meta(...)`) into an `IconDeclaration`. */
+export const iconDeclaration = <S extends string = string>(
+    entry: ComponentIconEntry<S>,
+): IconDeclaration<S> => {
+    const raw = tokenValue(entry);
+    return "type" in raw ? { value: raw as IconValue } : raw;
+};
 
 /** Build an ordered stacking scale for `CoreConfig.zIndices`: an array of layer names in
  *  ascending order becomes `{ name: unitless(z) }`, spaced by `step` (default 100) from `base`

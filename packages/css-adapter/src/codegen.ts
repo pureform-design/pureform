@@ -3,7 +3,7 @@
 // those components. The bundler plugin (`@pureform/bundler`) and `pureform generate` run it.
 
 import type { CoreConfig } from "@pureform/core/types";
-import { instanceSpringVars } from "@pureform/css-lowering";
+import { hasConfigIcons, instanceSpringVars } from "@pureform/css-lowering";
 import { defineCodegen, narrowConfig } from "@pureform/generate";
 import type {
     CodegenContext,
@@ -67,28 +67,29 @@ export const componentModules = (
 export const codegen = defineCodegen<CssCodegenOptions>({
     name: "css",
     platform: "web",
-    codegen: (context) => ({
-        components: componentModules(context),
-        files: [
-            {
-                path: STYLESHEET_FILE,
-                contents: compileCss(
-                    subsetConfig(
-                        context.config,
-                        context.components,
-                        context.variants,
-                        context.pruning,
-                    ),
-                    context.options,
-                ),
+    codegen: (context) => {
+        const subset = subsetConfig(
+            context.config,
+            context.components,
+            context.variants,
+            context.pruning,
+        );
+        return {
+            components: componentModules(context),
+            files: [
+                {
+                    path: STYLESHEET_FILE,
+                    contents: compileCss(subset, context.options),
+                },
+            ],
+            themeAttribute: themeAttributeOf(context.options),
+            vars: {
+                prefix: context.options.prefix,
+                tokenPrefix: context.options.tokenPrefix,
             },
-        ],
-        themeAttribute: themeAttributeOf(context.options),
-        vars: {
-            prefix: context.options.prefix,
-            tokenPrefix: context.options.tokenPrefix,
-        },
-    }),
+            ...(hasConfigIcons(subset) ? { cssIcons: true } : {}),
+        };
+    },
 });
 
 export default codegen;

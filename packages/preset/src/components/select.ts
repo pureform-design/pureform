@@ -26,6 +26,7 @@ import {
     rotate,
     slot,
     transform,
+    iconRef,
     translateY,
     when,
 } from "@pureform/core/ast";
@@ -85,6 +86,13 @@ export const selectField = <
             name,
             $meta: { description },
             tokens,
+            icons:
+                name === "select"
+                    ? {
+                          indicator: iconRef("dropDown"),
+                          check: iconRef("check"),
+                      }
+                    : { indicator: iconRef("dropDown") },
             slots: [...AFFIX_FIELD_SLOTS],
             structure: AFFIX_FIELD_STRUCTURE,
             variants: {
