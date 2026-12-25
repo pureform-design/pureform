@@ -1,7 +1,7 @@
 // `@pureform/react-native/svg`: React Native's Animated, drawing shapes, gradients, and soft-edged
 // ripples with react-native-svg.
 
-import { SvgDrawing, useSvgRipple } from "@pureform/rn-adapter/svg";
+import { SvgDrawing, SvgIcon, useSvgRipple } from "@pureform/rn-adapter/svg";
 
 import { animated } from "../engine";
 import type { MotionEngine } from "../engine";
@@ -14,4 +14,5 @@ export const animatedSvg: MotionEngine = {
     svg: true,
     useRipple: useSvgRipple,
     Drawing: SvgDrawing,
+    Icon: SvgIcon,
 };

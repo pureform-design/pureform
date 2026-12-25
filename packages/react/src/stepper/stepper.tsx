@@ -43,6 +43,7 @@ import type { FadeThroughProps } from "../fade-through/fade-through";
 import { ToastIcon } from "../glyphs";
 import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-shared-axis";
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { collapsible } from "../motion";
@@ -325,6 +326,20 @@ const STEP_PARTS = [
     "content",
 ] as const;
 
+function StepperErrorIcon(): ReactNode {
+    return useIcon("stepper", "error", {
+        semantic: "warning",
+        fallback: <ToastIcon type="warning" />,
+    });
+}
+
+function StepperCompleteIcon(): ReactNode {
+    return useIcon("stepper", "complete", {
+        semantic: "success",
+        fallback: <ToastIcon type="success" />,
+    });
+}
+
 // The indicator's content: an error's warning, a done step's check, the step's icon, or its number.
 function StepIndicator({
     index,
@@ -343,9 +358,9 @@ function StepIndicator({
     return (
         <Indicator {...slot}>
             {kind === "error" ? (
-                <ToastIcon type="warning" />
+                <StepperErrorIcon />
             ) : kind === "check" ? (
-                <ToastIcon type="success" />
+                <StepperCompleteIcon />
             ) : kind === "icon" ? (
                 item.icon
             ) : (

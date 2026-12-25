@@ -20,12 +20,17 @@ import { useId, useRef } from "react";
 import type { ReactNode } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 
-import { Glyph, IconSlot, iconSlot } from "../icon-style";
+import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { testIdOf, withEngine } from "../parts";
 import { useDirection } from "../provider";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
+
+function RatingStarIcon(): ReactNode {
+    return useIcon("rating", "star", { fallback: "★" });
+}
 
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface RatingHosts {
@@ -102,7 +107,7 @@ function RatingImpl(props: RatingProps): ReactNode {
         slot.each("fill") ||
         slot.each("halfFill");
     const text = props.valueText ?? defaultText;
-    const star = props.icon ?? <Glyph glyph="★" />;
+    const star = props.icon ?? <RatingStarIcon />;
     const pick = (index: number, event: GestureResponderEvent) => {
         // Match the web Rating contract: Enter/Space do not toggle a radio's chosen value.
         // Native Web invokes onPress with the raw keyup event rather than a nativeEvent wrapper.

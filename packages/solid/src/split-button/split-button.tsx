@@ -24,6 +24,7 @@ import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, omit } from "solid-js";
 
 import { DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import {
     useInteractionHandlers,
     useMachineButton,
@@ -36,6 +37,14 @@ import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
+
+function SplitButtonDropdownIcon(): JSX.Element {
+    const icon = useIcon("splitButton", "dropdown", {
+        semantic: "dropDown",
+        fallback: () => <DropDownArrow />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof splitButtonAnatomy;
 
@@ -268,7 +277,7 @@ function ReadyMade(props: SplitButtonProps): JSX.Element {
                 <TrailingIcon {...trailingIcon}>
                     <Present
                         value={props.trailingIcon}
-                        fallback={<DropDownArrow />}
+                        fallback={<SplitButtonDropdownIcon />}
                     />
                 </TrailingIcon>
             </TrailingButton>

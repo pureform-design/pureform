@@ -25,6 +25,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 
 import { IconButton } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { testIdOf, withEngine } from "../parts";
 import { ProvidedTokens } from "../provided-tokens";
 import { Select } from "../select/select";
@@ -32,6 +33,17 @@ import type { SelectProps } from "../select/select";
 import { useNativeSlotReader } from "../slot-props";
 import type { InnerPropsOf, NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
+
+function PaginatorIcon(props: {
+    readonly role: "first" | "prev" | "next" | "last";
+    readonly semantic: string;
+    readonly fallback: string;
+}): ReactNode {
+    return useIcon("paginator", props.role, {
+        semantic: props.semantic,
+        fallback: props.fallback,
+    });
+}
 
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface PaginatorHosts {
@@ -106,7 +118,7 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
     const trigger = (
         part: Trigger,
         name: string,
-        glyph: string,
+        glyph: ReactNode,
         disabled: boolean,
         to: number,
     ) => {
@@ -206,7 +218,11 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
                         ? trigger(
                               "firstTrigger",
                               words?.firstPage ?? "First page",
-                              "«",
+                              <PaginatorIcon
+                                  role="first"
+                                  semantic="firstPage"
+                                  fallback="«"
+                              />,
                               first,
                               1,
                           )
@@ -214,14 +230,22 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
                     {trigger(
                         "prevTrigger",
                         words?.previousPage ?? "Previous page",
-                        "‹",
+                        <PaginatorIcon
+                            role="prev"
+                            semantic="chevronStart"
+                            fallback="‹"
+                        />,
                         first,
                         page - 1,
                     )}
                     {trigger(
                         "nextTrigger",
                         words?.nextPage ?? "Next page",
-                        "›",
+                        <PaginatorIcon
+                            role="next"
+                            semantic="chevronEnd"
+                            fallback="›"
+                        />,
                         last,
                         page + 1,
                     )}
@@ -229,7 +253,11 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
                         ? trigger(
                               "lastTrigger",
                               words?.lastPage ?? "Last page",
-                              "»",
+                              <PaginatorIcon
+                                  role="last"
+                                  semantic="lastPage"
+                                  fallback="»"
+                              />,
                               last,
                               pages,
                           )

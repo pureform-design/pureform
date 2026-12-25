@@ -31,6 +31,7 @@ import { type ElementType, type ReactNode, useEffect, useId } from "react";
 
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { collapsible } from "../motion";
@@ -201,6 +202,10 @@ function Leading({
     });
 }
 
+function AccordionExpandIcon(): ReactNode {
+    return useIcon("accordion", "expand", { fallback: <ExpandIcon /> });
+}
+
 /** The expand indicator, hidden from assistive technology, turned over while the item is
  *  expanded. Without children it shows Material's chevron. */
 function Indicator({
@@ -214,7 +219,7 @@ function Indicator({
         element: "span",
         machine: api.getItemIndicatorProps(item),
         unstyled,
-        props: { ...props, children: children ?? <ExpandIcon /> },
+        props: { ...props, children: children ?? <AccordionExpandIcon /> },
     });
 }
 

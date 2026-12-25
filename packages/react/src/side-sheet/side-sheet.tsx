@@ -46,6 +46,7 @@ import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { useSlotProps, asRoot } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
@@ -227,6 +228,14 @@ export interface SideSheetProps
     readonly unstyled?: Unstyled<SideSheetPart>;
 }
 
+function SideSheetBackIcon(): ReactNode {
+    return useIcon("sideSheet", "back", { fallback: <BackIcon /> });
+}
+
+function SideSheetCloseIcon(): ReactNode {
+    return useIcon("sideSheet", "close", { fallback: <CloseIcon /> });
+}
+
 /** The ready-made sheet: the trigger, drawn as a button, when given a label, a modal sheet's
  *  backdrop, and the sheet with its header (a back icon button when given `onBack`, the headline,
  *  and the close icon button), its body, and its actions when given. */
@@ -268,7 +277,7 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                                     isPresent(backIcon) ? (
                                         backIcon
                                     ) : (
-                                        <BackIcon />
+                                        <SideSheetBackIcon />
                                     )
                                 }
                                 mirrorIcon
@@ -285,7 +294,11 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                             as={IconButton}
                             aria-label={closeLabel ?? "Close"}
                             icon={
-                                isPresent(closeIcon) ? closeIcon : <CloseIcon />
+                                isPresent(closeIcon) ? (
+                                    closeIcon
+                                ) : (
+                                    <SideSheetCloseIcon />
+                                )
                             }
                             {...asRoot(slot("closeTrigger") as object)}
                         />

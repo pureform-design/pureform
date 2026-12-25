@@ -56,6 +56,7 @@ import { useControllable } from "../controllable";
 import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -69,6 +70,13 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+
+function AutocompleteIndicatorIcon(): ReactNode {
+    return useIcon("autocomplete", "indicator", {
+        semantic: "dropDown",
+        fallback: <DropDownArrow />,
+    });
+}
 
 type Anatomy = typeof autocompleteAnatomy;
 type MenuAnatomy = typeof autocompleteMenuAnatomy;
@@ -475,7 +483,7 @@ function ReadyMadeContent({
                     {isPresent(own.trailingIcon) ? (
                         own.trailingIcon
                     ) : (
-                        <DropDownArrow />
+                        <AutocompleteIndicatorIcon />
                     )}
                 </TrailingIcon>
             </Container>

@@ -46,6 +46,7 @@ import { Button } from "../button";
 import { MoreIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
+import { useIcon } from "../icons";
 import { Menu } from "../menu";
 import { asRoot, useComponent, useSlotProps } from "../parts";
 import type { InnerPropsOf, MenuScopeProps, SlotKeyedProps } from "../parts";
@@ -202,6 +203,13 @@ function Element({
     );
 }
 
+function ToolbarOverflowIcon(): ReactNode {
+    return useIcon("toolbar", "overflow", {
+        semantic: "more",
+        fallback: <MoreIcon />,
+    });
+}
+
 // The overflow button the menu's trigger renders: an icon button keeping its own part.
 function OverflowButton({
     "data-scope": _scope,
@@ -292,7 +300,7 @@ function ReadyMade(props: ToolbarProps): ReactNode {
                             isPresent(overflowIcon) ? (
                                 overflowIcon
                             ) : (
-                                <MoreIcon />
+                                <ToolbarOverflowIcon />
                             )
                         }
                         testId={toolbarOverflowTestId(props.testId)}

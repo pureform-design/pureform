@@ -26,6 +26,23 @@ import { createMemo, createUniqueId, merge, omit } from "solid-js";
 import { CheckIcon, CopyIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
+import { useIcon } from "../icons";
+
+function CopyButtonCopyIcon(): JSX.Element {
+    const icon = useIcon("copyButton", "copy", {
+        semantic: "copy",
+        fallback: () => <CopyIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function CopyButtonCopiedIcon(): JSX.Element {
+    const icon = useIcon("copyButton", "copied", {
+        semantic: "check",
+        fallback: () => <CheckIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 /** The copy button's props: the icon button's, except what a copy button sets itself (the name,
  *  the icon, the toggle and its group `position`), with the value to copy and the icons. */
@@ -69,8 +86,8 @@ export function CopyButton(props: CopyButtonProps): JSX.Element {
         get icon() {
             // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
             return api().copied
-                ? (props.copiedIcon ?? <CheckIcon />)
-                : (props.icon ?? <CopyIcon />);
+                ? (props.copiedIcon ?? <CopyButtonCopiedIcon />)
+                : (props.icon ?? <CopyButtonCopyIcon />);
         },
         onClick: (event: MouseEvent) => {
             (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);

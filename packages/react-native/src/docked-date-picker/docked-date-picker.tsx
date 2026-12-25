@@ -30,6 +30,7 @@ import { Pressable, View } from "react-native";
 import { Button } from "../button/button";
 import { CellList, DayGrid, gridSlide } from "../calendar";
 import { IconButton } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { Anchored, useFieldPopup } from "../overlay";
 import { Portal } from "../portal";
 import { useEngine } from "../provider";
@@ -43,6 +44,17 @@ type Part = PartName<typeof dockedDatePickerAnatomy>;
 
 const POSITIONING = {} as const;
 const POPUP_ORIGIN = { transformOrigin: "top left" } as const;
+
+function DockedDatePickerIcon(props: {
+    readonly role: "calendar" | "dropdown" | "prev" | "next";
+    readonly semantic?: string;
+    readonly fallback: string;
+}): ReactNode {
+    return useIcon("dockedDatePicker", props.role, {
+        ...(props.semantic !== undefined ? { semantic: props.semantic } : {}),
+        fallback: props.fallback,
+    });
+}
 
 const parseDates = (
     values: readonly string[] | undefined,
@@ -169,7 +181,21 @@ function Popup(
                 <Button
                     variant="text"
                     label={text}
-                    secondaryIcon={view === target ? "▴" : "▾"}
+                    secondaryIcon={
+                        <View
+                            style={
+                                view === target
+                                    ? { transform: [{ rotate: "180deg" }] }
+                                    : undefined
+                            }
+                        >
+                            <DockedDatePickerIcon
+                                role="dropdown"
+                                semantic="dropDown"
+                                fallback="▾"
+                            />
+                        </View>
+                    }
                     aria-expanded={view === target}
                     disabled={props.disabled}
                     onLongPress={slot.on(part, "onLongPress", undefined)}
@@ -197,7 +223,15 @@ function Popup(
             >
                 <IconButton
                     aria-label={label}
-                    icon={part === "prev" ? "‹" : "›"}
+                    icon={
+                        <DockedDatePickerIcon
+                            role={part}
+                            semantic={
+                                part === "prev" ? "chevronStart" : "chevronEnd"
+                            }
+                            fallback={part === "prev" ? "‹" : "›"}
+                        />
+                    }
                     mirrorIcon
                     disabled={props.disabled || view !== "day"}
                     onPress={() =>
@@ -417,7 +451,9 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
                 testId={(part) =>
                     partId(dockedDatePickerAnatomy, part, props.testId)
                 }
-                trailingIcon="📅"
+                trailingIcon={
+                    <DockedDatePickerIcon role="calendar" fallback="📅" />
+                }
                 inputProps={{
                     onBlur: commitText,
                     onSubmitEditing: commitText,

@@ -48,6 +48,7 @@ import {
 import { useControllable } from "../controllable";
 import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { CloseIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { itemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { useReducedMotion } from "../motion";
@@ -381,9 +382,12 @@ function FabIcon(props: {
     readonly closeIcon: JSX.Element;
 }): JSX.Element {
     const { api } = context.use("CloseTrigger");
+    const closeIcon = useIcon("fabMenu", "close", {
+        fallback: () => <CloseIcon />,
+    });
     return (
         <Show when={api().open} fallback={props.icon}>
-            <Present value={props.closeIcon} fallback={<CloseIcon />} />
+            <Present value={props.closeIcon} fallback={closeIcon()} />
         </Show>
     );
 }

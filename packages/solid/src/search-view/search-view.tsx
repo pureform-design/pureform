@@ -74,6 +74,7 @@ import {
 import { useControllable } from "../controllable";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -94,6 +95,21 @@ import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { SearchBar } from "../search-bar";
+
+function SearchViewBackIcon(): JSX.Element {
+    const icon = useIcon("searchView", "back", {
+        fallback: () => <BackIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function SearchViewClearIcon(): JSX.Element {
+    const icon = useIcon("searchView", "clear", {
+        semantic: "close",
+        fallback: () => <CloseIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof searchViewOverlayAnatomy;
 type MenuAnatomy = typeof searchViewMenuAnatomy;
@@ -639,7 +655,7 @@ function ReadyMadeContent(props: {
                                 icon={
                                     <Present
                                         value={own.leading}
-                                        fallback={<BackIcon />}
+                                        fallback={<SearchViewBackIcon />}
                                     />
                                 }
                                 onClick={() => view().setOpen(false)}
@@ -662,7 +678,7 @@ function ReadyMadeContent(props: {
                                     <IconButton
                                         {...own.clearButtonProps}
                                         aria-label={own.clearLabel ?? "Clear"}
-                                        icon={<CloseIcon />}
+                                        icon={<SearchViewClearIcon />}
                                         onClick={() => {
                                             query().setInputValue(
                                                 "",

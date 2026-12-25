@@ -33,7 +33,8 @@ import { useId, useState } from "react";
 
 import { Checkbox } from "../checkbox";
 import type { CheckboxProps } from "../checkbox";
-import { Glyph, IconSlot, iconSlot } from "../icon-style";
+import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
@@ -115,6 +116,13 @@ function CellContent(props: {
     );
 }
 
+function TableSortIcon(): ReactNode {
+    return useIcon("dataTable", "sortAsc", {
+        semantic: "arrowUpward",
+        fallback: "↑",
+    });
+}
+
 // The button in a sortable column's header, with its own indication and state.
 function SortHeader(props: {
     readonly selection: Selection;
@@ -186,7 +194,7 @@ function SortHeader(props: {
                     {...iconSlot(selected, "sortIndicator")}
                     motion={s.sortIndicator}
                 >
-                    <Glyph glyph="↑" />
+                    <TableSortIcon />
                 </IconSlot>
             </v.sortIndicator.View>
             {indication.layer(selected)}

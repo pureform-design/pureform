@@ -4,6 +4,7 @@
 // every component selects through the generated `StyleFactory`s.
 
 import {
+    mergeProviderIcons,
     requireRegistry,
     resolveProvider,
     resolveReducedMotion,
@@ -49,6 +50,7 @@ import {
 import { animated } from "./engine";
 import type { MotionEngine } from "./engine";
 import { isDev } from "./env";
+import { IconContext, type NativeProviderIcons } from "./icons";
 import { providerIndicationValues } from "./indication-tokens";
 import { PortalHost, useHasPortalHost } from "./portal-host";
 import type { NativeProviderSlotProps } from "./provider-slots";
@@ -117,6 +119,8 @@ export interface PureformProviderProps {
      *  outer providers and under instance customization. Keep the object stable, as with
      *  `defaults`. */
     readonly slotProps?: NativeProviderSlotProps | undefined;
+    /** Runtime icon overrides for semantic icon names and component roles under this provider. */
+    readonly icons?: NativeProviderIcons | undefined;
     /** What runs transitions and ripples and draws shapes: `animated` (React Native's Animated,
      *  the default), or `animatedSvg`, `reanimated`, or `reanimatedSvg` from this package's
      *  subpaths. Inherited. */
@@ -296,6 +300,11 @@ const mergeOverrides = (
  *  by value. */
 export function PureformProvider(props: PureformProviderProps): ReactNode {
     const parent = useContext(PureformContext);
+    const parentIcons = useContext(IconContext);
+    const resolvedIcons = useMemo(
+        () => mergeProviderIcons(parentIcons, props.icons),
+        [parentIcons, props.icons],
+    );
     const systemScheme = useColorScheme();
     const window = useWindowDimensions();
     if (props.theme !== undefined && typeof props.theme !== "string") {
@@ -404,7 +413,11 @@ export function PureformProvider(props: PureformProviderProps): ReactNode {
     // The root provider holds the overlays' host, unless the app placed one around it.
     const hosted = useHasPortalHost();
     return (
-        <Provide state={state} reducedMotion={reducedMotion}>
+        <Provide
+            state={state}
+            icons={resolvedIcons}
+            reducedMotion={reducedMotion}
+        >
             {parent || hosted ? (
                 props.children
             ) : (
@@ -417,31 +430,34 @@ export function PureformProvider(props: PureformProviderProps): ReactNode {
 // What a provider gives what's under it: its state, and the styles' environment from it.
 function Provide(props: {
     readonly state: PureformState;
+    readonly icons: NativeProviderIcons;
     readonly reducedMotion: boolean;
     readonly children?: ReactNode;
 }): ReactNode {
     const { state } = props;
     return (
         <PureformContext value={state}>
-            <ReducedMotionContext value={props.reducedMotion}>
-                <StylesProvider
-                    source={registrySource(state.registry)}
-                    scheme={state.scheme}
-                    {...(state.theme === undefined
-                        ? {}
-                        : { theme: state.theme })}
-                    overrides={state.overrides}
-                    reducedMotion={props.reducedMotion}
-                    rtl={state.dir === "rtl"}
-                    {...(state.width === undefined
-                        ? {}
-                        : { width: state.width })}
-                    svg={state.engine.svg}
-                    timeScale={state.timeScale}
-                >
-                    {props.children}
-                </StylesProvider>
-            </ReducedMotionContext>
+            <IconContext value={props.icons}>
+                <ReducedMotionContext value={props.reducedMotion}>
+                    <StylesProvider
+                        source={registrySource(state.registry)}
+                        scheme={state.scheme}
+                        {...(state.theme === undefined
+                            ? {}
+                            : { theme: state.theme })}
+                        overrides={state.overrides}
+                        reducedMotion={props.reducedMotion}
+                        rtl={state.dir === "rtl"}
+                        {...(state.width === undefined
+                            ? {}
+                            : { width: state.width })}
+                        svg={state.engine.svg}
+                        timeScale={state.timeScale}
+                    >
+                        {props.children}
+                    </StylesProvider>
+                </ReducedMotionContext>
+            </IconContext>
         </PureformContext>
     );
 }
@@ -450,16 +466,18 @@ function Provide(props: {
  *  motion. */
 export interface PureformScope {
     readonly state: PureformState;
+    readonly icons: NativeProviderIcons;
     readonly reducedMotion: boolean;
 }
 
 /** The nearest provider's scope, `undefined` outside one. */
 export function usePureformScope(): PureformScope | undefined {
     const state = useContext(PureformContext);
+    const icons = useContext(IconContext);
     const reducedMotion = useContext(ReducedMotionContext);
     return useMemo(
-        () => (state ? { state, reducedMotion } : undefined),
-        [state, reducedMotion],
+        () => (state ? { state, icons, reducedMotion } : undefined),
+        [state, icons, reducedMotion],
     );
 }
 
@@ -473,6 +491,7 @@ export function PureformScopeProvider(props: {
     return (
         <Provide
             state={props.scope.state}
+            icons={props.scope.icons}
             reducedMotion={props.scope.reducedMotion}
         >
             {props.children}

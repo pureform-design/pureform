@@ -62,6 +62,7 @@ import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon, FileIcon, UploadIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { LinearProgress } from "../linear-progress";
 import { ListItem } from "../list-item";
 import { createPartContext } from "../part-context";
@@ -74,6 +75,28 @@ import type {
 } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function FileUploadUploadIcon(): JSX.Element {
+    const icon = useIcon("fileUpload", "upload", {
+        fallback: () => <UploadIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function FileUploadFileIcon(): JSX.Element {
+    const icon = useIcon("fileUpload", "file", {
+        fallback: () => <FileIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function FileUploadRemoveIcon(): JSX.Element {
+    const icon = useIcon("fileUpload", "remove", {
+        semantic: "close",
+        fallback: () => <CloseIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof fileUploadAnatomy;
 type Instances = FileUploadInstances<File>;
@@ -398,7 +421,7 @@ function Item(props: FileUploadItemProps): JSX.Element {
                                             type={item().type}
                                         />
                                     ) : (
-                                        (props.icon ?? <FileIcon />)
+                                        (props.icon ?? <FileUploadFileIcon />)
                                     )
                                 }
                                 headline={props.file.name}
@@ -426,7 +449,11 @@ function Item(props: FileUploadItemProps): JSX.Element {
                                             root.removeLabel?.(props.file) ??
                                             `Remove ${props.file.name}`
                                         }
-                                        icon={props.removeIcon ?? <CloseIcon />}
+                                        icon={
+                                            props.removeIcon ?? (
+                                                <FileUploadRemoveIcon />
+                                            )
+                                        }
                                     />
                                 }
                             />
@@ -497,7 +524,9 @@ function Content(props: {
                 {(label) => <Label {...slots("label")}>{label()}</Label>}
             </Present>
             <Dropzone {...slots("dropzone")}>
-                <Icon {...slots("icon")}>{own.icon ?? <UploadIcon />}</Icon>
+                <Icon {...slots("icon")}>
+                    {own.icon ?? <FileUploadUploadIcon />}
+                </Icon>
                 <Headline {...slots("headline")}>
                     {own.headline ?? "Drop files here"}
                 </Headline>

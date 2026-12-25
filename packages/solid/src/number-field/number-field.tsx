@@ -40,6 +40,7 @@ import {
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
 import { AddIcon, RemoveIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useMachineButton } from "../interaction";
 import type { MachineButtonProps } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -52,6 +53,22 @@ import {
 import type { ComponentScope, IconSlot, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function NumberFieldDecrementIcon(): JSX.Element {
+    const icon = useIcon("numberField", "decrement", {
+        semantic: "remove",
+        fallback: () => <RemoveIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function NumberFieldIncrementIcon(): JSX.Element {
+    const icon = useIcon("numberField", "increment", {
+        semantic: "add",
+        fallback: () => <AddIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof numberFieldAnatomy;
 
@@ -313,13 +330,13 @@ function Content(props: {
                     <DecrementTrigger {...props.slots("decrementTrigger")}>
                         <Present
                             value={own.decrementIcon}
-                            fallback={<RemoveIcon />}
+                            fallback={<NumberFieldDecrementIcon />}
                         />
                     </DecrementTrigger>
                     <IncrementTrigger {...props.slots("incrementTrigger")}>
                         <Present
                             value={own.incrementIcon}
-                            fallback={<AddIcon />}
+                            fallback={<NumberFieldIncrementIcon />}
                         />
                     </IncrementTrigger>
                 </Control>

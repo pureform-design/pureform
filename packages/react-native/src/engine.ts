@@ -22,7 +22,7 @@ import type {
 } from "@pureform/rn-adapter/animated";
 import type { Drawing, State, ThemeValues } from "@pureform/rn-adapter/factory";
 import type { TokenVelocities } from "@pureform/rn-adapter/react";
-import type { SvgDrawingProps } from "@pureform/rn-adapter/svg";
+import type { SvgDrawingProps, SvgIconProps } from "@pureform/rn-adapter/svg";
 import { createElement, useEffect, useRef } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { Animated, Pressable, TextInput } from "react-native";
@@ -85,6 +85,8 @@ export interface MotionEngine {
     readonly Pressable: ComponentType<any>;
     /** Draws a slot's shape, fill, and gradient; none without SVG. */
     readonly Drawing?: ComponentType<DrawingProps>;
+    /** Draws a portable vector icon with `react-native-svg`; none without SVG. */
+    readonly Icon?: ComponentType<SvgIconProps>;
 }
 
 /** A pressable that starts a press at once, as React Native does on a device. React Native Web

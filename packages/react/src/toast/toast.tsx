@@ -16,6 +16,7 @@ import type {
     InteractionSourceProps,
     ToasterOwnProps,
     ToastInstances,
+    ToastType,
 } from "@pureform/binding-core";
 import {
     connectToastGroupWeb,
@@ -37,6 +38,7 @@ import {
 } from "react";
 
 import { CloseIcon, ToastIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useMachineButton } from "../interaction";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
@@ -286,6 +288,14 @@ const TOAST_PARTS = [
     "closeTrigger",
 ] as const;
 
+function ToastStatusIcon({ type }: { readonly type: ToastType }): ReactNode {
+    return useIcon("toast", type, { fallback: <ToastIcon type={type} /> });
+}
+
+function ToastCloseIcon(): ReactNode {
+    return useIcon("toast", "close", { fallback: <CloseIcon /> });
+}
+
 /** The ready-made toaster: each toast with its type's icon, its title, description, action
  *  (when it has one) and close button (unless `closable: false`). */
 function Toaster(props: ToasterProps): ReactNode {
@@ -310,7 +320,7 @@ function Toaster(props: ToasterProps): ReactNode {
                         {...(slot("root", toast) as object)}
                     >
                         <Icon {...slot("icon", toast)}>
-                            <ToastIcon type={type} />
+                            <ToastStatusIcon type={type} />
                         </Icon>
                         {isPresent(item.title) ? (
                             <Title {...slot("title", toast)}>
@@ -332,7 +342,7 @@ function Toaster(props: ToasterProps): ReactNode {
                                 aria-label={props.closeLabel ?? "Dismiss"}
                                 {...slot("closeTrigger", toast)}
                             >
-                                <CloseIcon />
+                                <ToastCloseIcon />
                             </CloseTrigger>
                         ) : null}
                     </Root>

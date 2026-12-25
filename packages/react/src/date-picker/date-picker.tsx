@@ -71,6 +71,7 @@ import {
     EditIcon,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { useSlotProps, asRoot } from "../parts";
@@ -79,6 +80,31 @@ import { pickerAction } from "../picker-actions";
 import type { PickerActionProps } from "../picker-actions";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function DatePickerEditIcon(): ReactNode {
+    return useIcon("datePicker", "edit", { fallback: <EditIcon /> });
+}
+
+function DatePickerDropdownIcon(): ReactNode {
+    return useIcon("datePicker", "dropdown", {
+        semantic: "dropDown",
+        fallback: <DropDownArrow />,
+    });
+}
+
+function DatePickerPrevIcon(): ReactNode {
+    return useIcon("datePicker", "prev", {
+        semantic: "chevronStart",
+        fallback: <ChevronStartIcon />,
+    });
+}
+
+function DatePickerNextIcon(): ReactNode {
+    return useIcon("datePicker", "next", {
+        semantic: "chevronEnd",
+        fallback: <ChevronEndIcon />,
+    });
+}
 
 type Anatomy = typeof datePickerOverlayAnatomy;
 
@@ -421,7 +447,7 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                         {own.onModeToggle ? (
                             <ModeToggle
                                 as={IconButton}
-                                icon={<EditIcon />}
+                                icon={<DatePickerEditIcon />}
                                 aria-label={
                                     own.modeToggleLabel ??
                                     "Switch to text input"
@@ -445,20 +471,20 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                                     `${datePicker.toISO(picker.focusedValue)}T00:00:00Z`,
                                 ),
                             )}
-                            secondaryIcon={<DropDownArrow />}
+                            secondaryIcon={<DatePickerDropdownIcon />}
                             {...asRoot(slot("viewTrigger"))}
                         />
                         {days ? (
                             <>
                                 <Prev
                                     as={IconButton}
-                                    icon={<ChevronStartIcon />}
+                                    icon={<DatePickerPrevIcon />}
                                     mirror
                                     {...asRoot(slot("prev"))}
                                 />
                                 <Next
                                     as={IconButton}
-                                    icon={<ChevronEndIcon />}
+                                    icon={<DatePickerNextIcon />}
                                     mirror
                                     {...asRoot(slot("next"))}
                                 />

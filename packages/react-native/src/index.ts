@@ -17,6 +17,13 @@ export {
     ownText,
     useIconStyle,
 } from "./icon-style";
+export { useIcon } from "./icons";
+export type {
+    NativeIconOverride,
+    NativeProviderIcons,
+    UseIconOptions,
+} from "./icons";
+export type { IconRenderProps } from "@pureform/binding-core";
 export {
     DEFAULT_INDICATION,
     materialIndication,

@@ -48,6 +48,7 @@ import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { CloseIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import {
     itemInteractionSources,
     type ItemInteractionSources,
@@ -69,6 +70,14 @@ import type {
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function TagsInputRemoveIcon(): JSX.Element {
+    const icon = useIcon("tagsInput", "remove", {
+        semantic: "close",
+        fallback: () => <CloseIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof tagsInputAnatomy;
 type ChipAnatomy = typeof inputChipAnatomy;
@@ -513,7 +522,7 @@ function Content(props: {
                             <ChipRemove {...chipRemove}>
                                 <Present
                                     value={own.removeIcon}
-                                    fallback={<CloseIcon />}
+                                    fallback={<TagsInputRemoveIcon />}
                                 />
                             </ChipRemove>
                         </Chip>

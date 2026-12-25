@@ -22,7 +22,7 @@ import type { GestureResponderEvent } from "react-native";
 
 import { IconButton } from "../icon-button";
 import type { IconButtonHosts } from "../icon-button/icon-button";
-import { Glyph } from "../icon-style";
+import { useIcon } from "../icons";
 import type { NativeSlotProps } from "../slot-props";
 
 export interface CopyButtonProps
@@ -53,6 +53,13 @@ const webClipboard = (value: string): void | Promise<void> => {
     }
     return nativeClipboard.writeText(value);
 };
+
+function CopyButtonIcon(props: { readonly copied: boolean }): ReactNode {
+    return useIcon("copyButton", props.copied ? "copied" : "copy", {
+        semantic: props.copied ? "check" : "copy",
+        fallback: props.copied ? "✓" : "⧉",
+    });
+}
 
 /** An icon button that copies `value` and confirms it:
  *  `<CopyButton value={token} copy={Clipboard.setString} />`. */
@@ -96,8 +103,8 @@ export function CopyButton(props: CopyButtonProps): ReactNode {
             aria-label={copied ? copiedLabel : label}
             icon={
                 copied
-                    ? (copiedIcon ?? <Glyph glyph="✓" />)
-                    : (icon ?? <Glyph glyph="⧉" />)
+                    ? (copiedIcon ?? <CopyButtonIcon copied />)
+                    : (icon ?? <CopyButtonIcon copied={false} />)
             }
             onPress={(event: GestureResponderEvent) => {
                 onPress?.(event);

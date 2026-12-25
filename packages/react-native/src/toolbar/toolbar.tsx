@@ -30,6 +30,7 @@ import type { ButtonProps } from "../button/button";
 import { overDefaults } from "../defaults";
 import { IconButton } from "../icon-button/icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
+import { useIcon } from "../icons";
 import { Menu } from "../menu";
 import type { MenuProps, MenuTriggerProps } from "../menu";
 import { testIdOf, withEngine } from "../parts";
@@ -149,6 +150,13 @@ const element = (item: ToolbarEntry, props: ToolbarProps) => {
     );
 };
 
+function ToolbarOverflowIcon(): ReactNode {
+    return useIcon("toolbar", "overflow", {
+        semantic: "more",
+        fallback: "⋮",
+    });
+}
+
 function ToolbarImpl(props: ToolbarProps): ReactNode {
     const nativeSlots = useNativeSlotReader("toolbar");
     const {
@@ -197,7 +205,13 @@ function ToolbarImpl(props: ToolbarProps): ReactNode {
         >
             <IconButton
                 aria-label={props.overflowLabel ?? TOOLBAR_OVERFLOW_LABEL}
-                icon={isPresent(props.overflowIcon) ? props.overflowIcon : "⋮"}
+                icon={
+                    isPresent(props.overflowIcon) ? (
+                        props.overflowIcon
+                    ) : (
+                        <ToolbarOverflowIcon />
+                    )
+                }
                 aria-haspopup="menu"
                 aria-expanded={given["aria-expanded"]}
                 onPress={given.onPress}

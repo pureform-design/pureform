@@ -60,6 +60,7 @@ import { useControllable } from "../controllable";
 import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { DropDownArrow } from "../glyphs";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -82,6 +83,14 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+
+function AutocompleteIndicatorIcon(): JSX.Element {
+    const icon = useIcon("autocomplete", "indicator", {
+        semantic: "dropDown",
+        fallback: () => <DropDownArrow />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof autocompleteAnatomy;
 type MenuAnatomy = typeof autocompleteMenuAnatomy;
@@ -519,7 +528,7 @@ function ReadyMadeContent(props: {
                 <TrailingIcon {...trailingIcon}>
                     <Present
                         value={own.trailingIcon}
-                        fallback={<DropDownArrow />}
+                        fallback={<AutocompleteIndicatorIcon />}
                     />
                 </TrailingIcon>
             </Container>

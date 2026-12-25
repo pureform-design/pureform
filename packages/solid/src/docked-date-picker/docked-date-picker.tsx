@@ -65,6 +65,7 @@ import {
     DropDownArrow,
 } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import {
     createSlotProps,
@@ -86,6 +87,37 @@ import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { affixFieldParts } from "../select-field-parts";
+
+function DockedDatePickerCalendarIcon(): JSX.Element {
+    const icon = useIcon("dockedDatePicker", "calendar", {
+        fallback: () => <CalendarIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function DockedDatePickerDropdownIcon(): JSX.Element {
+    const icon = useIcon("dockedDatePicker", "dropdown", {
+        semantic: "dropDown",
+        fallback: () => <DropDownArrow />,
+    });
+    return <>{icon()}</>;
+}
+
+function DockedDatePickerPrevIcon(): JSX.Element {
+    const icon = useIcon("dockedDatePicker", "prev", {
+        semantic: "chevronStart",
+        fallback: () => <ChevronStartIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function DockedDatePickerNextIcon(): JSX.Element {
+    const icon = useIcon("dockedDatePicker", "next", {
+        semantic: "chevronEnd",
+        fallback: () => <ChevronEndIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof dockedDatePickerOverlayAnatomy;
 
@@ -287,7 +319,7 @@ function TrailingIcon(props: DockedDatePickerIconProps): JSX.Element {
     const children = {
         get children() {
             // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
-            return props.children ?? <CalendarIcon />;
+            return props.children ?? <DockedDatePickerCalendarIcon />;
         },
     };
     const merged = merge(
@@ -356,7 +388,7 @@ const viewButton = (
                     props.children ?? (
                         <>
                             {text()}
-                            <DropDownArrow />
+                            <DockedDatePickerDropdownIcon />
                         </>
                     )
                 );
@@ -376,7 +408,9 @@ const viewButton = (
                 if (!props.as) return props["secondaryIcon"];
                 // oxlint-disable-next-line solid/components-return-once -- same getter
                 return props.children == null
-                    ? (props["secondaryIcon"] ?? <DropDownArrow />)
+                    ? (props["secondaryIcon"] ?? (
+                          <DockedDatePickerDropdownIcon />
+                      ))
                     : undefined;
             },
         };
@@ -414,7 +448,7 @@ const calendar = calendarParts((name) => {
         monthFormat,
         yearBounds,
     };
-});
+}, "dockedDatePicker");
 
 /** The button that shows the previous month, or with `unit="year"` the previous year. Its
  *  chevron flips under `rtl` unless `mirror={false}`. */
@@ -529,7 +563,7 @@ function ReadyMadeContent(props: {
                         <Show when={view() === "day"}>
                             <Prev
                                 as={IconButton}
-                                icon={<ChevronStartIcon />}
+                                icon={<DockedDatePickerPrevIcon />}
                                 {...asRoot(slots("prev"))}
                             />
                         </Show>
@@ -541,18 +575,18 @@ function ReadyMadeContent(props: {
                                 api().focusedValue.month,
                                 own.monthFormat ?? "short",
                             )}
-                            secondaryIcon={<DropDownArrow />}
+                            secondaryIcon={<DockedDatePickerDropdownIcon />}
                             {...asRoot(slots("monthButton"))}
                         />
                         <Show when={view() === "day"}>
                             <Next
                                 as={IconButton}
-                                icon={<ChevronEndIcon />}
+                                icon={<DockedDatePickerNextIcon />}
                                 {...asRoot(slots("next"))}
                             />
                             <Prev
                                 as={IconButton}
-                                icon={<ChevronStartIcon />}
+                                icon={<DockedDatePickerPrevIcon />}
                                 unit="year"
                                 {...asRoot(slots("prev"))}
                             />
@@ -561,13 +595,13 @@ function ReadyMadeContent(props: {
                             as={Button}
                             variant="text"
                             label={String(api().focusedValue.year)}
-                            secondaryIcon={<DropDownArrow />}
+                            secondaryIcon={<DockedDatePickerDropdownIcon />}
                             {...asRoot(slots("yearButton"))}
                         />
                         <Show when={view() === "day"}>
                             <Next
                                 as={IconButton}
-                                icon={<ChevronEndIcon />}
+                                icon={<DockedDatePickerNextIcon />}
                                 unit="year"
                                 {...asRoot(slots("next"))}
                             />

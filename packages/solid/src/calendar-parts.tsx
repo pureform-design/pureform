@@ -42,6 +42,7 @@ import {
 
 import { useControllable } from "./controllable";
 import { ChevronEndIcon, ChevronStartIcon } from "./glyphs";
+import { useIcon } from "./icons";
 import { useInteractionHandlers, useOwnInteractionSource } from "./interaction";
 import { useComponent } from "./parts";
 import type { PartScope, SlotPropsOf } from "./parts";
@@ -166,12 +167,24 @@ function useMonthSlide(
 }
 
 /** Builds the calendar parts over a picker's context. */
-export function calendarParts(use: (name: string) => CalendarContext) {
+export function calendarParts(
+    use: (name: string) => CalendarContext,
+    component: "datePicker" | "dockedDatePicker",
+) {
     const name = (part: string) => part as PartName<ComponentAnatomy>;
 
     const step = (direction: "prev" | "next", display: string) =>
         function Step(props: CalendarStepProps): JSX.Element {
             const { scope, picker } = use(display);
+            const stepIcon = useIcon(component, direction, {
+                semantic: direction === "prev" ? "chevronStart" : "chevronEnd",
+                fallback: () =>
+                    direction === "prev" ? (
+                        <ChevronStartIcon />
+                    ) : (
+                        <ChevronEndIcon />
+                    ),
+            });
             const machine = () => {
                 const api = picker();
                 if (props.unit !== "year") {
@@ -193,15 +206,7 @@ export function calendarParts(use: (name: string) => CalendarContext) {
             };
             const children = {
                 get children() {
-                    return (
-                        // oxlint-disable-next-line solid/components-return-once -- a live props getter the part reads, not a component body
-                        props.children ??
-                        (direction === "prev" ? (
-                            <ChevronStartIcon />
-                        ) : (
-                            <ChevronEndIcon />
-                        ))
-                    );
+                    return props.children ?? stepIcon();
                 },
             };
             const merged = merge(

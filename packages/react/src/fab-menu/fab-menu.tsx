@@ -43,6 +43,7 @@ import {
 import { useControllable } from "../controllable";
 import { useExclusiveDropdown } from "../exclusive-dropdown";
 import { CloseIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useItemInteractionSources, useMachineButton } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { useReducedMotion } from "../motion";
@@ -227,6 +228,10 @@ function CloseTrigger(props: FabMenuCloseTriggerProps): ReactNode {
     );
 }
 
+function FabMenuCloseIcon(): ReactNode {
+    return useIcon("fabMenu", "close", { fallback: <CloseIcon /> });
+}
+
 /** The FAB's icon: `icon` while the menu is closed, `closeIcon` (or a cross) while it's open. */
 function FabIcon(props: {
     readonly icon: ReactNode;
@@ -234,7 +239,7 @@ function FabIcon(props: {
 }): ReactNode {
     const { api } = context.use("CloseTrigger");
     if (!api.open) return props.icon;
-    return isPresent(props.closeIcon) ? props.closeIcon : <CloseIcon />;
+    return isPresent(props.closeIcon) ? props.closeIcon : <FabMenuCloseIcon />;
 }
 
 /** The ready-made FAB menu's props: Root's, with `className`, `style`, `slotProps` and `unstyled`

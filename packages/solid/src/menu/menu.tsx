@@ -86,6 +86,7 @@ import {
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
 import { ChevronEndIcon, ChevronStartIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
@@ -95,6 +96,22 @@ import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection, usePureform } from "../provider";
+
+function MenuSubmenuStartIcon(): JSX.Element {
+    const icon = useIcon("menu", "submenuStart", {
+        semantic: "chevronStart",
+        fallback: () => <ChevronStartIcon />,
+    });
+    return <>{icon()}</>;
+}
+
+function MenuSubmenuEndIcon(): JSX.Element {
+    const icon = useIcon("menu", "submenuEnd", {
+        semantic: "chevronEnd",
+        fallback: () => <ChevronEndIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof menuOverlayAnatomy;
 
@@ -718,7 +735,7 @@ function Items(props: MenuItemsProps): JSX.Element {
                                         item,
                                         row,
                                         <ItemTrailing mirror {...itemTrailing}>
-                                            <ChevronEndIcon />
+                                            <MenuSubmenuEndIcon />
                                         </ItemTrailing>,
                                     )}
                                 </Item>
@@ -736,7 +753,7 @@ function Items(props: MenuItemsProps): JSX.Element {
                                     item,
                                     row,
                                     <ItemTrailing mirror {...itemTrailing}>
-                                        <ChevronEndIcon />
+                                        <MenuSubmenuEndIcon />
                                     </ItemTrailing>,
                                 )}
                             </TriggerItem>
@@ -1127,7 +1144,7 @@ function ReadyMade(props: MenuProps): JSX.Element {
                                             mirror
                                             {...slots("itemLeading", back)}
                                         >
-                                            <ChevronStartIcon />
+                                            <MenuSubmenuStartIcon />
                                         </ItemLeading>
                                         <ItemContent
                                             {...slots("itemContent", back)}

@@ -30,6 +30,7 @@ import type { ButtonProps } from "../button/button";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
 import { IconSlot, iconSlot } from "../icon-style";
+import { useIcon } from "../icons";
 import { LinearProgress } from "../linear-progress";
 import { ListItem } from "../list-item";
 import type { ListItemProps } from "../list-item/list-item";
@@ -40,6 +41,17 @@ import type { InnerPropsOf, NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
 
 export type { FileUploadEntry } from "@pureform/binding-core";
+
+function FileUploadIcon(props: {
+    readonly role: "upload" | "file" | "remove";
+    readonly semantic?: string;
+    readonly fallback: string;
+}): ReactNode {
+    return useIcon("fileUpload", props.role, {
+        ...(props.semantic !== undefined ? { semantic: props.semantic } : {}),
+        fallback: props.fallback,
+    });
+}
 
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface FileUploadHosts {
@@ -145,7 +157,9 @@ function FileUploadImpl(props: FileUploadProps): ReactNode {
                     testID={id("icon")}
                 >
                     <IconSlot {...iconSlot(selected, "icon")} motion={s.icon}>
-                        {props.icon ?? "↑"}
+                        {props.icon ?? (
+                            <FileUploadIcon role="upload" fallback="↑" />
+                        )}
                     </IconSlot>
                 </v.icon.View>
                 <v.headline.Text
@@ -225,7 +239,12 @@ function FileUploadImpl(props: FileUploadProps): ReactNode {
                                                 }}
                                             />
                                         ) : (
-                                            (props.fileIcon?.(file) ?? "▤")
+                                            (props.fileIcon?.(file) ?? (
+                                                <FileUploadIcon
+                                                    role="file"
+                                                    fallback="▤"
+                                                />
+                                            ))
                                         )
                                     }
                                     headline={file.name}
@@ -263,7 +282,15 @@ function FileUploadImpl(props: FileUploadProps): ReactNode {
                                                     props.disabled ||
                                                     props.readOnly
                                                 }
-                                                icon={props.removeIcon ?? "✕"}
+                                                icon={
+                                                    props.removeIcon ?? (
+                                                        <FileUploadIcon
+                                                            role="remove"
+                                                            semantic="close"
+                                                            fallback="✕"
+                                                        />
+                                                    )
+                                                }
                                                 onPress={() =>
                                                     props.onRemove?.(file)
                                                 }

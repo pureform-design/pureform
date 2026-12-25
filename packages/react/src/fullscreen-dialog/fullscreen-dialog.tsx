@@ -30,6 +30,7 @@ import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
+import { useIcon } from "../icons";
 import { useSlotProps, asRoot } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
@@ -134,6 +135,10 @@ export interface FullscreenDialogProps
     readonly unstyled?: Unstyled<FullscreenDialogPart>;
 }
 
+function FullscreenDialogCloseIcon(): ReactNode {
+    return useIcon("fullscreenDialog", "close", { fallback: <CloseIcon /> });
+}
+
 /** The ready-made dialog: the trigger, drawn as a button, when given a label, and the dialog with
  *  its header (the close icon button, the headline, and the confirm action when given) and body. */
 function ReadyMade(props: FullscreenDialogProps): ReactNode {
@@ -166,7 +171,11 @@ function ReadyMade(props: FullscreenDialogProps): ReactNode {
                             as={IconButton}
                             aria-label={closeLabel ?? "Close"}
                             icon={
-                                isPresent(closeIcon) ? closeIcon : <CloseIcon />
+                                isPresent(closeIcon) ? (
+                                    closeIcon
+                                ) : (
+                                    <FullscreenDialogCloseIcon />
+                                )
                             }
                             {...asRoot(slot("closeTrigger") as object)}
                         />

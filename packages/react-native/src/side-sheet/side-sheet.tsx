@@ -39,6 +39,7 @@ import { Animated, ScrollView, StyleSheet, View } from "react-native";
 import { Button } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
 import { bodyText } from "../icon-style";
+import { useIcon } from "../icons";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import {
     testIdOf,
@@ -133,6 +134,13 @@ export interface SideSheetProps
     readonly testId?: TestIdOverride<Key | "backdrop"> | undefined;
 }
 
+function SideSheetIcon(props: {
+    readonly role: "back" | "close";
+    readonly fallback: string;
+}): ReactNode {
+    return useIcon("sideSheet", props.role, { fallback: props.fallback });
+}
+
 const NEEDS_CLOSE: () => void = () => {};
 
 function SideSheetImpl(
@@ -187,7 +195,14 @@ function SideSheetImpl(
                         >
                             <IconButton
                                 aria-label={props.backLabel ?? "Back"}
-                                icon={props.backIcon ?? "←"}
+                                icon={
+                                    props.backIcon ?? (
+                                        <SideSheetIcon
+                                            role="back"
+                                            fallback="←"
+                                        />
+                                    )
+                                }
                                 mirrorIcon
                                 onPress={props.onBack}
                             />
@@ -211,7 +226,11 @@ function SideSheetImpl(
                     >
                         <IconButton
                             aria-label={props.closeLabel ?? "Close"}
-                            icon={props.closeIcon ?? "✕"}
+                            icon={
+                                props.closeIcon ?? (
+                                    <SideSheetIcon role="close" fallback="✕" />
+                                )
+                            }
                             onPress={close}
                         />
                     </v.closeTrigger.View>

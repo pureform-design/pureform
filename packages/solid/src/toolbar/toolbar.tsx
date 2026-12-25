@@ -42,6 +42,7 @@ import { Button } from "../button";
 import { MoreIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import type { IconButtonProps } from "../icon-button";
+import { useIcon } from "../icons";
 import { Menu } from "../menu";
 import { MENU_TRIGGER_ATTRIBUTES } from "../menu/menu";
 import {
@@ -56,6 +57,14 @@ import { mergeStyles } from "../props";
 import type { PartProps } from "../props";
 import { ProvidedTokens } from "../provided-tokens";
 import { useDirection, usePureform } from "../provider";
+
+function ToolbarOverflowIcon(): JSX.Element {
+    const icon = useIcon("toolbar", "overflow", {
+        semantic: "more",
+        fallback: () => <MoreIcon />,
+    });
+    return <>{icon()}</>;
+}
 
 /** Root's props: the variants and tokens, `overflow`, `testId`, `as`, and the element's own
  *  props. Name the toolbar with `aria-label` or `aria-labelledby`. */
@@ -347,7 +356,7 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
                         icon={
                             <Present
                                 value={props.overflowIcon}
-                                fallback={<MoreIcon />}
+                                fallback={<ToolbarOverflowIcon />}
                             />
                         }
                         testId={toolbarOverflowTestId(props.testId)}

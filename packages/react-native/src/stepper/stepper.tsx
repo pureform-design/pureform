@@ -35,6 +35,7 @@ import { HorizontalSharedAxis } from "../horizontal-shared-axis/horizontal-share
 import type { HorizontalSharedAxisProps } from "../horizontal-shared-axis/horizontal-shared-axis";
 import { IconSlot, iconSlot } from "../icon-style";
 import { ownText } from "../icon-style";
+import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
 import { resolveText } from "../resolve-text";
@@ -104,6 +105,18 @@ interface StepProps {
     readonly slot: PartSlots;
 }
 
+function StepperIcon(props: {
+    readonly role: "complete" | "error";
+}): ReactNode {
+    return useIcon("stepper", props.role, {
+        semantic: props.role === "complete" ? "success" : "warning",
+        fallback:
+            props.role === "complete"
+                ? TOAST_GLYPHS.success
+                : TOAST_GLYPHS.warning,
+    });
+}
+
 function StepImpl({
     item,
     index,
@@ -146,13 +159,15 @@ function StepImpl({
         hasIcon: isPresent(item.icon),
     });
     const glyph =
-        kind === "error"
-            ? TOAST_GLYPHS.warning
-            : kind === "check"
-              ? TOAST_GLYPHS.success
-              : kind === "icon"
-                ? item.icon
-                : String(index + 1);
+        kind === "error" ? (
+            <StepperIcon role="error" />
+        ) : kind === "check" ? (
+            <StepperIcon role="complete" />
+        ) : kind === "icon" ? (
+            item.icon
+        ) : (
+            String(index + 1)
+        );
     return (
         <v.item.View
             {...slot.props("item", each)}

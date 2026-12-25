@@ -38,11 +38,22 @@ import {
 import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { StarIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+
+function RatingStarIcon(props: {
+    readonly filled?: boolean | undefined;
+}): JSX.Element {
+    const icon = useIcon("rating", "star", () => ({
+        filled: props.filled,
+        fallback: () => <StarIcon />,
+    }));
+    return <>{icon()}</>;
+}
 
 type Anatomy = typeof ratingAnatomy;
 
@@ -213,7 +224,7 @@ const READY_MADE_PROPS = [
 
 /** Each star of the ready-made rating, filled by the machine's item state. */
 function Stars(props: {
-    readonly icon: JSX.Element;
+    readonly icon?: JSX.Element | undefined;
     readonly slots: SlotPropsOf<PartName<Anatomy>, RatingInstances>;
 }): JSX.Element {
     const { api } = context.use("Rating");
@@ -231,13 +242,17 @@ function Stars(props: {
                 }));
                 return (
                     <Item index={index} {...slots("item", star)}>
-                        <Icon {...slots("icon", star)}>{props.icon}</Icon>
+                        <Icon {...slots("icon", star)}>
+                            {props.icon ?? <RatingStarIcon />}
+                        </Icon>
                         <Show when={fill() === "full"}>
-                            <Fill {...slots("fill", star)}>{props.icon}</Fill>
+                            <Fill {...slots("fill", star)}>
+                                {props.icon ?? <RatingStarIcon filled />}
+                            </Fill>
                         </Show>
                         <Show when={fill() === "half"}>
                             <HalfFill {...slots("halfFill", star)}>
-                                {props.icon}
+                                {props.icon ?? <RatingStarIcon filled />}
                             </HalfFill>
                         </Show>
                     </Item>
@@ -258,7 +273,7 @@ function ReadyMade(props: RatingProps): JSX.Element {
                 {(label) => <Label {...slots("label")}>{label()}</Label>}
             </Present>
             <Control {...slots("control")}>
-                <Stars icon={props.icon ?? <StarIcon />} slots={slots} />
+                <Stars icon={props.icon} slots={slots} />
             </Control>
         </Root>
     );

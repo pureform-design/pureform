@@ -45,6 +45,7 @@ import {
 } from "solid-js";
 
 import { CloseIcon, ToastIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { useMachineButton } from "../interaction";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
@@ -309,15 +310,19 @@ function Toaster(props: ToasterProps): JSX.Element {
                     type: type(),
                     index: index(),
                 }));
+                const statusIcon = useIcon("toast", type, () => ({
+                    fallback: () => <ToastIcon type={type()} />,
+                }));
+                const closeIcon = useIcon("toast", "close", {
+                    fallback: () => <CloseIcon />,
+                });
                 return (
                     <Root
                         toast={item()}
                         index={index()}
                         {...(slots("root", toast) as object)}
                     >
-                        <Icon {...slots("icon", toast)}>
-                            <ToastIcon type={type()} />
-                        </Icon>
+                        <Icon {...slots("icon", toast)}>{statusIcon()}</Icon>
                         <Present value={item().title}>
                             {(content) => (
                                 <Title {...slots("title", toast)}>
@@ -342,7 +347,7 @@ function Toaster(props: ToasterProps): JSX.Element {
                                 aria-label={props.closeLabel ?? "Dismiss"}
                                 {...slots("closeTrigger", toast)}
                             >
-                                <CloseIcon />
+                                {closeIcon()}
                             </CloseTrigger>
                         </Show>
                     </Root>

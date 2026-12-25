@@ -28,6 +28,7 @@ import { type ElementType, type ReactNode, useId, useState } from "react";
 import { useControllable } from "../controllable";
 import { useFieldsetDisabled, useFormReset } from "../form";
 import { StarIcon } from "../glyphs";
+import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
@@ -204,6 +205,14 @@ export type RatingProps = Omit<
     SlotKeyedProps<Anatomy, never, RatingInstances> &
     RatingContentProps<ReactNode>;
 
+function RatingStarIcon({
+    filled,
+}: {
+    readonly filled?: boolean | undefined;
+}): ReactNode {
+    return useIcon("rating", "star", { filled, fallback: <StarIcon /> });
+}
+
 /** Each star of the ready-made rating, filled by the machine's item state. */
 function Stars(props: {
     readonly icon: ReactNode;
@@ -223,13 +232,17 @@ function Stars(props: {
             : undefined;
         return (
             <Item key={index} index={index} {...slot("item", star)}>
-                <Icon {...slot("icon", star)}>{props.icon}</Icon>
+                <Icon {...slot("icon", star)}>
+                    {props.icon ?? <RatingStarIcon />}
+                </Icon>
                 {fill === "full" ? (
-                    <Fill {...slot("fill", star)}>{props.icon}</Fill>
+                    <Fill {...slot("fill", star)}>
+                        {props.icon ?? <RatingStarIcon filled />}
+                    </Fill>
                 ) : null}
                 {fill === "half" ? (
                     <HalfFill {...slot("halfFill", star)}>
-                        {props.icon}
+                        {props.icon ?? <RatingStarIcon filled />}
                     </HalfFill>
                 ) : null}
             </Item>
@@ -257,7 +270,7 @@ function ReadyMade(props: RatingProps): ReactNode {
                 <Label {...slot("label")}>{label}</Label>
             ) : null}
             <Control {...slot("control")}>
-                <Stars icon={icon ?? <StarIcon />} slot={slot} />
+                <Stars icon={icon} slot={slot} />
             </Control>
         </Root>
     );
