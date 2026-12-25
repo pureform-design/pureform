@@ -250,4 +250,32 @@ describe("icon resolution, validation, and merging", () => {
             mergedAgain.themes?.brand?.components?.snackbar?.icons?.close,
         ).toEqual(iconRef("check"));
     });
+
+    it("merges icon dictionaries by key even when an icon is named 'value'", () => {
+        const base = makeConfig({
+            icons: {
+                value: icon("M0 0"),
+                close: icon("M1 1"),
+            },
+        });
+        const merged = mergeConfigs(base, {
+            icons: {
+                check: icon("M2 2"),
+            },
+        });
+        expect(merged.icons?.value).toEqual(icon("M0 0"));
+        expect(merged.icons?.close).toEqual(icon("M1 1"));
+        expect(merged.icons?.check).toEqual(icon("M2 2"));
+    });
+
+    it("uses own-property checks when resolving theme icons with prototype key names", () => {
+        const config = makeConfig({
+            icons: {
+                constructor: icon("M0 0"),
+            },
+        });
+        expect(resolveIcon(config, iconRef("constructor"), {})).toEqual(
+            icon("M0 0"),
+        );
+    });
 });

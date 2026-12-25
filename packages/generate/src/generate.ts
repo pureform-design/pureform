@@ -511,11 +511,17 @@ const generateUnlocked = async <Options = Record<string, unknown>>(
             "pureform: overridableTokens selects no token, so provider overrides don't complete.",
         );
     }
+    const semanticIcons = new Set<string>(Object.keys(config.icons ?? {}));
+    for (const override of Object.values(config.themes ?? {})) {
+        for (const name of Object.keys(override.icons ?? {})) {
+            semanticIcons.add(name);
+        }
+    }
     declarations = registryDeclarations(
         entries,
         Object.keys(config.springs ?? {}),
         overridable,
-        Object.keys(config.icons ?? {}),
+        [...semanticIcons],
     );
     if (writeDeclarations) add(DECLARATIONS_FILE, declarations);
 

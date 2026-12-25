@@ -22,12 +22,22 @@ const toResolvedIcon = (node: IconNode): ResolvedIcon => ({
     ...(node.fallback !== undefined ? { fallback: node.fallback } : {}),
 });
 
-/** Whether a config declares any semantic icons or component icon roles. */
+/** Whether a config declares any semantic icons or component icon roles (in base or named themes). */
 export const hasNativeIcons = (config: CoreConfig): boolean =>
     (config.icons !== undefined && Object.keys(config.icons).length > 0) ||
     Object.values(config.components).some(
         (spec) =>
             spec.icons !== undefined && Object.keys(spec.icons).length > 0,
+    ) ||
+    Object.values(config.themes ?? {}).some(
+        (theme) =>
+            (theme.icons !== undefined &&
+                Object.keys(theme.icons).length > 0) ||
+            Object.values(theme.components ?? {}).some(
+                (compOverride) =>
+                    compOverride.icons !== undefined &&
+                    Object.keys(compOverride.icons).length > 0,
+            ),
     );
 
 const resolveThemeTable = (
@@ -38,13 +48,16 @@ const resolveThemeTable = (
         ...config.icons,
         ...override?.icons,
     };
-    const semantic: Record<string, ResolvedIcon> = {};
+    const semantic: Record<string, ResolvedIcon> = Object.create(null);
     for (const [name, entry] of Object.entries(mergedSemanticEntries)) {
         const node = resolveIcon(config, tokenValue(entry), override?.icons);
         semantic[name] = toResolvedIcon(node);
     }
 
-    const components: Record<string, Record<string, ResolvedIcon>> = {};
+    const components: Record<
+        string,
+        Record<string, ResolvedIcon>
+    > = Object.create(null);
     for (const [cmp, spec] of Object.entries(config.components)) {
         const mergedRoles = {
             ...spec.icons,
@@ -52,7 +65,7 @@ const resolveThemeTable = (
         };
         const entries = Object.entries(mergedRoles);
         if (entries.length === 0) continue;
-        const resolved: Record<string, ResolvedIcon> = {};
+        const resolved: Record<string, ResolvedIcon> = Object.create(null);
         for (const [role, entry] of entries) {
             const decl = iconDeclaration(entry);
             const node = resolveIcon(config, decl.value, override?.icons);
@@ -68,9 +81,10 @@ const resolveThemeTable = (
 export const precomputeIcons = (
     config: CoreConfig,
 ): Record<string, NativeIconTable> => {
-    const tables: Record<string, NativeIconTable> = {
-        base: resolveThemeTable(config),
-    };
+    const tables: Record<string, NativeIconTable> = Object.assign(
+        Object.create(null),
+        { base: resolveThemeTable(config) },
+    );
     for (const [themeName, override] of Object.entries(config.themes ?? {})) {
         tables[themeName] = resolveThemeTable(config, override);
     }

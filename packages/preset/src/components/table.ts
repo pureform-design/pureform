@@ -186,7 +186,6 @@ export const createTable = <D extends string = MaterialDensity>(
             tokens,
             icons: {
                 sortAsc: iconRef("arrowUpward"),
-                sortDesc: iconRef("arrowDownward"),
             },
             slots: [
                 "root",

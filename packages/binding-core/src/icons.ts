@@ -99,12 +99,23 @@ export const lookupProviderIcon = <TEntry>(
     semantic: string = role,
 ): TEntry | undefined => {
     const record = icons as Readonly<Record<string, unknown>>;
-    const components = record.components as
-        | Readonly<Record<string, Readonly<Record<string, TEntry>>>>
-        | undefined;
-    const componentOverride = components?.[component]?.[role];
+    const components = Object.hasOwn(record, "components")
+        ? (record.components as
+              | Readonly<Record<string, Readonly<Record<string, TEntry>>>>
+              | undefined)
+        : undefined;
+    const compRoles =
+        components && Object.hasOwn(components, component)
+            ? components[component]
+            : undefined;
+    const componentOverride =
+        compRoles && Object.hasOwn(compRoles, role)
+            ? compRoles[role]
+            : undefined;
     if (componentOverride !== undefined) return componentOverride;
-    if (semantic === "components") return undefined;
+    if (semantic === "components" || !Object.hasOwn(record, semantic)) {
+        return undefined;
+    }
     return record[semantic] as TEntry | undefined;
 };
 

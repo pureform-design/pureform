@@ -108,59 +108,61 @@ describe("panda-adapter icons", () => {
 
         const root = globalCss[":root"]!;
         expect(root.colorScheme).toBe("light dark");
-        expect(root["--pf-icon-close"]).toMatch(/^url\("data:image\/svg\+xml,/);
-        expect(root["--pf-icon-close"]).toContain("M19 6.41");
-        expect(root["--pf-icon-star-filled"]).toContain("M12 17Z");
-        expect(root["--pf-icon-snackbar-close"]).toBe("var(--pf-icon-close)");
-        expect(root["--pf-icon-snackbar-close-filled"]).toBe(
-            "var(--pf-icon-close-filled, var(--pf-icon-close))",
+        expect(root["--pf-icon-s-close"]).toMatch(
+            /^url\("data:image\/svg\+xml,/,
         );
-        expect(root["--pf-icon-snackbar-badge"]).toContain("M1 1");
+        expect(root["--pf-icon-s-close"]).toContain("M19 6.41");
+        expect(root["--pf-icon-sf-star"]).toContain("M12 17Z");
+        expect(root["--pf-icon-c-snackbar--close"]).toBe(
+            "var(--pf-icon-s-close)",
+        );
+        expect(root["--pf-icon-cf-snackbar--close"]).toBe(
+            "var(--pf-icon-sf-close, var(--pf-icon-s-close))",
+        );
+        expect(root["--pf-icon-c-snackbar--badge"]).toContain("M1 1");
     });
 
-    it("emits theme icon overrides under default and custom themeAttribute with filledPath and re-declared iconRef vars", () => {
+    it("emits theme icon overrides under data-panda-theme with filledPath and re-declared iconRef vars", () => {
         const defaultPreset = compilePreset(iconConfig());
         const defaultTheme = (
             defaultPreset.globalCss as Record<string, Record<string, string>>
         )["[data-panda-theme=compact]"]!;
 
         expect(defaultTheme["--components-snackbar-radius"]).toBe("4px");
-        expect(defaultTheme["--pf-icon-close"]).toContain("M2 2");
-        expect(defaultTheme["--pf-icon-close-filled"]).toBe(
-            "var(--pf-icon-close)",
+        expect(defaultTheme["--pf-icon-s-close"]).toContain("M2 2");
+        expect(defaultTheme["--pf-icon-sf-close"]).toBe(
+            "var(--pf-icon-s-close)",
         );
-        expect(defaultTheme["--pf-icon-star"]).toContain("M3 3");
-        expect(defaultTheme["--pf-icon-star-filled"]).toContain("M3 3Z");
-        expect(defaultTheme["--pf-icon-snackbar-close"]).toBe(
-            "var(--pf-icon-close)",
+        expect(defaultTheme["--pf-icon-s-star"]).toContain("M3 3");
+        expect(defaultTheme["--pf-icon-sf-star"]).toContain("M3 3Z");
+        expect(defaultTheme["--pf-icon-c-snackbar--close"]).toBe(
+            "var(--pf-icon-s-close)",
         );
-        expect(defaultTheme["--pf-icon-snackbar-close-filled"]).toBe(
-            "var(--pf-icon-close-filled, var(--pf-icon-close))",
+        expect(defaultTheme["--pf-icon-cf-snackbar--close"]).toBe(
+            "var(--pf-icon-sf-close, var(--pf-icon-s-close))",
         );
-        expect(defaultTheme["--pf-icon-snackbar-badge"]).toBe(
-            "var(--pf-icon-star)",
+        expect(defaultTheme["--pf-icon-c-snackbar--badge"]).toBe(
+            "var(--pf-icon-s-star)",
         );
-        expect(defaultTheme["--pf-icon-snackbar-badge-filled"]).toBe(
-            "var(--pf-icon-star-filled, var(--pf-icon-star))",
+        expect(defaultTheme["--pf-icon-cf-snackbar--badge"]).toBe(
+            "var(--pf-icon-sf-star, var(--pf-icon-s-star))",
         );
 
-        const customPreset = compilePreset(iconConfig(), {
-            themeAttribute: "data-pf-theme",
+        const prefixedPreset = compilePreset(iconConfig(), {
             tokenPrefix: "app",
         });
-        const customGlobal = customPreset.globalCss as Record<
+        const prefixedGlobal = prefixedPreset.globalCss as Record<
             string,
             Record<string, string>
         >;
-        expect(customGlobal["[data-panda-theme=compact]"]).toBeUndefined();
         expect(
-            customGlobal["[data-pf-theme=compact]"]!["--app-icon-close"],
+            prefixedGlobal["[data-panda-theme=compact]"]!["--app-icon-s-close"],
         ).toContain("M2 2");
         expect(
-            customGlobal["[data-pf-theme=compact]"]![
-                "--app-icon-snackbar-close"
+            prefixedGlobal["[data-panda-theme=compact]"]![
+                "--app-icon-c-snackbar--close"
             ],
-        ).toBe("var(--app-icon-close)");
+        ).toBe("var(--app-icon-s-close)");
     });
 
     it("omits icon CSS and cssIcons when config has no icons, and sets cssIcons: true when icons exist", async () => {
@@ -174,10 +176,8 @@ describe("panda-adapter icons", () => {
         const plainOutput = await codegen.codegen(codegenContext(plain));
         expect(plainOutput.cssIcons).toBeUndefined();
 
-        const iconOutput = await codegen.codegen(
-            codegenContext(iconConfig(), { themeAttribute: "data-pf-theme" }),
-        );
+        const iconOutput = await codegen.codegen(codegenContext(iconConfig()));
         expect(iconOutput.cssIcons).toBe(true);
-        expect(iconOutput.themeAttribute).toBe("data-pf-theme");
+        expect(iconOutput.themeAttribute).toBe("data-panda-theme");
     });
 });

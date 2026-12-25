@@ -81,7 +81,7 @@ export const registryIndex = (
             ),
         ...(platform === "native" && iconsModule
             ? [
-                  `import { icons } from ${JSON.stringify(moduleSpecifier(iconsModule))};`,
+                  `import { icons as _pfIcons } from ${JSON.stringify(moduleSpecifier(iconsModule))};`,
               ]
             : []),
     ];
@@ -93,7 +93,9 @@ export const registryIndex = (
             : `        ${entry.name}: { lazy: () => ${load}.then((module) => module.${entry.exportName}) },`;
     });
     const names = entries.map((entry) => JSON.stringify(entry.name));
-    const nativeOptions = iconsModule ? "{ version, icons }" : "{ version }";
+    const nativeOptions = iconsModule
+        ? "{ version, icons: _pfIcons }"
+        : "{ version }";
     return [
         `import { ${create} } from ${JSON.stringify(from)};`,
         ...(imports.length > 0 ? ["", ...imports] : []),

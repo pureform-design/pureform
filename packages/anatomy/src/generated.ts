@@ -6499,11 +6499,6 @@ export const dataTableAnatomy = {
     ],
     icons: {
         sortAsc: { name: "sortAsc", semantic: "arrowUpward", mirror: false },
-        sortDesc: {
-            name: "sortDesc",
-            semantic: "arrowDownward",
-            mirror: false,
-        },
     },
     variants: {
         stickyHeader: ["true", "false"],

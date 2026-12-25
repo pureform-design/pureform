@@ -81,33 +81,33 @@ describe("tailwind-adapter icons", () => {
         expect(css).toContain(
             "mask-image: var(--pf-icon-filled, var(--pf-icon));",
         );
-        expect(css).toContain("--pf-icon-close: url(");
+        expect(css).toContain("--pf-icon-s-close: url(");
         expect(css).toContain("M19 6.41");
-        expect(css).toContain("--pf-icon-star-filled: url(");
+        expect(css).toContain("--pf-icon-sf-star: url(");
         expect(css).toContain("M12 17Z");
         expect(css).toContain(
-            "--pf-icon-snackbar-close: var(--pf-icon-close);",
+            "--pf-icon-c-snackbar--close: var(--pf-icon-s-close);",
         );
         expect(css).toContain(
-            "--pf-icon-snackbar-close-filled: var(--pf-icon-close-filled, var(--pf-icon-close));",
+            "--pf-icon-cf-snackbar--close: var(--pf-icon-sf-close, var(--pf-icon-s-close));",
         );
-        expect(css).toContain("--pf-icon-snackbar-badge: url(");
+        expect(css).toContain("--pf-icon-c-snackbar--badge: url(");
 
         // Theme overrides under default `data-theme` including filledPath and re-declared iconRef vars.
         const themeBlock = css.match(/\[data-theme="compact"\] \{[^}]*\}/)?.[0];
         expect(themeBlock).toBeDefined();
-        expect(themeBlock).toContain("--pf-icon-close: url(");
+        expect(themeBlock).toContain("--pf-icon-s-close: url(");
         expect(themeBlock).toContain("M2 2");
         expect(themeBlock).toContain(
-            "--pf-icon-close-filled: var(--pf-icon-close);",
+            "--pf-icon-sf-close: var(--pf-icon-s-close);",
         );
-        expect(themeBlock).toContain("--pf-icon-star-filled: url(");
+        expect(themeBlock).toContain("--pf-icon-sf-star: url(");
         expect(themeBlock).toContain("M3 3Z");
         expect(themeBlock).toContain(
-            "--pf-icon-snackbar-close: var(--pf-icon-close);",
+            "--pf-icon-c-snackbar--close: var(--pf-icon-s-close);",
         );
         expect(themeBlock).toContain(
-            "--pf-icon-snackbar-badge: var(--pf-icon-star);",
+            "--pf-icon-c-snackbar--badge: var(--pf-icon-s-star);",
         );
 
         // Verify Tailwind's compiler preserves the icon rules intact.
@@ -117,7 +117,7 @@ describe("tailwind-adapter icons", () => {
         });
         const built = compiler.build([]);
         expect(built).toContain("[data-pf-icon]");
-        expect(built).toContain("--pf-icon-close:");
+        expect(built).toContain("--pf-icon-s-close:");
     });
 
     it("emits theme icon overrides under custom themeAttribute", () => {
@@ -130,10 +130,10 @@ describe("tailwind-adapter icons", () => {
             /\[data-pf-theme="compact"\] \{[^}]*\}/,
         )?.[0];
         expect(themeBlock).toBeDefined();
-        expect(themeBlock).toContain("--app-icon-close: url(");
+        expect(themeBlock).toContain("--app-icon-s-close: url(");
         expect(themeBlock).toContain("M2 2");
         expect(themeBlock).toContain(
-            "--app-icon-snackbar-close: var(--app-icon-close);",
+            "--app-icon-c-snackbar--close: var(--app-icon-s-close);",
         );
     });
 

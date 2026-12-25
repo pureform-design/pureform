@@ -2,7 +2,7 @@ import { defineConfig, defineSlotComponent } from "@pureform/core";
 import { hex, icon, iconRef } from "@pureform/core/ast";
 import { describe, expect, it } from "vitest";
 
-import { precomputeIcons } from "./icons";
+import { hasNativeIcons, precomputeIcons } from "./icons";
 
 describe("precomputeIcons", () => {
     it("pre-resolves base and themed icons into flat O(1) lookup tables", () => {
@@ -54,5 +54,21 @@ describe("precomputeIcons", () => {
             paths: ["M2 2"],
             fallback: "x",
         });
+    });
+
+    it("detects theme-only icons in hasNativeIcons and uses null-prototype dictionaries", () => {
+        const config = defineConfig({
+            tokens: { colors: { primary: hex("#6750a4") } },
+            semanticTokens: {},
+            components: {},
+            themes: {
+                compact: { icons: { close: icon("M0 0") } },
+            },
+        });
+        expect(hasNativeIcons(config)).toBe(true);
+        const tables = precomputeIcons(config);
+        expect(Object.getPrototypeOf(tables)).toBeNull();
+        expect(Object.getPrototypeOf(tables.compact!.semantic)).toBeNull();
+        expect(Object.getPrototypeOf(tables.compact!.components)).toBeNull();
     });
 });

@@ -10,7 +10,7 @@ import type { CodegenContext } from "@pureform/generate";
 import { factoryModule, recipeFile, tokenVars } from "./codegen/factory";
 import { staticCssModule } from "./codegen/static-css";
 import type { StaticCssRule } from "./codegen/static-css";
-import { themeAttributeOf } from "./options";
+import { THEME_ATTRIBUTE } from "./options";
 
 export { factoryModule, recipeFile, tokenVars } from "./codegen/factory";
 export type { FactoryModuleInput } from "./codegen/factory";
@@ -30,8 +30,6 @@ export interface PandaCodegenOptions {
     /** The prefix of the token vars, which providers write for token overrides and runtime
      *  themes and a spring role's instance vars read. Default `pandaPrefix`. */
     tokenPrefix?: string;
-    /** The attribute named themes scope under. Default `"data-panda-theme"`. */
-    themeAttribute?: string;
 }
 
 // The token vars' prefix: the app's own, else Panda's.
@@ -105,7 +103,7 @@ export const codegen = defineCodegen<PandaCodegenOptions>({
                     ),
                 },
             ],
-            themeAttribute: themeAttributeOf(context.options),
+            themeAttribute: THEME_ATTRIBUTE,
             vars: {
                 prefix: context.options.prefix,
                 tokenPrefix,

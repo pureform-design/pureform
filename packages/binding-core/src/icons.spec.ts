@@ -48,6 +48,14 @@ describe("provider icons helpers", () => {
                 "copy",
             ),
         ).toBeUndefined();
+        expect(
+            lookupProviderIcon(
+                EMPTY_PROVIDER_ICONS,
+                "copyButton",
+                "copy",
+                "toString",
+            ),
+        ).toBeUndefined();
     });
 
     it("includes composite component icon roles in IconComponentName, IconRoleFor, and ComponentIconOverrides", () => {

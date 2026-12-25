@@ -161,9 +161,11 @@ export const resolveIconRef = (
         );
     }
     const entry =
-        themeIcons && name in themeIcons
+        themeIcons && Object.hasOwn(themeIcons, name)
             ? themeIcons[name]
-            : config.icons?.[name];
+            : config.icons && Object.hasOwn(config.icons, name)
+              ? config.icons[name]
+              : undefined;
     if (entry === undefined) {
         const nearest =
             config.icons !== undefined || themeIcons !== undefined

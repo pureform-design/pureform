@@ -92,21 +92,28 @@ const isPlainRecord = (v: unknown): v is Record<string, unknown> =>
     v !== null && typeof v === "object" && !Array.isArray(v);
 
 // A node is atomic for merge purposes if it carries a `type` discriminant (a ValueNode or
-// IconValue), a `$value` sentinel (a metadata envelope), a `kind` discriminant (a component
-// spec), or is an `IconDeclaration` (`{ value: IconNode | IconRefNode, ... }`).
+// IconValue), a `$value` sentinel (a metadata envelope), or a `kind` discriminant (a component
+// spec). Inside an `icons` dictionary, individual `IconDeclaration` entries (`{ value, ... }`)
+// are also atomic, whereas the dictionary itself merges by key even if it contains an icon named
+// `value`.
 const isIconValueObject = (v: unknown): boolean =>
     isPlainRecord(v) && (v.type === "icon" || v.type === "iconRef");
 
-const isAtomic = (v: Record<string, unknown>): boolean =>
+const isAtomic = (v: Record<string, unknown>, inIconsDict: boolean): boolean =>
     typeof v.type === "string" ||
     "$value" in v ||
     typeof v.kind === "string" ||
-    isIconValueObject(v.value);
+    (inIconsDict && Object.hasOwn(v, "value") && isIconValueObject(v.value));
 
-const mergeValue = (a: unknown, b: unknown): unknown => {
+const mergeValue = (a: unknown, b: unknown, inIconsDict = false): unknown => {
     if (b === undefined) return a;
-    if (isPlainRecord(a) && isPlainRecord(b) && !isAtomic(a) && !isAtomic(b)) {
-        return mergeRecords(a, b);
+    if (
+        isPlainRecord(a) &&
+        isPlainRecord(b) &&
+        !isAtomic(a, inIconsDict) &&
+        !isAtomic(b, inIconsDict)
+    ) {
+        return mergeRecords(a, b, inIconsDict);
     }
     // Arrays, nodes, envelopes, specs, and scalars: the later value replaces.
     return b;
@@ -115,10 +122,23 @@ const mergeValue = (a: unknown, b: unknown): unknown => {
 const mergeRecords = (
     a: Record<string, unknown>,
     b: Record<string, unknown>,
+    inIconsDict = false,
 ): Record<string, unknown> => {
     const out: Record<string, unknown> = { ...a };
     for (const [key, value] of Object.entries(b)) {
-        out[key] = key in out ? mergeValue(out[key], value) : value;
+        if (
+            !inIconsDict &&
+            key === "icons" &&
+            Object.hasOwn(out, key) &&
+            isPlainRecord(out[key]) &&
+            isPlainRecord(value)
+        ) {
+            out[key] = mergeRecords(out[key], value, true);
+        } else {
+            out[key] = Object.hasOwn(out, key)
+                ? mergeValue(out[key], value, inIconsDict)
+                : value;
+        }
     }
     return out;
 };

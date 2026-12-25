@@ -18,7 +18,7 @@ import {
     usesColorScheme,
 } from "@pureform/css-lowering";
 
-import { pandaContext, themeAttributeOf, tokenCurly } from "./options";
+import { THEME_ATTRIBUTE, pandaContext, tokenCurly } from "./options";
 import type { CompileCtx, CompileOptions } from "./options";
 import { compileRecipes } from "./recipes";
 import {
@@ -145,7 +145,6 @@ const themeGlobalVars = (
     options: CompileOptions,
 ) => {
     const tokenPrefix = options.tokenPrefix ?? options.pandaPrefix;
-    const attr = themeAttributeOf(options);
     const rules: Record<string, Record<string, string>> = {};
     for (const [name, override] of Object.entries(config.themes ?? {})) {
         const vars = {
@@ -153,7 +152,7 @@ const themeGlobalVars = (
             ...compileThemeIconVars(override, config, tokenPrefix),
         };
         if (Object.keys(vars).length > 0) {
-            rules[`[${attr}=${name}]`] = vars;
+            rules[`[${THEME_ATTRIBUTE}=${name}]`] = vars;
         }
     }
     return Object.keys(rules).length > 0 ? rules : undefined;

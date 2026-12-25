@@ -5,27 +5,32 @@ import { describe, expect, it } from "vitest";
 import {
     compileIconVars,
     compileThemeIconVars,
+    componentFilledIconVarName,
     componentIconVarName,
+    filledIconVarName,
+    hasConfigIcons,
     iconVarName,
     svgDataUri,
 } from "./icons";
 
 describe("CSS-native icon lowering", () => {
-    it("encodes SVG paths into a data URI and handles multiple paths", () => {
-        const uri = svgDataUri(["M0 0", "M1 1"], "0 0 16 16");
+    it("encodes SVG paths into a data URI, preserves whitespace separators, and handles multiple paths", () => {
+        const uri = svgDataUri(["M0\n0", "M1\r\n1"], "0 0 16 16");
         expect(uri).toMatch(/^url\("data:image\/svg\+xml,%3Csvg /);
         expect(uri).toContain("viewBox=%220 0 16 16%22");
         expect(uri).toContain("d=%22M0 0%22");
         expect(uri).toContain("d=%22M1 1%22");
     });
 
-    it("emits semantic and component icon CSS vars with ref forwarding and filled variants", () => {
+    it("emits disjoint semantic, component, and filled icon CSS vars with ref forwarding", () => {
         const config = defineConfig({
             tokens: { colors: { primary: hex("#6750a4") } },
             semanticTokens: {},
             icons: {
                 close: icon("M19 6.41", { fallback: "×" }),
+                "snackbar-close": icon("M5 5"),
                 star: icon("M12 17", { filledPath: "M12 17Z", fallback: "★" }),
+                "star-filled": icon("M8 8"),
             },
             components: {
                 snackbar: defineSlotComponent({
@@ -58,42 +63,54 @@ describe("CSS-native icon lowering", () => {
         expect(baseVars[iconVarName("close")]).toMatch(
             /^url\("data:image\/svg\+xml,/,
         );
-        expect(baseVars[`${iconVarName("star")}-filled`]).toContain("M12 17Z");
+        expect(baseVars[iconVarName("snackbar-close")]).toContain("M5 5");
+        expect(baseVars[filledIconVarName("star")]).toContain("M12 17Z");
+        expect(baseVars[iconVarName("star-filled")]).toContain("M8 8");
         expect(baseVars[componentIconVarName("snackbar", "close")]).toBe(
-            "var(--pf-icon-close)",
+            "var(--pf-icon-s-close)",
         );
-        expect(
-            baseVars[`${componentIconVarName("snackbar", "close")}-filled`],
-        ).toBe("var(--pf-icon-close-filled, var(--pf-icon-close))");
+        expect(baseVars[componentFilledIconVarName("snackbar", "close")]).toBe(
+            "var(--pf-icon-sf-close, var(--pf-icon-s-close))",
+        );
         expect(baseVars[componentIconVarName("snackbar", "badge")]).toContain(
             "M1 1",
         );
 
         const themeVars = compileThemeIconVars(config.themes!.compact!, config);
-        expect(themeVars["--pf-icon-close"]).toContain("M2 2");
-        expect(themeVars["--pf-icon-close-filled"]).toBe(
-            "var(--pf-icon-close)",
-        );
+        expect(themeVars["--pf-icon-s-close"]).toContain("M2 2");
+        expect(themeVars["--pf-icon-sf-close"]).toBe("var(--pf-icon-s-close)");
         // Component refs targeting an overridden semantic icon are re-declared on the theme
         // selector so nested `[data-theme="..."]` wrappers recompute `var(...)` instead of
         // inheriting `:root`'s computed value.
-        expect(themeVars["--pf-icon-snackbar-close"]).toBe(
-            "var(--pf-icon-close)",
+        expect(themeVars["--pf-icon-c-snackbar--close"]).toBe(
+            "var(--pf-icon-s-close)",
         );
-        expect(themeVars["--pf-icon-snackbar-close-filled"]).toBe(
-            "var(--pf-icon-close-filled, var(--pf-icon-close))",
+        expect(themeVars["--pf-icon-cf-snackbar--close"]).toBe(
+            "var(--pf-icon-sf-close, var(--pf-icon-s-close))",
         );
-        expect(themeVars["--pf-icon-snackbar-badge"]).toBe(
-            "var(--pf-icon-star)",
+        expect(themeVars["--pf-icon-c-snackbar--badge"]).toBe(
+            "var(--pf-icon-s-star)",
         );
-        expect(themeVars["--pf-icon-snackbar-badge-filled"]).toBe(
-            "var(--pf-icon-star-filled, var(--pf-icon-star))",
+        expect(themeVars["--pf-icon-cf-snackbar--badge"]).toBe(
+            "var(--pf-icon-sf-star, var(--pf-icon-s-star))",
         );
 
         const prefixed = compileIconVars(config, "app");
-        expect(prefixed["--app-icon-close"]).toBeDefined();
-        expect(prefixed["--app-icon-snackbar-close"]).toBe(
-            "var(--app-icon-close)",
+        expect(prefixed["--app-icon-s-close"]).toBeDefined();
+        expect(prefixed["--app-icon-c-snackbar--close"]).toBe(
+            "var(--app-icon-s-close)",
         );
+    });
+
+    it("detects theme-only icons in hasConfigIcons", () => {
+        const config = defineConfig({
+            tokens: { colors: { primary: hex("#6750a4") } },
+            semanticTokens: {},
+            components: {},
+            themes: {
+                compact: { icons: { close: icon("M0 0") } },
+            },
+        });
+        expect(hasConfigIcons(config)).toBe(true);
     });
 });

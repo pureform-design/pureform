@@ -34,9 +34,9 @@ describe("compileCss icons", () => {
         const css = compileCss(config, { themeAttribute: "data-pf-theme" });
         expect(css).toContain("[data-pf-icon]");
         expect(css).toContain("mask-image: var(--pf-icon);");
-        expect(css).toContain("--pf-icon-close: url(");
+        expect(css).toContain("--pf-icon-s-close: url(");
         expect(css).toContain(
-            "--pf-icon-snackbar-close: var(--pf-icon-close);",
+            "--pf-icon-c-snackbar--close: var(--pf-icon-s-close);",
         );
         expect(css).toContain('[data-pf-theme="compact"]');
         expect(css).toContain("M2 2");

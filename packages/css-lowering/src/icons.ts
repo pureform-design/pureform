@@ -22,8 +22,9 @@ const encodeSvg = (svg: string): string =>
         .replaceAll("#", "%23")
         .replaceAll("<", "%3C")
         .replaceAll(">", "%3E")
-        .replaceAll("\n", "")
-        .replaceAll("\r", "");
+        .replaceAll("\r\n", " ")
+        .replaceAll("\n", " ")
+        .replaceAll("\r", " ");
 
 /** Format SVG path(s) and viewBox as a CSS `url("data:image/svg+xml,...")` value. */
 export const svgDataUri = (
@@ -38,50 +39,72 @@ export const svgDataUri = (
 };
 
 /** CSS custom property name for a semantic icon in `CoreConfig.icons`.
- *  Default prefix is `"pf"`: `iconVarName("close")` → `"--pf-icon-close"`. */
+ *  Uses the disjoint `icon-s-` namespace so semantic names never collide with component roles
+ *  (`icon-c-`) or filled variants (`icon-sf-` / `icon-cf-`). */
 export const iconVarName = (name: string, tokenPrefix?: string): string =>
-    `--${tokenPrefix || "pf"}-icon-${hyphenate(name)}`;
+    `--${tokenPrefix || "pf"}-icon-s-${hyphenate(name)}`;
+
+/** CSS custom property name for the filled variant of a semantic icon. */
+export const filledIconVarName = (name: string, tokenPrefix?: string): string =>
+    `--${tokenPrefix || "pf"}-icon-sf-${hyphenate(name)}`;
 
 /** CSS custom property name for a component's icon role.
- *  `componentIconVarName("snackbar", "close")` → `"--pf-icon-snackbar-close"`. */
+ *  Uses the disjoint `icon-c-` namespace with `--` separating component and role. */
 export const componentIconVarName = (
     component: string,
     role: string,
     tokenPrefix?: string,
 ): string =>
-    `--${tokenPrefix || "pf"}-icon-${hyphenate(component)}-${hyphenate(role)}`;
+    `--${tokenPrefix || "pf"}-icon-c-${hyphenate(component)}--${hyphenate(role)}`;
 
-/** Whether a config declares any semantic icons or component icon roles. */
+/** CSS custom property name for the filled variant of a component's icon role. */
+export const componentFilledIconVarName = (
+    component: string,
+    role: string,
+    tokenPrefix?: string,
+): string =>
+    `--${tokenPrefix || "pf"}-icon-cf-${hyphenate(component)}--${hyphenate(role)}`;
+
+/** Whether a config declares any semantic icons or component icon roles (in base or named themes). */
 export const hasConfigIcons = (config: CoreConfig): boolean =>
     (config.icons !== undefined && Object.keys(config.icons).length > 0) ||
     Object.values(config.components).some(
         (spec) =>
             spec.icons !== undefined && Object.keys(spec.icons).length > 0,
+    ) ||
+    Object.values(config.themes ?? {}).some(
+        (theme) =>
+            (theme.icons !== undefined &&
+                Object.keys(theme.icons).length > 0) ||
+            Object.values(theme.components ?? {}).some(
+                (compOverride) =>
+                    compOverride.icons !== undefined &&
+                    Object.keys(compOverride.icons).length > 0,
+            ),
     );
 
 const emitIconValue = (
     target: Record<string, string>,
     varName: string,
+    filledVarName: string,
     value: IconValue,
     tokenPrefix: string | undefined,
     isThemeOverride: boolean,
 ): void => {
     if (value.type === "iconRef") {
         const refVar = iconVarName(value.name, tokenPrefix);
+        const refFilledVar = filledIconVarName(value.name, tokenPrefix);
         target[varName] = `var(${refVar})`;
-        target[`${varName}-filled`] = `var(${refVar}-filled, var(${refVar}))`;
+        target[filledVarName] = `var(${refFilledVar}, var(${refVar}))`;
         return;
     }
     target[varName] = svgDataUri(value.path, value.viewBox);
     if (value.filledPath !== undefined) {
-        target[`${varName}-filled`] = svgDataUri(
-            value.filledPath,
-            value.viewBox,
-        );
+        target[filledVarName] = svgDataUri(value.filledPath, value.viewBox);
     } else if (isThemeOverride) {
-        // Prevent `:root`'s `-filled` custom property from leaking when a theme overrides an icon
+        // Prevent `:root`'s filled custom property from leaking when a theme overrides an icon
         // with a single-path `IconNode`.
-        target[`${varName}-filled`] = `var(${varName})`;
+        target[filledVarName] = `var(${varName})`;
     }
 };
 
@@ -97,6 +120,7 @@ export const compileIconVars = (
         emitIconValue(
             vars,
             iconVarName(name, tokenPrefix),
+            filledIconVarName(name, tokenPrefix),
             value,
             tokenPrefix,
             false,
@@ -108,6 +132,7 @@ export const compileIconVars = (
             emitIconValue(
                 vars,
                 componentIconVarName(cmp, role, tokenPrefix),
+                componentFilledIconVarName(cmp, role, tokenPrefix),
                 decl.value,
                 tokenPrefix,
                 false,
@@ -134,6 +159,7 @@ export const compileThemeIconVars = (
         emitIconValue(
             vars,
             iconVarName(name, tokenPrefix),
+            filledIconVarName(name, tokenPrefix),
             value,
             tokenPrefix,
             true,
@@ -157,6 +183,7 @@ export const compileThemeIconVars = (
                     emitIconValue(
                         vars,
                         iconVarName(name, tokenPrefix),
+                        filledIconVarName(name, tokenPrefix),
                         value,
                         tokenPrefix,
                         true,
@@ -175,6 +202,7 @@ export const compileThemeIconVars = (
             emitIconValue(
                 vars,
                 componentIconVarName(cmp, role, tokenPrefix),
+                componentFilledIconVarName(cmp, role, tokenPrefix),
                 decl.value,
                 tokenPrefix,
                 true,
@@ -186,7 +214,9 @@ export const compileThemeIconVars = (
         for (const [cmp, spec] of Object.entries(config.components)) {
             const compOverrides = override.components?.[cmp]?.icons;
             for (const [role, entry] of Object.entries(spec.icons ?? {})) {
-                if (compOverrides && role in compOverrides) continue;
+                if (compOverrides && Object.hasOwn(compOverrides, role)) {
+                    continue;
+                }
                 const decl = iconDeclaration(entry);
                 if (
                     decl.value.type === "iconRef" &&
@@ -195,6 +225,7 @@ export const compileThemeIconVars = (
                     emitIconValue(
                         vars,
                         componentIconVarName(cmp, role, tokenPrefix),
+                        componentFilledIconVarName(cmp, role, tokenPrefix),
                         decl.value,
                         tokenPrefix,
                         true,
@@ -229,7 +260,7 @@ export const ICON_BASE_RULES: Readonly<Record<string, Record<string, string>>> =
             maskImage: "var(--pf-icon-filled, var(--pf-icon))",
             WebkitMaskImage: "var(--pf-icon-filled, var(--pf-icon))",
         },
-        '[dir="rtl"] [data-pf-icon][data-pf-mirror]': {
+        "[data-pf-icon][data-pf-mirror]:dir(rtl)": {
             transform: "scaleX(-1)",
         },
     };
