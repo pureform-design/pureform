@@ -668,14 +668,50 @@ describe("portable public surfaces", () => {
     });
 });
 
+const IGNORED_SCAN_DIRS = new Set([
+    "node_modules",
+    "dist",
+    ".pureform",
+    "styled-system",
+    ".output",
+    ".solid",
+    ".vinxi",
+    ".vitest",
+    "coverage",
+    "storybook-static",
+]);
+
+const workspaceScriptFiles = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+            if (!IGNORED_SCAN_DIRS.has(entry.name)) {
+                out.push(...workspaceScriptFiles(join(dir, entry.name)));
+            }
+            continue;
+        }
+        if (/\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name)) {
+            out.push(join(dir, entry.name));
+        }
+    }
+    return out;
+};
+
 describe("no @zag-js dependencies remain in workspace", () => {
-    test("root catalog contains no @zag-js/* entries", () => {
+    test("root manifest and catalog contain no @zag-js/* entries", () => {
         const rootManifest = JSON.parse(
             readFileSync(join(root, "package.json"), "utf8"),
-        ) as { catalog?: Record<string, string> };
-        const zagEntries = Object.keys(rootManifest.catalog ?? {}).filter(
-            (name) => name.startsWith("@zag-js/"),
-        );
+        ) as Manifest & {
+            catalog?: Record<string, string>;
+            devDependencies?: Record<string, string>;
+        };
+        const zagEntries = [
+            ...Object.keys(rootManifest.catalog ?? {}),
+            ...Object.keys(rootManifest.dependencies ?? {}),
+            ...Object.keys(rootManifest.devDependencies ?? {}),
+            ...Object.keys(rootManifest.peerDependencies ?? {}),
+            ...Object.keys(rootManifest.optionalDependencies ?? {}),
+        ].filter((name) => name.startsWith("@zag-js/"));
         expect(zagEntries).toEqual([]);
     });
 
@@ -700,12 +736,12 @@ describe("no @zag-js dependencies remain in workspace", () => {
         expect(violations).toEqual([]);
     });
 
-    test("no workspace package source or test imports @zag-js/*", () => {
+    test("no workspace package source, script, config, or test imports @zag-js/*", () => {
         const zagImports: string[] = [];
         for (const [name, { path }] of workspace) {
-            const srcDir = join(root, path, "src");
-            if (!existsSync(srcDir)) continue;
-            for (const file of sourceFiles(srcDir, true)) {
+            const pkgDir = join(root, path);
+            if (!existsSync(pkgDir)) continue;
+            for (const file of workspaceScriptFiles(pkgDir)) {
                 for (const specifier of specifiers(file)) {
                     if (packageOf(specifier).startsWith("@zag-js/")) {
                         zagImports.push(

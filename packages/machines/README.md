@@ -1,9 +1,10 @@
 # @pureform/machines
 
 Framework-free, zero-DOM state machines for pureform's components, built on `@pureform/fsm-core`,
-`@pureform/fsm-host`, `@pureform/fsm-behaviors`, and `@pureform/fsm-collections`. Every machine is
-strictly platform-agnostic (no DOM types, no browser globals, no UI framework imports) and runs
-identically in Node, browsers, and React Native.
+`@pureform/fsm-host`, `@pureform/fsm-behaviors`, and `@pureform/fsm-collections`. Every machine
+compiles without DOM types or UI framework imports and runs in Node, browsers, and React Native
+(the only optional browser-global hook is `toast`'s `pauseOnPageIdle`, which attaches a
+`visibilitychange` listener on `globalThis.document` when present).
 
 Web bindings (`@pureform/solid`, `@pureform/react`) pair a machine from here with its framework
 adapter (`@pureform/fsm-solid-web` or `@pureform/fsm-react-web`) and a web DOM connector from
@@ -73,16 +74,13 @@ callback reports user actions only, with a details object.
 | `date-picker/`                                            | Zag's date picker, re-exported, with `anatomy` (the modal picker's parts), `dockedAnatomy`, `cellAnatomy` (`calendarCell`) and `toISO(value)`. The modal and docked date pickers run on it.                                                                                                                                                                 |
 | `date-input/`                                             | Zag's date input (beta), re-exported, with the date input's parts.                                                                                                                                                                                                                                                                                          |
 | `checkbox.ts`, `switch.ts`, `radio-group.ts`, `select.ts` | Zag's machines, re-exported, emitting to an interaction source; all but the checkbox's with pureform's form rules.                                                                                                                                                                                                                                          |
-| `zag-form.ts`                                             | `withFieldsetRule`: a Zag machine's fieldset tracking swapped for pureform's, and its reset dropped.                                                                                                                                                                                                                                                        |
-| `interaction/`                                            | How machines emit to an interaction source: an emitter per surface, Zag machines wrapped (`withInteraction`), handlers chained after Zag's.                                                                                                                                                                                                                 |
-| `form/`                                                   | Native defaults, form reset, and disabled fieldsets.                                                                                                                                                                                                                                                                                                        |
-| `testing/`                                                | The test harness: runs a machine with Zag's vanilla adapter. Not exported.                                                                                                                                                                                                                                                                                  |
+| `interaction/`                                            | How machines emit to an interaction source: `InteractionEmitter`, `InteractionEmitters`, event claiming, pointer-kind classification, focus-visible tracking, and `rovingIndex`.                                                                                                                                                                            |
 
 ## Public API
 
 | Import                              | Exports                                                                                                                                                                                                                                                |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@pureform/machines`                | the namespaces below, the form helpers, Zag's `Machine`, `Service`, `PropTypes`, `NormalizeProps` types, and `InteractionProps`, `ItemInteractionProps`                                                                                                |
+| `@pureform/machines`                | the machine namespaces below, `InteractionProps`, `ItemInteractionProps`, and `interaction` helpers (web form helpers live in `@pureform/fsm-web`; web `pressableItemProps` lives in `@pureform/binding-web`)                                          |
 | `@pureform/machines/button`         | `button`'s members                                                                                                                                                                                                                                     |
 | `@pureform/machines/checkbox`       | `@zag-js/checkbox`                                                                                                                                                                                                                                     |
 | `@pureform/machines/switch`         | `@zag-js/switch` (the `switchControl` namespace at the root), its `machine` with pureform's form rules                                                                                                                                                 |
@@ -117,8 +115,7 @@ callback reports user actions only, with a details object.
 | `@pureform/machines/clipboard`      | `clipboard`'s members (Zag's clipboard, wrapped)                                                                                                                                                                                                       |
 | `@pureform/machines/rating-group`   | `ratingGroup`'s members (Zag's rating group, wrapped)                                                                                                                                                                                                  |
 | `@pureform/machines/combobox`       | `combobox`'s members (Zag's combobox, wrapped)                                                                                                                                                                                                         |
-| `@pureform/machines/form`           | the form helpers                                                                                                                                                                                                                                       |
-| `@pureform/machines/interaction`    | `InteractionEmitter`, `InteractionEmitters`, `claimEvent`, `pointerKind`, `isFocusVisible`, `withInteraction`, `chainProps`, `emittersOf`, `rovingIndex`: emitting to an interaction source from a machine of your own (or React Native's `Pressable`) |
+| `@pureform/machines/interaction`    | `InteractionEmitter`, `InteractionEmitters`, `claimEvent`, `pointerKind`, `isFocusVisible`, `rovingIndex`: emitting to an interaction source from a machine of your own (or React Native's `Pressable`) |
 
 ```ts
 // or: import * as button from "@pureform/machines/button";
@@ -195,7 +192,7 @@ its own, since its API reads one).
   `interactionSource` when the prop changes. Zag hands props out as copies of plain objects, so
   the machine tracks a source by its `subscribe` function, which every copy shares.
 - **Surfaces with no machine** (a card, a list item, the snackbar's buttons) emit through
-  `pressableItemProps(props, emitter, disabled, normalize)` from `@pureform/machines/interaction`,
+  `pressableItemProps(props, emitter, disabled, normalize)` from `@pureform/binding-web`,
   with an `InteractionEmitter` the binding makes.
 - **Zag's machines** are wrapped, not changed: `withInteraction(machine, watch)` adds the
   emitters to its refs, an effect that ends them on stop, and a `watch`; `connect` chains
