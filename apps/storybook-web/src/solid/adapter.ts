@@ -4,7 +4,13 @@
 
 import { render } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
-import { createComponent, createSignal, createStore, untrack } from "solid-js";
+import {
+    createComponent,
+    createSignal,
+    createStore,
+    flush,
+    untrack,
+} from "solid-js";
 import type { Component } from "solid-js";
 
 import { registry } from "../../.pureform";
@@ -61,8 +67,12 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
             theme: { ...context.theme },
             globals: { ...context.globals },
         });
-        const draw = () =>
-            render(
+        const draw = () => {
+            // Commit pending signal/store writes before mounting: Solid 2's `render()` flushes
+            // after building the tree, so mounting while `current` or `ctx` is still pending
+            // immediately invalidates the newly mounted tree and cascades re-renders down it.
+            flush();
+            return render(
                 () =>
                     context.decorators.reduce<() => JSX.Element>(
                         (story, decorate) => () => decorate(story, ctx),
@@ -70,11 +80,12 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
                     )(),
                 el,
             );
+        };
         // Storybook puts the story's element in the document only after the story (and its
         // decorators) return it. Solid runs a machine's effects as it renders, and those that
         // find their parts by id (the ripple's layer) would find nothing in a detached element,
         // so it draws once the element is in.
-        let dispose: () => void = () => {};
+        let dispose: (() => void) | undefined;
         let disposed = false;
         let drawn = false;
         const drawOnce = () => {
@@ -86,23 +97,31 @@ export const solidAdapter: RendererAdapter<Component<any>> = {
         else queueMicrotask(drawOnce);
         return {
             update: (next: Args, nextContext: MountContext) => {
+                const nextKeys = keysOf(next);
+                const remount = nextKeys !== keys;
+                if (remount) {
+                    keys = nextKeys;
+                    if (drawn && !disposed) {
+                        const prev = dispose;
+                        dispose = undefined;
+                        prev?.();
+                    }
+                }
                 setCurrent(resolveStoryIcons({ ...next }, renderSolidIcon));
                 // Leaves, not fresh objects: only what changed notifies its readers.
                 setCtx((draft) => {
                     assignLeaves(draft.theme, nextContext.theme);
                     assignLeaves(draft.globals, nextContext.globals);
                 });
-                const nextKeys = keysOf(next);
-                if (nextKeys !== keys) {
-                    keys = nextKeys;
-                    if (!drawn) return;
-                    dispose();
+                if (drawn && !disposed && (remount || !dispose)) {
                     dispose = draw();
                 }
             },
             unmount: () => {
                 disposed = true;
-                dispose();
+                const prev = dispose;
+                dispose = undefined;
+                prev?.();
             },
         };
     },

@@ -80,6 +80,95 @@ export const Updates = {
     },
 } satisfies StoryObj;
 
+/** A key-changing update (or an update before the deferred first draw) mounts the component
+ *  once, without Solid 2's trailing `render()` flush re-evaluating the newly mounted tree. */
+export const RemountOnce = {
+    render: () => document.createElement("div"),
+    play: async ({ globals, canvasElement }) => {
+        if (globals["renderer"] !== "solid") return;
+        const context = {
+            theme: { scheme: undefined, name: undefined },
+            globals: { renderer: "solid" },
+            decorators: solidHooks.decorators,
+        };
+        let mounts = 0;
+        const Probe = (props: { label: string; extra?: string }) => {
+            mounts++;
+            const span = document.createElement("span");
+            span.textContent = `${props.label}:${props.extra ?? ""}`;
+            return span;
+        };
+
+        const host = document.createElement("div");
+        canvasElement.append(host);
+        const handle = solidAdapter.mount(
+            host,
+            Probe,
+            { label: "Save" },
+            context,
+        );
+        try {
+            await expect(mounts).toBe(1);
+            mounts = 0;
+            handle.update({ label: "Save", extra: "now" }, context);
+            await expect(mounts).toBe(1);
+            await expect(host.textContent).toBe("Save:now");
+        } finally {
+            handle.unmount();
+            host.remove();
+        }
+
+        // Detached element updated before its microtask drawOnce runs.
+        mounts = 0;
+        const detached = document.createElement("div");
+        const pending = solidAdapter.mount(
+            detached,
+            Probe,
+            { label: "Init" },
+            context,
+        );
+        try {
+            pending.update({ label: "Init", extra: "queued" }, context);
+            canvasElement.append(detached);
+            await waitFor(() => expect(detached.textContent).toBe("Init:queued"));
+            await expect(mounts).toBe(1);
+        } finally {
+            pending.unmount();
+            detached.remove();
+        }
+
+        // If a key-changing remount throws, a subsequent same-key update retries draw().
+        let shouldThrow = false;
+        const Flaky = (props: { label: string; extra?: string }) => {
+            if (shouldThrow) throw new Error("boom");
+            const span = document.createElement("span");
+            span.textContent = `${props.label}:${props.extra ?? ""}`;
+            return span;
+        };
+        const retryHost = document.createElement("div");
+        canvasElement.append(retryHost);
+        const flakyContext = { ...context, decorators: [] };
+        const flaky = solidAdapter.mount(
+            retryHost,
+            Flaky,
+            { label: "Ok" },
+            flakyContext,
+        );
+        try {
+            shouldThrow = true;
+            await expect(() =>
+                flaky.update({ label: "Ok", extra: "bad" }, flakyContext),
+            ).toThrow("boom");
+            shouldThrow = false;
+            flaky.update({ label: "Ok", extra: "recovered" }, flakyContext);
+            await expect(retryHost.textContent).toBe("Ok:recovered");
+        } finally {
+            flaky.unmount();
+            retryHost.remove();
+        }
+    },
+} satisfies StoryObj;
+
 /** The scenes (Toast's and GridList's, which take data besides props) forward the props they
  *  pass on lazily: a control changes them after the mount, with no warnings. */
 export const Scenes = {
