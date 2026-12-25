@@ -33,6 +33,7 @@ import {
     useMachine as useFsmMachine,
 } from "@pureform/fsm-solid-web";
 import * as datePicker from "@pureform/machines/date-picker";
+import { isServer } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
@@ -286,9 +287,10 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         ref: (node) => {
             setElement(node as HTMLInputElement);
         },
-        machine: () =>
-            combinePartProps([
-                omit(api().getInputProps() as Record<string, unknown>, "value"),
+        machine: () => {
+            const inputProps = api().getInputProps() as Record<string, unknown>;
+            return combinePartProps([
+                isServer ? inputProps : omit(inputProps, "value"),
                 {
                     onInput: read,
                     onFocusOut: () => setTimeout(read),
@@ -296,7 +298,8 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
                         if (event.key === "Enter") read();
                     },
                 },
-            ]),
+            ]);
+        },
         unstyled: () => props.unstyled,
         props: rest,
     });
