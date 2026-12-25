@@ -27,7 +27,7 @@ import type { SlideMotion } from "@pureform/rn-adapter/animated";
 import type { Transition } from "@pureform/rn-adapter/factory";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Animated, ScrollView, View } from "react-native";
+import { Animated, ScrollView } from "react-native";
 import type { LayoutChangeEvent, ScrollViewInstance } from "react-native";
 
 import type { MotionStyles } from "./engine";
@@ -250,8 +250,8 @@ function MonthSlide(props: {
                     : undefined
             }
         >
-            <engine.View style={slid}>
-                <View onLayout={onLayout}>{props.children}</View>
+            <engine.View style={slid} onLayout={onLayout}>
+                {props.children}
             </engine.View>
         </Animated.View>
     );
