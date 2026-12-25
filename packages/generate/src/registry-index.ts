@@ -72,6 +72,18 @@ export const registryIndex = (
     iconsModule?: string,
 ): string => {
     const [create, from] = REGISTRY_IMPORT[platform];
+    const usedBindings = new Set<string>([
+        create,
+        "version",
+        "registry",
+        "themes",
+        ...entries.filter((entry) => !entry.lazy).map((entry) => entry.name),
+    ]);
+    let iconsBinding = "_pfIcons";
+    let suffix = 1;
+    while (usedBindings.has(iconsBinding)) {
+        iconsBinding = `_pfIcons_${suffix++}`;
+    }
     const imports = [
         ...entries
             .filter((entry) => !entry.lazy)
@@ -81,7 +93,7 @@ export const registryIndex = (
             ),
         ...(platform === "native" && iconsModule
             ? [
-                  `import { icons as _pfIcons } from ${JSON.stringify(moduleSpecifier(iconsModule))};`,
+                  `import { icons as ${iconsBinding} } from ${JSON.stringify(moduleSpecifier(iconsModule))};`,
               ]
             : []),
     ];
@@ -94,7 +106,7 @@ export const registryIndex = (
     });
     const names = entries.map((entry) => JSON.stringify(entry.name));
     const nativeOptions = iconsModule
-        ? "{ version, icons: _pfIcons }"
+        ? `{ version, icons: ${iconsBinding} }`
         : "{ version }";
     return [
         `import { ${create} } from ${JSON.stringify(from)};`,
