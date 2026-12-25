@@ -288,10 +288,7 @@ function Input(props: DockedDatePickerPartProps): JSX.Element {
         },
         machine: () =>
             combinePartProps([
-                omit(
-                    api().getInputProps() as Record<string, unknown>,
-                    "value",
-                ),
+                omit(api().getInputProps() as Record<string, unknown>, "value"),
                 {
                     onInput: read,
                     onFocusOut: () => setTimeout(read),
