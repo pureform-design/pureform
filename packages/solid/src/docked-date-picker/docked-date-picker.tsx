@@ -193,6 +193,11 @@ function Root(props: DockedDatePickerRootProps): JSX.Element {
             // field is focused and the label has floated (Material's hint).
             placeholder: dateFormatHint(pickerLocale(props)),
             closeOnSelect: props.closeOnSelect ?? true,
+            preserveInvalidInput: props.preserveInvalidInput ?? false,
+            onInvalidInput: (details: datePicker.InvalidInputDetails) =>
+                props.onInvalidInput?.(details),
+            onInputValueChange: (details: datePicker.InputValueChangeDetails) =>
+                props.onInputValueChange?.(details),
             ...value(),
             onViewChange: (details: datePicker.ViewChangeDetails) => {
                 const from = lastView;

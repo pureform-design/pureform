@@ -304,6 +304,7 @@ function CloseTriggerImpl(props: {
     readonly source: ReturnType<typeof useInteractionSource>;
     readonly onPress: () => void;
     readonly onKeyDown?: ((event: WebKeyEvent) => void) | undefined;
+    readonly onBlur?: (() => void) | undefined;
 }): ReactNode {
     const nativeSlots = useNativeSlotReader("fabMenu");
     const slot = nativeSlots(props.menu);
@@ -330,8 +331,25 @@ function CloseTriggerImpl(props: {
         props.menu.icon
     );
     const handlers =
-        Platform.OS === "web" && props.onKeyDown
-            ? { ...indication.handlers, onKeyDown: props.onKeyDown }
+        Platform.OS === "web" && (props.onKeyDown || props.onBlur)
+            ? {
+                  ...indication.handlers,
+                  ...(props.onKeyDown ? { onKeyDown: props.onKeyDown } : {}),
+                  ...(props.onBlur
+                      ? {
+                            onBlur: (
+                                event: Parameters<
+                                    NonNullable<
+                                        typeof indication.handlers.onBlur
+                                    >
+                                >[0],
+                            ) => {
+                                indication.handlers.onBlur?.(event);
+                                props.onBlur?.();
+                            },
+                        }
+                      : {}),
+              }
             : indication.handlers;
     return (
         <v.closeTrigger.Pressable
@@ -412,6 +430,10 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
         selectItem(value);
     });
     const listRef = useRef<ComponentRef<typeof View>>(null);
+    const tabbedPastItems = useRef(false);
+    useEffect(() => {
+        if (!open) tabbedPastItems.current = false;
+    }, [open]);
     const listItems = (): WebElement[] =>
         Array.from(
             (listRef.current as unknown as WebElement | null)?.querySelectorAll(
@@ -425,6 +447,9 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
                 | undefined
         )?.focus?.();
     };
+    const onTriggerBlur = () => {
+        tabbedPastItems.current = false;
+    };
     // The list renders in a portal, detached from the FAB's DOM position; on the web, bridge
     // Tab/Shift+Tab between the FAB and the portaled items and let arrow keys move through them.
     const onTriggerKeyDown = (event: WebKeyEvent) => {
@@ -432,10 +457,25 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
         const enabled = listItems();
         if (enabled.length === 0) return;
         const { key, shiftKey } = event.nativeEvent;
-        if ((key === "Tab" && !shiftKey) || key === "ArrowDown") {
+        if (key === "Tab") {
+            if (!shiftKey) {
+                if (tabbedPastItems.current) {
+                    tabbedPastItems.current = false;
+                    return;
+                }
+                event.preventDefault();
+                enabled[0]?.focus();
+            } else if (tabbedPastItems.current) {
+                tabbedPastItems.current = false;
+                event.preventDefault();
+                enabled.at(-1)?.focus();
+            }
+        } else if (key === "ArrowDown") {
+            tabbedPastItems.current = false;
             event.preventDefault();
             enabled[0]?.focus();
         } else if (key === "ArrowUp") {
+            tabbedPastItems.current = false;
             event.preventDefault();
             enabled.at(-1)?.focus();
         }
@@ -451,10 +491,11 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
         if (key === "Tab") {
             if (!shiftKey && at === enabled.length - 1) {
                 event.preventDefault();
-                close();
+                tabbedPastItems.current = true;
                 focusTrigger();
             } else if (shiftKey && at === 0) {
                 event.preventDefault();
+                tabbedPastItems.current = false;
                 focusTrigger();
             }
             return;
@@ -548,6 +589,7 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
                 source={source}
                 onPress={toggle}
                 onKeyDown={onTriggerKeyDown}
+                onBlur={onTriggerBlur}
             />
         </v.root.View>
     );

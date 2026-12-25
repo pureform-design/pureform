@@ -108,18 +108,18 @@ describe("FabMenu on React Native", () => {
         await until(() => expect(all(ids.item)).toHaveLength(2));
         const reopened = all(ids.item);
 
-        // Tab through items; forward Tab from the last item closes the menu and lets Tab move on.
+        // Tab through items; forward Tab from the last item returns to the FAB while keeping the
+        // menu open, and the next Tab moves on to the following sibling without closing it.
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(reopened[0]);
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(reopened[1]);
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(trigger);
-        await until(() =>
-            expect(trigger.getAttribute("aria-expanded")).toBe("false"),
-        );
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
         await interact(() => userEvent.keyboard("{Tab}"));
         expect(document.activeElement).toBe(byTestId("after-fab"));
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
     });
 });
 

@@ -172,6 +172,9 @@ function Root(props: DockedDatePickerRootProps): ReactNode {
         // field is focused and the label has floated (Material's hint).
         placeholder: dateFormatHint(pickerLocale(props)),
         closeOnSelect: props.closeOnSelect ?? true,
+        preserveInvalidInput: props.preserveInvalidInput ?? false,
+        onInvalidInput: props.onInvalidInput,
+        onInputValueChange: props.onInputValueChange,
         ...value,
         // Material's docked picker goes from the years straight back to the days, with the
         // keys as with a click.

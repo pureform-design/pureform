@@ -154,6 +154,36 @@ describe("DockedDatePicker, ready-made", () => {
         );
     });
 
+    it("preserves invalid typed text and reports onInvalidInput and onInputValueChange when configured", async () => {
+        const onInvalidInput = vi.fn();
+        const onInputValueChange = vi.fn();
+        withRegistry(
+            <DockedDatePicker
+                label="Date"
+                locale="en-US"
+                preserveInvalidInput
+                onInvalidInput={onInvalidInput}
+                onInputValueChange={onInputValueChange}
+            />,
+        );
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        await interact(() => userEvent.click(input));
+        await interact(() => userEvent.keyboard("not-a-date"));
+        await interact(async () => input.blur());
+        expect(input.value).toBe("not-a-date");
+        expect(byTestId(ids.container).hasAttribute("data-pf-filled")).toBe(
+            true,
+        );
+        expect(onInvalidInput).toHaveBeenCalledWith({
+            inputValue: "not-a-date",
+            reason: "format",
+        });
+        expect(onInputValueChange).toHaveBeenLastCalledWith({
+            inputValue: "not-a-date",
+        });
+    });
+
     it("opens with the trigger and closes on a choice", async () => {
         const onValueChange =
             vi.fn<(details: { readonly value: readonly string[] }) => void>();

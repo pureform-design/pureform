@@ -372,6 +372,7 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
         locale,
         selectionMode: mode,
         closeOnSelect: props.closeOnSelect ?? true,
+        preserveInvalidInput: props.preserveInvalidInput ?? false,
         ...(controlledValue !== undefined ? { value: controlledValue } : {}),
         ...(defaultValue !== undefined ? { defaultValue } : {}),
         ...(initialFocused !== undefined
@@ -396,6 +397,8 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
                 value: details.value.map(datePicker.toISO),
             }),
         onOpenChange: (details) => props.onOpenChange?.(details),
+        onInvalidInput: (details) => props.onInvalidInput?.(details),
+        onInputValueChange: (details) => props.onInputValueChange?.(details),
     });
     const api = datePicker.connect(service);
     const valueIso = api.value.map(datePicker.toISO);

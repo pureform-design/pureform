@@ -5,6 +5,16 @@ export type { CalendarDate, DateValue };
 
 export type DateView = "day" | "month" | "year";
 export type SelectionMode = "single" | "range" | "multiple";
+export type InvalidInputReason = "format" | "range" | "unavailable";
+
+export interface InvalidInputDetails {
+    readonly inputValue: string;
+    readonly reason: InvalidInputReason;
+}
+
+export interface InputValueChangeDetails {
+    readonly inputValue: string;
+}
 
 export interface ValueChangeDetails {
     readonly value: readonly DateValue[];
@@ -105,6 +115,7 @@ export type DatePickerProps = {
     readonly placeholder?: string | undefined;
     readonly inline?: boolean | undefined;
     readonly closeOnSelect?: boolean | undefined;
+    readonly preserveInvalidInput?: boolean | undefined;
     readonly min?: DateValue | undefined;
     readonly max?: DateValue | undefined;
     readonly isDateUnavailable?: ((date: DateValue) => boolean) | undefined;
@@ -127,6 +138,12 @@ export type DatePickerProps = {
     readonly onOpenChange?: ((details: OpenChangeDetails) => void) | undefined;
     readonly onFocusChange?:
         | ((details: FocusChangeDetails) => void)
+        | undefined;
+    readonly onInvalidInput?:
+        | ((details: InvalidInputDetails) => void)
+        | undefined;
+    readonly onInputValueChange?:
+        | ((details: InputValueChangeDetails) => void)
         | undefined;
 };
 
