@@ -24,7 +24,7 @@ import { useMachine } from "@pureform/fsm-react-native";
 import * as datePicker from "@pureform/machines/date-picker";
 import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
@@ -248,11 +248,19 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                         variant="text"
                         label={title}
                         secondaryIcon={
-                            <DatePickerIcon
-                                role="dropdown"
-                                semantic="dropDown"
-                                fallback={view === "day" ? "▾" : "▴"}
-                            />
+                            <View
+                                style={
+                                    view !== "day"
+                                        ? { transform: [{ rotate: "180deg" }] }
+                                        : undefined
+                                }
+                            >
+                                <DatePickerIcon
+                                    role="dropdown"
+                                    semantic="dropDown"
+                                    fallback="▾"
+                                />
+                            </View>
                         }
                         aria-label={
                             view === "day"

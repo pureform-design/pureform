@@ -51,20 +51,38 @@ export interface UseIconOptions extends IconRenderProps {
     readonly fallback?: ReactNode | undefined;
 }
 
-const renderResolvedIcon = (
-    icon: ResolvedIcon,
-    props?: IconRenderProps,
-): ReactNode => {
-    const paths =
-        props?.filled && icon.filledPaths ? icon.filledPaths : icon.paths;
-    const size = props?.size !== undefined ? `${props.size}px` : "1em";
+const REACT_MEMO_TYPE = Symbol.for("react.memo");
+const REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
+
+const isComponentType = (
+    value: unknown,
+): value is ComponentType<IconRenderProps> => {
+    if (typeof value === "function") return true;
+    if (typeof value !== "object" || value === null) return false;
+    const tag = (value as { $$typeof?: unknown }).$$typeof;
+    return tag === REACT_MEMO_TYPE || tag === REACT_FORWARD_REF_TYPE;
+};
+
+function StyledResolvedIcon({
+    icon,
+    options,
+}: {
+    readonly icon: ResolvedIcon;
+    readonly options: IconRenderProps;
+}): ReactNode {
+    const iconStyle = useIconStyle();
+    const filled = options.filled ?? iconStyle.filled;
+    const size = options.size ?? iconStyle.size;
+    const color = options.color ?? iconStyle.color;
+    const paths = filled && icon.filledPaths ? icon.filledPaths : icon.paths;
+    const dim = size !== undefined ? `${size}px` : "1em";
     return (
         <svg
             viewBox={icon.viewBox}
-            width={size}
-            height={size}
-            fill={props?.color ?? "currentColor"}
-            className={props?.className}
+            width={dim}
+            height={dim}
+            fill={color ?? "currentColor"}
+            className={options.className}
             aria-hidden="true"
         >
             {paths.map((d, index) => (
@@ -72,7 +90,7 @@ const renderResolvedIcon = (
             ))}
         </svg>
     );
-};
+}
 
 function StyledIconOverride({
     Component,
@@ -96,16 +114,11 @@ const renderOverride = (
     override: ReactIconOverride,
     props: IconRenderProps,
 ): ReactNode => {
-    if (typeof override === "function") {
-        return (
-            <StyledIconOverride
-                Component={override as ComponentType<IconRenderProps>}
-                options={props}
-            />
-        );
+    if (isComponentType(override)) {
+        return <StyledIconOverride Component={override} options={props} />;
     }
     if (!isValidElement(override) && isResolvedIcon(override)) {
-        return renderResolvedIcon(override, props);
+        return <StyledResolvedIcon icon={override} options={props} />;
     }
     return override as ReactNode;
 };

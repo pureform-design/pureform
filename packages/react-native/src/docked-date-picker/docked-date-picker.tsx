@@ -182,11 +182,19 @@ function Popup(
                     variant="text"
                     label={text}
                     secondaryIcon={
-                        <DockedDatePickerIcon
-                            role="dropdown"
-                            semantic="dropDown"
-                            fallback={view === target ? "▴" : "▾"}
-                        />
+                        <View
+                            style={
+                                view === target
+                                    ? { transform: [{ rotate: "180deg" }] }
+                                    : undefined
+                            }
+                        >
+                            <DockedDatePickerIcon
+                                role="dropdown"
+                                semantic="dropDown"
+                                fallback="▾"
+                            />
+                        </View>
                     }
                     aria-expanded={view === target}
                     disabled={props.disabled}

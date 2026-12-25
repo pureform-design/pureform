@@ -45,29 +45,38 @@ export interface UseIconOptions extends IconRenderProps {
     readonly fallback?: (() => JSX.Element) | undefined;
 }
 
-const renderResolvedIcon = (
-    icon: ResolvedIcon,
-    props?: IconRenderProps,
-): JSX.Element => {
-    const paths =
-        props?.filled && icon.filledPaths ? icon.filledPaths : icon.paths;
-    const size = props?.size !== undefined ? `${props.size}px` : "1em";
+const isDomNode = (value: unknown): value is Node =>
+    typeof Node !== "undefined" && value instanceof Node;
+
+function StyledResolvedIcon(props: {
+    readonly icon: ResolvedIcon;
+    readonly options: IconRenderProps;
+}): JSX.Element {
+    const iconStyle = useIconStyle();
+    const filled = () => props.options.filled ?? iconStyle().filled;
+    const size = () => {
+        const s = props.options.size ?? iconStyle().size;
+        return s !== undefined ? `${s}px` : "1em";
+    };
+    const color = () =>
+        props.options.color ?? iconStyle().color ?? "currentColor";
+    const paths = () =>
+        filled() && props.icon.filledPaths
+            ? props.icon.filledPaths
+            : props.icon.paths;
     return (
         <svg
-            viewBox={icon.viewBox}
-            width={size}
-            height={size}
-            fill={props?.color ?? "currentColor"}
-            class={props?.className}
+            viewBox={props.icon.viewBox}
+            width={size()}
+            height={size()}
+            fill={color()}
+            class={props.options.className}
             aria-hidden="true"
         >
-            <For each={paths}>{(d) => <path d={d} />}</For>
+            <For each={paths()}>{(d) => <path d={d} />}</For>
         </svg>
     );
-};
-
-const isDomNode = (value: unknown): boolean =>
-    typeof Node !== "undefined" && value instanceof Node;
+}
 
 function StyledIconOverride(props: {
     readonly render: (p: IconRenderProps) => JSX.Element;
@@ -98,8 +107,13 @@ const renderOverride = (
             />
         );
     }
-    if (!isDomNode(override) && isResolvedIcon(override)) {
-        return renderResolvedIcon(override, props);
+    if (isDomNode(override)) {
+        // Clone static DOM nodes so multiple consumers (e.g. Rating stars, multiple Snackbars)
+        // each receive an independent node instance instead of moving one shared node.
+        return override.cloneNode(true) as JSX.Element;
+    }
+    if (isResolvedIcon(override)) {
+        return <StyledResolvedIcon icon={override} options={props} />;
     }
     return override as JSX.Element;
 };

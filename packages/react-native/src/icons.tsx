@@ -120,6 +120,18 @@ const renderResolvedNativeIcon = (
     return null;
 };
 
+const REACT_MEMO_TYPE = Symbol.for("react.memo");
+const REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
+
+const isComponentType = (
+    value: unknown,
+): value is ComponentType<IconRenderProps> => {
+    if (typeof value === "function") return true;
+    if (typeof value !== "object" || value === null) return false;
+    const tag = (value as { $$typeof?: unknown }).$$typeof;
+    return tag === REACT_MEMO_TYPE || tag === REACT_FORWARD_REF_TYPE;
+};
+
 const renderOverride = (
     override: NativeIconOverride,
     engine: MotionEngine,
@@ -127,12 +139,9 @@ const renderOverride = (
     component: string,
     role: string,
 ): ReactNode => {
-    if (typeof override === "function") {
+    if (isComponentType(override)) {
         return (
-            <StyledNativeIconOverride
-                Component={override as ComponentType<IconRenderProps>}
-                options={props}
-            />
+            <StyledNativeIconOverride Component={override} options={props} />
         );
     }
     if (!isValidElement(override) && isResolvedIcon(override)) {

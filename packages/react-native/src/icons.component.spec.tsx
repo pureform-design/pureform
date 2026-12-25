@@ -1,6 +1,7 @@
 import { testIds } from "@pureform/anatomy";
 import type { AnyRegistry } from "@pureform/binding-core";
 import type { NativeIconTable } from "@pureform/styling";
+import { forwardRef, memo } from "react";
 import { Text } from "react-native";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -387,5 +388,79 @@ describe("React Native centralized icon provision", () => {
         const path = svg?.querySelector("path");
         expect(path?.getAttribute("d")).toBe("M2 2L3 3");
         expect(path?.getAttribute("fill")).toBe("#123456");
+    });
+
+    it("renders memo() and forwardRef() icon overrides as components", async () => {
+        const MemoIcon = memo(function MemoIcon({
+            size,
+        }: {
+            readonly size?: number | undefined;
+        }) {
+            return <Text testID="memo-icon">{size ?? "auto"}</Text>;
+        });
+        const ForwardIcon = forwardRef<
+            never,
+            { readonly color?: string | undefined }
+        >(function ForwardIcon({ color }) {
+            return <Text testID="forward-icon">{color ?? "default"}</Text>;
+        });
+        await mount(
+            <PureformProvider
+                registry={withIcons(SAMPLE_ICONS)}
+                icons={{
+                    close: MemoIcon,
+                    copy: ForwardIcon,
+                }}
+            >
+                <Snackbar supportingText="Saved" closeLabel="Dismiss" />
+                <CopyButton value="hello" />
+            </PureformProvider>,
+        );
+        await settle();
+        expect(byTestId("memo-icon")).toBeDefined();
+        expect(byTestId("forward-icon")).toBeDefined();
+    });
+
+    it("preserves explicit Snackbar closeIcon={false} without falling back to default icon", async () => {
+        await mount(
+            <PureformProvider registry={withIcons(SAMPLE_ICONS)}>
+                <Snackbar
+                    testId="no-icon"
+                    supportingText="Saved"
+                    closeLabel="Dismiss"
+                    closeIcon={false}
+                />
+            </PureformProvider>,
+        );
+        await settle();
+        expect(byTestId("no-icon-close").textContent).toBe("");
+    });
+
+    it("forwards effective Toaster style.icon overrides into the status icon", async () => {
+        const toaster = createToaster();
+        toaster.success({ title: "Done" });
+        let receivedColor: string | undefined;
+        let receivedSize: number | undefined;
+        await mount(
+            <PureformProvider
+                registry={withIcons(SAMPLE_ICONS)}
+                icons={{
+                    success: ({ color, size }) => {
+                        receivedColor = color;
+                        receivedSize = size;
+                        return <Text testID="styled-toast-icon">OK</Text>;
+                    },
+                }}
+            >
+                <Toaster
+                    toaster={toaster}
+                    style={{ icon: { color: "#ff00aa", fontSize: 22 } }}
+                />
+            </PureformProvider>,
+        );
+        await settle();
+        expect(byTestId("styled-toast-icon").textContent).toBe("OK");
+        expect(receivedColor).toBe("#ff00aa");
+        expect(receivedSize).toBe(22);
     });
 });

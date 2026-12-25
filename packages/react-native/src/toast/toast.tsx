@@ -31,7 +31,7 @@ import { NATIVE_DRIVER } from "@pureform/rn-adapter/animated";
 import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Animated, Easing, Pressable } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet } from "react-native";
 import type { LayoutChangeEvent } from "react-native";
 
 import { IconSlot, iconSlot } from "../icon-style";
@@ -64,7 +64,7 @@ export const createToaster = (options?: ToasterOptions): ToastStore => {
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface ToasterHosts {
     readonly root: "View";
-    readonly icon: "View";
+    readonly icon: "Text";
     readonly title: "Text";
     readonly description: "Text";
     readonly group: "View";
@@ -296,12 +296,28 @@ function ToastItem(props: {
                             style={slot.style("icon", s.icon, toast)}
                             testID={id("icon")}
                         >
-                            <IconSlot
-                                {...iconSlot(selected, "icon")}
-                                motion={s.icon}
-                            >
-                                <ToastStatusIcon type={type} />
-                            </IconSlot>
+                            {(() => {
+                                const baseSlot = iconSlot(selected, "icon");
+                                const effective = StyleSheet.flatten(
+                                    slot.style("icon", s.icon, toast) as never,
+                                ) as typeof baseSlot.style;
+                                return (
+                                    <IconSlot
+                                        style={
+                                            effective
+                                                ? {
+                                                      ...baseSlot.style,
+                                                      ...effective,
+                                                  }
+                                                : baseSlot.style
+                                        }
+                                        iconFill={baseSlot.iconFill}
+                                        motion={effective ?? s.icon}
+                                    >
+                                        <ToastStatusIcon type={type} />
+                                    </IconSlot>
+                                );
+                            })()}
                         </v.icon.View>
                         {isPresent(item.title) ? (
                             <v.title.Text

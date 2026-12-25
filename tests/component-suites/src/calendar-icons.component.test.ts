@@ -25,7 +25,7 @@ describe.each([
             const button = document.querySelector<HTMLElement>(
                 `[data-testid="${ids[part]}"]`,
             )!;
-            const glyph = button.querySelector("svg")!;
+            const glyph = button.querySelector("svg, [data-pf-icon]")!;
             expect(glyph).not.toBeNull();
             const box = glyph.getBoundingClientRect();
             expect(box.width).toBeGreaterThan(0);

@@ -214,11 +214,7 @@ function SnackbarImpl(props: SnackbarProps): ReactNode {
                         close();
                     }}
                 >
-                    {isPresent(props.closeIcon) ? (
-                        props.closeIcon
-                    ) : (
-                        <SnackbarCloseIcon />
-                    )}
+                    {props.closeIcon ?? <SnackbarCloseIcon />}
                 </SnackbarButton>
             </v.actions.View>
         </Root.View>

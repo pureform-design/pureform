@@ -11,6 +11,7 @@ import {
 } from "./__fixtures__/registry";
 import { Accordion } from "./accordion";
 import { CopyButton } from "./copy-button";
+import { IconPartContext } from "./icon-style";
 import { Rating } from "./rating";
 import { Snackbar } from "./snackbar";
 import { Table } from "./table";
@@ -218,5 +219,81 @@ describe("Solid centralized icon provision", () => {
         expect(
             document.querySelectorAll('[data-testid="star-filled"]').length,
         ).toBe(1);
+    });
+
+    it("clones static DOM element overrides so multiple consumers each render an icon", async () => {
+        mount(() => (
+            <PureformProvider
+                registry={cssIconsRegistry()}
+                icons={{
+                    close: (
+                        <svg
+                            data-testid="shared-close"
+                            viewBox="0 0 16 16"
+                            aria-hidden="true"
+                        >
+                            <path d="M0 0L16 16" />
+                        </svg>
+                    ),
+                }}
+            >
+                <Snackbar
+                    defaultOpen
+                    testId="sb-1"
+                    supportingText="First"
+                    closeLabel="Dismiss"
+                />
+                <Snackbar
+                    defaultOpen
+                    testId="sb-2"
+                    supportingText="Second"
+                    closeLabel="Dismiss"
+                />
+            </PureformProvider>
+        ));
+        await settle();
+        expect(
+            byTestId("sb-1-close").querySelector(
+                '[data-testid="shared-close"]',
+            ),
+        ).not.toBeNull();
+        expect(
+            byTestId("sb-2-close").querySelector(
+                '[data-testid="shared-close"]',
+            ),
+        ).not.toBeNull();
+    });
+
+    it("applies inherited IconPartContext filled state to ResolvedIcon overrides", async () => {
+        const filledHost = document.createElement("span");
+        filledHost.style.fontVariationSettings = "'FILL' 1";
+        document.body.appendChild(filledHost);
+        try {
+            function Probe() {
+                const icon = useIcon("snackbar", "close");
+                return <span data-testid="resolved-probe">{icon()}</span>;
+            }
+            mount(() => (
+                <PureformProvider
+                    registry={cssIconsRegistry()}
+                    icons={{
+                        close: {
+                            viewBox: "0 0 24 24",
+                            paths: ["M0 0L1 1"],
+                            filledPaths: ["M2 2L3 3"],
+                        },
+                    }}
+                >
+                    <IconPartContext value={() => filledHost}>
+                        <Probe />
+                    </IconPartContext>
+                </PureformProvider>
+            ));
+            await settle();
+            const path = byTestId("resolved-probe").querySelector("svg path");
+            expect(path?.getAttribute("d")).toBe("M2 2L3 3");
+        } finally {
+            filledHost.remove();
+        }
     });
 });

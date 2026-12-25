@@ -1,7 +1,7 @@
 import { testIds } from "@pureform/anatomy";
 import type { AnyWebRegistry } from "@pureform/styling-web";
 import { screen } from "@testing-library/react";
-import { memo, useState } from "react";
+import { forwardRef, memo, useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { PureformProvider, useIcon } from ".";
@@ -13,6 +13,7 @@ import {
 } from "./__fixtures__/registry";
 import { Accordion } from "./accordion";
 import { CopyButton } from "./copy-button";
+import { IconPartContext } from "./icon-style";
 import { Paginator } from "./paginator";
 import { Rating } from "./rating";
 import { SideSheet } from "./side-sheet";
@@ -427,5 +428,77 @@ describe("React centralized icon provision", () => {
         expect(byTestId("ss-close").textContent).toBe("X");
         expect(byTestId("ss-prop-back").textContent).toBe("PB");
         expect(byTestId("ss-prop-close").textContent).toBe("PX");
+    });
+
+    it("renders memo() and forwardRef() icon overrides as components", async () => {
+        const MemoIcon = memo(function MemoIcon({
+            size,
+        }: {
+            readonly size?: number | undefined;
+        }) {
+            return <span data-testid="memo-icon">{size ?? "auto"}</span>;
+        });
+        const ForwardIcon = forwardRef<
+            HTMLSpanElement,
+            { readonly color?: string | undefined }
+        >(function ForwardIcon({ color }, ref) {
+            return (
+                <span ref={ref} data-testid="forward-icon">
+                    {color ?? "default"}
+                </span>
+            );
+        });
+        mount(
+            <PureformProvider
+                registry={cssIconsRegistry()}
+                icons={{
+                    close: MemoIcon,
+                    copy: ForwardIcon,
+                }}
+            >
+                <Snackbar
+                    defaultOpen
+                    supportingText="Saved"
+                    closeLabel="Dismiss"
+                />
+                <CopyButton value="hello" />
+            </PureformProvider>,
+        );
+        await settle();
+        expect(byTestId("memo-icon").textContent).toBe("auto");
+        expect(byTestId("forward-icon").textContent).not.toBe("");
+    });
+
+    it("applies inherited IconPartContext filled state to ResolvedIcon overrides", async () => {
+        const filledHost = document.createElement("span");
+        filledHost.style.fontVariationSettings = "'FILL' 1";
+        document.body.appendChild(filledHost);
+        try {
+            function Probe() {
+                const icon = useIcon("snackbar", "close");
+                return <span data-testid="resolved-probe">{icon}</span>;
+            }
+            mount(
+                <PureformProvider
+                    registry={cssIconsRegistry()}
+                    icons={{
+                        close: {
+                            viewBox: "0 0 24 24",
+                            paths: ["M0 0L1 1"],
+                            filledPaths: ["M2 2L3 3"],
+                        },
+                    }}
+                >
+                    <IconPartContext.Provider value={filledHost}>
+                        <Probe />
+                    </IconPartContext.Provider>
+                </PureformProvider>,
+            );
+            await settle();
+            const path = byTestId("resolved-probe").querySelector("svg path");
+            expect(path?.getAttribute("d")).toBe("M2 2L3 3");
+        } finally {
+            filledHost.remove();
+        }
     });
 });
