@@ -293,4 +293,20 @@ describe("TextField, affixes, counter and secure", () => {
         expect(input.type).toBe("text");
         expect(toggle.getAttribute("aria-pressed")).toBe("true");
     });
+
+    it("marks the container filled when a visible placeholder is set so the label stays lifted", async () => {
+        withRegistry(<TextField label="Email" placeholder="ada@example.com" />);
+        await settle();
+        expect(byTestId(ids.container).hasAttribute("data-pf-filled")).toBe(
+            true,
+        );
+    });
+
+    it("does not mark the container filled for a whitespace-only placeholder", async () => {
+        withRegistry(<TextField label="Email" placeholder=" " />);
+        await settle();
+        expect(byTestId(ids.container).hasAttribute("data-pf-filled")).toBe(
+            false,
+        );
+    });
 });

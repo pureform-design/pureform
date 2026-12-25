@@ -738,6 +738,12 @@ describe("text field affixes, counter and secure", () => {
         expect(input.disabled).toBe(true);
     });
 
+    it("forwards top-level placeholder to the native TextInput", async () => {
+        await render(<TextField label="Email" placeholder="ada@example.com" />);
+        const input = byTestId("pf-text-field-input") as HTMLInputElement;
+        expect(input.placeholder).toBe("ada@example.com");
+    });
+
     it("hides a secure field's text until the trailing icon reveals it", async () => {
         await render(<TextField label="Password" secure />);
         const input = byTestId("pf-text-field-input") as HTMLInputElement;

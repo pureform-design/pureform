@@ -217,6 +217,7 @@ const listInstance = (
 function useMonthSlide(picker: DatePickerWebApi) {
     const element = useRef<HTMLElement | null>(null);
     const shown = useRef<number | undefined>(undefined);
+    const lastHeight = useRef<number | undefined>(undefined);
     const month = monthIndex(
         picker.focusedValue.year,
         picker.focusedValue.month,
@@ -224,13 +225,21 @@ function useMonthSlide(picker: DatePickerWebApi) {
     useLayoutEffect(() => {
         const before = shown.current;
         shown.current = month;
-        if (before === undefined || before === month) return;
-        if (element.current)
-            slidePage(
-                element.current,
+        const page = element.current;
+        if (!page) return;
+        const fromHeight = lastHeight.current;
+        if (before !== undefined && before !== month) {
+            const nextHeight = slidePage(
+                page,
                 month > before ? 1 : -1,
                 CALENDAR_SLIDE_DISTANCE,
+                fromHeight,
             );
+            if (nextHeight !== undefined) lastHeight.current = nextHeight;
+            return;
+        }
+        const height = page.getBoundingClientRect().height;
+        if (height > 0) lastHeight.current = height;
     }, [month]);
     return element;
 }

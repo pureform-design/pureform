@@ -185,7 +185,8 @@ function FabMenuItemImpl(props: {
     });
     const [size, setSize] = useState<Size>();
     const measure = (event: LayoutChangeEvent) => {
-        const { width, height } = event.nativeEvent.layout;
+        const width = Math.ceil(event.nativeEvent.layout.width);
+        const height = Math.ceil(event.nativeEvent.layout.height);
         setSize((last) =>
             last?.width === width && last.height === height
                 ? last
@@ -221,7 +222,7 @@ function FabMenuItemImpl(props: {
                                   position: "absolute",
                                   top: 0,
                                   end: 0,
-                                  width: size.width,
+                                  minWidth: size.width,
                               }
                             : undefined
                     }
@@ -260,6 +261,7 @@ function FabMenuItemImpl(props: {
                         ) : null}
                         <v.itemLabel.Text
                             {...slot.props("itemLabel", copy)}
+                            numberOfLines={1}
                             selectable={false}
                             style={slot.style("itemLabel", s.itemLabel, copy)}
                             testID={id("itemLabel")}

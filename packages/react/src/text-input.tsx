@@ -6,6 +6,7 @@
 
 import type { textAreaAnatomy, textFieldAnatomy } from "@pureform/anatomy";
 import {
+    hasVisiblePlaceholder,
     isPresent,
     TEXT_FIELD_AFFIX_PROPS,
     TEXT_FIELD_CONTENT_PROPS,
@@ -64,6 +65,10 @@ interface TextInputContextValue {
     readonly restoreInput: (input: TextControl) => void;
     /** A secure field: the trailing icon is the visibility toggle. */
     readonly secure: boolean;
+    /** Whether the input shows a visible placeholder, so the floating label stays lifted. */
+    readonly rootPlaceholderFilled: boolean;
+    readonly placeholderFilled: boolean;
+    readonly setPlaceholderFilled: (filled: boolean) => void;
 }
 
 /** A part's props: the element's own, and the part's `unstyled`. */
@@ -197,6 +202,7 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
             props as RootProps & PartProps & Record<string, unknown>,
             config.rootProps as never,
         ) as { as?: ElementType } & Record<string, unknown>;
+        const [placeholderFilled, setPlaceholderFilled] = useState(false);
         return (
             <context.Provider
                 value={{
@@ -205,6 +211,11 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
                     setInput,
                     restoreInput,
                     secure: !!props.secure,
+                    rootPlaceholderFilled: hasVisiblePlaceholder(
+                        props.placeholder,
+                    ),
+                    placeholderFilled,
+                    setPlaceholderFilled,
                 }}
             >
                 {scope.render("root", {
@@ -220,10 +231,14 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
     /** The filled or outlined box holding the icons, the input, and the label. It reads its
      *  states from the input inside it. */
     function Container({ unstyled, ...props }: TextInputPartProps): ReactNode {
-        const { scope, api } = context.use("Container");
+        const { scope, api, rootPlaceholderFilled, placeholderFilled } =
+            context.use("Container");
         return scope.render("container", {
             element: "div",
-            states: { filled: api.filled },
+            states: {
+                filled:
+                    api.filled || rootPlaceholderFilled || placeholderFilled,
+            },
             unstyled,
             props,
         });
@@ -232,7 +247,14 @@ export function createTextInput<A extends Anatomy>(config: TextInputConfig<A>) {
     /** The native input or text area: it takes the typing, submits with the form, and validates.
      *  The label names it. */
     function Input({ unstyled, ...props }: TextInputPartProps): ReactNode {
-        const { scope, api, setInput, restoreInput } = context.use("Input");
+        const { scope, api, setInput, restoreInput, setPlaceholderFilled } =
+            context.use("Input");
+        const visiblePlaceholder = hasVisiblePlaceholder(
+            (props as { readonly placeholder?: unknown }).placeholder,
+        );
+        useLayoutEffect(() => {
+            setPlaceholderFilled(visiblePlaceholder);
+        }, [setPlaceholderFilled, visiblePlaceholder]);
         // The browser shows the typed text before the machine hears of it. Once the machine has
         // sent the change and told the owner, a controlled input is put back to the value last
         // committed; the owner's update, if any, has moved it already.

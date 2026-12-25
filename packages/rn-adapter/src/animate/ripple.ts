@@ -303,7 +303,26 @@ const RippleLayer = (props: {
     );
     return createElement(
         Animated.View,
-        { ref: node as never, pointerEvents: "none", style: props.style },
+        {
+            ref: node as never,
+            pointerEvents: "none",
+            style: props.style,
+            onLayout: (event: {
+                nativeEvent: { layout: { width: number; height: number } };
+            }) => {
+                const { width, height } = event.nativeEvent.layout;
+                setBox((last) =>
+                    last?.width === width && last.height === height
+                        ? last
+                        : {
+                              left: last?.left ?? 0,
+                              top: last?.top ?? 0,
+                              width,
+                              height,
+                          },
+                );
+            },
+        },
         box && (drawing.draw ? drawing.draw(drawn, box) : drawn),
     );
 };

@@ -7,6 +7,7 @@
 
 import { numberFieldAnatomy } from "@pureform/anatomy";
 import {
+    hasVisiblePlaceholder,
     isPresent,
     NUMBER_FIELD_CONTENT_PROPS,
     NUMBER_FIELD_ROOT_PROPS,
@@ -154,11 +155,13 @@ function Root(props: NumberFieldRootProps): JSX.Element {
 /** The filled or outlined box holding the icon, the affixes, the input, the label and the
  *  control. It reads its states from the input inside it. */
 function Container(props: NumberFieldPartProps): JSX.Element {
-    const { scope, api } = context.use("Container");
+    const { scope, api, placeholder } = context.use("Container");
     const rest = omit(props, "unstyled");
     return scope.render("container", {
         element: "div",
-        states: () => ({ filled: !api().empty }),
+        states: () => ({
+            filled: !api().empty || hasVisiblePlaceholder(placeholder()),
+        }),
         unstyled: () => props.unstyled,
         props: rest,
     });

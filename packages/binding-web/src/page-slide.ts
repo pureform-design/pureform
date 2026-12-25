@@ -10,24 +10,34 @@ import { transformTiming } from "./slide";
 export const monthIndex = (year: number, month: number): number =>
     year * 12 + month;
 
-// The slide running on each page, to stop when another starts.
+// The slide and height animations running on each page, to stop when another starts.
 const running = new WeakMap<Element, Animation>();
+const runningHeight = new WeakMap<Element, Animation>();
 
 /** Slides `element` in from `distance` pixels toward the end (a later page, `1`) or the start
  *  (an earlier one, `-1`) of the line, the ends swapped under right to left, over the `transform`
- *  transition its style declares. A slide already running is stopped. Does nothing without a
+ *  transition its style declares. When `fromHeight` is given and differs from the new height, the
+ *  element's height animates over the same transition so the container resizes smoothly between
+ *  months with different week counts. A slide already running is stopped. Does nothing without a
  *  transition or Web Animations. */
 export const slidePage = (
     element: HTMLElement,
     direction: 1 | -1,
     distance: number,
-): void => {
-    if (typeof element.animate !== "function") return;
+    fromHeight?: number,
+): number | undefined => {
+    if (typeof element.animate !== "function") return undefined;
+    const startHeight = runningHeight.has(element)
+        ? element.getBoundingClientRect().height
+        : fromHeight;
     running.get(element)?.cancel();
     running.delete(element);
+    runningHeight.get(element)?.cancel();
+    runningHeight.delete(element);
+    const toHeight = element.getBoundingClientRect().height;
     const style = getComputedStyle(element);
     const timing = transformTiming(style);
-    if (!timing) return;
+    if (!timing) return toHeight > 0 ? toHeight : undefined;
     const from = distance * direction * (style.direction === "rtl" ? -1 : 1);
     const rest = style.transform === "none" ? "" : style.transform;
     const animation = element.animate(
@@ -43,4 +53,28 @@ export const slidePage = (
     };
     animation.addEventListener("finish", forget);
     animation.addEventListener("cancel", forget);
+
+    if (
+        startHeight !== undefined &&
+        startHeight > 0 &&
+        toHeight > 0 &&
+        Math.abs(startHeight - toHeight) > 0.5
+    ) {
+        const heightAnimation = element.animate(
+            [
+                { height: `${startHeight}px`, overflow: "hidden" },
+                { height: `${toHeight}px`, overflow: "hidden" },
+            ],
+            { ...timing, fill: "backwards" },
+        );
+        runningHeight.set(element, heightAnimation);
+        const forgetHeight = () => {
+            if (runningHeight.get(element) === heightAnimation) {
+                runningHeight.delete(element);
+            }
+        };
+        heightAnimation.addEventListener("finish", forgetHeight);
+        heightAnimation.addEventListener("cancel", forgetHeight);
+    }
+    return toHeight > 0 ? toHeight : undefined;
 };

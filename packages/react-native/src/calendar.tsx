@@ -27,7 +27,7 @@ import type { SlideMotion } from "@pureform/rn-adapter/animated";
 import type { Transition } from "@pureform/rn-adapter/factory";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ScrollView } from "react-native";
+import { Animated, ScrollView, View } from "react-native";
 import type { LayoutChangeEvent, ScrollViewInstance } from "react-native";
 
 import type { MotionStyles } from "./engine";
@@ -223,7 +223,38 @@ function MonthSlide(props: {
         );
     }
     const slid = engine.useSlide?.(motion);
-    return <engine.View style={slid}>{props.children}</engine.View>;
+    const [height, setHeight] = useState<number>();
+    const animatedHeight = useRef(new Animated.Value(0)).current;
+    const lastHeight = useRef<number | undefined>(undefined);
+    const onLayout = (event: LayoutChangeEvent) => {
+        const next = Math.ceil(event.nativeEvent.layout.height);
+        if (next <= 0 || next === lastHeight.current) return;
+        const previous = lastHeight.current;
+        lastHeight.current = next;
+        setHeight(next);
+        if (previous === undefined || !props.timing) {
+            animatedHeight.setValue(next);
+            return;
+        }
+        Animated.timing(animatedHeight, {
+            toValue: next,
+            duration: props.timing.duration,
+            useNativeDriver: false,
+        }).start();
+    };
+    return (
+        <Animated.View
+            style={
+                height !== undefined
+                    ? { height: animatedHeight, overflow: "hidden" }
+                    : undefined
+            }
+        >
+            <engine.View style={slid}>
+                <View onLayout={onLayout}>{props.children}</View>
+            </engine.View>
+        </Animated.View>
+    );
 }
 
 /** The weekday row and the month's weeks of day cells. */

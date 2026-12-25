@@ -206,6 +206,13 @@ export interface TextFieldAffixProps<Node> {
     readonly suffixText?: Node;
 }
 
+/** Whether an input's placeholder is visible text (not absent, empty, or the single-space
+ *  sentinel used for CSS `:placeholder-shown` matching). */
+export const hasVisiblePlaceholder = (placeholder: unknown): boolean =>
+    typeof placeholder === "string" &&
+    placeholder !== "" &&
+    placeholder !== " ";
+
 /** The keys of `TextFieldAffixProps`. */
 export const TEXT_FIELD_AFFIX_PROPS = [
     "prefixText",

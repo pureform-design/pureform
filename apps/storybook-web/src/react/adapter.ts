@@ -7,7 +7,21 @@ import type { ComponentType, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { registry } from "../../.pureform";
+import { resolveStoryIcons, type StoryIconFactory } from "../renderers/icons";
 import type { Args, MountContext, RendererAdapter } from "../renderers/types";
+
+const renderReactIcon: StoryIconFactory = (_glyph, d) =>
+    createElement(
+        "svg",
+        {
+            viewBox: "0 0 24 24",
+            width: "1em",
+            height: "1em",
+            fill: "currentColor",
+            "aria-hidden": true,
+        },
+        createElement("path", { d }),
+    );
 
 /** An adapter that renders with React's DOM: the component under the hook's decorators, the
  *  provider first. */
@@ -15,6 +29,7 @@ export const reactDomAdapter = (
     name: string,
     title: string,
     registry: AnyRegistry,
+    renderIcon: StoryIconFactory = renderReactIcon,
 ): RendererAdapter<ComponentType<any>> => ({
     name,
     title,
@@ -25,10 +40,11 @@ export const reactDomAdapter = (
             { theme, globals, decorators }: MountContext,
         ) => {
             const ctx = { registry, theme, globals };
+            const resolved = resolveStoryIcons(props, renderIcon);
             root.render(
                 decorators.reduce<() => ReactNode>(
                     (story, decorate) => () => decorate(story, ctx),
-                    () => createElement(Comp, props),
+                    () => createElement(Comp, resolved),
                 )(),
             );
         };

@@ -273,6 +273,8 @@ export function connectCarouselWeb(
                 display: "flex",
                 flexDirection: isHorizontal ? "row" : "column",
                 scrollbarWidth: "none",
+                scrollBehavior:
+                    api.reducedMotion || api.isDragging ? "auto" : "smooth",
                 ...(isHorizontal
                     ? {
                           overflowX: "auto",
