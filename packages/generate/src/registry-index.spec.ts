@@ -86,4 +86,22 @@ describe("registryIndex", () => {
         );
         expect(text).toContain("{ version, icons: _pfIcons_1 }");
     });
+
+    it("serializes a CssIconManifest in web registry options", () => {
+        const text = registryIndex(
+            [],
+            [],
+            "0.0.1",
+            "web",
+            "data-theme",
+            undefined,
+            {
+                semantic: ["close"],
+                components: { snackbar: ["close"] },
+            },
+        );
+        expect(text).toContain(
+            'cssIcons: {"semantic":["close"],"components":{"snackbar":["close"]}}',
+        );
+    });
 });

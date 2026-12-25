@@ -2,7 +2,10 @@
 // `ClassFactory` module per component over the recipe functions Panda's codegen writes, and
 // the `staticCss` entries that keep their variants in Panda's stylesheet.
 
-import { hasConfigIcons, instanceSpringVars } from "@pureform/css-lowering";
+import {
+    collectCssIconManifest,
+    instanceSpringVars,
+} from "@pureform/css-lowering";
 import type { VarPrefix } from "@pureform/css-lowering";
 import { defineCodegen, narrowConfig } from "@pureform/generate";
 import type { CodegenContext } from "@pureform/generate";
@@ -91,6 +94,7 @@ export const codegen = defineCodegen<PandaCodegenOptions>({
                 }),
             };
         });
+        const cssIcons = collectCssIconManifest(subset);
         return {
             components,
             files: [
@@ -108,7 +112,7 @@ export const codegen = defineCodegen<PandaCodegenOptions>({
                 prefix: context.options.prefix,
                 tokenPrefix,
             },
-            ...(hasConfigIcons(subset) ? { cssIcons: true } : {}),
+            ...(cssIcons ? { cssIcons } : {}),
         };
     },
 });

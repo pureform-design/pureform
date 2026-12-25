@@ -10,6 +10,7 @@ export type {
     CodegenVars,
     ComponentModule,
     ComponentShape,
+    CssIconManifest,
     GeneratedFile,
     Platform,
     Target,

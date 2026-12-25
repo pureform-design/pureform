@@ -13,7 +13,7 @@ import {
     componentModules,
     subsetConfig,
 } from "@pureform/css-adapter/codegen";
-import { hasConfigIcons } from "@pureform/css-lowering";
+import { collectCssIconManifest } from "@pureform/css-lowering";
 import { defineCodegen } from "@pureform/generate";
 
 import { compileTailwind } from "./tailwind";
@@ -38,6 +38,7 @@ export const codegen = defineCodegen<TailwindCodegenOptions>({
             context.variants,
             context.pruning,
         );
+        const cssIcons = collectCssIconManifest(subset);
         return {
             components: componentModules(context),
             files: [
@@ -51,7 +52,7 @@ export const codegen = defineCodegen<TailwindCodegenOptions>({
                 prefix: context.options.prefix,
                 tokenPrefix: context.options.tokenPrefix,
             },
-            ...(hasConfigIcons(subset) ? { cssIcons: true } : {}),
+            ...(cssIcons ? { cssIcons } : {}),
         };
     },
 });

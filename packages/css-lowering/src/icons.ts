@@ -65,6 +65,61 @@ export const componentFilledIconVarName = (
 ): string =>
     `--${tokenPrefix || "pf"}-icon-cf-${hyphenate(component)}--${hyphenate(role)}`;
 
+/** Manifest of icon custom properties emitted into CSS, so web bindings only render CSS mask
+ *  spans for icons actually declared in the config and fall back to built-in SVGs for others. */
+export interface CssIconManifest {
+    readonly semantic?: readonly string[] | undefined;
+    readonly components?:
+        | Readonly<Record<string, readonly string[]>>
+        | undefined;
+}
+
+/** Collect the semantic icon names and per-component icon roles declared anywhere in `config`
+ *  (base or named themes), sorted deterministically. Returns `undefined` when no icons exist. */
+export const collectCssIconManifest = (
+    config: CoreConfig,
+): CssIconManifest | undefined => {
+    const semanticSet = new Set<string>(Object.keys(config.icons ?? {}));
+    const componentMap = new Map<string, Set<string>>();
+    const addComponentRoles = (
+        component: string,
+        icons: Readonly<Record<string, unknown>> | undefined,
+    ) => {
+        if (!icons) return;
+        const keys = Object.keys(icons);
+        if (keys.length === 0) return;
+        let set = componentMap.get(component);
+        if (!set) {
+            set = new Set<string>();
+            componentMap.set(component, set);
+        }
+        for (const role of keys) set.add(role);
+    };
+    for (const [cmp, spec] of Object.entries(config.components)) {
+        addComponentRoles(cmp, spec.icons);
+    }
+    for (const theme of Object.values(config.themes ?? {})) {
+        for (const name of Object.keys(theme.icons ?? {})) {
+            semanticSet.add(name);
+        }
+        for (const [cmp, compOverride] of Object.entries(
+            theme.components ?? {},
+        )) {
+            addComponentRoles(cmp, compOverride.icons);
+        }
+    }
+    if (semanticSet.size === 0 && componentMap.size === 0) return undefined;
+    const semantic = semanticSet.size > 0 ? [...semanticSet].sort() : undefined;
+    const components: Record<string, readonly string[]> = {};
+    for (const cmp of [...componentMap.keys()].sort()) {
+        components[cmp] = [...componentMap.get(cmp)!].sort();
+    }
+    return {
+        ...(semantic ? { semantic } : {}),
+        ...(componentMap.size > 0 ? { components } : {}),
+    };
+};
+
 /** Whether a config declares any semantic icons or component icon roles (in base or named themes). */
 export const hasConfigIcons = (config: CoreConfig): boolean =>
     (config.icons !== undefined && Object.keys(config.icons).length > 0) ||

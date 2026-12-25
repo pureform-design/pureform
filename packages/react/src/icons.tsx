@@ -14,6 +14,7 @@ import type {
 } from "@pureform/binding-core";
 import { cssIconStyle } from "@pureform/binding-web";
 import type { ResolvedIcon } from "@pureform/styling";
+import { hasCssIcon } from "@pureform/styling-web";
 import {
     type ComponentType,
     createContext,
@@ -146,7 +147,10 @@ export function useIcon<C extends IconComponentName>(
             className: options?.className,
         });
     }
-    if (registry?.cssIcons) {
+    if (
+        registry &&
+        hasCssIcon(registry, component, role as string, options?.semantic)
+    ) {
         const style: CSSProperties = {
             ...(cssIconStyle(
                 component,

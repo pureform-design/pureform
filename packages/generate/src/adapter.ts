@@ -106,6 +106,14 @@ export interface GeneratedFile {
     readonly header?: boolean;
 }
 
+/** Manifest of CSS icon custom properties emitted by a web target, passed to `createWebRegistry`. */
+export interface CssIconManifest {
+    readonly semantic?: readonly string[] | undefined;
+    readonly components?:
+        | Readonly<Record<string, readonly string[]>>
+        | undefined;
+}
+
 /** What an adapter's codegen returns. */
 export interface CodegenOutput {
     /** One module per component in `context.components`. */
@@ -120,9 +128,9 @@ export interface CodegenOutput {
      *  web registry, so providers can write token overrides and runtime themes under the same
      *  names. A native target's index ignores it. */
     readonly vars?: CodegenVars;
-    /** Whether a web target's stylesheet emitted CSS icon vars (`--pf-icon-*`). Passed to
-     *  `createWebRegistry`. */
-    readonly cssIcons?: boolean;
+    /** Whether a web target's stylesheet emitted CSS icon vars (`--pf-icon-*`), or the manifest of
+     *  declared semantic names and component roles. Passed to `createWebRegistry`. */
+    readonly cssIcons?: boolean | CssIconManifest;
     /** Relative path (within `outDir`) to a native target's pre-resolved icon tables module
      *  exporting `icons`. Passed to `createRegistry`. */
     readonly iconsModule?: string;

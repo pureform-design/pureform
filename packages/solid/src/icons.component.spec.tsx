@@ -297,4 +297,31 @@ describe("Solid centralized icon provision", () => {
             filledHost.remove();
         }
     });
+
+    it("falls back to built-in SVG when a CssIconManifest omits the requested icon", async () => {
+        const partialRegistry: AnyWebRegistry = {
+            ...overlaysRegistry(),
+            cssIcons: {
+                components: { snackbar: ["close"] },
+            },
+        };
+        mount(() => (
+            <PureformProvider registry={partialRegistry}>
+                <Snackbar
+                    defaultOpen
+                    supportingText="Saved"
+                    closeLabel="Dismiss"
+                />
+                <CopyButton testId={{ root: "partial-copy" }} value="hello" />
+            </PureformProvider>
+        ));
+        await settle();
+        const snackbarClose = byTestId(testIds.snackbar.close);
+        expect(snackbarClose.querySelector("[data-pf-icon]")).not.toBeNull();
+        expect(snackbarClose.querySelector("svg")).toBeNull();
+
+        const copyButton = byTestId("partial-copy");
+        expect(copyButton.querySelector("[data-pf-icon]")).toBeNull();
+        expect(copyButton.querySelector("svg")).not.toBeNull();
+    });
 });

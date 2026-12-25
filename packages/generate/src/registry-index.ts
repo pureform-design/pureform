@@ -1,7 +1,12 @@
 // The files `generate` writes itself, around the adapter's modules: the registry index the app
 // hands to `PureformProvider`, and the declarations that type it.
 
-import type { CodegenVars, ComponentShape, Platform } from "./adapter";
+import type {
+    CodegenVars,
+    ComponentShape,
+    CssIconManifest,
+    Platform,
+} from "./adapter";
 
 /** The registry index's file, relative to `outDir`. */
 export const INDEX_FILE = "index.ts";
@@ -35,7 +40,7 @@ export const moduleSpecifier = (path: string): string =>
 const registryOptions = (
     themeAttribute: string | undefined,
     vars: CodegenVars | undefined,
-    cssIcons: boolean | undefined,
+    cssIcons: boolean | CssIconManifest | undefined,
 ): string => {
     const options = ["version"];
     if (themeAttribute !== undefined) {
@@ -45,7 +50,11 @@ const registryOptions = (
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
     if (named.length > 0) options.push(`vars: { ${named.join(", ")} }`);
-    if (cssIcons) options.push("cssIcons: true");
+    if (cssIcons === true) {
+        options.push("cssIcons: true");
+    } else if (cssIcons) {
+        options.push(`cssIcons: ${JSON.stringify(cssIcons)}`);
+    }
     return `{ ${options.join(", ")} }`;
 };
 
@@ -68,7 +77,7 @@ export const registryIndex = (
     platform: Platform,
     themeAttribute?: string,
     vars?: CodegenVars,
-    cssIcons?: boolean,
+    cssIcons?: boolean | CssIconManifest,
     iconsModule?: string,
 ): string => {
     const [create, from] = REGISTRY_IMPORT[platform];

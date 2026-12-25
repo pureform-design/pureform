@@ -26,6 +26,7 @@ export {
 export type { AliasTarget } from "./css";
 export {
     ICON_BASE_RULES,
+    collectCssIconManifest,
     compileIconVars,
     compileThemeIconVars,
     componentFilledIconVarName,
@@ -35,6 +36,7 @@ export {
     iconVarName,
     svgDataUri,
 } from "./icons";
+export type { CssIconManifest } from "./icons";
 export {
     REDUCED_MOTION_RULES,
     ROOT_REDUCED_MOTION_RULES,
