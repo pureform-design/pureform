@@ -21,7 +21,7 @@ export type ListPart = PartName<typeof listAnatomy>;
  *  item's tokens aren't among them: the ready-made list gives them in `listItemProps`. */
 export type ListVariantProps = Pick<
     ListItemVariantProps,
-    "density" | "color" | "leadingType"
+    "density" | "selectedColor" | "leadingType"
 >;
 
 /** The list's own variant and tokens (the list recipe's): `segmented` sets its items apart as
@@ -46,7 +46,7 @@ export interface ListRootOwnProps
 export const LIST_ROOT_PROPS = [
     "variant",
     "density",
-    "color",
+    "selectedColor",
     "tokens",
     "leadingType",
     "testId",
@@ -93,7 +93,7 @@ export const listItemVariants = (
     swipeable: item.swipeable,
     actionColor: item.actionColor,
     density: item.density ?? list?.density,
-    color: item.color ?? list?.color,
+    selectedColor: item.selectedColor ?? list?.selectedColor,
     tokens: item.tokens,
 });
 

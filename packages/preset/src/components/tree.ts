@@ -137,7 +137,10 @@ export const createTree = <
     groups: ColorGroups<G> = defaultGroups(),
     densities: Densities<D> = defaultDensities(),
 ) =>
-    variantsOf<{ color: G | typeof DEFAULT_GROUP; density: "inherit" | D }>()(
+    variantsOf<{
+        selectedColor: G | typeof DEFAULT_GROUP;
+        density: "inherit" | D;
+    }>()(
         pf.slotComponent({
             name: "tree",
             $meta: {
@@ -174,7 +177,7 @@ export const createTree = <
             ],
             variants: {
                 density: densitySteps<string>(densities),
-                color: groups as ColorGroups,
+                selectedColor: groups as ColorGroups,
             },
             recipe: () => ({
                 base: {
@@ -253,7 +256,7 @@ export const createTree = <
                     density: densityTokenVariant(densities),
                     // A group points the selected colors, which the row and its parts read, at
                     // its container roles.
-                    color: colorVariant(groups, (g) => ({
+                    selectedColor: colorVariant(groups, (g) => ({
                         root: {
                             tokens: {
                                 selectedContainer: g.container,
@@ -262,7 +265,10 @@ export const createTree = <
                         },
                     })),
                 },
-                defaultVariants: { density: "inherit", color: DEFAULT_GROUP },
+                defaultVariants: {
+                    density: "inherit",
+                    selectedColor: DEFAULT_GROUP,
+                },
             }),
         }),
     );

@@ -350,7 +350,7 @@ export function Select(props: SelectProps): ReactNode {
                                     ? { "aria-label": name }
                                     : {})}
                                 {...selectMenuSelection({
-                                    color: props.color,
+                                    focusColor: props.focusColor,
                                     density: props.density,
                                 })}
                                 {...(grouped

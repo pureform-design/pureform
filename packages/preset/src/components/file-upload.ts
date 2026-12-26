@@ -85,7 +85,7 @@ const pf = typed();
 export const createFileUpload = <const G extends string = ColorGroup>(
     groups: ColorGroups<G> = defaultGroups(),
 ) =>
-    variantsOf<{ color: G | typeof DEFAULT_GROUP }>()(
+    variantsOf<{ dragColor: G | typeof DEFAULT_GROUP }>()(
         pf.slotComponent({
             name: "fileUpload",
             $meta: {
@@ -116,7 +116,7 @@ export const createFileUpload = <const G extends string = ColorGroup>(
                 item: ["error"],
             },
             variants: {
-                color: groups as ColorGroups,
+                dragColor: groups as ColorGroups,
                 error: ["true", "false"],
             },
             recipe: () => ({
@@ -182,7 +182,7 @@ export const createFileUpload = <const G extends string = ColorGroup>(
                 } satisfies Record<string, StyleMap>,
                 variants: {
                     // The default group's tokens are the base's.
-                    color: colorTokenVariants(groups),
+                    dragColor: colorTokenVariants(groups),
                     error: {
                         true: {
                             dropzone: { borderColor: ref("errorColor") },
@@ -191,7 +191,7 @@ export const createFileUpload = <const G extends string = ColorGroup>(
                         false: {},
                     },
                 },
-                defaultVariants: { color: DEFAULT_GROUP, error: "false" },
+                defaultVariants: { dragColor: DEFAULT_GROUP, error: "false" },
             }),
         }),
     );

@@ -95,7 +95,10 @@ export const createMenu = <
     groups: ColorGroups<G> = defaultGroups(),
     densities: Densities<D> = defaultDensities(),
 ) =>
-    variantsOf<{ color: G | typeof DEFAULT_GROUP; density: "inherit" | D }>()(
+    variantsOf<{
+        selectedColor: G | typeof DEFAULT_GROUP;
+        density: "inherit" | D;
+    }>()(
         pf.slotComponent({
             name: "menu",
             $meta: {
@@ -142,7 +145,7 @@ export const createMenu = <
             ],
             variants: {
                 density: densitySteps<string>(densities),
-                color: groups as ColorGroups,
+                selectedColor: groups as ColorGroups,
                 vibrant: ["true", "false"],
                 grouped: ["true", "false"],
             },
@@ -217,7 +220,7 @@ export const createMenu = <
                             paddingBlockEnd: densePadding(spacing("2"), offset),
                         },
                     })),
-                    color: colorVariant(groups, (g) => {
+                    selectedColor: colorVariant(groups, (g) => {
                         const c = rowGroupColors(ref, "item", g, CHOSEN);
                         return {
                             item: c.interactive,
@@ -290,7 +293,7 @@ export const createMenu = <
                     },
                 },
                 defaultVariants: {
-                    color: DEFAULT_GROUP,
+                    selectedColor: DEFAULT_GROUP,
                     density: "inherit",
                     vibrant: "false",
                     grouped: "false",

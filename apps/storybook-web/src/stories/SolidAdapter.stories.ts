@@ -130,7 +130,9 @@ export const RemountOnce = {
         try {
             pending.update({ label: "Init", extra: "queued" }, context);
             canvasElement.append(detached);
-            await waitFor(() => expect(detached.textContent).toBe("Init:queued"));
+            await waitFor(() =>
+                expect(detached.textContent).toBe("Init:queued"),
+            );
             await expect(mounts).toBe(1);
         } finally {
             pending.unmount();

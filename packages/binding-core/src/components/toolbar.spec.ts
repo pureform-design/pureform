@@ -74,10 +74,10 @@ describe("toolbar", () => {
     ];
 
     it("selects overflow only when on", () => {
-        expect(toolbarSelection({ color: "vibrant" })).toEqual({
+        expect(toolbarSelection({ vibrant: true })).toEqual({
             placement: undefined,
             orientation: undefined,
-            color: "vibrant",
+            vibrant: true,
             overflow: undefined,
             tokens: undefined,
         });

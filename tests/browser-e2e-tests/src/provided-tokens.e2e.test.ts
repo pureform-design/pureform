@@ -25,7 +25,7 @@ const plainFns = classesFor(pureformConfig) as unknown as Record<
 >;
 
 const markup = (fns: Record<string, SlotClasses>) => {
-    const toolbar = fns.toolbar!({ color: "vibrant", overflow: false });
+    const toolbar = fns.toolbar!({ vibrant: true, overflow: false });
     const appBar = fns.appBar!({});
     const iconButton = (id: string, selection: object, style = "") =>
         `<button data-id="${id}" class="${fns.iconButton!(selection).root}" style="${style}"></button>`;

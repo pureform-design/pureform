@@ -19,19 +19,19 @@ describe("toolbar", () => {
         expect(() => configWith(toolbar)).not.toThrow();
     });
 
-    it("is one container with placement, orientation, color and overflow, and no compound", () => {
+    it("is one container with placement, orientation, vibrant and overflow, and no compound", () => {
         expect(recipe().slots).toEqual(["root"]);
         expect(Object.keys(toolbar.recipe.variants ?? {})).toEqual([
             "placement",
             "orientation",
-            "color",
+            "vibrant",
             "overflow",
         ]);
         expect(toolbar.recipe.compoundVariants ?? []).toHaveLength(0);
         expect(toolbar.recipe.defaultVariants).toEqual({
             placement: "floating",
             orientation: "horizontal",
-            color: "standard",
+            vibrant: "false",
             overflow: "false",
         });
     });
@@ -41,7 +41,7 @@ describe("toolbar", () => {
         expect(JSON.stringify(base.root)).toContain(
             "components-toolbar-container",
         );
-        expect(variants.color?.vibrant?.root).toEqual({
+        expect(variants.vibrant?.true?.root).toEqual({
             "--components-toolbar-container": "token(colors.primaryContainer)",
             "--components-toolbar-content": "token(colors.onPrimaryContainer)",
             // Its icon buttons' accent, resolved on the toolbar from its content color.
@@ -52,14 +52,14 @@ describe("toolbar", () => {
 
     it("provides its content color to its icon buttons when vibrant", () => {
         expect(
-            toolbar.recipe.variants?.color?.vibrant?.root?.providedTokens,
+            toolbar.recipe.variants?.vibrant?.true?.root?.providedTokens,
         ).toEqual({
             "components.iconButton.accent": {
                 type: "alias",
                 path: ["components", "toolbar", "content"],
             },
         });
-        expect(toolbar.recipe.variants?.color?.standard).toEqual({});
+        expect(toolbar.recipe.variants?.vibrant?.false).toEqual({});
     });
 
     it("rounds a floating toolbar from the theme, and squares and spreads a docked one", () => {

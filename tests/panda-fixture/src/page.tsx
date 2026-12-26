@@ -271,7 +271,7 @@ function PaginatorExampleView(props: {
 
 type TimePickerExample = {
     readonly mode?: "dial" | "scroll";
-    readonly color?: "standard" | "vibrant";
+    readonly vibrant?: boolean;
     readonly cycle: 12 | 24;
     readonly hour: number;
     readonly theme?: string;
@@ -281,7 +281,7 @@ const TIME_PICKERS: readonly TimePickerExample[] = [
     { cycle: 12, hour: 9 },
     { cycle: 24, hour: 15 },
     // Vibrant, under the sharp shape theme: its dial stays round.
-    { cycle: 12, hour: 21, color: "vibrant", theme: "sharp" },
+    { cycle: 12, hour: 21, vibrant: true, theme: "sharp" },
     { cycle: 24, hour: 10, mode: "scroll" },
 ];
 
@@ -294,7 +294,7 @@ const pad = (value: number) => String(value).padStart(2, "0");
 
 function TimePickerExampleView(props: { readonly example: TimePickerExample }) {
     const e = props.example;
-    const t = timePicker({ mode: e.mode, color: e.color });
+    const t = timePicker({ mode: e.mode, vibrant: e.vibrant });
     const shown = e.cycle === 12 ? e.hour % 12 || 12 : e.hour;
     const inner = e.cycle === 24 && e.hour >= 12;
     const radius = inner ? 25 : 39;
@@ -690,8 +690,11 @@ export function Page() {
                     {(color) => {
                         const c = checkbox({ color });
                         const s = switchControl({ color });
-                        const ch = chip({ color });
-                        const t = textField({ color, variant: "outlined" });
+                        const ch = chip({ selectedColor: color });
+                        const t = textField({
+                            focusColor: color,
+                            variant: "outlined",
+                        });
                         return (
                             <>
                                 <label
@@ -1921,12 +1924,12 @@ export function Page() {
                                         { placement: "floating" },
                                         {
                                             placement: "floating",
-                                            color: "vibrant",
+                                            vibrant: true,
                                         },
                                         { placement: "docked" },
                                         {
                                             placement: "docked",
-                                            color: "vibrant",
+                                            vibrant: true,
                                         },
                                     ] as const
                                 }
@@ -1982,7 +1985,7 @@ export function Page() {
                                 class={
                                     toolbar({
                                         orientation: "vertical",
-                                        color: "vibrant",
+                                        vibrant: true,
                                     }).root
                                 }
                                 role="toolbar"
@@ -2702,8 +2705,11 @@ export function Page() {
             >
                 <For each={["error", "success", "tertiary"] as const}>
                     {(color) => {
-                        const l = listItem({ color, interactive: true });
-                        const m = menu({ color });
+                        const l = listItem({
+                            selectedColor: color,
+                            interactive: true,
+                        });
+                        const m = menu({ selectedColor: color });
                         const t = tabs({ color });
                         const s = tabs({ color, variant: "secondary" });
                         return (
@@ -4249,7 +4255,7 @@ export function Page() {
                     {(theme) => {
                         const a = accordion();
                         const t = tree({
-                            color: theme ? "secondary" : undefined,
+                            selectedColor: theme ? "secondary" : undefined,
                         });
                         return (
                             <div

@@ -27,7 +27,7 @@ export interface TagsInputVariantProps {
     /** @control */
     readonly variant?: VariantProp<"tagsInput", "variant">;
     /** @control */
-    readonly color?: VariantProp<"tagsInput", "color">;
+    readonly focusColor?: VariantProp<"tagsInput", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"tagsInput", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -97,7 +97,7 @@ export interface TagsInputRootOwnProps
 /** The keys of `TagsInputRootOwnProps`, which Root keeps off its element. */
 export const TAGS_INPUT_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "trailingIcon",
@@ -163,7 +163,7 @@ export const tagsInputSelection = (
     props: TagsInputVariantProps,
 ): Selection<"tagsInput"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     trailingIcon: props.trailingIcon,

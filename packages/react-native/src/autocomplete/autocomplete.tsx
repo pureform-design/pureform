@@ -115,7 +115,7 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
         testId,
         indication,
         variant: _variant,
-        color: _color,
+        focusColor: _focusColor,
         density: _density,
         tokens: _tokens,
         menuProps,
@@ -350,7 +350,7 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                                     <MenuListbox
                                         {...menuProps}
                                         {...autocompleteMenuSelection({
-                                            color: props.color,
+                                            focusColor: props.focusColor,
                                             density: props.density,
                                         })}
                                         listbox={{

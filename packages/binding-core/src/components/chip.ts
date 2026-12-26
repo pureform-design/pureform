@@ -23,7 +23,7 @@ export interface ChipVariantProps {
      *  @control */
     readonly corner?: VariantProp<"chip", "corner">;
     /** @control */
-    readonly color?: VariantProp<"chip", "color">;
+    readonly selectedColor?: VariantProp<"chip", "selectedColor">;
     /** @control */
     readonly density?: VariantProp<"chip", "density">;
     readonly tokens?: InstanceTokens<"chip"> | undefined;
@@ -43,7 +43,7 @@ export interface ChipRootOwnProps
 export const CHIP_ROOT_PROPS = [
     "variant",
     "corner",
-    "color",
+    "selectedColor",
     "density",
     "tokens",
     "disabled",
@@ -71,7 +71,7 @@ export const chipSelection = (
     corner: props.corner,
     // Only when on, like the button's: a filter chip morphs its corners when selected.
     toggle: isToggle(props) || undefined,
-    color: props.color,
+    selectedColor: props.selectedColor,
     density: props.density,
     tokens: props.tokens,
 });

@@ -50,7 +50,17 @@ describe("platform projections", () => {
         expect(web.toasterOptions({ offsets: undefined }).offsets).toBe("16px");
         expect(web.toasterOptions({ offsets: "2rem" }).offsets).toBe("2rem");
         expect(
-            web.unstyledToolbarProvidedTokens({ color: "vibrant" }, {}),
+            web.unstyledToolbarProvidedTokens({ vibrant: true }, {}),
+        ).toEqual({
+            iconButton: {
+                accent: "var(--components-toolbar-content, currentColor)",
+            },
+        });
+        expect(
+            web.unstyledToolbarProvidedTokens(
+                {},
+                { toolbar: { vibrant: "true" } },
+            ),
         ).toEqual({
             iconButton: {
                 accent: "var(--components-toolbar-content, currentColor)",

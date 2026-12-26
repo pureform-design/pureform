@@ -26,37 +26,39 @@ import { createTextField } from "./text-field";
 const GROUPS = ["primary", "tertiary", "brand"];
 
 describe.each([
-    ["checkbox", createCheckbox],
-    ["radio", createRadio],
-    ["switchControl", createSwitch],
-    ["chip", createChip],
-    ["inputChip", createInputChip],
-    ["textField", createTextField],
-    ["textArea", createTextArea],
-    ["tagsInput", createTagsInput],
-    ["numberField", createNumberField],
-    ["codeField", createCodeField],
-    ["fileUpload", createFileUpload],
-    ["select", createSelect],
-    ["autocomplete", createAutocomplete],
-    ["listItem", createListItem],
-    ["menu", createMenu],
-    ["tabs", createTabs],
-    ["slider", createSlider],
-    ["linearProgress", createLinearProgress],
-    ["circularProgress", createCircularProgress],
-    ["navigationBar", createNavigationBar],
-    ["navigationRail", createNavigationRail],
-] as const)("%s color", (_, create) => {
+    ["checkbox", "color", createCheckbox],
+    ["radio", "color", createRadio],
+    ["switchControl", "color", createSwitch],
+    ["chip", "selectedColor", createChip],
+    ["inputChip", "selectedColor", createInputChip],
+    ["textField", "focusColor", createTextField],
+    ["textArea", "focusColor", createTextArea],
+    ["tagsInput", "focusColor", createTagsInput],
+    ["numberField", "focusColor", createNumberField],
+    ["codeField", "focusColor", createCodeField],
+    ["fileUpload", "dragColor", createFileUpload],
+    ["select", "focusColor", createSelect],
+    ["autocomplete", "focusColor", createAutocomplete],
+    ["listItem", "selectedColor", createListItem],
+    ["menu", "selectedColor", createMenu],
+    ["tabs", "color", createTabs],
+    ["slider", "color", createSlider],
+    ["linearProgress", "color", createLinearProgress],
+    ["circularProgress", "color", createCircularProgress],
+    ["navigationBar", "color", createNavigationBar],
+    ["navigationRail", "color", createNavigationRail],
+] as const)("%s %s", (_, variant, create) => {
     const spec = (create as (groups: string[]) => SlottedComponentSpec)(GROUPS);
 
     it("has a color variant per group, defaulting to primary", () => {
-        expect(Object.keys(spec.recipe.variants?.color ?? {})).toEqual(GROUPS);
-        expect(spec.recipe.defaultVariants?.color).toBe("primary");
+        expect(Object.keys(spec.recipe.variants?.[variant] ?? {})).toEqual(
+            GROUPS,
+        );
+        expect(spec.recipe.defaultVariants?.[variant]).toBe("primary");
     });
 
     it("leaves primary to the tokens and reads other groups' roles", () => {
-        const variants = spec.recipe.variants?.color ?? {};
+        const variants = spec.recipe.variants?.[variant] ?? {};
         // No styles in any slot (`{}` or `{ root: {} }` alike).
         expect(
             Object.values(variants.primary ?? {}).flatMap((slot) =>
@@ -66,7 +68,7 @@ describe.each([
         const brand = JSON.stringify([
             variants.brand,
             spec.recipe.compoundVariants?.filter(
-                (c) => c.match.color === "brand",
+                (c) => c.match[variant] === "brand",
             ),
         ]);
         expect(brand).toContain('"brand');

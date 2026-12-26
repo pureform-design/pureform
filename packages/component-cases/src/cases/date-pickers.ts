@@ -155,7 +155,7 @@ export const dockedDatePicker: ComponentCase = {
         "custom actions": { actions: "Choose a day to continue" },
         chosen: { defaultValue: DATE },
         filled: { variant: "filled", defaultValue: DATE },
-        "secondary color": { color: "secondary", defaultValue: DATE },
+        "secondary color": { focusColor: "secondary", defaultValue: DATE },
         error: { error: "Pick a weekday" },
         compact: { density: "compact", defaultValue: DATE },
     },
@@ -213,7 +213,7 @@ export const dateInput: ComponentCase = {
         empty: {},
         typed: { defaultValue: DATE },
         filled: { variant: "filled", defaultValue: DATE },
-        "secondary color": { color: "secondary", defaultValue: DATE },
+        "secondary color": { focusColor: "secondary", defaultValue: DATE },
         error: { error: "Pick a weekday" },
         "day first": { locale: "en-GB", defaultValue: DATE },
         "icons and affixes": {

@@ -367,18 +367,18 @@ describe("Tree", () => {
         expect(all(t.indicator!)[0]!.className).toBe("");
     });
 
-    it("passes the density and color to the registry", async () => {
+    it("passes the density and selectedColor to the registry", async () => {
         withRegistry(() => (
             <Tree
                 aria-label="Files"
                 items={FILES}
                 density="compact"
-                color="secondary"
+                selectedColor="secondary"
             />
         ));
         await settle();
         expect(all(t.root!)[0]!.className).toBe(
-            "tree tree--density-compact tree--color-secondary",
+            "tree tree--density-compact tree--selectedColor-secondary",
         );
     });
 

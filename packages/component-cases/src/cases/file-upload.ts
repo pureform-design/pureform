@@ -60,7 +60,7 @@ export const fileUpload: ComponentCase = {
         },
         "no trigger": { trigger: null },
         "own icon": { icon: "+" },
-        "secondary color": { color: "secondary" },
+        "secondary color": { dragColor: "secondary" },
         invalid: { invalid: true },
         error: { error: "Add at least one file" },
         "several files": { maxFiles: 5, accept: "image/*" },

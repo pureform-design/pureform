@@ -21,7 +21,7 @@ export interface TreeVariantProps {
     /** @control */
     readonly density?: VariantProp<"tree", "density">;
     /** The color group of a selected node. @control */
-    readonly color?: VariantProp<"tree", "color">;
+    readonly selectedColor?: VariantProp<"tree", "selectedColor">;
     readonly tokens?: InstanceTokens<"tree"> | undefined;
 }
 
@@ -69,7 +69,7 @@ export interface TreeRootOwnProps
 /** The keys of `TreeRootOwnProps`, which Root keeps off its element. */
 export const TREE_ROOT_PROPS = [
     "density",
-    "color",
+    "selectedColor",
     "tokens",
     "selectionMode",
     "expandOnClick",
@@ -102,7 +102,7 @@ export const TREE_CONTENT_PROPS = [
 /** The tree's registry selection from Root's props. */
 export const treeSelection = (props: TreeVariantProps): Selection<"tree"> => ({
     density: props.density,
-    color: props.color,
+    selectedColor: props.selectedColor,
     tokens: props.tokens,
 });
 

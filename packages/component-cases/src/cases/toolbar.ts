@@ -34,10 +34,10 @@ export const toolbar: ComponentCase = {
     root: testIds.toolbar.root,
     examples: {
         floating: {},
-        "floating, vibrant": { color: "vibrant" },
+        "floating, vibrant": { vibrant: true },
         vertical: { orientation: "vertical", items: ITEMS.slice(0, 3) },
         docked: { placement: "docked" },
-        "docked, vibrant": { placement: "docked", color: "vibrant" },
+        "docked, vibrant": { placement: "docked", vibrant: true },
     },
     // An overflow toolbar measures its elements once it's in the browser and hides those that
     // don't fit (the server renders them all), so only the browser suites run it.

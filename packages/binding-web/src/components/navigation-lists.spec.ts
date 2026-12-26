@@ -258,14 +258,14 @@ describe("list item", () => {
     it("takes the list's variants under its own", () => {
         expect(
             listItemVariants(
-                { density: "compact", color: "a" },
-                { color: "b", tokens: { paddingInline: 2 } as never },
+                { density: "compact", selectedColor: "a" },
+                { selectedColor: "b", tokens: { paddingInline: 2 } as never },
             ),
         ).toEqual({
             lines: undefined,
             interactive: undefined,
             density: "compact",
-            color: "b",
+            selectedColor: "b",
             tokens: { paddingInline: 2 },
         });
     });

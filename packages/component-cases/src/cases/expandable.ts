@@ -151,7 +151,7 @@ export const treeCase: ComponentCase = {
         },
         labelled: { "aria-label": undefined, label: "Files" },
         "secondary color, compact": {
-            color: "secondary",
+            selectedColor: "secondary",
             density: "compact",
             defaultSelectedValue: ["readme"],
         },

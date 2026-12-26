@@ -723,7 +723,7 @@ export const chipAnatomy = {
         variant: ["outlined", "elevated"],
         corner: ["round", "square"],
         toggle: ["false", "true"],
-        color: [
+        selectedColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -828,7 +828,7 @@ export const inputChipAnatomy = {
     variants: {
         corner: ["round", "square"],
         toggle: ["false", "true"],
-        color: [
+        selectedColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -958,7 +958,7 @@ export const textFieldAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -1065,7 +1065,7 @@ export const textAreaAnatomy = {
         },
     },
     variants: {
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -1163,7 +1163,7 @@ export const tagsInputAnatomy = {
     icons: { remove: { name: "remove", semantic: "close", mirror: false } },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -1323,7 +1323,7 @@ export const numberFieldAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -1393,7 +1393,7 @@ export const codeFieldAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -1510,7 +1510,7 @@ export const fileUploadAnatomy = {
         remove: { name: "remove", semantic: "close", mirror: false },
     },
     variants: {
-        color: [
+        dragColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -1873,7 +1873,7 @@ export const selectAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -2066,7 +2066,7 @@ export const autocompleteAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -2565,7 +2565,7 @@ export const dockedDatePickerAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -2772,7 +2772,7 @@ export const dateInputAnatomy = {
     },
     variants: {
         variant: ["filled", "outlined"],
-        color: [
+        focusColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -3913,7 +3913,7 @@ export const listItemAnatomy = {
         swipeable: ["false", "true"],
         actionColor: ["secondary", "error"],
         density: ["0", "inherit", "-1", "-2", "-3"],
-        color: [
+        selectedColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -4055,7 +4055,7 @@ export const menuAnatomy = {
     },
     variants: {
         density: ["0", "inherit", "-1", "-2", "-3"],
-        color: [
+        selectedColor: [
             "primary",
             "secondary",
             "tertiary",
@@ -4611,7 +4611,7 @@ export const timePickerAnatomy = {
             focus: "period",
         },
     ],
-    variants: { mode: ["dial", "scroll"], color: ["standard", "vibrant"] },
+    variants: { mode: ["dial", "scroll"], vibrant: ["false", "true"] },
 } as const satisfies ComponentAnatomy;
 
 export const timeInputAnatomy = {
@@ -5474,7 +5474,7 @@ export const toolbarAnatomy = {
     variants: {
         placement: ["floating", "docked"],
         orientation: ["horizontal", "vertical"],
-        color: ["standard", "vibrant"],
+        vibrant: ["false", "true"],
         overflow: ["false", "true"],
     },
 } as const satisfies ComponentAnatomy;
@@ -6203,7 +6203,7 @@ export const treeAnatomy = {
     icons: { expand: { name: "expand", semantic: "expand", mirror: false } },
     variants: {
         density: ["0", "inherit", "-1", "-2", "-3"],
-        color: [
+        selectedColor: [
             "primary",
             "secondary",
             "tertiary",

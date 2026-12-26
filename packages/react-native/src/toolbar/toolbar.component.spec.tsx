@@ -210,11 +210,7 @@ describe("provided tokens", () => {
         await render(
             <>
                 <Probe />
-                <Toolbar
-                    aria-label="Edit"
-                    color="vibrant"
-                    items={ITEMS.slice(0, 1)}
-                />
+                <Toolbar aria-label="Edit" vibrant items={ITEMS.slice(0, 1)} />
                 <Toolbar
                     aria-label="Standard"
                     items={[{ ...ITEMS[1]!, testId: "standard" }]}

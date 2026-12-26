@@ -82,7 +82,7 @@ describe("Toolbar, ready-made", () => {
             <Toolbar
                 aria-label="Formatting"
                 placement="docked"
-                color="vibrant"
+                vibrant
                 items={[
                     { value: "bold", label: "Bold", icon: "B" },
                     { value: "done", label: "Done" },
@@ -95,7 +95,7 @@ describe("Toolbar, ready-made", () => {
         expect(root.getAttribute("aria-orientation")).toBe("horizontal");
         expect(root.getAttribute("aria-label")).toBe("Formatting");
         expect(root.className).toBe(
-            "toolbar toolbar--placement-docked toolbar--color-vibrant",
+            "toolbar toolbar--placement-docked toolbar--vibrant-true",
         );
         const [bold, done] = elements();
         expect(bold?.className).toContain("icon-button");
@@ -171,7 +171,7 @@ describe("Toolbar, unstyled", () => {
         withRegistry(() => (
             <Toolbar
                 aria-label="Edit"
-                color="vibrant"
+                vibrant
                 unstyled
                 testId="bar"
                 items={[{ value: "a", label: "A", icon: "A", testId: "a" }]}
@@ -182,9 +182,9 @@ describe("Toolbar, unstyled", () => {
         );
     });
 
-    it("is vibrant by the provider's default color too", async () => {
+    it("is vibrant by the provider's default vibrant too", async () => {
         withRegistry(() => (
-            <PureformProvider defaults={{ toolbar: { color: "vibrant" } }}>
+            <PureformProvider defaults={{ toolbar: { vibrant: true } }}>
                 <Toolbar
                     aria-label="Edit"
                     unstyled
@@ -192,7 +192,7 @@ describe("Toolbar, unstyled", () => {
                 />
                 <Toolbar
                     aria-label="Standard"
-                    color="standard"
+                    vibrant={false}
                     unstyled
                     items={[{ value: "b", label: "B", icon: "B", testId: "b" }]}
                 />
@@ -209,7 +209,7 @@ describe("Toolbar, unstyled", () => {
             <>
                 <Toolbar
                     aria-label="Styled"
-                    color="vibrant"
+                    vibrant
                     testId="styled"
                     items={[{ value: "a", label: "A", icon: "A", testId: "a" }]}
                 />

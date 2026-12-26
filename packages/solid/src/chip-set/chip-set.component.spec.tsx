@@ -139,7 +139,7 @@ describe("ChipSet, ready-made", () => {
 describe("ChipSet, composed", () => {
     it("gives its chips the set's variants, under their own", async () => {
         withRegistry(() => (
-            <ChipSet.Root color="secondary" variant="elevated">
+            <ChipSet.Root selectedColor="secondary" variant="elevated">
                 <ChipSet.Chip label="Left" variant="outlined" />
                 <ChipSet.Chip label="Right" />
             </ChipSet.Root>
@@ -147,10 +147,10 @@ describe("ChipSet, composed", () => {
         await settle();
         const [left, right] = chips();
         expect(left?.className).toBe(
-            "chip chip--variant-outlined chip--color-secondary",
+            "chip chip--variant-outlined chip--selectedColor-secondary",
         );
         expect(right?.className).toBe(
-            "chip chip--variant-elevated chip--color-secondary",
+            "chip chip--variant-elevated chip--selectedColor-secondary",
         );
     });
 });

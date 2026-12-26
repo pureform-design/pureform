@@ -30,7 +30,7 @@ export interface SelectVariantProps {
     /** @control */
     readonly variant?: VariantProp<"select", "variant">;
     /** @control */
-    readonly color?: VariantProp<"select", "color">;
+    readonly focusColor?: VariantProp<"select", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"select", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -238,7 +238,7 @@ export interface SelectRootOwnProps
 /** The keys of `SelectRootOwnProps`, which Root keeps off its element. */
 export const SELECT_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "prefixText",
@@ -307,7 +307,7 @@ export const selectSelection = (
     props: SelectVariantProps,
 ): Selection<"select"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     prefixText: props.prefixText,
@@ -316,11 +316,11 @@ export const selectSelection = (
     tokens: props.tokens,
 });
 
-/** The list's registry selection: the menu's, in the select's color and density. */
+/** The list's registry selection: the menu's, in the select's focusColor and density. */
 export const selectMenuSelection = (
     props: SelectVariantProps,
 ): Selection<"menu"> => ({
-    color: props.color as Selection<"menu">["color"],
+    selectedColor: props.focusColor as Selection<"menu">["selectedColor"],
     density: props.density as Selection<"menu">["density"],
 });
 

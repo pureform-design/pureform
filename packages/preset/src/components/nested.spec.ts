@@ -59,7 +59,7 @@ describe("expandable list item", () => {
             "swipeable",
             "actionColor",
             "density",
-            "color",
+            "selectedColor",
         ]);
         expect(listItem.recipe.compoundVariants ?? []).toHaveLength(0);
     });

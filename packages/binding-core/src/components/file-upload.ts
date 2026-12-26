@@ -21,11 +21,11 @@ import type { VariantProp } from "./variants";
  *  button an icon button, and the trigger a button: their parts take their own test ids. */
 export type FileUploadPart = PartName<typeof fileUploadAnatomy>;
 
-/** The file upload's variant group and instance tokens. `color` colors the drop zone while files
- *  are dragged over it. */
+/** The file upload's variant group and instance tokens. `dragColor` colors the drop zone while
+ *  files are dragged over it. */
 export interface FileUploadVariantProps {
     /** @control */
-    readonly color?: VariantProp<"fileUpload", "color">;
+    readonly dragColor?: VariantProp<"fileUpload", "dragColor">;
     readonly tokens?: InstanceTokens<"fileUpload"> | undefined;
 }
 
@@ -136,7 +136,7 @@ export interface FileUploadRootOwnProps<
 
 /** The keys of `FileUploadRootOwnProps`, which Root keeps off its element. */
 export const FILE_UPLOAD_ROOT_PROPS = [
-    "color",
+    "dragColor",
     "tokens",
     "value",
     "defaultValue",
@@ -206,7 +206,7 @@ export const fileUploadSelection = (
     props: FileUploadVariantProps &
         Pick<FileUploadBehaviorProps, "invalid" | "error">,
 ): Selection<"fileUpload"> => ({
-    color: props.color,
+    dragColor: props.dragColor,
     error: props.invalid || props.error !== undefined || undefined,
     tokens: props.tokens,
 });

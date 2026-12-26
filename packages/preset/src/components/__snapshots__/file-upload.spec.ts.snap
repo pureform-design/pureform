@@ -81,7 +81,7 @@ exports[`file upload > compiles to a stable Panda slot recipe 1`] = `
   "className": "fileUpload",
   "compoundVariants": [],
   "defaultVariants": {
-    "color": "primary",
+    "dragColor": "primary",
     "error": false,
   },
   "jsx": [
@@ -99,7 +99,7 @@ exports[`file upload > compiles to a stable Panda slot recipe 1`] = `
     "error",
   ],
   "variants": {
-    "color": {
+    "dragColor": {
       "error": {
         "root": {
           "--components-fileUpload-accent": "token(colors.error)",

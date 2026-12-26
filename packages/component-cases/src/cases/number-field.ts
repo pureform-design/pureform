@@ -61,7 +61,7 @@ export const numberField: ComponentCase = {
         "at the maximum": { max: 12, defaultValue: "12" },
         "supporting text": { supportingText: "Up to 99" },
         error: { error: "Too many", defaultValue: "120" },
-        "secondary color": { color: "secondary", defaultValue: "12" },
+        "secondary color": { focusColor: "secondary", defaultValue: "12" },
         compact: { density: "compact", defaultValue: "12" },
         disabled: { disabled: true, defaultValue: "12" },
         "read-only": { readOnly: true, defaultValue: "12" },

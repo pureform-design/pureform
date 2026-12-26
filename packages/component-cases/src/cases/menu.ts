@@ -31,7 +31,7 @@ export const menu: ComponentCase = {
     root: ids.root,
     examples: {
         closed: {},
-        "secondary color": { color: "secondary" },
+        "secondary color": { selectedColor: "secondary" },
         compact: { density: "compact" },
         "with a context trigger": { contextTrigger: "Right-click here" },
         "with only a context trigger": {
@@ -90,7 +90,7 @@ export const menu: ComponentCase = {
         },
         "secondary color, compact": {
             defaultOpen: true,
-            color: "secondary",
+            selectedColor: "secondary",
             density: "compact",
         },
         "with supporting text, vibrant": {

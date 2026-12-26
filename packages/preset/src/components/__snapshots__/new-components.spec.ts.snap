@@ -1127,12 +1127,12 @@ exports[`listItem > compiles to a stable Panda slot recipe 1`] = `
   "compoundVariants": [],
   "defaultVariants": {
     "actionColor": "secondary",
-    "color": "primary",
     "density": "inherit",
     "interactive": false,
     "leadingType": "icon",
     "lines": "one",
     "position": "none",
+    "selectedColor": "primary",
     "swipeable": false,
   },
   "jsx": [
@@ -1161,45 +1161,6 @@ exports[`listItem > compiles to a stable Panda slot recipe 1`] = `
         },
       },
       "secondary": {},
-    },
-    "color": {
-      "error": {
-        "root": {
-          "--components-listItem-selectedContainer": "token(colors.errorContainer)",
-          "--components-listItem-selectedContent": "token(colors.onErrorContainer)",
-        },
-      },
-      "info": {
-        "root": {
-          "--components-listItem-selectedContainer": "token(colors.infoContainer)",
-          "--components-listItem-selectedContent": "token(colors.onInfoContainer)",
-        },
-      },
-      "primary": {},
-      "secondary": {
-        "root": {
-          "--components-listItem-selectedContainer": "token(colors.secondaryContainer)",
-          "--components-listItem-selectedContent": "token(colors.onSecondaryContainer)",
-        },
-      },
-      "success": {
-        "root": {
-          "--components-listItem-selectedContainer": "token(colors.successContainer)",
-          "--components-listItem-selectedContent": "token(colors.onSuccessContainer)",
-        },
-      },
-      "tertiary": {
-        "root": {
-          "--components-listItem-selectedContainer": "token(colors.tertiaryContainer)",
-          "--components-listItem-selectedContent": "token(colors.onTertiaryContainer)",
-        },
-      },
-      "warning": {
-        "root": {
-          "--components-listItem-selectedContainer": "token(colors.warningContainer)",
-          "--components-listItem-selectedContent": "token(colors.onWarningContainer)",
-        },
-      },
     },
     "density": {
       "-1": {
@@ -1372,6 +1333,45 @@ exports[`listItem > compiles to a stable Panda slot recipe 1`] = `
           "borderEndStartRadius": "var(--components-listItem-outerRadius, token(radii.large))",
           "borderStartEndRadius": "var(--components-listItem-outerRadius, token(radii.large))",
           "borderStartStartRadius": "var(--components-listItem-outerRadius, token(radii.large))",
+        },
+      },
+    },
+    "selectedColor": {
+      "error": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.errorContainer)",
+          "--components-listItem-selectedContent": "token(colors.onErrorContainer)",
+        },
+      },
+      "info": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.infoContainer)",
+          "--components-listItem-selectedContent": "token(colors.onInfoContainer)",
+        },
+      },
+      "primary": {},
+      "secondary": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.secondaryContainer)",
+          "--components-listItem-selectedContent": "token(colors.onSecondaryContainer)",
+        },
+      },
+      "success": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.successContainer)",
+          "--components-listItem-selectedContent": "token(colors.onSuccessContainer)",
+        },
+      },
+      "tertiary": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.tertiaryContainer)",
+          "--components-listItem-selectedContent": "token(colors.onTertiaryContainer)",
+        },
+      },
+      "warning": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.warningContainer)",
+          "--components-listItem-selectedContent": "token(colors.onWarningContainer)",
         },
       },
     },
@@ -1701,9 +1701,9 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
   "className": "menu",
   "compoundVariants": [],
   "defaultVariants": {
-    "color": "primary",
     "density": "inherit",
     "grouped": false,
+    "selectedColor": "primary",
     "vibrant": false,
   },
   "jsx": [
@@ -1722,7 +1722,65 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
     "itemTrailingText",
   ],
   "variants": {
-    "color": {
+    "density": {
+      "-1": {
+        "item": {
+          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -1))",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -1) / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -1) / 2)))",
+        },
+      },
+      "-2": {
+        "item": {
+          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -2))",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -2) / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -2) / 2)))",
+        },
+      },
+      "-3": {
+        "item": {
+          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -3))",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -3) / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -3) / 2)))",
+        },
+      },
+      "0": {
+        "item": {
+          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + 0px)",
+          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(0px / 2)))",
+          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(0px / 2)))",
+        },
+      },
+      "inherit": {},
+    },
+    "grouped": {
+      "false": {},
+      "true": {
+        "itemGroup": {
+          "&[data-first]": {
+            "borderStartEndRadius": "var(--components-menu-outerRadius, token(radii.large))",
+            "borderStartStartRadius": "var(--components-menu-outerRadius, token(radii.large))",
+          },
+          "&[data-last]": {
+            "borderEndEndRadius": "var(--components-menu-outerRadius, token(radii.large))",
+            "borderEndStartRadius": "var(--components-menu-outerRadius, token(radii.large))",
+          },
+          "backgroundColor": "var(--components-menu-container, token(colors.surfaceContainer))",
+          "borderRadius": "var(--components-menu-innerRadius, token(radii.extraSmall))",
+          "paddingBlockEnd": "var(--components-menu-paddingBlock, token(spacing.2))",
+          "paddingBlockStart": "var(--components-menu-paddingBlock, token(spacing.2))",
+        },
+        "root": {
+          "backgroundColor": "transparent",
+          "borderRadius": "var(--components-menu-outerRadius, token(radii.large))",
+          "gap": "var(--components-menu-groupGap, 2px)",
+          "overflow": "visible",
+          "paddingBlockEnd": "0px",
+          "paddingBlockStart": "0px",
+        },
+      },
+    },
+    "selectedColor": {
       "error": {
         "item": {
           "&:is(:checked, [aria-checked=true])": {
@@ -2010,64 +2068,6 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
             ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onWarningContainer)",
             "base": "var(--components-menu-trailingColor, token(colors.onSurfaceVariant))",
           },
-        },
-      },
-    },
-    "density": {
-      "-1": {
-        "item": {
-          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -1))",
-          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -1) / 2)))",
-          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -1) / 2)))",
-        },
-      },
-      "-2": {
-        "item": {
-          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -2))",
-          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -2) / 2)))",
-          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -2) / 2)))",
-        },
-      },
-      "-3": {
-        "item": {
-          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + calc(token(spacing.1) * -3))",
-          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -3) / 2)))",
-          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(calc(token(spacing.1) * -3) / 2)))",
-        },
-      },
-      "0": {
-        "item": {
-          "minHeight": "calc(var(--components-menu-itemHeight, 48px) + 0px)",
-          "paddingBlockEnd": "max(0px, calc(token(spacing.2) + calc(0px / 2)))",
-          "paddingBlockStart": "max(0px, calc(token(spacing.2) + calc(0px / 2)))",
-        },
-      },
-      "inherit": {},
-    },
-    "grouped": {
-      "false": {},
-      "true": {
-        "itemGroup": {
-          "&[data-first]": {
-            "borderStartEndRadius": "var(--components-menu-outerRadius, token(radii.large))",
-            "borderStartStartRadius": "var(--components-menu-outerRadius, token(radii.large))",
-          },
-          "&[data-last]": {
-            "borderEndEndRadius": "var(--components-menu-outerRadius, token(radii.large))",
-            "borderEndStartRadius": "var(--components-menu-outerRadius, token(radii.large))",
-          },
-          "backgroundColor": "var(--components-menu-container, token(colors.surfaceContainer))",
-          "borderRadius": "var(--components-menu-innerRadius, token(radii.extraSmall))",
-          "paddingBlockEnd": "var(--components-menu-paddingBlock, token(spacing.2))",
-          "paddingBlockStart": "var(--components-menu-paddingBlock, token(spacing.2))",
-        },
-        "root": {
-          "backgroundColor": "transparent",
-          "borderRadius": "var(--components-menu-outerRadius, token(radii.large))",
-          "gap": "var(--components-menu-groupGap, 2px)",
-          "overflow": "visible",
-          "paddingBlockEnd": "0px",
-          "paddingBlockStart": "0px",
         },
       },
     },
@@ -3304,8 +3304,8 @@ exports[`select > compiles to a stable Panda slot recipe 1`] = `
     },
   ],
   "defaultVariants": {
-    "color": "primary",
     "density": "inherit",
+    "focusColor": "primary",
     "leadingIcon": false,
     "prefixText": false,
     "suffixText": false,
@@ -3327,7 +3327,34 @@ exports[`select > compiles to a stable Panda slot recipe 1`] = `
     "supportingText",
   ],
   "variants": {
-    "color": {
+    "density": {
+      "-1": {
+        "root": {
+          "--components-select-densityOffset": "calc(token(spacing.1) * -1)",
+        },
+      },
+      "-2": {
+        "root": {
+          "--components-select-densityOffset": "calc(token(spacing.1) * -2)",
+        },
+      },
+      "-3": {
+        "root": {
+          "--components-select-densityOffset": "calc(token(spacing.1) * -3)",
+        },
+      },
+      "0": {
+        "root": {
+          "--components-select-densityOffset": "0px",
+        },
+      },
+      "inherit": {
+        "root": {
+          "--components-select-densityOffset": "token(sizes.densityOffset)",
+        },
+      },
+    },
+    "focusColor": {
       "error": {
         "root": {
           "--components-select-focusColor": "token(colors.error)",
@@ -3357,33 +3384,6 @@ exports[`select > compiles to a stable Panda slot recipe 1`] = `
       "warning": {
         "root": {
           "--components-select-focusColor": "token(colors.warning)",
-        },
-      },
-    },
-    "density": {
-      "-1": {
-        "root": {
-          "--components-select-densityOffset": "calc(token(spacing.1) * -1)",
-        },
-      },
-      "-2": {
-        "root": {
-          "--components-select-densityOffset": "calc(token(spacing.1) * -2)",
-        },
-      },
-      "-3": {
-        "root": {
-          "--components-select-densityOffset": "calc(token(spacing.1) * -3)",
-        },
-      },
-      "0": {
-        "root": {
-          "--components-select-densityOffset": "0px",
-        },
-      },
-      "inherit": {
-        "root": {
-          "--components-select-densityOffset": "token(sizes.densityOffset)",
         },
       },
     },

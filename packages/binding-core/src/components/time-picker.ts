@@ -93,8 +93,8 @@ export interface TimeBehaviorProps extends IndicationProps {
 export interface TimePickerVariantProps {
     /** `dial` (a clock dial, the default) or `scroll` (two scrolling fields, M3 Expressive). @control */
     readonly mode?: VariantProp<"timePicker", "mode">;
-    /** `vibrant` takes M3 Expressive's vibrant colors. @control */
-    readonly color?: VariantProp<"timePicker", "color">;
+    /** M3 Expressive's vibrant colors. @control */
+    readonly vibrant?: boolean | undefined;
     readonly tokens?: InstanceTokens<"timePicker"> | undefined;
 }
 
@@ -138,7 +138,7 @@ const TIME_BEHAVIOR_PROPS = [
 export const TIME_PICKER_ROOT_PROPS = [
     ...TIME_BEHAVIOR_PROPS,
     "mode",
-    "color",
+    "vibrant",
     "tokens",
     "view",
     "defaultView",
@@ -178,7 +178,7 @@ export const timePickerSelection = (
     props: TimePickerVariantProps,
 ): Selection<"timePicker"> => ({
     mode: props.mode,
-    color: props.color,
+    vibrant: props.vibrant,
     tokens: props.tokens,
 });
 

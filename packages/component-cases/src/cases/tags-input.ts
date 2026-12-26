@@ -40,7 +40,7 @@ export const tagsInput: ComponentCase = {
         "round chips": { defaultValue: ["red"], chip: { corner: "round" } },
         "supporting text": { supportingText: "Press Enter to add" },
         error: { error: "Too many tags", defaultValue: ["red"] },
-        "secondary color": { color: "secondary", defaultValue: ["red"] },
+        "secondary color": { focusColor: "secondary", defaultValue: ["red"] },
         compact: { density: "compact", defaultValue: ["red"] },
         disabled: { disabled: true, defaultValue: ["red"] },
         "many chips": {

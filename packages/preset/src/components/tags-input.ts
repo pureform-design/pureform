@@ -129,7 +129,7 @@ export const createTagsInput = <
 ) => {
     const color = colors(groups);
     return variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -144,7 +144,7 @@ export const createTagsInput = <
             structure: { ...FIELD_STRUCTURE },
             variants: {
                 variant: ["filled", "outlined"],
-                color: groups as ColorGroups,
+                focusColor: groups as ColorGroups,
                 leadingIcon: ["true", "false"],
                 trailingIcon: ["true", "false"],
                 density: densitySteps<string>(densities),
@@ -170,7 +170,7 @@ export const createTagsInput = <
                         filled: fill("filled"),
                         outlined: fill("outlined"),
                     },
-                    color: color.color,
+                    focusColor: color.focusColor,
                     // An icon's room goes to the container, which pads the row past it.
                     leadingIcon: {
                         true: {
@@ -196,7 +196,7 @@ export const createTagsInput = <
                 compoundVariants: [...icons.compoundVariants],
                 defaultVariants: {
                     variant: "filled",
-                    color: DEFAULT_GROUP,
+                    focusColor: DEFAULT_GROUP,
                     ...icons.defaultVariants,
                     density: "inherit",
                 },

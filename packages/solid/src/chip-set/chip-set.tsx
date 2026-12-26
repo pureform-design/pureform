@@ -124,8 +124,8 @@ function SetChip(props: ChipSetChipProps): JSX.Element {
             get corner() {
                 return variants().corner;
             },
-            get color() {
-                return variants().color;
+            get selectedColor() {
+                return variants().selectedColor;
             },
             get density() {
                 return variants().density;

@@ -183,7 +183,7 @@ export const timePicker = pf.slotComponent({
     ],
     variants: {
         mode: ["dial", "scroll"],
-        color: ["standard", "vibrant"],
+        vibrant: ["false", "true"],
     },
     recipe: () => {
         const shared = timeSlots(ref, ref("fieldHeight"));
@@ -282,9 +282,9 @@ export const timePicker = pf.slotComponent({
                     },
                 },
                 // M3 Expressive's vibrant colors: the surface in the primary container.
-                color: {
-                    standard: {},
-                    vibrant: {
+                vibrant: {
+                    false: {},
+                    true: {
                         root: {
                             tokens: {
                                 container: sys("primaryContainer"),
@@ -301,7 +301,7 @@ export const timePicker = pf.slotComponent({
                     },
                 },
             },
-            defaultVariants: { mode: "dial", color: "standard" },
+            defaultVariants: { mode: "dial", vibrant: "false" },
         };
     },
 });

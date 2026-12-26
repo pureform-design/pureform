@@ -81,7 +81,7 @@ export const select: ComponentCase = {
         chosen: { defaultValue: "m" },
         outlined: { variant: "outlined", defaultValue: "m" },
         "outlined, nothing chosen": { variant: "outlined" },
-        "secondary color": { color: "secondary", defaultValue: "s" },
+        "secondary color": { focusColor: "secondary", defaultValue: "s" },
         "leading icon": { leadingIcon: "★", defaultValue: "m" },
         "supporting text": { supportingText: "Fits most" },
         invalid: { invalid: true, defaultValue: "m" },

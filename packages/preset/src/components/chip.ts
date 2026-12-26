@@ -195,7 +195,10 @@ export const createChip = <
     groups: ColorGroups<G> = defaultGroups(),
     densities: Densities<D> = defaultDensities(),
 ) =>
-    variantsOf<{ color: G | typeof DEFAULT_GROUP; density: "inherit" | D }>()(
+    variantsOf<{
+        selectedColor: G | typeof DEFAULT_GROUP;
+        density: "inherit" | D;
+    }>()(
         pf.slotComponent({
             name: "chip",
             $meta: {
@@ -219,7 +222,7 @@ export const createChip = <
                 variant: ["outlined", "elevated"],
                 corner: ["round", "square"],
                 toggle: ["false", "true"],
-                color: groups as ColorGroups,
+                selectedColor: groups as ColorGroups,
                 density: densitySteps<string>(densities),
             },
             recipe: () => ({
@@ -253,7 +256,7 @@ export const createChip = <
                     ...cornerMorphVariants("square"),
                     // A group points the selected colors, which the fills and the icon read,
                     // at its container roles.
-                    color: colorVariant(groups, (g) => ({
+                    selectedColor: colorVariant(groups, (g) => ({
                         root: {
                             tokens: {
                                 selectedContainer: g.container,
@@ -277,7 +280,7 @@ export const createChip = <
                     variant: "outlined",
                     corner: "square",
                     toggle: "false",
-                    color: DEFAULT_GROUP,
+                    selectedColor: DEFAULT_GROUP,
                     density: "inherit",
                 },
             }),

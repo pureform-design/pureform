@@ -193,7 +193,10 @@ export const createListItem = <
     groups: ColorGroups<G> = defaultGroups(),
     densities: Densities<D> = defaultDensities(),
 ) =>
-    variantsOf<{ color: G | typeof DEFAULT_GROUP; density: "inherit" | D }>()(
+    variantsOf<{
+        selectedColor: G | typeof DEFAULT_GROUP;
+        density: "inherit" | D;
+    }>()(
         pf.slotComponent({
             name: "listItem",
             $meta: {
@@ -245,7 +248,7 @@ export const createListItem = <
                 swipeable: ["false", "true"],
                 actionColor: ["secondary", "error"],
                 density: densitySteps<string>(densities),
-                color: groups as ColorGroups,
+                selectedColor: groups as ColorGroups,
             },
             recipe: () => ({
                 base: {
@@ -399,7 +402,7 @@ export const createListItem = <
                     density: densityTokenVariant(densities),
                     // A group points the selected colors, which the row and its parts read,
                     // at its container roles.
-                    color: colorVariant(groups, (g) => ({
+                    selectedColor: colorVariant(groups, (g) => ({
                         root: {
                             tokens: {
                                 selectedContainer: g.container,
@@ -415,7 +418,7 @@ export const createListItem = <
                     position: "none",
                     swipeable: "false",
                     actionColor: "secondary",
-                    color: DEFAULT_GROUP,
+                    selectedColor: DEFAULT_GROUP,
                     density: "inherit",
                 },
             }),

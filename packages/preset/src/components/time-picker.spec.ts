@@ -51,32 +51,32 @@ describe("timePicker", () => {
         ]);
     });
 
-    it("has a dial and a scroll mode, a vibrant color set, and no compounds", () => {
+    it("has a dial and a scroll mode, a vibrant flag, and no compounds", () => {
         expect(Object.keys(timePicker.recipe.variants?.mode ?? {})).toEqual([
             "dial",
             "scroll",
         ]);
-        expect(Object.keys(timePicker.recipe.variants?.color ?? {})).toEqual([
-            "standard",
-            "vibrant",
+        expect(Object.keys(timePicker.recipe.variants?.vibrant ?? {})).toEqual([
+            "false",
+            "true",
         ]);
         expect(timePicker.recipe.compoundVariants ?? []).toEqual([]);
     });
 
     it("sets the vibrant colors through tokens only", () => {
-        const vibrant = timePicker.recipe.variants?.color?.vibrant;
+        const vibrant = timePicker.recipe.variants?.vibrant?.true;
         expect(Object.keys(vibrant ?? {})).toEqual(["root"]);
         expect(Object.keys(vibrant?.root ?? {})).toEqual(["tokens"]);
     });
 
     it("has no two variant groups setting the same property on a slot", () => {
-        const { mode, color } = touched(
+        const { mode, vibrant } = touched(
             timePicker.recipe.variants as Record<
                 string,
                 Record<string, unknown>
             >,
         );
-        expect([...mode!].filter((key) => color!.has(key))).toEqual([]);
+        expect([...mode!].filter((key) => vibrant!.has(key))).toEqual([]);
     });
 
     it("declares indication on the selectors and the periods", () => {

@@ -28,7 +28,7 @@ export interface TextFieldVariantProps {
     /** @control */
     readonly variant?: VariantProp<"textField", "variant">;
     /** @control */
-    readonly color?: VariantProp<"textField", "color">;
+    readonly focusColor?: VariantProp<"textField", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"textField", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -47,7 +47,7 @@ export interface TextAreaVariantProps {
     /** @control */
     readonly variant?: VariantProp<"textArea", "variant">;
     /** @control */
-    readonly color?: VariantProp<"textArea", "color">;
+    readonly focusColor?: VariantProp<"textArea", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"textArea", "density">;
     /** @control */
@@ -142,7 +142,7 @@ const BEHAVIOR_PROPS = [
 /** The keys of `TextFieldRootOwnProps`, which Root keeps off its element. */
 export const TEXT_FIELD_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "trailingIcon",
@@ -157,7 +157,7 @@ export const TEXT_FIELD_ROOT_PROPS = [
 /** The keys of `TextAreaRootOwnProps`. */
 export const TEXT_AREA_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "trailingIcon",
@@ -243,7 +243,7 @@ export const textFieldSelection = (
     props: TextFieldVariantProps,
 ): Selection<"textField"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     trailingIcon: props.trailingIcon,
@@ -258,7 +258,7 @@ export const textAreaSelection = (
     props: TextAreaVariantProps,
 ): Selection<"textArea"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     autoGrow: props.autoGrow,
     leadingIcon: props.leadingIcon,

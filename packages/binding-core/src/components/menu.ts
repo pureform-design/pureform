@@ -25,7 +25,7 @@ export type MenuPart = PartName<typeof menuOverlayAnatomy>;
 /** The menu's variant groups and instance tokens. */
 export interface MenuVariantProps {
     /** @control */
-    readonly color?: VariantProp<"menu", "color">;
+    readonly selectedColor?: VariantProp<"menu", "selectedColor">;
     /** @control */
     readonly density?: VariantProp<"menu", "density">;
     /** Material's vibrant colors: the tertiary container's. @control */
@@ -80,7 +80,7 @@ export interface MenuRootOwnProps
 
 /** The keys of `MenuRootOwnProps`, which Root keeps off its element. */
 export const MENU_ROOT_PROPS = [
-    "color",
+    "selectedColor",
     "density",
     "vibrant",
     "grouped",
@@ -353,7 +353,7 @@ export const MENU_CONTENT_PROPS = [
 
 /** The menu's registry selection from Root's props. */
 export const menuSelection = (props: MenuVariantProps): Selection<"menu"> => ({
-    color: props.color,
+    selectedColor: props.selectedColor,
     density: props.density,
     vibrant: props.vibrant,
     grouped: props.grouped,
