@@ -1,3 +1,33 @@
+## [v0.1.0-rc.9] - 2026-12-26
+
+#### Bug Fixes
+- resolve Storybook icon, field placeholder, carousel, and RN layout bugs (#112) - (31cff44) - Clarence Delmacio Manuel
+- resolve DockedDatePicker, DatePicker, DateInput, and FabMenu bugs (#113) - (ca3f909) - Clarence Delmacio Manuel
+- align DockedDatePicker invalid input and RN FabMenu Tab focus parity (#114) - (008ef9b) - Clarence Delmacio Manuel
+- (**storybook-web**) flush Solid signals before remounting on prop key changes (#115) - (9e07b4a) - Clarence Delmacio Manuel
+- resolve RTL icon mirroring, RN overlay/select/caret bugs, and rating contrast (#116) - (8f37721) - Clarence Delmacio Manuel
+- (**storybook-web**) hide non-@control args from Controls panel (#118) - (83e443b) - Clarence Delmacio Manuel
+
+#### Features
+- (**fsm**) Phase 0a — pure fsm-core, fsm-host, fsm-collections, and fsm-behaviors (#93) - (8c6b05f) - Clarence Delmacio Manuel
+- (**fsm**) add web, react, react-native, and solid FSM runners (Phase 0b) (#94) - (16a5414) - Clarence Delmacio Manuel
+- (**fsm**) migrate button, checkbox, and select to FSM architecture (Phase 1 POC) (#95) - (fd89366) - Clarence Delmacio Manuel
+- (**fsm**) migrate Phase 2 custom machines off Zag (#97) - (501db4e) - Clarence Delmacio Manuel
+- (**fsm**) Phase 3A-1 — migrate switch, radio-group, button-group, avatar, and clipboard (#98) - (28aa0b9) - Clarence Delmacio Manuel
+- (**fsm**) Phase 3A-2 — migrate paginator, rating-group, tabs, accordion, stepper (#99) - (46b5fe0) - Clarence Delmacio Manuel
+- (**fsm**) migrate presence, dialog, popover, and tooltip off zag (Phase 3B-1) (#100) - (10d5ec4) - Clarence Delmacio Manuel
+- (**machines**) migrate Phase 3B-2 components to @pureform/fsm-core (#101) - (9c3abff) - Clarence Delmacio Manuel
+- (**react-native**) migrate Phase 2 & 3 components to shared FSM machines (#102) - (2049ca2) - Clarence Delmacio Manuel
+- (**machines**) migrate slider, splitter, and carousel to pure FSMs (Phase 4a) (#103) - (dea3f19) - Clarence Delmacio Manuel
+- (**machines**) migrate menu and combobox to pure FSMs (Phase 4b) (#104) - (e4fbf21) - Clarence Delmacio Manuel
+- (**fsm**) migrate remaining 6 Phase 4 machines to zero-Zag FSMs (#105) - (a9cc1a9) - Clarence Delmacio Manuel
+- decommission Zag and harden platform boundaries (Phase 5) (#106) - (2de031d) - Clarence Delmacio Manuel
+- (**icons**) add core icon AST, adapters, preset specs, and shared runtime helpers (#108) - (e5d76e3) - Clarence Delmacio Manuel
+- (**icons**) add runtime icon provider, useIcon hook, and migrate all 27 components (#109) - (9d7fba7) - Clarence Delmacio Manuel
+- (**icons**) emit per-icon cssIcons manifest for build-time icon availability (#111) - (d1eced0) - Clarence Delmacio Manuel
+- (**storybook-web**) make story prop controls opt-in via @control (#117) - (7c82f4b) - Clarence Delmacio Manuel
+- [**breaking**] rename state-scoped color props (#119) - (2e8d664) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.8] - 2026-12-23
 
 #### Bug Fixes

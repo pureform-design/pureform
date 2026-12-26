@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-web",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "Browser effect host drivers, DOM event helpers, and web prop normalization for @pureform/fsm-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
