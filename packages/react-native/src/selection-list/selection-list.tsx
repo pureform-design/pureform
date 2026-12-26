@@ -54,10 +54,10 @@ function SelectionListImpl(props: SelectionListProps): ReactNode {
         "list",
         listSelection(props),
     );
-    const { density, color, leadingType } = props;
+    const { density, selectedColor, leadingType } = props;
     const defaults = useMemo(
-        () => ({ density, color, leadingType }),
-        [density, color, leadingType],
+        () => ({ density, selectedColor, leadingType }),
+        [density, selectedColor, leadingType],
     );
     const items = props.items ?? [];
     const { selectionMode, deselectable } = selectionListDefaults(props);

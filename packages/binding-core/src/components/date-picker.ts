@@ -544,7 +544,7 @@ export interface DockedDatePickerVariantProps {
     /** @control */
     readonly variant?: VariantProp<"dockedDatePicker", "variant">;
     /** @control */
-    readonly color?: VariantProp<"dockedDatePicker", "color">;
+    readonly focusColor?: VariantProp<"dockedDatePicker", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"dockedDatePicker", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -600,7 +600,7 @@ export interface DockedDatePickerRootOwnProps
 /** The keys of `DockedDatePickerRootOwnProps`, which Root keeps off its element. */
 export const DOCKED_DATE_PICKER_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "prefixText",
@@ -627,7 +627,7 @@ export const dockedDatePickerSelection = (
     },
 ): Selection<"dockedDatePicker"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     trailingIcon: true,
@@ -672,7 +672,7 @@ export interface DateInputVariantProps {
     /** @control */
     readonly variant?: VariantProp<"dateInput", "variant">;
     /** @control */
-    readonly color?: VariantProp<"dateInput", "color">;
+    readonly focusColor?: VariantProp<"dateInput", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"dateInput", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -699,7 +699,7 @@ export interface DateInputRootOwnProps
 /** The keys of `DateInputRootOwnProps`, which Root keeps off its element. */
 export const DATE_INPUT_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "trailingIcon",
@@ -719,7 +719,7 @@ export const dateInputSelection = (
     props: DateInputVariantProps,
 ): Selection<"dateInput"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     trailingIcon: props.trailingIcon,

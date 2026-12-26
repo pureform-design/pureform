@@ -30,7 +30,7 @@ export interface ChipSetVariantProps {
  *  aren't among them: the ready-made set gives them in `chipProps`. */
 export type ChipSetChipVariantProps = Pick<
     ChipVariantProps,
-    "variant" | "corner" | "color" | "density"
+    "variant" | "corner" | "selectedColor" | "density"
 >;
 
 /** What Zag's toggle group takes from Root's props. Without `selectable`, the set is a plain
@@ -64,7 +64,7 @@ export const CHIP_SET_ROOT_PROPS = [
     "singleLine",
     "variant",
     "corner",
-    "color",
+    "selectedColor",
     "density",
     "tokens",
     "selectable",
@@ -120,6 +120,6 @@ export const chipSetChipVariants = (
 ): ChipSetChipVariantProps => ({
     variant: chip.variant ?? set.variant,
     corner: chip.corner ?? set.corner,
-    color: chip.color ?? set.color,
+    selectedColor: chip.selectedColor ?? set.selectedColor,
     density: chip.density ?? set.density,
 });

@@ -32,7 +32,7 @@ export interface NumberFieldVariantProps {
     /** @control */
     readonly variant?: VariantProp<"numberField", "variant">;
     /** @control */
-    readonly color?: VariantProp<"numberField", "color">;
+    readonly focusColor?: VariantProp<"numberField", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"numberField", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -118,7 +118,7 @@ export interface NumberFieldRootOwnProps
 /** The keys of `NumberFieldRootOwnProps`, which Root keeps off its element. */
 export const NUMBER_FIELD_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "prefixText",
@@ -190,7 +190,7 @@ export const numberFieldSelection = (
     props: NumberFieldVariantProps,
 ): Selection<"numberField"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     prefixText: props.prefixText,

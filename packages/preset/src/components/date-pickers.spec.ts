@@ -201,12 +201,12 @@ describe("dateInput", () => {
     });
 
     it("keeps the field variants' tokens on its root", () => {
-        const color = dateInput.recipe.variants?.color as unknown as Record<
-            string,
-            Styles
-        >;
-        expect(color.secondary?.root).toHaveProperty("tokens");
-        expect(Object.keys(color.secondary?.root ?? {})).toEqual(["tokens"]);
+        const focusColor = dateInput.recipe.variants
+            ?.focusColor as unknown as Record<string, Styles>;
+        expect(focusColor.secondary?.root).toHaveProperty("tokens");
+        expect(Object.keys(focusColor.secondary?.root ?? {})).toEqual([
+            "tokens",
+        ]);
     });
 
     it("notches the outlined label in the picker's container", () => {

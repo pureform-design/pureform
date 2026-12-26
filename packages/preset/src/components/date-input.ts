@@ -125,7 +125,7 @@ export const createDateInput = <
     const chrome = pickerChrome(ref);
     const { root: fieldRoot, ...fieldBase } = parts.base;
     return variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({

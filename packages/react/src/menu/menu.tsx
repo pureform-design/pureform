@@ -226,7 +226,7 @@ function useMenu(
     const own = menuSelection(props);
     const variants: MenuVariantProps = parent
         ? {
-              color: own.color ?? parent.variants.color,
+              selectedColor: own.selectedColor ?? parent.variants.selectedColor,
               density: own.density ?? parent.variants.density,
               vibrant: own.vibrant ?? parent.variants.vibrant,
               grouped: own.grouped,

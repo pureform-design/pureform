@@ -61,7 +61,7 @@ describe("scanUsage", () => {
                 checkbox: { color: [], density: [] },
                 chip: {
                     variant: ["assist"],
-                    color: [],
+                    selectedColor: [],
                     density: [],
                     corner: [],
                 },
@@ -107,7 +107,7 @@ describe("scanUsage", () => {
                 export const App = () => (
                     <>
                         <Text textStyle="bodyMedium" />
-                        <Select color="secondary" variant="filled" leadingIcon={<i />} />
+                        <Select focusColor="secondary" variant="filled" leadingIcon={<i />} />
                     </>
                 );
             `,
@@ -115,10 +115,10 @@ describe("scanUsage", () => {
         expect(result.usage).toEqual({
             components: ["menu", "ripple", "select", "text"],
             variants: {
-                menu: { color: ["secondary"], density: [] },
+                menu: { selectedColor: ["secondary"], density: [] },
                 select: {
                     variant: ["filled"],
-                    color: ["secondary"],
+                    focusColor: ["secondary"],
                     density: [],
                 },
                 text: { style: ["bodyMedium"] },

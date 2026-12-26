@@ -49,7 +49,7 @@ export interface ListItemVariantProps {
     /** @control */
     readonly density?: VariantProp<"listItem", "density">;
     /** @control */
-    readonly color?: VariantProp<"listItem", "color">;
+    readonly selectedColor?: VariantProp<"listItem", "selectedColor">;
     readonly tokens?: InstanceTokens<"listItem"> | undefined;
 }
 
@@ -85,7 +85,7 @@ export const LIST_ITEM_ROOT_PROPS = [
     "leadingType",
     "position",
     "density",
-    "color",
+    "selectedColor",
     "tokens",
     "selected",
     "disabled",
@@ -173,7 +173,7 @@ export const listItemSelection = (
     swipeable: props.swipeable,
     actionColor: props.actionColor,
     density: props.density,
-    color: props.color,
+    selectedColor: props.selectedColor,
     tokens: props.tokens,
 });
 

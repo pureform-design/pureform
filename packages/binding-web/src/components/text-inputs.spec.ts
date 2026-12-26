@@ -55,7 +55,7 @@ describe("text field and text area", () => {
             textFieldSelection({ variant: "outlined", leadingIcon: true }),
         ).toEqual({
             variant: "outlined",
-            color: undefined,
+            focusColor: undefined,
             density: undefined,
             leadingIcon: true,
             trailingIcon: undefined,
@@ -101,13 +101,13 @@ describe("text field and text area", () => {
 });
 
 describe("select", () => {
-    it("always makes room for the arrow, and draws the list as a menu in its color", () => {
-        expect(selectSelection({ color: "secondary" })).toMatchObject({
-            color: "secondary",
+    it("always makes room for the arrow, and draws the list as a menu in its focus color", () => {
+        expect(selectSelection({ focusColor: "secondary" })).toMatchObject({
+            focusColor: "secondary",
             trailingIcon: true,
         });
-        expect(selectMenuSelection({ color: "secondary" })).toEqual({
-            color: "secondary",
+        expect(selectMenuSelection({ focusColor: "secondary" })).toEqual({
+            selectedColor: "secondary",
             density: undefined,
         });
     });

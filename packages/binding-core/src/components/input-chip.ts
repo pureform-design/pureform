@@ -16,7 +16,7 @@ export interface InputChipVariantProps {
     /** Swap the corners while the chip is selected, as Expressive's chips morph. */
     readonly toggle?: boolean | undefined;
     /** The group a selected chip is colored with. */
-    readonly color?: VariantProp<"inputChip", "color">;
+    readonly selectedColor?: VariantProp<"inputChip", "selectedColor">;
     readonly density?: VariantProp<"inputChip", "density">;
     readonly tokens?: InstanceTokens<"inputChip"> | undefined;
 }
@@ -27,7 +27,7 @@ export const inputChipSelection = (
 ): Selection<"inputChip"> => ({
     corner: props.corner,
     toggle: props.toggle || undefined,
-    color: props.color,
+    selectedColor: props.selectedColor,
     density: props.density,
     tokens: props.tokens,
 });

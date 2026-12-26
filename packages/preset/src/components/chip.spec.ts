@@ -46,9 +46,11 @@ describe("chip", () => {
     });
 });
 
-describe("chip color", () => {
+describe("chip selectedColor", () => {
     it("colors a selected chip with its group's container", () => {
-        const error = JSON.stringify(compiled()?.variants?.color?.error);
+        const error = JSON.stringify(
+            compiled()?.variants?.selectedColor?.error,
+        );
         expect(error).toContain(
             '"--components-chip-selectedContainer":"token(colors.errorContainer)"',
         );

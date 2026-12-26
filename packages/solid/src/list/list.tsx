@@ -60,7 +60,7 @@ function Root(props: ListRootProps): JSX.Element {
             <ListDefaults
                 value={() => ({
                     density: props.density,
-                    color: props.color,
+                    selectedColor: props.selectedColor,
                     leadingType: props.leadingType,
                 })}
             >

@@ -116,15 +116,15 @@ describe("tree", () => {
         ]);
     });
 
-    it("takes a density and a color, with no compound, and no group sets what another does", () => {
+    it("takes a density and a selectedColor, with no compound, and no group sets what another does", () => {
         expect(Object.keys(tree.recipe.variants ?? {})).toEqual([
             "density",
-            "color",
+            "selectedColor",
         ]);
         expect(tree.recipe.compoundVariants ?? []).toHaveLength(0);
         expect(tree.recipe.defaultVariants).toEqual({
             density: "inherit",
-            color: "primary",
+            selectedColor: "primary",
         });
     });
 

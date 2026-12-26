@@ -214,7 +214,7 @@ describe("M3 Expressive", () => {
         expect(toolbar.recipe.variants?.orientation?.vertical).toHaveProperty(
             "root.flexDirection",
         );
-        expect(toolbar.recipe.variants?.color?.vibrant).toHaveProperty(
+        expect(toolbar.recipe.variants?.vibrant?.true).toHaveProperty(
             "root.tokens",
         );
         expect(toolbar.recipe.compoundVariants ?? []).toHaveLength(0);

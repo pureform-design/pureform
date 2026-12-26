@@ -44,7 +44,7 @@ export const selectionList: ComponentCase = {
         single: { defaultValue: ["starred"] },
         "segmented, secondary color": {
             variant: "segmented",
-            color: "secondary",
+            selectedColor: "secondary",
             defaultValue: ["starred"],
         },
         disabled: { disabled: true },

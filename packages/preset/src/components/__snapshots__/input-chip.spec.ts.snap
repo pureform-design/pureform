@@ -162,9 +162,9 @@ exports[`input chip > compiles to a stable Panda slot recipe 1`] = `
   "className": "inputChip",
   "compoundVariants": [],
   "defaultVariants": {
-    "color": "primary",
     "corner": "square",
     "density": "inherit",
+    "selectedColor": "primary",
     "toggle": false,
   },
   "jsx": [
@@ -179,7 +179,42 @@ exports[`input chip > compiles to a stable Panda slot recipe 1`] = `
     "touchTarget",
   ],
   "variants": {
-    "color": {
+    "corner": {
+      "round": {
+        "root": {
+          "--components-inputChip-square": "0",
+        },
+      },
+      "square": {},
+    },
+    "density": {
+      "-1": {
+        "root": {
+          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -1)) * 0.5)))",
+          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -1))",
+        },
+      },
+      "-2": {
+        "root": {
+          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -2)) * 0.5)))",
+          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -2))",
+        },
+      },
+      "-3": {
+        "root": {
+          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -3)) * 0.5)))",
+          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -3))",
+        },
+      },
+      "0": {
+        "root": {
+          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + 0px) * 0.5)))",
+          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + 0px)",
+        },
+      },
+      "inherit": {},
+    },
+    "selectedColor": {
       "error": {
         "root": {
           "--components-inputChip-selectedContainer": "token(colors.errorContainer)",
@@ -217,41 +252,6 @@ exports[`input chip > compiles to a stable Panda slot recipe 1`] = `
           "--components-inputChip-selectedContent": "token(colors.onWarningContainer)",
         },
       },
-    },
-    "corner": {
-      "round": {
-        "root": {
-          "--components-inputChip-square": "0",
-        },
-      },
-      "square": {},
-    },
-    "density": {
-      "-1": {
-        "root": {
-          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -1)) * 0.5)))",
-          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -1))",
-        },
-      },
-      "-2": {
-        "root": {
-          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -2)) * 0.5)))",
-          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -2))",
-        },
-      },
-      "-3": {
-        "root": {
-          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -3)) * 0.5)))",
-          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + calc(token(spacing.1) * -3))",
-        },
-      },
-      "0": {
-        "root": {
-          "--components-inputChip-defaultRadius": "min(token(radii.full), var(--components-inputChip-pillRadius, calc(calc(var(--components-inputChip-height, token(sizes.controlSmall)) + 0px) * 0.5)))",
-          "height": "calc(var(--components-inputChip-height, token(sizes.controlSmall)) + 0px)",
-        },
-      },
-      "inherit": {},
     },
     "toggle": {
       "false": {},

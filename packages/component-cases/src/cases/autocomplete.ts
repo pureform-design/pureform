@@ -80,7 +80,10 @@ export const autocomplete: ComponentCase = {
         chosen: { defaultValue: "rome" },
         outlined: { variant: "outlined", defaultInputValue: "Rome" },
         "outlined, empty": { variant: "outlined" },
-        "secondary color": { color: "secondary", defaultInputValue: "Paris" },
+        "secondary color": {
+            focusColor: "secondary",
+            defaultInputValue: "Paris",
+        },
         "leading icon": { leadingIcon: "★", defaultInputValue: "Rome" },
         "supporting text": { supportingText: "Where you live" },
         invalid: { invalid: true, defaultInputValue: "Rome" },

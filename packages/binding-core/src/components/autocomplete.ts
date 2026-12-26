@@ -32,7 +32,7 @@ export interface AutocompleteVariantProps {
     /** @control */
     readonly variant?: VariantProp<"autocomplete", "variant">;
     /** @control */
-    readonly color?: VariantProp<"autocomplete", "color">;
+    readonly focusColor?: VariantProp<"autocomplete", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"autocomplete", "density">;
     readonly leadingIcon?: boolean | undefined;
@@ -106,7 +106,7 @@ export interface AutocompleteRootOwnProps
 /** The keys of `AutocompleteRootOwnProps`, which Root keeps off its element. */
 export const AUTOCOMPLETE_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "leadingIcon",
     "prefixText",
@@ -145,7 +145,7 @@ export const autocompleteSelection = (
     props: AutocompleteVariantProps,
 ): Selection<"autocomplete"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     leadingIcon: props.leadingIcon,
     prefixText: props.prefixText,
@@ -154,11 +154,11 @@ export const autocompleteSelection = (
     tokens: props.tokens,
 });
 
-/** The list's registry selection: the menu's, in the autocomplete's color and density. */
+/** The list's registry selection: the menu's, in the autocomplete's focusColor and density. */
 export const autocompleteMenuSelection = (
     props: AutocompleteVariantProps,
 ): Selection<"menu"> => ({
-    color: props.color as Selection<"menu">["color"],
+    selectedColor: props.focusColor as Selection<"menu">["selectedColor"],
     density: props.density as Selection<"menu">["density"],
 });
 

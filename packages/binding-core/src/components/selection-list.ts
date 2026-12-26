@@ -35,7 +35,7 @@ export interface SelectionListRootOwnProps
 export const SELECTION_LIST_ROOT_PROPS = [
     "variant",
     "density",
-    "color",
+    "selectedColor",
     "tokens",
     "leadingType",
     "testId",

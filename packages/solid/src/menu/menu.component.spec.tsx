@@ -103,14 +103,16 @@ describe("Menu, ready-made", () => {
             <Menu
                 trigger="Edit"
                 items={ITEMS}
-                color="secondary"
+                selectedColor="secondary"
                 testId="edit"
                 class={{ content: "wide", item: "row" }}
             />
         ));
         await settle();
         const content = byTestId("edit-content");
-        expect(content.className).toBe("menu menu--color-secondary wide");
+        expect(content.className).toBe(
+            "menu menu--selectedColor-secondary wide",
+        );
         expect(byTestId("edit-trigger").tagName).toBe("BUTTON");
         expect(byTestId("edit-root")).toBeTruthy();
         expect(

@@ -77,7 +77,7 @@ export const createTextField = <
 ) => {
     const { density, ...parts } = field.parts(groups, densities);
     return variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({

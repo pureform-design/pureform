@@ -440,8 +440,8 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
     },
   ],
   "defaultVariants": {
-    "color": "primary",
     "density": "inherit",
+    "focusColor": "primary",
     "leadingIcon": false,
     "prefixText": false,
     "suffixText": false,
@@ -471,7 +471,34 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
     "actions",
   ],
   "variants": {
-    "color": {
+    "density": {
+      "-1": {
+        "root": {
+          "--components-dateInput-densityOffset": "calc(token(spacing.1) * -1)",
+        },
+      },
+      "-2": {
+        "root": {
+          "--components-dateInput-densityOffset": "calc(token(spacing.1) * -2)",
+        },
+      },
+      "-3": {
+        "root": {
+          "--components-dateInput-densityOffset": "calc(token(spacing.1) * -3)",
+        },
+      },
+      "0": {
+        "root": {
+          "--components-dateInput-densityOffset": "0px",
+        },
+      },
+      "inherit": {
+        "root": {
+          "--components-dateInput-densityOffset": "token(sizes.densityOffset)",
+        },
+      },
+    },
+    "focusColor": {
       "error": {
         "root": {
           "--components-dateInput-focusColor": "token(colors.error)",
@@ -501,33 +528,6 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
       "warning": {
         "root": {
           "--components-dateInput-focusColor": "token(colors.warning)",
-        },
-      },
-    },
-    "density": {
-      "-1": {
-        "root": {
-          "--components-dateInput-densityOffset": "calc(token(spacing.1) * -1)",
-        },
-      },
-      "-2": {
-        "root": {
-          "--components-dateInput-densityOffset": "calc(token(spacing.1) * -2)",
-        },
-      },
-      "-3": {
-        "root": {
-          "--components-dateInput-densityOffset": "calc(token(spacing.1) * -3)",
-        },
-      },
-      "0": {
-        "root": {
-          "--components-dateInput-densityOffset": "0px",
-        },
-      },
-      "inherit": {
-        "root": {
-          "--components-dateInput-densityOffset": "token(sizes.densityOffset)",
         },
       },
     },
@@ -1237,8 +1237,8 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
     },
   ],
   "defaultVariants": {
-    "color": "primary",
     "density": "inherit",
+    "focusColor": "primary",
     "leadingIcon": false,
     "prefixText": false,
     "suffixText": false,
@@ -1273,7 +1273,34 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
     "actions",
   ],
   "variants": {
-    "color": {
+    "density": {
+      "-1": {
+        "root": {
+          "--components-dockedDatePicker-densityOffset": "calc(token(spacing.1) * -1)",
+        },
+      },
+      "-2": {
+        "root": {
+          "--components-dockedDatePicker-densityOffset": "calc(token(spacing.1) * -2)",
+        },
+      },
+      "-3": {
+        "root": {
+          "--components-dockedDatePicker-densityOffset": "calc(token(spacing.1) * -3)",
+        },
+      },
+      "0": {
+        "root": {
+          "--components-dockedDatePicker-densityOffset": "0px",
+        },
+      },
+      "inherit": {
+        "root": {
+          "--components-dockedDatePicker-densityOffset": "token(sizes.densityOffset)",
+        },
+      },
+    },
+    "focusColor": {
       "error": {
         "root": {
           "--components-dockedDatePicker-focusColor": "token(colors.error)",
@@ -1303,33 +1330,6 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
       "warning": {
         "root": {
           "--components-dockedDatePicker-focusColor": "token(colors.warning)",
-        },
-      },
-    },
-    "density": {
-      "-1": {
-        "root": {
-          "--components-dockedDatePicker-densityOffset": "calc(token(spacing.1) * -1)",
-        },
-      },
-      "-2": {
-        "root": {
-          "--components-dockedDatePicker-densityOffset": "calc(token(spacing.1) * -2)",
-        },
-      },
-      "-3": {
-        "root": {
-          "--components-dockedDatePicker-densityOffset": "calc(token(spacing.1) * -3)",
-        },
-      },
-      "0": {
-        "root": {
-          "--components-dockedDatePicker-densityOffset": "0px",
-        },
-      },
-      "inherit": {
-        "root": {
-          "--components-dockedDatePicker-densityOffset": "token(sizes.densityOffset)",
         },
       },
     },

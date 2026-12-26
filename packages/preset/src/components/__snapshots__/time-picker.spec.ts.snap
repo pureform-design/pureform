@@ -448,8 +448,8 @@ exports[`timePicker > compiles to a stable Panda slot recipe 1`] = `
   "className": "timePicker",
   "compoundVariants": [],
   "defaultVariants": {
-    "color": "standard",
     "mode": "dial",
+    "vibrant": false,
   },
   "jsx": [
     "TimePicker",
@@ -472,22 +472,6 @@ exports[`timePicker > compiles to a stable Panda slot recipe 1`] = `
     "actions",
   ],
   "variants": {
-    "color": {
-      "standard": {},
-      "vibrant": {
-        "root": {
-          "--components-timePicker-container": "token(colors.primaryContainer)",
-          "--components-timePicker-dialContainer": "token(colors.surfaceContainerLowest)",
-          "--components-timePicker-fieldContainer": "token(colors.surfaceContainerLowest)",
-          "--components-timePicker-fieldSelectedContainer": "token(colors.primary)",
-          "--components-timePicker-fieldSelectedContent": "token(colors.onPrimary)",
-          "--components-timePicker-headlineColor": "token(colors.onPrimaryContainer)",
-          "--components-timePicker-periodContent": "token(colors.onPrimaryContainer)",
-          "--components-timePicker-periodOutlineColor": "token(colors.onPrimaryContainer)",
-          "--components-timePicker-separatorColor": "token(colors.onPrimaryContainer)",
-        },
-      },
-    },
     "mode": {
       "dial": {},
       "scroll": {
@@ -519,6 +503,22 @@ exports[`timePicker > compiles to a stable Panda slot recipe 1`] = `
           "gap": "var(--components-timePicker-scrollGap, token(spacing.1))",
           "height": "calc(var(--components-timePicker-scrollItemHeight, 56px) * 3)",
           "overflow": "hidden",
+        },
+      },
+    },
+    "vibrant": {
+      "false": {},
+      "true": {
+        "root": {
+          "--components-timePicker-container": "token(colors.primaryContainer)",
+          "--components-timePicker-dialContainer": "token(colors.surfaceContainerLowest)",
+          "--components-timePicker-fieldContainer": "token(colors.surfaceContainerLowest)",
+          "--components-timePicker-fieldSelectedContainer": "token(colors.primary)",
+          "--components-timePicker-fieldSelectedContent": "token(colors.onPrimary)",
+          "--components-timePicker-headlineColor": "token(colors.onPrimaryContainer)",
+          "--components-timePicker-periodContent": "token(colors.onPrimaryContainer)",
+          "--components-timePicker-periodOutlineColor": "token(colors.onPrimaryContainer)",
+          "--components-timePicker-separatorColor": "token(colors.onPrimaryContainer)",
         },
       },
     },

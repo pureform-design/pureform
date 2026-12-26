@@ -105,7 +105,7 @@ export const createTextArea = <
 ) => {
     const color = colors(groups);
     return variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -118,7 +118,7 @@ export const createTextArea = <
             slots: [...FIELD_SLOTS, ...COUNTER_SLOTS],
             structure: { ...FIELD_STRUCTURE, ...COUNTER_STRUCTURE },
             variants: {
-                color: groups as ColorGroups,
+                focusColor: groups as ColorGroups,
                 leadingIcon: ["true", "false"],
                 trailingIcon: ["true", "false"],
                 autoGrow: ["true", "false"],
@@ -143,7 +143,7 @@ export const createTextArea = <
                     input: { ...base.input, resize: vertical },
                 },
                 variants: {
-                    color: color.color,
+                    focusColor: color.focusColor,
                     ...icons.variants,
                     // Grow with the text instead of scrolling. Browsers without field-sizing keep
                     // the rows' height.
@@ -188,7 +188,7 @@ export const createTextArea = <
                 compoundVariants: [...icons.compoundVariants],
                 defaultVariants: {
                     variant: "filled",
-                    color: DEFAULT_GROUP,
+                    focusColor: DEFAULT_GROUP,
                     autoGrow: "false",
                     ...icons.defaultVariants,
                     density: "inherit",

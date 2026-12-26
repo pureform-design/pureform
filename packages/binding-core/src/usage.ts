@@ -35,11 +35,11 @@ const FORM_PRIMITIVES = {
 /** Every component, by subpath. */
 export const COMPONENT_USAGE = {
     // `leadingIcon` follows the icon content and `trailingIcon` is always set; the list is a
-    // menu in the autocomplete's color and density.
+    // menu in the autocomplete's focusColor and density.
     autocomplete: {
         entries: {
-            autocomplete: same("variant", "color", "density"),
-            menu: same("color", "density"),
+            autocomplete: same("variant", "focusColor", "density"),
+            menu: { selectedColor: "focusColor", density: "density" },
             ripple: {},
         },
     },
@@ -58,7 +58,7 @@ export const COMPONENT_USAGE = {
     },
     "docked-date-picker": {
         entries: {
-            dockedDatePicker: same("variant", "color", "density"),
+            dockedDatePicker: same("variant", "focusColor", "density"),
             calendarCell: {},
             button: {},
             iconButton: {},
@@ -67,7 +67,7 @@ export const COMPONENT_USAGE = {
     },
     "date-input": {
         entries: {
-            dateInput: same("variant", "color", "density"),
+            dateInput: same("variant", "focusColor", "density"),
             button: {},
             iconButton: {},
             ripple: {},
@@ -103,12 +103,12 @@ export const COMPONENT_USAGE = {
     },
     carousel: { entries: { carousel: same("layout"), ripple: {} } },
     accordion: { entries: { accordion: same("density"), ripple: {} } },
-    tree: { entries: { tree: same("density", "color"), ripple: {} } },
+    tree: { entries: { tree: same("density", "selectedColor"), ripple: {} } },
     checkbox: { entries: { checkbox: same("color", "density"), ripple: {} } },
     // `toggle` follows `selected`.
     chip: {
         entries: {
-            chip: same("variant", "color", "density", "corner"),
+            chip: same("variant", "selectedColor", "density", "corner"),
             ripple: {},
         },
     },
@@ -117,7 +117,7 @@ export const COMPONENT_USAGE = {
     "chip-set": {
         entries: {
             chipSet: same("singleLine"),
-            chip: same("variant", "color", "density", "corner"),
+            chip: same("variant", "selectedColor", "density", "corner"),
             ripple: {},
         },
     },
@@ -185,26 +185,31 @@ export const COMPONENT_USAGE = {
         entries: { skeleton: same("shape", "animation") },
     },
     // A `ul` around list items; the ready-made renders a list item per entry, in the list's
-    // density, color, and leading type. A segmented list sets each item's position.
+    // density, selectedColor, and leading type. A segmented list sets each item's position.
     list: {
         entries: {
             list: same("variant"),
-            listItem: same("density", "color", "leadingType"),
+            listItem: same("density", "selectedColor", "leadingType"),
             ripple: {},
         },
     },
-    // A list of options: the rows are list items in the list's density, color, and leading type.
+    // A list of options: the rows are list items in the list's density, selectedColor, and leading type.
     "selection-list": {
         entries: {
             list: same("variant"),
-            listItem: same("density", "color", "leadingType"),
+            listItem: same("density", "selectedColor", "leadingType"),
             ripple: {},
         },
     },
     // `lines` follows the content, `interactive` the element.
     "list-item": {
         entries: {
-            listItem: same("density", "color", "leadingType", "position"),
+            listItem: same(
+                "density",
+                "selectedColor",
+                "leadingType",
+                "position",
+            ),
             ripple: {},
         },
     },
@@ -212,7 +217,7 @@ export const COMPONENT_USAGE = {
     // The trigger is a button; `grouped` follows the groups unless given.
     menu: {
         entries: {
-            menu: same("color", "density", "vibrant"),
+            menu: same("selectedColor", "density", "vibrant"),
             button: {},
             ripple: {},
         },
@@ -278,11 +283,11 @@ export const COMPONENT_USAGE = {
         },
     },
     // `leadingIcon` follows the icon content and `trailingIcon` is always set; the list is a
-    // menu in the select's color and density.
+    // menu in the select's focusColor and density.
     select: {
         entries: {
-            select: same("variant", "color", "density"),
-            menu: same("color", "density"),
+            select: same("variant", "focusColor", "density"),
+            menu: { selectedColor: "focusColor", density: "density" },
             ripple: {},
         },
     },
@@ -303,7 +308,7 @@ export const COMPONENT_USAGE = {
     // overflow button opens the menu.
     toolbar: {
         entries: {
-            toolbar: same("placement", "orientation", "color"),
+            toolbar: same("placement", "orientation", "vibrant"),
             iconButton: {},
             button: {},
             menu: {},
@@ -320,7 +325,7 @@ export const COMPONENT_USAGE = {
         },
     },
     "time-picker": {
-        entries: { timePicker: same("mode", "color"), ripple: {} },
+        entries: { timePicker: same("mode", "vibrant"), ripple: {} },
     },
     "time-input": { entries: { timeInput: {}, ripple: {} } },
     // The page-size field is a select (outlined, set here) and the triggers are icon buttons.
@@ -365,7 +370,7 @@ export const COMPONENT_USAGE = {
     // Its trigger is a button, each file a list item with an icon button and a progress bar.
     "file-upload": {
         entries: {
-            fileUpload: same("color"),
+            fileUpload: same("dragColor"),
             button: {},
             iconButton: {},
             listItem: {},
@@ -376,7 +381,7 @@ export const COMPONENT_USAGE = {
     // The icons follow their content, and the chips' groups come in one `chip` prop.
     "tags-input": {
         entries: {
-            tagsInput: same("variant", "color", "density"),
+            tagsInput: same("variant", "focusColor", "density"),
             inputChip: {},
             ripple: {},
         },
@@ -384,12 +389,12 @@ export const COMPONENT_USAGE = {
     // The icon and affixes follow their content; the buttons show indication.
     "number-field": {
         entries: {
-            numberField: same("variant", "color", "density"),
+            numberField: same("variant", "focusColor", "density"),
             ripple: {},
         },
     },
     "code-field": {
-        entries: { codeField: same("variant", "color", "density") },
+        entries: { codeField: same("variant", "focusColor", "density") },
     },
     rating: { entries: { rating: same("color", "size") } },
     // One look: no variant groups. The select draws no ripple (only a state layer); React Native
@@ -399,12 +404,12 @@ export const COMPONENT_USAGE = {
     // The icons, prefix and suffix follow their content.
     "text-area": {
         entries: {
-            textArea: same("variant", "color", "density", "autoGrow"),
+            textArea: same("variant", "focusColor", "density", "autoGrow"),
         },
     },
     "text-field": {
         entries: {
-            textField: same("variant", "color", "density", "secure"),
+            textField: same("variant", "focusColor", "density", "secure"),
         },
     },
     // The trigger is a button.

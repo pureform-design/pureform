@@ -132,7 +132,7 @@ export const createNumberField = <
     const { trailingIcon: _default, ...defaultVariants } =
         parts.defaultVariants;
     return variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -187,7 +187,7 @@ export const createNumberField = <
             ],
             variants: {
                 variant: ["filled", "outlined"],
-                color: groups as ColorGroups,
+                focusColor: groups as ColorGroups,
                 leadingIcon: ["true", "false"],
                 prefixText: ["true", "false"],
                 suffixText: ["true", "false"],

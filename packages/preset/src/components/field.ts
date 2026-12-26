@@ -408,7 +408,7 @@ export const fieldParts = (
     // A color group points the focus color, which the label, indicator, and stroke read, at
     // its main color.
     const colors = (groups: ColorGroups) => ({
-        color: colorVariant(groups, (g) => ({
+        focusColor: colorVariant(groups, (g) => ({
             root: { tokens: { focusColor: g.main } },
         })),
     });
@@ -669,13 +669,13 @@ export const affixField = (
                         ...affixes.variant.outlined,
                     },
                 },
-                color: colors(groups).color,
+                focusColor: colors(groups).focusColor,
                 ...affixes.icons,
                 ...affixes.variants,
             },
             compoundVariants: [...icons.compoundVariants],
             defaultVariants: {
-                color: DEFAULT_GROUP,
+                focusColor: DEFAULT_GROUP,
                 variant: "filled" as const,
                 ...icons.defaultVariants,
                 ...affixes.defaultVariants,
@@ -686,11 +686,11 @@ export const affixField = (
 };
 
 /** The variant groups an affix field declares, in its order, up to its own (a text field's
- *  `secure`) and `density`: the fill, the `color` per group in `groups`, and the icons and
+ *  `secure`) and `density`: the fill, the `focusColor` per group in `groups`, and the icons and
  *  affixes it shows. */
 export const affixFieldVariants = (groups: ColorGroups) => ({
     variant: ["filled", "outlined"] as const,
-    color: groups,
+    focusColor: groups,
     leadingIcon: ["true", "false"] as const,
     trailingIcon: ["true", "false"] as const,
     prefixText: ["true", "false"] as const,

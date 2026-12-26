@@ -177,7 +177,7 @@ describe("chip", () => {
             variant: "elevated",
             corner: undefined,
             toggle: undefined,
-            color: undefined,
+            selectedColor: undefined,
             density: undefined,
             tokens: undefined,
         });

@@ -74,7 +74,7 @@ export const timePicker: ComponentCase = {
         "24-hour dial": { defaultValue: "15:45", hourCycle: 24 },
         "the minutes": { defaultValue: "09:30", defaultView: "minute" },
         scroll: { defaultValue: "09:30", mode: "scroll" },
-        vibrant: { defaultValue: "21:05", color: "vibrant" },
+        vibrant: { defaultValue: "21:05", vibrant: true },
         disabled: { defaultValue: "09:30", disabled: true },
     },
     fixed: ["dial-track", "dial-handle", "dial-center", "dial-label"],

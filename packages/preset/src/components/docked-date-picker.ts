@@ -112,7 +112,7 @@ export const createDockedDatePicker = <
     const { density, ...parts } = field.parts(groups, densities);
     const calendar = calendarParts(ref);
     return variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({

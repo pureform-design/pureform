@@ -53,7 +53,7 @@ export const toolbar = pf.slotComponent({
     name: "toolbar",
     $meta: {
         description:
-            'M3 Expressive toolbar holding buttons and icon buttons. placement floating is a pill at level 3 hugging its elements; docked fills its edge and spreads them out (it replaces the bottom app bar). orientation vertical stands a floating toolbar up. color vibrant takes the primary container colors. overflow clips the bar, for bindings that move what does not fit into a menu. Give the root role="toolbar" and a label.',
+            'M3 Expressive toolbar holding buttons and icon buttons. placement floating is a pill at level 3 hugging its elements; docked fills its edge and spreads them out (it replaces the bottom app bar). orientation vertical stands a floating toolbar up. vibrant takes the primary container colors. overflow clips the bar, for bindings that move what does not fit into a menu. Give the root role="toolbar" and a label.',
     },
     tokens,
     icons: { overflow: iconRef("more") },
@@ -61,7 +61,7 @@ export const toolbar = pf.slotComponent({
     variants: {
         placement: ["floating", "docked"],
         orientation: ["horizontal", "vertical"],
-        color: ["standard", "vibrant"],
+        vibrant: ["false", "true"],
         overflow: ["false", "true"],
     },
     recipe: () => ({
@@ -108,9 +108,9 @@ export const toolbar = pf.slotComponent({
                     },
                 },
             },
-            color: {
-                standard: {},
-                vibrant: {
+            vibrant: {
+                false: {},
+                true: {
                     root: {
                         tokens: {
                             container: sys("primaryContainer"),
@@ -139,7 +139,7 @@ export const toolbar = pf.slotComponent({
         defaultVariants: {
             placement: "floating",
             orientation: "horizontal",
-            color: "standard",
+            vibrant: "false",
             overflow: "false",
         },
     }),

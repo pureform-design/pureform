@@ -182,7 +182,7 @@ export const createCodeField = <
     densities: Densities<D> = defaultDensities(),
 ) =>
     variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        focusColor: G | typeof DEFAULT_GROUP;
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -199,7 +199,7 @@ export const createCodeField = <
             },
             variants: {
                 variant: ["filled", "outlined"],
-                color: groups as ColorGroups,
+                focusColor: groups as ColorGroups,
                 density: densitySteps<string>(densities),
             },
             recipe: () => ({
@@ -251,14 +251,14 @@ export const createCodeField = <
                     },
                     // A color group points the focus color, which the label and the cells'
                     // indicator and stroke read, at its main color.
-                    color: colorVariant(groups, (g) => ({
+                    focusColor: colorVariant(groups, (g) => ({
                         root: { tokens: { focusColor: g.main } },
                     })),
                     density: densityTokenVariant(densities),
                 },
                 defaultVariants: {
                     variant: "filled",
-                    color: DEFAULT_GROUP,
+                    focusColor: DEFAULT_GROUP,
                     density: "inherit",
                 },
             }),

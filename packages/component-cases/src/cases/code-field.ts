@@ -40,7 +40,7 @@ export const codeField: ComponentCase = {
         placeholder: { placeholder: "○" },
         "supporting text": { supportingText: "Sent by text message" },
         error: { error: "That code is wrong", defaultValue: ["9", "9"] },
-        "secondary color": { color: "secondary", defaultValue: ["1"] },
+        "secondary color": { focusColor: "secondary", defaultValue: ["1"] },
         compact: { density: "compact", defaultValue: ["1"] },
         disabled: { disabled: true, defaultValue: ["1", "2"] },
     },

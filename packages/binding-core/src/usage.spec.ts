@@ -49,6 +49,8 @@ const select = (
         case "radio-group:radioGroup":
             // The bindings select the group's preset orientation inline.
             return { orientation: props.orientation };
+        case "autocomplete:menu":
+            return core.autocompleteMenuSelection(p);
         case "select:menu":
             return core.selectMenuSelection(p);
         case "slider:slider":

@@ -27,7 +27,7 @@ export const textField: ComponentCase = textInputCase({
         "supporting text": { supportingText: "As on your passport" },
         error: { error: "That name is taken", defaultValue: "Ada" },
         invalid: { invalid: true, defaultValue: "Ada" },
-        "secondary color": { color: "secondary", defaultValue: "Ada" },
+        "secondary color": { focusColor: "secondary", defaultValue: "Ada" },
         compact: { density: "compact", defaultValue: "Ada" },
         disabled: { disabled: true, defaultValue: "Ada" },
         "read-only": { readOnly: true, defaultValue: "Ada" },

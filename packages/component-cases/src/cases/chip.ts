@@ -32,7 +32,7 @@ export const chip: ComponentCase = {
         "filter, selected": { defaultSelected: true, icon: "✓" },
         "filter, selected, secondary": {
             defaultSelected: true,
-            color: "secondary",
+            selectedColor: "secondary",
             variant: "elevated",
         },
         "filter, round": { corner: "round", defaultSelected: true },

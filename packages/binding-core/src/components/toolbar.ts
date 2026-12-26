@@ -25,8 +25,8 @@ export interface ToolbarVariantProps {
     readonly placement?: VariantProp<"toolbar", "placement">;
     /** `vertical` stands a floating toolbar up. @control */
     readonly orientation?: VariantProp<"toolbar", "orientation">;
-    /** `vibrant` takes the primary container colors. @control */
-    readonly color?: VariantProp<"toolbar", "color">;
+    /** Primary container colors. @control */
+    readonly vibrant?: boolean | undefined;
     readonly tokens?: InstanceTokens<"toolbar"> | undefined;
 }
 
@@ -45,7 +45,7 @@ export interface ToolbarRootOwnProps extends ToolbarVariantProps {
 export const TOOLBAR_ROOT_PROPS = [
     "placement",
     "orientation",
-    "color",
+    "vibrant",
     "tokens",
     "overflow",
     "testId",
@@ -102,7 +102,7 @@ export const toolbarSelection = (
 ): Selection<"toolbar"> => ({
     placement: props.placement,
     orientation: props.orientation,
-    color: props.color,
+    vibrant: props.vibrant,
     overflow: props.overflow || undefined,
     tokens: props.tokens,
 });

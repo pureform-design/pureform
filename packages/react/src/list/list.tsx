@@ -52,10 +52,10 @@ function Root(props: ListRootProps): ReactNode {
         testId: props.testId,
         unstyled: props.unstyled,
     });
-    const { density, color, leadingType } = props;
+    const { density, selectedColor, leadingType } = props;
     const defaults = useMemo(
-        () => ({ density, color, leadingType }),
-        [density, color, leadingType],
+        () => ({ density, selectedColor, leadingType }),
+        [density, selectedColor, leadingType],
     );
     const { as, ...rest } = omitProps(props, LIST_ROOT_PROPS);
     return (

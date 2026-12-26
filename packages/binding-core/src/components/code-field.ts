@@ -26,7 +26,7 @@ export interface CodeFieldVariantProps {
     /** @control */
     readonly variant?: VariantProp<"codeField", "variant">;
     /** @control */
-    readonly color?: VariantProp<"codeField", "color">;
+    readonly focusColor?: VariantProp<"codeField", "focusColor">;
     /** @control */
     readonly density?: VariantProp<"codeField", "density">;
     readonly tokens?: InstanceTokens<"codeField"> | undefined;
@@ -102,7 +102,7 @@ export interface CodeFieldRootOwnProps
 /** The keys of `CodeFieldRootOwnProps`, which Root keeps off its element. */
 export const CODE_FIELD_ROOT_PROPS = [
     "variant",
-    "color",
+    "focusColor",
     "density",
     "tokens",
     "length",
@@ -151,7 +151,7 @@ export const codeFieldSelection = (
     props: CodeFieldVariantProps,
 ): Selection<"codeField"> => ({
     variant: props.variant,
-    color: props.color,
+    focusColor: props.focusColor,
     density: props.density,
     tokens: props.tokens,
 });

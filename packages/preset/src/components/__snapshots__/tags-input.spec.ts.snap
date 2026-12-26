@@ -149,8 +149,8 @@ exports[`tags input > compiles to a stable Panda slot recipe 1`] = `
     },
   ],
   "defaultVariants": {
-    "color": "primary",
     "density": "inherit",
+    "focusColor": "primary",
     "leadingIcon": false,
     "trailingIcon": false,
     "variant": "filled",
@@ -168,7 +168,34 @@ exports[`tags input > compiles to a stable Panda slot recipe 1`] = `
     "supportingText",
   ],
   "variants": {
-    "color": {
+    "density": {
+      "-1": {
+        "root": {
+          "--components-tagsInput-densityOffset": "calc(token(spacing.1) * -1)",
+        },
+      },
+      "-2": {
+        "root": {
+          "--components-tagsInput-densityOffset": "calc(token(spacing.1) * -2)",
+        },
+      },
+      "-3": {
+        "root": {
+          "--components-tagsInput-densityOffset": "calc(token(spacing.1) * -3)",
+        },
+      },
+      "0": {
+        "root": {
+          "--components-tagsInput-densityOffset": "0px",
+        },
+      },
+      "inherit": {
+        "root": {
+          "--components-tagsInput-densityOffset": "token(sizes.densityOffset)",
+        },
+      },
+    },
+    "focusColor": {
       "error": {
         "root": {
           "--components-tagsInput-focusColor": "token(colors.error)",
@@ -198,33 +225,6 @@ exports[`tags input > compiles to a stable Panda slot recipe 1`] = `
       "warning": {
         "root": {
           "--components-tagsInput-focusColor": "token(colors.warning)",
-        },
-      },
-    },
-    "density": {
-      "-1": {
-        "root": {
-          "--components-tagsInput-densityOffset": "calc(token(spacing.1) * -1)",
-        },
-      },
-      "-2": {
-        "root": {
-          "--components-tagsInput-densityOffset": "calc(token(spacing.1) * -2)",
-        },
-      },
-      "-3": {
-        "root": {
-          "--components-tagsInput-densityOffset": "calc(token(spacing.1) * -3)",
-        },
-      },
-      "0": {
-        "root": {
-          "--components-tagsInput-densityOffset": "0px",
-        },
-      },
-      "inherit": {
-        "root": {
-          "--components-tagsInput-densityOffset": "token(sizes.densityOffset)",
         },
       },
     },

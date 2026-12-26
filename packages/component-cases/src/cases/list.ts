@@ -43,7 +43,10 @@ export const listItem: ComponentCase = {
             mirrorTrailing: true,
         },
         selected: { selected: true, leading: "✉" },
-        "selected, secondary color": { selected: true, color: "secondary" },
+        "selected, secondary color": {
+            selected: true,
+            selectedColor: "secondary",
+        },
         compact: { density: "compact", supportingText: "3 new messages" },
         link: { as: undefined, href: "#inbox", selected: true },
         "not interactive": { as: undefined, supportingText: "Read only" },
@@ -141,7 +144,10 @@ export const list: ComponentCase = {
             variant: "segmented",
             leadingType: "thumbnail",
         },
-        "secondary color, compact": { color: "secondary", density: "compact" },
+        "secondary color, compact": {
+            selectedColor: "secondary",
+            density: "compact",
+        },
         "not interactive": {
             items: [
                 { headline: "Inbox", supportingText: "3 new" },

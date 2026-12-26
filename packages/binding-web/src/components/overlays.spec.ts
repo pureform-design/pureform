@@ -127,8 +127,8 @@ describe("overlays", () => {
             disabled: true,
             closeOnSelect: undefined,
         });
-        expect(menuSelection({ color: "secondary" })).toEqual({
-            color: "secondary",
+        expect(menuSelection({ selectedColor: "secondary" })).toEqual({
+            selectedColor: "secondary",
             density: undefined,
             tokens: undefined,
         });

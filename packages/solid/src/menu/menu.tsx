@@ -238,7 +238,7 @@ function useMenu(
         if (!parent) return own;
         const inherited = parent.variants();
         return {
-            color: own.color ?? inherited.color,
+            selectedColor: own.selectedColor ?? inherited.selectedColor,
             density: own.density ?? inherited.density,
             vibrant: own.vibrant ?? inherited.vibrant,
             grouped: own.grouped,

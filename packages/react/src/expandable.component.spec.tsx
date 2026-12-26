@@ -372,12 +372,12 @@ describe("Tree", () => {
                 aria-label="Files"
                 items={FILES}
                 density="compact"
-                color="secondary"
+                selectedColor="secondary"
             />
         ));
         await settle();
         expect(all(t.root!)[0]!.className).toBe(
-            "tree tree--density-compact tree--color-secondary",
+            "tree tree--density-compact tree--selectedColor-secondary",
         );
     });
 
