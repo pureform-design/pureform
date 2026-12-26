@@ -21,9 +21,13 @@ import {
     useSyncExternalStore,
 } from "react";
 
+const isReactNative =
+    typeof globalThis !== "undefined" &&
+    (globalThis as { navigator?: { product?: string } }).navigator?.product ===
+        "ReactNative";
+
 const useIsomorphicLayoutEffect =
-    typeof document !== "undefined" ||
-    (typeof navigator !== "undefined" && navigator.product === "ReactNative")
+    typeof document !== "undefined" || isReactNative
         ? useLayoutEffect
         : useEffect;
 
