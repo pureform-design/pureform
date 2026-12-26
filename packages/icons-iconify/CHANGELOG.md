@@ -1,3 +1,8 @@
+## [v0.1.0-rc.10] - 2026-12-26
+
+#### Bug Fixes
+- preserve text-field change value, RN layout effect, and unify peer catalog (#122) - (1b66ade) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.9] - 2026-12-26
 
 ## [v0.1.0-rc.8] - 2026-12-23
