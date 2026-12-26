@@ -216,8 +216,10 @@ const generate = async () => {
             imports.push(`import * as hooks${i} from "${fromOut(path)}";`),
         );
 
-        // The controls from the opted-in `@control` props (`scripts/prop-controls.ts`); every
-        // other arg (untagged props, DOM attributes, `children`) gets `control: false`.
+        // The controls from the opted-in `@control` props (`scripts/prop-controls.ts`);
+        // `composeStories` limits the Controls panel to these keys via `parameters.controls.include`,
+        // so untagged props, shared hook defaults, and runtime play args are omitted from the panel
+        // rather than rendered as disabled `-` rows.
         let props: PropControl[];
         try {
             props = withProps.includes(component)
@@ -228,34 +230,12 @@ const generate = async () => {
             continue;
         }
         const variants = a.variants ?? {};
-        const own = new Set(props.map((p) => p.name));
-        const argNames = new Set(
-            [
-                c.props,
-                ...Object.values(c.examples),
-                ...Object.values(c.opened ?? {}),
-                ...more.flatMap((m) => [
-                    m.props,
-                    ...Object.values(m.examples),
-                    ...Object.values(m.opened ?? {}),
-                ]),
-                options.args ?? {},
-                ...sharedModules.map((m) => m.args ?? {}),
-            ].flatMap((x) => Object.keys(x ?? {})),
-        );
         const argTypes = {
-            ...Object.fromEntries([
-                ...props
+            ...Object.fromEntries(
+                props
                     .map((p) => [p.name, argTypeFor(p, variants)] as const)
-                    // No control and no arg: left out, so the panel doesn't list it.
-                    .filter(
-                        ([name, t]) =>
-                            t.control !== false || argNames.has(name),
-                    ),
-                ...[...argNames]
-                    .filter((name) => !own.has(name))
-                    .map((name) => [name, { control: false }]),
-            ]),
+                    .filter(([, t]) => t.control !== false),
+            ),
             ...options.argTypes,
         };
         const args = options.args ?? {};
