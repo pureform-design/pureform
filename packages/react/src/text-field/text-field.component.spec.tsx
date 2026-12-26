@@ -1,5 +1,5 @@
 import { testIds } from "@pureform/anatomy";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -124,6 +124,32 @@ describe("TextField, ready-made", () => {
         await value.set("Grace");
         await settle();
         expect(input.value).toBe("Grace");
+    });
+
+    it("receives native change events without a prior input event (fireEvent.change / autofill)", async () => {
+        const value = outside("");
+        const onValueChange =
+            vi.fn<(details: ChangeDetails<"value", string>) => void>();
+        withRegistry(
+            <value.Holder>
+                {(current) => (
+                    <TextField
+                        label="Name"
+                        value={current}
+                        onValueChange={(details) => {
+                            onValueChange(details);
+                            void value.set(details.value);
+                        }}
+                    />
+                )}
+            </value.Holder>,
+        );
+        await settle();
+        const input = byTestId<HTMLInputElement>(ids.input);
+        fireEvent.change(input, { target: { value: "Ada" } });
+        await settle();
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith({ value: "Ada" });
+        expect(input.value).toBe("Ada");
     });
 
     it("shows an error in place of the supporting text, and blocks submitting", async () => {

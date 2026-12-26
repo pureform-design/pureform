@@ -112,5 +112,19 @@
         "@hatsu-js/cli": "^0.9.1",
         "@hatsu-js/config": "^0.9.1",
         "@hatsu-js/presets": "^0.9.1"
+    },
+    "catalogs": {
+        "peers": {
+            "@pandacss/dev": "^2.7.0",
+            "@react-native-menu/menu": ">=1.0.0",
+            "@solidjs/web": "^2.0.0",
+            "react": "^19.0.0",
+            "react-dom": "^19.0.0",
+            "react-native": "^0.89.0",
+            "react-native-reanimated": "^4.8.1",
+            "react-native-svg": "^15.16.2",
+            "solid-js": "^2.0.0",
+            "tailwindcss": "^4.3.5"
+        }
     }
 }

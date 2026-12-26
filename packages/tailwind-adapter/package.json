@@ -51,6 +51,6 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "tailwindcss": "catalog:"
+        "tailwindcss": "catalog:peers"
     }
 }

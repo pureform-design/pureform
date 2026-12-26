@@ -21,8 +21,15 @@ import {
     useSyncExternalStore,
 } from "react";
 
+const isReactNative =
+    typeof globalThis !== "undefined" &&
+    (globalThis as { navigator?: { product?: string } }).navigator?.product ===
+        "ReactNative";
+
 const useIsomorphicLayoutEffect =
-    typeof document !== "undefined" ? useLayoutEffect : useEffect;
+    typeof document !== "undefined" || isReactNative
+        ? useLayoutEffect
+        : useEffect;
 
 export interface ReactHostContext {
     /** Schedules `callback` to run once after the next React DOM commit (`useLayoutEffect`). */

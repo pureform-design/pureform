@@ -403,11 +403,11 @@
     "peerDependencies": {
         "@pureform/rn-adapter": "workspace:^",
         "@pureform/styling": "workspace:^",
-        "@react-native-menu/menu": ">=1.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "react-native-reanimated": "catalog:",
-        "react-native-svg": "catalog:"
+        "@react-native-menu/menu": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "react-native-reanimated": "catalog:peers",
+        "react-native-svg": "catalog:peers"
     },
     "peerDependenciesMeta": {
         "@react-native-menu/menu": {

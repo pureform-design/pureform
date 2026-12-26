@@ -387,7 +387,7 @@
     "peerDependencies": {
         "@pureform/styling": "workspace:^",
         "@pureform/styling-web": "workspace:^",
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0"
+        "react": "catalog:peers",
+        "react-dom": "catalog:peers"
     }
 }

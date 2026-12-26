@@ -45,7 +45,7 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "react": "^19.0.0",
-        "react-native": "*"
+        "react": "catalog:peers",
+        "react-native": "catalog:peers"
     }
 }
