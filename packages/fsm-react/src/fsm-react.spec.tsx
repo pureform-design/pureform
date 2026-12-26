@@ -1,6 +1,12 @@
 import { createMachine } from "@pureform/fsm-core";
 import { act, fireEvent, render } from "@testing-library/react";
-import { StrictMode, Suspense, startTransition, useState } from "react";
+import {
+    StrictMode,
+    Suspense,
+    startTransition,
+    useLayoutEffect,
+    useState,
+} from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { useBaseMachine, usePartRef } from "./index";
@@ -189,5 +195,66 @@ describe("@pureform/fsm-react", () => {
         expect(seenLabels).toEqual(["A", "B"]);
 
         unmount();
+    });
+
+    it("starts synchronously in useLayoutEffect on React Native when document is undefined", async () => {
+        const origDocument = Object.getOwnPropertyDescriptor(
+            globalThis,
+            "document",
+        );
+        const origNavigator = Object.getOwnPropertyDescriptor(
+            globalThis,
+            "navigator",
+        );
+        try {
+            Object.defineProperty(globalThis, "document", {
+                value: undefined,
+                configurable: true,
+                writable: true,
+            });
+            Object.defineProperty(globalThis, "navigator", {
+                value: { product: "ReactNative" },
+                configurable: true,
+                writable: true,
+            });
+            vi.resetModules();
+            const mod = await import("./index");
+            // Restore document before calling React Testing Library's render
+            if (origDocument) {
+                Object.defineProperty(globalThis, "document", origDocument);
+            }
+
+            const onPing = vi.fn<() => void>();
+            const simple = createMachine<{
+                state: "idle";
+                event: { type: "PING" };
+            }>({
+                initialState: () => "idle",
+                on: {
+                    PING: {
+                        actions: [() => onPing()],
+                    },
+                },
+            });
+
+            function Probe() {
+                const service = mod.useBaseMachine(simple);
+                useLayoutEffect(() => {
+                    service.send({ type: "PING" });
+                }, [service]);
+                return null;
+            }
+
+            const { unmount } = render(<Probe />);
+            expect(onPing).toHaveBeenCalledTimes(1);
+            unmount();
+        } finally {
+            if (origDocument) {
+                Object.defineProperty(globalThis, "document", origDocument);
+            }
+            if (origNavigator) {
+                Object.defineProperty(globalThis, "navigator", origNavigator);
+            }
+        }
     });
 });

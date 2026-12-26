@@ -108,10 +108,10 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "react": "catalog:",
-        "react-native": "catalog:",
-        "react-native-reanimated": "catalog:",
-        "react-native-svg": "catalog:"
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "react-native-reanimated": "catalog:peers",
+        "react-native-svg": "catalog:peers"
     },
     "peerDependenciesMeta": {
         "react": {

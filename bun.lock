@@ -443,7 +443,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "react": "^19.0.0",
+        "react": "catalog:peers",
       },
     },
     "packages/fsm-react-native": {
@@ -467,8 +467,8 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "react": "^19.0.0",
-        "react-native": "*",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
       },
     },
     "packages/fsm-react-web": {
@@ -495,8 +495,8 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0",
+        "react": "catalog:peers",
+        "react-dom": "catalog:peers",
       },
     },
     "packages/fsm-solid": {
@@ -518,8 +518,8 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@solidjs/web": "^2.0.0",
-        "solid-js": "^2.0.0",
+        "@solidjs/web": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
     },
     "packages/fsm-solid-web": {
@@ -543,8 +543,8 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@solidjs/web": "^2.0.0",
-        "solid-js": "^2.0.0",
+        "@solidjs/web": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
     },
     "packages/fsm-web": {
@@ -616,11 +616,11 @@
         "@pureform/react": "workspace:^",
         "@pureform/react-native": "workspace:^",
         "@pureform/solid": "workspace:^",
-        "@solidjs/web": "^2.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "react-native-svg": "catalog:",
-        "solid-js": "^2.0.0",
+        "@solidjs/web": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "react-native-svg": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
       "optionalPeers": [
         "@pureform/react",
@@ -664,10 +664,10 @@
         "@pureform/react": "workspace:^",
         "@pureform/react-native": "workspace:^",
         "@pureform/solid": "workspace:^",
-        "@solidjs/web": "^2.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "solid-js": "^2.0.0",
+        "@solidjs/web": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
       "optionalPeers": [
         "@pureform/react",
@@ -710,10 +710,10 @@
         "@pureform/react": "workspace:^",
         "@pureform/react-native": "workspace:^",
         "@pureform/solid": "workspace:^",
-        "@solidjs/web": "^2.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "solid-js": "^2.0.0",
+        "@solidjs/web": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
       "optionalPeers": [
         "@pureform/react",
@@ -756,10 +756,10 @@
         "@pureform/react": "workspace:^",
         "@pureform/react-native": "workspace:^",
         "@pureform/solid": "workspace:^",
-        "@solidjs/web": "^2.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "solid-js": "^2.0.0",
+        "@solidjs/web": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
       "optionalPeers": [
         "@pureform/react",
@@ -867,7 +867,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@pandacss/dev": "catalog:",
+        "@pandacss/dev": "catalog:peers",
       },
     },
     "packages/preset": {
@@ -925,8 +925,8 @@
       "peerDependencies": {
         "@pureform/styling": "workspace:^",
         "@pureform/styling-web": "workspace:^",
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0",
+        "react": "catalog:peers",
+        "react-dom": "catalog:peers",
       },
     },
     "packages/react-native": {
@@ -973,11 +973,11 @@
       "peerDependencies": {
         "@pureform/rn-adapter": "workspace:^",
         "@pureform/styling": "workspace:^",
-        "@react-native-menu/menu": ">=1.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "react-native-reanimated": "catalog:",
-        "react-native-svg": "catalog:",
+        "@react-native-menu/menu": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "react-native-reanimated": "catalog:peers",
+        "react-native-svg": "catalog:peers",
       },
       "optionalPeers": [
         "@react-native-menu/menu",
@@ -1038,10 +1038,10 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "react": "catalog:",
-        "react-native": "catalog:",
-        "react-native-reanimated": "catalog:",
-        "react-native-svg": "catalog:",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "react-native-reanimated": "catalog:peers",
+        "react-native-svg": "catalog:peers",
       },
       "optionalPeers": [
         "react",
@@ -1083,8 +1083,8 @@
       "peerDependencies": {
         "@pureform/styling": "workspace:^",
         "@pureform/styling-web": "workspace:^",
-        "@solidjs/web": "2.0.0-rc.15",
-        "solid-js": "2.0.0-rc.15",
+        "@solidjs/web": "catalog:peers",
+        "solid-js": "catalog:peers",
       },
     },
     "packages/styling": {
@@ -1144,7 +1144,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "tailwindcss": "catalog:",
+        "tailwindcss": "catalog:peers",
       },
     },
     "packages/theme": {
@@ -1438,6 +1438,20 @@
     "vite": "^8.4.3",
     "vitest": "^5.1.2",
     "zod": "^4.6.7",
+  },
+  "catalogs": {
+    "peers": {
+      "@pandacss/dev": "^2.7.0",
+      "@react-native-menu/menu": ">=1.0.0",
+      "@solidjs/web": "^2.0.0",
+      "react": "^19.0.0",
+      "react-dom": "^19.0.0",
+      "react-native": "^0.89.0",
+      "react-native-reanimated": "^4.8.1",
+      "react-native-svg": "^15.16.2",
+      "solid-js": "^2.0.0",
+      "tailwindcss": "^4.3.5",
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],

@@ -20,6 +20,7 @@
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
+            "solid": "./dist/index.mjs",
             "import": "./dist/index.mjs",
             "require": "./dist/index.mjs"
         }
@@ -43,7 +44,7 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "@solidjs/web": "^2.0.0",
-        "solid-js": "^2.0.0"
+        "@solidjs/web": "catalog:peers",
+        "solid-js": "catalog:peers"
     }
 }

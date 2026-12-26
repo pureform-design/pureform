@@ -703,10 +703,14 @@ describe("no @zag-js dependencies remain in workspace", () => {
             readFileSync(join(root, "package.json"), "utf8"),
         ) as Manifest & {
             catalog?: Record<string, string>;
+            catalogs?: Record<string, Record<string, string>>;
             devDependencies?: Record<string, string>;
         };
         const zagEntries = [
             ...Object.keys(rootManifest.catalog ?? {}),
+            ...Object.values(rootManifest.catalogs ?? {}).flatMap((c) =>
+                Object.keys(c),
+            ),
             ...Object.keys(rootManifest.dependencies ?? {}),
             ...Object.keys(rootManifest.devDependencies ?? {}),
             ...Object.keys(rootManifest.peerDependencies ?? {}),
@@ -752,5 +756,42 @@ describe("no @zag-js dependencies remain in workspace", () => {
             }
         }
         expect(zagImports).toEqual([]);
+    });
+});
+
+describe("published peerDependencies use catalog:peers", () => {
+    test("every external peerDependency in published packages uses catalog:peers and exists in root catalogs.peers", () => {
+        const rootManifest = JSON.parse(
+            readFileSync(join(root, "package.json"), "utf8"),
+        ) as {
+            catalogs?: { peers?: Record<string, string> };
+        };
+        const peers = rootManifest.catalogs?.peers ?? {};
+        const violations: string[] = [];
+
+        for (const [name, { path }] of workspace) {
+            if (!path.startsWith("packages/")) continue;
+            const manifest = JSON.parse(
+                readFileSync(join(root, path, "package.json"), "utf8"),
+            ) as Manifest & { private?: boolean };
+            if (manifest.private) continue;
+
+            for (const [dep, range] of Object.entries(
+                manifest.peerDependencies ?? {},
+            )) {
+                if (dep.startsWith("@pureform/")) continue;
+                if (range !== "catalog:peers") {
+                    violations.push(
+                        `${name} peerDependencies.${dep} = "${range}" (expected "catalog:peers")`,
+                    );
+                } else if (!(dep in peers)) {
+                    violations.push(
+                        `${name} peerDependencies.${dep} missing from root catalogs.peers`,
+                    );
+                }
+            }
+        }
+
+        expect(violations).toEqual([]);
     });
 });

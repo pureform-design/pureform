@@ -47,6 +47,6 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "@pandacss/dev": "catalog:"
+        "@pandacss/dev": "catalog:peers"
     }
 }

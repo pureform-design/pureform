@@ -22,7 +22,10 @@ import {
 } from "react";
 
 const useIsomorphicLayoutEffect =
-    typeof document !== "undefined" ? useLayoutEffect : useEffect;
+    typeof document !== "undefined" ||
+    (typeof navigator !== "undefined" && navigator.product === "ReactNative")
+        ? useLayoutEffect
+        : useEffect;
 
 export interface ReactHostContext {
     /** Schedules `callback` to run once after the next React DOM commit (`useLayoutEffect`). */

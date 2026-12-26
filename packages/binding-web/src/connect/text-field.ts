@@ -32,14 +32,10 @@ function isTextControl(
     );
 }
 
-function syncElement(
+function syncValidity(
     el: HTMLInputElement | HTMLTextAreaElement,
     service: textField.Service,
 ): void {
-    const value = service.context.get("value");
-    if (el.value !== value) {
-        el.value = value;
-    }
     el.setCustomValidity(service.prop("error") ?? "");
     const message = el.validationMessage;
     if (service.context.get("validationMessage") !== message) {
@@ -48,6 +44,17 @@ function syncElement(
             validationMessage: message,
         });
     }
+}
+
+function syncElement(
+    el: HTMLInputElement | HTMLTextAreaElement,
+    service: textField.Service,
+): void {
+    const value = service.context.get("value");
+    if (el.value !== value) {
+        el.value = value;
+    }
+    syncValidity(el, service);
 }
 
 /** Attaches native input/textarea DOM syncing (`value`, `setCustomValidity`, `validationMessage`,
@@ -65,16 +72,19 @@ export function attachTextFieldWeb(service: textField.Service): () => void {
 
         syncElement(el, service);
 
+        // Only sync validity in native target-phase listeners; overwriting `el.value` here
+        // would clobber pending values before bubbling/delegated listeners (e.g. React's
+        // root-level `onChange`) read `event.target.value`.
         const onChange = () => {
             service.send({ type: "COMMIT" });
-            syncElement(el, service);
+            syncValidity(el, service);
         };
         const onInvalid = () => {
             service.send({ type: "INVALID" });
-            syncElement(el, service);
+            syncValidity(el, service);
         };
         const onBlur = () => {
-            syncElement(el, service);
+            syncValidity(el, service);
         };
 
         el.addEventListener("change", onChange);

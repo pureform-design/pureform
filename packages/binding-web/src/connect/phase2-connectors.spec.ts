@@ -2,11 +2,13 @@ import { createInteractionSources } from "@pureform/binding-core/interaction";
 import { createService } from "@pureform/fsm-core";
 import * as navigation from "@pureform/machines/navigation";
 import * as ripple from "@pureform/machines/ripple";
+import * as textField from "@pureform/machines/text-field";
 import * as timePicker from "@pureform/machines/time-picker";
 import { describe, expect, it, vi } from "vitest";
 
 import { attachNavigationWeb, connectNavigationWeb } from "./navigation";
 import { attachRippleWeb, syncRippleWeb } from "./ripple";
+import { attachTextFieldWeb } from "./text-field";
 import { attachTimePickerWeb, connectTimePickerWeb } from "./time-picker";
 
 describe("connectNavigationWeb", () => {
@@ -426,6 +428,46 @@ describe("attachRippleWeb", () => {
             service.stop();
             rafSpy.mockRestore();
             cafSpy.mockRestore();
+        }
+    });
+});
+
+describe("attachTextFieldWeb", () => {
+    it("does not overwrite el.value on native change before delegated listeners run", () => {
+        const service = createService(textField.machine, {
+            props: { id: "tf-change", defaultValue: "", validate: "native" },
+        });
+        service.start();
+        const detach = attachTextFieldWeb(service);
+
+        const host = document.createElement("div");
+        const input = document.createElement("input");
+        input.required = true;
+        host.append(input);
+        document.body.append(host);
+
+        let delegatedValue: string | undefined;
+        const onDelegatedChange = (event: Event) => {
+            delegatedValue = (event.target as HTMLInputElement).value;
+        };
+        host.addEventListener("change", onDelegatedChange);
+
+        try {
+            service.parts.bind("input", input);
+            // Simulate React Testing Library's fireEvent.change or browser autofill:
+            // el.value changes and native `change` fires without a prior `input` event.
+            input.value = "Ada";
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+
+            expect(delegatedValue).toBe("Ada");
+            expect(input.value).toBe("Ada");
+            expect(service.context.get("interacted")).toBe(true);
+            expect(service.context.get("validationMessage")).toBe("");
+        } finally {
+            host.removeEventListener("change", onDelegatedChange);
+            host.remove();
+            detach();
+            service.stop();
         }
     });
 });

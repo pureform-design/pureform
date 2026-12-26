@@ -65,11 +65,11 @@
         "@pureform/react": "workspace:^",
         "@pureform/react-native": "workspace:^",
         "@pureform/solid": "workspace:^",
-        "@solidjs/web": "^2.0.0",
-        "react": "^19.0.0",
-        "react-native": "catalog:",
-        "react-native-svg": "catalog:",
-        "solid-js": "^2.0.0"
+        "@solidjs/web": "catalog:peers",
+        "react": "catalog:peers",
+        "react-native": "catalog:peers",
+        "react-native-svg": "catalog:peers",
+        "solid-js": "catalog:peers"
     },
     "peerDependenciesMeta": {
         "@pureform/react": {
