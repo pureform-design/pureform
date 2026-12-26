@@ -1,6 +1,6 @@
 {
     "name": "@pureform/cli",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "The pureform command: pureform generate writes the generated registry to .pureform/ without a bundler, watches it, and checks a committed one",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

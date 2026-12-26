@@ -1,6 +1,6 @@
 {
     "name": "@pureform/css-adapter",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "Compiles a pureform CoreConfig to plain CSS and a class name runtime",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

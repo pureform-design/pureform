@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-react-native",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "React Native FSM runner, native effect host drivers, and RN prop normalizer for @pureform/fsm-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

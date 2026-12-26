@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-react",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "Zero-DOM React 19 StrictMode-safe FSM runner for @pureform/fsm-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

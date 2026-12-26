@@ -1,6 +1,6 @@
 {
     "name": "@pureform/animate-react-native",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "React Native animation APIs and drivers for animate-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

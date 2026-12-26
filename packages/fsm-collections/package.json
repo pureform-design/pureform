@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-collections",
-    "version": "0.1.0-rc.8",
+    "version": "0.1.0-rc.9",
     "description": "Pure, platform-neutral UI collection data structures (ListCollection, SelectionMemory)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
