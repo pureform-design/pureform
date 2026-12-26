@@ -61,7 +61,7 @@ describe("Popover, ready-made", () => {
         withRegistry(<Popover trigger="Filters" body="Pick some." caret />);
         await settle();
         const caret = byTestId(ids.caret);
-        expect(caret.parentElement).toBe(byTestId(ids.positioner));
+        expect(caret.parentElement).toBe(byTestId(ids.content));
         expect(caret.style.getPropertyValue("--arrow-background")).toBe(
             "currentColor",
         );

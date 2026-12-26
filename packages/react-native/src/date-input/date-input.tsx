@@ -32,7 +32,7 @@ import type { TextInputKeyPressEvent } from "react-native";
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
 import { IconButton } from "../icon-button/icon-button";
-import { IconSlot, iconSlot, ownText } from "../icon-style";
+import { IconSlot, iconSlot, ownText, withMirror } from "../icon-style";
 import { useIcon } from "../icons";
 import { withEngine } from "../parts";
 import { useDirection } from "../provider";
@@ -372,9 +372,6 @@ function DateInputImpl(props: DateInputProps): ReactNode {
             invalid,
             disabled: props.disabled ?? false,
             ...(props.readOnly ? { readOnly: true } : {}),
-            ...(props.mirrorLeadingIcon || props.mirrorTrailingIcon
-                ? { mirrored: true }
-                : {}),
         },
     );
     const id = (part: DateInputPart) =>
@@ -451,11 +448,15 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const icon = (part: "leadingIcon" | "trailingIcon", node: ReactNode) => {
         if (!isPresent(node)) return null;
         const Slot = v[part];
+        const mirror =
+            part === "leadingIcon"
+                ? Boolean(props.mirrorLeadingIcon)
+                : Boolean(props.mirrorTrailingIcon);
         return (
             <Slot.View
                 {...slot.props(part)}
                 {...(part === "trailingIcon" ? { pointerEvents: "none" } : {})}
-                style={slot.style(part, s[part])}
+                style={slot.style(part, withMirror(s[part], rtl && mirror))}
                 testID={id(part)}
             >
                 <IconSlot {...iconSlot(selected, part)} motion={s[part]}>

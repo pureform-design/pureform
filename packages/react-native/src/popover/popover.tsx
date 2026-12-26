@@ -2,9 +2,8 @@
 // Without a trigger, when and where it shows is the app's, and given `open`, it grows in and fades
 // out. With one, it renders the trigger in place and opens the surface against it over the page,
 // through the portal host: placed against the trigger, closed by a press outside, the back button
-// or Escape. The caret is the web's: Zag places it, and there's nothing to place it with here, so
-// this binding draws none. `modal` has no counterpart: a press outside only closes it, and the
-// page behind stays as the app left it.
+// or Escape. Given `caret`, a caret points at the trigger on the facing edge. `modal` has no
+// counterpart: a press outside only closes it, and the page behind stays as the app left it.
 
 import { popoverAnatomy, popoverOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
@@ -20,7 +19,8 @@ import type { ReactNode } from "react";
 import { Button } from "../button/button";
 import { DropdownParentProvider } from "../exclusive-dropdown";
 import { ownText } from "../icon-style";
-import { Anchored, useAnchoredOverlay } from "../overlay";
+import { locatedView } from "../interaction";
+import { Anchored, OverlayCaret, useAnchoredOverlay } from "../overlay";
 import { testIdOf, withEngine } from "../parts";
 import { Portal } from "../portal";
 import { useOverlayPresence } from "../presence";
@@ -84,6 +84,8 @@ export interface PopoverProps
     readonly body?: ReactNode;
     /** Buttons, at the end; a function is given `close`. */
     readonly actions?: ReactNode | ((actions: PopoverActions) => ReactNode);
+    /** Whether to draw a caret pointing at the trigger. */
+    readonly caret?: boolean | undefined;
     /** Whether it shows. With a trigger, the open state, controlled when defined. Without one:
      *  it grows in when this turns true and fades out when it turns false, rendering nothing
      *  once it's gone; without it either, the surface is always shown, still. */
@@ -136,6 +138,16 @@ function PopoverSurface(
                 style={slot.style("root", { ...s.root, ...presence.style })}
                 testID={id("root")}
             >
+                {props.caret ? (
+                    <OverlayCaret
+                        view={v.caret.View}
+                        color={s.caret?.color}
+                        fallbackColor={s.root?.backgroundColor}
+                        slotProps={slot.props("caret")}
+                        mergeStyle={(base) => slot.style("caret", base)}
+                        testID={id("caret")}
+                    />
+                ) : null}
                 {isPresent(props.heading) ? (
                     <v.title.Text
                         {...slot.props("title")}
@@ -225,6 +237,7 @@ function PopoverOverlay(props: PopoverProps): ReactNode {
                             onPressOutside={
                                 closeOnInteractOutside ? close : undefined
                             }
+                            exclude={() => locatedView(source)}
                         >
                             {(placed) => (
                                 <engine.View

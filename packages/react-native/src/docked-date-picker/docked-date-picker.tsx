@@ -24,7 +24,7 @@ import type {
 import { useMachine } from "@pureform/fsm-react-native";
 import * as datePicker from "@pureform/machines/date-picker";
 import { memo, useEffect, useId, useMemo, useRef } from "react";
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { Button } from "../button/button";
@@ -452,8 +452,9 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
             service.send(event),
     );
     const slot = nativeSlots(props);
+    const rootRef = useRef<ComponentRef<typeof View>>(null);
     return (
-        <View>
+        <View ref={rootRef}>
             <Field
                 {...(props.label === undefined ? {} : { label: props.label })}
                 {...(props.leadingIcon === undefined
@@ -529,6 +530,7 @@ export function DockedDatePicker(props: DockedDatePickerProps): ReactNode {
                         placement="bottom-start"
                         gutter={0}
                         onPressOutside={close}
+                        exclude={() => rootRef.current}
                         onPlaced={onPlaced}
                     >
                         {(placed) => (

@@ -19,7 +19,7 @@
 //   </div>
 //
 // Sizes: `small` (20), `medium` (24, the default) and `large` (32), each icon in an item with 4px
-// around it. The filled stars take the color group's color; empty ones, on-surface-variant.
+// around it. The filled stars take the color group's main role; empty ones, its container role.
 
 import { typed } from "@pureform/core";
 import {
@@ -79,9 +79,9 @@ const { tokens, ref } = componentTokens("rating", {
     // The space around the icon in an item, which is also its touch size.
     itemPadding: px(4),
     gap: px(4),
-    emptyColor: sys("onSurfaceVariant"),
-    // The stars draw only the group's main role, and no state layer: only the focus ring's
-    // indication tokens.
+    emptyColor: groupTokens(DEFAULT_GROUP).accentContainer,
+    // The stars draw the group's main role for filled and its container role for empty, and no
+    // state layer: only the focus ring's indication tokens.
     accent: groupTokens(DEFAULT_GROUP).accent,
     ...FOCUS_TOKENS,
 });
@@ -190,9 +190,10 @@ export const createRating = <const G extends string = ColorGroup>(
                     halfFill: filled(0.5),
                 },
                 variants: {
-                    // The default group's accent is the base's.
+                    // The default group's accent and emptyColor are the base's.
                     color: colorTokenVariants(groups, (group) => ({
                         accent: groupTokens(group).accent,
+                        emptyColor: groupTokens(group).accentContainer,
                     })),
                     size: Object.fromEntries(
                         entriesOf(RATING_SIZES).map(([name, icon]) => [

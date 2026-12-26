@@ -528,4 +528,52 @@ describe("React centralized icon provision", () => {
         expect(copyButton.querySelector("[data-pf-icon]")).toBeNull();
         expect(copyButton.querySelector("svg")).not.toBeNull();
     });
+
+    it("mirrors provider icon overrides under rtl when mirror is true", async () => {
+        function Probe({ id }: { readonly id: string }) {
+            const icon = useIcon("sideSheet", "back", { mirror: true });
+            return <span data-testid={id}>{icon}</span>;
+        }
+        mount(
+            <>
+                <PureformProvider
+                    registry={cssIconsRegistry()}
+                    dir="rtl"
+                    icons={{
+                        components: {
+                            sideSheet: {
+                                back: <span>←</span>,
+                            },
+                        },
+                    }}
+                >
+                    <Probe id="mirror-rtl" />
+                </PureformProvider>
+                <PureformProvider
+                    registry={cssIconsRegistry()}
+                    dir="ltr"
+                    icons={{
+                        components: {
+                            sideSheet: {
+                                back: <span>←</span>,
+                            },
+                        },
+                    }}
+                >
+                    <Probe id="mirror-ltr" />
+                </PureformProvider>
+            </>,
+        );
+        await settle();
+        const rtlWrap =
+            byTestId("mirror-rtl").querySelector<HTMLElement>(
+                "[data-pf-mirror]",
+            );
+        const ltrWrap =
+            byTestId("mirror-ltr").querySelector<HTMLElement>(
+                "[data-pf-mirror]",
+            );
+        expect(rtlWrap?.style.transform).toBe("scaleX(-1)");
+        expect(ltrWrap?.style.transform).toBe("");
+    });
 });

@@ -29,9 +29,9 @@ import type {
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as combobox from "@pureform/machines/combobox";
-import { useId, useMemo, useState } from "react";
-import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { useId, useMemo, useRef, useState } from "react";
+import type { ComponentRef, ReactNode } from "react";
+import { Platform, Pressable, View } from "react-native";
 
 import { useIcon } from "../icons";
 import { MenuListbox } from "../menu/menu";
@@ -248,8 +248,9 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
             choose(active);
         }
     };
+    const rootRef = useRef<ComponentRef<typeof View>>(null);
     return (
-        <View>
+        <View ref={rootRef}>
             <Field
                 {...field}
                 {...(error === undefined
@@ -277,6 +278,29 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                         ? {}
                         : { "aria-activedescendant": optionId(active) }),
                     onKeyPress,
+                    onBlur: (event) => {
+                        if (Platform.OS !== "web" || !open) return;
+                        const related = (
+                            event as unknown as {
+                                readonly relatedTarget?: unknown;
+                            }
+                        ).relatedTarget;
+                        if (!(related instanceof Node)) return;
+                        if (
+                            rootRef.current instanceof Node &&
+                            rootRef.current.contains(related)
+                        ) {
+                            return;
+                        }
+                        if (
+                            globalThis.document
+                                ?.getElementById(listId)
+                                ?.contains(related)
+                        ) {
+                            return;
+                        }
+                        close();
+                    },
                 }}
                 value={text}
                 onValueChange={(details) => {
@@ -309,6 +333,7 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                         placement="bottom-start"
                         gutter={0}
                         onPressOutside={close}
+                        exclude={() => rootRef.current}
                         onPlaced={onPlaced}
                     >
                         {() => (

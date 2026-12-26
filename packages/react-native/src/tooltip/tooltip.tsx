@@ -1,8 +1,8 @@
 // The plain tooltip: its surface, a short text, and, given a trigger, the whole overlay. Without a
 // trigger, when and where it shows is the app's, and given `open`, it grows in and fades out.
 // With one, it renders the trigger in place and shows the surface against it over the page (see
-// `tooltip-overlay.tsx`). The caret is the web's: Zag places it, and there's nothing to place it
-// with here, so this binding draws none. The rich tooltip is `RichTooltip`.
+// `tooltip-overlay.tsx`), with a caret pointing at the trigger when `caret` is set. The rich
+// tooltip is `RichTooltip`.
 
 import { tooltipAnatomy, tooltipOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
@@ -10,6 +10,7 @@ import { tooltipSelection } from "@pureform/binding-core";
 import type { TooltipVariantProps } from "@pureform/binding-core";
 import type { ReactNode } from "react";
 
+import { OverlayCaret } from "../overlay";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
 import { useEngine } from "../provider";
@@ -28,6 +29,7 @@ const KEYS = overlayKeys(tooltipOverlayAnatomy);
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface TooltipHosts {
     readonly content: "View";
+    readonly caret: "View";
     readonly supportingText: "Text";
 }
 
@@ -38,6 +40,8 @@ export interface TooltipProps
         NativeSlotProps<TooltipHosts> {
     /** The tooltip's text. */
     readonly supportingText?: ReactNode;
+    /** Whether to draw a caret pointing at the trigger. */
+    readonly caret?: boolean | undefined;
     readonly testId?: TestIdOverride<Key> | undefined;
 }
 
@@ -63,6 +67,16 @@ function TooltipSurface(props: TooltipProps): ReactNode {
             style={slot.style("root", { ...s.root, ...presence.style })}
             testID={id("root")}
         >
+            {props.caret ? (
+                <OverlayCaret
+                    view={v.caret.View}
+                    color={s.caret?.color}
+                    fallbackColor={s.root?.backgroundColor}
+                    slotProps={slot.props("caret")}
+                    mergeStyle={(base) => slot.style("caret", base)}
+                    testID={id("caret")}
+                />
+            ) : null}
             <v.supportingText.Text
                 {...slot.props("supportingText")}
                 style={slot.style("supportingText", s.supportingText)}

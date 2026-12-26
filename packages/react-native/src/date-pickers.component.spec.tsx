@@ -845,16 +845,25 @@ describe("DateInput", () => {
                 </View>
             </PureformProvider>,
         );
-        return computed("pf-date-input-leading-icon").transform;
+        return {
+            leading: computed("pf-date-input-leading-icon").transform,
+            trailing: computed("pf-date-input-trailing-icon").transform,
+        };
     };
 
-    it("flips a marked icon under rtl", async () => {
+    it("flips only the marked icon under rtl", async () => {
         const marked = await iconsUnder("rtl", true);
-        expect(new DOMMatrix(marked).a).toBe(-1);
+        expect(new DOMMatrix(marked.leading).a).toBe(-1);
+        expect(new DOMMatrix(marked.trailing).a).toBe(1);
     });
 
     it("leaves the icons alone under rtl unless marked, and under ltr", async () => {
-        expect(new DOMMatrix(await iconsUnder("rtl", false)).a).toBe(1);
+        const unmarked = await iconsUnder("rtl", false);
+        expect(new DOMMatrix(unmarked.leading).a).toBe(1);
+        expect(new DOMMatrix(unmarked.trailing).a).toBe(1);
+        const ltr = await iconsUnder("ltr", true);
+        expect(new DOMMatrix(ltr.leading).a).toBe(1);
+        expect(new DOMMatrix(ltr.trailing).a).toBe(1);
     });
 
     it("confirms the typed date", async () => {

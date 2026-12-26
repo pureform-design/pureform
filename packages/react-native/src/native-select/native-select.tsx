@@ -345,6 +345,10 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
                     style: {
                         ...plain.select,
                         ...unselectable,
+                        // `rn-adapter` drops web-only `appearance`; hide the browser's native
+                        // chevron so it doesn't sit alongside Pureform's indicator icon.
+                        appearance: "none",
+                        WebkitAppearance: "none",
                     },
                     "data-testid": id("select"),
                     children: [

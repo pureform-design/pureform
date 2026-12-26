@@ -35,8 +35,9 @@ import type { ReactNode, Ref } from "react";
 import { Platform, Pressable } from "react-native";
 import type { TextInputProps } from "react-native";
 
-import { IconSlot, iconSlot } from "./icon-style";
+import { IconSlot, iconSlot, withMirror } from "./icon-style";
 import { withEngine } from "./parts";
+import { useDirection } from "./provider";
 import { useNativeSlotReader } from "./slot-props";
 import type { NativeSlotProps } from "./slot-props";
 import { useComponentSlots } from "./styles";
@@ -136,7 +137,7 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
     const focused = api.focused || (props.expanded ?? false);
     const counterText = api.counterText;
     const invalid = api.invalid;
-    const mirrored = props.mirrorLeadingIcon || props.mirrorTrailingIcon;
+    const rtl = useDirection() === "rtl";
     const slot = nativeSlots(props);
     const inputSlotProps = slot.props("input") as
         | { readonly placeholder?: unknown }
@@ -160,11 +161,15 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
         disabled: api.disabled,
         expanded: props.expanded ?? false,
         ...(props.readOnly ? { readOnly: true } : {}),
-        ...(mirrored ? { mirrored: true } : {}),
     });
     const id = props.testId;
     const icon = (part: "leadingIcon" | "trailingIcon", node: ReactNode) => {
         const Slot = v[part];
+        const mirror =
+            part === "leadingIcon"
+                ? Boolean(props.mirrorLeadingIcon)
+                : Boolean(props.mirrorTrailingIcon);
+        const iconStyle = withMirror(s[part], rtl && mirror);
         // A secure field's trailing icon is the button that shows or hides the text.
         if (part === "trailingIcon" && props.secure)
             return (
@@ -177,7 +182,7 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
                     onPress={slot.on(part, "onPress", () =>
                         api.setRevealed(!revealed),
                     )}
-                    style={slot.style(part, s[part])}
+                    style={slot.style(part, iconStyle)}
                     testID={id(part)}
                 >
                     <IconSlot {...iconSlot(selected, part)} motion={s[part]}>
@@ -189,7 +194,7 @@ function FieldImpl({ container, ...props }: FieldOptions): ReactNode {
             <Slot.View
                 {...slot.props(part)}
                 {...(part === "trailingIcon" ? { pointerEvents: "none" } : {})}
-                style={slot.style(part, s[part])}
+                style={slot.style(part, iconStyle)}
                 testID={id(part)}
             >
                 <IconSlot {...iconSlot(selected, part)} motion={s[part]}>

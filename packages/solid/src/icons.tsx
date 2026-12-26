@@ -129,12 +129,28 @@ export function useIcon<C extends IconComponentName>(
             resolvedOptions?.semantic,
         );
         if (override !== undefined) {
-            return renderOverride(override, {
+            const rendered = renderOverride(override, {
                 filled: resolvedOptions?.filled,
                 size: resolvedOptions?.size,
                 color: resolvedOptions?.color,
                 className: resolvedOptions?.className,
             });
+            if (resolvedOptions?.mirror) {
+                return (
+                    <span
+                        data-pf-mirror=""
+                        style={{
+                            display: "inline-flex",
+                            ...(state().dir === "rtl"
+                                ? { transform: "scaleX(-1)" }
+                                : undefined),
+                        }}
+                    >
+                        {rendered}
+                    </span>
+                );
+            }
+            return rendered;
         }
         const registry = state().registry;
         if (

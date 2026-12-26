@@ -69,6 +69,18 @@ export default {
                 dynamicTitle: true,
             },
         },
+        dir: {
+            description: "The text direction the story renders with",
+            toolbar: {
+                title: "Direction",
+                icon: "transfer",
+                items: [
+                    { value: "ltr", title: "LTR" },
+                    { value: "rtl", title: "RTL" },
+                ],
+                dynamicTitle: true,
+            },
+        },
     },
     // The Actions panel sends every call of a spy arg across the channel, and serializing a
     // `window` in one (a click event's `view`) reads every global, which Storybook answers with
@@ -88,6 +100,7 @@ export default {
         renderer: "solid",
         scheme: "system",
         theme: "default",
+        dir: "ltr",
         engine: "svg",
     },
     // The a11y addon's violations fail the story's test (in Vitest and in the panel's runs).

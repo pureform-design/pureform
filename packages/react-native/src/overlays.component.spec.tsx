@@ -1282,6 +1282,65 @@ it("shows a rich tooltip's parts open, interactive by default", async () => {
     expect(tip.parentElement!.style.pointerEvents).toBe("auto");
 });
 
+it("draws a caret inside the surface on Popover, Tooltip, and RichTooltip when given caret", async () => {
+    await render(
+        <Popover
+            defaultOpen
+            caret
+            trigger="Filters"
+            heading="Filters"
+            body="Pick some."
+        />,
+    );
+    await settle(400);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const popoverCaret = dialog.querySelector<HTMLElement>(
+        '[data-testid="pf-popover-caret"]',
+    )!;
+    expect(popoverCaret).not.toBeNull();
+    expect(popoverCaret.getAttribute("aria-hidden")).toBe("true");
+    expect(getComputedStyle(popoverCaret).backgroundColor).toBe(
+        getComputedStyle(dialog).backgroundColor,
+    );
+
+    await render(
+        <Tooltip
+            defaultOpen
+            caret
+            trigger="Save"
+            supportingText="Save draft"
+        />,
+    );
+    await settle(400);
+    const plainTip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const plainCaret = plainTip.querySelector<HTMLElement>(
+        '[data-testid="pf-tooltip-caret"]',
+    )!;
+    expect(plainCaret).not.toBeNull();
+    expect(getComputedStyle(plainCaret).backgroundColor).toBe(
+        getComputedStyle(plainTip).backgroundColor,
+    );
+
+    await render(
+        <RichTooltip
+            defaultOpen
+            caret
+            trigger="Drafts"
+            subhead="Drafts"
+            supportingText="Drafts stay here."
+        />,
+    );
+    await settle(400);
+    const richTip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const richCaret = richTip.querySelector<HTMLElement>(
+        '[data-testid="pf-rich-tooltip-caret"]',
+    )!;
+    expect(richCaret).not.toBeNull();
+    expect(getComputedStyle(richCaret).backgroundColor).toBe(
+        getComputedStyle(richTip).backgroundColor,
+    );
+});
+
 describe.each([animated, reanimated])("the popover with $name", (engine) => {
     const popover = () =>
         document.querySelector<HTMLElement>('[role="dialog"]');

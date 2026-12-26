@@ -67,6 +67,7 @@ import { Button } from "../button/button";
 import { iconParts } from "../icon-style";
 import { useIcon } from "../icons";
 import { useSurfaceIndication } from "../indication";
+import { locatedView } from "../interaction";
 import { Anchored, useMenuOverlay } from "../overlay";
 import {
     testIdOf,
@@ -280,6 +281,7 @@ function MenuSubmenuIcon(props: {
 
 function MenuItemImpl(props: ItemProps): ReactNode {
     const { item } = props;
+    const rtl = useDirection() === "rtl";
     const indication = useSurfaceIndication(INDICATION!, {
         indication: props.indication,
         interactionSource: item.interactionSource,
@@ -295,11 +297,6 @@ function MenuItemImpl(props: ItemProps): ReactNode {
                     ? {}
                     : { checked: item.checked ?? false }),
                 disabled: item.disabled ?? false,
-                ...(item.mirrorLeadingIcon ||
-                item.mirrorTrailingIcon ||
-                hasSubmenu(item)
-                    ? { mirrored: true }
-                    : {}),
             }),
             ...(props.active?.highlighted ? { hover: true } : {}),
         },
@@ -312,7 +309,7 @@ function MenuItemImpl(props: ItemProps): ReactNode {
         index: props.index,
         depth: props.depth,
     }));
-    const icon = iconParts(slots, id, slot);
+    const icon = iconParts(slots, id, slot, rtl);
     const row = useRef<Measurable>(null);
     const labelRef = useRef<Measurable>(null);
     const label = (
@@ -402,7 +399,7 @@ function MenuItemImpl(props: ItemProps): ReactNode {
             style={slot.style("item", withUnselectable(s.item))}
             testID={id("item")}
         >
-            {icon("itemLeading", item.leadingIcon)}
+            {icon("itemLeading", item.leadingIcon, item.mirrorLeadingIcon)}
             <v.itemContent.View
                 {...slot.props("itemContent")}
                 style={slot.style("itemContent", s.itemContent)}
@@ -430,6 +427,9 @@ function MenuItemImpl(props: ItemProps): ReactNode {
                 ) : (
                     item.trailingIcon
                 ),
+                hasSubmenu(item) && !isPresent(item.trailingIcon)
+                    ? true
+                    : item.mirrorTrailingIcon,
             )}
             {isPresent(item.trailingText) ? (
                 <v.itemTrailingText.Text
@@ -1544,6 +1544,7 @@ function MenuOverlay(props: MenuProps): ReactNode {
                         placement="bottom-start"
                         gutter={8}
                         onPressOutside={close}
+                        exclude={() => locatedView(source)}
                     >
                         {(placed) => (
                             <engine.View

@@ -28,8 +28,15 @@ export type Decorator = (
     context: StoryContext,
 ) => JSX.Element;
 
-/** The provider with the story's registry and named theme. The scheme is the page's class,
- *  which the Panda target's dark condition reads (no class follows the system). */
+const storyDir = (
+    globals: Readonly<Record<string, unknown>>,
+): "ltr" | "rtl" | undefined => {
+    const dir = globals["dir"];
+    return dir === "ltr" || dir === "rtl" ? dir : undefined;
+};
+
+/** The provider with the story's registry, named theme, and text direction. The scheme is the
+ *  page's class, which the Panda target's dark condition reads (no class follows the system). */
 const withProvider: Decorator = (story, context) =>
     createComponent(PureformProvider, {
         get registry() {
@@ -37,6 +44,9 @@ const withProvider: Decorator = (story, context) =>
         },
         get theme() {
             return context.theme.name;
+        },
+        get dir() {
+            return storyDir(context.globals);
         },
         get children() {
             return story();
