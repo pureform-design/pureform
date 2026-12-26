@@ -49,9 +49,16 @@ export const storyEngine = (
     globals: Readonly<Record<string, unknown>>,
 ): MotionEngine => STORY_ENGINES[String(globals["engine"])] ?? animatedSvg;
 
-/** The provider with the story's registry, its scheme, its named theme, and the toolbar's
- *  engine (`storyEngine`). Without a scheme the provider follows `useColorScheme()`, which React
- *  Native Web reads from the system. */
+const storyDir = (
+    globals: Readonly<Record<string, unknown>>,
+): "ltr" | "rtl" | undefined => {
+    const dir = globals["dir"];
+    return dir === "ltr" || dir === "rtl" ? dir : undefined;
+};
+
+/** The provider with the story's registry, its scheme, its named theme, its text direction, and
+ *  the toolbar's engine (`storyEngine`). Without a scheme the provider follows `useColorScheme()`,
+ *  which React Native Web reads from the system. */
 const withProvider: Decorator = (story, context) =>
     createElement(
         PureformProvider,
@@ -60,6 +67,7 @@ const withProvider: Decorator = (story, context) =>
             engine: storyEngine(context.globals),
             ...(context.theme.scheme ? { scheme: context.theme.scheme } : {}),
             theme: context.theme.name,
+            dir: storyDir(context.globals),
         },
         story(),
     );

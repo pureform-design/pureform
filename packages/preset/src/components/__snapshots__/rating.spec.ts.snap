@@ -54,7 +54,7 @@ exports[`rating > compiles to a stable Panda slot recipe 1`] = `
         "color": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
       },
       "alignItems": "center",
-      "color": "var(--components-rating-emptyColor, token(colors.onSurfaceVariant))",
+      "color": "var(--components-rating-emptyColor, token(colors.primaryContainer))",
       "display": "inline-flex",
       "fontSize": "var(--components-rating-iconSize, 24px)",
       "fontVariationSettings": ""FILL" 0",
@@ -118,11 +118,13 @@ exports[`rating > compiles to a stable Panda slot recipe 1`] = `
       "error": {
         "root": {
           "--components-rating-accent": "token(colors.error)",
+          "--components-rating-emptyColor": "token(colors.errorContainer)",
         },
       },
       "info": {
         "root": {
           "--components-rating-accent": "token(colors.info)",
+          "--components-rating-emptyColor": "token(colors.infoContainer)",
         },
       },
       "primary": {
@@ -131,21 +133,25 @@ exports[`rating > compiles to a stable Panda slot recipe 1`] = `
       "secondary": {
         "root": {
           "--components-rating-accent": "token(colors.secondary)",
+          "--components-rating-emptyColor": "token(colors.secondaryContainer)",
         },
       },
       "success": {
         "root": {
           "--components-rating-accent": "token(colors.success)",
+          "--components-rating-emptyColor": "token(colors.successContainer)",
         },
       },
       "tertiary": {
         "root": {
           "--components-rating-accent": "token(colors.tertiary)",
+          "--components-rating-emptyColor": "token(colors.tertiaryContainer)",
         },
       },
       "warning": {
         "root": {
           "--components-rating-accent": "token(colors.warning)",
+          "--components-rating-emptyColor": "token(colors.warningContainer)",
         },
       },
     },

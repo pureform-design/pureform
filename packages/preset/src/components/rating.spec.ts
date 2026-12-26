@@ -34,12 +34,20 @@ describe("rating", () => {
         expect(base?.halfFill?.overflow).toBe("hidden");
     });
 
-    it("draws the filled stars in the color group and the empty ones apart", () => {
-        const base = compiled()?.base;
+    it("draws the filled stars in the color group and the empty ones in its container role", () => {
+        const recipe = compiled();
+        const base = recipe?.base;
         expect(JSON.stringify(base?.fill?.color)).toContain("rating-accent");
         expect(JSON.stringify(base?.icon?.color)).toContain(
             "rating-emptyColor",
         );
+        expect(JSON.stringify(base?.icon?.color)).toContain("primaryContainer");
+        expect(JSON.stringify(recipe?.variants?.color?.error?.root)).toContain(
+            "errorContainer",
+        );
+        expect(
+            JSON.stringify(recipe?.variants?.color?.tertiary?.root),
+        ).toContain("tertiaryContainer");
     });
 
     it("has no compound variants", () => {

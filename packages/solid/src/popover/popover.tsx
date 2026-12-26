@@ -227,8 +227,8 @@ function CloseTrigger(props: PopoverTriggerProps): JSX.Element {
     });
 }
 
-/** A caret pointing at the trigger, a child of the positioner. Zag places it and draws its tip,
- *  in the surface's color. */
+/** A caret pointing at the trigger, a child of the content. Placed against the trigger and drawn
+ *  in the surface's color so it follows the surface's enter and exit motion. */
 function Caret(props: PopoverPartProps): JSX.Element {
     const { scope, api } = context.use("Caret");
     const merged = merge(omit(props, "unstyled"), {
@@ -301,10 +301,10 @@ function ReadyMade(props: PopoverProps): JSX.Element {
                             <Actions {...actions}>{content()}</Actions>
                         )}
                     </Present>
+                    <Show when={props.caret}>
+                        <Caret {...caret} />
+                    </Show>
                 </Content>
-                <Show when={props.caret}>
-                    <Caret {...caret} />
-                </Show>
             </Positioner>
         </Root>
     );

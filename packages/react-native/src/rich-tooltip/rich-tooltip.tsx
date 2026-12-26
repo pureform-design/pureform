@@ -1,6 +1,6 @@
 // The rich tooltip: its surface, a subhead, text, and actions, and, given a trigger, the whole
-// overlay, interactive unless told otherwise. As the plain tooltip otherwise (see `tooltip/`),
-// with no caret.
+// overlay, interactive unless told otherwise, with a caret pointing at the trigger when `caret`
+// is set. As the plain tooltip otherwise (see `tooltip/`).
 
 import {
     richTooltipAnatomy,
@@ -11,6 +11,7 @@ import { isPresent, richTooltipSelection } from "@pureform/binding-core";
 import type { RichTooltipVariantProps } from "@pureform/binding-core";
 import type { ReactNode } from "react";
 
+import { OverlayCaret } from "../overlay";
 import { testIdOf, withEngine } from "../parts";
 import { useOverlayPresence } from "../presence";
 import { useEngine } from "../provider";
@@ -29,6 +30,7 @@ const KEYS = overlayKeys(richTooltipOverlayAnatomy);
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface RichTooltipHosts {
     readonly content: "View";
+    readonly caret: "View";
     readonly subhead: "Text";
     readonly supportingText: "Text";
     readonly actions: "View";
@@ -45,6 +47,8 @@ export interface RichTooltipProps
     readonly supportingText?: ReactNode;
     /** Buttons. */
     readonly actions?: ReactNode;
+    /** Whether to draw a caret pointing at the trigger. */
+    readonly caret?: boolean | undefined;
     readonly testId?: TestIdOverride<Key> | undefined;
 }
 
@@ -70,6 +74,16 @@ function RichTooltipSurface(props: RichTooltipProps): ReactNode {
             style={slot.style("root", { ...s.root, ...presence.style })}
             testID={id("root")}
         >
+            {props.caret ? (
+                <OverlayCaret
+                    view={v.caret.View}
+                    color={s.caret?.color}
+                    fallbackColor={s.root?.backgroundColor}
+                    slotProps={slot.props("caret")}
+                    mergeStyle={(base) => slot.style("caret", base)}
+                    testID={id("caret")}
+                />
+            ) : null}
             {isPresent(props.subhead) ? (
                 <v.subhead.Text
                     {...slot.props("subhead")}

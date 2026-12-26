@@ -69,6 +69,7 @@ describe("NativeSelect on React Native", () => {
         );
         const select = byTestId(ids.select) as HTMLSelectElement;
         expect(select.localName).toBe("select");
+        expect(getComputedStyle(select).appearance).toBe("none");
         expect(select.name).toBe("size");
         expect(select.getAttribute("aria-label")).toBe("Size");
         expect(select.querySelectorAll("optgroup")).toHaveLength(1);

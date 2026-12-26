@@ -1282,6 +1282,65 @@ it("shows a rich tooltip's parts open, interactive by default", async () => {
     expect(tip.parentElement!.style.pointerEvents).toBe("auto");
 });
 
+it("draws a caret inside the surface on Popover, Tooltip, and RichTooltip when given caret", async () => {
+    await render(
+        <Popover
+            defaultOpen
+            caret
+            trigger="Filters"
+            heading="Filters"
+            body="Pick some."
+        />,
+    );
+    await settle(400);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const popoverCaret = dialog.querySelector<HTMLElement>(
+        '[data-testid="pf-popover-caret"]',
+    )!;
+    expect(popoverCaret).not.toBeNull();
+    expect(popoverCaret.getAttribute("aria-hidden")).toBe("true");
+    expect(getComputedStyle(popoverCaret).backgroundColor).toBe(
+        getComputedStyle(dialog).backgroundColor,
+    );
+
+    await render(
+        <Tooltip
+            defaultOpen
+            caret
+            trigger="Save"
+            supportingText="Save draft"
+        />,
+    );
+    await settle(400);
+    const plainTip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const plainCaret = plainTip.querySelector<HTMLElement>(
+        '[data-testid="pf-tooltip-caret"]',
+    )!;
+    expect(plainCaret).not.toBeNull();
+    expect(getComputedStyle(plainCaret).backgroundColor).toBe(
+        getComputedStyle(plainTip).backgroundColor,
+    );
+
+    await render(
+        <RichTooltip
+            defaultOpen
+            caret
+            trigger="Drafts"
+            subhead="Drafts"
+            supportingText="Drafts stay here."
+        />,
+    );
+    await settle(400);
+    const richTip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const richCaret = richTip.querySelector<HTMLElement>(
+        '[data-testid="pf-rich-tooltip-caret"]',
+    )!;
+    expect(richCaret).not.toBeNull();
+    expect(getComputedStyle(richCaret).backgroundColor).toBe(
+        getComputedStyle(richTip).backgroundColor,
+    );
+});
+
 describe.each([animated, reanimated])("the popover with $name", (engine) => {
     const popover = () =>
         document.querySelector<HTMLElement>('[role="dialog"]');
@@ -2188,4 +2247,94 @@ describe("onClose on the dialog, the full-screen dialog and the side sheet", () 
             expect(asked).toEqual([true, false]);
         },
     );
+});
+
+it("keeps a Popover open when pressing a control inside a Dialog opened from its body", async () => {
+    const dialogAction = vi.fn();
+    await render(
+        <Popover
+            trigger="Open popover"
+            heading="Details"
+            body={
+                <Dialog
+                    trigger="Open dialog"
+                    headline="Confirm"
+                    actions={() => (
+                        <Button
+                            variant="text"
+                            label="Confirm action"
+                            onPress={dialogAction}
+                        />
+                    )}
+                >
+                    Are you sure?
+                </Dialog>
+            }
+        />,
+    );
+    const byLabel = (name: string) =>
+        [...document.querySelectorAll<HTMLElement>('[role="button"]')].find(
+            (button) => button.textContent === name,
+        )!;
+    await interact(() => userEvent.click(byLabel("Open popover")));
+    await until(
+        () =>
+            document.querySelector('[data-testid="pf-popover-content"]') !==
+            null,
+    );
+    await interact(() => userEvent.click(byLabel("Open dialog")));
+    await until(
+        () =>
+            document.querySelector('[data-testid="pf-dialog-content"]') !==
+            null,
+    );
+    await interact(() => userEvent.click(byLabel("Confirm action")));
+    await settle(150);
+    expect(dialogAction).toHaveBeenCalledTimes(1);
+    expect(
+        document.querySelector('[data-testid="pf-popover-content"]'),
+    ).not.toBeNull();
+});
+
+it("dismisses an earlier RichTooltip when pressing inside a sibling Popover", async () => {
+    await render(
+        <View style={{ flexDirection: "row", gap: 40 }}>
+            <RichTooltip
+                defaultOpen
+                interactive
+                subhead="Hint"
+                supportingText="More info"
+                trigger={(trigger) => (
+                    <Button {...trigger} label="Tooltip trigger" />
+                )}
+            />
+            <Popover
+                defaultOpen
+                heading="Sibling"
+                body="Sibling body"
+                trigger="Popover trigger"
+            />
+        </View>,
+    );
+    await until(
+        () =>
+            document.querySelector(
+                '[data-testid="pf-rich-tooltip-content"]',
+            ) !== null &&
+            document.querySelector('[data-testid="pf-popover-content"]') !==
+                null,
+    );
+    const popoverContent = document.querySelector<HTMLElement>(
+        '[data-testid="pf-popover-content"]',
+    )!;
+    await interact(() => userEvent.click(popoverContent));
+    await until(
+        () =>
+            document.querySelector(
+                '[data-testid="pf-rich-tooltip-content"]',
+            ) === null,
+    );
+    expect(
+        document.querySelector('[data-testid="pf-popover-content"]'),
+    ).not.toBeNull();
 });

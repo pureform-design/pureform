@@ -71,4 +71,29 @@ describe("List's and SelectionList's item by item on React Native", () => {
             "1",
         ]);
     });
+
+    it("mirrors only the marked icon under rtl on non-interactive list items", async () => {
+        await mount(
+            <PureformProvider registry={registry} motion="reduce" dir="rtl">
+                <List
+                    items={[
+                        {
+                            headline: "Inbox",
+                            leading: "→",
+                            trailing: "★",
+                            mirrorLeading: true,
+                        },
+                    ]}
+                />
+            </PureformProvider>,
+        );
+        const leading = document.querySelector<HTMLElement>(
+            `[data-testid="${testIds.listItem.leading}"]`,
+        )!;
+        const trailing = document.querySelector<HTMLElement>(
+            `[data-testid="${testIds.listItem.trailing}"]`,
+        )!;
+        expect(new DOMMatrix(getComputedStyle(leading).transform).a).toBe(-1);
+        expect(new DOMMatrix(getComputedStyle(trailing).transform).a).toBe(1);
+    });
 });

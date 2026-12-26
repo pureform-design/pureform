@@ -13,7 +13,7 @@ import type { ComponentType, ReactNode } from "react";
 import { Pressable } from "react-native";
 
 import { Button } from "./button/button";
-import { useInteractionSource } from "./interaction";
+import { locatedView, useInteractionSource } from "./interaction";
 import { Anchored, useAnchor, useDismiss, useMeasuredAnchor } from "./overlay";
 import type { Placed } from "./overlay";
 import { useStableCallback } from "./parts";
@@ -242,6 +242,7 @@ function TooltipOverlay<S extends object>({
                                 ? () => hide()
                                 : undefined
                         }
+                        exclude={() => locatedView(source)}
                     >
                         {(placed) =>
                             interactive ? (

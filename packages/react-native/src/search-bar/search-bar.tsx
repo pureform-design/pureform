@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 import { iconParts } from "../icon-style";
 import { interactionStates, useInteraction } from "../interaction";
 import { testIdOf, useControllable, withEngine } from "../parts";
+import { useDirection } from "../provider";
 import { useNativeSlotReader, withUnselectable } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { colorText, useComponentSlots } from "../styles";
@@ -57,15 +58,13 @@ function SearchBarImpl(props: SearchBarProps): ReactNode {
         "",
     );
     const { interaction, state } = useInteraction(undefined, props.disabled);
+    const rtl = useDirection() === "rtl";
     const slots = useComponentSlots<SearchBarPart>(
         "searchBar",
         searchBarSelection(props),
         {
             ...interactionStates(state, {
                 ...(props.disabled ? { disabled: true } : {}),
-                ...(props.mirrorLeading || props.mirrorTrailing
-                    ? { mirrored: true }
-                    : {}),
             }),
             filled: value !== "",
         },
@@ -80,7 +79,7 @@ function SearchBarImpl(props: SearchBarProps): ReactNode {
     const id = (part: SearchBarPart) =>
         testIdOf(searchBarAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    const icon = iconParts(slots, id, slot);
+    const icon = iconParts(slots, id, slot, rtl);
     return (
         <v.root.Pressable
             {...slot.props("root")}
@@ -89,7 +88,7 @@ function SearchBarImpl(props: SearchBarProps): ReactNode {
             style={slot.style("root", withUnselectable(s.root))}
             testID={id("root")}
         >
-            {icon("leading", props.leading)}
+            {icon("leading", props.leading, props.mirrorLeading)}
             <v.input.TextInput
                 {...slot.props("input")}
                 value={value}
@@ -108,7 +107,7 @@ function SearchBarImpl(props: SearchBarProps): ReactNode {
                 style={slot.style("input", s.input)}
                 testID={id("input")}
             />
-            {icon("trailing", props.trailing)}
+            {icon("trailing", props.trailing, props.mirrorTrailing)}
         </v.root.Pressable>
     );
 }

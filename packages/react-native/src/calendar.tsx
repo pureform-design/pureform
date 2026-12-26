@@ -223,7 +223,7 @@ function MonthSlide(props: {
         );
     }
     const slid = engine.useSlide?.(motion);
-    const [height, setHeight] = useState<number>();
+    const [measured, setMeasured] = useState(false);
     const animatedHeight = useRef(new Animated.Value(0)).current;
     const lastHeight = useRef<number | undefined>(undefined);
     const onLayout = (event: LayoutChangeEvent) => {
@@ -233,9 +233,9 @@ function MonthSlide(props: {
         lastHeight.current = next;
         if (previous === undefined) {
             animatedHeight.setValue(next);
+            setMeasured(true);
             return;
         }
-        setHeight(next);
         if (!props.timing) {
             animatedHeight.setValue(next);
             return;
@@ -249,7 +249,7 @@ function MonthSlide(props: {
     return (
         <Animated.View
             style={
-                height !== undefined
+                measured
                     ? { height: animatedHeight, overflow: "hidden" }
                     : undefined
             }

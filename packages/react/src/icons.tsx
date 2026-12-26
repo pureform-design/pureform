@@ -132,7 +132,7 @@ export function useIcon<C extends IconComponentName>(
     options?: UseIconOptions,
 ): ReactNode {
     const icons = useContext(IconContext);
-    const { registry } = useComponentState();
+    const { registry, dir } = useComponentState();
     const override = lookupProviderIcon(
         icons,
         component,
@@ -140,12 +140,28 @@ export function useIcon<C extends IconComponentName>(
         options?.semantic,
     );
     if (override !== undefined) {
-        return renderOverride(override, {
+        const rendered = renderOverride(override, {
             filled: options?.filled,
             size: options?.size,
             color: options?.color,
             className: options?.className,
         });
+        if (options?.mirror) {
+            return (
+                <span
+                    data-pf-mirror=""
+                    style={{
+                        display: "inline-flex",
+                        ...(dir === "rtl"
+                            ? { transform: "scaleX(-1)" }
+                            : undefined),
+                    }}
+                >
+                    {rendered}
+                </span>
+            );
+        }
+        return rendered;
     }
     if (
         registry &&

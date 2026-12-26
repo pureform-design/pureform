@@ -538,6 +538,7 @@ function FabMenuImpl(props: FabMenuProps): ReactNode {
                         placement="top-end"
                         gutter={8}
                         onPressOutside={close}
+                        exclude={() => locatedView(source)}
                     >
                         {(placed) => (
                             <View

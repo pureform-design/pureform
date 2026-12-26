@@ -18,6 +18,14 @@ const withScheme: Decorator = (story, context) => {
     return story();
 };
 
+/** The page's text direction from the `dir` global, so portaled overlays and React Native Web
+ *  inherit the same direction as the provider. */
+const withDirection: Decorator = (story, context) => {
+    document.documentElement.dir =
+        context.globals["dir"] === "rtl" ? "rtl" : "ltr";
+    return story();
+};
+
 /** Room for an overlay: `parameters.pureform.height` (set by the codegen for a component whose
  *  case opens one) gives the canvas a minimum height, so a menu or a dialog opens inside it.
  *  `parameters.pureform.place: "bottom-end"` puts the story at the canvas's bottom end corner, as
@@ -47,7 +55,7 @@ const withHeight: Decorator = (story, context) => {
     return frame;
 };
 
-export const decorators = [withScheme, withHeight];
+export const decorators = [withScheme, withDirection, withHeight];
 
 export const args = { disabled: false };
 

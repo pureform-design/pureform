@@ -114,23 +114,50 @@ export const iconSlot = (selected: Selected, slot: string) => ({
     iconFill: selected.iconFills[slot],
 });
 
-/** A component's icon parts: `(part, node)` gives the part's view, in its style and test id,
- *  holding `node` in its icon slot, or nothing without a node. A row's leading, trailing and
+/** Appends `{ scaleX: -1 }` to a slot style's `transform` when `mirrored` is true, so multi-icon
+ *  components can flip each icon slot independently under RTL without sharing a component-level
+ *  `mirrored` state across sibling icon slots. */
+export const withMirror = <S,>(style: S, mirrored: boolean): S => {
+    if (!mirrored) return style;
+    if (Array.isArray(style)) {
+        const existing = style.flatMap((entry) =>
+            entry &&
+            typeof entry === "object" &&
+            Array.isArray((entry as { transform?: unknown }).transform)
+                ? (entry as { transform: unknown[] }).transform
+                : [],
+        );
+        return [...style, { transform: [...existing, { scaleX: -1 }] }] as S;
+    }
+    const base =
+        style && typeof style === "object"
+            ? (style as Record<string, unknown>)
+            : {};
+    const existing = Array.isArray(base.transform) ? base.transform : [];
+    return { ...base, transform: [...existing, { scaleX: -1 }] } as S;
+};
+
+/** A component's icon parts: `(part, node, mirror)` gives the part's view, in its style and test
+ *  id, holding `node` in its icon slot, or nothing without a node. A row's leading, trailing and
  *  expand icons. */
 export const iconParts =
     <P extends string>(
         slots: ComponentSlots<P>,
         id: (part: P) => string,
         slot: PartSlots = nativeSlots(undefined),
+        rtl = false,
     ) =>
-    (part: P, node: ReactNode): ReactNode => {
+    (part: P, node: ReactNode, mirror?: boolean): ReactNode => {
         if (!isPresent(node)) return null;
         const Slot = slots.views[part];
         const style = slots.styles[part];
         return (
             <Slot.View
                 {...slot.props(part)}
-                style={slot.style(part, style)}
+                style={slot.style(
+                    part,
+                    withMirror(style, rtl && Boolean(mirror)),
+                )}
                 testID={id(part)}
             >
                 <IconSlot {...iconSlot(slots.selected, part)} motion={style}>

@@ -195,9 +195,6 @@ function ListItemImpl(props: ListItemProps): ReactNode {
                   selected: props.selected ?? false,
                   ...(expandable ? { expanded } : {}),
                   ...(props.disabled ? { disabled: true } : {}),
-                  ...(props.mirrorLeading || props.mirrorTrailing
-                      ? { mirrored: true }
-                      : {}),
               })
             : swipeable && drag !== undefined
               ? { pressed: true }
@@ -221,7 +218,7 @@ function ListItemImpl(props: ListItemProps): ReactNode {
             </Slot.Text>
         ) : null;
     };
-    const icon = iconParts(slots, id, slot);
+    const icon = iconParts(slots, id, slot, rtl);
     const action = isPresent(props.swipeAction) ? (
         <v.action.View
             {...slot.props("action")}
@@ -238,7 +235,7 @@ function ListItemImpl(props: ListItemProps): ReactNode {
     ) : null;
     const content = (
         <>
-            {icon("leading", props.leading)}
+            {icon("leading", props.leading, props.mirrorLeading)}
             <v.content.View
                 {...slot.props("content")}
                 style={slot.style("content", s.content)}
@@ -248,7 +245,7 @@ function ListItemImpl(props: ListItemProps): ReactNode {
                 {line("headline", props.headline)}
                 {line("supportingText", props.supportingText)}
             </v.content.View>
-            {icon("trailing", props.trailing)}
+            {icon("trailing", props.trailing, props.mirrorTrailing)}
             {line("trailingText", props.trailingText)}
         </>
     );

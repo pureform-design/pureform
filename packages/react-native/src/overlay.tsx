@@ -16,6 +16,8 @@ import { useMachine } from "@pureform/fsm-react-native";
 import * as menu from "@pureform/machines/menu";
 import * as popover from "@pureform/machines/popover";
 import {
+    createContext,
+    useContext,
     useEffect,
     useId,
     useLayoutEffect,
@@ -23,7 +25,7 @@ import {
     useRef,
     useState,
 } from "react";
-import type { ReactNode } from "react";
+import type { ComponentRef, ComponentType, ReactNode } from "react";
 import {
     BackHandler,
     Platform,
@@ -31,7 +33,12 @@ import {
     StyleSheet,
     View,
 } from "react-native";
-import type { LayoutChangeEvent } from "react-native";
+import type {
+    LayoutChangeEvent,
+    StyleProp,
+    ViewProps,
+    ViewStyle,
+} from "react-native";
 
 import { useExclusiveDropdown } from "./exclusive-dropdown";
 import {
@@ -40,19 +47,26 @@ import {
     useInteractionSource,
 } from "./interaction";
 import { useStableCallback } from "./parts";
+import { usePortalKey } from "./portal";
 import { useHostBounds, usePortalHost } from "./portal-host";
-import type { EdgeInsets, WindowRect } from "./portal-host";
+import type { EdgeInsets, PortalKey, WindowRect } from "./portal-host";
 import { usePresence } from "./presence";
 import type { OverlayDelay, OverlayMotionName, Presence } from "./presence";
 import { useDirection } from "./provider";
 
+/** The caret diamond's side length, matching the web's `--arrow-size: 8px`. */
+export const CARET_SIZE = 8;
+const CARET_HALF = CARET_SIZE / 2;
+const CARET_INSET = 8;
+
 /** Where an overlay went: its top left corner in the host's layer, the side of the trigger it
- *  opened on, and the point it grows from, in its own box. */
+ *  opened on, the point it grows from, and the caret's offset along the facing edge. */
 export interface Placed {
     readonly left: number;
     readonly top: number;
     readonly side: "top" | "bottom" | "left" | "right";
     readonly transformOrigin: string;
+    readonly caretOffset: number;
 }
 
 /** What `placeOverlay` takes. Boxes are in the window. */
@@ -161,11 +175,20 @@ export function placeOverlay(options: PlaceOptions): Placed {
             ? 0
             : size.height
         : clamp(anchor.y + anchor.height / 2 - y, 0, size.height);
+    const edgeLength = vertical ? size.width : size.height;
+    const maxCaretOffset = Math.max(0, edgeLength - CARET_SIZE);
+    const caretInset = Math.min(CARET_INSET, maxCaretOffset / 2);
+    const caretOffset = clamp(
+        (vertical ? originX : originY) - CARET_HALF,
+        caretInset,
+        maxCaretOffset - caretInset,
+    );
     return {
         left: x - options.bounds.x,
         top: y - options.bounds.y,
         side,
         transformOrigin: `${Math.round(originX)}px ${Math.round(originY)}px`,
+        caretOffset,
     };
 }
 
@@ -341,8 +364,12 @@ export interface AnchoredProps {
     readonly positioning: OverlayPositioning | undefined;
     readonly placement: OverlayPlacement;
     readonly gutter: number;
-    /** A press outside closes it: a layer under it takes the press. */
+    /** A press outside closes it: a layer under it takes the press on native; on the web a
+     *  document pointerdown listener handles it so clicks outside the portal host also dismiss. */
     readonly onPressOutside?: (() => void) | undefined;
+    /** On the web, returns an element (such as the trigger or field) whose presses don't count as
+     *  outside, so clicking it toggles or focuses normally instead of dismissing first. */
+    readonly exclude?: (() => unknown) | undefined;
     /** It takes presses itself. Default true. */
     readonly interactive?: boolean | undefined;
     /** Called when placement becomes ready (or resets on unmount). */
@@ -353,13 +380,76 @@ export interface AnchoredProps {
 
 const OUTSIDE = StyleSheet.absoluteFill;
 
+interface OverlaySurface {
+    readonly key: PortalKey;
+    readonly isModal: boolean;
+    readonly element: () => unknown;
+}
+
+// Active overlay surfaces on the web, keyed by their enclosing `PortalKey` so an outside-press
+// listener treats presses inside descendant portals (e.g. a submenu) or modal windows opened from
+// it (e.g. a Dialog inside a Popover) as inside, without letting unrelated sibling overlays block
+// dismissal.
+const overlaySurfaces: OverlaySurface[] = [];
+
+const hasPortalKeyPrefix = (key: PortalKey, prefix: PortalKey): boolean => {
+    if (prefix.length === 0 || key.length < prefix.length) return false;
+    for (let i = 0; i < prefix.length; i++) {
+        if (key[i]![0] !== prefix[i]![0] || key[i]![1] !== prefix[i]![1]) {
+            return false;
+        }
+    }
+    return true;
+};
+
+const isDescendantSurface = (
+    surface: OverlaySurface,
+    ownerKey: PortalKey,
+): boolean => {
+    if (!hasPortalKeyPrefix(surface.key, ownerKey)) return false;
+    return surface.isModal
+        ? surface.key.length >= ownerKey.length
+        : surface.key.length > ownerKey.length;
+};
+
+/** Registers an overlay surface's DOM element on the web while `active` so ancestor `Anchored`
+ *  overlays don't treat presses inside it as outside presses. */
+export function useOverlaySurface(
+    key: PortalKey,
+    isModal: boolean,
+    element: () => unknown,
+    active = true,
+): void {
+    const readElement = useStableCallback(element);
+    useEffect(() => {
+        if (Platform.OS !== "web" || !active) return undefined;
+        const entry: OverlaySurface = { key, isModal, element: readElement };
+        overlaySurfaces.push(entry);
+        return () => {
+            const index = overlaySurfaces.indexOf(entry);
+            if (index !== -1) overlaySurfaces.splice(index, 1);
+        };
+    }, [key, isModal, readElement, active]);
+}
+
+const containsNode = (
+    container: unknown,
+    target: EventTarget | null,
+): boolean =>
+    typeof Node !== "undefined" &&
+    container instanceof Node &&
+    target instanceof Node &&
+    container.contains(target);
+
 /** An overlay in the host's layer, against its trigger: hidden until it knows its size and the
  *  layer's box, then placed. */
 export function Anchored(props: AnchoredProps): ReactNode {
     const host = usePortalHost();
+    const portalKey = usePortalKey();
     const bounds = useHostBounds(host);
     const rtl = useDirection() === "rtl";
     const [size, setSize] = useState<{ width: number; height: number }>();
+    const contentRef = useRef<ComponentRef<typeof View>>(null);
     const positioning = props.positioning;
     const anchor =
         props.anchor ??
@@ -389,6 +479,34 @@ export function Anchored(props: AnchoredProps): ReactNode {
         notifyPlaced(isPlaced);
     }, [isPlaced, notifyPlaced]);
     useLayoutEffect(() => () => notifyPlaced(false), [notifyPlaced]);
+    useOverlaySurface(portalKey, false, () => contentRef.current);
+    const onPressOutside = useStableCallback(
+        props.onPressOutside ?? (() => {}),
+    );
+    const hasPressOutside = props.onPressOutside !== undefined;
+    const exclude = useStableCallback(props.exclude ?? (() => undefined));
+    useEffect(() => {
+        if (Platform.OS !== "web" || !hasPressOutside) return undefined;
+        const doc = globalThis.document;
+        if (!doc) return undefined;
+        const onPointerDown = (event: PointerEvent) => {
+            const target = event.target;
+            if (containsNode(contentRef.current, target)) return;
+            if (containsNode(exclude(), target)) return;
+            for (const surface of overlaySurfaces) {
+                if (
+                    isDescendantSurface(surface, portalKey) &&
+                    containsNode(surface.element(), target)
+                ) {
+                    return;
+                }
+            }
+            onPressOutside();
+        };
+        doc.addEventListener("pointerdown", onPointerDown, true);
+        return () =>
+            doc.removeEventListener("pointerdown", onPointerDown, true);
+    }, [hasPressOutside, onPressOutside, exclude, portalKey]);
     const onLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         if (size?.width !== width || size.height !== height) {
@@ -398,7 +516,7 @@ export function Anchored(props: AnchoredProps): ReactNode {
     const interactive = props.interactive ?? true;
     return (
         <>
-            {props.onPressOutside ? (
+            {Platform.OS !== "web" && props.onPressOutside ? (
                 <Pressable
                     accessible={false}
                     focusable={false}
@@ -407,6 +525,7 @@ export function Anchored(props: AnchoredProps): ReactNode {
                 />
             ) : null}
             <View
+                ref={contentRef}
                 pointerEvents={interactive ? "box-none" : "none"}
                 onLayout={onLayout}
                 style={{
@@ -420,9 +539,73 @@ export function Anchored(props: AnchoredProps): ReactNode {
                     ...(placed ? {} : { opacity: 0 }),
                 }}
             >
-                {props.children(placed)}
+                <PlacedContext.Provider value={placed}>
+                    {props.children(placed)}
+                </PlacedContext.Provider>
             </View>
         </>
+    );
+}
+
+const PlacedContext = createContext<Placed | undefined>(undefined);
+
+/** The nearest enclosing `Anchored` overlay's placement, or `undefined` outside one. */
+export function usePlaced(): Placed | undefined {
+    return useContext(PlacedContext);
+}
+
+export interface OverlayCaretProps {
+    readonly view: ComponentType<ViewProps>;
+    readonly color?: unknown;
+    readonly fallbackColor?: unknown;
+    readonly slotProps?: ViewProps | undefined;
+    readonly mergeStyle: (base: ViewStyle) => StyleProp<ViewStyle>;
+    readonly testID?: string | undefined;
+}
+
+/** A caret pointing at the enclosing `Anchored` overlay's trigger, drawn inside the surface so it
+ *  follows the surface's enter and exit motion. Renders nothing without an anchor placement. */
+export function OverlayCaret({
+    view: CaretView,
+    color,
+    fallbackColor,
+    slotProps,
+    mergeStyle,
+    testID,
+}: OverlayCaretProps): ReactNode {
+    const placed = usePlaced();
+    if (!placed) return null;
+    const backgroundColor =
+        typeof color === "string"
+            ? color
+            : typeof fallbackColor === "string"
+              ? fallbackColor
+              : undefined;
+    const edge: ViewStyle =
+        placed.side === "bottom"
+            ? { top: -CARET_HALF, left: placed.caretOffset }
+            : placed.side === "top"
+              ? { bottom: -CARET_HALF, left: placed.caretOffset }
+              : placed.side === "right"
+                ? { left: -CARET_HALF, top: placed.caretOffset }
+                : { right: -CARET_HALF, top: placed.caretOffset };
+    const base: ViewStyle = {
+        position: "absolute",
+        width: CARET_SIZE,
+        height: CARET_SIZE,
+        transform: [{ rotate: "45deg" }],
+        pointerEvents: "none",
+        ...(backgroundColor === undefined ? {} : { backgroundColor }),
+        ...edge,
+    };
+    return (
+        <CaretView
+            {...slotProps}
+            aria-hidden
+            importantForAccessibility="no"
+            style={mergeStyle(base)}
+            testID={testID}
+        />
     );
 }
 

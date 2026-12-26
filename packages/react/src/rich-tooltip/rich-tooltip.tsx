@@ -188,8 +188,8 @@ function Actions({ unstyled, ...props }: RichTooltipPartProps): ReactNode {
     return scope.render("actions", { element: "div", unstyled, props });
 }
 
-/** A caret pointing at the trigger, a child of the positioner. Zag places it and draws its tip,
- *  in the surface's color. */
+/** A caret pointing at the trigger, a child of the content. Placed against the trigger and drawn
+ *  in the surface's color so it follows the surface's enter and exit motion. */
 function Caret({ unstyled, ...props }: RichTooltipPartProps): ReactNode {
     const { scope, api } = context.use("Caret");
     const machine = api.getArrowProps();
@@ -252,8 +252,8 @@ function ReadyMade(props: RichTooltipProps): ReactNode {
                     {isPresent(actions) ? (
                         <Actions {...slot("actions")}>{actions}</Actions>
                     ) : null}
+                    {caret ? <Caret {...slot("caret")} /> : null}
                 </Content>
-                {caret ? <Caret {...slot("caret")} /> : null}
             </Positioner>
         </Root>
     );
