@@ -26,7 +26,8 @@ export type FullscreenDialogPart = PartName<
 /** The full-screen dialog's variant groups and instance tokens. */
 export interface FullscreenDialogVariantProps {
     /** Whether the dialog's body scrolls when its content overflows. Set `false` when rendering
-     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true
+     *  @control */
     readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"fullscreenDialog"> | undefined;
 }

@@ -18,8 +18,11 @@ export type AvatarPart = PartName<typeof avatarAnatomy>;
 
 /** The avatar's variant groups and instance tokens. */
 export interface AvatarVariantProps {
+    /** @control */
     readonly size?: VariantProp<"avatar", "size">;
+    /** @control */
     readonly color?: VariantProp<"avatar", "color">;
+    /** @control */
     readonly shape?: VariantProp<"avatar", "shape">;
     readonly tokens?: InstanceTokens<"avatar"> | undefined;
 }
@@ -30,14 +33,14 @@ export type AvatarStatus = "loaded" | "error";
 /** Everything Root takes for itself, besides the element's own props and `as`. */
 export interface AvatarRootOwnProps extends AvatarVariantProps {
     /** Who or what it shows: the avatar's accessible name. Left out, the avatar is decorative
-     *  and hidden from assistive technology. */
+     *  and hidden from assistive technology.
+     *  @control */
     readonly label?: string | undefined;
     /** Called when the picture loads or fails. */
     readonly onStatusChange?:
         | ((details: { readonly status: AvatarStatus }) => void)
         | undefined;
-    /** Root's id, also the machine's.
-     *  @control none */
+    /** Root's id, also the machine's. */
     readonly id?: string | undefined;
     /** A test id for Root, or ids by part. */
     readonly testId?: TestIdOverride<AvatarPart> | undefined;
@@ -61,7 +64,8 @@ export const AVATAR_ROOT_PROPS = [
 /** What the ready-made avatar renders inside Root, in the framework's node type. */
 export interface AvatarContentProps<Node> {
     /** The picture. It shows once it has loaded; until then, and if it fails, the children
-     *  (the fallback) do. */
+     *  (the fallback) do.
+     *  @control */
     readonly src?: string | undefined;
     /** Initials, or an icon: the fallback. */
     readonly children?: Node;

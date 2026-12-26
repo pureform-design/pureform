@@ -7,7 +7,7 @@ import type { Controllable } from "../controllable";
 /** What a swipeable list item takes: whether its action is revealed, and how wide the action
  *  is. */
 export interface ListItemSwipeProps extends Controllable<"revealed", boolean> {
-    /** How far the row slides to uncover the action, in pixels. @default 80 */
+    /** How far the row slides to uncover the action, in pixels. @default 80 @control */
     readonly swipeWidth?: number | undefined;
 }
 

@@ -43,7 +43,7 @@ export const CAROUSEL_SIZES = {
 
 /** The carousel's variant groups and instance tokens. */
 export interface CarouselVariantProps {
-    /** How the items are sized. @default "multiBrowse" */
+    /** How the items are sized. @default "multiBrowse" @control */
     readonly layout?: VariantProp<"carousel", "layout">;
     readonly tokens?: InstanceTokens<"carousel"> | undefined;
 }
@@ -52,12 +52,12 @@ export interface CarouselVariantProps {
  *  is snapped to. */
 export interface CarouselBehaviorProps extends Controllable<"page", number> {
     /** A large item's width, in pixels: `multiBrowse` fits as many as it can, then a medium and
-     *  a small one; `uncontained` items are all this wide. @default 186 */
+     *  a small one; `uncontained` items are all this wide. @default 186
+     *  @control */
     readonly itemWidth?: number | undefined;
-    /** Whether a mouse can drag the row. @default false */
+    /** Whether a mouse can drag the row. @default false @control */
     readonly allowMouseDrag?: boolean | undefined;
-    /** Root's id; the machine builds the other ids from it.
-     *  @control none */
+    /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 

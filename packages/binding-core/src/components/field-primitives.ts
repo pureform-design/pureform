@@ -54,11 +54,11 @@ const PIECE_PROPS = ["tokens", "testId", "unstyled"] as const;
 
 /** The states Field gives the pieces inside it. Each piece's own prop wins over Field's. */
 export interface FieldStateProps {
-    /** Disables the control, and dims the label. */
+    /** Disables the control, and dims the label. @control */
     readonly disabled?: boolean | undefined;
-    /** Marks the control invalid (`aria-invalid`), drawing its error color. */
+    /** Marks the control invalid (`aria-invalid`), drawing its error color. @control */
     readonly invalid?: boolean | undefined;
-    /** The control must be filled to submit; the label shows a required mark. */
+    /** The control must be filled to submit; the label shows a required mark. @control */
     readonly required?: boolean | undefined;
 }
 
@@ -80,8 +80,7 @@ export interface FieldContentProps<N> {
 export interface FieldRootOwnProps
     extends FieldStateProps, PieceOwnProps<"field", FieldPart> {
     /** The control's id, which the label's `for` and the other ids derive from. Left out, the
-     *  field makes one.
-     *  @control none */
+     *  field makes one. */
     readonly controlId?: string | undefined;
 }
 
@@ -101,9 +100,9 @@ export const FIELD_ROOT_PROPS = [
 )[];
 
 export interface LabelRootOwnProps extends PieceOwnProps<"label", LabelPart> {
-    /** Shows the required mark, over the field's `required`. */
+    /** Shows the required mark, over the field's `required`. @control */
     readonly required?: boolean | undefined;
-    /** Dims it, over the field's `disabled`. */
+    /** Dims it, over the field's `disabled`. @control */
     readonly disabled?: boolean | undefined;
 }
 

@@ -25,7 +25,9 @@ export type RadioGroupPart = PartName<typeof radioGroupAnatomy>;
 
 /** The radio's variant groups and instance tokens. */
 export interface RadioVariantProps {
+    /** @control */
     readonly color?: VariantProp<"radio", "color">;
+    /** @control */
     readonly density?: VariantProp<"radio", "density">;
     readonly tokens?: InstanceTokens<"radio"> | undefined;
 }
@@ -35,7 +37,10 @@ export interface RadioVariantProps {
 export type RadioGroupVariantProps = Pick<
     RadioVariantProps,
     "color" | "density"
-> & { readonly orientation?: "horizontal" | "vertical" | undefined };
+> & {
+    /** @control */
+    readonly orientation?: "horizontal" | "vertical" | undefined;
+};
 
 /** The ids of the group's elements, for composition. Zag builds each radio's ids from its value:
  *  `itemHiddenInput("small")` is the input of the radio whose value is `small`, for a
@@ -52,24 +57,21 @@ export interface RadioGroupBehaviorProps extends Controllable<
     "value",
     string | null
 > {
-    /** Disables every radio. A disabled fieldset around the group does too. */
+    /** Disables every radio. A disabled fieldset around the group does too. @control */
     readonly disabled?: boolean | undefined;
-    /** Sets `aria-invalid` on every radio's input. */
+    /** Sets `aria-invalid` on every radio's input. @control */
     readonly invalid?: boolean | undefined;
-    /** Blocks submitting until a radio is checked. */
+    /** Blocks submitting until a radio is checked. @control */
     readonly required?: boolean | undefined;
-    /** Ignores the user's changes. */
+    /** Ignores the user's changes. @control */
     readonly readOnly?: boolean | undefined;
-    /** The name every radio submits under. @default the group's id
-     *  @control none */
+    /** The name every radio submits under. @default the group's id */
     readonly name?: string | undefined;
-    /** The id of the form the radios belong to, for a group outside it.
-     *  @control none */
+    /** The id of the form the radios belong to, for a group outside it. */
     readonly form?: string | undefined;
     /** The radios' layout and `aria-orientation`. @default "vertical" */
     readonly orientation?: "horizontal" | "vertical" | undefined;
-    /** The group element's id; the machine finds the element by it.
-     *  @control none */
+    /** The group element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
     readonly ids?: RadioGroupElementIds | undefined;
 }

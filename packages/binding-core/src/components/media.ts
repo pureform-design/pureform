@@ -13,7 +13,9 @@ export type MediaPart = PartName<typeof mediaAnatomy>;
 
 /** The media's variant groups and instance tokens. */
 export interface MediaVariantProps {
+    /** @control */
     readonly aspect?: VariantProp<"media", "aspect">;
+    /** @control */
     readonly shape?: VariantProp<"media", "shape">;
     readonly tokens?: InstanceTokens<"media"> | undefined;
 }

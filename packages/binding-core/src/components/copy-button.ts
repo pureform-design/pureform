@@ -11,7 +11,7 @@ import type { IconButtonVariantProps } from "./icon-button";
 export interface CopyButtonBehaviorProps {
     /** The text to copy. */
     readonly value: string;
-    /** How long it shows as copied, in ms. @default 3000 */
+    /** How long it shows as copied, in ms. @default 3000 @control */
     readonly timeout?: number | undefined;
     /** Called once the value is copied. Show a snackbar from here. */
     readonly onCopy?: ((value: string) => void) | undefined;

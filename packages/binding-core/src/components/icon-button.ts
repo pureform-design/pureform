@@ -22,14 +22,19 @@ export type IconButtonPart = PartName<typeof iconButtonAnatomy>;
 /** The icon button's variant groups and instance tokens. `toggle` isn't here: it follows the
  *  machine's `toggle` (see `iconButtonSelection`). */
 export interface IconButtonVariantProps {
+    /** @control */
     readonly color?: VariantProp<"iconButton", "color">;
+    /** @control */
     readonly variant?: VariantProp<"iconButton", "variant">;
+    /** @control */
     readonly shape?: VariantProp<"iconButton", "shape">;
+    /** @control */
     readonly size?: VariantProp<"iconButton", "size">;
-    /** Narrow, default, or wide, at the size's height. */
+    /** Narrow, default, or wide, at the size's height. @control */
     readonly width?: VariantProp<"iconButton", "width">;
-    /** Round or square corners, which tighten while pressed and swap once a toggle is on. */
+    /** Round or square corners, which tighten while pressed and swap once a toggle is on. @control */
     readonly corner?: VariantProp<"iconButton", "corner">;
+    /** @control */
     readonly density?: VariantProp<"iconButton", "density">;
     /** Its place in a button group: `single` in a standard group (it widens while pressed),
      *  `first`, `middle` or `last` in a connected one (its inner corners square off). */
@@ -96,7 +101,7 @@ export const iconButtonSelection = (
 export interface IconButtonContentProps<Node> {
     /** The icon, in the container. */
     readonly icon?: Node;
-    /** Flips the icon under right to left, for an icon that points. */
+    /** Flips the icon under right to left, for an icon that points. @control */
     readonly mirrorIcon?: boolean | undefined;
 }
 

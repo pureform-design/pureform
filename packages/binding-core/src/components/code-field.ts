@@ -23,8 +23,11 @@ export type CodeFieldPart = PartName<typeof codeFieldAnatomy>;
 
 /** The code field's variant groups and instance tokens. */
 export interface CodeFieldVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"codeField", "variant">;
+    /** @control */
     readonly color?: VariantProp<"codeField", "color">;
+    /** @control */
     readonly density?: VariantProp<"codeField", "density">;
     readonly tokens?: InstanceTokens<"codeField"> | undefined;
 }
@@ -45,45 +48,45 @@ export interface CodeFieldBehaviorProps extends Controllable<
     string[],
     CodeFieldValueDetails
 > {
-    /** How many cells. @default 4 */
+    /** How many cells. @default 4 @control */
     readonly length?: number | undefined;
-    /** Which characters a cell takes. @default "numeric" */
+    /** Which characters a cell takes. @default "numeric" @control */
     readonly type?: CodeFieldType | undefined;
     /** A one-time code: `autocomplete="one-time-code"`, so the platform offers the code it
      *  received. */
     readonly otp?: boolean | undefined;
-    /** Hide each character, as a password field does: for a PIN. */
+    /** Hide each character, as a password field does: for a PIN. @control */
     readonly mask?: boolean | undefined;
     /** Called once every cell holds a character. */
     readonly onValueComplete?:
         | ((details: CodeFieldValueDetails) => void)
         | undefined;
-    /** Leave the field once every cell holds a character. */
+    /** Leave the field once every cell holds a character. @control */
     readonly blurOnComplete?: boolean | undefined;
-    /** Select a cell's character as it takes focus, so typing replaces it. */
+    /** Select a cell's character as it takes focus, so typing replaces it. @control */
     readonly selectOnFocus?: boolean | undefined;
-    /** What an empty cell shows while it hasn't focus. @default "" */
+    /** What an empty cell shows while it hasn't focus. @default "" @control */
     readonly placeholder?: string | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
-    /** Marks the cells invalid (`aria-invalid`), which the error look keys on. */
+    /** Marks the cells invalid (`aria-invalid`), which the error look keys on. @control */
     readonly invalid?: boolean | undefined;
-    /** An error message: marks the cells invalid and replaces the supporting text. */
+    /** An error message: marks the cells invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
-    /** The name the code submits under.
-     *  @control none */
+    /** The name the code submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the code belongs to, for a field outside it.
-     *  @control none */
+    /** The id of the form the code belongs to, for a field outside it. */
     readonly form?: string | undefined;
     /** A cell's accessible name, from its index and the cell count.
      *  @default `pin code ${index + 1} of ${length}` */
     readonly cellLabel?:
         | ((index: number, length: number) => string)
         | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 

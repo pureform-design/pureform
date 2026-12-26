@@ -24,16 +24,16 @@ export interface RippleVariantProps {
 /** What Root passes to the ripple machine. */
 export interface RippleBehaviorProps {
     /** No ripples, for example while the surface is disabled. A disabled form control is skipped
-     *  without this. */
+     *  without this.
+     *  @control */
     readonly disabled?: boolean | undefined;
-    /** How the ripple is drawn: Material's ink well, or the newer sparkle. @default "ink-well" */
+    /** How the ripple is drawn: Material's ink well, or the newer sparkle. @default "ink-well" @control */
     readonly effect?: "ink-well" | "ink-sparkle" | undefined;
-    /** Always grow from the center, as icon buttons do. */
+    /** Always grow from the center, as icon buttons do. @control */
     readonly centered?: boolean | undefined;
     /** Let an ancestor surface ripple for the same press too. */
     readonly allowPropagation?: boolean | undefined;
-    /** The layer's id, also the machine's.
-     *  @control none */
+    /** The layer's id, also the machine's. */
     readonly id?: string | undefined;
 }
 

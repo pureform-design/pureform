@@ -18,8 +18,9 @@ export type TreePart = PartName<typeof treeAnatomy>;
 
 /** The tree's variant groups and instance tokens. */
 export interface TreeVariantProps {
+    /** @control */
     readonly density?: VariantProp<"tree", "density">;
-    /** The color group of a selected node. */
+    /** The color group of a selected node. @control */
     readonly color?: VariantProp<"tree", "color">;
     readonly tokens?: InstanceTokens<"tree"> | undefined;
 }
@@ -48,12 +49,11 @@ export interface TreeBehaviorProps
     extends
         Controllable<"expandedValue", string[]>,
         Controllable<"selectedValue", string[]> {
-    /** `"multiple"` lets Shift and the modifier keys select more than one node. @default "single" */
+    /** `"multiple"` lets Shift and the modifier keys select more than one node. @default "single" @control */
     readonly selectionMode?: "single" | "multiple" | undefined;
-    /** Whether a click on a branch's row expands it, besides selecting it. @default true */
+    /** Whether a click on a branch's row expands it, besides selecting it. @default true @control */
     readonly expandOnClick?: boolean | undefined;
-    /** Root's id; the machine builds the other ids from it.
-     *  @control none */
+    /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 

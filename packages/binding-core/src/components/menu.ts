@@ -24,12 +24,15 @@ export type MenuPart = PartName<typeof menuOverlayAnatomy>;
 
 /** The menu's variant groups and instance tokens. */
 export interface MenuVariantProps {
+    /** @control */
     readonly color?: VariantProp<"menu", "color">;
+    /** @control */
     readonly density?: VariantProp<"menu", "density">;
-    /** Material's vibrant colors: the tertiary container's. */
+    /** Material's vibrant colors: the tertiary container's. @control */
     readonly vibrant?: boolean | undefined;
     /** Each group drawn as its own tile, apart from the next. The ready-made menu sets it when
-     *  given `groups`, unless given. */
+     *  given `groups`, unless given.
+     *  @control */
     readonly grouped?: boolean | undefined;
     readonly tokens?: InstanceTokens<"menu"> | undefined;
 }
@@ -52,11 +55,12 @@ export interface MenuBehaviorProps extends Controllable<"open", boolean> {
     /** Called when the user chooses an item, with its value. */
     readonly onSelect?: ((details: MenuSelectDetails) => void) | undefined;
     /** Whether choosing an item closes the menu. An item's own `closeOnSelect` wins.
-     *  @default true */
+     *  @default true
+     *  @control */
     readonly closeOnSelect?: boolean | undefined;
-    /** Whether the arrow keys go round from the last item to the first. @default false */
+    /** Whether the arrow keys go round from the last item to the first. @default false @control */
     readonly loopFocus?: boolean | undefined;
-    /** Whether typing moves to the item that starts with what's typed. @default true */
+    /** Whether typing moves to the item that starts with what's typed. @default true @control */
     readonly typeahead?: boolean | undefined;
     /** Where the menu opens. @default `{ placement: "bottom-start" }` */
     readonly positioning?: OverlayPositioning | undefined;
@@ -328,7 +332,8 @@ export interface MenuContentProps<Node> {
     /** How an item with `items` opens its submenu: `cascade` beside it, `drill` in the menu's
      *  place under a row that goes back, `auto` cascading when a submenu fits beside the
      *  open menu, measured as it opens (within its container and the window), else drilling.
-     *  @default "auto" */
+     *  @default "auto"
+     *  @control */
     readonly submenu?: MenuSubmenu | undefined;
     /** The container `auto` keeps a cascading submenu within, by name (on the web an ancestor's
      *  CSS `container-name`; on React Native a `PureformContainer`'s `name`). Default: the

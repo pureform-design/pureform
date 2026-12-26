@@ -353,12 +353,12 @@ export interface DatePickerBehaviorProps extends Controllable<
     readonly string[],
     { readonly value: readonly string[] }
 > {
-    /** One date, or a range of two. @default "single" */
+    /** One date, or a range of two. @default "single" @control */
     readonly selectionMode?: DateSelectionMode | undefined;
     /** The locale the dates and weekdays are written in, and whose week the calendar starts
      *  on. @default the document's or the platform's */
     readonly locale?: string | undefined;
-    /** The first day of the week, 0 for Sunday to 6 for Saturday. @default the locale's */
+    /** The first day of the week, 0 for Sunday to 6 for Saturday. @default the locale's @control */
     readonly firstDayOfWeek?: number | undefined;
     /** The earliest date that can be chosen. */
     readonly min?: string | undefined;
@@ -366,12 +366,15 @@ export interface DatePickerBehaviorProps extends Controllable<
     readonly max?: string | undefined;
     /** Whether a date can't be chosen. */
     readonly isDateUnavailable?: ((value: string) => boolean) | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly invalid?: boolean | undefined;
-    /** The name the chosen date is submitted under.
-     *  @control none */
+    /** The name the chosen date is submitted under. */
     readonly name?: string | undefined;
 }
 
@@ -538,8 +541,11 @@ export const monthName = (
 /** The docked date picker's variant groups (its field's) and instance tokens. The trailing icon,
  *  the button that opens the calendar, is always there. */
 export interface DockedDatePickerVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"dockedDatePicker", "variant">;
+    /** @control */
     readonly color?: VariantProp<"dockedDatePicker", "color">;
+    /** @control */
     readonly density?: VariantProp<"dockedDatePicker", "density">;
     readonly leadingIcon?: boolean | undefined;
     readonly prefixText?: boolean | undefined;
@@ -566,7 +572,7 @@ export interface DockedDatePickerRootOwnProps
         DockedDatePickerVariantProps,
         DatePickerBehaviorProps,
         Controllable<"open", boolean> {
-    /** Whether choosing a date closes the calendar. @default true */
+    /** Whether choosing a date closes the calendar. @default true @control */
     readonly closeOnSelect?: boolean | undefined;
     /** Keep invalid, out-of-bounds, or unavailable text in the input on blur/Enter instead of
      *  reverting to the last committed date. Useful with external validation; when enabled on a
@@ -582,9 +588,10 @@ export interface DockedDatePickerRootOwnProps
         | ((details: DatePickerInputValueChangeDetails) => void)
         | undefined;
     /** How the month button and the month list write a month's name: in full, as three letters
-     *  or so ("Sep"), or as one. @default "short" */
+     *  or so ("Sep"), or as one. @default "short"
+     *  @control */
     readonly monthFormat?: MonthFormat | undefined;
-    /** An error message: marks the field invalid and replaces the supporting text. */
+    /** An error message: marks the field invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
     readonly testId?: TestIdOverride<DockedDatePickerPart> | undefined;
     readonly unstyled?: Unstyled<DockedDatePickerPart> | undefined;
@@ -662,8 +669,11 @@ export type DateInputPart = PartName<typeof dateInputAnatomy>;
 
 /** The date input's variant groups (its field's) and instance tokens. */
 export interface DateInputVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"dateInput", "variant">;
+    /** @control */
     readonly color?: VariantProp<"dateInput", "color">;
+    /** @control */
     readonly density?: VariantProp<"dateInput", "density">;
     readonly leadingIcon?: boolean | undefined;
     readonly trailingIcon?: boolean | undefined;
@@ -676,7 +686,7 @@ export interface DateInputVariantProps {
  *  (a complete date, or none); the confirm action calls `onConfirm` with it. */
 export interface DateInputRootOwnProps
     extends DateInputVariantProps, DatePickerBehaviorProps {
-    /** An error message: marks the field invalid and replaces the supporting text. */
+    /** An error message: marks the field invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
     /** Called with the date when the confirm action is pressed. */
     readonly onConfirm?: ((value: readonly string[]) => void) | undefined;
@@ -728,9 +738,9 @@ export interface DateInputContentProps<Node> extends PickerContentProps<Node> {
     readonly leadingIcon?: Node;
     /** An icon at the end of the field; renders only when given. */
     readonly trailingIcon?: Node;
-    /** Flip the leading icon under `rtl` (an arrow that points). */
+    /** Flip the leading icon under `rtl` (an arrow that points). @control */
     readonly mirrorLeadingIcon?: boolean | undefined;
-    /** Flip the trailing icon under `rtl`. */
+    /** Flip the trailing icon under `rtl`. @control */
     readonly mirrorTrailingIcon?: boolean | undefined;
     /** Text before the segments; renders only when given. */
     readonly prefixText?: Node;

@@ -411,26 +411,28 @@ export interface NavigationHosts {
     readonly sectionLabel: "Text";
 }
 
-export interface NavigationProps<C extends NavigationComponent>
-    extends
-        NavigationVariantProps<C>,
-        NavigationModalProps,
-        IndicationProps,
-        NativeSlotProps<NavigationHosts, NavigationInstances<ReactNode>> {
-    readonly items: readonly NavigationItem<ReactNode>[];
-    /** The rail's header, above the destinations: a menu button and a FAB, say. */
-    readonly header?: ReactNode;
-    /** Disables every destination. */
-    readonly disabled?: boolean | undefined;
-    /** The current destination's value. Controlled when defined. */
-    readonly value?: string | undefined;
-    readonly defaultValue?: string | undefined;
-    readonly onValueChange?:
-        | ((details: ChangeDetails<"value", string>) => void)
-        | undefined;
-    readonly "aria-label"?: string | undefined;
-    readonly testId?: TestIdOverride<NavigationPart> | undefined;
-}
+export type NavigationProps<C extends NavigationComponent> =
+    NavigationVariantProps<C> &
+        (C extends "navigationRail"
+            ? NavigationModalProps & {
+                  /** The rail's header, above the destinations: a menu button and a FAB, say. */
+                  readonly header?: ReactNode;
+              }
+            : unknown) &
+        IndicationProps &
+        NativeSlotProps<NavigationHosts, NavigationInstances<ReactNode>> & {
+            readonly items: readonly NavigationItem<ReactNode>[];
+            /** Disables every destination. */
+            readonly disabled?: boolean | undefined;
+            /** The current destination's value. Controlled when defined. */
+            readonly value?: string | undefined;
+            readonly defaultValue?: string | undefined;
+            readonly onValueChange?:
+                | ((details: ChangeDetails<"value", string>) => void)
+                | undefined;
+            readonly "aria-label"?: string | undefined;
+            readonly testId?: TestIdOverride<NavigationPart> | undefined;
+        };
 
 const ANATOMIES = {
     navigationBar: navigationBarAnatomy,
@@ -594,7 +596,8 @@ function NavigationImpl<C extends NavigationComponent>(
                 props.testId as TestIdOverride<NavigationPart>,
             )}
         >
-            {props.name === "navigationRail" && isPresent(props.header) ? (
+            {props.name === "navigationRail" &&
+            isPresent((props as { readonly header?: ReactNode }).header) ? (
                 <v.header.View
                     {...slot.props("header")}
                     style={slot.style("header", s.header)}
@@ -604,7 +607,11 @@ function NavigationImpl<C extends NavigationComponent>(
                         props.testId as TestIdOverride<RailPart>,
                     )}
                 >
-                    {resolveText(props.header, v.header, ownText(s.header))}
+                    {resolveText(
+                        (props as { readonly header?: ReactNode }).header,
+                        v.header,
+                        ownText(s.header),
+                    )}
                 </v.header.View>
             ) : null}
             {(props.name === "navigationRail"

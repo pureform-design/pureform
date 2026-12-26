@@ -38,21 +38,19 @@ export interface NativeSelectBehaviorProps extends Controllable<
     /** Lets several options be chosen (`<select multiple>`): the value is an array, and a form
      *  submits each chosen value under `name`. */
     readonly multiple?: boolean | undefined;
-    /** A disabled fieldset around the select disables it too. */
+    /** A disabled fieldset around the select disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** Marks the select invalid (`aria-invalid`), which the error look keys on. */
+    /** Marks the select invalid (`aria-invalid`), which the error look keys on. @control */
     readonly invalid?: boolean | undefined;
     /** Blocks submitting until an option with a value is chosen. Give it a `placeholder` (an
-     *  option with no value) so none is chosen at first. */
+     *  option with no value) so none is chosen at first.
+     *  @control */
     readonly required?: boolean | undefined;
-    /** The name the value submits under.
-     *  @control none */
+    /** The name the value submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the select belongs to, for one outside it.
-     *  @control none */
+    /** The id of the form the select belongs to, for one outside it. */
     readonly form?: string | undefined;
-    /** The `<select>`'s id, for a `<label for>` elsewhere (Field sets it).
-     *  @control none */
+    /** The `<select>`'s id, for a `<label for>` elsewhere (Field sets it). */
     readonly id?: string | undefined;
 }
 
@@ -61,6 +59,7 @@ export interface NativeSelectBehaviorProps extends Controllable<
  *  `NativeSelectBehaviorProps`' untyped union. */
 export type NativeSelectValueProps =
     | {
+          /** @control */
           readonly multiple?: false | undefined;
           readonly value?: string | undefined;
           readonly defaultValue?: string | undefined;
@@ -72,6 +71,7 @@ export type NativeSelectValueProps =
               | undefined;
       }
     | {
+          /** @control */
           readonly multiple: true;
           readonly value?: readonly string[] | undefined;
           readonly defaultValue?: readonly string[] | undefined;
@@ -135,7 +135,7 @@ export interface NativeSelectItem {
 export interface NativeSelectContentProps<Node> {
     /** The options, as data. Or give `<NativeSelect.Option>`s as children. */
     readonly items?: readonly NativeSelectItem[] | undefined;
-    /** A first option with no value, shown while none is chosen. */
+    /** A first option with no value, shown while none is chosen. @control */
     readonly placeholder?: string | undefined;
     /** The chevron. @default a down arrow */
     readonly icon?: Node;

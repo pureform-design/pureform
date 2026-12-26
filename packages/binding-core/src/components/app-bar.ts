@@ -29,23 +29,25 @@ export type AppBarScrollBehavior = "pinned" | "collapse";
 /** The app bar's variants and instance tokens. */
 export interface AppBarVariantProps {
     /** `small` (the default), or M3 Expressive's `mediumFlexible` and `largeFlexible`, which put
-     *  the headline on a line of its own under the actions, larger. */
+     *  the headline on a line of its own under the actions, larger.
+     *  @control */
     readonly size?: VariantProp<"appBar", "size">;
-    /** Centers the headline and subtitle. */
+    /** Centers the headline and subtitle. @control */
     readonly centered?: VariantProp<"appBar", "centered">;
     readonly tokens?: InstanceTokens<"appBar"> | undefined;
 }
 
 /** How the app bar follows the page scrolling under it. */
 export interface AppBarScrollProps {
-    /** @default "collapse" */
+    /** @default "collapse" @control */
     readonly scrollBehavior?: AppBarScrollBehavior | undefined;
     /** How far the page under the bar has scrolled, in px. Give it to drive the bar yourself (on
-     *  React Native, from a scroll view's `onScroll`). */
+     *  React Native, from a scroll view's `onScroll`).
+     *  @control */
     readonly scrollOffset?: number | undefined;
-    /** Draw the bar scrolled, or not, whatever the offset says. */
+    /** Draw the bar scrolled, or not, whatever the offset says. @control */
     readonly scrolled?: boolean | undefined;
-    /** Draw a flexible bar collapsed, or not, whatever the offset says. */
+    /** Draw a flexible bar collapsed, or not, whatever the offset says. @control */
     readonly collapsed?: boolean | undefined;
 }
 
@@ -53,7 +55,8 @@ export interface AppBarScrollProps {
 export interface AppBarRootOwnProps
     extends AppBarVariantProps, AppBarScrollProps {
     /** The bar holds a search bar in place of the headline. The ready-made app bar sets it when
-     *  given `search`. */
+     *  given `search`.
+     *  @control */
     readonly search?: boolean | undefined;
     /** A prefix for every part's test id (`inbox` → `inbox-headline`), or ids by part. */
     readonly testId?: TestIdOverride<AppBarPart> | undefined;
@@ -89,7 +92,7 @@ export interface AppBarContentProps<Node, Search = never> {
     /** A search bar in place of the headline, with these props; it takes the bar's scrolled
      *  color and centers its text. */
     readonly searchBarProps?: Search | undefined;
-    /** Flip the leading part under `rtl`, for a back arrow. */
+    /** Flip the leading part under `rtl`, for a back arrow. @control */
     readonly mirrorLeading?: boolean | undefined;
 }
 

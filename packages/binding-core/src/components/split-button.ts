@@ -23,9 +23,13 @@ export type SplitButtonPart = PartName<typeof splitButtonAnatomy>;
 
 /** The split button's variant groups and instance tokens. */
 export interface SplitButtonVariantProps {
+    /** @control */
     readonly color?: VariantProp<"splitButton", "color">;
+    /** @control */
     readonly variant?: VariantProp<"splitButton", "variant">;
+    /** @control */
     readonly size?: VariantProp<"splitButton", "size">;
+    /** @control */
     readonly density?: VariantProp<"splitButton", "density">;
     readonly tokens?: InstanceTokens<"splitButton"> | undefined;
 }
@@ -34,7 +38,7 @@ export interface SplitButtonVariantProps {
  *  the menu; name the trailing button with its own `aria-label`. */
 export interface SplitButtonRootOwnProps
     extends SplitButtonVariantProps, MenuBehaviorProps, IndicationProps {
-    /** Disables both buttons. */
+    /** Disables both buttons. @control */
     readonly disabled?: boolean | undefined;
     /** A prefix for every part's test id (`save` → `save-leading-button`), or ids by part. */
     readonly testId?: TestIdOverride<SplitButtonPart> | undefined;

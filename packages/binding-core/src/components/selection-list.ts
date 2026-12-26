@@ -14,16 +14,16 @@ export interface SelectionListBehaviorProps extends Controllable<
     string[]
 > {
     /** `single` selects one option at a time, as M3 lists mostly do; `multiple` any number, as
-     *  Angular's selection list does. @default "single" */
+     *  Angular's selection list does. @default "single"
+     *  @control */
     readonly selectionMode?: "single" | "multiple" | undefined;
-    /** Whether a single-select list lets its one option go off again. @default false */
+    /** Whether a single-select list lets its one option go off again. @default false @control */
     readonly deselectable?: boolean | undefined;
-    /** Whether the arrow keys go round from the last option to the first. @default false */
+    /** Whether the arrow keys go round from the last option to the first. @default false @control */
     readonly loopFocus?: boolean | undefined;
-    /** Disables every option. */
+    /** Disables every option. @control */
     readonly disabled?: boolean | undefined;
-    /** The list's id; the machine builds the options' ids from it.
-     *  @control none */
+    /** The list's id; the machine builds the options' ids from it. */
     readonly id?: string | undefined;
 }
 

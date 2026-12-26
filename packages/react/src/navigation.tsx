@@ -25,6 +25,7 @@ import type {
     NavigationItem,
     NavigationItemInstance,
     NavigationItemOwnProps,
+    NavigationModalProps,
     NavigationRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
@@ -89,13 +90,14 @@ interface ItemContextValue {
 
 /** Root's props, for the component `C`: the variants and tokens, the machine's props (`value`,
  *  `disabled`, …), `testId` and `unstyled` for every part, `as`, and the element's own props. */
-export interface NavigationRootProps<C extends NavigationComponent>
-    extends
-        Omit<PartProps, keyof NavigationRootOwnProps<C>>,
-        NavigationRootOwnProps<C> {
-    /** Another element or component to render instead of `<nav>`. */
-    readonly as?: ElementType | undefined;
-}
+export type NavigationRootProps<C extends NavigationComponent> = Omit<
+    PartProps,
+    keyof NavigationRootOwnProps<C>
+> &
+    NavigationRootOwnProps<C> & {
+        /** Another element or component to render instead of `<nav>`. */
+        readonly as?: ElementType | undefined;
+    };
 
 /** A part's props: the element's own, and the part's `unstyled`. */
 export interface NavigationPartProps extends PartProps {
@@ -131,7 +133,7 @@ export type NavigationProps<C extends NavigationComponent> = Omit<
         SlotKeyedProps<Anatomy, ExtraOf<C>, NavigationInstances<ReactNode>>,
         "testId" | "unstyled"
     > &
-    NavigationContentProps<ReactNode> & {
+    NavigationContentProps<ReactNode, C> & {
         /** Opts parts out of the registry's styles: every part, or by part (a destination's also
          *  by destination; a modal rail's `scrim` too). */
         readonly unstyled?:
@@ -178,15 +180,16 @@ export function createNavigation<C extends NavigationComponent>(config: {
     }): ReactNode {
         const id = useId();
         const dir = useDirection();
+        const modalOwn = props.own as NavigationModalProps;
         const open = useControllable<"open", boolean>(
             config.component,
             "open",
-            props.own,
+            modalOwn,
         );
         const service = useFsmMachine(dialog.machine, {
             id,
             dir,
-            ...navigationModalMachineProps(props.own),
+            ...navigationModalMachineProps(modalOwn),
             ...open.machineProps,
         } as dialog.DialogProps);
         const api = connectDialogWeb(service);
@@ -300,7 +303,13 @@ export function createNavigation<C extends NavigationComponent>(config: {
             unstyled: props.unstyled,
             indication: props.indication,
         });
-        const { as, ...rest } = omitProps(props, NAVIGATION_ROOT_PROPS);
+        const { as, ...rest } = omitProps(
+            props as Record<string, unknown>,
+            NAVIGATION_ROOT_PROPS,
+        ) as { readonly as?: NavigationRootProps<C>["as"] } & Record<
+            string,
+            unknown
+        >;
         return (
             <context.Provider value={{ scope, api, sources }}>
                 {scope.render("root", {
@@ -488,7 +497,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
             items = [],
             header,
             ...rootProps
-        } = props;
+        } = props as NavigationProps<C> & { readonly header?: ReactNode };
         const slot = useSlotProps<
             Anatomy,
             NavigationModalPart,

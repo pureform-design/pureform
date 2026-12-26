@@ -41,13 +41,14 @@ export interface PopoverElementIds {
 /** What the popover machine takes from Root's props. `open` is the popover's. */
 export interface PopoverBehaviorProps extends Controllable<"open", boolean> {
     /** Whether the rest of the page is out of reach while it's open: focus stays inside, the page
-     *  doesn't scroll, and assistive technology reads only the popover. @default false */
+     *  doesn't scroll, and assistive technology reads only the popover. @default false
+     *  @control */
     readonly modal?: boolean | undefined;
     /** Whether focus moves to the first focusable element inside when it opens. @default true */
     readonly autoFocus?: boolean | undefined;
-    /** Whether a press outside closes it. @default true */
+    /** Whether a press outside closes it. @default true @control */
     readonly closeOnInteractOutside?: boolean | undefined;
-    /** @default true */
+    /** @default true @control */
     readonly closeOnEscape?: boolean | undefined;
     /** Whether focus goes back to the trigger once it closes. @default true */
     readonly restoreFocus?: boolean | undefined;
@@ -93,7 +94,7 @@ export interface PopoverContentProps<Node> {
     readonly body?: Node;
     /** Buttons, at the end. */
     readonly actions?: Node;
-    /** Whether to draw a caret pointing at the trigger. */
+    /** Whether to draw a caret pointing at the trigger. @control */
     readonly caret?: boolean | undefined;
 }
 

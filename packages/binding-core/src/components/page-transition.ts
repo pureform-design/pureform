@@ -102,10 +102,12 @@ export interface PageTransitionProps {
     /** `"sharedAxis"` slides and fades the pages along the x axis, in their order (Material's
      *  horizontal shared axis, for spatially related pages); `"fadeThrough"` fades the old page
      *  out and the new one in as it grows (Material's fade through, for pages that aren't);
-     *  `"none"` swaps them at once. @default "none" */
+     *  `"none"` swaps them at once. @default "none"
+     *  @control */
     readonly transition?: "none" | "fadeThrough" | "sharedAxis" | undefined;
     /** With `"sharedAxis"`, veil the page underneath while it moves. Off by default: Compose
-     *  draws this scrim only behind predictive back, which pureform leaves out. @default false */
+     *  draws this scrim only behind predictive back, which pureform leaves out. @default false
+     *  @control */
     readonly transitionScrim?: boolean | undefined;
 }
 

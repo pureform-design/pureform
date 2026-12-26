@@ -27,8 +27,10 @@ export type StepperPart = PartName<typeof stepperAnatomy>;
 /** The stepper's variant groups and instance tokens. `orientation` is also the machine's. */
 export interface StepperVariantProps {
     /** A row of steps, or a column with each step's content beside its connector.
-     *  @default "horizontal" */
+     *  @default "horizontal"
+     *  @control */
     readonly orientation?: VariantProp<"stepper", "orientation">;
+    /** @control */
     readonly density?: VariantProp<"stepper", "density">;
     readonly tokens?: InstanceTokens<"stepper"> | undefined;
 }
@@ -48,7 +50,8 @@ export interface StepperBehaviorProps extends Controllable<"step", number> {
     /** The number of steps. */
     readonly count?: number | undefined;
     /** Whether the steps have to be done in order: the headers don't go to a step, only the next
-     *  and previous triggers do. @default false */
+     *  and previous triggers do. @default false
+     *  @control */
     readonly linear?: boolean | undefined;
     /** Whether a step is valid. An invalid current step blocks going forward from it. */
     readonly isStepValid?: ((index: number) => boolean) | undefined;
@@ -64,8 +67,7 @@ export interface StepperBehaviorProps extends Controllable<"step", number> {
         | undefined;
     /** Called when the last step is done. */
     readonly onStepComplete?: (() => void) | undefined;
-    /** Root's id; the machine builds the other ids from it.
-     *  @control none */
+    /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
     readonly ids?: StepperElementIds | undefined;
 }

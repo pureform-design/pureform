@@ -31,11 +31,13 @@ export type TableSelectionMode = "single" | "multiple";
 
 /** The table's variants and tokens. */
 export interface TableVariantProps {
-    /** Keeps the header at the top of the scrolling container (not on React Native). */
+    /** Keeps the header at the top of the scrolling container (not on React Native). @control */
     readonly stickyHeader?: boolean | undefined;
+    /** @control */
     readonly density?: VariantProp<"dataTable", "density">;
     /** Hover feedback for actionable rows. Defaults to whether selectionMode is supplied;
-     *  set it explicitly when composing custom row actions. It adds no click behavior. */
+     *  set it explicitly when composing custom row actions. It adds no click behavior.
+     *  @control */
     readonly rowHover?: boolean | undefined;
     readonly tokens?: InstanceTokens<"dataTable"> | undefined;
 }
@@ -44,22 +46,20 @@ export interface TableVariantProps {
 export interface TableBehaviorProps extends IndicationProps {
     /** The controlled sort, or `null` for none. */
     readonly sort?: TableSort | null | undefined;
-    /** @default null
-     *  @control none */
+    /** @default null */
     readonly defaultSort?: TableSort | null | undefined;
     readonly onSortChange?:
         | ((details: { readonly sort: TableSort | null }) => void)
         | undefined;
-    /** The direction a column sorts in first. @default "ascending" */
+    /** The direction a column sorts in first. @default "ascending" @control */
     readonly sortStart?: TableSortDirection | undefined;
-    /** Whether a third press on a sorted column clears the sort. @default true */
+    /** Whether a third press on a sorted column clears the sort. @default true @control */
     readonly sortClearable?: boolean | undefined;
-    /** How rows are chosen; leave it out for a table without a selection column. */
+    /** How rows are chosen; leave it out for a table without a selection column. @control */
     readonly selectionMode?: TableSelectionMode | undefined;
     /** The controlled selection: the chosen rows' values. */
     readonly selection?: readonly string[] | undefined;
-    /** @default []
-     *  @control none */
+    /** @default [] */
     readonly defaultSelection?: readonly string[] | undefined;
     readonly onSelectionChange?:
         | ((details: { readonly selection: readonly string[] }) => void)
@@ -74,15 +74,14 @@ export interface TableBehaviorProps extends IndicationProps {
               readonly selectRow?: string | undefined;
           }
         | undefined;
-    /** The root's id.
-     *  @control none */
+    /** The root's id. */
     readonly id?: string | undefined;
 }
 
 /** Everything Root takes for itself, besides the element's own props and `as`. */
 export interface TableRootOwnProps
     extends TableVariantProps, TableBehaviorProps {
-    /** Renders every other body row as `alternateRow`, on its own container color. */
+    /** Renders every other body row as `alternateRow`, on its own container color. @control */
     readonly striped?: boolean | undefined;
     readonly testId?: TestIdOverride<TablePart> | undefined;
     readonly unstyled?: Unstyled<TablePart> | undefined;

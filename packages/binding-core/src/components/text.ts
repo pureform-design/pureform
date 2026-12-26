@@ -15,6 +15,7 @@ export type TextPart = PartName<typeof textAnatomy>;
 /** The text's variant group: the text style, by name (`"bodyMedium"`, `"titleLarge"`, or one a
  *  theme adds). */
 export interface TextVariantProps {
+    /** @control */
     readonly textStyle?: VariantProp<"text", "style">;
 }
 

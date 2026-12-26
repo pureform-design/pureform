@@ -60,13 +60,12 @@ export interface TimeValueChangeDetails {
 export interface TimeBehaviorProps extends IndicationProps {
     /** The controlled time, as `HH:mm` (24-hour, as a native time input's value). */
     readonly value?: string | undefined;
-    /** The time it starts at when `value` isn't controlled. @default "00:00"
-     *  @control none */
+    /** The time it starts at when `value` isn't controlled. @default "00:00" */
     readonly defaultValue?: string | undefined;
     readonly onValueChange?:
         | ((details: TimeValueChangeDetails) => void)
         | undefined;
-    /** The clock: 12 hours with a period, or 24. Defaults to the locale's. */
+    /** The clock: 12 hours with a period, or 24. Defaults to the locale's. @control */
     readonly hourCycle?: TimePickerHourCycle | undefined;
     /** The locale the default hour cycle, the period names and the spoken time follow; the
      *  browser's (or the device's) by default. */
@@ -79,23 +78,22 @@ export interface TimeBehaviorProps extends IndicationProps {
               readonly period?: string | undefined;
           }
         | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
-    /** The name the time submits under, as `HH:mm`.
-     *  @control none */
+    /** The name the time submits under, as `HH:mm`. */
     readonly name?: string | undefined;
-    /** @control none */
     readonly form?: string | undefined;
-    /** The root's id.
-     *  @control none */
+    /** The root's id. */
     readonly id?: string | undefined;
 }
 
 /** The time picker's variants and tokens. */
 export interface TimePickerVariantProps {
-    /** `dial` (a clock dial, the default) or `scroll` (two scrolling fields, M3 Expressive). */
+    /** `dial` (a clock dial, the default) or `scroll` (two scrolling fields, M3 Expressive). @control */
     readonly mode?: VariantProp<"timePicker", "mode">;
-    /** `vibrant` takes M3 Expressive's vibrant colors. */
+    /** `vibrant` takes M3 Expressive's vibrant colors. @control */
     readonly color?: VariantProp<"timePicker", "color">;
     readonly tokens?: InstanceTokens<"timePicker"> | undefined;
 }
@@ -105,8 +103,7 @@ export interface TimePickerRootOwnProps
     extends TimeBehaviorProps, TimePickerVariantProps {
     /** The controlled view: what the dial sets. */
     readonly view?: TimePickerView | undefined;
-    /** @default "hour"
-     *  @control none */
+    /** @default "hour" */
     readonly defaultView?: TimePickerView | undefined;
     readonly onViewChange?:
         | ((details: { readonly view: TimePickerView }) => void)
