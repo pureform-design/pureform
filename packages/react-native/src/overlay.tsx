@@ -47,8 +47,9 @@ import {
     useInteractionSource,
 } from "./interaction";
 import { useStableCallback } from "./parts";
+import { usePortalKey } from "./portal";
 import { useHostBounds, usePortalHost } from "./portal-host";
-import type { EdgeInsets, WindowRect } from "./portal-host";
+import type { EdgeInsets, PortalKey, WindowRect } from "./portal-host";
 import { usePresence } from "./presence";
 import type { OverlayDelay, OverlayMotionName, Presence } from "./presence";
 import { useDirection } from "./provider";
@@ -379,9 +380,57 @@ export interface AnchoredProps {
 
 const OUTSIDE = StyleSheet.absoluteFill;
 
-// Active `Anchored` content elements in mount order on the web, so an outside-press listener on an
-// overlay treats presses inside itself or any overlay opened over it (such as a submenu) as inside.
-const anchoredElements: (() => unknown)[] = [];
+interface OverlaySurface {
+    readonly key: PortalKey;
+    readonly isModal: boolean;
+    readonly element: () => unknown;
+}
+
+// Active overlay surfaces on the web, keyed by their enclosing `PortalKey` so an outside-press
+// listener treats presses inside descendant portals (e.g. a submenu) or modal windows opened from
+// it (e.g. a Dialog inside a Popover) as inside, without letting unrelated sibling overlays block
+// dismissal.
+const overlaySurfaces: OverlaySurface[] = [];
+
+const hasPortalKeyPrefix = (key: PortalKey, prefix: PortalKey): boolean => {
+    if (prefix.length === 0 || key.length < prefix.length) return false;
+    for (let i = 0; i < prefix.length; i++) {
+        if (key[i]![0] !== prefix[i]![0] || key[i]![1] !== prefix[i]![1]) {
+            return false;
+        }
+    }
+    return true;
+};
+
+const isDescendantSurface = (
+    surface: OverlaySurface,
+    ownerKey: PortalKey,
+): boolean => {
+    if (!hasPortalKeyPrefix(surface.key, ownerKey)) return false;
+    return surface.isModal
+        ? surface.key.length >= ownerKey.length
+        : surface.key.length > ownerKey.length;
+};
+
+/** Registers an overlay surface's DOM element on the web while `active` so ancestor `Anchored`
+ *  overlays don't treat presses inside it as outside presses. */
+export function useOverlaySurface(
+    key: PortalKey,
+    isModal: boolean,
+    element: () => unknown,
+    active = true,
+): void {
+    const readElement = useStableCallback(element);
+    useEffect(() => {
+        if (Platform.OS !== "web" || !active) return undefined;
+        const entry: OverlaySurface = { key, isModal, element: readElement };
+        overlaySurfaces.push(entry);
+        return () => {
+            const index = overlaySurfaces.indexOf(entry);
+            if (index !== -1) overlaySurfaces.splice(index, 1);
+        };
+    }, [key, isModal, readElement, active]);
+}
 
 const containsNode = (
     container: unknown,
@@ -396,6 +445,7 @@ const containsNode = (
  *  layer's box, then placed. */
 export function Anchored(props: AnchoredProps): ReactNode {
     const host = usePortalHost();
+    const portalKey = usePortalKey();
     const bounds = useHostBounds(host);
     const rtl = useDirection() === "rtl";
     const [size, setSize] = useState<{ width: number; height: number }>();
@@ -429,15 +479,7 @@ export function Anchored(props: AnchoredProps): ReactNode {
         notifyPlaced(isPlaced);
     }, [isPlaced, notifyPlaced]);
     useLayoutEffect(() => () => notifyPlaced(false), [notifyPlaced]);
-    useEffect(() => {
-        if (Platform.OS !== "web") return undefined;
-        const entry = () => contentRef.current;
-        anchoredElements.push(entry);
-        return () => {
-            const index = anchoredElements.indexOf(entry);
-            if (index !== -1) anchoredElements.splice(index, 1);
-        };
-    }, []);
+    useOverlaySurface(portalKey, false, () => contentRef.current);
     const onPressOutside = useStableCallback(
         props.onPressOutside ?? (() => {}),
     );
@@ -451,12 +493,12 @@ export function Anchored(props: AnchoredProps): ReactNode {
             const target = event.target;
             if (containsNode(contentRef.current, target)) return;
             if (containsNode(exclude(), target)) return;
-            const selfIndex = anchoredElements.findIndex(
-                (entry) => entry() === contentRef.current,
-            );
-            if (selfIndex !== -1) {
-                for (let i = selfIndex + 1; i < anchoredElements.length; i++) {
-                    if (containsNode(anchoredElements[i]!(), target)) return;
+            for (const surface of overlaySurfaces) {
+                if (
+                    isDescendantSurface(surface, portalKey) &&
+                    containsNode(surface.element(), target)
+                ) {
+                    return;
                 }
             }
             onPressOutside();
@@ -464,7 +506,7 @@ export function Anchored(props: AnchoredProps): ReactNode {
         doc.addEventListener("pointerdown", onPointerDown, true);
         return () =>
             doc.removeEventListener("pointerdown", onPointerDown, true);
-    }, [hasPressOutside, onPressOutside, exclude]);
+    }, [hasPressOutside, onPressOutside, exclude, portalKey]);
     const onLayout = (event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         if (size?.width !== width || size.height !== height) {

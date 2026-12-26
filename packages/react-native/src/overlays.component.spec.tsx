@@ -2248,3 +2248,93 @@ describe("onClose on the dialog, the full-screen dialog and the side sheet", () 
         },
     );
 });
+
+it("keeps a Popover open when pressing a control inside a Dialog opened from its body", async () => {
+    const dialogAction = vi.fn();
+    await render(
+        <Popover
+            trigger="Open popover"
+            heading="Details"
+            body={
+                <Dialog
+                    trigger="Open dialog"
+                    headline="Confirm"
+                    actions={() => (
+                        <Button
+                            variant="text"
+                            label="Confirm action"
+                            onPress={dialogAction}
+                        />
+                    )}
+                >
+                    Are you sure?
+                </Dialog>
+            }
+        />,
+    );
+    const byLabel = (name: string) =>
+        [...document.querySelectorAll<HTMLElement>('[role="button"]')].find(
+            (button) => button.textContent === name,
+        )!;
+    await interact(() => userEvent.click(byLabel("Open popover")));
+    await until(
+        () =>
+            document.querySelector('[data-testid="pf-popover-content"]') !==
+            null,
+    );
+    await interact(() => userEvent.click(byLabel("Open dialog")));
+    await until(
+        () =>
+            document.querySelector('[data-testid="pf-dialog-content"]') !==
+            null,
+    );
+    await interact(() => userEvent.click(byLabel("Confirm action")));
+    await settle(150);
+    expect(dialogAction).toHaveBeenCalledTimes(1);
+    expect(
+        document.querySelector('[data-testid="pf-popover-content"]'),
+    ).not.toBeNull();
+});
+
+it("dismisses an earlier RichTooltip when pressing inside a sibling Popover", async () => {
+    await render(
+        <View style={{ flexDirection: "row", gap: 40 }}>
+            <RichTooltip
+                defaultOpen
+                interactive
+                subhead="Hint"
+                supportingText="More info"
+                trigger={(trigger) => (
+                    <Button {...trigger} label="Tooltip trigger" />
+                )}
+            />
+            <Popover
+                defaultOpen
+                heading="Sibling"
+                body="Sibling body"
+                trigger="Popover trigger"
+            />
+        </View>,
+    );
+    await until(
+        () =>
+            document.querySelector(
+                '[data-testid="pf-rich-tooltip-content"]',
+            ) !== null &&
+            document.querySelector('[data-testid="pf-popover-content"]') !==
+                null,
+    );
+    const popoverContent = document.querySelector<HTMLElement>(
+        '[data-testid="pf-popover-content"]',
+    )!;
+    await interact(() => userEvent.click(popoverContent));
+    await until(
+        () =>
+            document.querySelector(
+                '[data-testid="pf-rich-tooltip-content"]',
+            ) === null,
+    );
+    expect(
+        document.querySelector('[data-testid="pf-popover-content"]'),
+    ).not.toBeNull();
+});

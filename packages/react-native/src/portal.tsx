@@ -23,6 +23,9 @@ import { PureformScopeProvider, usePureformScope } from "./provider";
 // The key of the portal around, so one opened from it sorts over it.
 const ParentContext = createContext<PortalKey>([]);
 
+/** The enclosing portal's key, or empty outside any portal. */
+export const usePortalKey = (): PortalKey => useContext(ParentContext);
+
 export interface PortalProps {
     /** The stacking layer it draws in (`menu`, `scrim`, `dialog`, `snackbar`, `tooltip`), by
      *  the theme's z-index. Among equal layers, the later to open draws over. Default `base`. */

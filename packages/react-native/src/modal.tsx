@@ -8,14 +8,15 @@ import { closeAsker } from "@pureform/binding-core";
 import type { ChangeDetails, CloseQuestion } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as dialog from "@pureform/machines/dialog";
-import { useEffect, useId, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ComponentRef, ReactNode } from "react";
 import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 
 import { useLayer } from "./layer";
-import { dismissTopOverlay, useDismiss } from "./overlay";
+import { dismissTopOverlay, useDismiss, useOverlaySurface } from "./overlay";
 import { useStableCallback } from "./parts";
+import { usePortalKey } from "./portal";
 import { PortalHost } from "./portal-host";
 import { usePresence } from "./presence";
 import type { OverlayMotionName, Presence } from "./presence";
@@ -84,6 +85,8 @@ export function useModalOverlay(
     return { open, setOpen, presence, close, closeNow, asker, show };
 }
 
+const MODAL_ROOT: ViewStyle = { flex: 1 };
+
 /** The `Modal` window an open overlay draws in: a window of its own on a device, which takes the
  *  back button, keeps assistive technology and touches inside, and on the web traps focus and
  *  gives it back. It holds a portal host of its own. */
@@ -94,6 +97,9 @@ export function ModalWindow(props: {
     readonly label?: string | undefined;
     readonly children: ReactNode;
 }): ReactNode {
+    const portalKey = usePortalKey();
+    const contentRef = useRef<ComponentRef<typeof View>>(null);
+    useOverlaySurface(portalKey, true, () => contentRef.current, props.visible);
     const named =
         Platform.OS === "web" && props.label !== undefined
             ? ({ "aria-label": props.label } as object)
@@ -110,7 +116,9 @@ export function ModalWindow(props: {
             }}
             {...named}
         >
-            <PortalHost>{props.children}</PortalHost>
+            <View ref={contentRef} style={MODAL_ROOT}>
+                <PortalHost>{props.children}</PortalHost>
+            </View>
         </Modal>
     );
 }

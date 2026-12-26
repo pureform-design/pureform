@@ -857,10 +857,13 @@ describe("DateInput", () => {
         expect(new DOMMatrix(marked.trailing).a).toBe(1);
     });
 
-    it("leaves the icons alone under rtl unless marked, and under ltr", async () => {
+    it("leaves the icons alone under rtl unless marked", async () => {
         const unmarked = await iconsUnder("rtl", false);
         expect(new DOMMatrix(unmarked.leading).a).toBe(1);
         expect(new DOMMatrix(unmarked.trailing).a).toBe(1);
+    });
+
+    it("leaves the icons alone under ltr even when marked", async () => {
         const ltr = await iconsUnder("ltr", true);
         expect(new DOMMatrix(ltr.leading).a).toBe(1);
         expect(new DOMMatrix(ltr.trailing).a).toBe(1);
@@ -975,7 +978,11 @@ describe("DateInput", () => {
 describe.each([animated, reanimated])(
     "DatePicker, month slide with $name",
     (engine) => {
-        const open = (motion: "full" | "reduce", dir: "ltr" | "rtl" = "ltr") =>
+        const open = (
+            motion: "full" | "reduce",
+            dir: "ltr" | "rtl" = "ltr",
+            defaultValue: string[] = ["2026-08-17"],
+        ) =>
             mount(
                 <PureformProvider
                     registry={registry}
@@ -986,7 +993,7 @@ describe.each([animated, reanimated])(
                     <View style={{ width: 600, height: 700 }}>
                         <DatePicker
                             locale="en-US"
-                            defaultValue={["2026-08-17"]}
+                            defaultValue={defaultValue}
                         />
                     </View>
                 </PureformProvider>,
@@ -1050,6 +1057,24 @@ describe.each([animated, reanimated])(
             await until(() => byTestId("pf-date-picker-grid"));
             await interact(() => userEvent.click(next()));
             expect(["", "translateX(0px)"]).toContain(page().style.transform);
+        });
+
+        it("locks the initial grid height before the first transition to a taller month", async () => {
+            // July 2026 has 5 weeks; August 2026 has 6 weeks.
+            await open("full", "ltr", ["2026-07-15"]);
+            const grid = byTestId("pf-date-picker-grid");
+            const container = grid.parentElement!.parentElement!;
+            await until(() => container.style.overflow === "hidden");
+            const initialHeight = parseFloat(container.style.height);
+            expect(initialHeight).toBeGreaterThan(0);
+
+            await interact(() => userEvent.click(next()));
+            await until(
+                () => parseFloat(container.style.height) > initialHeight,
+            );
+            expect(parseFloat(container.style.height)).toBeGreaterThan(
+                initialHeight,
+            );
         });
     },
 );
