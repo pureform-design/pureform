@@ -199,6 +199,9 @@ export const composeStories = (input: ComposeInput) => {
         ...Object.values(input.renderers).map((r) => r.hooks),
         ...input.hooks,
     ]);
+    const controlNames = Object.entries(input.argTypes)
+        .filter(([, t]) => t && t.control !== false && !t.table?.disable)
+        .map(([name]) => name);
     return {
         meta: {
             render: multiRender(input.renderers, { shared, component }),
@@ -207,6 +210,10 @@ export const composeStories = (input: ComposeInput) => {
             decorators,
             parameters: {
                 ...input.parameters,
+                controls: {
+                    include: controlNames,
+                    ...(input.parameters?.["controls"] as object | undefined),
+                },
                 ...(input.height
                     ? {
                           pureform: {

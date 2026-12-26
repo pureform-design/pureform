@@ -50,9 +50,10 @@ What a platform can't do is a narrow skip in `stories.config.ts`, with its reaso
       and resolves its props type (the call signature's first parameter). Then:
         - **only properties opted in with a `@control` JSDoc tag** in `@pureform/binding-core`
           get a control (the declaration's file; a mapped type's property counts its mapped
-          type's): untagged properties, DOM, React and Solid attributes, `as` and `children` get
-          none (`control: false` when the story has the arg, so Storybook doesn't infer one;
-          left out otherwise);
+          type's): untagged properties, DOM, React and Solid attributes, `as` and `children` are
+          omitted, and `composeStories` sets `parameters.controls.include` to the opted-in control
+          names so Storybook hides all other story args (such as shared hook defaults, case props,
+          and runtime play args) from the Controls panel;
         - bare **`@control`** derives the control from the **resolved type**: a string-literal
           union is a select, `boolean` a boolean, `string` text, `number` a number; a union of
           literals with a non-boolean member (`boolean | "indeterminate"`, `12 | 24`) is a select
@@ -71,7 +72,8 @@ What a platform can't do is a narrow skip in `stories.config.ts`, with its reaso
           few options). Any other kind fails generation.
 
         Any other arg (a shared hook's `disabled` on a component without one, `aria-label` from
-        the binding) gets `control: false`. `scripts/prop-controls.spec.ts` (`omni run test:unit
+        the binding, or runtime play args) is omitted from `parameters.controls.include` so it
+        doesn't appear in the Controls panel. `scripts/prop-controls.spec.ts` (`omni run test:unit
       -p @pureform/storybook-web`) has a fixture per rule.
 
     - **`@pureform/component-cases`**: `props` gives `Default`, each of `examples` a story, the
