@@ -29,12 +29,15 @@ export type ProgressComponent = "linearProgress" | "circularProgress";
 /** A progress indicator's variant groups and instance tokens. `indeterminate` follows whether
  *  there's a value unless given. The `value` token is the binding's, from `value`. */
 export interface ProgressVariantProps<C extends ProgressComponent> {
+    /** @control */
     readonly indeterminate?: boolean | undefined;
+    /** @control */
     readonly color?: VariantProp<C, "color">;
-    /** M3 Expressive's thick track. */
+    /** M3 Expressive's thick track. @control */
     readonly thickness?: VariantProp<C, "thickness">;
     /** M3 Expressive's `wavy` indicator, drawn as a wave; the track stays flat. Flat where a
-     *  target can't clip to a shape. @default "flat" */
+     *  target can't clip to a shape. @default "flat"
+     *  @control */
     readonly shape?: VariantProp<C, "shape">;
     readonly tokens?: InstanceTokens<C> | undefined;
 }
@@ -43,18 +46,20 @@ export interface ProgressVariantProps<C extends ProgressComponent> {
 export interface ProgressReadyMadeProps {
     /** Whether to draw the track, the rest of the bar or circle beyond the indicator and its
      *  gaps, with the linear one's stop dot. Hidden with `false` (the dot too); the indicator
-     *  stays. @default true */
+     *  stays. @default true
+     *  @control */
     readonly track?: boolean | undefined;
 }
 
 /** The amount a progress indicator shows. */
 export interface ProgressValueProps {
     /** The amount done, from `min` to `max`. Left out (or `null`), the amount is unknown: the
-     *  indicator is indeterminate. */
+     *  indicator is indeterminate.
+     *  @control */
     readonly value?: number | null | undefined;
-    /** @default 0 */
+    /** @default 0 @control */
     readonly min?: number | undefined;
-    /** @default 100 */
+    /** @default 100 @control */
     readonly max?: number | undefined;
 }
 

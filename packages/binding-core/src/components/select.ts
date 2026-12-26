@@ -27,8 +27,11 @@ export type SelectMenuPart = PartName<typeof selectMenuAnatomy>;
 /** The select's variant groups and instance tokens. `leadingIcon` makes room for an icon at the
  *  start; the ready-made select sets it when it renders one. The arrow is always there. */
 export interface SelectVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"select", "variant">;
+    /** @control */
     readonly color?: VariantProp<"select", "color">;
+    /** @control */
     readonly density?: VariantProp<"select", "density">;
     readonly leadingIcon?: boolean | undefined;
     /** Make room for prefix or suffix text; the ready-made select sets them when it renders one. */
@@ -138,28 +141,26 @@ export interface SelectBehaviorProps
     readonly summary?: ((chosen: readonly SelectItem[]) => string) | undefined;
     /** The options, in order. */
     readonly items?: readonly SelectItem[] | undefined;
-    /** A disabled fieldset around the select disables it too. */
+    /** A disabled fieldset around the select disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** Marks the field invalid (`aria-invalid`), which the error look keys on. */
+    /** Marks the field invalid (`aria-invalid`), which the error look keys on. @control */
     readonly invalid?: boolean | undefined;
     /** An error message: marks the field invalid, replaces the supporting text, and blocks
-     *  submitting, as the hidden select's custom validity. */
+     *  submitting, as the hidden select's custom validity.
+     *  @control */
     readonly error?: string | undefined;
-    /** Blocks submitting until an option is chosen. */
+    /** Blocks submitting until an option is chosen. @control */
     readonly required?: boolean | undefined;
-    /** Shows the value but doesn't open. */
+    /** Shows the value but doesn't open. @control */
     readonly readOnly?: boolean | undefined;
-    /** The name the hidden select submits under.
-     *  @control none */
+    /** The name the hidden select submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the hidden select belongs to, for a select outside it.
-     *  @control none */
+    /** The id of the form the hidden select belongs to, for a select outside it. */
     readonly form?: string | undefined;
     /** The hidden select's `autocomplete`, for autofill. */
     readonly autoComplete?: string | undefined;
     readonly positioning?: SelectPositioning | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
     readonly ids?: SelectElementIds | undefined;
 }
@@ -170,6 +171,7 @@ export interface SelectBehaviorProps
  *  with `multiple`, or an array without it, is a type error. */
 export type SelectValueProps =
     | {
+          /** @control */
           readonly multiple?: false | undefined;
           readonly value?: string | null | undefined;
           readonly defaultValue?: string | null | undefined;
@@ -178,6 +180,7 @@ export type SelectValueProps =
               | undefined;
       }
     | {
+          /** @control */
           readonly multiple: true;
           readonly value?: readonly string[] | undefined;
           readonly defaultValue?: readonly string[] | undefined;

@@ -40,8 +40,7 @@ export interface ColorPickerRootOwnProps extends ColorPickerVariantProps {
     /** The color, controlled: any CSS color Zag reads (`#6750a4`, `rgb(…)`, `hsl(…)`).
      *  @control color */
     readonly value?: string | undefined;
-    /** The color to start with. @default "#6750a4"
-     *  @control none */
+    /** The color to start with. @default "#6750a4" */
     readonly defaultValue?: string | undefined;
     /** Called as the color changes, while dragging too. */
     readonly onValueChange?:
@@ -51,16 +50,15 @@ export interface ColorPickerRootOwnProps extends ColorPickerVariantProps {
     readonly onValueChangeEnd?:
         | ((details: ColorPickerValueDetails) => void)
         | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
-    /** The form field's name; a hidden input holds the value.
-     *  @control none */
+    /** The form field's name; a hidden input holds the value. */
     readonly name?: string | undefined;
-    /** The id of the form the value belongs to, for a picker outside it.
-     *  @control none */
+    /** The id of the form the value belongs to, for a picker outside it. */
     readonly form?: string | undefined;
-    /** Root's id, also the machine's.
-     *  @control none */
+    /** Root's id, also the machine's. */
     readonly id?: string | undefined;
     /** A test id for Root, or ids by part. */
     readonly testId?: TestIdOverride<ColorPickerPart> | undefined;
@@ -88,15 +86,15 @@ export const COLOR_PICKER_ROOT_PROPS = [
 export interface ColorPickerContentProps<Node> {
     /** The picker's label, above it. */
     readonly label?: Node;
-    /** Show the saturation and brightness area. @default true */
+    /** Show the saturation and brightness area. @default true @control */
     readonly area?: boolean | undefined;
-    /** Show the alpha slider. @default false */
+    /** Show the alpha slider. @default false @control */
     readonly alpha?: boolean | undefined;
     /** Preset colors to pick from, below the field. */
     readonly swatches?: readonly string[] | undefined;
-    /** The hex text field's label. @default "Hex" */
+    /** The hex text field's label. @default "Hex" @control */
     readonly inputLabel?: string | undefined;
-    /** Show the eye dropper where the platform has one (Chromium's `EyeDropper`). @default true */
+    /** Show the eye dropper where the platform has one (Chromium's `EyeDropper`). @default true @control */
     readonly eyeDropper?: boolean | undefined;
     /** The eye dropper's name, for assistive technology. @default "Pick a color from the screen" */
     readonly eyeDropperLabel?: string | undefined;

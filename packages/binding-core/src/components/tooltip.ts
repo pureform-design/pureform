@@ -32,18 +32,19 @@ export interface TooltipElementIds {
 
 /** What the tooltip machine takes from Root's props. `open` is the tooltip's. */
 export interface TooltipBehaviorProps extends Controllable<"open", boolean> {
-    /** How long the pointer rests on the trigger before it opens, in milliseconds. @default 400 */
+    /** How long the pointer rests on the trigger before it opens, in milliseconds. @default 400 @control */
     readonly openDelay?: number | undefined;
-    /** How long it stays after the pointer leaves, in milliseconds. @default 150 */
+    /** How long it stays after the pointer leaves, in milliseconds. @default 150 @control */
     readonly closeDelay?: number | undefined;
-    /** Never opens. The trigger stays as it is. */
+    /** Never opens. The trigger stays as it is. @control */
     readonly disabled?: boolean | undefined;
     /** Whether the pointer can move onto the tooltip and use it, as a rich tooltip's actions
-     *  need. @default false (true for the rich tooltip) */
+     *  need. @default false (true for the rich tooltip)
+     *  @control */
     readonly interactive?: boolean | undefined;
-    /** @default true */
+    /** @default true @control */
     readonly closeOnEscape?: boolean | undefined;
-    /** Whether a click on the trigger closes it. @default true */
+    /** Whether a click on the trigger closes it. @default true @control */
     readonly closeOnClick?: boolean | undefined;
     /** Where the tooltip opens. @default `{ placement: "bottom" }` */
     readonly positioning?: OverlayPositioning | undefined;
@@ -85,7 +86,7 @@ export interface TooltipContentProps<Node> {
     readonly trigger?: Node;
     /** The text. */
     readonly supportingText?: Node;
-    /** Whether to draw a caret pointing at the trigger. */
+    /** Whether to draw a caret pointing at the trigger. @control */
     readonly caret?: boolean | undefined;
 }
 

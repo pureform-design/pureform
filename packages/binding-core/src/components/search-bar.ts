@@ -18,9 +18,9 @@ export type SearchBarPart = PartName<typeof searchBarAnatomy>;
 
 /** The search bar's variants and instance tokens. */
 export interface SearchBarVariantProps {
-    /** Centers the query and placeholder, as an app bar's search does. */
+    /** Centers the query and placeholder, as an app bar's search does. @control */
     readonly centered?: VariantProp<"searchBar", "centered">;
-    /** The app bar it sits in is scrolled under: the bar takes the scrolled container color. */
+    /** The app bar it sits in is scrolled under: the bar takes the scrolled container color. @control */
     readonly scrolled?: VariantProp<"searchBar", "scrolled">;
     readonly tokens?: InstanceTokens<"searchBar"> | undefined;
 }
@@ -33,19 +33,19 @@ export interface SearchBarElementIds {
 
 /** What Root passes to the text field machine, besides the variants. */
 export interface SearchBarBehaviorProps extends Controllable<"value", string> {
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
-    /** The hint the empty input shows, such as "Search mail". */
+    /** The hint the empty input shows, such as "Search mail". @control */
     readonly placeholder?: string | undefined;
-    /** The name the input submits its text under.
-     *  @control none */
+    /** The name the input submits its text under. */
     readonly name?: string | undefined;
-    /** The id of the form the input belongs to, for a search bar outside it.
-     *  @control none */
+    /** The id of the form the input belongs to, for a search bar outside it. */
     readonly form?: string | undefined;
-    /** Root's id, also the machine's.
-     *  @control none */
+    /** Root's id, also the machine's. */
     readonly id?: string | undefined;
     readonly ids?: SearchBarElementIds | undefined;
 }
@@ -98,8 +98,9 @@ export interface SearchBarContentProps<Node> {
     readonly leading?: Node;
     /** Icons, icon buttons, or an avatar after the input; renders only when given. */
     readonly trailing?: Node;
-    /** Flip the leading or trailing part under `rtl`, for an icon that points. */
+    /** Flip the leading or trailing part under `rtl`, for an icon that points. @control */
     readonly mirrorLeading?: boolean | undefined;
+    /** @control */
     readonly mirrorTrailing?: boolean | undefined;
 }
 

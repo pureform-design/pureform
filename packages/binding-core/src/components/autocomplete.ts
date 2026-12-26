@@ -29,8 +29,11 @@ export type AutocompleteItem = SelectItem;
 
 /** The autocomplete's variant groups and instance tokens, as the select's. */
 export interface AutocompleteVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"autocomplete", "variant">;
+    /** @control */
     readonly color?: VariantProp<"autocomplete", "color">;
+    /** @control */
     readonly density?: VariantProp<"autocomplete", "density">;
     readonly leadingIcon?: boolean | undefined;
     readonly prefixText?: boolean | undefined;
@@ -67,23 +70,24 @@ export interface AutocompleteBehaviorProps
     /** Which suggestions the typed text keeps. `false` keeps all (the app filters `items`).
      *  @default labels containing the text, ignoring case */
     readonly filter?: AutocompleteFilter | false | undefined;
-    /** Keep text that matches no suggestion. @default true */
+    /** Keep text that matches no suggestion. @default true @control */
     readonly allowCustomValue?: boolean | undefined;
-    /** Open the list when the input is clicked, not only when typing. @default false */
+    /** Open the list when the input is clicked, not only when typing. @default false @control */
     readonly openOnClick?: boolean | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly invalid?: boolean | undefined;
-    /** An error message: marks the field invalid and replaces the supporting text. */
+    /** An error message: marks the field invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
-    /** The name the input submits its text under.
-     *  @control none */
+    /** The name the input submits its text under. */
     readonly name?: string | undefined;
-    /** @control none */
     readonly form?: string | undefined;
     readonly positioning?: SelectPositioning | undefined;
-    /** @control none */
     readonly id?: string | undefined;
     readonly ids?: AutocompleteElementIds | undefined;
 }

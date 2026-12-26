@@ -17,8 +17,9 @@ export type SeparatorPart = PartName<typeof separatorAnatomy>;
 
 /** The separator's variant groups and instance tokens. */
 export interface SeparatorVariantProps {
+    /** @control */
     readonly inset?: VariantProp<"separator", "inset">;
-    /** Horizontal, or vertical between items in a row. */
+    /** Horizontal, or vertical between items in a row. @control */
     readonly orientation?: VariantProp<"separator", "orientation">;
     readonly tokens?: InstanceTokens<"separator"> | undefined;
 }

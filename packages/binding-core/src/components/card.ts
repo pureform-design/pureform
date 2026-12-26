@@ -28,10 +28,15 @@ export type CardPart = PartName<typeof cardAnatomy>;
  *  as Compose's card does). `actionsAlign` places the
  *  actions at the row's end (Material's) or start. */
 export interface CardVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"card", "variant">;
+    /** @control */
     readonly interactive?: boolean | undefined;
+    /** @control */
     readonly padded?: boolean | undefined;
+    /** @control */
     readonly width?: VariantProp<"card", "width">;
+    /** @control */
     readonly actionsAlign?: VariantProp<"card", "actionsAlign">;
     readonly tokens?: InstanceTokens<"card"> | undefined;
 }
@@ -39,7 +44,8 @@ export interface CardVariantProps {
 /** Everything Root takes for itself, besides the element's own props and `as`. */
 export interface CardRootOwnProps extends CardVariantProps, InteractiveProps {
     /** Dims an interactive card; a button is disabled, anything else `aria-disabled`. The action
-     *  area takes it as its default. */
+     *  area takes it as its default.
+     *  @control */
     readonly disabled?: boolean | undefined;
     /** A prefix for every part's test id (`plan` → `plan-root`), or ids by part. */
     readonly testId?: TestIdOverride<CardPart> | undefined;

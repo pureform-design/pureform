@@ -257,7 +257,10 @@ export const tagsInputMachineProps = (props: TagsInputBehaviorProps) => ({
 /** The text field machine's props from Root's, besides `id`, `dir`, and the controllable `value`
  *  (the binding's `useControllable`). */
 export const textFieldMachineProps = (
-    props: TextFieldBehaviorProps & { readonly secure?: boolean | undefined },
+    props: TextFieldBehaviorProps & {
+        readonly secure?: boolean | undefined;
+        readonly revealLabel?: string | undefined;
+    },
 ) => ({
     disabled: props.disabled,
     invalid: props.invalid,

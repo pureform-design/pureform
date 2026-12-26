@@ -21,11 +21,11 @@ export type ToolbarPart = PartName<typeof toolbarAnatomy>;
 
 /** The toolbar's variants and tokens. */
 export interface ToolbarVariantProps {
-    /** `floating` (a pill hugging its elements, the default) or `docked` (filling its edge). */
+    /** `floating` (a pill hugging its elements, the default) or `docked` (filling its edge). @control */
     readonly placement?: VariantProp<"toolbar", "placement">;
-    /** `vertical` stands a floating toolbar up. */
+    /** `vertical` stands a floating toolbar up. @control */
     readonly orientation?: VariantProp<"toolbar", "orientation">;
-    /** `vibrant` takes the primary container colors. */
+    /** `vibrant` takes the primary container colors. @control */
     readonly color?: VariantProp<"toolbar", "color">;
     readonly tokens?: InstanceTokens<"toolbar"> | undefined;
 }
@@ -34,7 +34,8 @@ export interface ToolbarVariantProps {
  *  with `aria-label` or `aria-labelledby`. */
 export interface ToolbarRootOwnProps extends ToolbarVariantProps {
     /** Clips the bar so it never grows past its parent: the ready-made toolbar then moves what
-     *  doesn't fit into a menu. */
+     *  doesn't fit into a menu.
+     *  @control */
     readonly overflow?: boolean | undefined;
     /** The root's test id: a prefix (`edit` → `edit-root`), or by part. */
     readonly testId?: TestIdOverride<ToolbarPart> | undefined;

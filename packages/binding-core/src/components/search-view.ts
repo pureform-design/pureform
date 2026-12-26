@@ -39,10 +39,12 @@ export interface SearchViewItem extends InteractionSourceProps {
 /** The search view's variant and instance tokens. */
 export interface SearchViewVariantProps {
     /** `fullScreen` covers the viewport; `docked` and `contained` drop over the search bar's
-     *  place, inside Root. @default "fullScreen" */
+     *  place, inside Root. @default "fullScreen"
+     *  @control */
     readonly variant?: VariantProp<"searchView", "variant">;
     /** Whether the search view's content scrolls when it overflows. Set `false` when rendering
-     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true
+     *  @control */
     readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"searchView"> | undefined;
 }
@@ -72,14 +74,14 @@ export interface SearchViewBehaviorProps
     readonly onSubmit?:
         | ((details: SearchViewSubmitDetails) => void)
         | undefined;
-    /** Close the view once a suggestion is chosen or the query submitted. @default true */
+    /** Close the view once a suggestion is chosen or the query submitted. @default true @control */
     readonly closeOnSelect?: boolean | undefined;
-    /** The input's hint, such as "Search mail". */
+    /** The input's hint, such as "Search mail". @control */
     readonly placeholder?: string | undefined;
     /** The view's name for assistive technology. @default the placeholder, else "Search" */
     readonly "aria-label"?: string | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
-    /** @control none */
     readonly id?: string | undefined;
     readonly ids?: SearchViewElementIds | undefined;
 }

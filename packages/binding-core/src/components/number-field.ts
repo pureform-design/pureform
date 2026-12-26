@@ -29,8 +29,11 @@ export type NumberFieldPart = PartName<typeof numberFieldAnatomy>;
  *  `suffixText` make room for what they name; the ready-made component sets them when it renders
  *  one. */
 export interface NumberFieldVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"numberField", "variant">;
+    /** @control */
     readonly color?: VariantProp<"numberField", "color">;
+    /** @control */
     readonly density?: VariantProp<"numberField", "density">;
     readonly leadingIcon?: boolean | undefined;
     readonly prefixText?: boolean | undefined;
@@ -52,50 +55,51 @@ export interface NumberFieldBehaviorProps extends Controllable<
     string,
     NumberFieldValueDetails
 > {
-    /** The smallest value; a step stops there, and leaving the field clamps to it. */
+    /** The smallest value; a step stops there, and leaving the field clamps to it. @control */
     readonly min?: number | undefined;
-    /** The largest value. */
+    /** The largest value. @control */
     readonly max?: number | undefined;
-    /** How far a button press or an arrow key steps. @default 1 */
+    /** How far a button press or an arrow key steps. @default 1 @control */
     readonly step?: number | undefined;
-    /** How far Shift with an arrow key, or Page Up and Page Down, steps. @default 10 */
+    /** How far Shift with an arrow key, or Page Up and Page Down, steps. @default 10 @control */
     readonly largeStep?: number | undefined;
-    /** Keep a value outside `min` and `max` (marked invalid) instead of clamping it on blur. */
+    /** Keep a value outside `min` and `max` (marked invalid) instead of clamping it on blur. @control */
     readonly allowOverflow?: boolean | undefined;
-    /** Step with the mouse wheel while focused. */
+    /** Step with the mouse wheel while focused. @control */
     readonly allowMouseWheel?: boolean | undefined;
-    /** Repeat while a button is held (after 300ms, every 50ms). @default true */
+    /** Repeat while a button is held (after 300ms, every 50ms). @default true @control */
     readonly spinOnPress?: boolean | undefined;
     /** The locale the value is formatted and parsed in. @default the browser's or platform's,
      *  else "en-US" */
     readonly locale?: string | undefined;
     /** How the value is formatted: `Intl.NumberFormat`'s options (a currency, a percent, the
-     *  fraction digits). @default `{ maximumFractionDigits: 20 }`, grouped in the locale.
-     *  @control none */
+     *  fraction digits). @default `{ maximumFractionDigits: 20 }`, grouped in the locale. */
     readonly formatOptions?: Intl.NumberFormatOptions | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
     /** Marks the field invalid (`aria-invalid`), which the error look keys on. Without it, a
-     *  value outside `min` and `max` is. */
+     *  value outside `min` and `max` is.
+     *  @control */
     readonly invalid?: boolean | undefined;
-    /** An error message: marks the field invalid and replaces the supporting text. */
+    /** An error message: marks the field invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
     /** The input's placeholder. The label floats while it isn't shown, so the default is a single
-     *  space. */
+     *  space.
+     *  @control */
     readonly placeholder?: string | undefined;
-    /** The name the value submits under.
-     *  @control none */
+    /** The name the value submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the value belongs to, for a field outside it.
-     *  @control none */
+    /** The id of the form the value belongs to, for a field outside it. */
     readonly form?: string | undefined;
     /** The decrement button's accessible name. @default "decrease value" */
     readonly decrementLabel?: string | undefined;
     /** The increment button's accessible name. @default "increment value" */
     readonly incrementLabel?: string | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 
@@ -157,7 +161,7 @@ export interface NumberFieldContentProps<Node> {
     readonly supportingText?: Node;
     /** An icon at the start of the field; renders only when given. */
     readonly leadingIcon?: Node;
-    /** Flip the leading icon under `rtl`. */
+    /** Flip the leading icon under `rtl`. @control */
     readonly mirrorLeadingIcon?: boolean | undefined;
     /** Text before the input, such as a currency sign; shows once the label floats. */
     readonly prefixText?: Node;

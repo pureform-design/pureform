@@ -24,7 +24,9 @@ export type FabMenuPart = PartName<typeof fabMenuAnatomy>;
 
 /** The FAB menu's variant groups and instance tokens. */
 export interface FabMenuVariantProps {
+    /** @control */
     readonly color?: VariantProp<"fabMenu", "color">;
+    /** @control */
     readonly size?: VariantProp<"fabMenu", "size">;
     readonly tokens?: InstanceTokens<"fabMenu"> | undefined;
 }

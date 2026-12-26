@@ -20,8 +20,9 @@ export type SwitchPart = PartName<typeof switchControlAnatomy>;
 
 /** The switch's variant groups and instance tokens. */
 export interface SwitchVariantProps {
+    /** @control */
     readonly color?: VariantProp<"switchControl", "color">;
-    /** When the handle's icon shows: when on (`selected`), in both states, or never. */
+    /** When the handle's icon shows: when on (`selected`), in both states, or never. @control */
     readonly icons?: VariantProp<"switchControl", "icons">;
     readonly tokens?: InstanceTokens<"switchControl"> | undefined;
 }
@@ -34,24 +35,21 @@ export interface SwitchElementIds {
 
 /** What the switch machine takes from Root's props. */
 export interface SwitchBehaviorProps extends Controllable<"checked", boolean> {
-    /** A disabled fieldset around the switch disables it too. */
+    /** A disabled fieldset around the switch disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** Sets `aria-invalid` on the input. */
+    /** Sets `aria-invalid` on the input. @control */
     readonly invalid?: boolean | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
-    /** Ignores the user's changes and sets `aria-readonly`. */
+    /** Ignores the user's changes and sets `aria-readonly`. @control */
     readonly readOnly?: boolean | undefined;
-    /** The name the input submits under.
-     *  @control none */
+    /** The name the input submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the input belongs to, for a switch outside it.
-     *  @control none */
+    /** The id of the form the input belongs to, for a switch outside it. */
     readonly form?: string | undefined;
-    /** The value the input submits when on. @default "on"
-     *  @control none */
+    /** The value the input submits when on. @default "on" */
     readonly value?: string | undefined;
-    /** The root element's id; the machine finds the element by it.
-     *  @control none */
+    /** The root element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
     readonly ids?: SwitchElementIds | undefined;
 }

@@ -16,11 +16,15 @@ export type ChipPart = PartName<typeof chipAnatomy>;
 
 /** The chip's variant groups and instance tokens. */
 export interface ChipVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"chip", "variant">;
     /** Square (the default) or round corners, which tighten while pressed and swap once a
-     *  filter chip is selected. */
+     *  filter chip is selected.
+     *  @control */
     readonly corner?: VariantProp<"chip", "corner">;
+    /** @control */
     readonly color?: VariantProp<"chip", "color">;
+    /** @control */
     readonly density?: VariantProp<"chip", "density">;
     readonly tokens?: InstanceTokens<"chip"> | undefined;
 }

@@ -18,7 +18,9 @@ export type RatingPart = PartName<typeof ratingAnatomy>;
 
 /** The rating's variant groups and instance tokens. */
 export interface RatingVariantProps {
+    /** @control */
     readonly color?: VariantProp<"rating", "color">;
+    /** @control */
     readonly size?: VariantProp<"rating", "size">;
     readonly tokens?: InstanceTokens<"rating"> | undefined;
 }
@@ -26,25 +28,25 @@ export interface RatingVariantProps {
 /** What the rating machine takes from Root's props. The value runs from 0 (none, the default) to `count`, in
  *  halves with `allowHalf`. */
 export interface RatingBehaviorProps extends Controllable<"value", number> {
-    /** The number of stars. @default 5 */
+    /** The number of stars. @default 5 @control */
     readonly count?: number | undefined;
     /** Whether a star can be half chosen: the pointer's side of the star, or the arrow keys, pick
-     *  it. */
+     *  it.
+     *  @control */
     readonly allowHalf?: boolean | undefined;
-    /** Shows the value without taking input. */
+    /** Shows the value without taking input. @control */
     readonly readOnly?: boolean | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
-    /** The name the value submits under.
-     *  @control none */
+    /** The name the value submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the value belongs to, for a rating outside it.
-     *  @control none */
+    /** The id of the form the value belongs to, for a rating outside it. */
     readonly form?: string | undefined;
     /** A star's accessible name, from its position. @default `${index} stars` */
     readonly valueText?: ((index: number) => string) | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 

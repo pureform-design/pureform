@@ -18,17 +18,22 @@ export type ButtonPart = PartName<typeof buttonAnatomy>;
 
 /** The button's variant groups and instance tokens. */
 export interface ButtonVariantProps {
+    /** @control */
     readonly color?: VariantProp<"button", "color">;
+    /** @control */
     readonly variant?: VariantProp<"button", "variant">;
+    /** @control */
     readonly size?: VariantProp<"button", "size">;
-    /** Round or square corners, which tighten while pressed and swap once a toggle is on. */
+    /** Round or square corners, which tighten while pressed and swap once a toggle is on. @control */
     readonly corner?: VariantProp<"button", "corner">;
     /** Which side of the label the secondary icon is on: `end` (the default) or `start`. The
-     *  ready-made button renders it there; with parts, render it on that side. */
+     *  ready-made button renders it there; with parts, render it on that side.
+     *  @control */
     readonly secondaryIconPosition?: VariantProp<
         "button",
         "secondaryIconPosition"
     >;
+    /** @control */
     readonly density?: VariantProp<"button", "density">;
     /** Its place in a button group: `single` in a standard group (it widens while pressed),
      *  `first`, `middle` or `last` in a connected one (its inner corners square off). */
@@ -44,23 +49,19 @@ export interface ButtonElementIds {
 
 /** What the button machine takes from Root's props. */
 export interface ButtonBehaviorProps extends Controllable<"selected", boolean> {
-    /** A disabled fieldset around the button disables it too. */
+    /** A disabled fieldset around the button disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** The native button type. @default "button"
-     *  @control none */
+    /** The native button type. @default "button" */
     readonly type?: "button" | "submit" | "reset" | undefined;
-    /** @control none */
     readonly name?: string | undefined;
-    /** @control none */
     readonly value?: string | undefined;
-    /** The id of the form the button belongs to, for a button outside it.
-     *  @control none */
+    /** The id of the form the button belongs to, for a button outside it. */
     readonly form?: string | undefined;
     /** Whether a press toggles `selected`, which `aria-pressed` reports.
-     *  @default true when `selected` or `defaultSelected` is given */
+     *  @default true when `selected` or `defaultSelected` is given
+     *  @control */
     readonly toggle?: boolean | undefined;
-    /** The root element's id; the machine finds the element by it.
-     *  @control none */
+    /** The root element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
     readonly ids?: ButtonElementIds | undefined;
 }
@@ -134,7 +135,7 @@ export interface ButtonContentProps<Node> {
     /** The secondary icon's content (a dropdown arrow, say); the part renders only when given,
      *  on the side `secondaryIconPosition` names. */
     readonly secondaryIcon?: Node;
-    /** Flips the icon under right to left, for an icon that points. */
+    /** Flips the icon under right to left, for an icon that points. @control */
     readonly mirrorIcon?: boolean | undefined;
 }
 

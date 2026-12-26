@@ -1,22 +1,21 @@
 // The controls a component gets, from the props its binding's export takes: the TypeScript
-// checker resolves the export's props type (its call signature's first parameter), and each
-// property declared in `@pureform/binding-core` gets a control from its type. Props the
-// binding adds (DOM, React or Solid attributes, `as`, `children`) are declared elsewhere, so
-// they get none.
+// checker resolves the export's props type (its call signature's first parameter), and only
+// properties declared in `@pureform/binding-core` with an explicit `@control` JSDoc tag are
+// exposed (strictly opt-in; untagged props and props declared elsewhere get no control).
 //
-// - A union of literals (string, number, boolean) with a non-boolean member is a select of the
-//   stringified values, with a `mapping` back to the real ones (`boolean | "indeterminate"` →
-//   `["true", "false", "indeterminate"]`); plain `true | false` stays boolean.
-// - A select of 3 options or fewer is drawn as a `radio` control (`argTypeFor`); more stay a
-//   select. A `@control select` tag keeps the select, `@control radio` forces the radio.
-// - A string-literal union is a select, `boolean` a boolean, `string` a text field, `number` a
-//   number field; functions, nodes, objects, arrays and mixed unions get no control.
+// - Bare `@control` derives the control from the prop's resolved type (or `VariantProp<C, "group">`
+//   anatomy/registry values): a union of literals (string, number, boolean) with a non-boolean
+//   member is a select of the stringified values, with a `mapping` back to the real ones
+//   (`boolean | "indeterminate"` → `["true", "false", "indeterminate"]`); plain `true | false`
+//   stays boolean; a string-literal union is a select, `boolean` a boolean, `string` a text
+//   field, `number` a number field. A select of 3 options or fewer is drawn as a `radio` control
+//   (`argTypeFor`); more stay a select.
+// - `@control select | radio | boolean | text | number | color` overrides the derived control
+//   kind (`color`: Storybook's color picker, for a CSS color string; `select` keeps a select of
+//   few options; `radio` forces a radio). Any other kind (including `none`) is rejected.
 // - A prop typed `VariantProp<C, "group">` names the variant group it sets (the text's
 //   `textStyle` sets `style`): read from the declaration before the alias resolves, following
 //   indexed accesses (`ButtonVariantProps["color"]`).
-// - A JSDoc tag on the prop in binding-core overrides the type: `@control none | select |
-//   boolean | text | number | radio | color` (`color`: Storybook's color picker, for a CSS color
-//   string).
 //
 // Order, which doesn't depend on the TypeScript version (the checker orders properties and a
 // union's members its own way, and that has changed between releases):
@@ -76,7 +75,6 @@ import {
 } from "typescript/sync";
 
 export type ControlKind =
-    | "none"
     | "select"
     | "radio"
     | "boolean"
@@ -85,7 +83,6 @@ export type ControlKind =
     | "color";
 
 const KINDS = new Set<ControlKind>([
-    "none",
     "select",
     "radio",
     "boolean",
@@ -96,15 +93,15 @@ const KINDS = new Set<ControlKind>([
 
 export interface PropControl {
     readonly name: string;
-    /** What its type gives, or its `@control` tag. */
-    readonly control: ControlKind;
+    /** What its type gives, or its explicit `@control <kind>` tag. */
+    readonly control: ControlKind | "none";
     /** A select's values, in the order the declared type writes them (see the file's notes). */
     readonly options?: readonly string[];
     /** A select's option → value, for the options that aren't strings (`"true"` → `true`). */
     readonly mapping?: Readonly<Record<string, unknown>>;
     /** The variant group a `VariantProp<C, "group">` sets. */
     readonly variant?: string;
-    /** Whether `control` comes from a `@control` tag. */
+    /** Whether `control` comes from an explicit `@control <kind>` tag (as opposed to bare `@control`). */
     readonly tagged?: boolean;
 }
 
@@ -164,33 +161,40 @@ export const declarationFile = (
     return mappedDeclaration(type, property.name)?.getSourceFile().fileName;
 };
 
-// The `@control` kind in the JSDoc just inside a mapped type's brace. The compiler attaches no
+// The `@control` tag in the JSDoc just inside a mapped type's brace. The compiler attaches no
 // JSDoc to a mapped type node, so its text is read.
-const mappedTag = (mapped: Node) =>
-    /^\s*\{\s*\/\*\*[^]*?@control\s+(\w+)/.exec(mapped.getFullText())?.[1];
+const mappedTag = (mapped: Node): { readonly text: string } | undefined => {
+    const match = /^\s*\{\s*\/\*\*[^]*?@control(?:[ \t]+([^\s*]+))?/.exec(
+        mapped.getFullText(),
+    );
+    return match ? { text: match[1] ?? "" } : undefined;
+};
 
-/** The `@control` tag on a property's declarations, if any; a mapped type's property (the
- *  `default*` of `Controllable`) reads its mapped type's. Throws on an unknown kind. */
+/** The `@control` tag on a property's declarations, if any; a mapped type's property reads its
+ *  mapped type's. Returns `undefined` when untagged, `{}` for bare `@control`, or `{ kind }` for
+ *  `@control <kind>`. Throws on any kind not in `KINDS`. */
 const tagOf = (
     checker: Checker,
     type: Type,
     property: TsSymbol,
-): ControlKind | undefined => {
+): { readonly kind?: ControlKind } | undefined => {
     const mapped = property.declarations.length
         ? undefined
         : mappedDeclaration(type, property.name);
     const tag = property
         .getJsDocTags(checker)
         .find((t) => t.name === "control");
-    const text = tag ? tag.text : mapped && mappedTag(mapped);
-    if (!text) return undefined;
-    const kind = text.trim() as ControlKind;
+    const found = tag ? { text: tag.text ?? "" } : mapped && mappedTag(mapped);
+    if (!found) return undefined;
+    const raw = found.text.trim();
+    if (!raw) return {};
+    const kind = raw as ControlKind;
     if (!KINDS.has(kind)) {
         throw new Error(
-            `prop controls: \`@control ${kind}\` on ${property.name}; expected one of ${[...KINDS].join(", ")}`,
+            `prop controls: \`@control ${kind}\` on ${property.name}; expected bare @control or one of ${[...KINDS].join(", ")}`,
         );
     }
-    return kind;
+    return { kind };
 };
 
 /** The group a `VariantProp<C, "group">` type node names, through indexed accesses
@@ -453,9 +457,15 @@ export const propControls = (
     for (const { property, member } of ranked) {
         const file = declarationFile(member, property);
         if (!file || !own(file)) continue;
-        const variant = variantOf(checker, property);
         const tag = tagOf(checker, member, property);
+        if (!tag) continue;
+        const variant = variantOf(checker, property);
         const typed = controlOfType(checker, checker.getTypeOfSymbol(property));
+        if (!tag.kind && !variant && typed.control === "none") {
+            throw new Error(
+                `prop controls: bare \`@control\` on ${property.name}, whose type has no editable control; specify one of ${[...KINDS].join(", ")} or remove @control`,
+            );
+        }
         const fromType = typed.options
             ? {
                   ...typed,
@@ -472,7 +482,7 @@ export const propControls = (
             name: property.name,
             ...fromType,
             ...(variant ? { variant } : {}),
-            ...(tag ? { control: tag, tagged: true } : {}),
+            ...(tag.kind ? { control: tag.kind, tagged: true } : {}),
         });
     }
     return out;

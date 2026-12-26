@@ -45,14 +45,17 @@ export type SideSheetPart =
 /** The bottom sheet's variant groups and instance tokens. */
 export interface BottomSheetVariantProps {
     /** Over a scrim, with focus kept inside and the page out of reach while it's open. Without,
-     *  a standard sheet: the page stays usable. @default true */
+     *  a standard sheet: the page stays usable. @default true
+     *  @control */
     readonly modal?: boolean | undefined;
     /** Whether it shows the drag handle at its top edge. Without, the content takes the top
      *  padding the handle gave it. A composed sheet without a `DragHandle` sets it `false`.
-     *  @default true */
+     *  @default true
+     *  @control */
     readonly dragHandle?: boolean | undefined;
     /** Whether the sheet's body scrolls when its content overflows. Set `false` when rendering
-     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true
+     *  @control */
     readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"bottomSheet"> | undefined;
 }
@@ -64,15 +67,18 @@ export type SideSheetSide = "start" | "end";
 /** The side sheet's variant groups and instance tokens. */
 export interface SideSheetVariantProps {
     /** Over a scrim, with focus kept inside and the page out of reach while it's open. Without,
-     *  a standard sheet over the page's edge, which stays usable. @default true */
+     *  a standard sheet over the page's edge, which stays usable. @default true
+     *  @control */
     readonly modal?: boolean | undefined;
     /** A standard sheet in the page's own layout, squeezing the content next to it rather than
-     *  covering it. Ignored on a modal sheet. @default false */
+     *  covering it. Ignored on a modal sheet. @default false
+     *  @control */
     readonly coplanar?: boolean | undefined;
-    /** Which inline edge the sheet opens from. @default "end" */
+    /** Which inline edge the sheet opens from. @default "end" @control */
     readonly side?: SideSheetSide | undefined;
     /** Whether the sheet's body scrolls when its content overflows. Set `false` when rendering
-     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true */
+     *  your own scroll container (such as a virtualized list) or to avoid clipping. @default true
+     *  @control */
     readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"sideSheet"> | undefined;
 }
@@ -281,7 +287,8 @@ export interface BottomSheetRestProps {
      *  sheet taller than half the screen opens with its top at half the screen, and a drag (or a
      *  press on the drag handle) moves it between partly and fully open; a drag down from partly
      *  open closes it. `false` opens it fully, as Compose's `skipPartiallyExpanded = true`.
-     *  Content scrolls natively either way. @default true */
+     *  Content scrolls natively either way. @default true
+     *  @control */
     readonly partiallyExpandable?: boolean | undefined;
     /** Whether it rests fully open (`true`) or partly (`false`), controlled. Read each time it
      *  opens and whenever it changes; a sheet too short to rest partly open is fully open

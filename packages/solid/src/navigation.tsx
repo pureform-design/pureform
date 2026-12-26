@@ -25,6 +25,7 @@ import type {
     NavigationInstances,
     NavigationItem,
     NavigationItemOwnProps,
+    NavigationModalProps,
     NavigationRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
@@ -96,13 +97,14 @@ interface ItemContextValue {
 
 /** Root's props, for the component `C`: the variants and tokens, the machine's props (`value`,
  *  `disabled`, …), `testId` and `unstyled` for every part, `as`, and the element's own props. */
-export interface NavigationRootProps<C extends NavigationComponent>
-    extends
-        Omit<PartProps, keyof NavigationRootOwnProps<C>>,
-        NavigationRootOwnProps<C> {
-    /** Another element or component to render instead of `<nav>`. */
-    readonly as?: ValidComponent | undefined;
-}
+export type NavigationRootProps<C extends NavigationComponent> = Omit<
+    PartProps,
+    keyof NavigationRootOwnProps<C>
+> &
+    NavigationRootOwnProps<C> & {
+        /** Another element or component to render instead of `<nav>`. */
+        readonly as?: ValidComponent | undefined;
+    };
 
 /** A part's props: the element's own, and the part's `unstyled`. */
 export interface NavigationPartProps extends PartProps {
@@ -138,7 +140,7 @@ export type NavigationProps<C extends NavigationComponent> = Omit<
         SlotKeyedProps<Anatomy, ExtraOf<C>, NavigationInstances<JSX.Element>>,
         "testId" | "unstyled"
     > &
-    NavigationContentProps<JSX.Element> & {
+    NavigationContentProps<JSX.Element, C> & {
         /** A prefix for every part's test id, or ids by part (a modal rail's `scrim` and
          *  `dialog` too). */
         readonly testId?:
@@ -189,7 +191,7 @@ export function createNavigation<C extends NavigationComponent>(config: {
             config.component,
             "open",
             // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
-            props.own,
+            props.own as NavigationModalProps,
         );
         const service = useFsmMachine(
             dialog.machine,
@@ -348,7 +350,11 @@ export function createNavigation<C extends NavigationComponent>(config: {
             unstyled: () => props.unstyled,
             indication: () => props.indication,
         });
-        const rest = omit(props, "as", ...NAVIGATION_ROOT_PROPS);
+        const rest = omit(
+            props as Record<string, unknown>,
+            "as",
+            ...NAVIGATION_ROOT_PROPS,
+        );
         return (
             <context.Provider value={{ scope, api, sources }}>
                 {scope.render("root", {
@@ -554,7 +560,10 @@ export function createNavigation<C extends NavigationComponent>(config: {
             NavigationModalPart,
             NavigationInstances<JSX.Element>
         >(props as never);
-        const own = omit(props, ...READY_MADE_PROPS) as NavigationRootProps<C>;
+        const own = omit(
+            props as Record<string, unknown>,
+            ...READY_MADE_PROPS,
+        ) as NavigationRootProps<C>;
         const root = slots("root") as object;
         const header = (slots as (part: string) => object)("header");
         const sectionLabel = (slots as (part: string) => object)(
@@ -574,7 +583,12 @@ export function createNavigation<C extends NavigationComponent>(config: {
             <ModalSlots value={modal}>
                 <Root {...own} {...root}>
                     <Show when={hasHeader}>
-                        <Present value={props.header}>
+                        <Present
+                            value={
+                                (props as { readonly header?: JSX.Element })
+                                    .header
+                            }
+                        >
                             {(content) => (
                                 <Header {...header}>{content()}</Header>
                             )}

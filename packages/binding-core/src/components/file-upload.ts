@@ -24,6 +24,7 @@ export type FileUploadPart = PartName<typeof fileUploadAnatomy>;
 /** The file upload's variant group and instance tokens. `color` colors the drop zone while files
  *  are dragged over it. */
 export interface FileUploadVariantProps {
+    /** @control */
     readonly color?: VariantProp<"fileUpload", "color">;
     readonly tokens?: InstanceTokens<"fileUpload"> | undefined;
 }
@@ -64,7 +65,6 @@ export interface FileUploadBehaviorProps<
 > {
     /** The accepted files, to control them. Leave it out and the machine keeps them. */
     readonly value?: F[] | undefined;
-    /** @control none */
     readonly defaultValue?: F[] | undefined;
     /** Called with the accepted (`value`) and the rejected files when either changes. */
     readonly onValueChange?:
@@ -76,24 +76,27 @@ export interface FileUploadBehaviorProps<
     readonly onFileReject?:
         | ((details: { files: { file: F; errors: string[] }[] }) => void)
         | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
-    /** Marks the drop zone invalid, which draws it in the error color. */
+    /** Marks the drop zone invalid, which draws it in the error color. @control */
     readonly invalid?: boolean | undefined;
-    /** An error message: marks the drop zone invalid and replaces its supporting text. */
+    /** An error message: marks the drop zone invalid and replaces its supporting text. @control */
     readonly error?: string | undefined;
     /** What files it takes: a MIME type, a list of them, or Zag's map from a type to its
      *  extensions (`{ "image/png": [".png"] }`).
      *  @control text */
     readonly accept?: string | string[] | Record<string, string[]> | undefined;
-    /** The most files it holds. @default 1 */
+    /** The most files it holds. @default 1 @control */
     readonly maxFiles?: number | undefined;
     /** The largest file, in bytes. */
     readonly maxFileSize?: number | undefined;
     /** The smallest file, in bytes. */
     readonly minFileSize?: number | undefined;
-    /** Whether files may be dropped on the drop zone. @default true */
+    /** Whether files may be dropped on the drop zone. @default true @control */
     readonly allowDrop?: boolean | undefined;
     /** Take a folder: its files, in browsers that support it. */
     readonly directory?: boolean | undefined;
@@ -101,9 +104,9 @@ export interface FileUploadBehaviorProps<
     readonly capture?: "user" | "environment" | undefined;
     /** Rejects a file by returning the reasons. */
     readonly validate?: ((file: F) => string[] | null) | undefined;
-    /** The name the files submit under. @control none */
+    /** The name the files submit under. */
     readonly name?: string | undefined;
-    /** The id of the form the files belong to, for one outside it. @control none */
+    /** The id of the form the files belong to, for one outside it. */
     readonly form?: string | undefined;
     /** A remove button's accessible name, from its file. @default `Remove ${file.name}` */
     readonly removeLabel?: ((file: F) => string) | undefined;
@@ -113,8 +116,7 @@ export interface FileUploadBehaviorProps<
     readonly progress?: ((file: F) => number | null | undefined) | undefined;
     /** A rejected file's message, from the reason. @default the messages below */
     readonly errorMessage?: ((code: string, file: F) => string) | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 

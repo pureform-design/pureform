@@ -14,8 +14,11 @@ export type IconPart = PartName<typeof iconAnatomy>;
 /** The icon's variant groups and instance tokens. `filled` draws an icon font filled or outlined;
  *  left as `"inherit"`, it follows the slot the icon sits in. */
 export interface IconVariantProps {
+    /** @control */
     readonly size?: VariantProp<"icon", "size">;
+    /** @control */
     readonly color?: VariantProp<"icon", "color">;
+    /** @control */
     readonly filled?: VariantProp<"icon", "filled">;
     readonly tokens?: InstanceTokens<"icon"> | undefined;
 }
@@ -25,7 +28,7 @@ export interface IconRootOwnProps extends IconVariantProps {
     /** What the icon says, when it says something: it becomes `role="img"` with this name. Left
      *  out, it's decorative and hidden from assistive technology. */
     readonly label?: string | undefined;
-    /** Flip it under `rtl`, for an icon that points. */
+    /** Flip it under `rtl`, for an icon that points. @control */
     readonly mirror?: boolean | undefined;
     /** A test id for Root, or ids by part. */
     readonly testId?: TestIdOverride<IconPart> | undefined;

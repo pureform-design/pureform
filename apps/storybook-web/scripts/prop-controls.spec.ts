@@ -18,7 +18,7 @@ const FIXTURES = join(
     "__fixtures__/prop-controls",
 );
 
-const controls = () => {
+const controlsFor = (exportName = "Fixture") => {
     const entry = join(FIXTURES, "component.ts");
     const api = new API({ cwd: FIXTURES });
     try {
@@ -33,7 +33,7 @@ const controls = () => {
         const module = checker.getSymbolOfSourceFile(entry)!;
         const fixture = checker
             .getExportsOfModule(module)
-            .find((s) => s.name === "Fixture")!;
+            .find((s) => s.name === exportName)!;
         const props = propsTypeOf(checker, fixture)!;
         const registry = variantOrder([
             program.getSourceFile(join(FIXTURES, "binding-core/props.ts")),
@@ -52,29 +52,39 @@ const controls = () => {
 };
 
 describe("prop controls", () => {
-    const byName = controls();
+    const byName = controlsFor();
 
-    it("keeps only props declared in binding-core", () => {
-        for (const name of ["title", "hidden", "as", "children"]) {
+    it("keeps only binding-core props opted in with @control", () => {
+        for (const name of [
+            "title",
+            "hidden",
+            "as",
+            "children",
+            "untaggedVariant",
+            "untaggedBool",
+            "defaultSelected",
+            "id",
+            "onChange",
+            "label",
+            "ids",
+            "items",
+            "loose",
+            "tricky",
+        ]) {
             expect(byName.has(name), name).toBe(false);
         }
     });
 
-    it("lists props in declaration order: bases as written, then the type's own", () => {
+    it("lists opted-in props in declaration order: bases as written, then the type's own", () => {
         expect([...byName.keys()]).toEqual([
             "textStyle",
             "tone",
             "density",
             "selected",
-            "defaultSelected",
             "size",
             "disabled",
             "placeholder",
             "max",
-            "onChange",
-            "label",
-            "ids",
-            "items",
             "mixed",
             "count",
             "scale",
@@ -82,10 +92,7 @@ describe("prop controls", () => {
             "pair",
             "computed",
             "flag",
-            "loose",
-            "tricky",
             "color",
-            "id",
             "locale",
         ]);
     });
@@ -139,19 +146,6 @@ describe("prop controls", () => {
         expect(byName.get("max")?.control).toBe("number");
     });
 
-    it("gives functions, nodes, objects, arrays and mixed unions none", () => {
-        for (const name of [
-            "onChange",
-            "label",
-            "ids",
-            "items",
-            "loose",
-            "tricky",
-        ]) {
-            expect(byName.get(name)?.control, name).toBe("none");
-        }
-    });
-
     it("gives a union of literals a select with a mapping back to the values", () => {
         expect(byName.get("mixed")).toEqual({
             name: "mixed",
@@ -167,13 +161,6 @@ describe("prop controls", () => {
         expect(byName.get("flag")?.control).toBe("boolean");
     });
 
-    it("tags a mapped type's default prop through its mapped type", () => {
-        expect(byName.get("defaultSelected")).toMatchObject({
-            control: "none",
-            tagged: true,
-        });
-    });
-
     it("reads a VariantProp's group from the alias, through indexed accesses", () => {
         expect(byName.get("textStyle")?.variant).toBe("style");
         expect(byName.get("tone")?.variant).toBe("tone");
@@ -181,16 +168,23 @@ describe("prop controls", () => {
         expect(byName.get("size")?.variant).toBeUndefined();
     });
 
-    it("lets a @control tag override the type", () => {
-        expect(byName.get("id")).toMatchObject({
-            control: "none",
-            tagged: true,
-        });
+    it("lets an explicit @control <kind> tag override the type", () => {
         expect(byName.get("locale")).toMatchObject({
             control: "text",
             tagged: true,
         });
         expect(byName.get("placeholder")?.tagged).toBeUndefined();
+    });
+
+    it("rejects @control kinds outside the allowed set (including @control none)", () => {
+        expect(() => controlsFor("RejectedTag")).toThrow(/@control none/);
+        expect(() => controlsFor("InvalidKind")).toThrow(/@control slider/);
+    });
+
+    it("rejects bare @control on a prop whose type has no editable control", () => {
+        expect(() => controlsFor("NonEditableBare")).toThrow(
+            /bare `@control` on onChange/,
+        );
     });
 });
 

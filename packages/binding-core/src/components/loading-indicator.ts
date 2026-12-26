@@ -17,8 +17,9 @@ export type LoadingIndicatorPart = PartName<typeof loadingIndicatorAnatomy>;
 
 /** The loading indicator's variant groups and instance tokens. */
 export interface LoadingIndicatorVariantProps {
-    /** `contained` draws it on a round container. @default "uncontained" */
+    /** `contained` draws it on a round container. @default "uncontained" @control */
     readonly variant?: VariantProp<"loadingIndicator", "variant">;
+    /** @control */
     readonly color?: VariantProp<"loadingIndicator", "color">;
     readonly tokens?: InstanceTokens<"loadingIndicator"> | undefined;
 }

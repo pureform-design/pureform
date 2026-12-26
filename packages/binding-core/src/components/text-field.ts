@@ -25,15 +25,18 @@ export type TextAreaPart = PartName<typeof textAreaAnatomy>;
 /** The text field's variant groups and instance tokens. `leadingIcon` and `trailingIcon` make
  *  room for an icon at either end; the ready-made component sets them when it renders one. */
 export interface TextFieldVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"textField", "variant">;
+    /** @control */
     readonly color?: VariantProp<"textField", "color">;
+    /** @control */
     readonly density?: VariantProp<"textField", "density">;
     readonly leadingIcon?: boolean | undefined;
     readonly trailingIcon?: boolean | undefined;
     /** Make room for prefix or suffix text; the ready-made field sets them when it renders one. */
     readonly prefixText?: boolean | undefined;
     readonly suffixText?: boolean | undefined;
-    /** A secure (password) field: the trailing icon is the button that shows or hides the text. */
+    /** A secure (password) field: the trailing icon is the button that shows or hides the text. @control */
     readonly secure?: boolean | undefined;
     readonly tokens?: InstanceTokens<"textField"> | undefined;
 }
@@ -41,9 +44,13 @@ export interface TextFieldVariantProps {
 /** The text area's variant groups and instance tokens: the text field's, and `autoGrow`, which
  *  grows it with the text instead of scrolling. */
 export interface TextAreaVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"textArea", "variant">;
+    /** @control */
     readonly color?: VariantProp<"textArea", "color">;
+    /** @control */
     readonly density?: VariantProp<"textArea", "density">;
+    /** @control */
     readonly autoGrow?: boolean | undefined;
     readonly leadingIcon?: boolean | undefined;
     readonly trailingIcon?: boolean | undefined;
@@ -62,34 +69,34 @@ export interface TextFieldElementIds {
 
 /** What the text field machine takes from Root's props. */
 export interface TextFieldBehaviorProps extends Controllable<"value", string> {
-    /** A disabled fieldset around the field disables it too. */
+    /** A disabled fieldset around the field disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** Marks the field invalid (`aria-invalid`), which the error look keys on. */
+    /** Marks the field invalid (`aria-invalid`), which the error look keys on. @control */
     readonly invalid?: boolean | undefined;
     /** An error message: marks the field invalid, replaces the supporting text, and blocks
-     *  submitting, as the input's custom validity. */
+     *  submitting, as the input's custom validity.
+     *  @control */
     readonly error?: string | undefined;
     /** `"native"`: the input's own constraints (`required`, `pattern`, …) mark it invalid, with
      *  the browser's message, once the user has changed it or tried to submit. */
     readonly validate?: "native" | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
     /** The input's placeholder. The label floats while it isn't shown, so the default is a single
-     *  space. */
+     *  space.
+     *  @control */
     readonly placeholder?: string | undefined;
-    /** The name the input submits under.
-     *  @control none */
+    /** The name the input submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the input belongs to, for a field outside it.
-     *  @control none */
+    /** The id of the form the input belongs to, for a field outside it. */
     readonly form?: string | undefined;
     /** The most characters the counter allows: it shows `count / counterMax`, and a longer
-     *  value marks the field invalid. Use the input's native `maxLength` to stop typing instead. */
+     *  value marks the field invalid. Use the input's native `maxLength` to stop typing instead.
+     *  @control */
     readonly counterMax?: number | undefined;
-    /** The visibility toggle's accessible name in a secure field. @default "Show password" */
-    readonly revealLabel?: string | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
     readonly ids?: TextFieldElementIds | undefined;
 }
@@ -97,6 +104,8 @@ export interface TextFieldBehaviorProps extends Controllable<"value", string> {
 /** Everything the text field's Root takes for itself, besides the element's own props and `as`. */
 export interface TextFieldRootOwnProps
     extends TextFieldVariantProps, TextFieldBehaviorProps {
+    /** The visibility toggle's accessible name in a secure field. @default "Show password" */
+    readonly revealLabel?: string | undefined;
     /** A prefix for every part's test id (`email` → `email-input`), or ids by part. */
     readonly testId?: TestIdOverride<TextFieldPart> | undefined;
     /** Every part, or some, without the registry's styles. */
@@ -121,7 +130,6 @@ const BEHAVIOR_PROPS = [
     "name",
     "form",
     "counterMax",
-    "revealLabel",
     "id",
     "ids",
     "value",
@@ -141,6 +149,7 @@ export const TEXT_FIELD_ROOT_PROPS = [
     "prefixText",
     "suffixText",
     "secure",
+    "revealLabel",
     "tokens",
     ...BEHAVIOR_PROPS,
 ] as const satisfies readonly (keyof TextFieldRootOwnProps)[];
@@ -192,9 +201,9 @@ export interface TextFieldContentProps<Node> {
     readonly leadingIcon?: Node;
     /** An icon at the end of the field; renders only when given. */
     readonly trailingIcon?: Node;
-    /** Flip the leading icon under `rtl` (an arrow that points). */
+    /** Flip the leading icon under `rtl` (an arrow that points). @control */
     readonly mirrorLeadingIcon?: boolean | undefined;
-    /** Flip the trailing icon under `rtl`. */
+    /** Flip the trailing icon under `rtl`. @control */
     readonly mirrorTrailingIcon?: boolean | undefined;
 }
 

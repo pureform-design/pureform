@@ -28,31 +28,43 @@ export type NavigationPart =
     | PartName<typeof navigationBarAnatomy>
     | PartName<typeof navigationRailAnatomy>;
 
-/** A flag only the rail takes. */
-type RailFlag<C extends NavigationComponent> = C extends "navigationRail"
-    ? boolean | undefined
-    : undefined;
+/** The navigation bar's variant groups and instance tokens. */
+export interface NavigationBarVariantProps {
+    /** @control */
+    readonly color?: VariantProp<"navigationBar", "color">;
+    /** Each label under its icon (`vertical`, the default) or beside it, inside the pill
+     *  (`horizontal`), as in medium windows.
+     *  @control */
+    readonly itemLayout?: VariantProp<"navigationBar", "itemLayout">;
+    readonly tokens?: InstanceTokens<"navigationBar"> | undefined;
+}
+
+/** The navigation rail's variant groups and instance tokens. */
+export interface NavigationRailVariantProps {
+    /** @control */
+    readonly color?: VariantProp<"navigationRail", "color">;
+    /** Wider, each label beside its icon inside the pill. M3 Expressive's replacement for the
+     *  navigation drawer. @default modal
+     *  @control */
+    readonly expanded?: boolean | undefined;
+    /** Drawn over the page in a dialog, on a scrim, open while `open` is. A modal rail is
+     *  expanded unless `expanded` says otherwise.
+     *  @control */
+    readonly modal?: boolean | undefined;
+    readonly tokens?: InstanceTokens<"navigationRail"> | undefined;
+}
 
 /** A navigation component's variant groups and instance tokens. */
-export interface NavigationVariantProps<C extends NavigationComponent> {
-    readonly color?: VariantProp<C, "color">;
-    /** The bar's: each label under its icon (`vertical`, the default) or beside it, inside the
-     *  pill (`horizontal`), as in medium windows. */
-    readonly itemLayout?: VariantProp<C, "itemLayout">;
-    /** The rail's: wider, each label beside its icon inside the pill. M3 Expressive's
-     *  replacement for the navigation drawer. @default modal */
-    readonly expanded?: RailFlag<C>;
-    /** The rail's: drawn over the page in a dialog, on a scrim, open while `open` is. A modal rail
-     *  is expanded unless `expanded` says otherwise. */
-    readonly modal?: RailFlag<C>;
-    readonly tokens?: InstanceTokens<C> | undefined;
-}
+export type NavigationVariantProps<C extends NavigationComponent> =
+    C extends "navigationRail"
+        ? NavigationRailVariantProps
+        : NavigationBarVariantProps;
 
 /** What a modal rail's dialog takes: whether it's open, and how it closes. */
 export interface NavigationModalProps extends Controllable<"open", boolean> {
-    /** @default true */
+    /** @default true @control */
     readonly closeOnEscape?: boolean | undefined;
-    /** Whether a click on the scrim closes it. @default true */
+    /** Whether a click on the scrim closes it. @default true @control */
     readonly closeOnInteractOutside?: boolean | undefined;
 }
 
@@ -69,26 +81,27 @@ export interface NavigationBehaviorProps extends Controllable<
     "value",
     string | null
 > {
-    /** Disables every destination. */
+    /** Disables every destination. @control */
     readonly disabled?: boolean | undefined;
-    /** Root's id; the machine finds the element by it.
-     *  @control none */
+    /** Root's id; the machine finds the element by it. */
     readonly id?: string | undefined;
     readonly ids?: NavigationElementIds | undefined;
 }
 
-/** Everything Root takes for itself, besides the element's own props and `as`. */
-export interface NavigationRootOwnProps<C extends NavigationComponent>
-    extends
-        NavigationVariantProps<C>,
-        NavigationBehaviorProps,
-        NavigationModalProps,
-        IndicationProps {
+/** What both navigation components' Roots take besides their variants and the rail's modal props. */
+export interface NavigationBaseRootOwnProps
+    extends NavigationBehaviorProps, IndicationProps {
     /** A prefix for every part's test id (`main` → `main-item`), or ids by part. */
     readonly testId?: TestIdOverride<NavigationPart> | undefined;
     /** Every part, or some, without the registry's styles. */
     readonly unstyled?: Unstyled<NavigationPart> | undefined;
 }
+
+/** Everything Root takes for itself, besides the element's own props and `as`. */
+export type NavigationRootOwnProps<C extends NavigationComponent> =
+    NavigationVariantProps<C> &
+        NavigationBaseRootOwnProps &
+        (C extends "navigationRail" ? NavigationModalProps : unknown);
 
 /** The keys of `NavigationRootOwnProps`, which Root keeps off its element. */
 export const NAVIGATION_ROOT_PROPS = [
@@ -111,7 +124,10 @@ export const NAVIGATION_ROOT_PROPS = [
     "testId",
     "unstyled",
     "indication",
-] as const satisfies readonly (keyof NavigationRootOwnProps<NavigationComponent>)[];
+] as const satisfies readonly (
+    | keyof NavigationRootOwnProps<"navigationBar">
+    | keyof NavigationRootOwnProps<"navigationRail">
+)[];
 
 /** What a destination takes for itself, besides its element's own props. */
 export interface NavigationItemOwnProps extends InteractionSourceProps {
@@ -152,31 +168,38 @@ export const navigationSections = <
 ): SelectItemGroup<Item>[] => selectItemGroups(items, (item) => item.section);
 
 /** What the ready-made components render inside Root, in the framework's node type. */
-export interface NavigationContentProps<Node> {
+export type NavigationContentProps<
+    Node,
+    C extends NavigationComponent = NavigationComponent,
+> = {
     /** The destinations, in order. */
     readonly items?: readonly NavigationItem<Node>[] | undefined;
-    /** The rail's header, above the destinations: a menu button and a FAB, say. The bar has
-     *  none, and ignores it. */
-    readonly header?: Node;
-}
+} & (C extends "navigationRail"
+    ? {
+          /** The rail's header, above the destinations: a menu button and a FAB, say. */
+          readonly header?: Node;
+      }
+    : unknown);
 
 /** The keys of `NavigationContentProps`. */
 export const NAVIGATION_CONTENT_PROPS = [
     "items",
     "header",
-] as const satisfies readonly (keyof NavigationContentProps<unknown>)[];
+] as const satisfies readonly (keyof NavigationContentProps<
+    unknown,
+    "navigationRail"
+>)[];
 
 /** The registry selection from Root's props. */
 export const navigationSelection = <C extends NavigationComponent>(
     props: NavigationVariantProps<C>,
 ): Selection<C> => {
-    const rail = props as unknown as NavigationVariantProps<"navigationRail">;
+    const bar = props as NavigationBarVariantProps;
+    const rail = props as NavigationRailVariantProps;
     const expanded = rail.expanded ?? rail.modal;
     return {
         color: props.color,
-        ...(props.itemLayout === undefined
-            ? {}
-            : { itemLayout: props.itemLayout }),
+        ...(bar.itemLayout === undefined ? {} : { itemLayout: bar.itemLayout }),
         ...(expanded === undefined ? {} : { expanded }),
         ...(rail.modal === undefined ? {} : { modal: rail.modal }),
         tokens: props.tokens,

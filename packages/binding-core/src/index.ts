@@ -416,9 +416,12 @@ export type {
     NavigationContentProps,
     NavigationElementIds,
     NavigationItem,
+    NavigationBarVariantProps,
+    NavigationBaseRootOwnProps,
     NavigationItemOwnProps,
     NavigationModalProps,
     NavigationPart,
+    NavigationRailVariantProps,
     NavigationRootOwnProps,
     NavigationVariantProps,
 } from "./components/navigation";

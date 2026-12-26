@@ -21,7 +21,7 @@ export type ChipSetPart = PartName<typeof chipSetAnatomy>;
 
 /** The set's own variant and tokens (the chip set recipe's). */
 export interface ChipSetVariantProps {
-    /** Keeps the chips on one line, scrolling sideways, rather than wrapping them. */
+    /** Keeps the chips on one line, scrolling sideways, rather than wrapping them. @control */
     readonly singleLine?: boolean | undefined;
     readonly tokens?: InstanceTokens<"chipSet"> | undefined;
 }
@@ -36,14 +36,13 @@ export type ChipSetChipVariantProps = Pick<
 /** What Zag's toggle group takes from Root's props. Without `selectable`, the set is a plain
  *  row of chips. */
 export interface ChipSetBehaviorProps extends Controllable<"value", string[]> {
-    /** Makes the chips filter chips: `single` keeps at most one on, `multiple` any number. */
+    /** Makes the chips filter chips: `single` keeps at most one on, `multiple` any number. @control */
     readonly selectable?: "single" | "multiple" | undefined;
-    /** Whether a single-select set lets its one chip go off again. @default true */
+    /** Whether a single-select set lets its one chip go off again. @default true @control */
     readonly deselectable?: boolean | undefined;
-    /** Disables every chip. */
+    /** Disables every chip. @control */
     readonly disabled?: boolean | undefined;
-    /** The set element's id; the machine finds the element by it.
-     *  @control none */
+    /** The set element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
 }
 

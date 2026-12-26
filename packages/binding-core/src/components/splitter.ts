@@ -64,7 +64,7 @@ export const SPLITTER_SETTLE: SpringNode = {
 
 /** The splitter's variant groups and instance tokens. */
 export interface SplitterVariantProps {
-    /** `horizontal` lays the panes side by side, `vertical` stacks them. @default "horizontal" */
+    /** `horizontal` lays the panes side by side, `vertical` stacks them. @default "horizontal" @control */
     readonly orientation?: VariantProp<"splitter", "orientation">;
     readonly tokens?: InstanceTokens<"splitter"> | undefined;
 }
@@ -89,10 +89,9 @@ export interface SplitterRootOwnProps extends SplitterVariantProps {
     /** Where a dragged divider snaps when let go. `[]` lets it rest where it's let go.
      *  @default SPLITTER_ANCHORS */
     readonly anchors?: readonly SplitterAnchor[] | undefined;
-    /** How far an arrow key moves a divider, in percent (Shift: 10). @default 1 */
+    /** How far an arrow key moves a divider, in percent (Shift: 10). @default 1 @control */
     readonly keyboardResizeBy?: number | undefined;
-    /** Root's id, also the machine's.
-     *  @control none */
+    /** Root's id, also the machine's. */
     readonly id?: string | undefined;
     /** A test id for Root, or ids by part. */
     readonly testId?: TestIdOverride<SplitterPart> | undefined;

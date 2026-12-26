@@ -39,9 +39,6 @@ export interface ComponentConfig {
     /** Args for every story of the component, over the case's props and the shared and
      *  renderer hooks'. */
     readonly args?: Args;
-    /** Props to give no control, besides those the derivation drops
-     *  (`scripts/prop-controls.ts`). */
-    readonly controls?: { readonly exclude?: readonly string[] };
     /** Arg types over the derived ones. */
     readonly argTypes?: Partial<ArgTypes>;
     /** Scheme-pinned copies of `Default` (`Light`, `Dark`) with the state's play: they set the

@@ -16,31 +16,30 @@ export type FabPart = PartName<typeof fabAnatomy>;
 
 /** The FAB's variant groups and instance tokens. */
 export interface FabVariantProps {
+    /** @control */
     readonly color?: VariantProp<"fab", "color">;
+    /** @control */
     readonly variant?: VariantProp<"fab", "variant">;
+    /** @control */
     readonly size?: VariantProp<"fab", "size">;
-    /** Room for a label beside the icon. The ready-made FAB sets it when given a `label`. */
+    /** Room for a label beside the icon. The ready-made FAB sets it when given a `label`. @control */
     readonly extended?: VariantProp<"fab", "extended">;
+    /** @control */
     readonly shape?: VariantProp<"fab", "shape">;
     readonly tokens?: InstanceTokens<"fab"> | undefined;
 }
 
 /** What the button machine takes from Root's props: a button's, without the toggle. */
 export interface FabBehaviorProps {
-    /** A disabled fieldset around the FAB disables it too. */
+    /** A disabled fieldset around the FAB disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** The native button type. @default "button"
-     *  @control none */
+    /** The native button type. @default "button" */
     readonly type?: "button" | "submit" | "reset" | undefined;
-    /** @control none */
     readonly name?: string | undefined;
-    /** @control none */
     readonly value?: string | undefined;
-    /** The id of the form the button belongs to, for a FAB outside it.
-     *  @control none */
+    /** The id of the form the button belongs to, for a FAB outside it. */
     readonly form?: string | undefined;
-    /** The root element's id; the machine finds the element by it.
-     *  @control none */
+    /** The root element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
     readonly ids?: ButtonElementIds | undefined;
 }
@@ -91,7 +90,7 @@ export interface FabContentProps<Node> {
     readonly icon?: Node;
     /** The label beside the icon, which makes it an extended FAB. */
     readonly label?: Node;
-    /** Flips the icon under right to left, for an icon that points. */
+    /** Flips the icon under right to left, for an icon that points. @control */
     readonly mirrorIcon?: boolean | undefined;
 }
 

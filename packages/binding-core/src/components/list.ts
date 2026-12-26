@@ -27,6 +27,7 @@ export type ListVariantProps = Pick<
 /** The list's own variant and tokens (the list recipe's): `segmented` sets its items apart as
  *  tiles. */
 export interface ListOwnVariantProps {
+    /** @control */
     readonly variant?: "standard" | "segmented" | undefined;
     readonly tokens?: InstanceTokens<"list"> | undefined;
 }

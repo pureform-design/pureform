@@ -26,14 +26,19 @@ export type TabsPart = PartName<typeof tabsCompositeAnatomy>;
 /** The tabs' variant groups and instance tokens. `icon` says the tabs have icons, which primary
  *  tabs stack over their labels unless `inlineIcon` sets them beside. */
 export interface TabsVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"tabs", "variant">;
+    /** @control */
     readonly icon?: boolean | undefined;
     /** Set a primary tab's icon beside its label rather than over it, in a 48px tab. Secondary
-     *  tabs always do. @default false */
+     *  tabs always do. @default false
+     *  @control */
     readonly inlineIcon?: boolean | undefined;
     /** Tabs that size to their content (at least 90px) and scroll sideways, padded at the
-     *  list's edges, for more tabs than fit. The selected tab scrolls into view. @default false */
+     *  list's edges, for more tabs than fit. The selected tab scrolls into view. @default false
+     *  @control */
     readonly scrollable?: boolean | undefined;
+    /** @control */
     readonly color?: VariantProp<"tabs", "color">;
     readonly tokens?: InstanceTokens<"tabs"> | undefined;
 }
@@ -54,14 +59,14 @@ export interface TabsBehaviorProps extends Controllable<
     string | null
 > {
     /** `"automatic"` selects a tab as the arrow keys reach it; `"manual"` waits for Enter or
-     *  Space. @default "automatic" */
+     *  Space. @default "automatic"
+     *  @control */
     readonly activationMode?: "automatic" | "manual" | undefined;
-    /** Whether the arrow keys go round from the last tab to the first. @default true */
+    /** Whether the arrow keys go round from the last tab to the first. @default true @control */
     readonly loopFocus?: boolean | undefined;
-    /** Disables every tab. */
+    /** Disables every tab. @control */
     readonly disabled?: boolean | undefined;
-    /** Root's id; the machine builds the other ids from it.
-     *  @control none */
+    /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
     readonly ids?: TabsElementIds | undefined;
 }

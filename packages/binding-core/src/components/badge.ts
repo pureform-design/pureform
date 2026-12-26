@@ -13,7 +13,9 @@ export type BadgePart = PartName<typeof badgeAnatomy>;
 
 /** The badge's variant groups and instance tokens. */
 export interface BadgeVariantProps {
+    /** @control */
     readonly size?: VariantProp<"badge", "size">;
+    /** @control */
     readonly placement?: VariantProp<"badge", "placement">;
     readonly tokens?: InstanceTokens<"badge"> | undefined;
 }
@@ -21,7 +23,8 @@ export interface BadgeVariantProps {
 /** Everything Root takes for itself, besides the element's own props and `as`. */
 export interface BadgeRootOwnProps extends BadgeVariantProps {
     /** What the badge says for assistive technology ("3 unread"). Left out, the badge is
-     *  announced as its children, and a dot without a label is hidden. */
+     *  announced as its children, and a dot without a label is hidden.
+     *  @control */
     readonly label?: string | undefined;
     /** A test id for Root, or ids by part. */
     readonly testId?: TestIdOverride<BadgePart> | undefined;

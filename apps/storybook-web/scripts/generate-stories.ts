@@ -216,8 +216,8 @@ const generate = async () => {
             imports.push(`import * as hooks${i} from "${fromOut(path)}";`),
         );
 
-        // The controls from the props the export takes (`scripts/prop-controls.ts`); a prop
-        // `controls.exclude` names, and every other arg (DOM attributes, `children`), gets none.
+        // The controls from the opted-in `@control` props (`scripts/prop-controls.ts`); every
+        // other arg (untagged props, DOM attributes, `children`) gets `control: false`.
         let props: PropControl[];
         try {
             props = withProps.includes(component)
@@ -227,7 +227,6 @@ const generate = async () => {
             missing.push(`${component}: ${(error as Error).message}`);
             continue;
         }
-        const exclude = new Set(options.controls?.exclude ?? []);
         const variants = a.variants ?? {};
         const own = new Set(props.map((p) => p.name));
         const argNames = new Set(
@@ -247,15 +246,7 @@ const generate = async () => {
         const argTypes = {
             ...Object.fromEntries([
                 ...props
-                    .map(
-                        (p) =>
-                            [
-                                p.name,
-                                exclude.has(p.name)
-                                    ? { control: false }
-                                    : argTypeFor(p, variants),
-                            ] as const,
-                    )
+                    .map((p) => [p.name, argTypeFor(p, variants)] as const)
                     // No control and no arg: left out, so the panel doesn't list it.
                     .filter(
                         ([name, t]) =>

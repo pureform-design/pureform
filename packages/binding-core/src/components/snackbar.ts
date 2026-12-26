@@ -21,6 +21,7 @@ export type SnackbarPart = PartName<typeof snackbarAnatomy>;
 /** The snackbar's `layout` (`oneLine`, `twoLine`, or `longAction`, which puts the actions below
  *  the text) and instance tokens. */
 export interface SnackbarVariantProps {
+    /** @control */
     readonly layout?: VariantProp<"snackbar", "layout">;
     readonly tokens?: InstanceTokens<"snackbar"> | undefined;
 }
@@ -55,12 +56,12 @@ export interface SnackbarBehaviorProps extends Controllable<
     SnackbarOpenChangeDetails
 > {
     /** How long it stays open, in milliseconds, while the pointer and focus are elsewhere.
-     *  `null` keeps it open until the user or the app closes it. @default 5000 */
+     *  `null` keeps it open until the user or the app closes it. @default 5000
+     *  @control */
     readonly duration?: number | null | undefined;
     /** Called when the user chooses the action, before the snackbar asks to close. */
     readonly onAction?: (() => void) | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
     readonly ids?: SnackbarElementIds | undefined;
 }
@@ -78,7 +79,7 @@ export type SnackbarPlacement =
 /** Everything Root takes for itself, besides the element's own props and `as`. */
 export interface SnackbarRootOwnProps
     extends SnackbarVariantProps, SnackbarBehaviorProps, IndicationProps {
-    /** Fixes the snackbar to an edge or corner of the viewport. Omit to place it yourself. */
+    /** Fixes the snackbar to an edge or corner of the viewport. Omit to place it yourself. @control */
     readonly placement?: SnackbarPlacement | undefined;
     /** A prefix for every part's test id (`saved` → `saved-action`), or ids by part. */
     readonly testId?: TestIdOverride<SnackbarPart> | undefined;

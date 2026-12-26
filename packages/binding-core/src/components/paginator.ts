@@ -59,6 +59,7 @@ export interface PaginatorTranslations {
 /** The paginator's variants and tokens: its density (the theme's by default), which the ready-made
  *  passes on to its page-size select. */
 export interface PaginatorVariantProps {
+    /** @control */
     readonly density?: VariantProp<"paginator", "density">;
     readonly tokens?: InstanceTokens<"paginator"> | undefined;
 }
@@ -68,20 +69,19 @@ export interface PaginatorBehaviorProps
     extends
         Controllable<"page", number, PaginatorPageDetails>,
         Controllable<"pageSize", number, PaginatorPageSizeDetails> {
-    /** The number of items in all, across every page. @default 0 */
+    /** The number of items in all, across every page. @default 0 @control */
     readonly count?: number | undefined;
     /** The page sizes the select offers; the current size is added when it isn't there.
      *  @default [10, 25, 50, 100] */
     readonly pageSizeOptions?: readonly number[] | undefined;
-    /** Hides the page-size select and its label. */
+    /** Hides the page-size select and its label. @control */
     readonly hidePageSize?: boolean | undefined;
-    /** Shows the first and last page buttons beside previous and next. */
+    /** Shows the first and last page buttons beside previous and next. @control */
     readonly showFirstLastButtons?: boolean | undefined;
-    /** Disables every control. */
+    /** Disables every control. @control */
     readonly disabled?: boolean | undefined;
     readonly translations?: PaginatorTranslations | undefined;
-    /** The group element's id; the machine finds the element by it.
-     *  @control none */
+    /** The group element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
 }
 

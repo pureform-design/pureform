@@ -17,6 +17,7 @@ export type SupportingTextPart = PartName<typeof supportingTextAnatomy>;
 
 /** The supporting text's variant groups and instance tokens. */
 export interface SupportingTextVariantProps {
+    /** @control */
     readonly tone?: VariantProp<"supportingText", "tone">;
     readonly tokens?: InstanceTokens<"supportingText"> | undefined;
 }

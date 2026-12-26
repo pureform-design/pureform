@@ -29,10 +29,13 @@ export type ListItemPart = PartName<typeof listItemAnatomy>;
 /** The list item's variant groups and instance tokens. `interactive` gives it the state layer and
  *  the focus ring of something clickable. */
 export interface ListItemVariantProps {
+    /** @control */
     readonly lines?: VariantProp<"listItem", "lines">;
+    /** @control */
     readonly interactive?: boolean | undefined;
     /** What the leading part holds: an icon, an avatar (40), a thumbnail (56), or a video's
-     *  frame (114 by 64). @default "icon" */
+     *  frame (114 by 64). @default "icon"
+     *  @control */
     readonly leadingType?: VariantProp<"listItem", "leadingType">;
     /** Its place among a segmented list's tiles, which rounds its corners. A segmented `List`
      *  sets it. @default "none" */
@@ -43,7 +46,9 @@ export interface ListItemVariantProps {
     /** The swipe action's colours: the secondary container, or the error container for a
      *  destructive action. @default "secondary" */
     readonly actionColor?: VariantProp<"listItem", "actionColor">;
+    /** @control */
     readonly density?: VariantProp<"listItem", "density">;
+    /** @control */
     readonly color?: VariantProp<"listItem", "color">;
     readonly tokens?: InstanceTokens<"listItem"> | undefined;
 }
@@ -52,7 +57,7 @@ export interface ListItemVariantProps {
 export interface ListItemStateProps {
     /** Marks it the current item, with `aria-current` (`"page"` on a link). */
     readonly selected?: boolean | undefined;
-    /** Dims it; a button is disabled, anything else `aria-disabled`. */
+    /** Dims it; a button is disabled, anything else `aria-disabled`. @control */
     readonly disabled?: boolean | undefined;
 }
 
@@ -94,7 +99,8 @@ export const LIST_ITEM_ROOT_PROPS = [
  *  the action's colours. The row in it swipes. */
 export interface ListItemFrameOwnProps extends ListItemSwipeProps {
     /** The action's colours: the secondary container, or the error container for a destructive
-     *  action. @default "secondary" */
+     *  action. @default "secondary"
+     *  @control */
     readonly actionColor?: VariantProp<"listItem", "actionColor">;
 }
 
@@ -117,15 +123,17 @@ export interface ListItemContentProps<Node> {
      *  `trailingControl` for a control (a button, a switch). */
     readonly trailing?: Node;
     /** `trailing` is a control (a button, a switch), which assistive technology reaches, rather
-     *  than an icon it skips. */
+     *  than an icon it skips.
+     *  @control */
     readonly trailingControl?: boolean | undefined;
     /** Text after the text, such as a count. */
     readonly trailingText?: Node;
     /** The action the row slides to uncover: a button. Makes the item swipeable: the action sits
      *  beside the row, in a frame, so a link, a button, or an expandable item swipes too. */
     readonly swipeAction?: Node;
-    /** Flip the leading or trailing icon under `rtl`, for an icon that points. */
+    /** Flip the leading or trailing icon under `rtl`, for an icon that points. @control */
     readonly mirrorLeading?: boolean | undefined;
+    /** @control */
     readonly mirrorTrailing?: boolean | undefined;
     /** What the item expands to show, under it (nested list items): the item becomes a button
      *  with an expand indicator. */

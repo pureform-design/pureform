@@ -50,14 +50,17 @@ export type SliderValue = number | readonly number[];
 /** The slider's variant groups and instance tokens. The placing tokens (`value`, `activeStart`,
  *  `activeEnd`, `startGap`, `endGap`) are the binding's, from the value. */
 export interface SliderVariantProps {
+    /** @control */
     readonly color?: VariantProp<"slider", "color">;
     /** M3 Expressive's bar handle on a thick track, or the earlier round handle (deprecated,
-     *  kept: Expressive has no equivalent). */
+     *  kept: Expressive has no equivalent).
+     *  @control */
     readonly handleShape?: VariantProp<"slider", "handleShape">;
-    /** The bar slider's size, `xsmall` to `xlarge`. */
+    /** The bar slider's size, `xsmall` to `xlarge`. @control */
     readonly size?: VariantProp<"slider", "size">;
     /** Horizontal, or vertical with the value growing upward. The root takes the height it's
-     *  given when vertical. */
+     *  given when vertical.
+     *  @control */
     readonly orientation?: VariantProp<"slider", "orientation">;
     readonly tokens?: InstanceTokens<"slider"> | undefined;
 }
@@ -73,34 +76,33 @@ export interface SliderElementIds {
 export interface SliderBehaviorProps<
     V extends SliderValue = SliderValue,
 > extends Controllable<"value", V> {
-    /** @default 0 */
+    /** @default 0 @control */
     readonly min?: number | undefined;
-    /** @default 100 */
+    /** @default 100 @control */
     readonly max?: number | undefined;
-    /** @default 1 */
+    /** @default 1 @control */
     readonly step?: number | undefined;
-    /** The step of Page Up, Page Down, and a Shift-arrow. @default 10 steps */
+    /** The step of Page Up, Page Down, and a Shift-arrow. @default 10 steps @control */
     readonly largeStep?: number | undefined;
-    /** A range's least distance between its thumbs, in steps. @default 0 */
+    /** A range's least distance between its thumbs, in steps. @default 0 @control */
     readonly minStepsBetweenThumbs?: number | undefined;
-    /** The active track runs from the middle of the range to the value (M3's centered slider). */
+    /** The active track runs from the middle of the range to the value (M3's centered slider). @control */
     readonly centered?: boolean | undefined;
     /** Stop indicators: one at every step (`true`), or at the given values. */
     readonly stops?: boolean | readonly number[] | undefined;
-    /** Shows the value above the handle while it's dragged. */
+    /** Shows the value above the handle while it's dragged. @control */
     readonly valueIndicator?: boolean | undefined;
+    /** @control */
     readonly disabled?: boolean | undefined;
-    /** Shows the value but takes no change. */
+    /** Shows the value but takes no change. @control */
     readonly readOnly?: boolean | undefined;
+    /** @control */
     readonly invalid?: boolean | undefined;
-    /** The name each thumb's input submits its value under (`name[]` for a range).
-     *  @control none */
+    /** The name each thumb's input submits its value under (`name[]` for a range). */
     readonly name?: string | undefined;
-    /** The id of the form the inputs belong to, for a slider outside it.
-     *  @control none */
+    /** The id of the form the inputs belong to, for a slider outside it. */
     readonly form?: string | undefined;
-    /** Root's id, also the machine's.
-     *  @control none */
+    /** Root's id, also the machine's. */
     readonly id?: string | undefined;
     readonly ids?: SliderElementIds | undefined;
 }

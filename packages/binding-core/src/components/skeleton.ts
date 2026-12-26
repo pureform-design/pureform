@@ -30,18 +30,18 @@ export interface SkeletonLoadingChangeDetails {
 
 /** The skeleton's variant groups and instance tokens. */
 export interface SkeletonVariantProps {
-    /** Shape of the placeholder. @default "rectangle" */
+    /** Shape of the placeholder. @default "rectangle" @control */
     readonly shape?: VariantProp<"skeleton", "shape">;
-    /** Motion style while loading. @default "pulse" */
+    /** Motion style while loading. @default "pulse" @control */
     readonly animation?: VariantProp<"skeleton", "animation">;
     readonly tokens?: InstanceTokens<"skeleton"> | undefined;
 }
 
 /** The skeleton's behavioral props, forwarded to `@pureform/machines/skeleton`. */
 export interface SkeletonBehaviorProps {
-    /** Whether the skeleton is loading (controlled). */
+    /** Whether the skeleton is loading (controlled). @control */
     readonly loading?: boolean | undefined;
-    /** Initial loading state when uncontrolled. @default true @control none */
+    /** Initial loading state when uncontrolled. @default true */
     readonly defaultLoading?: boolean | undefined;
     /** Called when the loading state changes via machine actions. */
     readonly onLoadingChange?:

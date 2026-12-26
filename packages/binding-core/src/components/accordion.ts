@@ -22,6 +22,7 @@ export type AccordionPart = PartName<typeof accordionAnatomy>;
 
 /** The accordion's variant groups and instance tokens. */
 export interface AccordionVariantProps {
+    /** @control */
     readonly density?: VariantProp<"accordion", "density">;
     readonly tokens?: InstanceTokens<"accordion"> | undefined;
 }
@@ -40,14 +41,13 @@ export interface AccordionBehaviorProps extends Controllable<
     "value",
     string[]
 > {
-    /** Whether more than one item can be expanded at once. @default false */
+    /** Whether more than one item can be expanded at once. @default false @control */
     readonly multiple?: boolean | undefined;
-    /** Whether the expanded item collapses from its header when it's the only one. @default true */
+    /** Whether the expanded item collapses from its header when it's the only one. @default true @control */
     readonly collapsible?: boolean | undefined;
-    /** Disables every item. */
+    /** Disables every item. @control */
     readonly disabled?: boolean | undefined;
-    /** Root's id; the machine builds the other ids from it.
-     *  @control none */
+    /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
     readonly ids?: AccordionElementIds | undefined;
 }

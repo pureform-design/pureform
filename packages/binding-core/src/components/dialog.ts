@@ -25,7 +25,8 @@ export interface DialogVariantProps {
     readonly icon?: boolean | undefined;
     /** Whether the dialog's body scrolls when its content overflows the viewport. Set `false`
      *  when rendering your own scroll container (such as a virtualized list) or to avoid clipping.
-     *  @default true */
+     *  @default true
+     *  @control */
     readonly scrollable?: boolean | undefined;
     readonly tokens?: InstanceTokens<"dialog"> | undefined;
 }
@@ -46,14 +47,16 @@ export interface DialogElementIds {
 /** What the dialog machine takes from Root's props. `open` is the dialog's. */
 export interface DialogBehaviorProps extends Controllable<"open", boolean> {
     /** Whether the rest of the page is out of reach while it's open: focus stays inside, the page
-     *  doesn't scroll, and assistive technology reads only the dialog. @default true */
+     *  doesn't scroll, and assistive technology reads only the dialog. @default true
+     *  @control */
     readonly modal?: boolean | undefined;
     /** `alertdialog` for one that interrupts with an urgent question; a click outside doesn't
-     *  close it. @default "dialog" */
+     *  close it. @default "dialog"
+     *  @control */
     readonly role?: "dialog" | "alertdialog" | undefined;
-    /** Whether a click outside closes it. @default true for a modal dialog */
+    /** Whether a click outside closes it. @default true for a modal dialog @control */
     readonly closeOnInteractOutside?: boolean | undefined;
-    /** @default true */
+    /** @default true @control */
     readonly closeOnEscape?: boolean | undefined;
     /** Whether focus goes back to the trigger once it closes. @default true */
     readonly restoreFocus?: boolean | undefined;
@@ -124,7 +127,7 @@ export interface DialogContentProps<Node> {
     readonly trigger?: Node;
     /** An icon above the headline; renders only when given, centering the headline. */
     readonly icon?: Node;
-    /** Flip the icon under `rtl`, for an icon that points. */
+    /** Flip the icon under `rtl`, for an icon that points. @control */
     readonly mirrorIcon?: boolean | undefined;
     /** The title, which names the dialog. */
     readonly headline?: Node;

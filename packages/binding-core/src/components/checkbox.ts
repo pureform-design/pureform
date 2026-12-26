@@ -23,7 +23,9 @@ export type CheckedState = boolean | "indeterminate";
 
 /** The checkbox's variant groups and instance tokens. */
 export interface CheckboxVariantProps {
+    /** @control */
     readonly color?: VariantProp<"checkbox", "color">;
+    /** @control */
     readonly density?: VariantProp<"checkbox", "density">;
     readonly tokens?: InstanceTokens<"checkbox"> | undefined;
 }
@@ -39,24 +41,21 @@ export interface CheckboxBehaviorProps extends Controllable<
     "checked",
     CheckedState
 > {
-    /** A disabled fieldset around the checkbox disables it too. */
+    /** A disabled fieldset around the checkbox disables it too. @control */
     readonly disabled?: boolean | undefined;
-    /** Sets `aria-invalid` on the input, which the error look keys on. */
+    /** Sets `aria-invalid` on the input, which the error look keys on. @control */
     readonly invalid?: boolean | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
-    /** Ignores the user's changes and sets `aria-readonly`. */
+    /** Ignores the user's changes and sets `aria-readonly`. @control */
     readonly readOnly?: boolean | undefined;
-    /** The name the input submits under.
-     *  @control none */
+    /** The name the input submits under. */
     readonly name?: string | undefined;
-    /** The id of the form the input belongs to, for a checkbox outside it.
-     *  @control none */
+    /** The id of the form the input belongs to, for a checkbox outside it. */
     readonly form?: string | undefined;
-    /** The value the input submits when checked. @default "on"
-     *  @control none */
+    /** The value the input submits when checked. @default "on" */
     readonly value?: string | undefined;
-    /** The root element's id; the machine finds the element by it.
-     *  @control none */
+    /** The root element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
     readonly ids?: CheckboxElementIds | undefined;
 }

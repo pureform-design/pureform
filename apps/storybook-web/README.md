@@ -48,26 +48,27 @@ What a platform can't do is a narrow skip in `stories.config.ts`, with its reaso
       export each story renders, from the binding's built declarations (the `controls`
       renderer, React; Solid's props agree, all 61), with the app's `.pureform/registry.d.ts`,
       and resolves its props type (the call signature's first parameter). Then:
-        - only properties **declared in `@pureform/binding-core`** are kept (the declaration's
-          file; a mapped type's property, such as `Controllable`'s `selected`, counts its
-          mapped type's): DOM, React and Solid attributes, `as` and `children` get none;
-        - the **resolved type** picks the control: a string-literal union is a select,
-          `boolean` a boolean, `string` text, `number` a number; a union of literals with a
-          non-boolean member (`boolean | "indeterminate"`, `12 | 24`) is a select of the
-          stringified values, with `mapping` back to the real ones (`true`, `12`); functions,
-          nodes, objects, arrays and unions with a non-literal member get none (`control:
-          false` when the story has the arg, so Storybook doesn't infer one; left out
-          otherwise);
+        - **only properties opted in with a `@control` JSDoc tag** in `@pureform/binding-core`
+          get a control (the declaration's file; a mapped type's property counts its mapped
+          type's): untagged properties, DOM, React and Solid attributes, `as` and `children` get
+          none (`control: false` when the story has the arg, so Storybook doesn't infer one;
+          left out otherwise);
+        - bare **`@control`** derives the control from the **resolved type**: a string-literal
+          union is a select, `boolean` a boolean, `string` text, `number` a number; a union of
+          literals with a non-boolean member (`boolean | "indeterminate"`, `12 | 24`) is a select
+          of the stringified values, with `mapping` back to the real ones (`true`, `12`); a
+          non-editable type (functions, nodes, objects, arrays, or unions with a non-literal
+          member) fails generation so accidental tags are caught;
         - a prop typed **`VariantProp<C, "group">`** (directly or through
           `XVariantProps["group"]`) is read before the alias resolves, and takes its group's
           values from the anatomy, in the recipe's order: the text's `textStyle` is its
           `style`, a `true`/`false` group a boolean;
         - a select of **3 options or fewer is a `radio` control** (`argTypeFor`, for variant
           groups too); more stay a select;
-        - a **`@control none | select | radio | boolean | text | number | color`** JSDoc tag on the prop in
-          binding-core overrides the type (`@control color` is Storybook's color picker, on a CSS color string such as the color picker's `value`; `@control select` keeps a select of few options; `@control none` on ids, form names, submit values
-          and every `default*` prop; `Controllable`'s mapped `default*` props take the tag
-          from the mapped type's JSDoc).
+        - an explicit **`@control select | radio | boolean | text | number | color`** JSDoc tag
+          overrides the derived control (`@control color` is Storybook's color picker, on a CSS
+          color string such as the color picker's `value`; `@control select` keeps a select of
+          few options). Any other kind fails generation.
 
         Any other arg (a shared hook's `disabled` on a component without one, `aria-label` from
         the binding) gets `control: false`. `scripts/prop-controls.spec.ts` (`omni run test:unit
@@ -87,8 +88,7 @@ What a platform can't do is a narrow skip in `stories.config.ts`, with its reaso
       and `controls` (the renderer whose exports give the props), and per component `title`
       (a group, `Plain form/Input`, or a name apart from one differing only in case; the
       generated file takes it, `/` and spaces as `-`), `args`,
-      `argTypes`, `controls.exclude` (props to give no control, over the rules above; none
-      needed today), `parameters`, `schemes`, `scheme`, `height`,
+      `argTypes`, `parameters`, `schemes`, `scheme`, `height`,
       `hooks`, and `stories` (fields by export name; `tags` are written into the file, where
       Storybook's indexer reads them, so `tags: ["!test"]` keeps a story out of the tests).
 
@@ -167,9 +167,9 @@ component's.
 1. Give it an anatomy (the preset's component, `@pureform/anatomy`'s `generate`) and a case in
    `@pureform/component-cases` (`packages/component-cases/src/cases/<name>.ts`); the generator
    pairs them by the root's test id.
-   Every such component is drawn. Its controls come from its export's props (above); tag a
-   binding-core prop `@control none` (or another kind) when its type gives the wrong one.
-2. Override what the data gets wrong in its `components` entry (`args`, `controls.exclude`, `parameters`,
+   Every such component is drawn. Controls are opt-in: tag each editable binding-core prop
+   `@control` (or `@control <kind>` to override the derived control).
+2. Override what the data gets wrong in its `components` entry (`args`, `argTypes`, `parameters`,
    `stories`), or `skip` it with the reason when its case can't be drawn from props alone.
 3. Run its story tests: `bunx vitest run -c vitest.config.storybook.ts --project
    storybook/solid src/stories/generated/<Component>.stories.ts` (and `storybook/react`).

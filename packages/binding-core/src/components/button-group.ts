@@ -31,9 +31,9 @@ export type ButtonGroupPosition = TilePosition;
 
 /** The group's variants and tokens. `size` is also every button's. */
 export interface ButtonGroupVariantProps {
-    /** The buttons' size, and the gap between them in a standard group. */
+    /** The buttons' size, and the gap between them in a standard group. @control */
     readonly size?: VariantProp<"buttonGroup", "size">;
-    /** Sets the buttons 2px apart with square inner corners, as the segmented button did. */
+    /** Sets the buttons 2px apart with square inner corners, as the segmented button did. @control */
     readonly connected?: boolean | undefined;
     /** The group's own tokens (the button group recipe's). */
     readonly tokens?: InstanceTokens<"buttonGroup"> | undefined;
@@ -41,11 +41,15 @@ export interface ButtonGroupVariantProps {
 
 /** The buttons' variants, which the ready-made group gives every button. */
 export interface ButtonGroupButtonVariantProps {
+    /** @control */
     readonly color?: ButtonVariantProps["color"];
     /** The buttons' fill (`filled`, `tonal`, `outlined`, …; an icon button's `standard` is a
-     *  button's `text`). */
+     *  button's `text`).
+     *  @control */
     readonly variant?: ButtonVariantProps["variant"];
+    /** @control */
     readonly corner?: ButtonVariantProps["corner"];
+    /** @control */
     readonly density?: ButtonVariantProps["density"];
 }
 
@@ -55,14 +59,13 @@ export interface ButtonGroupBehaviorProps extends Controllable<
     "value",
     string[]
 > {
-    /** Makes the buttons toggles: `single` keeps at most one on, `multiple` any number. */
+    /** Makes the buttons toggles: `single` keeps at most one on, `multiple` any number. @control */
     readonly selectable?: "single" | "multiple" | undefined;
-    /** Whether a single-select group lets its one button go off again. @default true */
+    /** Whether a single-select group lets its one button go off again. @default true @control */
     readonly deselectable?: boolean | undefined;
-    /** Disables every button. */
+    /** Disables every button. @control */
     readonly disabled?: boolean | undefined;
-    /** The group element's id; the machine finds the element by it.
-     *  @control none */
+    /** The group element's id; the machine finds the element by it. */
     readonly id?: string | undefined;
 }
 

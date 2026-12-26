@@ -24,8 +24,11 @@ export type TagsInputPart = PartName<typeof tagsInputAnatomy>;
  *  `trailingIcon` make room for an icon at either end; the ready-made component sets them when
  *  it renders one. */
 export interface TagsInputVariantProps {
+    /** @control */
     readonly variant?: VariantProp<"tagsInput", "variant">;
+    /** @control */
     readonly color?: VariantProp<"tagsInput", "color">;
+    /** @control */
     readonly density?: VariantProp<"tagsInput", "density">;
     readonly leadingIcon?: boolean | undefined;
     readonly trailingIcon?: boolean | undefined;
@@ -39,33 +42,37 @@ export interface TagsInputBehaviorProps extends Controllable<
     "value",
     string[]
 > {
+    /** @control */
     readonly disabled?: boolean | undefined;
-    /** Marks the field invalid (`aria-invalid`), which the error look keys on. */
+    /** Marks the field invalid (`aria-invalid`), which the error look keys on. @control */
     readonly invalid?: boolean | undefined;
-    /** An error message: marks the field invalid and replaces the supporting text. */
+    /** An error message: marks the field invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
+    /** @control */
     readonly required?: boolean | undefined;
+    /** @control */
     readonly readOnly?: boolean | undefined;
     /** The input's placeholder, shown while there's no chip. The label floats while it shows,
-     *  so the default is a single space. */
+     *  so the default is a single space.
+     *  @control */
     readonly placeholder?: string | undefined;
-    /** The name the values submit under, joined by ", " (Zag's).
-     *  @control none */
+    /** The name the values submit under, joined by ", " (Zag's). */
     readonly name?: string | undefined;
-    /** The id of the form the values belong to, for a field outside it.
-     *  @control none */
+    /** The id of the form the values belong to, for a field outside it. */
     readonly form?: string | undefined;
-    /** The most values it takes. */
+    /** The most values it takes. @control */
     readonly max?: number | undefined;
-    /** The longest value, in characters. */
+    /** The longest value, in characters. @control */
     readonly maxLength?: number | undefined;
     /** What ends a value besides Enter. @default "," */
     readonly delimiter?: string | RegExp | undefined;
-    /** Split pasted text into values. */
+    /** Split pasted text into values. @control */
     readonly addOnPaste?: boolean | undefined;
+    /** @control */
     readonly allowDuplicates?: boolean | undefined;
     /** What leaving the field does with the typed text: add it, clear it, or (by default) keep
-     *  it. */
+     *  it.
+     *  @control */
     readonly blurBehavior?: "add" | "clear" | undefined;
     /** Whether a value may be added. */
     readonly validate?:
@@ -73,8 +80,7 @@ export interface TagsInputBehaviorProps extends Controllable<
         | undefined;
     /** A remove button's accessible name, from its chip's value. @default `Delete tag ${value}` */
     readonly removeLabel?: ((value: string) => string) | undefined;
-    /** The root element's id; the machine builds the other ids from it.
-     *  @control none */
+    /** The root element's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
 

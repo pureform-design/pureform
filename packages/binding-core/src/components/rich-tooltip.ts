@@ -56,7 +56,7 @@ export interface RichTooltipContentProps<Node> {
     readonly supportingText?: Node;
     /** Text buttons. */
     readonly actions?: Node;
-    /** Whether to draw a caret pointing at the trigger. */
+    /** Whether to draw a caret pointing at the trigger. @control */
     readonly caret?: boolean | undefined;
 }
 

@@ -22,8 +22,11 @@ export type GridListPart = PartName<typeof gridListAnatomy>;
  *  `gutter` the space between them and `aspect` a tile's width over its height. The `columns`,
  *  `gutter` and `aspect` tokens take any value the groups don't name. */
 export interface GridListVariantProps {
+    /** @control */
     readonly columns?: VariantProp<"gridList", "columns">;
+    /** @control */
     readonly gutter?: VariantProp<"gridList", "gutter">;
+    /** @control */
     readonly aspect?: VariantProp<"gridList", "aspect">;
     readonly tokens?: InstanceTokens<"gridList"> | undefined;
 }

@@ -16,7 +16,7 @@ export type DragHandlePart = PartName<typeof dragHandleAnatomy>;
 
 /** The drag handle's variant groups and instance tokens. */
 export interface DragHandleVariantProps {
-    /** `vertical` stands the pill up, for a pane divider. @default "horizontal" */
+    /** `vertical` stands the pill up, for a pane divider. @default "horizontal" @control */
     readonly orientation?: VariantProp<"dragHandle", "orientation">;
     readonly tokens?: InstanceTokens<"dragHandle"> | undefined;
 }
