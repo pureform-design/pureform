@@ -25,7 +25,7 @@ const WARM_UP_LIMIT = 5 * 60_000;
 
 /** Third-party dependencies imported through pureform's machines. */
 const preoptimizedDeps = [
-    "@pureform/solid > @pureform/machines > @internationalized/date",
+    "@pureform/solid-web > @pureform/machines > @internationalized/date",
 ];
 
 export default async function setup(project: TestProject) {

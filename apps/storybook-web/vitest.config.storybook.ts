@@ -26,8 +26,8 @@ export default defineConfig({
             optimizeDeps: {
                 include: [
                     "storybook/theming",
-                    "@pureform/react > @pureform/machines > @internationalized/date",
-                    "@pureform/solid > @pureform/machines > @internationalized/date",
+                    "@pureform/react-web > @pureform/machines > @internationalized/date",
+                    "@pureform/solid-web > @pureform/machines > @internationalized/date",
                 ],
             },
             plugins: [
