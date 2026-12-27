@@ -58,12 +58,16 @@ function createSolidBindable<V>(
         if (getObserver()) {
             return controlled() ? (config().value as V) : sig().v;
         }
-        return untrack(() => (controlled() ? (config().value as V) : latest));
+        return untrack(() => {
+            const value = config().value;
+            return value !== undefined ? value : latest;
+        });
     };
 
     const set = (nextOrFn: V | ((prev: V) => V)): void => {
-        const isControlled = untrack(controlled);
-        const prev = isControlled ? untrack(() => config().value as V) : latest;
+        const controlledValue = untrack(() => config().value);
+        const isControlled = controlledValue !== undefined;
+        const prev = isControlled ? controlledValue : latest;
         const next =
             typeof nextOrFn === "function"
                 ? (nextOrFn as (p: V) => V)(prev)
@@ -90,7 +94,9 @@ function createSolidBindable<V>(
     return {
         initial,
         get controlled() {
-            return readNow(controlled);
+            return getObserver()
+                ? controlled()
+                : untrack(() => config().value !== undefined);
         },
         get,
         set,
@@ -164,7 +170,11 @@ export function useBaseMachine<T extends MachineSchema>(
         get event() {
             return service.event;
         },
-        send: (event) => untrack(() => baseSend(event)),
+        send: (event) =>
+            untrack(() => {
+                syncProps();
+                baseSend(event);
+            }),
         updateProps: (next, opts) => untrack(() => baseUpdateProps(next, opts)),
     };
 

@@ -403,4 +403,128 @@ describe("@pureform/fsm-solid", () => {
             dispose();
         });
     });
+
+    it("tracks controlled bindable values in watch across defined -> undefined -> defined transitions", () => {
+        const watched: string[] = [];
+        const controllable = createMachine<{
+            props: { value?: string | undefined };
+            context: { value: string };
+            state: "idle";
+            event: { type: "NOOP" };
+        }>({
+            initialState: () => "idle",
+            context: ({ bindable, prop }) => ({
+                value: bindable(() => ({
+                    defaultValue: "default",
+                    value: prop("value"),
+                })),
+            }),
+            watch({ track, context }) {
+                track(
+                    () => [context.get("value")],
+                    () => {
+                        watched.push(context.get("value"));
+                    },
+                );
+            },
+            states: { idle: {} },
+        });
+
+        createRoot((dispose) => {
+            const [val, setVal] = createSignal<string | undefined>("a", {
+                ownedWrite: true,
+            });
+            const service = useBaseMachine(controllable, () => ({
+                value: val(),
+            }));
+            const api = createMemo(() => service.context.get("value"));
+            createEffect(api, () => {});
+
+            flush();
+            expect(api()).toBe("a");
+
+            setVal(undefined);
+            flush();
+            expect(api()).toBe("a");
+
+            setVal("b");
+            flush();
+            expect(api()).toBe("b");
+            expect(watched).toEqual(["b"]);
+
+            setVal("c");
+            flush();
+            expect(api()).toBe("c");
+            expect(watched).toEqual(["b", "c"]);
+
+            dispose();
+        });
+    });
+
+    it("applies pending controlled prop changes before processing an event that throws", () => {
+        const dialogLike = createMachine<{
+            props: {
+                open?: boolean | undefined;
+                onClose?: (() => void) | undefined;
+            };
+            state: "closed" | "open";
+            event:
+                | { type: "CLOSE" }
+                | { type: "CONTROLLED.OPEN" }
+                | { type: "CONTROLLED.CLOSE" };
+        }>({
+            initialState: ({ prop }) => (prop("open") ? "open" : "closed"),
+            watch({ track, prop, state, send }) {
+                track(
+                    () => [prop("open")],
+                    () => {
+                        const controlled = prop("open");
+                        if (controlled === undefined) return;
+                        if (controlled && !state.matches("open")) {
+                            send({ type: "CONTROLLED.OPEN" });
+                        } else if (!controlled && state.matches("open")) {
+                            send({ type: "CONTROLLED.CLOSE" });
+                        }
+                    },
+                );
+            },
+            states: {
+                closed: {
+                    on: {
+                        "CONTROLLED.OPEN": { target: "open" },
+                    },
+                },
+                open: {
+                    on: {
+                        CLOSE: {
+                            actions: [({ prop }) => prop("onClose")?.()],
+                        },
+                        "CONTROLLED.CLOSE": { target: "closed" },
+                    },
+                },
+            },
+        });
+
+        createRoot((dispose) => {
+            const [open, setOpen] = createSignal(true, { ownedWrite: true });
+            const service = useBaseMachine(dialogLike, () => ({
+                open: open(),
+                onClose: () => {
+                    throw new Error("boom");
+                },
+            }));
+
+            flush();
+            expect(service.state.matches("open")).toBe(true);
+
+            // Pending parent update is preserved even if an event dispatched
+            // before flush throws.
+            setOpen(false);
+            expect(() => service.send({ type: "CLOSE" })).toThrow("boom");
+            flush();
+            expect(service.state.matches("closed")).toBe(true);
+
+            dispose();
+        });
+    });
 });
