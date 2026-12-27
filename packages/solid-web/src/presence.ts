@@ -25,15 +25,24 @@ export function usePresence(
     const service = useFsmMachine(presence.machine, () => ({
         present: open(),
     }));
-    const api = createMemo(() => connectPresenceWeb(service));
+    const api = createMemo(() => presence.connect(service));
     let node: HTMLElement | undefined;
-    // The machine starts once the tree settles, after the surface's ref runs, so it's given the
-    // surface each time it shows.
-    createEffect(api, (current) => {
-        if (!current.present || !node) return;
-        current.setNode(node);
-        return onShow?.(node) ?? undefined;
-    });
+    // Sync DOM animation tracking in an effect (after render effects update `data-state`)
+    // rather than inside a memo, so exit animations are visible to `getComputedStyle`.
+    createEffect(
+        () => service.state.get(),
+        () => {
+            const web = connectPresenceWeb(service);
+            if (web.present && node) web.setNode(node);
+        },
+    );
+    createEffect(
+        () => api().present,
+        (shown) => {
+            if (!shown || !node) return;
+            return onShow?.(node) ?? undefined;
+        },
+    );
     // Short-circuit when `open()` is true so `present` does not subscribe to
     // `api().present` until the overlay closes, avoiding a Solid 2 effect-relay tear.
     const present = createMemo(() => open() || api().present);
