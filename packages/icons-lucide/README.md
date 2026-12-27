@@ -14,7 +14,7 @@ bun add @pureform/icons-lucide
 
 ```tsx
 import { LucideIcon, adaptLucide } from "@pureform/icons-lucide/react";
-import { Button } from "@pureform/react/button";
+import { Button } from "@pureform/react-web/button";
 import { Heart, Search } from "lucide-react";
 
 const HeartIcon = adaptLucide(Heart, { filledBehavior: "fill" });
@@ -33,7 +33,7 @@ export function Example() {
 
 ```tsx
 import { LucideIcon, adaptLucide } from "@pureform/icons-lucide/solid";
-import { Button } from "@pureform/solid/button";
+import { Button } from "@pureform/solid-web/button";
 import { Heart } from "lucide";
 
 const HeartIcon = adaptLucide(Heart, { filledBehavior: "fill" });

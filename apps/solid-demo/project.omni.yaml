@@ -9,7 +9,7 @@ dependencies:
     - "@pureform/icons-material-symbols"
     - "@pureform/panda-adapter"
     - "@pureform/preset"
-    - "@pureform/solid"
+    - "@pureform/solid-web"
     - "@pureform/js-effects"
     - "@pureform/styling"
     - "@pureform/styling-web"

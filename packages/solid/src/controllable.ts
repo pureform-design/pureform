@@ -1,7 +1,6 @@
-// Controlled and uncontrolled state mapped onto a Zag machine's props. Zag names them the same way
-// (`checked`, `defaultChecked`, `onCheckedChange`); this reads the default once, warns in
-// development when the value prop switches between defined and `undefined`, and adds
-// `reason: "reset"` to the callbacks a form reset causes.
+// Controlled and uncontrolled state mapped onto a machine's props (`checked`, `defaultChecked`,
+// `onCheckedChange`); reads the default once, warns in development when the value prop switches
+// between defined and `undefined`, and adds `reason: "reset"` to callbacks caused by a reset.
 
 import {
     controllableNames,
@@ -13,8 +12,7 @@ import type {
     Controllable,
     ControllableMachineProps,
 } from "@pureform/binding-core";
-import { isDev } from "@solidjs/web";
-import { type Accessor, createEffect, untrack } from "solid-js";
+import { type Accessor, createEffect, DEV, untrack } from "solid-js";
 
 export type { ControllableMachineProps } from "@pureform/binding-core";
 
@@ -26,17 +24,15 @@ export interface ControllableState<N extends string, T, D extends object> {
     readonly defaultValue: T | undefined;
     /** Whether the value prop is defined now. */
     readonly controlled: Accessor<boolean>;
-    /** What a form reset should show: the controlled value, else the default. */
+    /** What a reset should show: the controlled value, else the default. */
     readonly resetsTo: Accessor<T | undefined>;
     /** The machine's props, to spread into `useMachine`'s: the value, the default read once, and
      *  the callback with `reason` added during a reset. */
     readonly machineProps: Accessor<ControllableMachineProps<N, T, D>>;
-    /** For the form's `reset` event (`useFormReset`'s `onBeforeReset`): until the next task,
-     *  callbacks the machine's own reset causes report `reason: "reset"` when uncontrolled, and
-     *  are dropped when controlled, since Zag resets to the value at creation. */
+    /** Marks callbacks caused by an upcoming reset until the next task as `reason: "reset"` when
+     *  uncontrolled, or drops them when controlled. */
     readonly beforeReset: () => void;
-    /** Runs `update` (sending the machine the default, in `useFormReset`'s `onReset`) so the
-     *  callbacks it causes report `reason: "reset"`. */
+    /** Runs `update` so callbacks it causes report `reason: "reset"`. */
     readonly reset: (update: () => void) => void;
 }
 
@@ -60,7 +56,7 @@ export function useControllable<
     const controlled = () => value() !== undefined;
     const reason = createChangeReason();
 
-    if (isDev) {
+    if (DEV) {
         const track = createControlTracker(
             component,
             name,

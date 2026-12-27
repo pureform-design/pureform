@@ -12,7 +12,7 @@
 // motion.
 
 import type { IndicationAnatomy } from "@pureform/anatomy";
-import type { MutableInteractionSource } from "@pureform/solid";
+import type { MutableInteractionSource } from "@pureform/solid-web";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 

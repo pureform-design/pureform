@@ -1,10 +1,4 @@
 {
     "extends": ["@pureform/tsconfig/types.json", "./tsconfig.project.json"],
-    "compilerOptions": {},
-    "exclude": [
-        "${configDir}/src/**/*.spec.*",
-        "${configDir}/src/**/*.test.*",
-        "${configDir}/src/__fixtures__/**",
-        "${configDir}/src/testing/**"
-    ]
+    "compilerOptions": {}
 }

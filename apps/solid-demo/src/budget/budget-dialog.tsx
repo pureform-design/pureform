@@ -2,11 +2,11 @@
 // the exact one, kept in step.
 
 import { css } from "$css";
-import { Button } from "@pureform/solid/button";
-import { Dialog } from "@pureform/solid/dialog";
-import { NumberField } from "@pureform/solid/number-field";
-import { Slider } from "@pureform/solid/slider";
-import { Text } from "@pureform/solid/text";
+import { Button } from "@pureform/solid-web/button";
+import { Dialog } from "@pureform/solid-web/dialog";
+import { NumberField } from "@pureform/solid-web/number-field";
+import { Slider } from "@pureform/solid-web/slider";
+import { Text } from "@pureform/solid-web/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show, untrack } from "solid-js";
 

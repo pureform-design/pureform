@@ -97,7 +97,7 @@ export default {
                 "solid",
                 () => solid({ ssr: true, solid: { hydratable: true } }),
                 [
-                    "@pureform/solid > @pureform/machines > @internationalized/date",
+                    "@pureform/solid-web > @pureform/machines > @internationalized/date",
                     "axe-core",
                 ],
             ),
@@ -106,7 +106,7 @@ export default {
                 "react-dom",
                 "react-dom/client",
                 "react/jsx-dev-runtime",
-                "@pureform/react > @pureform/machines > @internationalized/date",
+                "@pureform/react-web > @pureform/machines > @internationalized/date",
                 "axe-core",
             ]),
         ],

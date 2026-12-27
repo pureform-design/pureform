@@ -2,7 +2,7 @@
 // scene gives for the name `"custom"`: its own state-layer opacities and focus indicator, and
 // Material's ripple with an effect that marks the surface while a press it hears lasts.
 
-import type { Indication } from "@pureform/solid";
+import type { Indication } from "@pureform/solid-web";
 
 /** The attribute the custom indication's effect sets on a surface while it's pressed. */
 export const CUSTOM_PRESSED = "data-suite-pressed";

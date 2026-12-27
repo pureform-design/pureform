@@ -38,7 +38,7 @@ export const homeFilledData: IconifyIconData = {
 
 ```tsx
 import { adaptIconify } from "@pureform/icons-iconify/react";
-import { Button } from "@pureform/react/button";
+import { Button } from "@pureform/react-web/button";
 
 import { homeFilledData, homeOutlineData } from "./icons";
 
@@ -68,7 +68,7 @@ export function App() {
 
 ```tsx
 import { adaptIconify } from "@pureform/icons-iconify/solid";
-import { Button } from "@pureform/solid/button";
+import { Button } from "@pureform/solid-web/button";
 
 import { homeFilledData, homeOutlineData } from "./icons";
 

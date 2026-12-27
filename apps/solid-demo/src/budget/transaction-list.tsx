@@ -2,9 +2,9 @@
 // icon, where and when, and the amount (income in the success color).
 
 import { css } from "$css";
-import { Avatar } from "@pureform/solid/avatar";
-import { List } from "@pureform/solid/list";
-import { ListItem } from "@pureform/solid/list-item";
+import { Avatar } from "@pureform/solid-web/avatar";
+import { List } from "@pureform/solid-web/list";
+import { ListItem } from "@pureform/solid-web/list-item";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
 

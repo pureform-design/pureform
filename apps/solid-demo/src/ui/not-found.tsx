@@ -1,8 +1,8 @@
 // The page for a URL no route matches, inside the shell like any other page.
 
 import { css } from "$css";
-import { Button } from "@pureform/solid/button";
-import { Text } from "@pureform/solid/text";
+import { Button } from "@pureform/solid-web/button";
+import { Text } from "@pureform/solid-web/text";
 import type { JSX } from "@solidjs/web";
 import { useNavigate } from "@tanstack/solid-router";
 

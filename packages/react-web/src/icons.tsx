@@ -1,23 +1,22 @@
 // Runtime icon context and `useIcon` hook for React. Kept in a dedicated context separate from
 // `PureformContext` so switching themes never re-renders components using icons.
 
-import {
-    EMPTY_PROVIDER_ICONS,
-    isResolvedIcon,
-    lookupProviderIcon,
-} from "@pureform/binding-core";
+import { isResolvedIcon, lookupProviderIcon } from "@pureform/binding-core";
 import type {
     IconComponentName,
     IconRenderProps,
     IconRoleFor,
-    ProviderIcons,
 } from "@pureform/binding-core";
 import { cssIconStyle } from "@pureform/binding-web";
+import {
+    IconContext,
+    type ReactIconOverride,
+    type ReactProviderIcons,
+} from "@pureform/react";
 import type { ResolvedIcon } from "@pureform/styling";
 import { hasCssIcon } from "@pureform/styling-web";
 import {
     type ComponentType,
-    createContext,
     type CSSProperties,
     isValidElement,
     type ReactNode,
@@ -27,19 +26,8 @@ import {
 import { useIconStyle } from "./icon-style";
 import { useComponentState } from "./provider";
 
-/** A runtime icon override in React: an element/node, a component or render function receiving
- *  `IconRenderProps`, or portable `ResolvedIcon` data. */
-export type ReactIconOverride =
-    | ReactNode
-    | ComponentType<IconRenderProps>
-    | ResolvedIcon;
-
-/** Runtime icon map accepted by `<PureformProvider icons={...}>` in React. */
-export type ReactProviderIcons = ProviderIcons<ReactIconOverride>;
-
-export const IconContext = createContext<ReactProviderIcons>(
-    EMPTY_PROVIDER_ICONS as ReactProviderIcons,
-);
+export { IconContext };
+export type { ReactIconOverride, ReactProviderIcons };
 
 /** Options for `useIcon`. */
 export interface UseIconOptions extends IconRenderProps {

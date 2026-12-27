@@ -45,20 +45,20 @@ export default defineStories({
     controls: "react",
     renderers: {
         solid: {
-            package: "@pureform/solid",
+            package: "@pureform/solid-web",
             adapter: "./src/solid/adapter.ts",
             export: "solidAdapter",
-            hooks: "@pureform/solid/storybook",
+            hooks: "@pureform/solid-web/storybook",
             scenes: {
                 module: "./src/solid/scenes.ts",
                 components: ["Toast", "GridList"],
             },
         },
         react: {
-            package: "@pureform/react",
+            package: "@pureform/react-web",
             adapter: "./src/react/adapter.ts",
             export: "reactAdapter",
-            hooks: "@pureform/react/storybook",
+            hooks: "@pureform/react-web/storybook",
             scenes: {
                 module: "./src/react/scenes.ts",
                 components: ["Toast", "GridList"],

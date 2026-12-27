@@ -15,7 +15,7 @@ bun add @pureform/icons-phosphor
 ```tsx
 import { Heart, House } from "@phosphor-icons/react";
 import { PhosphorIcon, adaptPhosphor } from "@pureform/icons-phosphor/react";
-import { Button } from "@pureform/react/button";
+import { Button } from "@pureform/react-web/button";
 
 const HouseIcon = adaptPhosphor(House);
 
@@ -38,7 +38,7 @@ import {
     type PhosphorComponentProps,
     adaptPhosphor,
 } from "@pureform/icons-phosphor/solid";
-import { Button } from "@pureform/solid/button";
+import { Button } from "@pureform/solid-web/button";
 
 function House(props: PhosphorComponentProps) {
     return (

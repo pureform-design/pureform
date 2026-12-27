@@ -2,7 +2,7 @@
 name: "@pureform/react"
 
 extends:
-  - "@workspace/omni/presets/ts-vite-ui-lib.omni.yaml"
+  - "@workspace/omni/presets/ts-vite-lib.omni.yaml"
 
 dependencies:
   append:
@@ -10,14 +10,7 @@ dependencies:
     - "@pureform/vite-config"
     - "@pureform/vitest-config"
     - "@pureform/styling"
-    - "@pureform/styling-web"
-    - "@pureform/anatomy"
-    - "@pureform/machines"
     - "@pureform/binding-core"
-    - "@pureform/binding-web"
-    - "@pureform/fsm-core"
-    - "@pureform/fsm-react-web"
-    - "@pureform/fsm-web"
 
 tasks:
   test:unit:
@@ -26,16 +19,7 @@ tasks:
   test:integration:
     enabled: false
 
-  test:component:
-    meta:
-      ci:
-        shard: true
-    enabled: true
-
   test:
-    meta:
-      ci:
-        shard: parent
     enabled: true
 
   build:

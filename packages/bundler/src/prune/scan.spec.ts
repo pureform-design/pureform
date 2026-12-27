@@ -35,9 +35,9 @@ describe("scanUsage", () => {
     it("reads the components imported and the variant values their JSX sets", () => {
         const result = scan({
             "src/app.tsx": `
-                import { Button } from "@pureform/solid/button";
-                import { Checkbox } from "@pureform/solid/checkbox";
-                import * as Chip from "@pureform/react/chip";
+                import { Button } from "@pureform/solid-web/button";
+                import { Checkbox } from "@pureform/solid-web/checkbox";
+                import * as Chip from "@pureform/react-web/chip";
                 export const App = () => (
                     <>
                         <Button variant="filled" size={wide ? "large" : "small"} />
@@ -72,10 +72,10 @@ describe("scanUsage", () => {
     it("keeps every value of a component rendered with props it can't see", () => {
         const result = scan({
             "src/app.tsx": `
-                import { Button } from "@pureform/solid/button";
-                import { Fab } from "@pureform/solid/fab";
-                import { IconButton } from "@pureform/solid/icon-button";
-                import { Dialog } from "@pureform/solid/dialog";
+                import { Button } from "@pureform/solid-web/button";
+                import { Fab } from "@pureform/solid-web/fab";
+                import { IconButton } from "@pureform/solid-web/icon-button";
+                import { Dialog } from "@pureform/solid-web/dialog";
                 import { Dynamic } from "@solidjs/web";
                 export const App = (props) => (
                     <>
@@ -102,8 +102,8 @@ describe("scanUsage", () => {
     it("maps a prop to the group it sets, and draws every entry a component draws", () => {
         const result = scan({
             "src/app.tsx": `
-                import { Text } from "@pureform/solid/text";
-                import { Select } from "@pureform/solid/select";
+                import { Text } from "@pureform/solid-web/text";
+                import { Select } from "@pureform/solid-web/select";
                 export const App = () => (
                     <>
                         <Text textStyle="bodyMedium" />
@@ -129,9 +129,9 @@ describe("scanUsage", () => {
     it("reads the registry hooks' names and selections", () => {
         const result = scan({
             "src/app.tsx": `
-                import { useClasses, useClassFactory } from "@pureform/solid";
-                import * as pf from "@pureform/react";
-                import { useComponent } from "@pureform/solid";
+                import { useClasses, useClassFactory } from "@pureform/solid-web";
+                import * as pf from "@pureform/react-web";
+                import { useComponent } from "@pureform/solid-web";
                 import { avatarAnatomy } from "@pureform/anatomy";
                 const a = useClasses("card", () => ({ variant: "elevated", tokens: {} }));
                 const b = pf.useClasses("text", { style: props.style });
@@ -164,8 +164,8 @@ describe("scanUsage", () => {
     it("adds the values the provider's defaults set, and keeps every value when it can't read them", () => {
         const files = (defaults: string) => ({
             "src/app.tsx": `
-                import { PureformProvider } from "@pureform/solid";
-                import { Button } from "@pureform/solid/button";
+                import { PureformProvider } from "@pureform/solid-web";
+                import { Button } from "@pureform/solid-web/button";
                 export const App = () => (
                     <PureformProvider registry={registry} defaults={${defaults}}>
                         <Button />
@@ -200,8 +200,8 @@ describe("scanUsage", () => {
     it("drops the ripple only when every provider and component passes an indication with no layer", () => {
         const files = (provider: string, button = "") => ({
             "src/app.tsx": `
-                import { PureformProvider, noIndication, materialIndication, defineIndication, useIndication } from "@pureform/solid";
-                import { Button } from "@pureform/solid/button";
+                import { PureformProvider, noIndication, materialIndication, defineIndication, useIndication } from "@pureform/solid-web";
+                import { Button } from "@pureform/solid-web/button";
                 export const App = () => (
                     <PureformProvider registry={registry} ${provider}>
                         <Button ${button} />
@@ -255,7 +255,7 @@ describe("scanUsage", () => {
         expect(
             scan({
                 "src/app.tsx": `
-                    import { useIndication } from "@pureform/react";
+                    import { useIndication } from "@pureform/react-web";
                     const surface = useIndication(source);
                 `,
             }).usage?.components,
@@ -263,7 +263,7 @@ describe("scanUsage", () => {
         expect(
             scan({
                 "src/app.tsx": `
-                    import { useComponent } from "@pureform/solid";
+                    import { useComponent } from "@pureform/solid-web";
                     import { chipAnatomy } from "@pureform/anatomy";
                     const scope = useComponent(chipAnatomy, { selection: () => ({}) });
                 `,
@@ -292,11 +292,11 @@ describe("scanUsage", () => {
         const result = scan(
             {
                 "src/app.tsx": `import "../shared/ui"; import "./missing";`,
-                "src/app.spec.tsx": `import { Button } from "@pureform/solid/button";`,
-                "shared/ui.tsx": `import { Chip } from "@pureform/solid/chip"; <Chip />;`,
-                "other/unused.tsx": `import { Fab } from "@pureform/solid/fab";`,
-                "src/node_modules/x/index.ts": `import { Tabs } from "@pureform/solid/tabs";`,
-                ".pureform/index.ts": `import { Text } from "@pureform/solid/text";`,
+                "src/app.spec.tsx": `import { Button } from "@pureform/solid-web/button";`,
+                "shared/ui.tsx": `import { Chip } from "@pureform/solid-web/chip"; <Chip />;`,
+                "other/unused.tsx": `import { Fab } from "@pureform/solid-web/fab";`,
+                "src/node_modules/x/index.ts": `import { Tabs } from "@pureform/solid-web/tabs";`,
+                ".pureform/index.ts": `import { Text } from "@pureform/solid-web/text";`,
             },
             ["src"],
         );
@@ -311,9 +311,9 @@ describe("scanUsage", () => {
     it("ignores type-only imports and the bindings' internals", () => {
         const result = scan({
             "src/app.ts": `
-                import type { ButtonProps } from "@pureform/solid/button";
-                import { type ChipProps } from "@pureform/solid/chip";
-                import { normalizeSolidProps } from "@pureform/solid/internal/props";
+                import type { ButtonProps } from "@pureform/solid-web/button";
+                import { type ChipProps } from "@pureform/solid-web/chip";
+                import { normalizeSolidProps } from "@pureform/solid-web/internal/props";
                 const a: typeof Fab = 1;
             `,
         });
@@ -323,12 +323,12 @@ describe("scanUsage", () => {
     it.each([
         [
             "a hook's name it can't read",
-            `import { useClasses } from "@pureform/solid"; useClasses(name);`,
+            `import { useClasses } from "@pureform/solid-web"; useClasses(name);`,
             "calls useClasses with a component name the scan can't read",
         ],
         [
             "a factory hook's name it can't read",
-            `import { useClassFactory } from "@pureform/react"; useClassFactory(\`\${x}\`);`,
+            `import { useClassFactory } from "@pureform/react-web"; useClassFactory(\`\${x}\`);`,
             "calls useClassFactory with a component name",
         ],
         [
@@ -338,17 +338,17 @@ describe("scanUsage", () => {
         ],
         [
             "the registry hooks re-exported",
-            `export { useClasses } from "@pureform/solid";`,
-            "re-exports @pureform/solid's registry hooks",
+            `export { useClasses } from "@pureform/solid-web";`,
+            "re-exports @pureform/solid-web's registry hooks",
         ],
         [
             "a component it doesn't know",
-            `import { Hologram } from "@pureform/solid/hologram";`,
-            "imports @pureform/solid/hologram, which pruning doesn't know",
+            `import { Hologram } from "@pureform/solid-web/hologram";`,
+            "imports @pureform/solid-web/hologram, which pruning doesn't know",
         ],
         [
             "an anatomy it can't name",
-            `import { useComponent } from "@pureform/solid"; useComponent(mine, {});`,
+            `import { useComponent } from "@pureform/solid-web"; useComponent(mine, {});`,
             "calls useComponent with an anatomy the scan can't name",
         ],
         ["a file that doesn't parse", `const = ;`, "doesn't parse"],

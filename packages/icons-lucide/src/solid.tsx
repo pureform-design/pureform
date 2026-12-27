@@ -1,4 +1,4 @@
-import { useIconStyle } from "@pureform/solid";
+import { useIconStyle } from "@pureform/solid-web";
 import { type JSX, dynamic } from "@solidjs/web";
 import { For, Show, createMemo, merge, omit } from "solid-js";
 

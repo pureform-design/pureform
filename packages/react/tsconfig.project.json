@@ -1,7 +1,6 @@
 {
     "compilerOptions": {
         "outDir": "./dist",
-        "jsx": "react-jsx",
-        "types": ["vite/client", "@vitest/browser-playwright"]
+        "jsx": "react-jsx"
     }
 }

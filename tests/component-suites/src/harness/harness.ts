@@ -5,7 +5,7 @@
 import type {
     InteractionState,
     MutableInteractionSource,
-} from "@pureform/solid";
+} from "@pureform/solid-web";
 
 import type { Scene, SceneProps } from "./scene";
 

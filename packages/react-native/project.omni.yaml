@@ -16,6 +16,7 @@ dependencies:
     - "@pureform/fsm-core"
     - "@pureform/fsm-react-native"
     - "@pureform/machines"
+    - "@pureform/react"
     - "@pureform/rn-adapter"
     - "@pureform/preset"
     - "@pureform/material"

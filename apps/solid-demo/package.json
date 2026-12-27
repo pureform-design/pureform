@@ -18,7 +18,7 @@
         "@pureform/material": "workspace:^",
         "@pureform/panda-adapter": "workspace:^",
         "@pureform/preset": "workspace:^",
-        "@pureform/solid": "workspace:^",
+        "@pureform/solid-web": "workspace:^",
         "@pureform/styling": "workspace:^",
         "@pureform/styling-web": "workspace:^",
         "@pureform/theme": "workspace:^",

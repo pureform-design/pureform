@@ -6,10 +6,7 @@
 // `:focus-visible`: a hardware keyboard or a TV remote moving focus shows the focus indicator, and
 // a touch or a click that focuses as it presses doesn't.
 
-import {
-    createInteractionSource,
-    IDLE_INTERACTION_STATE,
-} from "@pureform/binding-core/interaction";
+import { IDLE_INTERACTION_STATE } from "@pureform/binding-core/interaction";
 import type {
     InteractionSource,
     InteractionState,
@@ -18,9 +15,9 @@ import type {
     PressOrigin,
 } from "@pureform/binding-core/interaction";
 import { InteractionEmitter } from "@pureform/machines/interaction";
+import { useInteractionSource, useInteractionState } from "@pureform/react";
 import type { State } from "@pureform/rn-adapter/factory";
 import {
-    useCallback,
     useEffect,
     useMemo,
     useRef,
@@ -28,24 +25,7 @@ import {
     useSyncExternalStore,
 } from "react";
 
-/** A stable interaction source, the same on every render: share it between components
- *  (`interactionSource={source}`), observe it with `useInteractionState`, or emit to it. */
-export function useInteractionSource(): MutableInteractionSource {
-    return useState(createInteractionSource)[0];
-}
-
-/** What a source's interactions add up to, following each change: hovered, focused, pressed,
- *  dragged. */
-export function useInteractionState(
-    source: InteractionSource,
-): InteractionState {
-    const subscribe = useCallback(
-        (onChange: () => void) => source.subscribe(() => onChange()),
-        [source],
-    );
-    const read = () => source.state;
-    return useSyncExternalStore(subscribe, read, read);
-}
+export { useInteractionSource, useInteractionState };
 
 /** How long after a pointer press ends a focus still counts as following it: a browser focuses
  *  a tapped element once the touch has ended. */

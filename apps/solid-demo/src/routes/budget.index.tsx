@@ -1,9 +1,9 @@
 import { css } from "$css";
-import { Avatar } from "@pureform/solid/avatar";
-import { Button } from "@pureform/solid/button";
-import { Card } from "@pureform/solid/card";
-import { LinearProgress } from "@pureform/solid/linear-progress";
-import { Text } from "@pureform/solid/text";
+import { Avatar } from "@pureform/solid-web/avatar";
+import { Button } from "@pureform/solid-web/button";
+import { Card } from "@pureform/solid-web/card";
+import { LinearProgress } from "@pureform/solid-web/linear-progress";
+import { Text } from "@pureform/solid-web/text";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute, useNavigate } from "@tanstack/solid-router";
 import { For } from "solid-js";

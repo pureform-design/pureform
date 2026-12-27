@@ -147,7 +147,7 @@ describe("withPureform with several targets", () => {
         const root = tempApp("chip", "divider");
         writeTree(root, {
             "main.ts": `import { registry } from "virtual:pureform/registry";\nexport const names = registry.names;\nexport const classes = [];\nexport const themes = [];\n`,
-            "src/ui.tsx": `import { Chip } from "@pureform/solid/chip";\nexport const ui = <Chip variant="assist" />;\n`,
+            "src/ui.tsx": `import { Chip } from "@pureform/solid-web/chip";\nexport const ui = <Chip variant="assist" />;\n`,
         });
         const config = await withPureform(
             { projectRoot: root },

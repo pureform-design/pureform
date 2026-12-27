@@ -8,19 +8,19 @@ import type { ComponentSubpath } from "./usage";
 // The bindings' component sources, by path from this folder.
 const SOURCES = import.meta.glob<string>(
     [
-        "../../{solid,react,react-native}/src/*/*.{ts,tsx}",
-        "../../{solid,react,react-native}/src/{navigation,text-input,single-part,progress,calendar-parts,calendar}.tsx",
-        "!../../{solid,react,react-native}/src/*/*.spec.*",
+        "../../{solid-web,react-web,react-native}/src/*/*.{ts,tsx}",
+        "../../{solid-web,react-web,react-native}/src/{navigation,text-input,single-part,progress,calendar-parts,calendar}.tsx",
+        "!../../{solid-web,react-web,react-native}/src/*/*.spec.*",
     ],
     { query: "?raw", import: "default", eager: true },
 );
 
 const PACKAGES = import.meta.glob<{ exports: Record<string, unknown> }>(
-    "../../{solid,react,react-native}/package.json",
+    "../../{solid-web,react-web,react-native}/package.json",
     { import: "default", eager: true },
 );
 
-type Binding = "solid" | "react" | "react-native";
+type Binding = "solid-web" | "react-web" | "react-native";
 
 // The registry selection each entry of each component gets from its props.
 const select = (
@@ -200,7 +200,7 @@ const anatomyNames = new Map(
 
 describe("COMPONENT_USAGE", () => {
     it("names every component subpath both bindings export", () => {
-        for (const binding of ["solid", "react"]) {
+        for (const binding of ["solid-web", "react-web"]) {
             const exports = Object.keys(
                 PACKAGES[`../../${binding}/package.json`]!.exports,
             )
@@ -290,7 +290,7 @@ describe("COMPONENT_USAGE", () => {
         }
     });
 
-    for (const binding of ["solid", "react"] as const) {
+    for (const binding of ["solid-web", "react-web"] as const) {
         it(`lists every entry the ${binding} components draw`, () => {
             for (const [subpath, { entries }] of Object.entries(
                 COMPONENT_USAGE,
@@ -317,7 +317,7 @@ describe("COMPONENT_USAGE", () => {
         });
     }
 
-    for (const binding of ["solid", "react", "react-native"] as const) {
+    for (const binding of ["solid-web", "react-web", "react-native"] as const) {
         it(`sets no listed group from anything but its own prop in the ${binding} components`, () => {
             for (const [subpath, { entries }] of Object.entries(
                 COMPONENT_USAGE,

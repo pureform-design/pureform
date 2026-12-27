@@ -1,9 +1,9 @@
 import { css } from "$css";
-import { Avatar } from "@pureform/solid/avatar";
-import { Card } from "@pureform/solid/card";
-import { List } from "@pureform/solid/list";
-import { Separator } from "@pureform/solid/separator";
-import { Text } from "@pureform/solid/text";
+import { Avatar } from "@pureform/solid-web/avatar";
+import { Card } from "@pureform/solid-web/card";
+import { List } from "@pureform/solid-web/list";
+import { Separator } from "@pureform/solid-web/separator";
+import { Text } from "@pureform/solid-web/text";
 import { createFileRoute } from "@tanstack/solid-router";
 
 import { APPS } from "../apps";

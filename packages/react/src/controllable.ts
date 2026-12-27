@@ -1,7 +1,6 @@
-// Controlled and uncontrolled state mapped onto a Zag machine's props. Zag names them the same way
-// (`checked`, `defaultChecked`, `onCheckedChange`); this reads the default once, warns in
-// development when the value prop switches between defined and `undefined`, and adds
-// `reason: "reset"` to the callbacks a form reset causes.
+// Controlled and uncontrolled state mapped onto a machine's props (`checked`, `defaultChecked`,
+// `onCheckedChange`); reads the default once, warns in development when the value prop switches
+// between defined and `undefined`, and adds `reason: "reset"` to callbacks caused by a reset.
 
 import {
     controllableNames,
@@ -33,17 +32,15 @@ export interface ControllableState<N extends string, T, D extends object> {
     readonly defaultValue: T | undefined;
     /** Whether the value prop is defined. */
     readonly controlled: boolean;
-    /** What a form reset should show: the controlled value, else the default. */
+    /** What a reset should show: the controlled value, else the default. */
     readonly resetsTo: T | undefined;
     /** The machine's props, to spread into `useMachine`'s: the value, the default read once, and
      *  a stable callback that calls the latest `on*Change`, with `reason` added during a reset. */
     readonly machineProps: ControllableMachineProps<N, T, D>;
-    /** For the form's `reset` event (`useFormReset`'s `onBeforeReset`): until the next task,
-     *  callbacks the machine's own reset causes report `reason: "reset"` when uncontrolled, and
-     *  are dropped when controlled, since Zag resets to the value at creation. Stable. */
+    /** Marks callbacks caused by an upcoming reset until the next task as `reason: "reset"` when
+     *  uncontrolled, or drops them when controlled. Stable. */
     readonly beforeReset: () => void;
-    /** Runs `update` (sending the machine the default, in `useFormReset`'s `onReset`) so the
-     *  callbacks it causes report `reason: "reset"`. Stable. */
+    /** Runs `update` so callbacks it causes report `reason: "reset"`. Stable. */
     readonly reset: (update: () => void) => void;
 }
 
