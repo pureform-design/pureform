@@ -1064,17 +1064,18 @@ describe.each([animated, reanimated])(
             await open("full", "ltr", ["2026-07-15"]);
             const grid = byTestId("pf-date-picker-grid");
             const container = grid.parentElement!.parentElement!;
-            await until(() => container.style.overflow === "hidden");
+            await until(() => {
+                expect(container.style.overflow).toBe("hidden");
+            });
             const initialHeight = parseFloat(container.style.height);
             expect(initialHeight).toBeGreaterThan(0);
 
             await interact(() => userEvent.click(next()));
-            await until(
-                () => parseFloat(container.style.height) > initialHeight,
-            );
-            expect(parseFloat(container.style.height)).toBeGreaterThan(
-                initialHeight,
-            );
+            await until(() => {
+                expect(parseFloat(container.style.height)).toBeGreaterThan(
+                    initialHeight,
+                );
+            });
         });
     },
 );
