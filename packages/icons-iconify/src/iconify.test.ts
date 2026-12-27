@@ -1,5 +1,5 @@
-import { IconPartContext } from "@pureform/react-web";
 import { IconSlot } from "@pureform/react-native";
+import { IconPartContext } from "@pureform/react-web";
 import { cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -38,8 +38,8 @@
     "dependencies": {},
     "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
-        "@pureform/react-web": "workspace:^",
         "@pureform/react-native": "workspace:^",
+        "@pureform/react-web": "workspace:^",
         "@pureform/solid-web": "workspace:^",
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
@@ -61,8 +61,8 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "@pureform/react-web": "workspace:^",
         "@pureform/react-native": "workspace:^",
+        "@pureform/react-web": "workspace:^",
         "@pureform/solid-web": "workspace:^",
         "@solidjs/web": "catalog:peers",
         "react": "catalog:peers",

@@ -1,7 +1,10 @@
 // The Solid harness: mounts and hydrates scenes with `@solidjs/web`, and sets props through a
 // signal, as an owner would.
 
-import { createInteractionSource, useInteractionState } from "@pureform/solid-web";
+import {
+    createInteractionSource,
+    useInteractionState,
+} from "@pureform/solid-web";
 import type { MutableInteractionSource } from "@pureform/solid-web";
 import { hydrate, render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
