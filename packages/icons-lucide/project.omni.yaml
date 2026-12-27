@@ -9,8 +9,8 @@ dependencies:
     - "@pureform/tsconfig"
     - "@pureform/vite-config"
     - "@pureform/vitest-config"
-    - "@pureform/react"
-    - "@pureform/solid"
+    - "@pureform/react-web"
+    - "@pureform/solid-web"
     - "@pureform/react-native"
 
 tasks:

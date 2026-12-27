@@ -218,7 +218,9 @@ describe("this repository", () => {
         const core = releasePaths(groups, CORE_PACKAGE);
         for (const [name, path] of [
             ["@pureform/solid", "packages/solid"],
+            ["@pureform/solid-web", "packages/solid-web"],
             ["@pureform/react", "packages/react"],
+            ["@pureform/react-web", "packages/react-web"],
             ["@pureform/react-native", "packages/react-native"],
         ] as const) {
             expect(byName.get(name)).toMatchObject({

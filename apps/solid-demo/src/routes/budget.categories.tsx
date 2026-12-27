@@ -1,11 +1,11 @@
 import { css } from "$css";
-import { Avatar } from "@pureform/solid/avatar";
-import { Button } from "@pureform/solid/button";
-import { Card } from "@pureform/solid/card";
-import { LinearProgress } from "@pureform/solid/linear-progress";
-import { List } from "@pureform/solid/list";
-import { SupportingText } from "@pureform/solid/supporting-text";
-import { Text } from "@pureform/solid/text";
+import { Avatar } from "@pureform/solid-web/avatar";
+import { Button } from "@pureform/solid-web/button";
+import { Card } from "@pureform/solid-web/card";
+import { LinearProgress } from "@pureform/solid-web/linear-progress";
+import { List } from "@pureform/solid-web/list";
+import { SupportingText } from "@pureform/solid-web/supporting-text";
+import { Text } from "@pureform/solid-web/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createFileRoute, useNavigate } from "@tanstack/solid-router";
 import { createMemo, createSignal, For } from "solid-js";

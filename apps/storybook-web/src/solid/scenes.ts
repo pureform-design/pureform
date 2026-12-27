@@ -3,10 +3,10 @@
 // suites' `ToastScene` and `GridListScene`). No JSX, like the adapter; Solid's compiler still
 // reads this folder.
 
-import { Button } from "@pureform/solid/button";
-import { GridList as SolidGridList } from "@pureform/solid/grid-list";
-import { createToaster, Toaster } from "@pureform/solid/toast";
-import type { ToastData } from "@pureform/solid/toast";
+import { Button } from "@pureform/solid-web/button";
+import { GridList as SolidGridList } from "@pureform/solid-web/grid-list";
+import { createToaster, Toaster } from "@pureform/solid-web/toast";
+import type { ToastData } from "@pureform/solid-web/toast";
 import type { JSX } from "@solidjs/web";
 import { createComponent, For, merge, omit, untrack } from "solid-js";
 

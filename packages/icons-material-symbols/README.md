@@ -19,7 +19,7 @@ import {
     MaterialSymbol,
     adaptMaterialSymbol,
 } from "@pureform/icons-material-symbols/react";
-import { Button } from "@pureform/react/button";
+import { Button } from "@pureform/react-web/button";
 
 const HomeIcon = adaptMaterialSymbol("home");
 
@@ -40,7 +40,7 @@ import {
     MaterialSymbol,
     adaptMaterialSymbol,
 } from "@pureform/icons-material-symbols/solid";
-import { Button } from "@pureform/solid/button";
+import { Button } from "@pureform/solid-web/button";
 
 const HomeIcon = adaptMaterialSymbol("home");
 

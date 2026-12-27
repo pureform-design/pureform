@@ -44,8 +44,10 @@ export const CORE_PACKAGES = [
     "@pureform/preset",
     "@pureform/react",
     "@pureform/react-native",
+    "@pureform/react-web",
     "@pureform/rn-adapter",
     "@pureform/solid",
+    "@pureform/solid-web",
     "@pureform/styling",
     "@pureform/styling-web",
     "@pureform/tailwind-adapter",
@@ -58,7 +60,9 @@ export const CORE_PACKAGES = [
 /** The framework binding packages, released as followers on the core train. */
 export const BINDING_PACKAGES = [
     "@pureform/solid",
+    "@pureform/solid-web",
     "@pureform/react",
+    "@pureform/react-web",
     "@pureform/react-native",
 ] as const;
 

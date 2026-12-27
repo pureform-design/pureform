@@ -1,6 +1,6 @@
-import { Button } from "@pureform/react/button";
-import { GridList as ReactGridList } from "@pureform/react/grid-list";
-import { createToaster, Toaster } from "@pureform/react/toast";
+import { Button } from "@pureform/react-web/button";
+import { GridList as ReactGridList } from "@pureform/react-web/grid-list";
+import { createToaster, Toaster } from "@pureform/react-web/toast";
 
 import { gridListScene, toastScene } from "./scene-builders";
 

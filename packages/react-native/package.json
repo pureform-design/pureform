@@ -368,7 +368,8 @@
         "@pureform/binding-core": "workspace:^",
         "@pureform/fsm-core": "workspace:^",
         "@pureform/fsm-react-native": "workspace:^",
-        "@pureform/machines": "workspace:^"
+        "@pureform/machines": "workspace:^",
+        "@pureform/react": "workspace:^"
     },
     "devDependencies": {
         "@pureform/core": "workspace:^",

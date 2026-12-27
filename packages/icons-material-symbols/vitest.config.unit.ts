@@ -16,7 +16,7 @@ export default mergeConfig(mergeConfig(baseConfig, unitTestConfig), {
         solid({
             include: [
                 /\/solid(?:\.test)?\.tsx$/,
-                /\/packages\/solid\/(?:src|dist)\/.*\.[jt]sx$/,
+                /\/packages\/solid-web\/(?:src|dist)\/.*\.[jt]sx$/,
             ],
         }),
     ],

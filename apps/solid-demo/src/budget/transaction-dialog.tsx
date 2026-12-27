@@ -2,12 +2,12 @@
 // single-flight response refreshes every budget query the page shows).
 
 import { css } from "$css";
-import { Button } from "@pureform/solid/button";
-import { Dialog } from "@pureform/solid/dialog";
-import { DockedDatePicker } from "@pureform/solid/docked-date-picker";
-import { Select } from "@pureform/solid/select";
-import { TextArea } from "@pureform/solid/text-area";
-import { TextField } from "@pureform/solid/text-field";
+import { Button } from "@pureform/solid-web/button";
+import { Dialog } from "@pureform/solid-web/dialog";
+import { DockedDatePicker } from "@pureform/solid-web/docked-date-picker";
+import { Select } from "@pureform/solid-web/select";
+import { TextArea } from "@pureform/solid-web/text-area";
+import { TextField } from "@pureform/solid-web/text-field";
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
 import { createSignal, Show, untrack } from "solid-js";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useIconStyle } from "@pureform/react";
+import { useIconStyle } from "@pureform/react-web";
 import {
     type CSSProperties,
     type ComponentType,

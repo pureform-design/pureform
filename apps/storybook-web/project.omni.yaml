@@ -8,8 +8,8 @@ dependencies:
   append:
     - "@pureform/tsconfig"
     - "@pureform/vitest-config"
-    - "@pureform/solid"
-    - "@pureform/react"
+    - "@pureform/solid-web"
+    - "@pureform/react-web"
     - "@pureform/react-native"
     - "@pureform/rn-adapter"
     - "@pureform/styling"

@@ -3,7 +3,7 @@
 // (the cookie, read on the server), so the server renders the page as it will hydrate.
 
 import { css } from "$css";
-import { PureformProvider } from "@pureform/solid";
+import { PureformProvider } from "@pureform/solid-web";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo } from "solid-js";
 

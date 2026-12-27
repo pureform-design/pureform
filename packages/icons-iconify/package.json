@@ -38,9 +38,9 @@
     "dependencies": {},
     "devDependencies": {
         "@pureform/oxlint-config": "workspace:^",
-        "@pureform/react": "workspace:^",
+        "@pureform/react-web": "workspace:^",
         "@pureform/react-native": "workspace:^",
-        "@pureform/solid": "workspace:^",
+        "@pureform/solid-web": "workspace:^",
         "@pureform/tsconfig": "workspace:^",
         "@pureform/vite-config": "workspace:^",
         "@pureform/vitest-config": "workspace:^",
@@ -62,9 +62,9 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "@pureform/react": "workspace:^",
+        "@pureform/react-web": "workspace:^",
         "@pureform/react-native": "workspace:^",
-        "@pureform/solid": "workspace:^",
+        "@pureform/solid-web": "workspace:^",
         "@solidjs/web": "catalog:peers",
         "react": "catalog:peers",
         "react-native": "catalog:peers",
@@ -72,13 +72,13 @@
         "solid-js": "catalog:peers"
     },
     "peerDependenciesMeta": {
-        "@pureform/react": {
+        "@pureform/react-web": {
             "optional": true
         },
         "@pureform/react-native": {
             "optional": true
         },
-        "@pureform/solid": {
+        "@pureform/solid-web": {
             "optional": true
         },
         "@solidjs/web": {

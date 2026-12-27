@@ -6,7 +6,17 @@ const SOURCE_VERSION_REPLACE = 'export const VERSION = "{{version}}";';
 
 const FOLLOWER_NPM_GROUPS = [
     { id: "npm-solid", group: "@pureform/solid", dir: "packages/solid" },
+    {
+        id: "npm-solid-web",
+        group: "@pureform/solid-web",
+        dir: "packages/solid-web",
+    },
     { id: "npm-react", group: "@pureform/react", dir: "packages/react" },
+    {
+        id: "npm-react-web",
+        group: "@pureform/react-web",
+        dir: "packages/react-web",
+    },
     {
         id: "npm-react-native",
         group: "@pureform/react-native",
@@ -119,7 +129,9 @@ export default defineConfig(githubActions(), {
                         "packages/utils/**",
                         "packages/web-contracts/**",
                         "packages/solid/**",
+                        "packages/solid-web/**",
                         "packages/react/**",
+                        "packages/react-web/**",
                         "packages/react-native/**",
                         "packages/icons-material-symbols/**",
                         "packages/icons-lucide/**",
@@ -298,6 +310,22 @@ export default defineConfig(githubActions(), {
                     rollup: true,
                 },
             },
+            "@pureform/solid-web": {
+                role: "follower",
+                follows: "core",
+                tag: "{{groupBaseName}}-v{{version}}",
+                files: [
+                    {
+                        path: "packages/solid-web/package.json",
+                        kind: "manifest",
+                    },
+                ],
+                changelog: {
+                    path: "packages/solid-web/CHANGELOG.md",
+                    scope: ["packages/solid-web/**"],
+                    rollup: true,
+                },
+            },
             "@pureform/react": {
                 role: "follower",
                 follows: "core",
@@ -308,6 +336,22 @@ export default defineConfig(githubActions(), {
                 changelog: {
                     path: "packages/react/CHANGELOG.md",
                     scope: ["packages/react/**"],
+                    rollup: true,
+                },
+            },
+            "@pureform/react-web": {
+                role: "follower",
+                follows: "core",
+                tag: "{{groupBaseName}}-v{{version}}",
+                files: [
+                    {
+                        path: "packages/react-web/package.json",
+                        kind: "manifest",
+                    },
+                ],
+                changelog: {
+                    path: "packages/react-web/CHANGELOG.md",
+                    scope: ["packages/react-web/**"],
                     rollup: true,
                 },
             },

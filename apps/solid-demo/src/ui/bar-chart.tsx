@@ -3,8 +3,8 @@
 // reduced motion), and take their colors, corners, gaps, and type from the theme.
 
 import { css, cx } from "$css";
-import { Separator } from "@pureform/solid/separator";
-import { Text } from "@pureform/solid/text";
+import { Separator } from "@pureform/solid-web/separator";
+import { Text } from "@pureform/solid-web/text";
 import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
 

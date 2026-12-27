@@ -11,13 +11,8 @@ import {
     droppedFocusIndicatorMessage,
     dropsFocusIndicator,
 } from "@pureform/binding-core/indication";
-import {
-    createInteractionSource as createSource,
-    IDLE_INTERACTION_STATE,
-} from "@pureform/binding-core/interaction";
 import type {
     InteractionSource,
-    InteractionState,
     MutableInteractionSource,
 } from "@pureform/binding-core/interaction";
 import { systemReducedMotion } from "@pureform/binding-web";
@@ -36,7 +31,7 @@ import type {
 } from "@pureform/binding-web/indication";
 import { normalizeSolidProps } from "@pureform/fsm-solid-web";
 import { InteractionEmitter } from "@pureform/machines/interaction";
-import { isDev, isServer } from "@solidjs/web";
+import { isDev } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import {
     type Accessor,
@@ -51,30 +46,7 @@ import {
 import { usePureform } from "./provider";
 import type { PureformState } from "./provider";
 
-/** A stable interaction source, to share between components (`interactionSource={source}`),
- *  observe with `useInteractionState`, or emit to. Call it once, in a component's setup. */
-export const createInteractionSource = (): MutableInteractionSource =>
-    createSource();
-
-/** What a source's interactions add up to, following each change: hovered, focused, pressed,
- *  dragged. Idle on the server. */
-export function useInteractionState(
-    source: InteractionSource,
-): Accessor<InteractionState> {
-    // The same nodes on the server, where nothing emits, so hydration finds them.
-    const [state, setState] = createSignal(
-        isServer ? IDLE_INTERACTION_STATE : source.state,
-        { ownedWrite: true },
-    );
-    createEffect(
-        () => source,
-        (current) => {
-            setState(current.state);
-            return current.subscribe((_, next) => setState(next));
-        },
-    );
-    return state;
-}
+export { createInteractionSource, useInteractionState } from "@pureform/solid";
 
 const checked = new WeakSet<Indication>();
 

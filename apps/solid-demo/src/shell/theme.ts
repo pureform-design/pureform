@@ -6,12 +6,12 @@ import {
     defineIndication,
     materialIndication,
     noIndication,
-} from "@pureform/solid";
+} from "@pureform/solid-web";
 import type {
     Indication,
     ProviderTheme,
     ThemeOverrides,
-} from "@pureform/solid";
+} from "@pureform/solid-web";
 
 import { COLORS } from "../lib/settings";
 import type { Settings } from "../lib/settings";

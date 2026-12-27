@@ -3,17 +3,17 @@
 // own layout, so it stays put while the apps navigate.
 
 import { css } from "$css";
-import { PureformProvider } from "@pureform/solid";
-import { Avatar } from "@pureform/solid/avatar";
-import { Button } from "@pureform/solid/button";
-import { ChipSet } from "@pureform/solid/chip-set";
-import { ColorPicker } from "@pureform/solid/color-picker";
-import { Fab } from "@pureform/solid/fab";
-import { IconButton } from "@pureform/solid/icon-button";
-import { List } from "@pureform/solid/list";
-import { SideSheet } from "@pureform/solid/side-sheet";
-import { Tabs } from "@pureform/solid/tabs";
-import { Text } from "@pureform/solid/text";
+import { PureformProvider } from "@pureform/solid-web";
+import { Avatar } from "@pureform/solid-web/avatar";
+import { Button } from "@pureform/solid-web/button";
+import { ChipSet } from "@pureform/solid-web/chip-set";
+import { ColorPicker } from "@pureform/solid-web/color-picker";
+import { Fab } from "@pureform/solid-web/fab";
+import { IconButton } from "@pureform/solid-web/icon-button";
+import { List } from "@pureform/solid-web/list";
+import { SideSheet } from "@pureform/solid-web/side-sheet";
+import { Tabs } from "@pureform/solid-web/tabs";
+import { Text } from "@pureform/solid-web/text";
 import type { JSX } from "@solidjs/web";
 import { useLocation } from "@tanstack/solid-router";
 import {

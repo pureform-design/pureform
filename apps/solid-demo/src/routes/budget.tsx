@@ -1,12 +1,12 @@
 import { css } from "$css";
-import { AppBar } from "@pureform/solid/app-bar";
-import { Button } from "@pureform/solid/button";
-import { Dialog } from "@pureform/solid/dialog";
-import { Fab } from "@pureform/solid/fab";
-import { IconButton } from "@pureform/solid/icon-button";
-import { NavigationBar } from "@pureform/solid/navigation-bar";
-import { NavigationRail } from "@pureform/solid/navigation-rail";
-import { Snackbar } from "@pureform/solid/snackbar";
+import { AppBar } from "@pureform/solid-web/app-bar";
+import { Button } from "@pureform/solid-web/button";
+import { Dialog } from "@pureform/solid-web/dialog";
+import { Fab } from "@pureform/solid-web/fab";
+import { IconButton } from "@pureform/solid-web/icon-button";
+import { NavigationBar } from "@pureform/solid-web/navigation-bar";
+import { NavigationRail } from "@pureform/solid-web/navigation-rail";
+import { Snackbar } from "@pureform/solid-web/snackbar";
 import { useMutation, useQueryClient } from "@tanstack/solid-query";
 import {
     Outlet,

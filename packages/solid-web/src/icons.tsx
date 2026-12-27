@@ -1,39 +1,28 @@
 // Runtime icon context and `useIcon` hook for Solid. Kept in a dedicated context separate from
 // `PureformContext` so switching themes never re-runs components using icons.
 
-import {
-    EMPTY_PROVIDER_ICONS,
-    isResolvedIcon,
-    lookupProviderIcon,
-} from "@pureform/binding-core";
+import { isResolvedIcon, lookupProviderIcon } from "@pureform/binding-core";
 import type {
     IconComponentName,
     IconRenderProps,
     IconRoleFor,
-    ProviderIcons,
 } from "@pureform/binding-core";
 import { cssIconStyle } from "@pureform/binding-web";
+import {
+    IconContext,
+    type SolidIconOverride,
+    type SolidProviderIcons,
+} from "@pureform/solid";
 import type { ResolvedIcon } from "@pureform/styling";
 import { hasCssIcon } from "@pureform/styling-web";
 import type { JSX } from "@solidjs/web";
-import { type Accessor, createContext, For, useContext } from "solid-js";
+import { type Accessor, For, useContext } from "solid-js";
 
 import { useIconStyle } from "./icon-style";
 import { usePureform } from "./provider";
 
-/** A runtime icon override in Solid: a component or render function receiving `IconRenderProps`,
- *  or portable `ResolvedIcon` data. Solid JSX elements are single-instance DOM nodes, so provider
- *  overrides use functions (`() => <MyIcon />`) to give each consumer its own reactive instance. */
-export type SolidIconOverride =
-    | ((props: IconRenderProps) => JSX.Element)
-    | ResolvedIcon;
-
-/** Runtime icon map accepted by `<PureformProvider icons={...}>` in Solid. */
-export type SolidProviderIcons = ProviderIcons<SolidIconOverride>;
-
-export const IconContext = createContext<Accessor<SolidProviderIcons>>(
-    () => EMPTY_PROVIDER_ICONS as SolidProviderIcons,
-);
+export { IconContext };
+export type { SolidIconOverride, SolidProviderIcons };
 
 /** Options for `useIcon`. */
 export interface UseIconOptions extends IconRenderProps {

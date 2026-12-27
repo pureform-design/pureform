@@ -26,8 +26,8 @@ const RN_WEB = dirname(require.resolve("react-native-web/package.json"));
  *  package's. */
 const SOLID = [
     /\/src\/solid\/.*\.[jt]sx?$/,
-    /\/packages\/solid\/.*\.[jt]sx?$/,
-    /\/node_modules\/@pureform\/solid\/.*\.[jt]sx?$/,
+    /\/packages\/solid-web\/.*\.[jt]sx?$/,
+    /\/node_modules\/@pureform\/solid-web\/.*\.[jt]sx?$/,
 ];
 
 const WEB_EXTENSIONS = [

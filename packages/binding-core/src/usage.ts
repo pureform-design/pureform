@@ -420,10 +420,10 @@ export const COMPONENT_USAGE = {
 /** A component's subpath. */
 export type ComponentSubpath = keyof typeof COMPONENT_USAGE;
 
-/** The packages whose subpaths are components: `@pureform/solid/button` and so on. */
+/** The packages whose subpaths are components: `@pureform/solid-web/button` and so on. */
 export const BINDING_PACKAGES = [
-    "@pureform/solid",
-    "@pureform/react",
+    "@pureform/solid-web",
+    "@pureform/react-web",
     "@pureform/react-native",
 ] as const;
 

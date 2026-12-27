@@ -14,8 +14,8 @@ dependencies:
     - "@pureform/styling"
     - "@pureform/styling-web"
     - "@pureform/material"
-    - "@pureform/solid"
-    - "@pureform/react"
+    - "@pureform/solid-web"
+    - "@pureform/react-web"
     - "@pureform/generate"
     - "@pureform/css-adapter"
     - "@pureform/tailwind-adapter"
@@ -36,7 +36,9 @@ cache:
         - "../../tests/browser-e2e-tests/src/mirror.ts"
         # The suites run on the bindings' and machines' sources, not their builds.
         - "../../packages/solid/src/**/*"
+        - "../../packages/solid-web/src/**/*"
         - "../../packages/react/src/**/*"
+        - "../../packages/react-web/src/**/*"
         - "../../packages/machines/src/**/*"
         - "../../packages/component-cases/src/**/*"
 

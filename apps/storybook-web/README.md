@@ -156,8 +156,8 @@ A hook module exports any of:
 They resolve in this order, later wins:
 
 1. **shared**: `src/hooks.ts` (listed in `stories.config.ts`'s `hooks`), for every renderer;
-2. **per renderer**: the binding's `storybook` export (`@pureform/solid/storybook`,
-   `@pureform/react/storybook`, `@pureform/react-native/storybook`);
+2. **per renderer**: the binding's `storybook` export (`@pureform/solid-web/storybook`,
+   `@pureform/react-web/storybook`, `@pureform/react-native/storybook`);
 3. **per component**: the `hooks` modules and `args` of the component's entry in
    `stories.config.ts` (for example `src/components/<component>.ts`; none in this slice).
 

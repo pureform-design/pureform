@@ -4,9 +4,9 @@
 // forwarded props follow the args. A hand-written story, out of the generated ones; it runs in
 // the Solid project and skips the others.
 
-import { Button } from "@pureform/solid/button";
-import { CodeField } from "@pureform/solid/code-field";
-import * as solidHooks from "@pureform/solid/storybook";
+import { Button } from "@pureform/solid-web/button";
+import { CodeField } from "@pureform/solid-web/code-field";
+import * as solidHooks from "@pureform/solid-web/storybook";
 import type { Meta, StoryObj } from "@storybook/html-vite";
 import { expect, waitFor } from "storybook/test";
 

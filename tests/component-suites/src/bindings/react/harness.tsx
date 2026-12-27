@@ -4,8 +4,8 @@
 // state, as an owner would. React schedules its work as it would in an app (not in `act`), and
 // `settle` waits for it.
 
-import { useInteractionSource, useInteractionState } from "@pureform/react";
-import type { MutableInteractionSource } from "@pureform/react";
+import { useInteractionSource, useInteractionState } from "@pureform/react-web";
+import type { MutableInteractionSource } from "@pureform/react-web";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";

@@ -1,6 +1,43 @@
-// pureform's React Native bindings: the provider, the style registry's hooks, motion engines,
-// icons, indication and interaction sources, and what components build on. The components are
+// pureform's React Native bindings: re-exports the platform-agnostic `@pureform/react` runtime
+// (overriding wrapped items with their React Native versions), plus the native provider, style
+// registry hooks, motion engines, icons, indication, and interaction sources. The components are
 // at their own subpaths (`@pureform/react-native/button`, …).
+
+export {
+    createPartContext,
+    IconContext,
+    noIndication,
+    ProvidedTokensContext,
+    useInteractionSource,
+    useInteractionState,
+} from "@pureform/react";
+export type {
+    ChangeDetails,
+    ChangeReason,
+    Controllable,
+    ControllableMachineProps,
+    ControllableState,
+    Direction,
+    IconRenderProps,
+    IndicationContext,
+    IndicationTokens,
+    Interaction,
+    InteractionKinds,
+    InteractionSource,
+    InteractionState,
+    MaterialIndicationOptions,
+    MaterialRipple,
+    MotionSetting,
+    MutableInteractionSource,
+    PartContext,
+    PartStates,
+    PerInstance,
+    PointerKind,
+    ReactIconOverride,
+    ReactProviderIcons,
+    SlotKeyed,
+    Unstyled,
+} from "@pureform/react";
 
 export { animated, pressNow } from "./engine";
 export type {
@@ -23,7 +60,6 @@ export type {
     NativeProviderIcons,
     UseIconOptions,
 } from "./icons";
-export type { IconRenderProps } from "@pureform/binding-core";
 export {
     DEFAULT_INDICATION,
     materialIndication,
@@ -31,12 +67,7 @@ export {
     useIndication,
 } from "./indication";
 export type { SurfaceIndication, UseIndicationOptions } from "./indication";
-export {
-    FOCUS_AFTER_PRESS_MS,
-    focusFollowsPress,
-    useInteractionSource,
-    useInteractionState,
-} from "./interaction";
+export { FOCUS_AFTER_PRESS_MS, focusFollowsPress } from "./interaction";
 export type { PressableEvent, PressableHandlers } from "./interaction";
 export { useLayer } from "./layer";
 export type { StackingLayer } from "./layer";
@@ -126,32 +157,11 @@ export type {
     Overrides,
     Scheme,
 } from "@pureform/rn-adapter/factory";
-export type {
-    ChangeDetails,
-    ComponentDefaults,
-    Direction,
-    IconStyle,
-    MotionSetting,
-    PerInstance,
-} from "@pureform/binding-core";
-export {
-    defineIndication,
-    noIndication,
-} from "@pureform/binding-core/indication";
+export type { ComponentDefaults, IconStyle } from "@pureform/binding-core";
+export { defineIndication } from "@pureform/binding-core/indication";
 export type {
     Indication,
-    IndicationTokens,
-    MaterialIndicationOptions,
-    MaterialRipple,
     NativeIndicationComponent,
     NativeIndicationProps,
     NativeIndicationSurface,
 } from "@pureform/binding-core/indication";
-export type {
-    Interaction,
-    InteractionKinds,
-    InteractionSource,
-    InteractionState,
-    MutableInteractionSource,
-    PointerKind,
-} from "@pureform/binding-core/interaction";

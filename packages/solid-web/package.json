@@ -1,0 +1,474 @@
+{
+    "name": "@pureform/solid-web",
+    "version": "0.1.0-rc.10",
+    "description": "Solid 2 Web bindings for pureform",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/solid-web"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "solid": "./dist/index.jsx",
+            "import": "./dist/index.jsx"
+        },
+        "./button": {
+            "types": "./dist/button/index.d.ts",
+            "solid": "./dist/button.jsx",
+            "import": "./dist/button.jsx"
+        },
+        "./checkbox": {
+            "types": "./dist/checkbox/index.d.ts",
+            "solid": "./dist/checkbox.jsx",
+            "import": "./dist/checkbox.jsx"
+        },
+        "./chip": {
+            "types": "./dist/chip/index.d.ts",
+            "solid": "./dist/chip.jsx",
+            "import": "./dist/chip.jsx"
+        },
+        "./fab": {
+            "types": "./dist/fab/index.d.ts",
+            "solid": "./dist/fab.jsx",
+            "import": "./dist/fab.jsx"
+        },
+        "./fab-menu": {
+            "types": "./dist/fab-menu/index.d.ts",
+            "solid": "./dist/fab-menu.jsx",
+            "import": "./dist/fab-menu.jsx"
+        },
+        "./split-button": {
+            "types": "./dist/split-button/index.d.ts",
+            "solid": "./dist/split-button.jsx",
+            "import": "./dist/split-button.jsx"
+        },
+        "./copy-button": {
+            "types": "./dist/copy-button/index.d.ts",
+            "solid": "./dist/copy-button.jsx",
+            "import": "./dist/copy-button.jsx"
+        },
+        "./icon-button": {
+            "types": "./dist/icon-button/index.d.ts",
+            "solid": "./dist/icon-button.jsx",
+            "import": "./dist/icon-button.jsx"
+        },
+        "./button-group": {
+            "types": "./dist/button-group/index.d.ts",
+            "solid": "./dist/button-group.jsx",
+            "import": "./dist/button-group.jsx"
+        },
+        "./chip-set": {
+            "types": "./dist/chip-set/index.d.ts",
+            "solid": "./dist/chip-set.jsx",
+            "import": "./dist/chip-set.jsx"
+        },
+        "./selection-list": {
+            "types": "./dist/selection-list/index.d.ts",
+            "solid": "./dist/selection-list.jsx",
+            "import": "./dist/selection-list.jsx"
+        },
+        "./paginator": {
+            "types": "./dist/paginator/index.d.ts",
+            "solid": "./dist/paginator.jsx",
+            "import": "./dist/paginator.jsx"
+        },
+        "./radio-group": {
+            "types": "./dist/radio-group/index.d.ts",
+            "solid": "./dist/radio-group.jsx",
+            "import": "./dist/radio-group.jsx"
+        },
+        "./menu": {
+            "types": "./dist/menu/index.d.ts",
+            "solid": "./dist/menu.jsx",
+            "import": "./dist/menu.jsx"
+        },
+        "./dialog": {
+            "types": "./dist/dialog/index.d.ts",
+            "solid": "./dist/dialog.jsx",
+            "import": "./dist/dialog.jsx"
+        },
+        "./fullscreen-dialog": {
+            "types": "./dist/fullscreen-dialog/index.d.ts",
+            "solid": "./dist/fullscreen-dialog.jsx",
+            "import": "./dist/fullscreen-dialog.jsx"
+        },
+        "./bottom-sheet": {
+            "types": "./dist/bottom-sheet/index.d.ts",
+            "solid": "./dist/bottom-sheet.jsx",
+            "import": "./dist/bottom-sheet.jsx"
+        },
+        "./side-sheet": {
+            "types": "./dist/side-sheet/index.d.ts",
+            "solid": "./dist/side-sheet.jsx",
+            "import": "./dist/side-sheet.jsx"
+        },
+        "./drag-handle": {
+            "types": "./dist/drag-handle/index.d.ts",
+            "solid": "./dist/drag-handle.jsx",
+            "import": "./dist/drag-handle.jsx"
+        },
+        "./tooltip": {
+            "types": "./dist/tooltip/index.d.ts",
+            "solid": "./dist/tooltip.jsx",
+            "import": "./dist/tooltip.jsx"
+        },
+        "./rich-tooltip": {
+            "types": "./dist/rich-tooltip/index.d.ts",
+            "solid": "./dist/rich-tooltip.jsx",
+            "import": "./dist/rich-tooltip.jsx"
+        },
+        "./popover": {
+            "types": "./dist/popover/index.d.ts",
+            "solid": "./dist/popover.jsx",
+            "import": "./dist/popover.jsx"
+        },
+        "./carousel": {
+            "types": "./dist/carousel/index.d.ts",
+            "solid": "./dist/carousel.jsx",
+            "import": "./dist/carousel.jsx"
+        },
+        "./accordion": {
+            "types": "./dist/accordion/index.d.ts",
+            "solid": "./dist/accordion.jsx",
+            "import": "./dist/accordion.jsx"
+        },
+        "./tree": {
+            "types": "./dist/tree/index.d.ts",
+            "solid": "./dist/tree.jsx",
+            "import": "./dist/tree.jsx"
+        },
+        "./stepper": {
+            "types": "./dist/stepper/index.d.ts",
+            "solid": "./dist/stepper.jsx",
+            "import": "./dist/stepper.jsx"
+        },
+        "./grid-list": {
+            "types": "./dist/grid-list/index.d.ts",
+            "solid": "./dist/grid-list.jsx",
+            "import": "./dist/grid-list.jsx"
+        },
+        "./tabs": {
+            "types": "./dist/tabs/index.d.ts",
+            "solid": "./dist/tabs.jsx",
+            "import": "./dist/tabs.jsx"
+        },
+        "./file-upload": {
+            "types": "./dist/file-upload/index.d.ts",
+            "solid": "./dist/file-upload.jsx",
+            "import": "./dist/file-upload.jsx"
+        },
+        "./native-select": {
+            "types": "./dist/native-select/index.d.ts",
+            "solid": "./dist/native-select.jsx",
+            "import": "./dist/native-select.jsx"
+        },
+        "./rating": {
+            "types": "./dist/rating/index.d.ts",
+            "solid": "./dist/rating.jsx",
+            "import": "./dist/rating.jsx"
+        },
+        "./tags-input": {
+            "types": "./dist/tags-input/index.d.ts",
+            "solid": "./dist/tags-input.jsx",
+            "import": "./dist/tags-input.jsx"
+        },
+        "./number-field": {
+            "types": "./dist/number-field/index.d.ts",
+            "solid": "./dist/number-field.jsx",
+            "import": "./dist/number-field.jsx"
+        },
+        "./code-field": {
+            "types": "./dist/code-field/index.d.ts",
+            "solid": "./dist/code-field.jsx",
+            "import": "./dist/code-field.jsx"
+        },
+        "./navigation-bar": {
+            "types": "./dist/navigation-bar/index.d.ts",
+            "solid": "./dist/navigation-bar.jsx",
+            "import": "./dist/navigation-bar.jsx"
+        },
+        "./navigation-rail": {
+            "types": "./dist/navigation-rail/index.d.ts",
+            "solid": "./dist/navigation-rail.jsx",
+            "import": "./dist/navigation-rail.jsx"
+        },
+        "./list": {
+            "types": "./dist/list/index.d.ts",
+            "solid": "./dist/list.jsx",
+            "import": "./dist/list.jsx"
+        },
+        "./list-item": {
+            "types": "./dist/list-item/index.d.ts",
+            "solid": "./dist/list-item.jsx",
+            "import": "./dist/list-item.jsx"
+        },
+        "./snackbar": {
+            "types": "./dist/snackbar/index.d.ts",
+            "solid": "./dist/snackbar.jsx",
+            "import": "./dist/snackbar.jsx"
+        },
+        "./toast": {
+            "types": "./dist/toast/index.d.ts",
+            "solid": "./dist/toast.jsx",
+            "import": "./dist/toast.jsx"
+        },
+        "./toolbar": {
+            "types": "./dist/toolbar/index.d.ts",
+            "solid": "./dist/toolbar.jsx",
+            "import": "./dist/toolbar.jsx"
+        },
+        "./select": {
+            "types": "./dist/select/index.d.ts",
+            "solid": "./dist/select.jsx",
+            "import": "./dist/select.jsx"
+        },
+        "./switch": {
+            "types": "./dist/switch/index.d.ts",
+            "solid": "./dist/switch.jsx",
+            "import": "./dist/switch.jsx"
+        },
+        "./text-area": {
+            "types": "./dist/text-area/index.d.ts",
+            "solid": "./dist/text-area.jsx",
+            "import": "./dist/text-area.jsx"
+        },
+        "./text-field": {
+            "types": "./dist/text-field/index.d.ts",
+            "solid": "./dist/text-field.jsx",
+            "import": "./dist/text-field.jsx"
+        },
+        "./color-picker": {
+            "types": "./dist/color-picker/index.d.ts",
+            "solid": "./dist/color-picker.jsx",
+            "import": "./dist/color-picker.jsx"
+        },
+        "./splitter": {
+            "types": "./dist/splitter/index.d.ts",
+            "solid": "./dist/splitter.jsx",
+            "import": "./dist/splitter.jsx"
+        },
+        "./avatar": {
+            "types": "./dist/avatar/index.d.ts",
+            "solid": "./dist/avatar.jsx",
+            "import": "./dist/avatar.jsx"
+        },
+        "./badge": {
+            "types": "./dist/badge/index.d.ts",
+            "solid": "./dist/badge.jsx",
+            "import": "./dist/badge.jsx"
+        },
+        "./card": {
+            "types": "./dist/card/index.d.ts",
+            "solid": "./dist/card.jsx",
+            "import": "./dist/card.jsx"
+        },
+        "./circular-progress": {
+            "types": "./dist/circular-progress/index.d.ts",
+            "solid": "./dist/circular-progress.jsx",
+            "import": "./dist/circular-progress.jsx"
+        },
+        "./loading-indicator": {
+            "types": "./dist/loading-indicator/index.d.ts",
+            "solid": "./dist/loading-indicator.jsx",
+            "import": "./dist/loading-indicator.jsx"
+        },
+        "./skeleton": {
+            "types": "./dist/skeleton/index.d.ts",
+            "solid": "./dist/skeleton.jsx",
+            "import": "./dist/skeleton.jsx"
+        },
+        "./icon": {
+            "types": "./dist/icon/index.d.ts",
+            "solid": "./dist/icon.jsx",
+            "import": "./dist/icon.jsx"
+        },
+        "./linear-progress": {
+            "types": "./dist/linear-progress/index.d.ts",
+            "solid": "./dist/linear-progress.jsx",
+            "import": "./dist/linear-progress.jsx"
+        },
+        "./media": {
+            "types": "./dist/media/index.d.ts",
+            "solid": "./dist/media.jsx",
+            "import": "./dist/media.jsx"
+        },
+        "./ripple": {
+            "types": "./dist/ripple/index.d.ts",
+            "solid": "./dist/ripple.jsx",
+            "import": "./dist/ripple.jsx"
+        },
+        "./fade-through": {
+            "types": "./dist/fade-through/index.d.ts",
+            "solid": "./dist/fade-through.jsx",
+            "import": "./dist/fade-through.jsx"
+        },
+        "./horizontal-shared-axis": {
+            "types": "./dist/horizontal-shared-axis/index.d.ts",
+            "solid": "./dist/horizontal-shared-axis.jsx",
+            "import": "./dist/horizontal-shared-axis.jsx"
+        },
+        "./scrim": {
+            "types": "./dist/scrim/index.d.ts",
+            "solid": "./dist/scrim.jsx",
+            "import": "./dist/scrim.jsx"
+        },
+        "./table": {
+            "types": "./dist/table/index.d.ts",
+            "solid": "./dist/table.jsx",
+            "import": "./dist/table.jsx"
+        },
+        "./time-picker": {
+            "types": "./dist/time-picker/index.d.ts",
+            "solid": "./dist/time-picker.jsx",
+            "import": "./dist/time-picker.jsx"
+        },
+        "./time-input": {
+            "types": "./dist/time-input/index.d.ts",
+            "solid": "./dist/time-input.jsx",
+            "import": "./dist/time-input.jsx"
+        },
+        "./app-bar": {
+            "types": "./dist/app-bar/index.d.ts",
+            "solid": "./dist/app-bar.jsx",
+            "import": "./dist/app-bar.jsx"
+        },
+        "./search-bar": {
+            "types": "./dist/search-bar/index.d.ts",
+            "solid": "./dist/search-bar.jsx",
+            "import": "./dist/search-bar.jsx"
+        },
+        "./search-view": {
+            "types": "./dist/search-view/index.d.ts",
+            "solid": "./dist/search-view.jsx",
+            "import": "./dist/search-view.jsx"
+        },
+        "./date-picker": {
+            "types": "./dist/date-picker/index.d.ts",
+            "solid": "./dist/date-picker.jsx",
+            "import": "./dist/date-picker.jsx"
+        },
+        "./docked-date-picker": {
+            "types": "./dist/docked-date-picker/index.d.ts",
+            "solid": "./dist/docked-date-picker.jsx",
+            "import": "./dist/docked-date-picker.jsx"
+        },
+        "./date-input": {
+            "types": "./dist/date-input/index.d.ts",
+            "solid": "./dist/date-input.jsx",
+            "import": "./dist/date-input.jsx"
+        },
+        "./autocomplete": {
+            "types": "./dist/autocomplete/index.d.ts",
+            "solid": "./dist/autocomplete.jsx",
+            "import": "./dist/autocomplete.jsx"
+        },
+        "./separator": {
+            "types": "./dist/separator/index.d.ts",
+            "solid": "./dist/separator.jsx",
+            "import": "./dist/separator.jsx"
+        },
+        "./slider": {
+            "types": "./dist/slider/index.d.ts",
+            "solid": "./dist/slider.jsx",
+            "import": "./dist/slider.jsx"
+        },
+        "./field": {
+            "types": "./dist/field/index.d.ts",
+            "solid": "./dist/field.jsx",
+            "import": "./dist/field.jsx"
+        },
+        "./label": {
+            "types": "./dist/label/index.d.ts",
+            "solid": "./dist/label.jsx",
+            "import": "./dist/label.jsx"
+        },
+        "./input": {
+            "types": "./dist/input/index.d.ts",
+            "solid": "./dist/input.jsx",
+            "import": "./dist/input.jsx"
+        },
+        "./textarea": {
+            "types": "./dist/textarea/index.d.ts",
+            "solid": "./dist/textarea.jsx",
+            "import": "./dist/textarea.jsx"
+        },
+        "./description": {
+            "types": "./dist/description/index.d.ts",
+            "solid": "./dist/description.jsx",
+            "import": "./dist/description.jsx"
+        },
+        "./error-text": {
+            "types": "./dist/error-text/index.d.ts",
+            "solid": "./dist/error-text.jsx",
+            "import": "./dist/error-text.jsx"
+        },
+        "./supporting-text": {
+            "types": "./dist/supporting-text/index.d.ts",
+            "solid": "./dist/supporting-text.jsx",
+            "import": "./dist/supporting-text.jsx"
+        },
+        "./text": {
+            "types": "./dist/text/index.d.ts",
+            "solid": "./dist/text.jsx",
+            "import": "./dist/text.jsx"
+        },
+        "./touch-target": {
+            "types": "./dist/touch-target/index.d.ts",
+            "solid": "./dist/touch-target.jsx",
+            "import": "./dist/touch-target.jsx"
+        },
+        "./storybook": {
+            "types": "./dist/storybook/index.d.ts",
+            "solid": "./dist/storybook.jsx",
+            "import": "./dist/storybook.jsx"
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {
+        "@pureform/anatomy": "workspace:^",
+        "@pureform/binding-core": "workspace:^",
+        "@pureform/binding-web": "workspace:^",
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-solid-web": "workspace:^",
+        "@pureform/fsm-web": "workspace:^",
+        "@pureform/machines": "workspace:^",
+        "@pureform/solid": "workspace:^"
+    },
+    "devDependencies": {
+        "@pureform/oxlint-config": "workspace:^",
+        "@pureform/styling": "workspace:^",
+        "@pureform/styling-web": "workspace:^",
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@solidjs/vite-plugin": "catalog:",
+        "@solidjs/web": "catalog:",
+        "@types/node": "catalog:",
+        "@vitest/browser-playwright": "catalog:",
+        "eslint-plugin-solid": "catalog:",
+        "playwright": "catalog:",
+        "solid-js": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    },
+    "peerDependencies": {
+        "@pureform/styling": "workspace:^",
+        "@pureform/styling-web": "workspace:^",
+        "@solidjs/web": "catalog:peers",
+        "solid-js": "catalog:peers"
+    }
+}

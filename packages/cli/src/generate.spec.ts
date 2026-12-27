@@ -135,7 +135,7 @@ describe("pureform generate", () => {
             const root = tempApp(["chip", "divider"]);
             writeFileSync(
                 join(root, "app.tsx"),
-                'import { Chip } from "@pureform/solid/chip";\nexport const ui = <Chip variant="assist" />;\n',
+                'import { Chip } from "@pureform/solid-web/chip";\nexport const ui = <Chip variant="assist" />;\n',
             );
             const result = await run(root, ["generate", "--prune"]);
             expect(result.code).toBe(0);

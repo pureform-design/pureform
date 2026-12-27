@@ -304,7 +304,7 @@ describe("pruning", () => {
         const root = tempApp(...names);
         writeTree(root, {
             "main.ts": `import { registry } from "virtual:pureform/registry";\nexport const names = registry.names;\nexport const classes = [];\nexport const themes = [];\n`,
-            "src/ui.tsx": `import { Chip } from "@pureform/solid/chip";\nexport const ui = <Chip variant="assist" />;\n`,
+            "src/ui.tsx": `import { Chip } from "@pureform/solid-web/chip";\nexport const ui = <Chip variant="assist" />;\n`,
         });
         return root;
     };
@@ -349,7 +349,7 @@ describe("pruning", () => {
     it("keeps everything and warns when the scan can't read a name", async () => {
         const root = prunable("chip", "divider");
         writeTree(root, {
-            "src/dynamic.ts": `import { useClassFactory } from "@pureform/solid";\nexport const factory = useClassFactory(name);\n`,
+            "src/dynamic.ts": `import { useClassFactory } from "@pureform/solid-web";\nexport const factory = useClassFactory(name);\n`,
         });
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         try {
@@ -501,7 +501,7 @@ describe("full and pruned output", () => {
         const root = tempApp("chip", "divider");
         writeTree(root, {
             "main.ts": `import { registry } from "virtual:pureform/registry";\nexport const names = registry.names;\nexport const classes = [];\nexport const themes = [];\n`,
-            "src/ui.tsx": `import { Chip } from "@pureform/solid/chip";\nexport const ui = <Chip variant="assist" />;\n`,
+            "src/ui.tsx": `import { Chip } from "@pureform/solid-web/chip";\nexport const ui = <Chip variant="assist" />;\n`,
         });
         const server = await createServer({
             root,
@@ -542,7 +542,7 @@ describe("full and pruned output", () => {
         writeTree(root, {
             "app.css": `@import "./.pureform/styles.css";\n`,
             "main.ts": `import "./app.css";\nexport const names = [];\nexport const classes = [];\nexport const themes = [];\n`,
-            "src/ui.tsx": `import { Chip } from "@pureform/solid/chip";\nexport const ui = <Chip variant="assist" />;\n`,
+            "src/ui.tsx": `import { Chip } from "@pureform/solid-web/chip";\nexport const ui = <Chip variant="assist" />;\n`,
         });
         let seen: string | undefined;
         const reader: Plugin = {

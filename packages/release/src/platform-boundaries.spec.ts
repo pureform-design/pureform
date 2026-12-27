@@ -128,8 +128,9 @@ describe("platform production dependencies", () => {
                     "css-adapter",
                     "panda-adapter",
                     "tailwind-adapter",
-                    "react",
+                    "react-web",
                     "solid",
+                    "solid-web",
                     "fsm-web",
                     "fsm-react-web",
                     "fsm-solid",
@@ -202,11 +203,10 @@ const webPackages = names(
     "css-adapter",
     "panda-adapter",
     "tailwind-adapter",
-    "react",
-    "solid",
+    "react-web",
+    "solid-web",
     "fsm-web",
     "fsm-react-web",
-    "fsm-solid",
     "fsm-solid-web",
 );
 const webRuntimes = [
@@ -250,17 +250,36 @@ describe("platform source imports", () => {
         },
     );
 
-    test("fsm-react source and tests import no web package or web runtime", () => {
-        expect(
-            violations(
-                "fsm-react",
-                true,
-                (specifier) =>
-                    webPackages.includes(packageOf(specifier)) ||
-                    isWebRuntime(specifier),
-            ),
-        ).toEqual([]);
-    });
+    test.each(["fsm-react", "react"])(
+        "%s source and tests import no web package or web runtime",
+        (name) => {
+            expect(
+                violations(
+                    name,
+                    true,
+                    (specifier) =>
+                        webPackages.includes(packageOf(specifier)) ||
+                        isWebRuntime(specifier),
+                ),
+            ).toEqual([]);
+        },
+    );
+
+    test.each(["fsm-solid", "solid"])(
+        "%s source and tests import no web package or DOM runtime",
+        (name) => {
+            expect(
+                violations(
+                    name,
+                    true,
+                    (specifier) =>
+                        webPackages.includes(packageOf(specifier)) ||
+                        (isWebRuntime(specifier) &&
+                            packageOf(specifier) !== "solid-js"),
+                ),
+            ).toEqual([]);
+        },
+    );
 
     test.each(["react-native", "rn-adapter"])(
         "%s source and tests import no web package or web runtime",
@@ -327,6 +346,8 @@ describe("portable packages compile without DOM types", () => {
         "fsm-behaviors",
         "fsm-react",
         "fsm-solid",
+        "react",
+        "solid",
         "machines",
     ])("%s has no DOM global in its source", (name) => {
         const directory = join(root, pkg(`@pureform/${name}`).path, "src");

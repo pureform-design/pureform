@@ -35,9 +35,9 @@ const fixture = (): string => {
         // compiler), but the scan reads it as it reads any source under the root.
         "main.ts": `import "./.pureform/styles.css";\nimport { registry } from "./.pureform";\nexport const names = registry.names;\n`,
         "src/page.tsx": [
-            `import { useClasses } from "@pureform/solid";`,
-            `import { Button } from "@pureform/solid/button";`,
-            `import { Checkbox } from "@pureform/solid/checkbox";`,
+            `import { useClasses } from "@pureform/solid-web";`,
+            `import { Button } from "@pureform/solid-web/button";`,
+            `import { Checkbox } from "@pureform/solid-web/checkbox";`,
             `export const Page = (props) => (`,
             `    <>`,
             `        <Button variant="text" size={props.big ? "large" : "small"} />`,

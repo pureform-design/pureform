@@ -1,0 +1,394 @@
+{
+    "name": "@pureform/react-web",
+    "version": "0.1.0-rc.10",
+    "description": "React Web bindings for pureform",
+    "homepage": "https://github.com/pureform-design/pureform#readme",
+    "bugs": {
+        "url": "https://github.com/pureform-design/pureform/issues"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pureform-design/pureform.git",
+        "directory": "packages/react-web"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs"
+        },
+        "./button": {
+            "types": "./dist/button/index.d.ts",
+            "import": "./dist/button.mjs"
+        },
+        "./checkbox": {
+            "types": "./dist/checkbox/index.d.ts",
+            "import": "./dist/checkbox.mjs"
+        },
+        "./chip": {
+            "types": "./dist/chip/index.d.ts",
+            "import": "./dist/chip.mjs"
+        },
+        "./fab": {
+            "types": "./dist/fab/index.d.ts",
+            "import": "./dist/fab.mjs"
+        },
+        "./fab-menu": {
+            "types": "./dist/fab-menu/index.d.ts",
+            "import": "./dist/fab-menu.mjs"
+        },
+        "./split-button": {
+            "types": "./dist/split-button/index.d.ts",
+            "import": "./dist/split-button.mjs"
+        },
+        "./copy-button": {
+            "types": "./dist/copy-button/index.d.ts",
+            "import": "./dist/copy-button.mjs"
+        },
+        "./icon-button": {
+            "types": "./dist/icon-button/index.d.ts",
+            "import": "./dist/icon-button.mjs"
+        },
+        "./button-group": {
+            "types": "./dist/button-group/index.d.ts",
+            "import": "./dist/button-group.mjs"
+        },
+        "./chip-set": {
+            "types": "./dist/chip-set/index.d.ts",
+            "import": "./dist/chip-set.mjs"
+        },
+        "./selection-list": {
+            "types": "./dist/selection-list/index.d.ts",
+            "import": "./dist/selection-list.mjs"
+        },
+        "./paginator": {
+            "types": "./dist/paginator/index.d.ts",
+            "import": "./dist/paginator.mjs"
+        },
+        "./radio-group": {
+            "types": "./dist/radio-group/index.d.ts",
+            "import": "./dist/radio-group.mjs"
+        },
+        "./menu": {
+            "types": "./dist/menu/index.d.ts",
+            "import": "./dist/menu.mjs"
+        },
+        "./dialog": {
+            "types": "./dist/dialog/index.d.ts",
+            "import": "./dist/dialog.mjs"
+        },
+        "./fullscreen-dialog": {
+            "types": "./dist/fullscreen-dialog/index.d.ts",
+            "import": "./dist/fullscreen-dialog.mjs"
+        },
+        "./bottom-sheet": {
+            "types": "./dist/bottom-sheet/index.d.ts",
+            "import": "./dist/bottom-sheet.mjs"
+        },
+        "./side-sheet": {
+            "types": "./dist/side-sheet/index.d.ts",
+            "import": "./dist/side-sheet.mjs"
+        },
+        "./color-picker": {
+            "types": "./dist/color-picker/index.d.ts",
+            "import": "./dist/color-picker.mjs"
+        },
+        "./splitter": {
+            "types": "./dist/splitter/index.d.ts",
+            "import": "./dist/splitter.mjs"
+        },
+        "./drag-handle": {
+            "types": "./dist/drag-handle/index.d.ts",
+            "import": "./dist/drag-handle.mjs"
+        },
+        "./tooltip": {
+            "types": "./dist/tooltip/index.d.ts",
+            "import": "./dist/tooltip.mjs"
+        },
+        "./rich-tooltip": {
+            "types": "./dist/rich-tooltip/index.d.ts",
+            "import": "./dist/rich-tooltip.mjs"
+        },
+        "./popover": {
+            "types": "./dist/popover/index.d.ts",
+            "import": "./dist/popover.mjs"
+        },
+        "./carousel": {
+            "types": "./dist/carousel/index.d.ts",
+            "import": "./dist/carousel.mjs"
+        },
+        "./accordion": {
+            "types": "./dist/accordion/index.d.ts",
+            "import": "./dist/accordion.mjs"
+        },
+        "./tree": {
+            "types": "./dist/tree/index.d.ts",
+            "import": "./dist/tree.mjs"
+        },
+        "./stepper": {
+            "types": "./dist/stepper/index.d.ts",
+            "import": "./dist/stepper.mjs"
+        },
+        "./grid-list": {
+            "types": "./dist/grid-list/index.d.ts",
+            "import": "./dist/grid-list.mjs"
+        },
+        "./tabs": {
+            "types": "./dist/tabs/index.d.ts",
+            "import": "./dist/tabs.mjs"
+        },
+        "./file-upload": {
+            "types": "./dist/file-upload/index.d.ts",
+            "import": "./dist/file-upload.mjs"
+        },
+        "./native-select": {
+            "types": "./dist/native-select/index.d.ts",
+            "import": "./dist/native-select.mjs"
+        },
+        "./rating": {
+            "types": "./dist/rating/index.d.ts",
+            "import": "./dist/rating.mjs"
+        },
+        "./tags-input": {
+            "types": "./dist/tags-input/index.d.ts",
+            "import": "./dist/tags-input.mjs"
+        },
+        "./number-field": {
+            "types": "./dist/number-field/index.d.ts",
+            "import": "./dist/number-field.mjs"
+        },
+        "./code-field": {
+            "types": "./dist/code-field/index.d.ts",
+            "import": "./dist/code-field.mjs"
+        },
+        "./navigation-bar": {
+            "types": "./dist/navigation-bar/index.d.ts",
+            "import": "./dist/navigation-bar.mjs"
+        },
+        "./navigation-rail": {
+            "types": "./dist/navigation-rail/index.d.ts",
+            "import": "./dist/navigation-rail.mjs"
+        },
+        "./list": {
+            "types": "./dist/list/index.d.ts",
+            "import": "./dist/list.mjs"
+        },
+        "./list-item": {
+            "types": "./dist/list-item/index.d.ts",
+            "import": "./dist/list-item.mjs"
+        },
+        "./snackbar": {
+            "types": "./dist/snackbar/index.d.ts",
+            "import": "./dist/snackbar.mjs"
+        },
+        "./toast": {
+            "types": "./dist/toast/index.d.ts",
+            "import": "./dist/toast.mjs"
+        },
+        "./toolbar": {
+            "types": "./dist/toolbar/index.d.ts",
+            "import": "./dist/toolbar.mjs"
+        },
+        "./select": {
+            "types": "./dist/select/index.d.ts",
+            "import": "./dist/select.mjs"
+        },
+        "./switch": {
+            "types": "./dist/switch/index.d.ts",
+            "import": "./dist/switch.mjs"
+        },
+        "./text-area": {
+            "types": "./dist/text-area/index.d.ts",
+            "import": "./dist/text-area.mjs"
+        },
+        "./text-field": {
+            "types": "./dist/text-field/index.d.ts",
+            "import": "./dist/text-field.mjs"
+        },
+        "./avatar": {
+            "types": "./dist/avatar/index.d.ts",
+            "import": "./dist/avatar.mjs"
+        },
+        "./badge": {
+            "types": "./dist/badge/index.d.ts",
+            "import": "./dist/badge.mjs"
+        },
+        "./card": {
+            "types": "./dist/card/index.d.ts",
+            "import": "./dist/card.mjs"
+        },
+        "./circular-progress": {
+            "types": "./dist/circular-progress/index.d.ts",
+            "import": "./dist/circular-progress.mjs"
+        },
+        "./loading-indicator": {
+            "types": "./dist/loading-indicator/index.d.ts",
+            "import": "./dist/loading-indicator.mjs"
+        },
+        "./skeleton": {
+            "types": "./dist/skeleton/index.d.ts",
+            "import": "./dist/skeleton.mjs"
+        },
+        "./icon": {
+            "types": "./dist/icon/index.d.ts",
+            "import": "./dist/icon.mjs"
+        },
+        "./linear-progress": {
+            "types": "./dist/linear-progress/index.d.ts",
+            "import": "./dist/linear-progress.mjs"
+        },
+        "./media": {
+            "types": "./dist/media/index.d.ts",
+            "import": "./dist/media.mjs"
+        },
+        "./ripple": {
+            "types": "./dist/ripple/index.d.ts",
+            "import": "./dist/ripple.mjs"
+        },
+        "./fade-through": {
+            "types": "./dist/fade-through/index.d.ts",
+            "import": "./dist/fade-through.mjs"
+        },
+        "./horizontal-shared-axis": {
+            "types": "./dist/horizontal-shared-axis/index.d.ts",
+            "import": "./dist/horizontal-shared-axis.mjs"
+        },
+        "./scrim": {
+            "types": "./dist/scrim/index.d.ts",
+            "import": "./dist/scrim.mjs"
+        },
+        "./table": {
+            "types": "./dist/table/index.d.ts",
+            "import": "./dist/table.mjs"
+        },
+        "./time-picker": {
+            "types": "./dist/time-picker/index.d.ts",
+            "import": "./dist/time-picker.mjs"
+        },
+        "./time-input": {
+            "types": "./dist/time-input/index.d.ts",
+            "import": "./dist/time-input.mjs"
+        },
+        "./app-bar": {
+            "types": "./dist/app-bar/index.d.ts",
+            "import": "./dist/app-bar.mjs"
+        },
+        "./search-bar": {
+            "types": "./dist/search-bar/index.d.ts",
+            "import": "./dist/search-bar.mjs"
+        },
+        "./search-view": {
+            "types": "./dist/search-view/index.d.ts",
+            "import": "./dist/search-view.mjs"
+        },
+        "./date-picker": {
+            "types": "./dist/date-picker/index.d.ts",
+            "import": "./dist/date-picker.mjs"
+        },
+        "./docked-date-picker": {
+            "types": "./dist/docked-date-picker/index.d.ts",
+            "import": "./dist/docked-date-picker.mjs"
+        },
+        "./date-input": {
+            "types": "./dist/date-input/index.d.ts",
+            "import": "./dist/date-input.mjs"
+        },
+        "./autocomplete": {
+            "types": "./dist/autocomplete/index.d.ts",
+            "import": "./dist/autocomplete.mjs"
+        },
+        "./separator": {
+            "types": "./dist/separator/index.d.ts",
+            "import": "./dist/separator.mjs"
+        },
+        "./slider": {
+            "types": "./dist/slider/index.d.ts",
+            "import": "./dist/slider.mjs"
+        },
+        "./field": {
+            "types": "./dist/field/index.d.ts",
+            "import": "./dist/field.mjs"
+        },
+        "./label": {
+            "types": "./dist/label/index.d.ts",
+            "import": "./dist/label.mjs"
+        },
+        "./input": {
+            "types": "./dist/input/index.d.ts",
+            "import": "./dist/input.mjs"
+        },
+        "./textarea": {
+            "types": "./dist/textarea/index.d.ts",
+            "import": "./dist/textarea.mjs"
+        },
+        "./description": {
+            "types": "./dist/description/index.d.ts",
+            "import": "./dist/description.mjs"
+        },
+        "./error-text": {
+            "types": "./dist/error-text/index.d.ts",
+            "import": "./dist/error-text.mjs"
+        },
+        "./supporting-text": {
+            "types": "./dist/supporting-text/index.d.ts",
+            "import": "./dist/supporting-text.mjs"
+        },
+        "./text": {
+            "types": "./dist/text/index.d.ts",
+            "import": "./dist/text.mjs"
+        },
+        "./touch-target": {
+            "types": "./dist/touch-target/index.d.ts",
+            "import": "./dist/touch-target.mjs"
+        },
+        "./storybook": {
+            "types": "./dist/storybook/index.d.ts",
+            "import": "./dist/storybook.mjs"
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {
+        "@pureform/anatomy": "workspace:^",
+        "@pureform/binding-core": "workspace:^",
+        "@pureform/binding-web": "workspace:^",
+        "@pureform/fsm-core": "workspace:^",
+        "@pureform/fsm-react-web": "workspace:^",
+        "@pureform/fsm-web": "workspace:^",
+        "@pureform/machines": "workspace:^",
+        "@pureform/react": "workspace:^"
+    },
+    "devDependencies": {
+        "@pureform/oxlint-config": "workspace:^",
+        "@pureform/styling": "workspace:^",
+        "@pureform/styling-web": "workspace:^",
+        "@pureform/tsconfig": "workspace:^",
+        "@pureform/vite-config": "workspace:^",
+        "@pureform/vitest-config": "workspace:^",
+        "@testing-library/dom": "catalog:",
+        "@testing-library/react": "catalog:",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
+        "@vitest/browser-playwright": "catalog:",
+        "playwright": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    },
+    "peerDependencies": {
+        "@pureform/styling": "workspace:^",
+        "@pureform/styling-web": "workspace:^",
+        "react": "catalog:peers",
+        "react-dom": "catalog:peers"
+    }
+}

@@ -1,10 +1,10 @@
 import { css } from "$css";
-import { Button } from "@pureform/solid/button";
-import { ChipSet } from "@pureform/solid/chip-set";
-import { IconButton } from "@pureform/solid/icon-button";
-import { SearchBar } from "@pureform/solid/search-bar";
-import { Select } from "@pureform/solid/select";
-import { Text } from "@pureform/solid/text";
+import { Button } from "@pureform/solid-web/button";
+import { ChipSet } from "@pureform/solid-web/chip-set";
+import { IconButton } from "@pureform/solid-web/icon-button";
+import { SearchBar } from "@pureform/solid-web/search-bar";
+import { Select } from "@pureform/solid-web/select";
+import { Text } from "@pureform/solid-web/text";
 import { useQuery } from "@tanstack/solid-query";
 import { createFileRoute } from "@tanstack/solid-router";
 import { createMemo, For, Show } from "solid-js";

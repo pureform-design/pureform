@@ -4,7 +4,7 @@
 // on the server.
 
 import type { ComponentName, SceneProps } from "@pureform/component-cases";
-import type { PureformProviderProps } from "@pureform/react";
+import type { PureformProviderProps } from "@pureform/react-web";
 
 // The component names and props live with the cases.
 export { COMPONENT_NAMES } from "@pureform/component-cases";
