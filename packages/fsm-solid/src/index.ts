@@ -23,6 +23,7 @@ import {
     getObserver,
     onCleanup,
     onSettled,
+    runWithOwner,
     untrack,
 } from "solid-js";
 
@@ -35,7 +36,10 @@ export interface UseSolidMachineOptions<T extends MachineSchema> {
 const readNow = <T>(read: () => T): T =>
     getObserver() ? read() : untrack(read);
 
-function createSolidBindable<V>(config: () => BindableConfig<V>): Bindable<V> {
+function createSolidBindable<V>(
+    config: () => BindableConfig<V>,
+    syncProps?: () => void,
+): Bindable<V> {
     const initial = untrack(() => {
         const cfg = config();
         return (cfg.value !== undefined ? cfg.value : cfg.defaultValue) as V;
@@ -50,6 +54,7 @@ function createSolidBindable<V>(config: () => BindableConfig<V>): Bindable<V> {
     const controlled = createMemo(() => config().value !== undefined);
 
     const get = (): V => {
+        syncProps?.();
         if (getObserver()) {
             return controlled() ? (config().value as V) : sig().v;
         }
@@ -105,14 +110,35 @@ export function useBaseMachine<T extends MachineSchema>(
             ? (userProps as Accessor<MachineProps<T>>)()
             : userProps;
 
+    let latestProps: SchemaProps<T> | undefined;
+    let inPropsMemo = false;
+    let serviceRef: Service<T> | undefined;
+
     const propsMemo = createMemo<SchemaProps<T>>(() => {
         const raw = readUserProps();
         const compacted = compactProps(raw);
-        return (
+        const next =
             machine.props?.({ props: compacted }) ??
-            (compacted as SchemaProps<T>)
-        );
+            (compacted as SchemaProps<T>);
+        latestProps = next;
+        if (serviceRef) {
+            inPropsMemo = true;
+            try {
+                runWithOwner(null, () =>
+                    untrack(() => serviceRef!.flushWatch()),
+                );
+            } finally {
+                inPropsMemo = false;
+            }
+        }
+        return next;
     });
+
+    const syncProps = () => {
+        if (!inPropsMemo) {
+            untrack(propsMemo);
+        }
+    };
 
     const parts = createPartRegistry<SchemaPart<T>>();
     const host = options?.createHost?.(parts as unknown as PartRegistry) ?? {};
@@ -120,12 +146,16 @@ export function useBaseMachine<T extends MachineSchema>(
     const service = untrack(() =>
         createService(machine, {
             props: readUserProps(),
-            getProps: () => readNow(propsMemo),
+            getProps: () =>
+                inPropsMemo
+                    ? (latestProps as SchemaProps<T>)
+                    : readNow(propsMemo),
             host,
             parts,
-            createBindable: createSolidBindable,
+            createBindable: (config) => createSolidBindable(config, syncProps),
         }),
     );
+    serviceRef = service;
 
     const baseSend = service.send;
     const baseUpdateProps = service.updateProps;
@@ -138,15 +168,15 @@ export function useBaseMachine<T extends MachineSchema>(
         updateProps: (next, opts) => untrack(() => baseUpdateProps(next, opts)),
     };
 
-    createEffect(
-        () => propsMemo(),
-        (next) => {
-            wrappedService.updateProps(next as MachineProps<T>);
-        },
-    );
+    // Keep propsMemo observed so machine `watch` runs on prop changes even when
+    // no reactive reader subscribes to `service.prop(...)`.
+    createEffect(propsMemo, () => {});
 
     onSettled(() => {
-        untrack(() => service.start());
+        untrack(() => {
+            propsMemo();
+            service.start();
+        });
     });
 
     onCleanup(() => {

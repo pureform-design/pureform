@@ -1,5 +1,6 @@
 import { compositeTestIds } from "@pureform/anatomy";
 import { createSignal } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -222,5 +223,33 @@ describe("Dialog, onClose", () => {
         await frames();
         expect(byTestId(ids.positioner).hidden).toBe(true);
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("controlled: toggles open without an EFFECT_RELAY_TEAR", async () => {
+        const warn = vi.spyOn(console, "warn");
+        const release = attribution.enable({ log: false, checks: false });
+        const [open, setOpen] = createSignal(false);
+        withRegistry(() => (
+            <Dialog
+                trigger="Discard"
+                aria-label="Discard"
+                headline="Discard draft?"
+                actions={<Dialog.CloseTrigger>Cancel</Dialog.CloseTrigger>}
+                open={open()}
+                onOpenChange={({ open: next }) => setOpen(next)}
+            />
+        ));
+        await settle();
+        for (const next of [true, false, true, false]) {
+            setOpen(next);
+            await settle();
+            expect(byTestId(ids.positioner).hidden).toBe(!next);
+        }
+        release();
+        const relays = warn.mock.calls.filter(([message]) =>
+            String(message).startsWith("[EFFECT_RELAY_TEAR]"),
+        );
+        warn.mockRestore();
+        expect(relays).toEqual([]);
     });
 });
