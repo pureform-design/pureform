@@ -109,9 +109,9 @@
         "@internationalized/date": "^3.12.4",
         "axe-core": "^4.14.1",
         "oxlint-tsgolint": "^7.0.2009",
-        "@hatsu-js/cli": "^0.9.1",
-        "@hatsu-js/config": "^0.9.1",
-        "@hatsu-js/presets": "^0.9.1"
+        "@hatsu-js/cli": "^0.9.2",
+        "@hatsu-js/config": "^0.9.2",
+        "@hatsu-js/presets": "^0.9.2"
     },
     "catalogs": {
         "peers": {
