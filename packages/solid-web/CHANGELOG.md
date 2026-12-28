@@ -1,3 +1,8 @@
+## [v0.1.0-rc.13] - 2026-12-28
+
+#### Bug Fixes
+- (**fsm-solid**) flush machine watch in propsMemo to prevent EFFECT_RELAY_TEAR (#128) - (38ea177) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.12] - 2026-12-27
 
 ## [v0.1.0-rc.11] - 2026-12-27
