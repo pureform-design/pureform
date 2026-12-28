@@ -1,6 +1,6 @@
 {
     "name": "@pureform/solid",
-    "version": "0.1.0-rc.12",
+    "version": "0.1.0-rc.13",
     "description": "Platform-agnostic Solid 2 runtime, hooks, and contexts for pureform",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
