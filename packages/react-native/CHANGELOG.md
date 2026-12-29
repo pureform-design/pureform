@@ -1,3 +1,8 @@
+## [v0.1.0-rc.14] - 2026-12-29
+
+#### Features
+- [**breaking**] unify ReadyMade entry unions, item parity, and trigger/actions slots (#134) - (fc6dcf5) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.13] - 2026-12-28
 
 ## [v0.1.0-rc.12] - 2026-12-27
