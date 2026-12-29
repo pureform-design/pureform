@@ -1,7 +1,7 @@
 // Resolution and traversal of library usage manifests (`pureform.usage.json`) for consumer pruning
 // and producer package dependency detection.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire, isBuiltin } from "node:module";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 
@@ -60,6 +60,14 @@ export const parsePackageSpecifier = (
     };
 };
 
+const canonicalize = (file: string): string => {
+    try {
+        return realpathSync(file);
+    } catch {
+        return file;
+    }
+};
+
 /** Locates an installed package's `package.json` from `importer`, working for ESM-only packages
  *  that do not export `./package.json` in both Node and Bun. */
 export const findPackageJson = (
@@ -68,14 +76,14 @@ export const findPackageJson = (
 ): string | undefined => {
     const req = createRequire(importer);
     try {
-        return req.resolve(`${pkg}/package.json`);
+        return canonicalize(req.resolve(`${pkg}/package.json`));
     } catch {
         // ESM-only packages often omit `./package.json` from `exports`.
     }
     const paths = req.resolve.paths(pkg) ?? [];
     for (const base of paths) {
         const candidate = join(base, pkg, "package.json");
-        if (existsSync(candidate)) return candidate;
+        if (existsSync(candidate)) return canonicalize(candidate);
     }
     return undefined;
 };
@@ -83,33 +91,80 @@ export const findPackageJson = (
 const readJson = (file: string): unknown =>
     JSON.parse(readFileSync(file, "utf8")) as unknown;
 
-/** Resolves `${pkg}/pureform.usage.json` from `importer`, falling back to `package.json#pureform.usage`. */
+const resolveBounded = (
+    pkgDir: string,
+    relPath: string,
+): string | undefined => {
+    if (relPath.length === 0) return undefined;
+    const candidate = resolve(pkgDir, relPath);
+    if (
+        (candidate === pkgDir || candidate.startsWith(pkgDir + sep)) &&
+        existsSync(candidate)
+    ) {
+        return canonicalize(candidate);
+    }
+    return undefined;
+};
+
+const EXPORT_CONDITIONS = ["import", "default", "node", "browser", "require"];
+
+const resolveExportTarget = (target: unknown): string | undefined => {
+    if (typeof target === "string") return target;
+    if (Array.isArray(target)) {
+        for (const item of target) {
+            const resolved = resolveExportTarget(item);
+            if (resolved) return resolved;
+        }
+        return undefined;
+    }
+    if (target && typeof target === "object") {
+        const record = target as Record<string, unknown>;
+        for (const cond of EXPORT_CONDITIONS) {
+            if (cond in record) {
+                const resolved = resolveExportTarget(record[cond]);
+                if (resolved) return resolved;
+            }
+        }
+        for (const [key, value] of Object.entries(record)) {
+            if (key === "types" || EXPORT_CONDITIONS.includes(key)) continue;
+            const resolved = resolveExportTarget(value);
+            if (resolved) return resolved;
+        }
+    }
+    return undefined;
+};
+
+/** Resolves `${pkg}/pureform.usage.json` from `importer`, supporting ESM-only conditional
+ *  exports and falling back to `package.json#pureform.usage`. */
 export const resolveManifestPath = (
     pkg: string,
     importer: string,
 ): string | undefined => {
     const req = createRequire(importer);
     try {
-        return req.resolve(`${pkg}/${USAGE_MANIFEST_FILENAME}`);
+        return canonicalize(req.resolve(`${pkg}/${USAGE_MANIFEST_FILENAME}`));
     } catch {
-        // Fall through to `package.json#pureform.usage`.
+        // Fall through to conditional `exports` / `package.json#pureform.usage`.
     }
     const pkgJsonPath = findPackageJson(pkg, importer);
     if (!pkgJsonPath) return undefined;
     try {
+        const pkgDir = dirname(pkgJsonPath);
         const pkgJson = readJson(pkgJsonPath) as {
+            exports?: Record<string, unknown>;
             pureform?: { usage?: unknown };
         };
+        const manifestExport =
+            pkgJson?.exports?.[`./${USAGE_MANIFEST_FILENAME}`];
+        const exportTarget = resolveExportTarget(manifestExport);
+        if (exportTarget) {
+            const resolved = resolveBounded(pkgDir, exportTarget);
+            if (resolved) return resolved;
+        }
         const usagePath = pkgJson?.pureform?.usage;
-        if (typeof usagePath === "string" && usagePath.length > 0) {
-            const pkgDir = dirname(pkgJsonPath);
-            const candidate = resolve(pkgDir, usagePath);
-            if (
-                (candidate === pkgDir || candidate.startsWith(pkgDir + sep)) &&
-                existsSync(candidate)
-            ) {
-                return candidate;
-            }
+        if (typeof usagePath === "string") {
+            const resolved = resolveBounded(pkgDir, usagePath);
+            if (resolved) return resolved;
         }
     } catch {
         // Ignore unreadable package.json; handled by caller if needed.

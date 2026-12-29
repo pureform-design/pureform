@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -302,5 +308,80 @@ describe("consumer manifest resolution", () => {
             "colors.primary",
             "fonts.mono",
         ]);
+    });
+
+    it("resolves import-only manifest exports, canonicalizes symlinked pnpm-style layouts, and falls back on malformed raw usage files", () => {
+        const root = makeApp({
+            "src/App.tsx": `
+                import { A } from "@example/import-only";
+                import { B } from "@example/symlink-a";
+                export const App = () => <><A /><B /></>;
+            `,
+            "node_modules/@example/import-only/package.json": {
+                name: "@example/import-only",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": {
+                        import: "./dist/pureform.usage.json",
+                    },
+                },
+            },
+            "node_modules/@example/import-only/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": { components: ["chip"] },
+                },
+            },
+            ".store/a/node_modules/@example/symlink-a/package.json": {
+                name: "@example/symlink-a",
+                type: "module",
+                pureform: { usage: "./dist/pureform.usage.json" },
+            },
+            ".store/a/node_modules/@example/symlink-a/dist/pureform.usage.json":
+                {
+                    schemaVersion: 1,
+                    exports: {
+                        ".": {
+                            components: ["card"],
+                            packages: ["@example/store-b"],
+                        },
+                    },
+                },
+            ".store/a/node_modules/@example/store-b/package.json": {
+                name: "@example/store-b",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            ".store/a/node_modules/@example/store-b/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": { components: ["tabs"] },
+                },
+            },
+            "bad.usage.json": {
+                components: ["card"],
+                variants: { card: { variant: 42 } },
+            },
+        });
+
+        mkdirSync(join(root, "node_modules/@example"), { recursive: true });
+        symlinkSync(
+            join(root, ".store/a/node_modules/@example/symlink-a"),
+            join(root, "node_modules/@example/symlink-a"),
+            "dir",
+        );
+
+        const resolved = findUsage(root, join(root, ".pureform"), {});
+        expect(resolved.usage?.components).toEqual(["card", "chip", "tabs"]);
+
+        const fallback = findUsage(root, join(root, ".pureform"), {
+            usage: ["bad.usage.json"],
+        });
+        expect(fallback.usage).toBeUndefined();
+        expect(fallback.warnings.some((w) => w.includes("merging"))).toBe(true);
     });
 });

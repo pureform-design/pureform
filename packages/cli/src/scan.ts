@@ -51,12 +51,18 @@ const parseEntries = (
     for (const raw of values) {
         const eq = raw.indexOf("=");
         if (eq === -1) {
+            const trimmed = raw.trim();
+            if (!trimmed) {
+                throw new CliError(
+                    `pureform: --entry "${raw}" must be a non-empty file path or <subpath>=<file>.`,
+                );
+            }
             if (values.length > 1) {
                 throw new CliError(
                     `pureform: --entry "${raw}" must use <subpath>=<file> when passing multiple entries (for example --entry .=src/index.ts --entry ./docs=src/docs.ts).`,
                 );
             }
-            entries["."] = raw;
+            entries["."] = trimmed;
             continue;
         }
         const subpath = raw.slice(0, eq).trim();

@@ -88,11 +88,22 @@ export const findUsage = (
     }
 
     const keep = options.keep ?? [];
-    const merged = mergeUsage(
-        scanned.usage,
-        ...extraUsages,
-        ...(keep.length > 0 ? [{ components: keep }] : []),
-    );
+    let merged: Usage;
+    try {
+        merged = mergeUsage(
+            scanned.usage,
+            ...extraUsages,
+            ...(keep.length > 0 ? [{ components: keep }] : []),
+        );
+    } catch (error) {
+        return {
+            usage: undefined,
+            warnings: [
+                ...warnings,
+                `pureform: pruning kept every component and variant, since merging \`prune.usage\` failed: ${error instanceof Error ? error.message : String(error)}`,
+            ],
+        };
+    }
 
     let tokens: Pick<Usage, "pruneTokens" | "keepTokens" | "appVars"> = {};
     if (options.tokens === "safe") {

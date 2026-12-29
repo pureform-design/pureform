@@ -2,8 +2,8 @@
 // `UsageManifest` (`pureform.usage.json`) recording components, variants, tokens, and transitive
 // Pureform package dependencies.
 
-import { existsSync, readFileSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
+import { accessSync, constants, existsSync, readFileSync } from "node:fs";
+import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { mergeUsage, USAGE_MANIFEST_VERSION } from "@pureform/generate";
 import type {
@@ -16,7 +16,12 @@ import { createManifestResolver } from "./manifest";
 import { scanUsage } from "./scan";
 
 const RUNTIME_THEME = /runtime-theme|themeScope\b|defineRuntimeTheme\b/;
-const DYNAMIC_CUSTOM_PROPERTY = /--(?:[A-Za-z][\w-]*)?\$\{|["'`]--["'`]\s*\+/;
+const DYNAMIC_CUSTOM_PROPERTY =
+    /--(?:[A-Za-z][\w-]*)?\$\{|["'`]--(?:[A-Za-z0-9_-]*)["'`]\s*\+/;
+const STYLESHEET_IMPORT =
+    /(?:import(?:\s+[^'"]+?\s+from)?\s*|import\s*\(\s*)["'](\.\.?\/[^"']+\.(?:css|scss|sass|less|pcss))(?:\?[^"']*)?["']/g;
+const CSS_AT_IMPORT =
+    /@import\s+(?:url\(\s*)?["'](\.\.?\/[^"']+\.(?:css|scss|sass|less|pcss))(?:\?[^"']*)?["']/g;
 
 /** Options for scanning a component library to produce `pureform.usage.json`. */
 export interface PackageScanOptions {
@@ -50,7 +55,15 @@ export interface PackageScanResult {
     readonly warnings: readonly string[];
 }
 
-const normalizeSubpath = (name: string): string => {
+/** Normalizes an explicit package export subpath without collapsing `"./index"` or `"./docs/index"`. */
+const normalizeExportSubpath = (name: string): string => {
+    if (name === ".") return ".";
+    const cleaned = name.replace(/^\.\//, "");
+    return cleaned === "" ? "." : `./${cleaned}`;
+};
+
+/** Maps Vite `build.lib.entry` names (`index`, `docs/index`, `docs`) to package export subpaths. */
+const viteEntryNameToSubpath = (name: string): string => {
     if (name === "." || name === "index") return ".";
     const cleaned = name.replace(/^\.\//, "").replace(/\/index$/, "");
     return cleaned === "" || cleaned === "index" ? "." : `./${cleaned}`;
@@ -91,7 +104,7 @@ export const derivePackageEntries = (
         for (const item of libEntry) {
             if (typeof item !== "string") continue;
             const stem = basename(item, extname(item));
-            entries[normalizeSubpath(stem)] = item;
+            entries[viteEntryNameToSubpath(stem)] = item;
         }
         return entries;
     }
@@ -100,7 +113,7 @@ export const derivePackageEntries = (
             libEntry as Record<string, unknown>,
         )) {
             if (typeof file !== "string") continue;
-            entries[normalizeSubpath(name)] = file;
+            entries[viteEntryNameToSubpath(name)] = file;
         }
         return entries;
     }
@@ -121,7 +134,7 @@ export const derivePackageEntries = (
                     ) {
                         continue;
                     }
-                    const key = normalizeSubpath(subpath);
+                    const key = normalizeExportSubpath(subpath);
                     const stem =
                         key === "." ? "src/index" : `src/${key.slice(2)}`;
                     const found = findSourceEntry(root, stem);
@@ -168,6 +181,85 @@ const scanFilesTokens = (files: readonly string[]) => {
     return { vars, runtimeTheme, dynamic };
 };
 
+const collectImportedStylesheets = (
+    scriptFiles: readonly string[],
+): string[] => {
+    const visited = new Set<string>();
+    const queue: string[] = [];
+
+    for (const file of scriptFiles) {
+        let source: string;
+        try {
+            source = readFileSync(file, "utf8");
+        } catch {
+            continue;
+        }
+        const dir = dirname(file);
+        for (const match of source.matchAll(STYLESHEET_IMPORT)) {
+            const target = resolve(dir, match[1]!);
+            if (!visited.has(target) && existsSync(target)) {
+                visited.add(target);
+                queue.push(target);
+            }
+        }
+    }
+
+    const result: string[] = [];
+    while (queue.length > 0) {
+        const cssFile = queue.shift()!;
+        result.push(cssFile);
+        let source: string;
+        try {
+            source = readFileSync(cssFile, "utf8");
+        } catch {
+            continue;
+        }
+        const dir = dirname(cssFile);
+        for (const match of source.matchAll(CSS_AT_IMPORT)) {
+            const target = resolve(dir, match[1]!);
+            if (!visited.has(target) && existsSync(target)) {
+                visited.add(target);
+                queue.push(target);
+            }
+        }
+    }
+
+    return result;
+};
+
+const collectEntryTokens = (
+    files: readonly string[],
+    scannedTokens: UsageManifestTokens | undefined,
+    options: PackageScanOptions,
+    scanTokens: boolean,
+): UsageManifestTokens | undefined => {
+    const vars = new Set<string>(options.vars ?? []);
+    const keepTokens = new Set<string>([
+        ...(scannedTokens?.keepTokens ?? []),
+        ...(options.keepTokens ?? []),
+    ]);
+    let runtimeTheme = scannedTokens?.runtimeTheme ?? false;
+    let dynamic = scannedTokens?.dynamic ?? false;
+
+    if (scanTokens) {
+        const stylesheets = collectImportedStylesheets(files);
+        const fileTokens = scanFilesTokens([...files, ...stylesheets]);
+        for (const v of fileTokens.vars) vars.add(v);
+        if (fileTokens.runtimeTheme) runtimeTheme = true;
+        if (fileTokens.dynamic) dynamic = true;
+    }
+
+    if (vars.size === 0 && keepTokens.size === 0 && !runtimeTheme && !dynamic) {
+        return undefined;
+    }
+    return {
+        ...(vars.size > 0 && { vars: [...vars].sort() }),
+        ...(keepTokens.size > 0 && { keepTokens: [...keepTokens].sort() }),
+        ...(runtimeTheme && { runtimeTheme }),
+        ...(dynamic && { dynamic }),
+    };
+};
+
 /** Scans each export subpath of a library package and builds its `UsageManifest`. */
 export const scanPackageUsage = (
     options: PackageScanOptions,
@@ -188,7 +280,7 @@ export const scanPackageUsage = (
     const exports: Record<string, UsageManifestEntry> = {};
 
     for (const rawSubpath of subpathKeys) {
-        const subpath = normalizeSubpath(rawSubpath);
+        const subpath = normalizeExportSubpath(rawSubpath);
         const rawEntry = entries[rawSubpath]!;
         const include = Array.isArray(rawEntry) ? rawEntry : [rawEntry];
         for (const entryPath of include) {
@@ -196,6 +288,14 @@ export const scanPackageUsage = (
             if (!existsSync(absEntry)) {
                 throw new Error(
                     `pureform: export "${subpath}" entry "${entryPath}" does not exist (${absEntry}).`,
+                );
+            }
+            try {
+                accessSync(absEntry, constants.R_OK);
+            } catch (error) {
+                throw new Error(
+                    `pureform: export "${subpath}" entry "${entryPath}" is not readable (${absEntry}): ${error instanceof Error ? error.message : String(error)}`,
+                    { cause: error },
                 );
             }
         }
@@ -208,6 +308,13 @@ export const scanPackageUsage = (
         });
 
         const subpathKeep = keepForSubpath(options.keep, subpath);
+        const tokens = collectEntryTokens(
+            scanned.files,
+            scanned.manifestTokens,
+            options,
+            scanTokens,
+        );
+
         if (!scanned.usage) {
             const reason = `export "${subpath}" could not be statically scanned: ${scanned.warnings.join("; ")}`;
             if (strict) {
@@ -218,6 +325,7 @@ export const scanPackageUsage = (
             warnings.push(`pureform: ${reason}`);
             exports[subpath] = {
                 components: [...new Set(subpathKeep)].sort(),
+                ...(tokens && { tokens }),
             };
             continue;
         }
@@ -231,40 +339,6 @@ export const scanPackageUsage = (
         for (const imp of scanned.externalImports ?? []) {
             if (resolver.isPureformPackage(imp.specifier, imp.importer)) {
                 packages.add(imp.specifier);
-            }
-        }
-
-        let tokens: UsageManifestTokens | undefined;
-        if (scanTokens) {
-            const fileTokens = scanFilesTokens(scanned.files);
-            const vars = new Set<string>([
-                ...fileTokens.vars,
-                ...(options.vars ?? []),
-            ]);
-            const keepTokens = new Set<string>([
-                ...(scanned.manifestTokens?.keepTokens ?? []),
-                ...(options.keepTokens ?? []),
-            ]);
-            const runtimeTheme =
-                fileTokens.runtimeTheme ||
-                (scanned.manifestTokens?.runtimeTheme ?? false);
-            const dynamic =
-                fileTokens.dynamic ||
-                (scanned.manifestTokens?.dynamic ?? false);
-            if (
-                vars.size > 0 ||
-                keepTokens.size > 0 ||
-                runtimeTheme ||
-                dynamic
-            ) {
-                tokens = {
-                    ...(vars.size > 0 && { vars: [...vars].sort() }),
-                    ...(keepTokens.size > 0 && {
-                        keepTokens: [...keepTokens].sort(),
-                    }),
-                    ...(runtimeTheme && { runtimeTheme }),
-                    ...(dynamic && { dynamic }),
-                };
             }
         }
 

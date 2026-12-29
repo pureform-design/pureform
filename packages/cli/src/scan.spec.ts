@@ -145,5 +145,9 @@ describe("pureform scan", () => {
         );
         expect(badEntry.code).toBe(1);
         expect(badEntry.err).toContain("<subpath>=<file>");
+
+        const emptyEntry = await runCli(["scan", "--entry", ""], root);
+        expect(emptyEntry.code).toBe(1);
+        expect(emptyEntry.err).toContain("non-empty");
     });
 });

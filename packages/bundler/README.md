@@ -261,9 +261,9 @@ dynamically.
 
 **Library usage manifests (`pureform.usage.json`)**: Component libraries and token helper packages
 built on Pureform can emit a static `pureform.usage.json` manifest via `pureformScanner()` (from
-`@pureform/bundler/vite`, `/rollup`, `/rolldown`, or `@pureform/bundler`) or `pureform scan`
-(`@pureform/cli`) and export it as `"./pureform.usage.json"` in `package.json`. When a consumer
-app imports a library subpath, `findUsage` resolves its manifest, merges its components, variants,
+`@pureform/bundler/vite`, `/rollup`, or `/rolldown`, or `pureformScanner.vite()` / `.rollup()` /
+`.rolldown()` from `@pureform/bundler`) or `pureform scan` (`@pureform/cli`) and export it as
+`"./pureform.usage.json"` in `package.json`. When a consumer app imports a library subpath, `findUsage` resolves its manifest, merges its components, variants,
 and token usage (including transitive `packages`), and keeps `prune: true` working across package
 boundaries. Extra manifests or `Usage` objects can also be supplied directly via `prune.usage`.
 

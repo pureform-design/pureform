@@ -265,4 +265,59 @@ describe("pureformScanner Vite plugin", () => {
             }),
         ).toThrow(/does not exist/);
     });
+
+    it("collects imported CSS vars, detects prefixed dynamic vars, preserves explicit subpaths, and keeps explicit tokens on strict:false bailout", () => {
+        const root = makeDir({
+            "src/docs/index.tsx": `
+                import "./styles.css";
+                import { Text } from "@pureform/solid-web/text";
+                export const read = (name: string) =>
+                    getComputedStyle(document.documentElement).getPropertyValue("--colors-" + name);
+                export const Doc = () => <Text />;
+            `,
+            "src/docs/styles.css": `
+                @import "./nested.css";
+                .doc { color: var(--pf-colors-primary); }
+            `,
+            "src/docs/nested.css": `
+                .nested { border-radius: var(--pf-radii-md); }
+            `,
+            "src/dynamic.tsx": `
+                import { useRegistry } from "@pureform/solid-web";
+                export const Bad = (name: string) => {
+                    const reg = useRegistry();
+                    return reg.entry(name);
+                };
+            `,
+        });
+
+        const explicit = scanPackageUsage({
+            root,
+            entries: { "./docs/index": "src/docs/index.tsx" },
+        });
+        expect(Object.keys(explicit.manifest.exports)).toEqual([
+            "./docs/index",
+        ]);
+        expect(explicit.manifest.exports["./docs/index"]?.tokens).toEqual({
+            vars: ["colors-", "pf-colors-primary", "pf-radii-md"],
+            dynamic: true,
+        });
+
+        const bailed = scanPackageUsage({
+            root,
+            entries: { ".": "src/dynamic.tsx" },
+            keep: ["card"],
+            keepTokens: ["colors.brand"],
+            vars: ["pf-custom-var"],
+            strict: false,
+        });
+        expect(bailed.warnings.length).toBe(1);
+        expect(bailed.manifest.exports["."]).toEqual({
+            components: ["card"],
+            tokens: {
+                vars: ["pf-custom-var"],
+                keepTokens: ["colors.brand"],
+            },
+        });
+    });
 });
