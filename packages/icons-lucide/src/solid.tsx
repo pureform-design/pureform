@@ -1,6 +1,6 @@
 import { useIconStyle } from "@pureform/solid-web";
-import { type JSX, dynamic } from "@solidjs/web";
-import { For, Show, createMemo, merge, omit } from "solid-js";
+import { type JSX, dynamic, isServer } from "@solidjs/web";
+import { Show, isHydrating, isStatic, merge, omit } from "solid-js";
 
 import {
     type LucideFilledBehavior,
@@ -48,12 +48,91 @@ export interface LucideIconProps extends Omit<
     readonly absoluteStrokeWidth?: boolean | undefined;
 }
 
-function LucideNodeChild(props: {
-    readonly tag: string;
-    readonly attrs: Readonly<Record<string, string | number>>;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const iconNodeTemplateCache = new WeakMap<
+    LucideIconNode,
+    readonly SVGElement[]
+>();
+
+function cloneIconNodeChildren(node: LucideIconNode): SVGElement[] {
+    let template = iconNodeTemplateCache.get(node);
+    if (!template) {
+        const created: SVGElement[] = [];
+        for (let i = 0; i < node.length; i++) {
+            const [tag, attrs] = node[i]!;
+            const el = document.createElementNS(SVG_NS, tag);
+            for (const key in attrs) {
+                if (!Object.hasOwn(attrs, key)) continue;
+                const value = attrs[key];
+                if (value !== undefined) {
+                    el.setAttribute(key, String(value));
+                }
+            }
+            created.push(el);
+        }
+        template = created;
+        iconNodeTemplateCache.set(node, template);
+    }
+    const result = new Array<SVGElement>(template.length);
+    for (let i = 0; i < template.length; i++) {
+        result[i] = template[i]!.cloneNode(false) as SVGElement;
+    }
+    return result;
+}
+
+function renderJsxNodeChild(
+    tag: string,
+    attrs: Readonly<Record<string, string | number>>,
+): JSX.Element {
+    switch (tag) {
+        case "path":
+            return <path {...attrs} />;
+        case "circle":
+            return <circle {...attrs} />;
+        case "rect":
+            return <rect {...attrs} />;
+        case "line":
+            return <line {...attrs} />;
+        case "polyline":
+            return <polyline {...attrs} />;
+        case "polygon":
+            return <polygon {...attrs} />;
+        case "ellipse":
+            return <ellipse {...attrs} />;
+        default: {
+            const Tag = dynamic(() => tag, { static: true });
+            return <Tag {...attrs} />;
+        }
+    }
+}
+
+function renderIconNodeChildren(node: LucideIconNode): JSX.Element {
+    if (!isServer && !isHydrating()) {
+        return cloneIconNodeChildren(node);
+    }
+    return node.map(([tag, attrs]) => renderJsxNodeChild(tag, attrs));
+}
+
+function LucideComponentBranch(props: {
+    readonly component: LucideIconComponent;
+    readonly rest: Record<string, unknown>;
+    readonly size: number | string;
+    readonly color: string;
+    readonly fill: string | undefined;
+    readonly strokeWidth: number | string | undefined;
+    readonly absoluteStrokeWidth: boolean | undefined;
 }): JSX.Element {
-    const Tag = dynamic(() => props.tag);
-    return <Tag {...props.attrs} />;
+    const ActiveComponent = dynamic(() => props.component);
+    return (
+        <ActiveComponent
+            {...props.rest}
+            size={props.size}
+            color={props.color}
+            fill={props.fill}
+            strokeWidth={props.strokeWidth}
+            absoluteStrokeWidth={props.absoluteStrokeWidth}
+        />
+    );
 }
 
 /** Renders a Lucide icon component or `IconNode` sized and colored for Pureform icon slots. */
@@ -72,36 +151,65 @@ export function LucideIcon(props: LucideIconProps): JSX.Element {
     );
 
     const slot = useIconStyle();
-    const isFilled = createMemo(() => props.filled ?? slot().filled);
-    const hasFilledIcon = createMemo(() => props.filledIcon !== undefined);
-    const activeIcon = createMemo(() =>
+    const isFilled = () => props.filled ?? slot().filled;
+    const activeIcon = () =>
         isFilled() && props.filledIcon !== undefined
             ? props.filledIcon
-            : props.icon,
-    );
-    const resolved = createMemo(() =>
+            : props.icon;
+    const resolved = () =>
         resolveLucideFill({
             filled: isFilled(),
             filledBehavior: props.filledBehavior ?? "none",
-            hasFilledIcon: hasFilledIcon(),
+            hasFilledIcon: props.filledIcon !== undefined,
             fill: props.fill,
             strokeWidth: props.strokeWidth,
-        }),
+        });
+
+    const renderSvg = (children: JSX.Element | (() => JSX.Element)) => (
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width={props.size ?? "1em"}
+            height={props.size ?? "1em"}
+            viewBox="0 0 24 24"
+            fill={resolved().fill ?? "none"}
+            stroke={props.color ?? "currentColor"}
+            stroke-width={resolved().strokeWidth ?? 2}
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            {...rest}
+        >
+            {children as JSX.Element}
+        </svg>
     );
 
-    const ActiveComponent = dynamic(() => {
-        const current = activeIcon();
-        return isLucideIconNode(current)
-            ? () => null
-            : (current as LucideIconComponent);
-    });
+    const staticIconNode =
+        isStatic(props, "icon") &&
+        isStatic(props, "filledIcon") &&
+        isLucideIconNode(props.icon) &&
+        (props.filledIcon === undefined || isLucideIconNode(props.filledIcon));
+
+    if (staticIconNode) {
+        if (props.filledIcon === undefined) {
+            return renderSvg(
+                renderIconNodeChildren(props.icon as LucideIconNode),
+            );
+        }
+        return renderSvg(() =>
+            renderIconNodeChildren(activeIcon() as LucideIconNode),
+        );
+    }
 
     return (
         <Show
-            when={isLucideIconNode(activeIcon()) ? activeIcon() : undefined}
+            when={
+                isLucideIconNode(activeIcon())
+                    ? (activeIcon() as LucideIconNode)
+                    : undefined
+            }
             fallback={
-                <ActiveComponent
-                    {...rest}
+                <LucideComponentBranch
+                    component={activeIcon() as LucideIconComponent}
+                    rest={rest}
                     size={props.size ?? "1em"}
                     color={props.color ?? "currentColor"}
                     fill={resolved().fill}
@@ -110,26 +218,7 @@ export function LucideIcon(props: LucideIconProps): JSX.Element {
                 />
             }
         >
-            {(node) => (
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width={props.size ?? "1em"}
-                    height={props.size ?? "1em"}
-                    viewBox="0 0 24 24"
-                    fill={resolved().fill ?? "none"}
-                    stroke={props.color ?? "currentColor"}
-                    stroke-width={resolved().strokeWidth ?? 2}
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    {...rest}
-                >
-                    <For each={node() as LucideIconNode}>
-                        {([tag, attrs]) => (
-                            <LucideNodeChild tag={tag} attrs={attrs} />
-                        )}
-                    </For>
-                </svg>
-            )}
+            {(node) => renderSvg(() => renderIconNodeChildren(node()))}
         </Show>
     );
 }
@@ -140,9 +229,11 @@ export function adaptLucide(
     defaults?: Omit<LucideIconProps, "icon">,
 ): (props: Omit<LucideIconProps, "icon">) => JSX.Element {
     return (props: Omit<LucideIconProps, "icon">): JSX.Element => {
-        const merged = merge(defaults ?? {}, props, {
-            icon,
-        }) as LucideIconProps;
+        const merged = (
+            defaults !== undefined
+                ? merge(defaults, props, { icon })
+                : merge(props, { icon })
+        ) as LucideIconProps;
         return <LucideIcon {...merged} />;
     };
 }
