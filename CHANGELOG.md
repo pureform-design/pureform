@@ -1,3 +1,13 @@
+## [v0.1.0-rc.14] - 2026-12-29
+
+#### Bug Fixes
+- (**solid-web,react-web,icons**) avoid menu drill relay tear and Solid icon mount overhead (#133) - (b7ccbb6) - Clarence Delmacio Manuel
+
+#### Features
+- (**bundler**) add library usage manifests, pureformScanner, and pureform scan (#132) - (4cefe10) - Clarence Delmacio Manuel
+- [**breaking**] unify ReadyMade entry unions, item parity, and trigger/actions slots (#134) - (fc6dcf5) - Clarence Delmacio Manuel
+- (**ci**) configure cloudflare-pages publisher for storybook (#135) - (193b2ac) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.13] - 2026-12-28
 
 #### Bug Fixes
