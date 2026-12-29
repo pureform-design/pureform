@@ -113,7 +113,7 @@ describe("scanUsage", () => {
             `,
         });
         expect(result.usage).toEqual({
-            components: ["menu", "ripple", "select", "text"],
+            components: ["menu", "ripple", "select", "separator", "text"],
             variants: {
                 menu: { selectedColor: ["secondary"], density: [] },
                 select: {
