@@ -980,6 +980,13 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             warnings: [...new Set(collector.bails)],
             files,
             externalImports,
+            manifestTokens: {
+                vars: [],
+                keepTokens: [...collector.keepTokens].sort(),
+                runtimeTheme: false,
+                dynamic: collector.dynamicTokens,
+                unreadable: undefined,
+            },
         };
     }
 

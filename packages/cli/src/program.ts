@@ -27,6 +27,46 @@ const collect = (value: string, previous: string[] = []): string[] => [
 const trimTrailingNewline = (text: string): string =>
     text.endsWith("\n") ? text.slice(0, -1) : text;
 
+const GENERATE_VALUE_OPTIONS = new Set([
+    "--root",
+    "--config",
+    "--codegen",
+    "--target",
+    "--options",
+    "--components",
+    "--lazy",
+    "--out-dir",
+]);
+
+const SCAN_VALUE_OPTIONS = new Set([
+    "--root",
+    "--entry",
+    "--out",
+    "--keep",
+    "--exclude",
+    "--keep-tokens",
+    "--vars",
+]);
+
+const assertNoMissingOptionOperand = (
+    args: readonly string[],
+    valueOptions: ReadonlySet<string>,
+    subcommand: string,
+): void => {
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i]!;
+        if (arg === "--") break;
+        if (!valueOptions.has(arg)) continue;
+        const next = args[i + 1];
+        if (next !== undefined && next.startsWith("-") && next !== "-") {
+            throw new CliError(
+                `pureform: option '${arg}' argument missing.\nRun \`pureform ${subcommand} --help\` for the options.`,
+            );
+        }
+        i++;
+    }
+};
+
 const buildGenerateCommand = () =>
     new Command("generate")
         .description(
@@ -37,14 +77,17 @@ const buildGenerateCommand = () =>
             "--check",
             "Compare .pureform/ with what would be written, write nothing, and exit 1 when it differs.",
         )
+        .option("--no-check", "Write .pureform/ instead of checking (default).")
         .option(
             "--watch",
             "Generate again whenever the config or a file it imports changes.",
         )
+        .option("--no-watch", "Generate once without watching (default).")
         .option(
             "--prune",
             "Also write each target's pruned output (.pureform/<target>/pruned/), from a scan of the app's source.",
         )
+        .option("--no-prune", "Do not write pruned output (default).")
         .option("--root <dir>", "The app's root (default: working directory).")
         .option(
             "--config <file>",
@@ -138,6 +181,10 @@ const buildScanCommand = () =>
         .option(
             "--check",
             "Compare the existing manifest with what would be written, write nothing, and exit 1 when it differs.",
+        )
+        .option(
+            "--no-check",
+            "Write the manifest instead of checking (default).",
         );
 
 type GenerateCommand = ReturnType<typeof buildGenerateCommand>;
@@ -153,15 +200,18 @@ const extractGenerateFlags = (cmd: GenerateCommand): GenerateFlags => {
             `pureform: --target ${opts.target} isn't a target. Use one of ${TARGETS.join(", ")}.`,
         );
     }
-    if (opts.watch && opts.check) {
-        throw new CliError("pureform: --watch and --check don't go together.");
-    }
+    const checkFromCli = cmd.getOptionValueSource("check") === "cli";
+    const watchFromCli = cmd.getOptionValueSource("watch") === "cli";
+    const pruneFromCli = cmd.getOptionValueSource("prune") === "cli";
     const versionCheckFromCli =
         cmd.getOptionValueSource("versionCheck") === "cli";
+    if (watchFromCli && opts.watch && checkFromCli && opts.check) {
+        throw new CliError("pureform: --watch and --check don't go together.");
+    }
     return {
-        ...(opts.check === undefined ? {} : { check: opts.check }),
-        ...(opts.watch === undefined ? {} : { watch: opts.watch }),
-        ...(opts.prune === undefined ? {} : { prune: opts.prune }),
+        ...(checkFromCli ? { check: opts.check } : {}),
+        ...(watchFromCli ? { watch: opts.watch } : {}),
+        ...(pruneFromCli ? { prune: opts.prune } : {}),
         ...(opts.root === undefined ? {} : { root: opts.root }),
         ...(opts.config === undefined ? {} : { config: opts.config }),
         ...(opts.codegen === undefined ? {} : { codegen: opts.codegen }),
@@ -182,6 +232,7 @@ const extractScanFlags = (cmd: ScanCommand): ScanFlags => {
     const opts = cmd.opts();
     const tokensFromCli = cmd.getOptionValueSource("tokens") === "cli";
     const strictFromCli = cmd.getOptionValueSource("strict") === "cli";
+    const checkFromCli = cmd.getOptionValueSource("check") === "cli";
     return {
         ...(opts.root === undefined ? {} : { root: opts.root }),
         ...(opts.entry === undefined ? {} : { entry: opts.entry }),
@@ -194,7 +245,7 @@ const extractScanFlags = (cmd: ScanCommand): ScanFlags => {
         ...(opts.vars === undefined ? {} : { vars: opts.vars }),
         ...(tokensFromCli ? { tokens: opts.tokens } : {}),
         ...(strictFromCli ? { strict: opts.strict } : {}),
-        ...(opts.check === undefined ? {} : { check: opts.check }),
+        ...(checkFromCli ? { check: opts.check } : {}),
     };
 };
 
@@ -268,6 +319,7 @@ const silentOutput = {
 export const parseGenerateFlags = (
     args: readonly string[],
 ): GenerateFlags & { readonly help?: boolean } => {
+    assertNoMissingOptionOperand(args, GENERATE_VALUE_OPTIONS, "generate");
     const cmd = buildGenerateCommand()
         .exitOverride()
         .configureOutput(silentOutput)
@@ -293,6 +345,7 @@ export const parseGenerateFlags = (
 export const parseScanFlags = (
     args: readonly string[],
 ): ScanFlags & { readonly help?: boolean } => {
+    assertNoMissingOptionOperand(args, SCAN_VALUE_OPTIONS, "scan");
     const cmd = buildScanCommand()
         .exitOverride()
         .configureOutput(silentOutput)
@@ -332,6 +385,19 @@ export const main = async (
     });
 
     try {
+        if (args[0] === "generate") {
+            assertNoMissingOptionOperand(
+                args.slice(1),
+                GENERATE_VALUE_OPTIONS,
+                "generate",
+            );
+        } else if (args[0] === "scan") {
+            assertNoMissingOptionOperand(
+                args.slice(1),
+                SCAN_VALUE_OPTIONS,
+                "scan",
+            );
+        }
         await program.parseAsync(args, { from: "user" });
         return exitCode;
     } catch (error) {

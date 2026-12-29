@@ -329,4 +329,114 @@ describe("pureformScanner Vite plugin", () => {
             },
         });
     });
+
+    it("resolves extensionless Sass/Less imports without applying them to CSS, gates tokens:false, and preserves tokenVar/packages on bailout", () => {
+        const root = makeDir({
+            "src/sass.tsx": `
+                import "./theme.scss";
+                export const x = 1;
+            `,
+            "src/theme.scss": `
+                @import "./base";
+                .theme { color: var(--pf-sass-main); }
+            `,
+            "src/_base.scss": `
+                .base { color: var(--pf-sass-partial); }
+            `,
+            "src/less.tsx": `
+                import "./theme.less";
+                export const y = 1;
+            `,
+            "src/theme.less": `
+                @import "./vars";
+                @import "./ignored";
+            `,
+            "src/vars.less": `
+                .vars { color: var(--pf-less-var); }
+            `,
+            "src/_ignored.less": `
+                .ignored { color: var(--pf-less-underscore-should-not-match); }
+            `,
+            "src/plain.tsx": `
+                import "./plain.css";
+                export const z = 1;
+            `,
+            "src/plain.css": `
+                @import "./base";
+                .plain { color: var(--pf-plain-css); }
+            `,
+            "src/no-tokens.tsx": `
+                import { tokenVar } from "@pureform/styling-web";
+                export const read = (k: string) => [tokenVar("colors.primary"), tokenVar(k)];
+            `,
+            "src/bail-full.tsx": `
+                import { useRegistry } from "@pureform/solid-web";
+                import { tokenVar } from "@pureform/styling-web";
+                import { Helper } from "@example/peer-lib";
+                export const Dyn = (name: string, tok: string) => {
+                    const reg = useRegistry();
+                    return [reg.entry(name), tokenVar("colors.brand"), tokenVar(tok), Helper()];
+                };
+            `,
+            "node_modules/@example/peer-lib/package.json": JSON.stringify({
+                name: "@example/peer-lib",
+                type: "module",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            }),
+            "node_modules/@example/peer-lib/pureform.usage.json":
+                JSON.stringify({
+                    schemaVersion: 1,
+                    exports: { ".": { components: ["dialog"] } },
+                }),
+        });
+
+        const stylesRes = scanPackageUsage({
+            root,
+            entries: {
+                "./sass": "src/sass.tsx",
+                "./less": "src/less.tsx",
+                "./plain": "src/plain.tsx",
+            },
+        });
+        expect(stylesRes.manifest.exports["./sass"]?.tokens?.vars).toEqual([
+            "pf-sass-main",
+            "pf-sass-partial",
+        ]);
+        expect(stylesRes.manifest.exports["./less"]?.tokens?.vars).toEqual([
+            "pf-less-var",
+        ]);
+        expect(stylesRes.manifest.exports["./plain"]?.tokens?.vars).toEqual([
+            "pf-plain-css",
+        ]);
+
+        const noTokens = scanPackageUsage({
+            root,
+            entries: { ".": "src/no-tokens.tsx" },
+            tokens: false,
+            keepTokens: ["radii.sm"],
+            vars: ["pf-explicit"],
+        });
+        expect(noTokens.manifest.exports["."]?.tokens).toEqual({
+            vars: ["pf-explicit"],
+            keepTokens: ["radii.sm"],
+        });
+
+        const bailed = scanPackageUsage({
+            root,
+            entries: { ".": "src/bail-full.tsx" },
+            keep: ["card"],
+            strict: false,
+        });
+        expect(bailed.manifest.exports["."]).toEqual({
+            components: ["card"],
+            tokens: {
+                keepTokens: ["colors.brand"],
+                dynamic: true,
+            },
+            packages: ["@example/peer-lib"],
+        });
+    });
 });

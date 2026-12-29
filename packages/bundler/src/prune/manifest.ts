@@ -106,7 +106,13 @@ const resolveBounded = (
     return undefined;
 };
 
-const EXPORT_CONDITIONS = ["import", "default", "node", "browser", "require"];
+const EXPORT_CONDITIONS = new Set([
+    "import",
+    "node",
+    "default",
+    "browser",
+    "require",
+]);
 
 const resolveExportTarget = (target: unknown): string | undefined => {
     if (typeof target === "string") return target;
@@ -119,14 +125,8 @@ const resolveExportTarget = (target: unknown): string | undefined => {
     }
     if (target && typeof target === "object") {
         const record = target as Record<string, unknown>;
-        for (const cond of EXPORT_CONDITIONS) {
-            if (cond in record) {
-                const resolved = resolveExportTarget(record[cond]);
-                if (resolved) return resolved;
-            }
-        }
         for (const [key, value] of Object.entries(record)) {
-            if (key === "types" || EXPORT_CONDITIONS.includes(key)) continue;
+            if (!EXPORT_CONDITIONS.has(key)) continue;
             const resolved = resolveExportTarget(value);
             if (resolved) return resolved;
         }
@@ -427,6 +427,29 @@ export const loadUsageInput = (
         throw new Error(
             `pureform: invalid usage file at ${file}: expected a UsageManifest or a Usage object with a string[] "components" field.`,
         );
+    }
+    if (raw["variants"] !== undefined) {
+        const variants = raw["variants"];
+        const validVariants =
+            Boolean(variants) &&
+            typeof variants === "object" &&
+            !Array.isArray(variants) &&
+            Object.values(variants as Record<string, unknown>).every(
+                (groups) =>
+                    Boolean(groups) &&
+                    typeof groups === "object" &&
+                    !Array.isArray(groups) &&
+                    Object.values(groups as Record<string, unknown>).every(
+                        (vals) =>
+                            Array.isArray(vals) &&
+                            vals.every((v) => typeof v === "string"),
+                    ),
+            );
+        if (!validVariants) {
+            throw new Error(
+                `pureform: invalid usage file at ${file}: "variants" must map component names to objects of string[] variant values.`,
+            );
+        }
     }
     return { usage: raw as unknown as Usage };
 };

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { findUsage } from "./index";
+import { createManifestResolver } from "./manifest";
 
 const tempDirs: string[] = [];
 
@@ -366,6 +367,29 @@ describe("consumer manifest resolution", () => {
                 components: ["card"],
                 variants: { card: { variant: 42 } },
             },
+            "bad-string-variant.usage.json": {
+                components: ["card"],
+                variants: { card: { variant: "outlined" } },
+            },
+            "node_modules/@example/cond-order/package.json": {
+                name: "@example/cond-order",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": {
+                        node: { import: "./dist/node.usage.json" },
+                        import: "./dist/esm.usage.json",
+                    },
+                },
+            },
+            "node_modules/@example/cond-order/dist/node.usage.json": {
+                schemaVersion: 1,
+                exports: { ".": { components: ["dialog"] } },
+            },
+            "node_modules/@example/cond-order/dist/esm.usage.json": {
+                schemaVersion: 1,
+                exports: { ".": { components: ["button"] } },
+            },
         });
 
         mkdirSync(join(root, "node_modules/@example"), { recursive: true });
@@ -378,10 +402,26 @@ describe("consumer manifest resolution", () => {
         const resolved = findUsage(root, join(root, ".pureform"), {});
         expect(resolved.usage?.components).toEqual(["card", "chip", "tabs"]);
 
+        // Declaration order in conditional exports selects `node.import` over later `import`.
+        const condResolver = createManifestResolver();
+        condResolver.resolve(
+            "@example/cond-order",
+            join(root, "src/index.tsx"),
+        );
+        expect(condResolver.result().usages[0]?.components).toEqual(["dialog"]);
+
         const fallback = findUsage(root, join(root, ".pureform"), {
             usage: ["bad.usage.json"],
         });
         expect(fallback.usage).toBeUndefined();
-        expect(fallback.warnings.some((w) => w.includes("merging"))).toBe(true);
+        expect(fallback.warnings.length).toBeGreaterThan(0);
+
+        const stringVariantFallback = findUsage(root, join(root, ".pureform"), {
+            usage: ["bad-string-variant.usage.json"],
+        });
+        expect(stringVariantFallback.usage).toBeUndefined();
+        expect(
+            stringVariantFallback.warnings.some((w) => w.includes("variants")),
+        ).toBe(true);
     });
 });

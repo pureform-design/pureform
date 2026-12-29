@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { run, tempApp } from "./__fixtures__/app";
 import { VERSION } from "./package-version";
-import { GENERATE_USAGE, parseGenerateFlags, USAGE } from "./program";
+import {
+    GENERATE_USAGE,
+    parseGenerateFlags,
+    parseScanFlags,
+    USAGE,
+} from "./program";
 
 describe("parseGenerateFlags", () => {
     it("reads every flag", () => {
@@ -102,5 +107,35 @@ describe("main", () => {
         const flag = await run(root, ["generate", "--target"]);
         expect(flag.code).toBe(2);
         expect(flag.stderr).toContain("argument missing");
+    });
+
+    it("supports negated boolean flags with last-option-wins and rejects missing option operands before flags", async () => {
+        expect(
+            parseGenerateFlags(["--no-check", "--no-watch", "--no-prune"]),
+        ).toEqual({
+            check: false,
+            watch: false,
+            prune: false,
+        });
+        expect(parseGenerateFlags(["--check", "--no-check"])).toEqual({
+            check: false,
+        });
+        expect(parseGenerateFlags(["--no-check", "--check"])).toEqual({
+            check: true,
+        });
+        expect(parseScanFlags(["--no-check"])).toEqual({ check: false });
+        expect(parseScanFlags(["--check", "--no-check"])).toEqual({
+            check: false,
+        });
+
+        expect(() => parseScanFlags(["--out", "--check"])).toThrow(
+            /argument missing/,
+        );
+        expect(parseScanFlags(["--out=--check"])).toEqual({ out: "--check" });
+
+        const root = tempApp();
+        const missing = await run(root, ["scan", "--out", "--check"]);
+        expect(missing.code).toBe(2);
+        expect(missing.stderr).toContain("argument missing");
     });
 });
