@@ -1,6 +1,6 @@
 import { useIconStyle } from "@pureform/solid-web";
 import { type JSX, dynamic } from "@solidjs/web";
-import { createMemo, merge, omit } from "solid-js";
+import { isStatic, merge, omit } from "solid-js";
 
 import { type PhosphorWeight, resolvePhosphorWeight } from "./shared";
 
@@ -57,16 +57,17 @@ export function PhosphorIcon(props: PhosphorIconProps): JSX.Element {
     );
 
     const slot = useIconStyle();
-    const resolvedWeight = createMemo(() =>
+    const resolvedWeight = () =>
         resolvePhosphorWeight({
             weight: props.weight,
             filled: props.filled ?? slot().filled,
             defaultWeight: props.defaultWeight,
             filledWeight: props.filledWeight,
-        }),
-    );
+        });
 
-    const ActiveIcon = dynamic(() => props.icon);
+    const ActiveIcon = dynamic(() => props.icon, {
+        static: isStatic(props, "icon"),
+    });
 
     return (
         <ActiveIcon
@@ -85,9 +86,11 @@ export function adaptPhosphor(
     defaults?: Omit<PhosphorIconProps, "icon">,
 ): (props: Omit<PhosphorIconProps, "icon">) => JSX.Element {
     return (props: Omit<PhosphorIconProps, "icon">): JSX.Element => {
-        const merged = merge(defaults ?? {}, props, {
-            icon,
-        }) as PhosphorIconProps;
+        const merged = (
+            defaults !== undefined
+                ? merge(defaults, props, { icon })
+                : merge(props, { icon })
+        ) as PhosphorIconProps;
         return <PhosphorIcon {...merged} />;
     };
 }

@@ -5,6 +5,7 @@ import {
     createContext,
     createMemo,
     createUniqueId,
+    isStatic,
     merge,
     omit,
     useContext,
@@ -75,6 +76,84 @@ export interface IconifyIconProps extends Omit<
     readonly renderer?: IconifyRenderer | undefined;
 }
 
+function IconifyRendererBranch(props: {
+    readonly renderer: IconifyRenderer | undefined;
+    readonly rest: Record<string, unknown>;
+    readonly icon: string;
+    readonly size: number | string;
+    readonly color: string;
+    readonly hFlip: boolean | undefined;
+    readonly vFlip: boolean | undefined;
+    readonly rotate: number | undefined;
+    readonly style: JSX.HTMLAttributes<SVGSVGElement>["style"] | undefined;
+}): JSX.Element {
+    const RendererTag = dynamic(() => props.renderer ?? (() => null));
+    return (
+        <RendererTag
+            {...props.rest}
+            icon={props.icon}
+            width={props.size}
+            height={props.size}
+            color={props.color}
+            hFlip={props.hFlip}
+            vFlip={props.vFlip}
+            rotate={props.rotate}
+            style={props.style}
+        />
+    );
+}
+
+function IconifyInlineSvg(props: {
+    readonly data: IconifyIconData;
+    readonly rest: Record<string, unknown>;
+    readonly size: number | string;
+    readonly color: string;
+    readonly hFlip: boolean | undefined;
+    readonly vFlip: boolean | undefined;
+    readonly rotate: number | undefined;
+    readonly style: JSX.HTMLAttributes<SVGSVGElement>["style"] | undefined;
+}): JSX.Element {
+    const idPrefix = createUniqueId().replace(/[^a-zA-Z0-9_-]/g, "");
+    const attrs = createMemo(() =>
+        buildIconifySvgAttributes(props.data, {
+            width: props.size,
+            height: props.size,
+            hFlip: props.hFlip,
+            vFlip: props.vFlip,
+            rotate: props.rotate,
+            idPrefix,
+        }),
+    );
+    const mergedStyle = (): JSX.CSSProperties | string => {
+        const defaultColor = props.color;
+        if (typeof props.style === "string") {
+            const trimmed = props.style.trim();
+            return trimmed
+                ? `color: ${defaultColor}; ${trimmed}`
+                : `color: ${defaultColor}`;
+        }
+        const base: JSX.CSSProperties = {
+            color: defaultColor,
+        };
+        if (props.style && typeof props.style === "object") {
+            return { ...base, ...props.style };
+        }
+        return base;
+    };
+
+    return (
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox={attrs().viewBox}
+            width={attrs().width}
+            height={attrs().height}
+            {...props.rest}
+            style={mergedStyle()}
+            innerHTML={attrs().body}
+        />
+    );
+}
+
 /** Renders an Iconify icon (`IconifyIconData` inline or string via renderer) for Pureform icon slots. */
 export function IconifyIcon(props: IconifyIconProps): JSX.Element {
     const rest = omit(
@@ -93,37 +172,57 @@ export function IconifyIcon(props: IconifyIconProps): JSX.Element {
 
     const slot = useIconStyle();
     const contextRenderer = useContext(IconifyContext);
-    const idPrefix = createUniqueId().replace(/[^a-zA-Z0-9_-]/g, "");
 
-    const isFilled = createMemo(() => props.filled ?? slot().filled);
-    const activeIcon = createMemo(() =>
+    const isFilled = () => props.filled ?? slot().filled;
+    const activeIcon = () =>
         isFilled() && props.filledIcon !== undefined
             ? props.filledIcon
-            : props.icon,
-    );
+            : props.icon;
+    const activeRenderer = () => props.renderer ?? contextRenderer?.();
 
-    const activeRenderer = createMemo(
-        () => props.renderer ?? contextRenderer?.(),
-    );
+    const staticIcons =
+        isStatic(props, "icon") && isStatic(props, "filledIcon");
 
-    const RendererTag = dynamic(() => activeRenderer() ?? (() => null));
+    if (
+        staticIcons &&
+        typeof props.icon !== "string" &&
+        (props.filledIcon === undefined ||
+            typeof props.filledIcon !== "string")
+    ) {
+        return (
+            <IconifyInlineSvg
+                data={activeIcon() as IconifyIconData}
+                rest={rest}
+                size={props.size ?? "1em"}
+                color={props.color ?? "currentColor"}
+                hFlip={props.hFlip}
+                vFlip={props.vFlip}
+                rotate={props.rotate}
+                style={props.style}
+            />
+        );
+    }
 
-    const mergedStyle = createMemo((): JSX.CSSProperties | string => {
-        const defaultColor = props.color ?? "currentColor";
-        if (typeof props.style === "string") {
-            const trimmed = props.style.trim();
-            return trimmed
-                ? `color: ${defaultColor}; ${trimmed}`
-                : `color: ${defaultColor}`;
-        }
-        const base: JSX.CSSProperties = {
-            color: defaultColor,
-        };
-        if (props.style && typeof props.style === "object") {
-            return { ...base, ...props.style };
-        }
-        return base;
-    });
+    if (
+        staticIcons &&
+        typeof props.icon === "string" &&
+        (props.filledIcon === undefined ||
+            typeof props.filledIcon === "string")
+    ) {
+        return (
+            <IconifyRendererBranch
+                renderer={activeRenderer()}
+                rest={rest}
+                icon={activeIcon() as string}
+                size={props.size ?? "1em"}
+                color={props.color ?? "currentColor"}
+                hFlip={props.hFlip}
+                vFlip={props.vFlip}
+                rotate={props.rotate}
+                style={props.style}
+            />
+        );
+    }
 
     return (
         <Show
@@ -132,36 +231,25 @@ export function IconifyIcon(props: IconifyIconProps): JSX.Element {
                     ? (activeIcon() as string)
                     : undefined
             }
-            fallback={(() => {
-                const attrs = createMemo(() =>
-                    buildIconifySvgAttributes(activeIcon() as IconifyIconData, {
-                        width: props.size ?? "1em",
-                        height: props.size ?? "1em",
-                        hFlip: props.hFlip,
-                        vFlip: props.vFlip,
-                        rotate: props.rotate,
-                        idPrefix,
-                    }),
-                );
-                return (
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox={attrs().viewBox}
-                        width={attrs().width}
-                        height={attrs().height}
-                        {...rest}
-                        style={mergedStyle()}
-                        innerHTML={attrs().body}
-                    />
-                );
-            })()}
+            fallback={
+                <IconifyInlineSvg
+                    data={activeIcon() as IconifyIconData}
+                    rest={rest}
+                    size={props.size ?? "1em"}
+                    color={props.color ?? "currentColor"}
+                    hFlip={props.hFlip}
+                    vFlip={props.vFlip}
+                    rotate={props.rotate}
+                    style={props.style}
+                />
+            }
         >
             {(name) => (
-                <RendererTag
-                    {...rest}
+                <IconifyRendererBranch
+                    renderer={activeRenderer()}
+                    rest={rest}
                     icon={name()}
-                    width={props.size ?? "1em"}
-                    height={props.size ?? "1em"}
+                    size={props.size ?? "1em"}
                     color={props.color ?? "currentColor"}
                     hFlip={props.hFlip}
                     vFlip={props.vFlip}
@@ -179,9 +267,11 @@ export function adaptIconify(
     defaults?: Omit<IconifyIconProps, "icon">,
 ): (props: Omit<IconifyIconProps, "icon">) => JSX.Element {
     return (props: Omit<IconifyIconProps, "icon">): JSX.Element => {
-        const merged = merge(defaults ?? {}, props, {
-            icon,
-        }) as IconifyIconProps;
+        const merged = (
+            defaults !== undefined
+                ? merge(defaults, props, { icon })
+                : merge(props, { icon })
+        ) as IconifyIconProps;
         return <IconifyIcon {...merged} />;
     };
 }
