@@ -280,8 +280,10 @@
         "pureform": "./dist/pureform.mjs",
       },
       "dependencies": {
+        "@commander-js/extra-typings": "catalog:",
         "@pureform/bundler": "workspace:^",
         "@pureform/generate": "workspace:^",
+        "commander": "catalog:",
         "jiti": "catalog:",
       },
       "devDependencies": {

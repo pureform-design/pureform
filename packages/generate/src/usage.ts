@@ -95,6 +95,100 @@ export const keepsValue = (
     value: string,
 ): boolean => variants?.[name]?.[group]?.includes(value) ?? true;
 
+const ALL_VALUES = "all" as const;
+type VariantValues = Set<string> | typeof ALL_VALUES;
+
+const unionValues = (a: VariantValues, b: VariantValues): VariantValues =>
+    a === ALL_VALUES || b === ALL_VALUES ? ALL_VALUES : new Set([...a, ...b]);
+
+const toVariantState = (
+    groups: Readonly<Record<string, readonly string[]>> | undefined,
+): { listed: Map<string, VariantValues>; rest: VariantValues } => {
+    if (!groups) return { listed: new Map(), rest: ALL_VALUES };
+    const restRaw = groups["*"];
+    const rest: VariantValues =
+        restRaw === undefined || restRaw.includes("*")
+            ? ALL_VALUES
+            : new Set(restRaw);
+    const listed = new Map<string, VariantValues>();
+    for (const [group, values] of Object.entries(groups)) {
+        if (group === "*") continue;
+        listed.set(group, values.includes("*") ? ALL_VALUES : new Set(values));
+    }
+    return { listed, rest };
+};
+
+/** Combines multiple `Usage` objects, preserving the widest requirements of each. For any
+ *  component present in a usage, omitting it from `variants` means keeping all of its variants
+ *  and widens any narrower selection from another usage. */
+export const mergeUsage = (...usages: readonly Usage[]): Usage => {
+    const components = new Set<string>();
+    for (const usage of usages) {
+        for (const name of usage.components) components.add(name);
+    }
+    const sortedComponents = [...components].sort();
+
+    const variants: Record<string, Record<string, readonly string[]>> = {};
+    for (const name of sortedComponents) {
+        let merged:
+            | { listed: Map<string, VariantValues>; rest: VariantValues }
+            | undefined;
+        for (const usage of usages) {
+            if (!usage.components.includes(name)) continue;
+            const next = toVariantState(usage.variants?.[name]);
+            if (!merged) {
+                merged = next;
+                continue;
+            }
+            for (const group of new Set([
+                ...merged.listed.keys(),
+                ...next.listed.keys(),
+            ])) {
+                merged.listed.set(
+                    group,
+                    unionValues(
+                        merged.listed.get(group) ?? merged.rest,
+                        next.listed.get(group) ?? next.rest,
+                    ),
+                );
+            }
+            merged.rest = unionValues(merged.rest, next.rest);
+        }
+        if (!merged) continue;
+        const groups: Record<string, readonly string[]> = {};
+        for (const [group, values] of [...merged.listed.entries()].sort(
+            ([a], [b]) => a.localeCompare(b),
+        )) {
+            if (values !== ALL_VALUES) groups[group] = [...values].sort();
+            else if (merged.rest !== ALL_VALUES) groups[group] = ["*"];
+        }
+        if (merged.rest !== ALL_VALUES) groups["*"] = [...merged.rest].sort();
+        if (Object.keys(groups).length > 0) variants[name] = groups;
+    }
+
+    const allThemes =
+        usages.length === 0 || usages.some((u) => u.themes === undefined);
+    const themes = allThemes
+        ? undefined
+        : [...new Set(usages.flatMap((u) => u.themes ?? []))].sort();
+    const pruneTokens = usages.some((u) => u.pruneTokens === true)
+        ? true
+        : undefined;
+    const keepTokens = [
+        ...new Set(usages.flatMap((u) => u.keepTokens ?? [])),
+    ].sort();
+    const appVars = [...new Set(usages.flatMap((u) => u.appVars ?? []))].sort();
+
+    return {
+        components: sortedComponents,
+        ...(Object.keys(variants).length > 0 && { variants }),
+        ...(themes !== undefined && { themes }),
+        ...(pruneTokens !== undefined && { pruneTokens }),
+        ...(keepTokens.length > 0 && { keepTokens }),
+        ...(appVars.length > 0 && { appVars }),
+    };
+};
+
 const narrowSpec = (
     name: string,
     spec: AnyComponentSpec,

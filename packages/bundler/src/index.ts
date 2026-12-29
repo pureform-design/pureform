@@ -9,6 +9,22 @@ export {
     REGISTRY_ID,
 } from "./options";
 export type { PruneOptions, PureformPluginOptions } from "./options";
-export { describePruning, findUsage, scanUsage } from "./prune";
-export type { Pruning, ScanOptions, ScanResult } from "./prune";
+export {
+    describePruning,
+    derivePackageEntries,
+    findUsage,
+    scanPackageUsage,
+    scanUsage,
+} from "./prune";
+export type {
+    ExternalImport,
+    PackageScanOptions,
+    PackageScanResult,
+    Pruning,
+    ScanOptions,
+    ScanResult,
+    TokenUse,
+} from "./prune";
 export { pureform, unpluginFactory } from "./plugin";
+export { pureformScanner, scannerUnpluginFactory } from "./scanner";
+export type { PureformScannerOptions } from "./scanner";

@@ -23,6 +23,7 @@ import type { Usage, VariantUsage } from "@pureform/generate";
 import { parseSync } from "oxc-parser";
 
 import { REGISTRY_ID, toPosix } from "../options";
+import { createManifestResolver, parsePackageSpecifier } from "./manifest";
 
 /** What the scan reads. */
 export interface ScanOptions {
@@ -35,15 +36,37 @@ export interface ScanOptions {
     readonly exclude?: readonly string[];
     /** The generated registry's folder, absolute: imports into it are the registry. */
     readonly outDir: string;
+    /** Resolve external packages' `pureform.usage.json` manifests. Default `true`. Set `false`
+     *  when scanning a library to emit its own manifest. */
+    readonly resolveExternal?: boolean;
+    /** Additional usages (such as explicit `prune.usage` inputs) merged into the collector before
+     *  provider defaults and `allVariants` finalize variants. */
+    readonly extraUsages?: readonly Usage[];
+    /** Additional provider defaults (such as from explicit `prune.usage` manifests) applied before
+     *  finalizing variants. */
+    readonly extraDefaults?: readonly (VariantUsage | "*")[];
+}
+
+/** A bare non-`@pureform/*` import seen during scanning. */
+export interface ExternalImport {
+    readonly specifier: string;
+    readonly importer: string;
 }
 
 /** What the scan found: the usage to generate for, or `undefined` to keep everything. */
 export interface ScanResult {
     readonly usage: Usage | undefined;
-    /** Why the scan kept everything, or what it couldn't read. */
+    /** Why the scan kept everything, or non-fatal warnings (such as missing library manifests). */
     readonly warnings: readonly string[];
     /** The files it read, absolute. */
     readonly files: readonly string[];
+    /** Bare non-`@pureform/*` specifiers imported by scanned files. */
+    readonly externalImports?: readonly ExternalImport[];
+    /** Token usage gathered from library manifests and static `tokenVar(...)` calls. */
+    readonly manifestTokens?: TokenUse;
+    /** Provider variant defaults declared by scanned files (`"*"` when dynamic defaults keep all
+     *  variants), preserved in emitted package manifests for transitive/consumer components. */
+    readonly providerDefaults?: VariantUsage | "*";
 }
 
 const SCRIPT = /\.(?:[cm]?[jt]sx?)$/;
@@ -87,6 +110,10 @@ class Collector {
      *  prop, passes an indication it can tell has no layer. */
     providers = 0;
     layerless = true;
+    /** Dotted token refs passed to static `tokenVar("...")` calls. */
+    readonly keepTokens = new Set<string>();
+    /** Whether a `tokenVar(...)` call passed a non-static token path. */
+    dynamicTokens = false;
 
     /** A use of an entry: values for some groups, and for the rest. */
     use(entry: string, listed: Map<string, Values>, rest: Values): void {
@@ -118,6 +145,71 @@ class Collector {
             group,
             union(state.listed.get(group) ?? state.rest, values),
         );
+    }
+
+    /** Merges external manifest usage into the collector before provider defaults and
+     *  `allVariants` are finalized. */
+    merge(usage: Usage): void {
+        for (const entry of usage.components) {
+            const entryVariants = usage.variants?.[entry];
+            if (!entryVariants) {
+                this.use(entry, new Map(), ALL);
+                continue;
+            }
+            const rawRest = entryVariants["*"];
+            const rest: Values =
+                rawRest === undefined || rawRest.includes("*")
+                    ? ALL
+                    : new Set(rawRest);
+            const listed = new Map<string, Values>();
+            for (const [group, values] of Object.entries(entryVariants)) {
+                if (group === "*") continue;
+                listed.set(group, values.includes("*") ? ALL : new Set(values));
+            }
+            this.use(entry, listed, rest);
+        }
+    }
+
+    /** Merges external provider defaults into the collector before `usage()` finalizes variants. */
+    mergeDefaults(defaults: VariantUsage | "*"): void {
+        if (defaults === "*") {
+            this.allVariants = true;
+            return;
+        }
+        for (const [entry, groups] of Object.entries(defaults)) {
+            for (const [group, values] of Object.entries(groups)) {
+                this.defaults.push([
+                    entry,
+                    group,
+                    values.includes("*") ? ALL : new Set(values),
+                ]);
+            }
+        }
+    }
+
+    /** Serializable provider defaults collected during this scan (`"*"` when `allVariants`). */
+    providerDefaults(): VariantUsage | "*" | undefined {
+        if (this.allVariants) return "*";
+        if (this.defaults.length === 0) return undefined;
+        const grouped = new Map<string, Map<string, Values>>();
+        for (const [entry, group, values] of this.defaults) {
+            let entryMap = grouped.get(entry);
+            if (!entryMap) {
+                entryMap = new Map();
+                grouped.set(entry, entryMap);
+            }
+            const existing = entryMap.get(group);
+            entryMap.set(group, existing ? union(existing, values) : values);
+        }
+        const out: Record<string, Record<string, string[]>> = {};
+        for (const [entry, groups] of grouped) {
+            const groupOut: Record<string, string[]> = {};
+            for (const [group, values] of groups) {
+                groupOut[group] = values === ALL ? ["*"] : [...values].sort();
+            }
+            if (Object.keys(groupOut).length > 0) out[entry] = groupOut;
+        }
+        return Object.keys(out).length > 0 ? (out as VariantUsage) : undefined;
     }
 
     usage(): Usage {
@@ -289,6 +381,8 @@ interface Bindings {
     readonly anatomies: Map<string, string>; // local → exported anatomy name
     readonly anatomyNamespaces: Set<string>;
     readonly registries: Set<string>; // locals holding the registry
+    readonly tokenVars: Set<string>; // locals bound to `tokenVar` from `@pureform/styling-web`
+    readonly tokenVarNamespaces: Set<string>;
 }
 
 /** Reads one file's usage into the collector; returns the relative imports to follow. */
@@ -297,6 +391,7 @@ const scanFile = (
     source: string,
     options: ScanOptions,
     collector: Collector,
+    externalImports: ExternalImport[],
 ): string[] => {
     const shown = toPosix(relative(options.root, file));
     const parsed = parseSync(file, source, { sourceType: "module" });
@@ -315,6 +410,8 @@ const scanFile = (
         anatomies: new Map(),
         anatomyNamespaces: new Set(),
         registries: new Set(),
+        tokenVars: new Set(),
+        tokenVarNamespaces: new Set(),
     };
 
     // The ripple a component draws for its indication's layer, which the usage adds at the end
@@ -448,6 +545,23 @@ const scanFile = (
             }
             return;
         }
+        if (
+            specifier === "@pureform/styling-web" ||
+            specifier === "@pureform/styling-web/theme-vars"
+        ) {
+            for (const item of specifiers) {
+                const local = (item.local as Node).name as string;
+                if (item.type === "ImportNamespaceSpecifier") {
+                    bindings.tokenVarNamespaces.add(local);
+                } else if (
+                    item.type === "ImportSpecifier" &&
+                    (item.imported as Node).name === "tokenVar"
+                ) {
+                    bindings.tokenVars.add(local);
+                }
+            }
+            return;
+        }
         const generated = inOutDir(specifier);
         if (generated !== undefined && node.type === "ImportExpression") {
             collector.bails.push(
@@ -491,6 +605,10 @@ const scanFile = (
         if (specifier.startsWith(".") || isAbsolute(specifier)) {
             const target = resolveRelative(file, specifier);
             if (target && SCRIPT.test(target)) follow.push(target);
+            return;
+        }
+        if (parsePackageSpecifier(specifier)) {
+            externalImports.push({ specifier, importer: file });
         }
     };
 
@@ -729,6 +847,28 @@ const scanFile = (
         }
         // registry.entry("name"), registry.preload("name")
         const callee = unwrap(node.callee as Node);
+        const isTokenVarCall =
+            (callee.type === "Identifier" &&
+                bindings.tokenVars.has(callee.name as string)) ||
+            (callee.type === "MemberExpression" &&
+                !callee.computed &&
+                (callee.object as Node).type === "Identifier" &&
+                bindings.tokenVarNamespaces.has(
+                    (callee.object as Node).name as string,
+                ) &&
+                (callee.property as Node).name === "tokenVar");
+        if (isTokenVarCall) {
+            const pathArg = args[0] ? unwrap(args[0]) : undefined;
+            if (
+                pathArg?.type === "Literal" &&
+                typeof pathArg.value === "string"
+            ) {
+                collector.keepTokens.add(pathArg.value);
+            } else {
+                collector.dynamicTokens = true;
+            }
+            return;
+        }
         if (
             callee.type === "MemberExpression" &&
             !callee.computed &&
@@ -879,6 +1019,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         listScripts(resolve(root, start), skip, queue);
     }
     const collector = new Collector();
+    const externalImports: ExternalImport[] = [];
     const seen = new Set<string>();
     while (queue.length > 0) {
         const file = queue.shift()!;
@@ -890,7 +1031,13 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         } catch {
             continue;
         }
-        for (const next of scanFile(file, source, options, collector)) {
+        for (const next of scanFile(
+            file,
+            source,
+            options,
+            collector,
+            externalImports,
+        )) {
             if (
                 !seen.has(next) &&
                 !next.split(sep).includes("node_modules") &&
@@ -906,9 +1053,66 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             usage: undefined,
             warnings: [...new Set(collector.bails)],
             files,
+            externalImports,
+            manifestTokens: {
+                vars: [],
+                keepTokens: [...collector.keepTokens].sort(),
+                runtimeTheme: false,
+                dynamic: collector.dynamicTokens,
+                unreadable: undefined,
+            },
         };
     }
-    return { usage: collector.usage(), warnings: [], files };
+
+    const warnings: string[] = [];
+    const manifestVars = new Set<string>();
+    const manifestKeepTokens = new Set<string>(collector.keepTokens);
+    let manifestRuntimeTheme = false;
+    let manifestDynamic = collector.dynamicTokens;
+
+    if (options.resolveExternal !== false && externalImports.length > 0) {
+        const resolver = createManifestResolver();
+        for (const imp of externalImports) {
+            resolver.resolve(imp.specifier, imp.importer);
+        }
+        const resolved = resolver.result();
+        for (const externalUsage of resolved.usages) {
+            collector.merge(externalUsage);
+        }
+        for (const externalDefaults of resolved.defaults) {
+            collector.mergeDefaults(externalDefaults);
+        }
+        warnings.push(...resolved.warnings);
+        for (const v of resolved.tokens.vars) manifestVars.add(v);
+        for (const k of resolved.tokens.keepTokens) manifestKeepTokens.add(k);
+        if (resolved.tokens.runtimeTheme) manifestRuntimeTheme = true;
+        if (resolved.tokens.dynamic) manifestDynamic = true;
+    }
+
+    for (const extraUsage of options.extraUsages ?? []) {
+        collector.merge(extraUsage);
+    }
+    for (const extraDefault of options.extraDefaults ?? []) {
+        collector.mergeDefaults(extraDefault);
+    }
+
+    const usage = collector.usage();
+    const providerDefaults = collector.providerDefaults();
+
+    return {
+        usage,
+        warnings,
+        files,
+        externalImports,
+        manifestTokens: {
+            vars: [...manifestVars].sort(),
+            keepTokens: [...manifestKeepTokens].sort(),
+            runtimeTheme: manifestRuntimeTheme,
+            dynamic: manifestDynamic,
+            unreadable: undefined,
+        },
+        ...(providerDefaults && { providerDefaults }),
+    };
 };
 
 const STYLE_OR_MARKUP = /\.(?:css|scss|sass|less|html|vue|svelte|astro|mdx?)$/;
@@ -922,6 +1126,8 @@ const DYNAMIC_CUSTOM_PROPERTY = /--(?:[A-Za-z][\w-]*)?\$\{|["'`]--["'`]\s*\+/;
 export interface TokenUse {
     /** Custom property names without the `--`. */
     readonly vars: readonly string[];
+    /** Dotted token refs/globs from `tokenVar("...")` calls or library manifests. */
+    readonly keepTokens?: readonly string[];
     /** Whether a file uses runtime themes. */
     readonly runtimeTheme: boolean;
     /** Whether a file reads a custom property whose name it builds at runtime. */

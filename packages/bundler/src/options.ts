@@ -87,6 +87,9 @@ export interface PruneOptions {
     /** Tokens to keep with `tokens: "safe"`: globs such as `colors.*` or
      *  `semanticTokens.surface.*`. */
     readonly keepTokens?: readonly string[];
+    /** Extra usage manifests (paths relative to root) or inline `Usage` objects to merge into
+     *  the scan result (e.g. for virtual or MDX-only components with no static import). */
+    readonly usage?: readonly (string | Usage)[];
 }
 
 /** The options `generateTargets` gets from the plugin's, for a root: `pruned` writes the

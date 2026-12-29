@@ -8,7 +8,8 @@ generation logic: it calls `@pureform/generate`, the same step the bundler plugi
 doesn't pull in the plugin.
 
 - **Depends on:** `@pureform/generate` (generation, config discovery, the watcher), `jiti`
-  (loading the codegen file), `@pureform/bundler` (the usage scan behind `--prune`).
+  (loading the codegen file), `@pureform/bundler` (the usage scan behind `--prune` and `scan`),
+  `commander` + `@commander-js/extra-typings` (typed CLI commands and flags).
 - **Depended on by:** apps' and fixtures' scripts (`apps/solid-demo`,
   `tests/panda-fixture`: their omni `generate` tasks).
 - Part of the core: released at the same version as `core`, `styling`, and the adapters.
@@ -24,6 +25,8 @@ pureform generate --prune          # also write each target's pruned output, as 
 pureform generate --check          # compare, write nothing, exit 1 when it differs
 pureform generate --watch          # write, then again on every change to the config
 pureform generate --target panda --options '{"prefix":"pf"}' --components button,checkbox
+pureform scan                      # scan library exports and write dist/pureform.usage.json
+pureform scan --check              # verify an existing pureform.usage.json is up to date
 ```
 
 | Flag                   | Default                                         | What it does                                                                             |
@@ -104,18 +107,19 @@ Without a codegen file, `--target` is required.
 ```
 cli/index.ts   the bin (#!/usr/bin/env node): main(process.argv.slice(2))
      │
-program.ts     main(args, io): the commands, help, version; parseGenerateFlags (node:util parseArgs)
-     │
-generate.ts    runGenerate(flags, io): generateTargets once (write or check) or watchGenerate; prints results
-     ├── codegen-file.ts  resolveCodegenOptions(flags, cwd): find and load the codegen file, flags over it, defaults;
-     │                    --prune scans the app with @pureform/bundler's findUsage
-     └── gitignore.ts     gitignoreHint(root, outDir): git check-ignore, git ls-files
+program.ts     createProgram, main(args, io): typed Commander program (`@commander-js/extra-typings`)
+     ├── generate.ts  runGenerate(flags, io): generateTargets once (write or check) or watchGenerate; prints results
+     │   ├── codegen-file.ts  resolveCodegenOptions(flags, cwd): find and load the codegen file, flags over it, defaults;
+     │   │                    --prune scans the app with @pureform/bundler's findUsage
+     │   └── gitignore.ts     gitignoreHint(root, outDir): git check-ignore, git ls-files
+     └── scan.ts      runScan(flags, io): scanPackageUsage → pureform.usage.json (write or --check)
 ```
 
 | Module            | Exports                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `program.ts`      | `main`, `parseGenerateFlags`, `USAGE`, `GENERATE_USAGE`                                                                   |
+| `program.ts`      | `createProgram`, `main`, `parseGenerateFlags`, `parseScanFlags`, `USAGE`, `GENERATE_USAGE`, `SCAN_USAGE`                  |
 | `generate.ts`     | `runGenerate`, `describeError`, `CliIO`                                                                                   |
+| `scan.ts`         | `runScan`, `ScanFlags`                                                                                                    |
 | `codegen-file.ts` | `CODEGEN_FILES`, `TARGETS`, `findCodegenFile`, `loadCodegenOptions`, `resolveCodegenOptions`, `CodegenFileOptions`, flags |
 | `gitignore.ts`    | `gitignoreHint`                                                                                                           |
 | `errors.ts`       | `CliError`                                                                                                                |
@@ -146,6 +150,4 @@ const code = await main(["generate", "--check"], { cwd: "apps/my-app" });
   under Bun than under Node, so the output's hash differs by runtime; Vite runs the bundler plugin
   under Node, and the bin's shebang is `node`, so both agree. `bun x pureform` follows the
   shebang; `bunx --bun pureform` would not, and its output would look stale to Vite.
-- **No `commander`:** the flags are few, so Node's `parseArgs` keeps the bin dependency-free
-  beyond `@pureform/generate` and `jiti`.
 - **Deferred commands** (design doc §10): `init`, `eject`, `doctor`.

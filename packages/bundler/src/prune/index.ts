@@ -1,19 +1,23 @@
 // Pruning as the plugin and the Metro wrapper run it: scan the app, apply the options, and say
 // what was kept.
 
-import type { GenerateResult, Usage } from "@pureform/generate";
+import { mergeUsage } from "@pureform/generate";
+import type { GenerateResult, Usage, VariantUsage } from "@pureform/generate";
 
 import type { PruneOptions } from "../options";
+import { loadUsageInput } from "./manifest";
 import { scanTokenUse, scanUsage } from "./scan";
 
 export { scanUsage } from "./scan";
-export type { ScanOptions, ScanResult } from "./scan";
+export type { ExternalImport, ScanOptions, ScanResult, TokenUse } from "./scan";
+export { derivePackageEntries, scanPackageUsage } from "./package-scan";
+export type { PackageScanOptions, PackageScanResult } from "./package-scan";
 
 /** What pruning found for a build. */
 export interface Pruning {
     /** The usage to generate for, or `undefined` to keep everything. */
     readonly usage: Usage | undefined;
-    /** Lines to print: why everything was kept. */
+    /** Lines to print: why everything was kept, or non-fatal warnings. */
     readonly warnings: readonly string[];
 }
 
@@ -28,12 +32,47 @@ export const findUsage = (
     outDir: string,
     options: PruneOptions,
 ): Pruning => {
+    const extraWarnings: string[] = [];
+    const extraUsages: Usage[] = [];
+    const extraDefaults: (VariantUsage | "*")[] = [];
+    const extraVars = new Set<string>();
+    const extraKeepTokens = new Set<string>();
+    let extraRuntimeTheme = false;
+    let extraDynamic = false;
+
+    for (const input of options.usage ?? []) {
+        try {
+            const loaded = loadUsageInput(input, root);
+            extraUsages.push(loaded.usage);
+            for (const d of loaded.defaults ?? []) extraDefaults.push(d);
+            for (const warning of loaded.warnings ?? []) {
+                extraWarnings.push(warning);
+            }
+            for (const v of loaded.tokens?.vars ?? []) extraVars.add(v);
+            for (const k of loaded.tokens?.keepTokens ?? []) {
+                extraKeepTokens.add(k);
+            }
+            if (loaded.tokens?.runtimeTheme) extraRuntimeTheme = true;
+            if (loaded.tokens?.dynamic) extraDynamic = true;
+        } catch (error) {
+            return {
+                usage: undefined,
+                warnings: [
+                    ...extraWarnings,
+                    `pureform: pruning kept every component and variant, since loading \`prune.usage\` failed: ${error instanceof Error ? error.message : String(error)}`,
+                ],
+            };
+        }
+    }
+
     let scanned;
     try {
         scanned = scanUsage({
             root,
             outDir,
             ...scanOptions(options),
+            ...(extraUsages.length > 0 && { extraUsages }),
+            ...(extraDefaults.length > 0 && { extraDefaults }),
         });
     } catch (error) {
         return {
@@ -51,20 +90,40 @@ export const findUsage = (
             ],
         };
     }
-    const keep = new Set(options.keep ?? []);
-    const variants = Object.fromEntries(
-        Object.entries(scanned.usage.variants ?? {}).filter(
-            ([name]) => !keep.has(name),
-        ),
-    );
-    const warnings: string[] = [];
+
+    const warnings: string[] = [...scanned.warnings, ...extraWarnings];
+    for (const v of scanned.manifestTokens?.vars ?? []) extraVars.add(v);
+    for (const k of scanned.manifestTokens?.keepTokens ?? []) {
+        extraKeepTokens.add(k);
+    }
+    if (scanned.manifestTokens?.runtimeTheme) extraRuntimeTheme = true;
+    if (scanned.manifestTokens?.dynamic) extraDynamic = true;
+
+    const keep = options.keep ?? [];
+    let merged: Usage;
+    try {
+        merged = mergeUsage(
+            scanned.usage,
+            ...extraUsages,
+            ...(keep.length > 0 ? [{ components: keep }] : []),
+        );
+    } catch (error) {
+        return {
+            usage: undefined,
+            warnings: [
+                ...warnings,
+                `pureform: pruning kept every component and variant, since merging \`prune.usage\` failed: ${error instanceof Error ? error.message : String(error)}`,
+            ],
+        };
+    }
+
     let tokens: Pick<Usage, "pruneTokens" | "keepTokens" | "appVars"> = {};
     if (options.tokens === "safe") {
         const use = scanTokenUse(
             { root, outDir, ...scanOptions(options) },
             scanned.files,
         );
-        if (use.runtimeTheme) {
+        if (use.runtimeTheme || extraRuntimeTheme) {
             warnings.push(
                 "pureform: token pruning is off, since the app uses runtime-theme, whose tokens a build can't see.",
             );
@@ -72,24 +131,36 @@ export const findUsage = (
             warnings.push(
                 `pureform: token pruning is off, since ${use.unreadable} couldn't be read.`,
             );
-        } else if (use.dynamic) {
+        } else if (use.dynamic || extraDynamic) {
             warnings.push(
                 "pureform: token pruning is off, since the app reads custom properties by names it builds at runtime, which the scan can't identify.",
             );
         } else {
+            const appVars = [
+                ...new Set([
+                    ...use.vars,
+                    ...extraVars,
+                    ...(merged.appVars ?? []),
+                ]),
+            ].sort();
+            const keepTokens = [
+                ...new Set([
+                    ...(options.keepTokens ?? []),
+                    ...extraKeepTokens,
+                    ...(merged.keepTokens ?? []),
+                ]),
+            ].sort();
             tokens = {
                 pruneTokens: true,
-                appVars: use.vars,
-                ...(options.keepTokens && { keepTokens: options.keepTokens }),
+                appVars,
+                ...(keepTokens.length > 0 && { keepTokens }),
             };
         }
     }
     return {
         usage: {
-            components: [
-                ...new Set([...scanned.usage.components, ...keep]),
-            ].sort(),
-            variants: options.variants === false ? {} : variants,
+            components: merged.components,
+            variants: options.variants === false ? {} : (merged.variants ?? {}),
             ...(options.themes && { themes: options.themes }),
             ...tokens,
         },
