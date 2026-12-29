@@ -803,15 +803,19 @@ function AutoSubmenu(props: { readonly value: string }): null {
 }
 
 /** A drilled menu's motion between levels: it notes the content's id and highlight handle for the
- *  step's start, and runs the step once the new level is drawn (`menuDrillTo`). */
+ *  step's start, runs the step once the new level is drawn (`menuDrillTo`), and reconciles
+ *  highlight when a retained drill level becomes active again or its first row changes outside
+ *  `drillTo`. */
 function DrillMotion(props: {
+    readonly active: boolean;
+    readonly first: string | undefined;
     readonly level: string;
     readonly contentId: RefObject<string | undefined>;
     readonly from: RefObject<MenuDrillSnapshot | undefined>;
     readonly highlight: RefObject<((value: string) => void) | undefined>;
 }): null {
     const { api } = context.use("Content");
-    const { level, contentId, from, highlight } = props;
+    const { active, first, level, contentId, from, highlight } = props;
     const spring = springRoleVar(
         useComponentState().registry,
         "spatialDefault",
@@ -825,6 +829,13 @@ function DrillMotion(props: {
             highlight.current = undefined;
         };
     }, [api, contentId, highlight, id]);
+    useEffect(() => {
+        if (!active || first === undefined) return;
+        if (api.highlightedValue !== first) {
+            api.setHighlightedValue(first);
+        }
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- reconcile highlight only when a retained drill level becomes active or its first row changes
+    }, [active, first]);
     useLayoutEffect(() => {
         const snapshot = from.current;
         // oxlint-disable-next-line react/immutability -- the drill snapshot is a ref the drill step consumes as it runs
@@ -1025,6 +1036,14 @@ function ReadyMade(props: MenuProps): ReactNode {
                     <Content {...slot("content")}>
                         {drill || auto ? (
                             <DrillMotion
+                                active={drill && path.length > 0}
+                                first={
+                                    submenu
+                                        ? MENU_BACK_VALUE
+                                        : (items[0]?.value ??
+                                          groups.find((g) => g.items.length > 0)
+                                              ?.items[0]?.value)
+                                }
                                 level={path.join("\u0000")}
                                 contentId={contentId}
                                 from={drillFrom}

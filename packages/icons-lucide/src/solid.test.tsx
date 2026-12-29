@@ -201,4 +201,49 @@ describe("@pureform/icons-lucide/solid", () => {
             dispose();
         }
     });
+
+    it("keeps getter-backed LucideIconNode attributes reactive and uncached across mounts", () => {
+        const [d, setD] = createSignal("M0 0h10");
+        const reactiveNode: LucideIconNode = [
+            [
+                "path",
+                {
+                    get d() {
+                        return d();
+                    },
+                },
+            ],
+        ];
+        const first = document.createElement("div");
+        const second = document.createElement("div");
+        const disposeFirst = render(
+            () => <LucideIcon icon={reactiveNode} />,
+            first,
+        );
+        try {
+            expect(first.querySelector("path")?.getAttribute("d")).toBe(
+                "M0 0h10",
+            );
+            setD("M2 2h12");
+            flush();
+            expect(first.querySelector("path")?.getAttribute("d")).toBe(
+                "M2 2h12",
+            );
+
+            // A subsequent mount with the same node sees the current value, not the first mount's.
+            const disposeSecond = render(
+                () => <LucideIcon icon={reactiveNode} />,
+                second,
+            );
+            try {
+                expect(second.querySelector("path")?.getAttribute("d")).toBe(
+                    "M2 2h12",
+                );
+            } finally {
+                disposeSecond();
+            }
+        } finally {
+            disposeFirst();
+        }
+    });
 });

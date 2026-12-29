@@ -49,20 +49,26 @@ export interface LucideIconProps extends Omit<
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+// `null` marks nodes with getter-backed (reactive) attributes that must use the JSX path.
 const iconNodeTemplateCache = new WeakMap<
     LucideIconNode,
-    readonly SVGElement[]
+    readonly SVGElement[] | null
 >();
 
-function cloneIconNodeChildren(node: LucideIconNode): SVGElement[] {
+function cloneIconNodeChildren(node: LucideIconNode): SVGElement[] | null {
     let template = iconNodeTemplateCache.get(node);
-    if (!template) {
+    if (template === undefined) {
         const created: SVGElement[] = [];
         for (let i = 0; i < node.length; i++) {
             const [tag, attrs] = node[i]!;
             const el = document.createElementNS(SVG_NS, tag);
             for (const key in attrs) {
                 if (!Object.hasOwn(attrs, key)) continue;
+                const desc = Object.getOwnPropertyDescriptor(attrs, key);
+                if (desc && typeof desc.get === "function") {
+                    iconNodeTemplateCache.set(node, null);
+                    return null;
+                }
                 const value = attrs[key];
                 if (value !== undefined) {
                     el.setAttribute(key, String(value));
@@ -72,6 +78,9 @@ function cloneIconNodeChildren(node: LucideIconNode): SVGElement[] {
         }
         template = created;
         iconNodeTemplateCache.set(node, template);
+    }
+    if (template === null) {
+        return null;
     }
     const result = new Array<SVGElement>(template.length);
     for (let i = 0; i < template.length; i++) {
@@ -108,7 +117,10 @@ function renderJsxNodeChild(
 
 function renderIconNodeChildren(node: LucideIconNode): JSX.Element {
     if (!isServer && !isHydrating()) {
-        return cloneIconNodeChildren(node);
+        const cloned = cloneIconNodeChildren(node);
+        if (cloned !== null) {
+            return cloned;
+        }
     }
     return node.map(([tag, attrs]) => renderJsxNodeChild(tag, attrs));
 }

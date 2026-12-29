@@ -1,7 +1,7 @@
 import { compositeTestIds } from "@pureform/anatomy";
 import { screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -709,6 +709,36 @@ describe("Menu, submenus", () => {
         } finally {
             holding.mockRestore();
         }
+    });
+
+    it("restores highlight when switching submenu mode back to drill with a retained drill level", async () => {
+        let setMode: (mode: "drill" | "cascade") => void = () => {};
+        function Harness() {
+            const [mode, set] = useState<"drill" | "cascade">("drill");
+            setMode = set;
+            return <Menu trigger="Edit" submenu={mode} items={NESTED} />;
+        }
+        withRegistry(<Harness />);
+        await settle();
+        await interact(() => userEvent.click(byTestId(ids.trigger)));
+        await frames();
+        await interact(() => userEvent.click(items()[1]!));
+        await frames();
+        expect(labels()).toEqual(["Share", "Mail", "Copy link"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+
+        // Switch to cascade, highlight a root item (`Cut`), then switch back to drill.
+        setMode("cascade");
+        await frames();
+        expect(items()[0]!.dataset["value"]).toBe("cut");
+        await interact(() => userEvent.hover(items()[0]!));
+        await frames();
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+
+        setMode("drill");
+        await frames();
+        expect(labels()).toEqual(["Share", "Mail", "Copy link"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
     });
 
     // The submenu as it opens: its content shown, or drilled into (the rows read the submenu's).

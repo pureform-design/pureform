@@ -732,6 +732,30 @@ describe("Menu, submenus", () => {
         }
     });
 
+    it("reconciles highlight to the first root item when item updates invalidate a retained drill path", async () => {
+        const [menuItems, setMenuItems] = createSignal(NESTED);
+        withRegistry(() => (
+            <Menu trigger="Edit" submenu="drill" items={menuItems()} />
+        ));
+        await settle();
+        await userEvent.click(byTestId(ids.trigger));
+        await frames();
+        await userEvent.click(items()[1]!);
+        await frames();
+        expect(labels()).toEqual(["Share", "Mail", "Copy link"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+
+        // Remove `share`'s children while drilled into it: the menu falls back to root rows and
+        // highlight moves from the gone back row to the first root item.
+        setMenuItems([
+            { value: "cut", label: "Cut" },
+            { value: "share", label: "Share" },
+        ]);
+        await frames();
+        expect(labels()).toEqual(["Cut", "Share"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+    });
+
     // The submenu as it opens: its content shown, or drilled into (the rows read the submenu's).
     const openShare = async (view: () => unknown) => {
         await userEvent.keyboard("{Escape}{Escape}");

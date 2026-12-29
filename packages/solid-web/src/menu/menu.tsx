@@ -870,8 +870,12 @@ function AutoSubmenu(props: { readonly value: string }): JSX.Element {
 }
 
 /** A drilled menu's motion between levels: it notes the content's id and highlight handle for the
- *  step's start, and runs the step once the new level is drawn (`menuDrillTo`). */
+ *  step's start, runs the step once the new level is drawn (`menuDrillTo`), and reconciles
+ *  highlight when a retained drill level becomes active again or its first row changes outside
+ *  `drillTo`. */
 function DrillMotion(props: {
+    readonly active: boolean;
+    readonly first: string | undefined;
     readonly level: string;
     readonly drill: {
         contentId?: string | undefined;
@@ -890,6 +894,16 @@ function DrillMotion(props: {
         const id = api().getContentProps().id;
         return typeof id === "string" ? id : undefined;
     });
+    createEffect(
+        () => [props.active, props.first] as const,
+        ([active, first]) => {
+            if (!active || first === undefined) return;
+            const current = untrack(api);
+            if (current.highlightedValue !== first) {
+                current.setHighlightedValue(first);
+            }
+        },
+    );
     createEffect(
         () => [props.level, contentId()] as const,
         ([, id]) => {
@@ -1126,6 +1140,15 @@ function ReadyMade(props: MenuProps): JSX.Element {
                     <Content {...content}>
                         <Show when={drill() || auto()}>
                             <DrillMotion
+                                active={drill() && path().length > 0}
+                                first={
+                                    level().submenu
+                                        ? MENU_BACK_VALUE
+                                        : (items()[0]?.value ??
+                                          groups().find(
+                                              (g) => g.items.length > 0,
+                                          )?.items[0]?.value)
+                                }
                                 level={path().join("\u0000")}
                                 drill={drillState}
                             />
