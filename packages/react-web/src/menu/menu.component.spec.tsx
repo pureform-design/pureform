@@ -627,6 +627,90 @@ describe("Menu, submenus", () => {
         }
     });
 
+    it("keeps parent item text from wrapping or shifting when drilling back from a narrower submenu", async () => {
+        const itemsWithNarrowSubmenu = [
+            { value: "export", label: "Export document to Markdown format" },
+            {
+                value: "share",
+                label: "Share",
+                items: [
+                    { value: "mail", label: "Mail" },
+                    { value: "sms", label: "SMS" },
+                ],
+            },
+            { value: "delete", label: "Delete selected items" },
+        ];
+        withRegistry(
+            <Menu
+                trigger="Actions"
+                submenu="drill"
+                items={itemsWithNarrowSubmenu}
+            />,
+        );
+        await settle();
+        await interact(() => userEvent.click(byTestId(ids.trigger)));
+        await frames();
+
+        const parentWidth = contents()[0]!.getBoundingClientRect().width;
+        const expectedExportLabel = items()[0]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+        const expectedDeleteLabel = items()[2]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+
+        // Drill into the narrower submenu and let it settle.
+        await interact(() => userEvent.click(items()[1]!));
+        await frames(30);
+        const submenuWidth = contents()[0]!.getBoundingClientRect().width;
+        expect(submenuWidth).toBeLessThan(parentWidth - 30);
+
+        // Hold the return animations at frame 0 so the test inspects the initial squeezed frame.
+        // oxlint-disable-next-line typescript/unbound-method -- called back with the element's `this`
+        const animate = Element.prototype.animate;
+        const holding = vi
+            .spyOn(Element.prototype, "animate")
+            .mockImplementation(function (this: Element, ...args) {
+                const animation = animate.apply(this, args);
+                animation.pause();
+                animation.currentTime = 0;
+                return animation;
+            });
+        try {
+            await interact(() => userEvent.click(items()[0]!));
+            const animations = contents()[0]!.getAnimations({ subtree: true });
+            expect(animations.length).toBeGreaterThan(0);
+
+            const backExportLabel = items()[0]!
+                .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+                .getBoundingClientRect();
+            const backDeleteLabel = items()[2]!
+                .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+                .getBoundingClientRect();
+
+            expect(backExportLabel.height).toBeCloseTo(
+                expectedExportLabel.height,
+                0,
+            );
+            expect(backExportLabel.width).toBeCloseTo(
+                expectedExportLabel.width,
+                0,
+            );
+            expect(backExportLabel.left).toBeCloseTo(
+                expectedExportLabel.left,
+                0,
+            );
+            expect(backExportLabel.top).toBeCloseTo(expectedExportLabel.top, 0);
+            expect(backDeleteLabel.top).toBeCloseTo(expectedDeleteLabel.top, 0);
+            expect(backDeleteLabel.left).toBeCloseTo(
+                expectedDeleteLabel.left,
+                0,
+            );
+        } finally {
+            holding.mockRestore();
+        }
+    });
+
     // The submenu as it opens: its content shown, or drilled into (the rows read the submenu's).
     const openShare = async (view: ReactNode) => {
         await interact(() => userEvent.keyboard("{Escape}{Escape}"));
