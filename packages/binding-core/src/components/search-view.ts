@@ -13,9 +13,16 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
+import {
+    filterEntries,
+    flattenEntries,
+    hasEntryGroups,
+    segmentEntries,
+} from "../entries";
+import type { EntryGroup, EntrySegment, EntrySeparator } from "../entries";
 import type { Unstyled } from "../parts";
-import type { AutocompleteFilter } from "./autocomplete";
-import { autocompleteMatches } from "./autocomplete";
+import type { ReadyMadeTrigger } from "../trigger";
+import { containsFilter } from "./autocomplete";
 import type { IndicationProps, InteractionSourceProps } from "./indication";
 import type { VariantProp } from "./variants";
 
@@ -27,14 +34,54 @@ export type SearchViewPart = PartName<typeof searchViewOverlayAnatomy>;
 export type SearchViewItemPart = PartName<typeof searchViewMenuAnatomy>;
 
 /** One suggestion, as data. */
-export interface SearchViewItem extends InteractionSourceProps {
+export interface SearchViewItem<Node = unknown> extends InteractionSourceProps {
     readonly value: string;
     /** What the suggestion shows, and what the query becomes when it's chosen. */
     readonly label: string;
     /** A second line under the label. */
-    readonly supportingText?: string | undefined;
+    readonly supportingText?: Node | undefined;
+    /** An icon or other node before the label. */
+    readonly leading?: Node | undefined;
+    /** An icon or other node at the end of the suggestion. */
+    readonly trailing?: Node | undefined;
+    /** Secondary text at the end of the suggestion. */
+    readonly trailingText?: Node | undefined;
     readonly disabled?: boolean | undefined;
 }
+
+/** A group of search view suggestions, optionally titled and/or disabled. */
+export type SearchViewGroup<Node = unknown> = EntryGroup<
+    SearchViewItem<Node>,
+    Node
+>;
+
+/** One entry in a ready-made search view's `items`: a suggestion, a group, or a separator. */
+export type SearchViewEntry<Node = unknown> =
+    | SearchViewItem<Node>
+    | SearchViewGroup<Node>
+    | EntrySeparator;
+
+/** Which suggestions match the query. */
+export type SearchViewFilter<Node = unknown> = (
+    item: SearchViewItem<Node>,
+    inputValue: string,
+) => boolean;
+
+/** Flattens `SearchViewEntry[]` into the ordered list of selectable `SearchViewItem`s. */
+export const flattenSearchViewEntries = <Node = unknown>(
+    entries: readonly SearchViewEntry<Node>[] | undefined,
+): SearchViewItem<Node>[] => (entries ? flattenEntries(entries) : []);
+
+/** Segments `SearchViewEntry[]` into ordered runs of groups, ungrouped items, and separators. */
+export const segmentSearchViewEntries = <Node = unknown>(
+    entries: readonly SearchViewEntry<Node>[] | undefined,
+): EntrySegment<SearchViewItem<Node>, Node>[] =>
+    entries ? segmentEntries(entries) : [];
+
+/** Whether `entries` contain any `kind: "group"` entry. */
+export const searchViewHasGroups = <Node = unknown>(
+    entries: readonly SearchViewEntry<Node>[] | undefined,
+): boolean => hasEntryGroups(entries);
 
 /** The search view's variant and instance tokens. */
 export interface SearchViewVariantProps {
@@ -58,17 +105,19 @@ export interface SearchViewElementIds {
 }
 
 /** What the machines take from Root's props. `open` is the view's; `inputValue` is the query. */
-export interface SearchViewBehaviorProps
+export interface SearchViewBehaviorProps<Node = unknown>
     extends Controllable<"open", boolean>, Controllable<"inputValue", string> {
-    /** The suggestions, in order; the view shows those `filter` keeps. */
-    readonly items?: readonly SearchViewItem[] | undefined;
+    /** The suggestions, in order: plain items, `{ kind: "group", label?, items }`, and
+     *  `{ kind: "separator" }`; the view shows those `filter` keeps (pruning empty groups and
+     *  collapsing stray separators). */
+    readonly items?: readonly SearchViewEntry<Node>[] | undefined;
     /** Which suggestions the query keeps. `false` keeps all (the app filters `items`).
      *  @default labels containing the query, ignoring case */
-    readonly filter?: AutocompleteFilter | false | undefined;
+    readonly filter?: SearchViewFilter<Node> | false | undefined;
     /** A suggestion was chosen: by a press, or Enter on the highlighted one. The query becomes
      *  its label. */
     readonly onSelect?:
-        | ((details: SearchViewSelectDetails) => void)
+        | ((details: SearchViewSelectDetails<Node>) => void)
         | undefined;
     /** Enter with no suggestion highlighted: search for the query. */
     readonly onSubmit?:
@@ -87,9 +136,9 @@ export interface SearchViewBehaviorProps
 }
 
 /** What `onSelect` hears. */
-export interface SearchViewSelectDetails {
+export interface SearchViewSelectDetails<Node = unknown> {
     readonly value: string;
-    readonly item: SearchViewItem | undefined;
+    readonly item: SearchViewItem<Node> | undefined;
 }
 
 /** What `onSubmit` hears. */
@@ -98,8 +147,11 @@ export interface SearchViewSubmitDetails {
 }
 
 /** Everything Root takes for itself, besides the element's own props and `as`. */
-export interface SearchViewRootOwnProps
-    extends SearchViewVariantProps, SearchViewBehaviorProps, IndicationProps {
+export interface SearchViewRootOwnProps<Node = unknown>
+    extends
+        SearchViewVariantProps,
+        SearchViewBehaviorProps<Node>,
+        IndicationProps {
     readonly testId?: TestIdOverride<SearchViewPart> | undefined;
     readonly unstyled?: Unstyled<SearchViewPart> | undefined;
 }
@@ -132,8 +184,9 @@ export const SEARCH_VIEW_ROOT_PROPS = [
 
 /** What the ready-made search view renders, in the framework's node type. */
 export interface SearchViewContentProps<Node> {
-    /** The search bar that opens the view; a press on it or typing into it opens it. */
-    readonly trigger?: Node;
+    /** The search bar that opens the view, or a render function `(props) => Node`; a press on it
+     *  or typing into it opens the view. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** The leading icon button's icon. @default a back arrow, which closes the view */
     readonly leading?: Node;
     /** The leading button's name. @default "Back" */
@@ -142,6 +195,8 @@ export interface SearchViewContentProps<Node> {
     readonly trailing?: Node;
     /** The clear button's name. @default "Clear" */
     readonly clearLabel?: string | undefined;
+    /** Content shown when no suggestions match and `children` is not given. */
+    readonly empty?: Node;
     /** Content instead of the suggestions, such as recent searches or results. */
     readonly children?: Node;
 }
@@ -153,6 +208,7 @@ export const SEARCH_VIEW_CONTENT_PROPS = [
     "backLabel",
     "trailing",
     "clearLabel",
+    "empty",
 ] as const satisfies readonly (keyof SearchViewContentProps<unknown>)[];
 
 /** The registry selection from Root's props. */
@@ -165,15 +221,25 @@ export const searchViewSelection = (
 });
 
 /** The suggestions' registry selection: the menu's, in its default colors. */
-export const searchViewMenuSelection = (): Selection<"menu"> => ({});
+export const searchViewMenuSelection = (props?: {
+    readonly grouped?: boolean | undefined;
+}): Selection<"menu"> => (props?.grouped ? { grouped: true } : {});
 
-/** The suggestions the view shows for the query. */
-export const searchViewMatches = (
-    items: readonly SearchViewItem[],
+/** The suggestions the view shows for the query, filtering items and pruning empty groups and
+ *  redundant separators. */
+export const searchViewMatches = <Node = unknown>(
+    entries: readonly SearchViewEntry<Node>[],
     inputValue: string,
-    filter: AutocompleteFilter | false | undefined,
-): SearchViewItem[] =>
-    autocompleteMatches(items, inputValue, filter) as SearchViewItem[];
+    filter: SearchViewFilter<Node> | false | undefined,
+): SearchViewEntry<Node>[] =>
+    filter === false
+        ? [...entries]
+        : filterEntries(entries, (item) =>
+              (filter ?? (containsFilter as SearchViewFilter<Node>))(
+                  item,
+                  inputValue,
+              ),
+          );
 
 /** The collection's options: how Zag reads a `SearchViewItem`. */
 export const SEARCH_VIEW_COLLECTION = {
@@ -183,8 +249,9 @@ export const SEARCH_VIEW_COLLECTION = {
 } as const;
 
 /** The view's name. */
-export const searchViewLabel = (props: SearchViewBehaviorProps): string =>
-    props["aria-label"] ?? props.placeholder ?? "Search";
+export const searchViewLabel = <Node = unknown>(
+    props: SearchViewBehaviorProps<Node>,
+): string => props["aria-label"] ?? props.placeholder ?? "Search";
 
 /** Whether a key pressed in the search bar opens the view: Enter, the down arrow, or a
  *  character. */

@@ -273,6 +273,16 @@ function Group({ unstyled, ...props }: TreePartProps): ReactNode {
     });
 }
 
+/** A row's text stack (label + optional supporting text). */
+function Content({ unstyled, ...props }: TreePartProps): ReactNode {
+    const { scope } = context.use("Content");
+    return scope.render("content", {
+        element: "span",
+        unstyled,
+        props,
+    });
+}
+
 /** A row's text. */
 function Text({ unstyled, ...props }: TreePartProps): ReactNode {
     const { scope, api } = context.use("Text");
@@ -282,6 +292,26 @@ function Text({ unstyled, ...props }: TreePartProps): ReactNode {
         machine: branch
             ? api.getBranchTextProps(ref)
             : api.getItemTextProps(ref),
+        unstyled,
+        props,
+    });
+}
+
+/** A row's secondary text below the label. */
+function SupportingText({ unstyled, ...props }: TreePartProps): ReactNode {
+    const { scope } = context.use("SupportingText");
+    return scope.render("supportingText", {
+        element: "span",
+        unstyled,
+        props,
+    });
+}
+
+/** A row's trailing content (count, badge, or metadata) before the branch indicator. */
+function Trailing({ unstyled, ...props }: TreePartProps): ReactNode {
+    const { scope } = context.use("Trailing");
+    return scope.render("trailing", {
+        element: "span",
         unstyled,
         props,
     });
@@ -334,7 +364,10 @@ const NODE_PARTS = [
     "branch",
     "node",
     "leading",
+    "content",
     "text",
+    "supportingText",
+    "trailing",
     "indicator",
     "group",
 ] as const;
@@ -388,7 +421,17 @@ function Nodes(props: {
                     {node.leading}
                 </Leading>
             ) : null}
-            <Text {...slot("text", at)}>{node.label}</Text>
+            <Content {...slot("content", at)}>
+                <Text {...slot("text", at)}>{node.label}</Text>
+                {isPresent(node.supportingText) ? (
+                    <SupportingText {...slot("supportingText", at)}>
+                        {node.supportingText}
+                    </SupportingText>
+                ) : null}
+            </Content>
+            {isPresent(node.trailing) ? (
+                <Trailing {...slot("trailing", at)}>{node.trailing}</Trailing>
+            ) : null}
         </>
     );
 
@@ -456,6 +499,9 @@ export const Tree = Object.assign(ReadyMade, {
     Item,
     Group,
     Leading,
+    Content,
     Text,
+    SupportingText,
+    Trailing,
     Indicator,
 });

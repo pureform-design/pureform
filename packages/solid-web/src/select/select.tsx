@@ -7,13 +7,14 @@
 import { selectAnatomy, selectMenuAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    flattenSelectEntries,
     isPresent,
     SELECT_COLLECTION,
     SELECT_CONTENT_PROPS,
     SELECT_INPUT_LABEL_PROPS,
     SELECT_ROOT_PROPS,
-    selectGroupedItems,
-    selectItemGroups,
+    segmentSelectEntries,
+    selectHasGroups,
     selectMenuSelection,
     selectSummary,
     selectSelection,
@@ -22,6 +23,7 @@ import {
 import type {
     MenuScopeInstances,
     SelectContentProps,
+    SelectEntry,
     SelectItem,
     SelectRootOwnProps,
     SelectValue,
@@ -31,6 +33,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     connectSelectWeb,
+    markMenuGroupEdges,
     presentProps,
     scrollHighlightedOptionIntoView,
     selectHiddenSelectProps,
@@ -58,6 +61,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     Show,
 } from "solid-js";
 
@@ -88,6 +92,7 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+import { Separator } from "../separator";
 
 function SelectIndicatorIcon(): JSX.Element {
     const icon = useIcon("select", "indicator", {
@@ -107,14 +112,18 @@ function SelectCheckIcon(): JSX.Element {
 type Anatomy = typeof selectAnatomy;
 type MenuAnatomy = typeof selectMenuAnatomy;
 
+type SolidSelectItem = SelectItem<JSX.Element>;
+type SolidSelectEntry = SelectEntry<JSX.Element>;
+
 /** What Root shares with its parts. */
 interface SelectContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly service: select.Service<SelectItem>;
-    readonly api: Accessor<SelectWebApi<SelectItem>>;
+    readonly service: select.Service<SolidSelectItem>;
+    readonly api: Accessor<SelectWebApi<SolidSelectItem>>;
     readonly dir: Accessor<"ltr" | "rtl">;
-    readonly items: Accessor<readonly SelectItem[]>;
+    readonly entries: Accessor<readonly SolidSelectEntry[]>;
+    readonly items: Accessor<readonly SolidSelectItem[]>;
     /** The supporting text's id, and the message it shows instead of its own. */
     readonly supportingTextId: Accessor<string>;
     readonly errorText: Accessor<string | undefined>;
@@ -129,7 +138,7 @@ interface SelectContextValue {
 
 /** What an option shares with its parts. */
 interface ItemContextValue {
-    readonly item: Accessor<SelectItem>;
+    readonly item: Accessor<SolidSelectItem>;
 }
 
 const context = createPartContext<SelectContextValue>("Select");
@@ -141,8 +150,8 @@ export type SelectRootProps = RootBaseProps & SelectValueProps;
 
 interface RootBaseProps
     extends
-        Omit<PartProps, keyof SelectRootOwnProps>,
-        Omit<SelectRootOwnProps, SelectValueKeys> {
+        Omit<PartProps, keyof SelectRootOwnProps<JSX.Element>>,
+        Omit<SelectRootOwnProps<JSX.Element>, SelectValueKeys> {
     /** Another element or component to render instead of `<div>`. */
     readonly as?: ValidComponent | undefined;
     /** The list's own props, drawn as a menu: `testId`, `unstyled`, and `tokens` (the ready-made
@@ -154,7 +163,7 @@ interface RootBaseProps
 export type { SelectValueProps };
 
 /** The list's own props, keyed by the menu's parts (an option's also by option). */
-type SelectMenuProps = MenuScopeProps<MenuAnatomy, SelectItem>;
+type SelectMenuProps = MenuScopeProps<MenuAnatomy, SolidSelectItem>;
 
 /** A part's props: the element's own, and the part's `unstyled`. */
 export interface SelectPartProps extends PartProps {
@@ -168,7 +177,7 @@ export interface SelectIconProps extends SelectPartProps {
 
 /** An option's props: the option, as data, and a part's. */
 export interface SelectItemProps extends SelectPartProps {
-    readonly item: SelectItem;
+    readonly item: SolidSelectItem;
 }
 
 /** The select's root, a `<div>` around the field, the supporting text, the hidden select, and
@@ -179,7 +188,7 @@ function Root(props: SelectRootProps): JSX.Element {
     const value = useControllable<"value", SelectValue>(
         "Select",
         "value",
-        props as SelectRootOwnProps,
+        props as SelectRootOwnProps<JSX.Element>,
     );
     const open = useControllable<"open", boolean>("Select", "open", props);
     const [hidden, setHidden] = createSignal<HTMLSelectElement | undefined>(
@@ -188,10 +197,12 @@ function Root(props: SelectRootProps): JSX.Element {
     );
     const fieldsetDisabled = useFieldsetDisabled(hidden);
     // Read once per change: items written in place are made again each time they're read.
-    const items = createMemo(() => props.items ?? []);
+    const entries = createMemo(() => props.items ?? []);
+    const items = createMemo(() => flattenSelectEntries(entries()));
+    const grouped = createMemo(() => selectHasGroups(entries()));
     const collection = createMemo(() =>
-        select.collection<SelectItem>({
-            items: selectGroupedItems(items()),
+        select.collection<SolidSelectItem>({
+            items: items(),
             ...SELECT_COLLECTION,
         }),
     );
@@ -204,7 +215,7 @@ function Root(props: SelectRootProps): JSX.Element {
         ...selectMachineProps(props, fieldsetDisabled()),
         ...selectValueProps(value.machineProps(), props.multiple),
         ...open.machineProps(),
-    })) as select.Service<SelectItem>;
+    })) as select.Service<SolidSelectItem>;
     const api = createMemo(() =>
         connectSelectWeb(service, normalizeSolidProps),
     );
@@ -290,7 +301,11 @@ function Root(props: SelectRootProps): JSX.Element {
     });
     const menu = useComponent(selectMenuAnatomy, {
         selection: () => ({
-            ...selectMenuSelection(props),
+            ...selectMenuSelection({
+                focusColor: props.focusColor,
+                density: props.density,
+                grouped: grouped(),
+            }),
             tokens: props.menuProps?.tokens,
         }),
         testId: () =>
@@ -309,6 +324,7 @@ function Root(props: SelectRootProps): JSX.Element {
                 service,
                 api,
                 dir,
+                entries,
                 items,
                 supportingTextId: () => selectSupportingTextId(props, id),
                 errorText: () => props.error || undefined,
@@ -419,11 +435,15 @@ function Content(props: SelectPartProps): JSX.Element {
     const { menu, service, api, presence } = context.use("Content");
     const contentRef = partRef(service, "content");
     const rest = omit(props, "unstyled");
+    let stop: (() => void) | undefined;
+    onCleanup(() => stop?.());
     return menu.render("root", {
         element: "div",
         ref: (el) => {
             contentRef(el);
             presence.ref(el);
+            stop?.();
+            stop = markMenuGroupEdges(el);
         },
         machine: () =>
             presentProps(api().getContentProps(), presence.present()),
@@ -489,9 +509,10 @@ function HiddenSelect(props: SelectPartProps): JSX.Element {
     });
 }
 
-/** A group's props: its `id`, and a part's. */
+/** A group's props: its `id`, whether it has a visible label, and a part's. */
 export interface SelectItemGroupProps extends SelectPartProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
 }
 
 /** A group label's props: the `id` of the group it names, and a part's. */
@@ -509,23 +530,24 @@ const ItemGroupLabel: (props: SelectItemGroupLabelProps) => JSX.Element =
 /** An option, drawn as a menu item; the highlighted one shows the hover state. */
 const Item: (props: SelectItemProps) => JSX.Element = field.Item;
 
-/** A chosen option's check, in the option's leading place: unseen while the option isn't chosen,
- *  so the labels line up. Hidden from assistive technology (the option says `aria-selected`). */
-function ItemLeading(props: SelectPartProps): JSX.Element {
+/** A chosen option's check or leading icon, in the option's leading place. When no `children` are
+ *  given, renders a check icon that stays unseen until the option is chosen so labels line up. */
+function ItemLeading(props: SelectIconProps): JSX.Element {
     const { menu, api } = context.use("ItemLeading");
     const { item } = itemContext.use("ItemLeading");
-    const rest = omit(props, "unstyled");
-    // Always drawn, so the labels line up; unseen until the option is chosen.
+    const rest = omit(props, "unstyled", "mirror");
+    const hasCustom = () => isPresent(props.children);
     const merged = merge(rest, {
         get children() {
-            return <SelectCheckIcon />;
+            return hasCustom() ? props.children : <SelectCheckIcon />;
         },
         get style() {
             return {
-                visibility: api().getItemState({ item: item() as never })
-                    .selected
-                    ? undefined
-                    : "hidden",
+                visibility:
+                    hasCustom() ||
+                    api().getItemState({ item: item() as never }).selected
+                        ? undefined
+                        : "hidden",
                 ...(typeof props.style === "object" ? props.style : {}),
             };
         },
@@ -533,13 +555,29 @@ function ItemLeading(props: SelectPartProps): JSX.Element {
     return menu.render("itemLeading", {
         element: "span",
         machine: () => ({ "aria-hidden": "true" }),
+        states: () => ({ mirrored: props.mirror }),
         unstyled: () => props.unstyled,
         props: merged,
     });
 }
 
+/** An option's text: its label and supporting text. */
+const ItemContent: (props: SelectPartProps) => JSX.Element = field.ItemContent;
+
 /** An option's label. */
 const ItemLabel: (props: SelectPartProps) => JSX.Element = field.ItemLabel;
+
+/** A second line under an option's label. */
+const ItemSupportingText: (props: SelectPartProps) => JSX.Element =
+    field.ItemSupportingText;
+
+/** An icon or other node at the end of an option. */
+const ItemTrailing: (props: SelectIconProps) => JSX.Element =
+    field.ItemTrailing;
+
+/** Secondary text at the end of an option. */
+const ItemTrailingText: (props: SelectPartProps) => JSX.Element =
+    field.ItemTrailingText;
 
 /** The ready-made select's props: Root's, with `class`, `style`, and `slotProps` keyed by the
  *  field's parts, and the label, supporting text, and icons as content. `aria-label`,
@@ -576,7 +614,7 @@ function ReadyMadeContent(props: {
     readonly prefixText: Accessor<JSX.Element>;
     readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
-    const { items, supportingTextId, errorText } = context.use("Root");
+    const { entries, items, supportingTextId, errorText } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
     const own = props.own;
     // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
@@ -590,11 +628,12 @@ function ReadyMadeContent(props: {
     const trailingIcon = slots("trailingIcon");
     const supportingText = slots("supportingText");
     const hiddenSelect = slots("hiddenSelect") as object;
-    const groups = createMemo(() => selectItemGroups(items()));
+    const segments = createMemo(() => segmentSelectEntries(entries()));
+    const hasGroups = createMemo(() => selectHasGroups(entries()));
     const menuSlots = createSlotProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<SelectItem>
+        MenuScopeInstances<SolidSelectItem>
     >({
         get class() {
             return own.menuProps?.class;
@@ -608,34 +647,79 @@ function ReadyMadeContent(props: {
         get unstyled() {
             return own.menuProps?.unstyled;
         },
-    } as SlotKeyedProps<MenuAnatomy, never, MenuScopeInstances<SelectItem>>);
+    } as SlotKeyedProps<
+        MenuAnatomy,
+        never,
+        MenuScopeInstances<SolidSelectItem>
+    >);
     const menuItemGroup = menuSlots("itemGroup");
     const menuItemGroupLabel = menuSlots("itemGroupLabel");
     const groupId = createUniqueId();
     // Each option's index in the order drawn, for a function of the copy.
     const order = createMemo(
-        () =>
-            new Map(
-                groups()
-                    .flatMap((group) => group.items)
-                    .map((item, index) => [item, index]),
-            ),
+        () => new Map(items().map((item, index) => [item.value, index])),
     );
-    const renderItems = (list: () => readonly SelectItem[]) => (
-        <For each={list()} keyed={(item: SelectItem) => item.value}>
+    const renderItems = (
+        list: () => readonly SolidSelectItem[],
+        groupDisabled?: boolean,
+    ) => (
+        <For each={list()} keyed={(item: SolidSelectItem) => item.value}>
             {(item) => {
+                const resolved = () =>
+                    groupDisabled ? { ...item(), disabled: true } : item();
                 const copy = () => ({
-                    index: order().get(item()) ?? 0,
-                    item: item(),
+                    index: order().get(item().value) ?? 0,
+                    item: resolved(),
                 });
                 return (
-                    <Item item={item()} {...menuSlots("item", copy)}>
+                    <Item item={resolved()} {...menuSlots("item", copy)}>
                         <Show when={own.multiple === true}>
                             <ItemLeading {...menuSlots("itemLeading", copy)} />
                         </Show>
-                        <ItemLabel {...menuSlots("itemLabel", copy)}>
-                            {item().label}
-                        </ItemLabel>
+                        <Present value={item().leading}>
+                            {(icon) => (
+                                <ItemLeading
+                                    {...menuSlots("itemLeading", copy)}
+                                >
+                                    {icon()}
+                                </ItemLeading>
+                            )}
+                        </Present>
+                        <ItemContent {...menuSlots("itemContent", copy)}>
+                            <ItemLabel {...menuSlots("itemLabel", copy)}>
+                                {item().label}
+                            </ItemLabel>
+                            <Present value={item().supportingText}>
+                                {(text) => (
+                                    <ItemSupportingText
+                                        {...menuSlots(
+                                            "itemSupportingText",
+                                            copy,
+                                        )}
+                                    >
+                                        {text()}
+                                    </ItemSupportingText>
+                                )}
+                            </Present>
+                        </ItemContent>
+                        <Present value={item().trailing}>
+                            {(node) => (
+                                <ItemTrailing
+                                    {...menuSlots("itemTrailing", copy)}
+                                >
+                                    {node()}
+                                </ItemTrailing>
+                            )}
+                        </Present>
+                        <Present value={item().trailingText}>
+                            {(text) => (
+                                <ItemTrailingText
+                                    {...menuSlots("itemTrailingText", copy)}
+                                >
+                                    {text()}
+                                </ItemTrailingText>
+                            )}
+                        </Present>
                     </Item>
                 );
             }}
@@ -691,30 +775,51 @@ function ReadyMadeContent(props: {
             <HiddenSelect {...hiddenSelect} />
             <Positioner {...menuSlots("positioner")}>
                 <Content {...menuSlots("root")}>
-                    <For each={groups()} keyed={false}>
-                        {(group, index) => (
-                            <Show
-                                when={group().group}
-                                fallback={renderItems(() => group().items)}
-                            >
-                                {(name) => (
-                                    <ItemGroup
-                                        {...menuItemGroup}
-                                        id={`${groupId}-${index}`}
+                    <Show
+                        when={items().length > 0}
+                        fallback={<Present value={own.empty} />}
+                    >
+                        <For each={segments()}>
+                            {(seg, index) => {
+                                if (seg.kind === "separator") {
+                                    return <Separator inset="middle" />;
+                                }
+                                const id = () =>
+                                    `${groupId}-${seg.id || index()}`;
+                                const labelled =
+                                    !seg.anonymous && isPresent(seg.label);
+                                return (
+                                    <Show
+                                        when={hasGroups() || !seg.anonymous}
+                                        fallback={renderItems(
+                                            () => seg.items,
+                                            seg.disabled,
+                                        )}
                                     >
-                                        <ItemGroupLabel
-                                            // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                            htmlFor={`${groupId}-${index}`}
-                                            {...menuItemGroupLabel}
+                                        <ItemGroup
+                                            {...menuItemGroup}
+                                            id={id()}
+                                            labelled={labelled}
                                         >
-                                            {name()}
-                                        </ItemGroupLabel>
-                                        {renderItems(() => group().items)}
-                                    </ItemGroup>
-                                )}
-                            </Show>
-                        )}
-                    </For>
+                                            <Show when={labelled}>
+                                                <ItemGroupLabel
+                                                    // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                    htmlFor={id()}
+                                                    {...menuItemGroupLabel}
+                                                >
+                                                    {seg.label}
+                                                </ItemGroupLabel>
+                                            </Show>
+                                            {renderItems(
+                                                () => seg.items,
+                                                seg.disabled,
+                                            )}
+                                        </ItemGroup>
+                                    </Show>
+                                );
+                            }}
+                        </For>
+                    </Show>
                 </Content>
             </Positioner>
         </>
@@ -773,5 +878,9 @@ export const Select = Object.assign(ReadyMade, {
     ItemGroupLabel,
     Item,
     ItemLeading,
+    ItemContent,
     ItemLabel,
+    ItemSupportingText,
+    ItemTrailing,
+    ItemTrailingText,
 });

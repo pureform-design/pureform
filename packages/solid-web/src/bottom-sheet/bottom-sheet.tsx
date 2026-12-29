@@ -57,13 +57,13 @@ import {
     untrack,
 } from "solid-js";
 
-import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { DragHandle as DragHandleComponent } from "../drag-handle";
-import { createSlotProps, asRoot, Present } from "../parts";
+import { createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { usePureform } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof bottomSheetOverlayAnatomy;
 
@@ -281,11 +281,11 @@ function ReadyMade(props: BottomSheetProps): JSX.Element {
     const body = slots("body");
     return (
         <Root {...own} {...root}>
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>

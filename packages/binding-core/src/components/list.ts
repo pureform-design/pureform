@@ -6,6 +6,7 @@
 import type { listAnatomy, PartName, TestIdOverride } from "@pureform/anatomy";
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
+import type { CollectionEntry, EntryGroup } from "../entries";
 import type { ItemInstance, Unstyled } from "../parts";
 import type {
     ListItemContentProps,
@@ -69,10 +70,19 @@ export interface ListItemData<Node = unknown>
     readonly testId?: TestIdOverride<ListItemPart> | undefined;
 }
 
+/** A group of items in a ready-made list, optionally preceded by a subheader label. */
+export type ListGroup<Node = unknown> = EntryGroup<ListItemData<Node>, Node>;
+
+/** One entry in a ready-made list's `items`: an item, a group, or a separator. */
+export type ListEntry<Node = unknown> = CollectionEntry<
+    ListItemData<Node>,
+    Node
+>;
+
 /** What the ready-made list renders inside Root. */
 export interface ListContentProps<Node> {
-    /** The items, in order. */
-    readonly items?: readonly ListItemData<Node>[] | undefined;
+    /** The items, groups, and separators, in order. */
+    readonly items?: readonly ListEntry<Node>[] | undefined;
 }
 
 /** The keys of `ListContentProps`. */

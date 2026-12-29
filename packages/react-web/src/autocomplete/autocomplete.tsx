@@ -16,12 +16,14 @@ import {
     autocompleteMenuSelection,
     autocompleteSelection,
     autocompleteSupportingTextId,
+    flattenEntries,
+    hasEntryGroups,
     isPresent,
     SELECT_COLLECTION,
-    selectGroupedItems,
-    selectItemGroups,
+    segmentEntries,
 } from "@pureform/binding-core";
 import type {
+    AutocompleteEntry,
     AutocompleteItem,
     AutocompleteRootOwnProps,
     MenuScopeInstances,
@@ -70,6 +72,7 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+import { Separator } from "../separator";
 
 function AutocompleteIndicatorIcon(): ReactNode {
     return useIcon("autocomplete", "indicator", {
@@ -85,9 +88,11 @@ type MenuAnatomy = typeof autocompleteMenuAnatomy;
 interface AutocompleteContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly api: ComboboxWebApi<AutocompleteItem>;
+    readonly api: ComboboxWebApi<AutocompleteItem<ReactNode>>;
+    /** The filtered entries, preserving groups and separators. */
+    readonly matchedEntries: readonly AutocompleteEntry<ReactNode>[];
     /** The suggestions the typed text keeps, in the list's order. */
-    readonly matches: readonly AutocompleteItem[];
+    readonly matches: readonly AutocompleteItem<ReactNode>[];
     /** The supporting text's id, and the message it shows instead of its own. */
     readonly supportingTextId: string;
     readonly errorText: string | undefined;
@@ -98,7 +103,7 @@ interface AutocompleteContextValue {
 
 /** What a suggestion shares with its parts. */
 interface ItemContextValue {
-    readonly item: AutocompleteItem;
+    readonly item: AutocompleteItem<ReactNode>;
 }
 
 const context = createPartContext<AutocompleteContextValue>("Autocomplete");
@@ -109,8 +114,8 @@ const itemContext = createPartContext<ItemContextValue>("Autocomplete", "Item");
  *  own props. */
 export interface AutocompleteRootProps
     extends
-        Omit<PartProps, keyof AutocompleteRootOwnProps>,
-        AutocompleteRootOwnProps {
+        Omit<PartProps, keyof AutocompleteRootOwnProps<ReactNode>>,
+        AutocompleteRootOwnProps<ReactNode> {
     /** Another element or component to render instead of `<div>`. */
     readonly as?: ElementType | undefined;
     /** The list's own props, drawn as a menu: `testId`, `unstyled`, and `tokens` (the ready-made
@@ -120,7 +125,10 @@ export interface AutocompleteRootProps
 }
 
 /** The list's own props, keyed by the menu's parts (an option's also by option). */
-type AutocompleteMenuProps = MenuScopeProps<MenuAnatomy, AutocompleteItem>;
+type AutocompleteMenuProps = MenuScopeProps<
+    MenuAnatomy,
+    AutocompleteItem<ReactNode>
+>;
 
 const NO_MENU_PROPS: AutocompleteMenuProps = {};
 
@@ -136,10 +144,10 @@ export interface AutocompleteIconProps extends AutocompletePartProps {
 
 /** A suggestion's props: the suggestion, as data, and a part's. */
 export interface AutocompleteItemProps extends AutocompletePartProps {
-    readonly item: AutocompleteItem;
+    readonly item: AutocompleteItem<ReactNode>;
 }
 
-const NO_ITEMS: readonly AutocompleteItem[] = [];
+const NO_ITEMS: readonly AutocompleteEntry<ReactNode>[] = [];
 
 /** The autocomplete's root, a `<div>` around the field, the supporting text, and the list. */
 function Root(props: AutocompleteRootProps): ReactNode {
@@ -174,14 +182,17 @@ function Root(props: AutocompleteRootProps): ReactNode {
         defaultValue: value.defaultValue,
     });
     const items = props.items ?? NO_ITEMS;
-    const matches = useMemo(
-        () =>
-            selectGroupedItems(autocompleteMatches(items, typed, props.filter)),
+    const matchedEntries = useMemo(
+        () => autocompleteMatches(items, typed, props.filter),
         [items, typed, props.filter],
+    );
+    const matches = useMemo(
+        () => flattenEntries(matchedEntries),
+        [matchedEntries],
     );
     const collection = useMemo(
         () =>
-            combobox.collection<AutocompleteItem>({
+            combobox.collection<AutocompleteItem<ReactNode>>({
                 items: matches,
                 ...SELECT_COLLECTION,
             }),
@@ -222,7 +233,7 @@ function Root(props: AutocompleteRootProps): ReactNode {
         ...open.machineProps,
     } as combobox.Props);
     const api = connectComboboxWeb(
-        service as unknown as combobox.Service<AutocompleteItem>,
+        service as unknown as combobox.Service<AutocompleteItem<ReactNode>>,
         normalizeReactProps,
     );
     useExclusiveDropdown(api.open, () =>
@@ -279,9 +290,13 @@ function Root(props: AutocompleteRootProps): ReactNode {
         unstyled: props.unstyled,
     });
     const menuProps = props.menuProps ?? NO_MENU_PROPS;
+    const grouped = useMemo(
+        () => hasEntryGroups(matchedEntries),
+        [matchedEntries],
+    );
     const menu = useComponent(autocompleteMenuAnatomy, {
         selection: {
-            ...autocompleteMenuSelection(props),
+            ...autocompleteMenuSelection({ ...props, grouped }),
             tokens: menuProps.tokens,
         },
         testId:
@@ -301,6 +316,7 @@ function Root(props: AutocompleteRootProps): ReactNode {
                 scope,
                 menu,
                 api,
+                matchedEntries,
                 matches,
                 supportingTextId: autocompleteSupportingTextId(props, id),
                 errorText: props.error || undefined,
@@ -394,6 +410,7 @@ function TrailingIcon({
 /** A group's props: its `id`, which its label points at, and a part's. */
 export interface AutocompleteItemGroupProps extends AutocompletePartProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
 }
 
 /** A group label's props: the `id` of its group, and a part's. */
@@ -415,8 +432,28 @@ const ItemGroupLabel: (props: AutocompleteItemGroupLabelProps) => ReactNode =
 /** A suggestion, drawn as a menu item; the highlighted one shows the hover state. */
 const Item: (props: AutocompleteItemProps) => ReactNode = field.Item;
 
+/** A suggestion's leading icon or control. */
+const ItemLeading: (props: AutocompleteIconProps) => ReactNode =
+    field.ItemLeading;
+
+/** A suggestion's content (its label and supporting text). */
+const ItemContent: (props: AutocompletePartProps) => ReactNode =
+    field.ItemContent;
+
 /** A suggestion's label. */
 const ItemLabel: (props: AutocompletePartProps) => ReactNode = field.ItemLabel;
+
+/** A suggestion's supporting text. */
+const ItemSupportingText: (props: AutocompletePartProps) => ReactNode =
+    field.ItemSupportingText;
+
+/** A suggestion's trailing icon or control. */
+const ItemTrailing: (props: AutocompleteIconProps) => ReactNode =
+    field.ItemTrailing;
+
+/** A suggestion's trailing text. */
+const ItemTrailingText: (props: AutocompletePartProps) => ReactNode =
+    field.ItemTrailingText;
 
 /** The ready-made autocomplete's props: Root's, with `className`, `style`, and `slotProps` keyed
  *  by the field's parts, and the label, supporting text, and icons as content. `aria-label`,
@@ -440,17 +477,80 @@ function ReadyMadeContent({
 }: {
     readonly own: AutocompleteProps;
 }): ReactNode {
-    const { matches, supportingTextId, errorText } = context.use("Root");
+    const groupId = useId();
+    const { matchedEntries, matches, supportingTextId, errorText } =
+        context.use("Root");
     const slot = useSlotProps(own);
     const menuSlot = useSlotProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<AutocompleteItem>
+        MenuScopeInstances<AutocompleteItem<ReactNode>>
     >(own.menuProps ?? NO_MENU_PROPS);
-    const each = menuSlot.each("item") || menuSlot.each("itemLabel");
+    const each =
+        menuSlot.each("item") ||
+        menuSlot.each("itemLeading") ||
+        menuSlot.each("itemContent") ||
+        menuSlot.each("itemLabel") ||
+        menuSlot.each("itemSupportingText") ||
+        menuSlot.each("itemTrailing") ||
+        menuSlot.each("itemTrailingText");
     let drawn = 0;
     const showsSupporting =
         isPresent(own.supportingText) || errorText !== undefined;
+    const segments = segmentEntries(matchedEntries);
+    const hasGroups = hasEntryGroups(matchedEntries);
+    const renderOption = (
+        item: AutocompleteItem<ReactNode>,
+        groupDisabled?: boolean,
+    ) => {
+        const effective =
+            groupDisabled && !item.disabled
+                ? { ...item, disabled: true }
+                : item;
+        // oxlint-disable-next-line react/immutability -- counts the options drawn in this render, to index them in order
+        const index = drawn++;
+        const copy = each ? { index, item: effective } : undefined;
+        const hasSupporting = isPresent(effective.supportingText);
+        return (
+            <Item
+                key={effective.value}
+                item={effective}
+                {...menuSlot("item", copy)}
+            >
+                {isPresent(effective.leading) ? (
+                    <ItemLeading {...menuSlot("itemLeading", copy)}>
+                        {effective.leading}
+                    </ItemLeading>
+                ) : null}
+                {hasSupporting ? (
+                    <ItemContent {...menuSlot("itemContent", copy)}>
+                        <ItemLabel {...menuSlot("itemLabel", copy)}>
+                            {effective.label}
+                        </ItemLabel>
+                        <ItemSupportingText
+                            {...menuSlot("itemSupportingText", copy)}
+                        >
+                            {effective.supportingText}
+                        </ItemSupportingText>
+                    </ItemContent>
+                ) : (
+                    <ItemLabel {...menuSlot("itemLabel", copy)}>
+                        {effective.label}
+                    </ItemLabel>
+                )}
+                {isPresent(effective.trailing) ? (
+                    <ItemTrailing {...menuSlot("itemTrailing", copy)}>
+                        {effective.trailing}
+                    </ItemTrailing>
+                ) : null}
+                {isPresent(effective.trailingText) ? (
+                    <ItemTrailingText {...menuSlot("itemTrailingText", copy)}>
+                        {effective.trailingText}
+                    </ItemTrailingText>
+                ) : null}
+            </Item>
+        );
+    };
     return (
         <>
             <Container {...slot("container")}>
@@ -494,43 +594,49 @@ function ReadyMadeContent({
             ) : null}
             <Positioner {...menuSlot("positioner")}>
                 <Content {...menuSlot("root")}>
-                    {selectItemGroups(matches).map(({ group, items: run }) => {
-                        const options = run.map((item) => {
-                            // oxlint-disable-next-line react/immutability -- counts the options drawn in this render, to index them in order
-                            const index = drawn++;
-                            const copy = each ? { index, item } : undefined;
-                            return (
-                                <Item
-                                    key={item.value}
-                                    item={item}
-                                    {...menuSlot("item", copy)}
-                                >
-                                    <ItemLabel {...menuSlot("itemLabel", copy)}>
-                                        {item.label}
-                                    </ItemLabel>
-                                </Item>
-                            );
-                        });
-                        return group === undefined ? (
-                            <Fragment key={`-${run[0]!.value}`}>
-                                {options}
-                            </Fragment>
-                        ) : (
-                            <ItemGroup
-                                key={group}
-                                {...menuSlot("itemGroup")}
-                                id={group}
-                            >
-                                <ItemGroupLabel
-                                    group={group}
-                                    {...menuSlot("itemGroupLabel")}
-                                >
-                                    {group}
-                                </ItemGroupLabel>
-                                {options}
-                            </ItemGroup>
-                        );
-                    })}
+                    {matches.length === 0 && isPresent(own.empty)
+                        ? own.empty
+                        : segments.map((seg, segIndex) => {
+                              if (seg.kind === "separator") {
+                                  return (
+                                      <Separator
+                                          key={`sep-${segIndex}`}
+                                          inset="middle"
+                                      />
+                                  );
+                              }
+                              const options = seg.items.map((item) =>
+                                  renderOption(item, seg.disabled),
+                              );
+                              if (!hasGroups && seg.anonymous) {
+                                  return (
+                                      <Fragment key={`anon-${segIndex}`}>
+                                          {options}
+                                      </Fragment>
+                                  );
+                              }
+                              const id = `${groupId}-${seg.id || segIndex}`;
+                              const labelled =
+                                  !seg.anonymous && isPresent(seg.label);
+                              return (
+                                  <ItemGroup
+                                      key={id}
+                                      {...menuSlot("itemGroup")}
+                                      id={id}
+                                      labelled={labelled}
+                                  >
+                                      {labelled ? (
+                                          <ItemGroupLabel
+                                              group={id}
+                                              {...menuSlot("itemGroupLabel")}
+                                          >
+                                              {seg.label}
+                                          </ItemGroupLabel>
+                                      ) : null}
+                                      {options}
+                                  </ItemGroup>
+                              );
+                          })}
                 </Content>
             </Positioner>
         </>
@@ -554,6 +660,7 @@ function ReadyMade(props: AutocompleteProps): ReactNode {
         trailingIcon: _trailingIcon,
         prefixText,
         suffixText,
+        empty: _empty,
         ...rootProps
     } = props;
     return (
@@ -591,5 +698,10 @@ export const Autocomplete = Object.assign(ReadyMade, {
     ItemGroup,
     ItemGroupLabel,
     Item,
+    ItemLeading,
+    ItemContent,
     ItemLabel,
+    ItemSupportingText,
+    ItemTrailing,
+    ItemTrailingText,
 });

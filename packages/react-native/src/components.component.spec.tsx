@@ -1059,12 +1059,14 @@ describe("lists, menus, and selects", () => {
         expect(width(icon!)).toBe(width(byTestId("plain-leading")));
     });
 
-    it("renders a menu's groups after its items, with labels and supporting text", async () => {
+    it("renders a menu's groups, anonymous tiles, separators, and supporting text", async () => {
         await render(
             <Menu
-                items={[{ value: "new", label: "New" }]}
-                groups={[
+                items={[
+                    { value: "new", label: "New" },
+                    { kind: "separator" },
                     {
+                        kind: "group",
                         id: "edit",
                         label: "Edit",
                         items: [
@@ -1078,14 +1080,18 @@ describe("lists, menus, and selects", () => {
                 ]}
             />,
         );
-        const group = byTestId("pf-menu-item-group");
-        expect(group.getAttribute("role")).toBe("group");
+        const groups = document.querySelectorAll(
+            '[data-testid="pf-menu-item-group"]',
+        );
+        expect(groups).toHaveLength(2);
+        expect(groups[0]!.getAttribute("role")).toBe("presentation");
+        expect(groups[1]!.getAttribute("role")).toBe("group");
         expect(byTestId("pf-menu-item-group-label").textContent).toBe("Edit");
         expect(byTestId("pf-menu-item-supporting-text").textContent).toBe(
             "To the clipboard",
         );
         expect(
-            group.querySelector('[data-testid="pf-menu-item-content"]')!
+            groups[1]!.querySelector('[data-testid="pf-menu-item-content"]')!
                 .textContent,
         ).toBe("CutTo the clipboard");
         expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(2);
@@ -1162,9 +1168,21 @@ describe("lists, menus, and selects", () => {
             <Select
                 label="Fruit"
                 items={[
-                    { value: "a", label: "Apple", group: "Pome" },
-                    { value: "c", label: "Cherry", group: "Drupe" },
-                    { value: "p", label: "Pear", group: "Pome" },
+                    {
+                        kind: "group",
+                        id: "pome",
+                        label: "Pome",
+                        items: [
+                            { value: "a", label: "Apple" },
+                            { value: "p", label: "Pear" },
+                        ],
+                    },
+                    {
+                        kind: "group",
+                        id: "drupe",
+                        label: "Drupe",
+                        items: [{ value: "c", label: "Cherry" }],
+                    },
                 ]}
             />,
         );
@@ -1186,9 +1204,21 @@ describe("lists, menus, and selects", () => {
             <Autocomplete
                 label="Fruit"
                 items={[
-                    { value: "a", label: "Apple", group: "Pome" },
-                    { value: "c", label: "Cherry", group: "Drupe" },
-                    { value: "p", label: "Pear", group: "Pome" },
+                    {
+                        kind: "group",
+                        id: "pome",
+                        label: "Pome",
+                        items: [
+                            { value: "a", label: "Apple" },
+                            { value: "p", label: "Pear" },
+                        ],
+                    },
+                    {
+                        kind: "group",
+                        id: "drupe",
+                        label: "Drupe",
+                        items: [{ value: "c", label: "Cherry" }],
+                    },
                 ]}
             />,
         );
@@ -1216,9 +1246,21 @@ describe("lists, menus, and selects", () => {
             <Autocomplete
                 label="Fruit"
                 items={[
-                    { value: "a", label: "Apple", group: "Pome" },
-                    { value: "c", label: "Cherry", group: "Drupe" },
-                    { value: "p", label: "Pear", group: "Pome" },
+                    {
+                        kind: "group",
+                        id: "pome",
+                        label: "Pome",
+                        items: [
+                            { value: "a", label: "Apple" },
+                            { value: "p", label: "Pear" },
+                        ],
+                    },
+                    {
+                        kind: "group",
+                        id: "drupe",
+                        label: "Drupe",
+                        items: [{ value: "c", label: "Cherry" }],
+                    },
                 ]}
             />,
         );
@@ -1875,10 +1917,13 @@ describe("nested rows", () => {
     it("shows an expanded rail's section headings", async () => {
         await render(
             <NavigationRail
-                items={DESTINATIONS.map((item) => ({
-                    ...item,
-                    section: "Mail",
-                }))}
+                items={[
+                    {
+                        kind: "group",
+                        label: "Mail",
+                        items: DESTINATIONS,
+                    },
+                ]}
                 expanded
                 testId="s"
             />,

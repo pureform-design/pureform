@@ -130,7 +130,7 @@ export const togglesRegistry = () =>
             "icon",
         ]),
         radio: named("radio", ["root", "touchTarget", "input", "ring", "dot"]),
-        radioGroup: named("radioGroup", ["root"]),
+        radioGroup: named("radioGroup", ["root", "item", "label"]),
         chip: named("chip", ["root", "icon", "label", "touchTarget"]),
         iconButton: named("icon-button", [
             "root",
@@ -198,12 +198,18 @@ export const textInputsRegistry = () =>
             "remove",
             "touchTarget",
         ]),
+        separator: named("separator", ["root"]),
         menu: named("menu", [
             "root",
             "itemGroup",
             "itemGroupLabel",
             "item",
+            "itemLeading",
+            "itemContent",
             "itemLabel",
+            "itemSupportingText",
+            "itemTrailing",
+            "itemTrailingText",
         ]),
     });
 
@@ -211,6 +217,7 @@ export const textInputsRegistry = () =>
  *  the button their ready-made triggers draw. */
 export const overlaysRegistry = () =>
     createWebRegistry({
+        separator: named("separator", ["root"]),
         menu: named("menu", [
             "root",
             "item",
@@ -347,7 +354,9 @@ export const navigationRegistry = () =>
             "header",
             "sectionLabel",
         ]),
-        list: tokened("list", ["root", "item"], {
+        badge: named("badge", ["root"]),
+        separator: named("separator", ["root"]),
+        list: tokened("list", ["root", "item", "subheader"], {
             paddingBlock: "--padding-block",
         }),
         scrim: named("scrim", ["root"]),
@@ -532,7 +541,10 @@ export const displayRegistry = () =>
             "branch",
             "node",
             "leading",
+            "content",
             "text",
+            "supportingText",
+            "trailing",
             "indicator",
             "group",
         ]),
@@ -695,6 +707,7 @@ export const buttonGroupRegistry = () =>
 export const toolbarRegistry = () =>
     createWebRegistry({
         toolbar: named("toolbar", ["root"]),
+        separator: named("separator", ["root"]),
         button: named("button", [
             "root",
             "label",

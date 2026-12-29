@@ -17,6 +17,7 @@ import type {
     DialogContentProps,
     DialogPart,
     DialogRootOwnProps,
+    ReadyMadeActions,
     Unstyled,
 } from "@pureform/binding-core";
 import {
@@ -26,11 +27,11 @@ import {
 import type { DialogFocusProps } from "@pureform/binding-web";
 import { type ElementType, type ReactNode } from "react";
 
-import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
-import { useSlotProps, asRoot } from "../parts";
+import { useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof dialogOverlayAnatomy;
 
@@ -147,6 +148,23 @@ export interface DialogProps
     readonly unstyled?: Unstyled<DialogPart>;
 }
 
+function ReadyMadeActions({
+    actions,
+    slot,
+}: {
+    readonly actions: ReadyMadeActions<ReactNode>;
+    readonly slot: PartProps;
+}): ReactNode {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...slot}>
+            {typeof actions === "function"
+                ? actions({ close: () => api.setOpen(false) })
+                : actions}
+        </Actions>
+    );
+}
+
 /** The ready-made dialog: the trigger, drawn as a button, when given a label, the backdrop, and the
  *  dialog with its icon, headline, body, and actions, each only when given. */
 function ReadyMade(props: DialogProps): ReactNode {
@@ -169,13 +187,11 @@ function ReadyMade(props: DialogProps): ReactNode {
             icon={isPresent(icon) || undefined}
             {...(slot("root") as object)}
         >
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Backdrop {...slot("backdrop")} />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
@@ -191,7 +207,10 @@ function ReadyMade(props: DialogProps): ReactNode {
                         <Body {...slot("body")}>{body}</Body>
                     ) : null}
                     {isPresent(actions) ? (
-                        <Actions {...slot("actions")}>{actions}</Actions>
+                        <ReadyMadeActions
+                            actions={actions}
+                            slot={slot("actions")}
+                        />
                     ) : null}
                 </Content>
             </Positioner>

@@ -9,7 +9,7 @@ import type { ComponentSubpath } from "./usage";
 const SOURCES = import.meta.glob<string>(
     [
         "../../{solid-web,react-web,react-native}/src/*/*.{ts,tsx}",
-        "../../{solid-web,react-web,react-native}/src/{navigation,text-input,single-part,progress,calendar-parts,calendar}.tsx",
+        "../../{solid-web,react-web,react-native}/src/{navigation,text-input,single-part,progress,calendar-parts,calendar,trigger}.tsx",
         "!../../{solid-web,react-web,react-native}/src/*/*.spec.*",
     ],
     { query: "?raw", import: "default", eager: true },
@@ -76,6 +76,17 @@ const sources = (binding: Binding, subpath: string): string[] =>
 // Files several components share, and the components that use them.
 const SHARED: Readonly<Record<string, readonly string[]>> = {
     "navigation.tsx": ["navigation-bar", "navigation-rail"],
+    "trigger.tsx": [
+        "bottom-sheet",
+        "date-picker",
+        "dialog",
+        "fullscreen-dialog",
+        "menu",
+        "popover",
+        "rich-tooltip",
+        "side-sheet",
+        "tooltip",
+    ],
     "text-input.tsx": ["text-field", "text-area"],
     "single-part.tsx": [
         "avatar",
@@ -307,8 +318,24 @@ describe("COMPONENT_USAGE", () => {
                                   ]!,
                               ]
                             : []),
+                        // The shared navigation factory draws badges (and separators on the rail).
+                        ...(SHARED["navigation.tsx"]!.includes(subpath)
+                            ? [SOURCES[`../../${binding}/src/navigation.tsx`]!]
+                            : []),
+                        // The shared ready-made trigger helper draws a default Button.
+                        ...(SHARED["trigger.tsx"]!.includes(subpath)
+                            ? [SOURCES[`../../${binding}/src/trigger.tsx`]!]
+                            : []),
                     ].join("\n"),
                 );
+                if (subpath === "navigation-bar") {
+                    drawn.delete("navigationRail");
+                    drawn.delete("scrim");
+                    drawn.delete("separator");
+                }
+                if (subpath === "navigation-rail") {
+                    drawn.delete("navigationBar");
+                }
                 const own = Object.keys(entries).filter(
                     (entry) => !NATIVE_ONLY[subpath]?.includes(entry),
                 );

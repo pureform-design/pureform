@@ -15,16 +15,20 @@ import {
     autocompleteMatches,
     autocompleteMenuSelection,
     autocompleteSelection,
+    flattenEntries,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
-    selectItemGroups,
 } from "@pureform/binding-core";
 import type {
+    AutocompleteEntry,
     AutocompleteFilter,
     AutocompleteItem,
     AutocompletePart,
     AutocompleteVariantProps,
     ChangeDetails,
     IndicationProps,
+    MenuEntry,
     TextFieldAffixProps,
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
@@ -55,7 +59,9 @@ export interface AutocompleteProps
         Omit<FieldProps, "value" | "defaultValue" | "onValueChange"> {
     /** The menu's `style`, `slotProps`, `tokens` and `testId`. */
     readonly menuProps?: InnerPropsOf<MenuProps> | undefined;
-    readonly items: readonly AutocompleteItem[];
+    readonly items: readonly AutocompleteEntry<ReactNode>[];
+    /** Rendered when no suggestions match. */
+    readonly empty?: ReactNode;
     /** The chosen suggestion's value, `null` for none. Controlled when defined. */
     readonly value?: string | null | undefined;
     readonly defaultValue?: string | null | undefined;
@@ -76,7 +82,7 @@ export interface AutocompleteProps
         | undefined;
     /** Which suggestions the typed text keeps. `false` keeps all (the app filters `items`).
      *  @default labels containing the text, ignoring case */
-    readonly filter?: AutocompleteFilter | false | undefined;
+    readonly filter?: AutocompleteFilter<ReactNode> | false | undefined;
     /** An error message: marks the field invalid and replaces the supporting text. */
     readonly error?: string | undefined;
     /** The arrow's name, for assistive technology. @default "Show suggestions" */
@@ -100,6 +106,7 @@ function AutocompleteIndicatorIcon(): ReactNode {
 export function Autocomplete(props: AutocompleteProps): ReactNode {
     const {
         items,
+        empty,
         value: _value,
         defaultValue: _defaultValue,
         onValueChange,
@@ -125,36 +132,60 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
     // The list filters by what the user typed only, as the web's does: the text starting as the
     // chosen suggestion's label, or set to one, shows every suggestion.
     const [typed, setTyped] = useState("");
-    const matches = autocompleteMatches(items, typed, filter);
-    // The matches by group, as the select's options are: a run outside any group is unlabelled.
-    // The arrow keys and option ids keep walking `matches`, which holds the same order.
-    const groups = selectItemGroups(matches).map((run, index) => ({
-        id: run.group ?? `ungrouped-${index}`,
-        label: run.group,
-        items: run.items,
-    }));
-    const grouped = groups.some((run) => run.label !== undefined);
-    // The suggestions as drawn, which the arrow keys walk: grouped ones sit together.
-    const drawn = useMemo(
-        () => (grouped ? groups.flatMap((run) => run.items) : matches),
-        [grouped, groups, matches],
+    const allItems = useMemo(() => flattenEntries(items), [items]);
+    const matchedEntries = useMemo(
+        () => autocompleteMatches(items, typed, filter),
+        [items, typed, filter],
+    );
+    const matches = useMemo(
+        () => flattenEntries(matchedEntries),
+        [matchedEntries],
+    );
+    const toMenuItem = (
+        entry: AutocompleteItem<ReactNode>,
+        groupDisabled?: boolean,
+    ) => ({
+        value: entry.value,
+        label: entry.label,
+        disabled: entry.disabled || groupDisabled,
+        supportingText: entry.supportingText,
+        trailingText: entry.trailingText,
+        leadingIcon: entry.leading,
+        trailingIcon: entry.trailing,
+    });
+    const menuEntries: readonly MenuEntry<ReactNode>[] = matchedEntries.map(
+        (entry) => {
+            if (isEntrySeparator(entry)) return entry;
+            if (isEntryGroup(entry)) {
+                return {
+                    kind: "group" as const,
+                    id: entry.id,
+                    label: entry.label,
+                    disabled: entry.disabled,
+                    items: entry.items.map((item) =>
+                        toMenuItem(item, entry.disabled),
+                    ),
+                };
+            }
+            return toMenuItem(entry);
+        },
     );
     const collection = useMemo(
         () =>
-            combobox.collection<AutocompleteItem>({
-                items: drawn,
+            combobox.collection<AutocompleteItem<ReactNode>>({
+                items: matches,
                 itemToValue: (item) => item.value,
                 itemToString: (item) => item.label,
                 isItemDisabled: (item) => Boolean(item.disabled),
             }),
-        [drawn],
+        [matches],
     );
     const disabled = props.disabled || props.readOnly;
     // The list the combobox controls, while it shows.
     const listId = useId();
     const initialInputValue =
         defaultInputValue ??
-        items.find((item) => item.value === props.defaultValue)?.label ??
+        allItems.find((item) => item.value === props.defaultValue)?.label ??
         "";
     const service = useMachine(combobox.machine, {
         id: listId,
@@ -363,9 +394,8 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                                         {...(typeof props.label === "string"
                                             ? { "aria-label": props.label }
                                             : {})}
-                                        {...(grouped
-                                            ? { groups, grouped: false }
-                                            : { items: matches })}
+                                        items={menuEntries}
+                                        grouped={false}
                                         {...(indication === undefined
                                             ? {}
                                             : { indication })}
@@ -374,6 +404,8 @@ export function Autocomplete(props: AutocompleteProps): ReactNode {
                                             choose(details.value)
                                         }
                                     />
+                                ) : isPresent(empty) ? (
+                                    empty
                                 ) : null}
                             </engine.View>
                         )}

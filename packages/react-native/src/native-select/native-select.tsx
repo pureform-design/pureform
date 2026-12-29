@@ -17,6 +17,7 @@
 import { nativeSelectAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
 import {
+    flattenNativeSelectEntries,
     nativeSelectGroups,
     fieldControlState,
     nativeSelectSelection,
@@ -28,6 +29,7 @@ import type {
     ChangeDetails,
     IndicationProps,
     NativeSelectBehaviorProps,
+    NativeSelectEntry,
     NativeSelectItem,
     NativeSelectPart,
     NativeSelectValue,
@@ -115,7 +117,7 @@ interface NativeSelectBaseProps
         >,
         NativeSlotProps<NativeSelectHosts> {
     /** The options. */
-    readonly items?: readonly NativeSelectItem[] | undefined;
+    readonly items?: readonly NativeSelectEntry[] | undefined;
     /** What shows while no option with a value is chosen; also the first option, with no value. */
     readonly placeholder?: string | undefined;
     /** The chevron. @default "▾" */
@@ -164,13 +166,16 @@ const webElement = (
 
 // The platform menu's actions: options outside a group as they come, a group as an inline section.
 const menuActions = (
-    items: readonly NativeSelectItem[],
+    items: readonly NativeSelectEntry[],
     chosen: readonly string[],
     multiple: boolean,
 ): NativeMenuAction[] => {
-    const action = (item: NativeSelectItem): NativeMenuAction => {
+    const action = (
+        item: NativeSelectItem,
+        groupDisabled?: boolean,
+    ): NativeMenuAction => {
         const attributes = {
-            ...(item.disabled ? { disabled: true } : {}),
+            ...(item.disabled || groupDisabled ? { disabled: true } : {}),
             ...(multiple ? { keepsMenuPresented: true } : {}),
         };
         return {
@@ -182,13 +187,15 @@ const menuActions = (
     };
     return nativeSelectGroups(items).flatMap((run, index) =>
         run.group === undefined
-            ? run.items.map(action)
+            ? run.items.map((item) => action(item))
             : [
                   {
                       id: `group-${index}`,
                       title: run.group,
                       displayInline: true,
-                      subactions: run.items.map(action),
+                      subactions: run.items.map((item) =>
+                          action(item, run.disabled),
+                      ),
                   },
               ],
     );
@@ -203,7 +210,8 @@ function NativeSelectIndicatorIcon(): ReactNode {
 
 function NativeSelectImpl(props: NativeSelectProps): ReactNode {
     const nativeSlots = useNativeSlotReader("nativeSelect");
-    const items = props.items ?? [];
+    const entries = props.items ?? [];
+    const items = flattenNativeSelectEntries(entries);
     const first =
         props.placeholder !== undefined ? "" : (items[0]?.value ?? "");
     const multiple = props.multiple ?? false;
@@ -359,7 +367,7 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
                                   props.placeholder,
                               )
                             : null,
-                        ...nativeSelectGroups(items).map((run, index) =>
+                        ...nativeSelectGroups(entries).map((run, index) =>
                             run.group === undefined
                                 ? options(run.items)
                                 : createElement(
@@ -367,6 +375,7 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
                                       {
                                           key: `group-${index}`,
                                           label: run.group,
+                                          disabled: run.disabled,
                                       },
                                       options(run.items),
                                   ),
@@ -419,7 +428,7 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
             >
                 {/* oxlint-disable-next-line react/static-components -- nativeMenu() returns the same optional module's component every render */}
                 <NativeMenu
-                    actions={menuActions(items, chosen, multiple)}
+                    actions={menuActions(entries, chosen, multiple)}
                     onPressAction={({ nativeEvent }) =>
                         choose(nativeEvent.event)
                     }
@@ -431,13 +440,14 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
             </v.root.View>
         );
     }
-    const groups = nativeSelectGroups(items).map((run, index) => ({
+    const groups = nativeSelectGroups(entries).map((run, index) => ({
         id: run.group ?? `ungrouped-${index}`,
         label: run.group,
+        disabled: run.disabled,
         items: run.items.map((item) => ({
             value: item.value,
             label: item.label,
-            disabled: item.disabled,
+            disabled: item.disabled || run.disabled,
             ...(multiple
                 ? {
                       type: "checkbox" as const,
@@ -454,7 +464,10 @@ function NativeSelectImpl(props: NativeSelectProps): ReactNode {
             testID={id("root")}
         >
             <Menu
-                groups={groups}
+                items={groups.map((group) => ({
+                    kind: "group" as const,
+                    ...group,
+                }))}
                 grouped={groups.some((run) => run.label !== undefined)}
                 value={multiple ? null : (chosen[0] ?? null)}
                 onSelect={(details) => choose(details.value)}

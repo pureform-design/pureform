@@ -402,6 +402,7 @@ function ReadyMade(props: NativeSelectProps): JSX.Element {
                             {(label) => (
                                 <Group
                                     label={label()}
+                                    disabled={run().disabled}
                                     {...slots("group", () => ({
                                         index: order().get(run()) ?? 0,
                                         item: label(),

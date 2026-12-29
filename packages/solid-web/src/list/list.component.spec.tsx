@@ -45,4 +45,48 @@ describe("List, ready-made", () => {
             true,
         );
     });
+
+    it("renders grouped subheaders, separators, and propagates group.disabled", async () => {
+        withRegistry(() => (
+            <List
+                variant="segmented"
+                items={[
+                    {
+                        kind: "group",
+                        label: "Primary",
+                        items: [
+                            { headline: "Inbox", value: "inbox" },
+                            { headline: "Starred", value: "starred" },
+                        ],
+                    },
+                    { kind: "separator" },
+                    {
+                        kind: "group",
+                        label: "Archived",
+                        disabled: true,
+                        items: [
+                            {
+                                headline: "Trash",
+                                value: "trash",
+                                href: "/trash",
+                            },
+                        ],
+                    },
+                ]}
+            />
+        ));
+        await settle();
+        const subheaders = all(testIds.list.subheader);
+        expect(subheaders.map((el) => el.textContent)).toEqual([
+            "Primary",
+            "Archived",
+        ]);
+        expect(document.querySelectorAll('[role="separator"]')).toHaveLength(1);
+        const listItems = all(testIds.listItem.root);
+        expect(listItems).toHaveLength(3);
+        expect(listItems[0]!.className).toContain("list-item--position-first");
+        expect(listItems[1]!.className).toContain("list-item--position-last");
+        expect(listItems[2]!.className).toContain("list-item--position-single");
+        expect(listItems[2]!.getAttribute("aria-disabled")).toBe("true");
+    });
 });

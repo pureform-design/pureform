@@ -186,20 +186,25 @@ describe("Menu, context trigger", () => {
 });
 
 describe("Menu, groups and toggles", () => {
-    it("renders groups after the items, each labelled, and is grouped unless told otherwise", async () => {
+    it("renders mixed items, separators, and groups as tiles, omits aria-labelledby when unlabeled, and propagates group.disabled", async () => {
         withRegistry(
             <Menu
                 trigger="View"
                 items={[
                     { value: "zoom", label: "Zoom", supportingText: "Ctrl +" },
-                ]}
-                groups={[
+                    { kind: "separator" },
                     {
+                        kind: "group",
                         id: "sort",
                         label: "Sort by",
                         items: [{ value: "name", label: "Name" }],
                     },
-                    { id: "misc", items: [{ value: "help", label: "Help" }] },
+                    {
+                        kind: "group",
+                        id: "misc",
+                        disabled: true,
+                        items: [{ value: "help", label: "Help" }],
+                    },
                 ]}
                 vibrant
             />,
@@ -211,12 +216,20 @@ describe("Menu, groups and toggles", () => {
         const groups = document.querySelectorAll<HTMLElement>(
             `[data-testid="${ids.itemGroup}"]`,
         );
-        expect(groups).toHaveLength(2);
-        expect(groups[0]!.getAttribute("role")).toBe("group");
+        expect(groups).toHaveLength(3);
+        expect(groups[0]!.getAttribute("role")).toBe("presentation");
+        expect(groups[0]!.getAttribute("aria-labelledby")).toBeNull();
+        expect(groups[1]!.getAttribute("role")).toBe("group");
         const label = byTestId(ids.itemGroupLabel);
         expect(label.textContent).toBe("Sort by");
-        expect(groups[0]!.getAttribute("aria-labelledby")).toBe(label.id);
-        expect(groups[0]!.textContent).toContain("Name");
+        expect(groups[1]!.getAttribute("aria-labelledby")).toBe(label.id);
+        expect(groups[1]!.textContent).toContain("Name");
+        expect(groups[2]!.getAttribute("role")).toBe("group");
+        expect(groups[2]!.getAttribute("aria-labelledby")).toBeNull();
+        expect(items()[2]!.getAttribute("aria-disabled")).toBe("true");
+        expect(
+            document.querySelector('hr[data-pf-part="root"]'),
+        ).not.toBeNull();
         expect(items()[0]!.textContent).toBe("ZoomCtrl +");
         const content = items()[0]!.querySelector<HTMLElement>(
             `[data-testid="${ids.itemContent}"]`,
@@ -231,11 +244,82 @@ describe("Menu, groups and toggles", () => {
             <Menu
                 trigger="View"
                 grouped={false}
-                groups={[{ id: "a", items: [{ value: "x", label: "X" }] }]}
+                items={[
+                    {
+                        kind: "group",
+                        id: "a",
+                        items: [{ value: "x", label: "X" }],
+                    },
+                ]}
             />,
         );
         await settle();
-        expect(byTestId(ids.content).className).toBe("menu");
+        expect(byTestId(ids.content).className).toBe(
+            "menu menu--grouped-false",
+        );
+    });
+
+    it("supports render-function triggers without remounting", async () => {
+        let bump!: () => void;
+        function Harness() {
+            const [count, setCount] = useState(0);
+            bump = () => setCount((c) => c + 1);
+            return (
+                <Menu
+                    trigger={(triggerProps) => (
+                        <button
+                            type="button"
+                            data-custom-trigger=""
+                            {...triggerProps}
+                        >
+                            More {count}
+                        </button>
+                    )}
+                    items={[{ value: "cut", label: "Cut" }]}
+                />
+            );
+        }
+        withRegistry(<Harness />);
+        await settle();
+        const firstEl = document.querySelector<HTMLButtonElement>(
+            "[data-custom-trigger]",
+        )!;
+        expect(firstEl).not.toBeNull();
+        bump();
+        await settle();
+        const secondEl = document.querySelector<HTMLButtonElement>(
+            "[data-custom-trigger]",
+        )!;
+        expect(secondEl).toBe(firstEl);
+        expect(secondEl.textContent).toBe("More 1");
+        secondEl.click();
+        await settle();
+        expect(byTestId(ids.positioner).hidden).toBe(false);
+    });
+
+    it("supports slotProps.trigger.as without trigger prop", async () => {
+        withRegistry(
+            <Menu
+                slotProps={{
+                    trigger: {
+                        as: (p: Record<string, unknown>) => (
+                            <button type="button" data-slot-trigger="" {...p}>
+                                Actions
+                            </button>
+                        ),
+                    },
+                }}
+                items={[{ value: "cut", label: "Cut" }]}
+            />,
+        );
+        await settle();
+        const slotEl = document.querySelector<HTMLButtonElement>(
+            "[data-slot-trigger]",
+        )!;
+        expect(slotEl).not.toBeNull();
+        slotEl.click();
+        await settle();
+        expect(byTestId(ids.positioner).hidden).toBe(false);
     });
 
     it("toggles a checkbox item, reporting the change", async () => {

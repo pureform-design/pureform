@@ -71,7 +71,7 @@ import {
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
-import { createSlotProps, plainParts, Present, asRoot } from "../parts";
+import { asControl, createSlotProps, plainParts, Present } from "../parts";
 import type {
     ComponentScope,
     InnerPropsOf,
@@ -81,6 +81,7 @@ import type {
 import { pickerAction } from "../picker-actions";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 function DatePickerEditIcon(): JSX.Element {
     const icon = useIcon("datePicker", "edit", {
@@ -497,35 +498,31 @@ function ReadyMadeContent(props: {
                 </SelectedDate>
                 <Show when={own.onModeToggle}>
                     <ModeToggle
-                        as={IconButton}
                         icon={<DatePickerEditIcon />}
                         aria-label={
                             own.modeToggleLabel ?? "Switch to text input"
                         }
                         onClick={() => own.onModeToggle?.()}
-                        {...asRoot(slots("modeToggle"))}
+                        {...asControl(slots("modeToggle"), IconButton)}
                     />
                 </Show>
             </Header>
             <Divider {...slots("divider")} />
             <Controls {...slots("controls")}>
                 <ViewTrigger
-                    as={Button}
                     variant="text"
                     label={monthAndYear(locale(), picker().focusedValue)}
                     secondaryIcon={<DatePickerDropdownIcon />}
-                    {...asRoot(slots("viewTrigger"))}
+                    {...asControl(slots("viewTrigger"), Button)}
                 />
                 <Show when={picker().view === "day"}>
                     <Prev
-                        as={IconButton}
                         icon={<DatePickerPrevIcon />}
-                        {...asRoot(slots("prev"))}
+                        {...asControl(slots("prev"), IconButton)}
                     />
                     <Next
-                        as={IconButton}
                         icon={<DatePickerNextIcon />}
-                        {...asRoot(slots("next"))}
+                        {...asControl(slots("next"), IconButton)}
                     />
                 </Show>
             </Controls>
@@ -567,15 +564,11 @@ function ReadyMade(props: DatePickerProps): JSX.Element {
     const own = omit(props, ...READY_MADE_PROPS) as DatePickerRootProps;
     return (
         <Root {...own} {...(slots("root") as object)}>
-            <Present value={props.trigger}>
-                {(trigger) => (
-                    <Trigger
-                        as={Button}
-                        label={trigger()}
-                        {...asRoot(slots("trigger"))}
-                    />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={slots("trigger")}
+                part={Trigger}
+            />
             <Backdrop {...backdrop} />
             <Positioner {...slots("positioner")}>
                 <Content {...slots("content")}>

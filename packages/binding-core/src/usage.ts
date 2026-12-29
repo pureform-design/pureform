@@ -41,6 +41,7 @@ export const COMPONENT_USAGE = {
             autocomplete: same("variant", "focusColor", "density"),
             menu: { selectedColor: "focusColor", density: "density" },
             ripple: {},
+            separator: {},
         },
     },
     avatar: { entries: { avatar: same("size", "color", "shape") } },
@@ -191,6 +192,7 @@ export const COMPONENT_USAGE = {
             list: same("variant"),
             listItem: same("density", "selectedColor", "leadingType"),
             ripple: {},
+            separator: {},
         },
     },
     // A list of options: the rows are list items in the list's density, selectedColor, and leading type.
@@ -199,6 +201,7 @@ export const COMPONENT_USAGE = {
             list: same("variant"),
             listItem: same("density", "selectedColor", "leadingType"),
             ripple: {},
+            separator: {},
         },
     },
     // `lines` follows the content, `interactive` the element.
@@ -220,15 +223,22 @@ export const COMPONENT_USAGE = {
             menu: same("selectedColor", "density", "vibrant"),
             button: {},
             ripple: {},
+            separator: {},
         },
     },
     "navigation-bar": {
-        entries: { navigationBar: same("color", "itemLayout"), ripple: {} },
+        entries: {
+            navigationBar: same("color", "itemLayout"),
+            badge: {},
+            ripple: {},
+        },
     },
     "navigation-rail": {
         // A modal rail is drawn in a dialog over the scrim.
         entries: {
             navigationRail: same("color", "expanded", "modal"),
+            badge: {},
+            separator: {},
             scrim: {},
             ripple: {},
         },
@@ -268,6 +278,7 @@ export const COMPONENT_USAGE = {
             menu: {},
             iconButton: {},
             ripple: {},
+            separator: {},
         },
     },
     // `modal` defaults to on and `coplanar` applies to a standard sheet only, so neither is given.
@@ -289,6 +300,7 @@ export const COMPONENT_USAGE = {
             select: same("variant", "focusColor", "density"),
             menu: { selectedColor: "focusColor", density: "density" },
             ripple: {},
+            separator: {},
         },
     },
     separator: { entries: { separator: same("inset") } },
@@ -312,6 +324,7 @@ export const COMPONENT_USAGE = {
             iconButton: {},
             button: {},
             menu: {},
+            separator: {},
             ripple: {},
         },
     },
@@ -362,6 +375,7 @@ export const COMPONENT_USAGE = {
     tabs: {
         entries: {
             tabs: same("variant", "inlineIcon", "scrollable", "color"),
+            badge: {},
             horizontalSharedAxis: {},
             fadeThrough: {},
             ripple: {},

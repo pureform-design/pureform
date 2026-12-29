@@ -13,10 +13,14 @@ import type {
     TestIdOverride,
 } from "@pureform/anatomy";
 import {
+    filterEntries,
+    flattenEntries,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
     NAVIGATION_ROOT_PROPS,
-    navigationSections,
     navigationSelection,
+    resolveItemBadge,
 } from "@pureform/binding-core";
 import type {
     NavigationComponent,
@@ -26,6 +30,7 @@ import type {
     NavigationItemInstance,
     NavigationItemOwnProps,
     NavigationModalProps,
+    NavigationRailEntry,
     NavigationRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
@@ -63,6 +68,7 @@ import {
     useMemo,
 } from "react";
 
+import { Badge } from "./badge";
 import { useControllable } from "./controllable";
 import { useItemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
@@ -72,6 +78,7 @@ import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
 import { combinePartProps, omitProps } from "./props";
 import type { PartProps } from "./props";
 import { useDirection } from "./provider";
+import { Separator } from "./separator";
 
 type Anatomy = typeof navigationBarAnatomy | typeof navigationRailAnatomy;
 
@@ -451,6 +458,8 @@ export function createNavigation<C extends NavigationComponent>(config: {
     function Destination(props: {
         readonly item: NavigationItem<ReactNode>;
         readonly index: number;
+        readonly groupDisabled?: boolean | undefined;
+        readonly badgePlacement: "anchored" | "flow";
         readonly slot: SlotPropsOf<
             PartName<Anatomy>,
             NavigationInstances<ReactNode>
@@ -466,11 +475,12 @@ export function createNavigation<C extends NavigationComponent>(config: {
                       item,
                       selected: api.value === item.value,
                   };
+        const badge = resolveItemBadge(item.badge, props.badgePlacement);
         return (
             <Item
                 value={item.value}
                 href={item.href}
-                disabled={item.disabled}
+                disabled={item.disabled || props.groupDisabled}
                 interactionSource={item.interactionSource}
                 {...slot("item", copy)}
             >
@@ -481,8 +491,26 @@ export function createNavigation<C extends NavigationComponent>(config: {
                             {item.icon}
                         </Icon>
                     ) : null}
+                    {badge && badge.placement === "anchored" ? (
+                        <Badge
+                            size={badge.size}
+                            placement={badge.placement}
+                            label={badge.label}
+                        >
+                            {badge.content}
+                        </Badge>
+                    ) : null}
                 </Indicator>
                 <Label {...slot("label", copy)}>{item.label}</Label>
+                {badge && badge.placement === "flow" ? (
+                    <Badge
+                        size={badge.size}
+                        placement={badge.placement}
+                        label={badge.label}
+                    >
+                        {badge.content}
+                    </Badge>
+                ) : null}
             </Item>
         );
     }
@@ -498,6 +526,13 @@ export function createNavigation<C extends NavigationComponent>(config: {
             header,
             ...rootProps
         } = props as NavigationProps<C> & { readonly header?: ReactNode };
+        const entries = filterEntries(
+            items as readonly NavigationRailEntry<ReactNode>[],
+        );
+        const flatItems = flattenEntries(entries);
+        const indexByValue = new Map(
+            flatItems.map((item, at) => [item.value, at]),
+        );
         const slot = useSlotProps<
             Anatomy,
             NavigationModalPart,
@@ -515,11 +550,22 @@ export function createNavigation<C extends NavigationComponent>(config: {
             () => ({ scrim, dialog: dialogSlot }),
             [scrim, dialogSlot],
         );
-        const destination = (item: NavigationItem<ReactNode>) => (
+        const rail = props as {
+            readonly expanded?: boolean | undefined;
+            readonly modal?: boolean | undefined;
+        };
+        const badgePlacement: "anchored" | "flow" =
+            hasHeader && (rail.expanded ?? rail.modal) ? "flow" : "anchored";
+        const destination = (
+            item: NavigationItem<ReactNode>,
+            groupDisabled?: boolean,
+        ) => (
             <Destination
                 key={item.value}
                 item={item}
-                index={each ? items.indexOf(item) : -1}
+                index={each ? (indexByValue.get(item.value) ?? -1) : -1}
+                groupDisabled={groupDisabled}
+                badgePlacement={badgePlacement}
                 slot={slot}
             />
         );
@@ -536,23 +582,34 @@ export function createNavigation<C extends NavigationComponent>(config: {
                             {header}
                         </Header>
                     ) : null}
-                    {(hasHeader
-                        ? navigationSections(items)
-                        : [{ group: undefined, items }]
-                    ).map((section, index) => (
-                        <Fragment key={section.group ?? `#${index}`}>
-                            {section.group === undefined ? null : (
-                                <SectionLabel
-                                    {...(slot as (part: string) => PartProps)(
-                                        "sectionLabel",
+                    {entries.map((entry, index) => {
+                        if (isEntrySeparator(entry)) {
+                            return hasHeader ? (
+                                <Separator key={`sep-${index}`} />
+                            ) : null;
+                        }
+                        if (isEntryGroup(entry)) {
+                            return (
+                                <Fragment key={entry.id ?? `group-${index}`}>
+                                    {hasHeader && isPresent(entry.label) ? (
+                                        <SectionLabel
+                                            {...(
+                                                slot as (
+                                                    part: string,
+                                                ) => PartProps
+                                            )("sectionLabel")}
+                                        >
+                                            {entry.label as ReactNode}
+                                        </SectionLabel>
+                                    ) : null}
+                                    {entry.items.map((item) =>
+                                        destination(item, entry.disabled),
                                     )}
-                                >
-                                    {section.group}
-                                </SectionLabel>
-                            )}
-                            {section.items.map(destination)}
-                        </Fragment>
-                    ))}
+                                </Fragment>
+                            );
+                        }
+                        return destination(entry);
+                    })}
                 </Root>
             </ModalSlots.Provider>
         );

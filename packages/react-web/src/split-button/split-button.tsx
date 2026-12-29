@@ -8,6 +8,7 @@ import { splitButtonAnatomy } from "@pureform/anatomy";
 import type { menuOverlayAnatomy } from "@pureform/anatomy";
 import {
     isPresent,
+    menuGrouped,
     SPLIT_BUTTON_MENU_LABEL,
     SPLIT_BUTTON_ROOT_PROPS,
     splitButtonSelection,
@@ -59,6 +60,7 @@ export interface SplitButtonRootProps
      *  `style` and `slotProps` (the ready-made also reaches the menu's other parts, an item's
      *  also by item, `MenuScopeInstances`). */
     readonly menuProps?: SplitButtonMenuProps | undefined;
+    readonly grouped?: boolean | undefined;
 }
 
 type MenuAnatomy = typeof menuOverlayAnatomy;
@@ -97,6 +99,7 @@ function Root(props: SplitButtonRootProps): ReactNode {
     const {
         as,
         menuProps = NO_MENU_PROPS,
+        grouped,
         ...rest
     } = omitProps(props, SPLIT_BUTTON_ROOT_PROPS);
     const menuSlot = useSlotProps<
@@ -122,6 +125,7 @@ function Root(props: SplitButtonRootProps): ReactNode {
                 testId={menuProps.testId}
                 unstyled={menuProps.unstyled}
                 tokens={menuProps.tokens}
+                grouped={grouped}
             >
                 {scope.render("root", { element: "div", as, props: rest })}
             </Menu.Root>
@@ -240,8 +244,13 @@ function ReadyMade(props: SplitButtonProps): ReactNode {
         never,
         MenuScopeInstances<MenuItem<ReactNode>>
     >(props.menuProps ?? NO_MENU_PROPS);
+    const levelGrouped = menuGrouped(items, rootProps.grouped);
     return (
-        <Root {...rootProps} {...(slot("root") as object)}>
+        <Root
+            {...rootProps}
+            grouped={levelGrouped}
+            {...(slot("root") as object)}
+        >
             <LeadingButton
                 onClick={() => onAction?.()}
                 {...slot("leadingButton")}
@@ -263,14 +272,11 @@ function ReadyMade(props: SplitButtonProps): ReactNode {
             </TrailingButton>
             <Menu.Positioner {...menuSlot("positioner")}>
                 <Menu.Content {...menuSlot("content")}>
-                    {items.map((item, index) => (
-                        <Menu.ItemEntry
-                            key={item.value}
-                            item={item}
-                            index={index}
-                            slot={menuSlot}
-                        />
-                    ))}
+                    <Menu.Items
+                        items={items}
+                        slot={menuSlot}
+                        grouped={levelGrouped}
+                    />
                 </Menu.Content>
             </Menu.Positioner>
         </Root>

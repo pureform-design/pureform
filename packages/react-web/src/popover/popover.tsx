@@ -6,7 +6,10 @@
 
 import { popoverOverlayAnatomy } from "@pureform/anatomy";
 import { isPresent, popoverSelection } from "@pureform/binding-core";
-import type { PopoverContentProps } from "@pureform/binding-core";
+import type {
+    PopoverContentProps,
+    ReadyMadeActions,
+} from "@pureform/binding-core";
 import {
     connectPopoverWeb,
     overlayPositionerProps,
@@ -32,13 +35,14 @@ import {
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
 import { createPartContext } from "../part-context";
-import { useComponent, useSlotProps, asRoot } from "../parts";
+import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof popoverOverlayAnatomy;
 
@@ -106,11 +110,21 @@ function Root(props: PopoverRootProps): ReactNode {
 }
 
 /** The button that opens the popover, or closes it while it's open. */
-function Trigger({ unstyled, as, ...props }: PopoverTriggerProps): ReactNode {
+function Trigger({
+    unstyled,
+    as,
+    render,
+    ...props
+}: PopoverTriggerProps & {
+    readonly render?:
+        | ((props: Record<string, unknown>) => ReactNode)
+        | undefined;
+}): ReactNode {
     const { scope, api } = context.use("Trigger");
     return scope.render("trigger", {
         element: "button",
         as: as as ElementType | undefined,
+        render,
         machine: api.getTriggerProps(),
         unstyled,
         props,
@@ -216,6 +230,23 @@ export interface PopoverProps
         SlotKeyedProps<Anatomy>,
         PopoverContentProps<ReactNode> {}
 
+function ReadyMadeActions({
+    actions,
+    slot,
+}: {
+    readonly actions: ReadyMadeActions<ReactNode>;
+    readonly slot: PartProps;
+}): ReactNode {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...slot}>
+            {typeof actions === "function"
+                ? actions({ close: () => api.setOpen(false) })
+                : actions}
+        </Actions>
+    );
+}
+
 /** The ready-made popover: the trigger, drawn as a button, when given a label, and the popover
  *  with its heading, body, and actions, each only when given, and, given `caret`, a caret. */
 function ReadyMade(props: PopoverProps): ReactNode {
@@ -233,13 +264,11 @@ function ReadyMade(props: PopoverProps): ReactNode {
     const slot = useSlotProps(props);
     return (
         <Root {...rootProps} {...(slot("root") as object)}>
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
                     {isPresent(heading) ? (
@@ -249,7 +278,10 @@ function ReadyMade(props: PopoverProps): ReactNode {
                         <Body {...slot("body")}>{body}</Body>
                     ) : null}
                     {isPresent(actions) ? (
-                        <Actions {...slot("actions")}>{actions}</Actions>
+                        <ReadyMadeActions
+                            actions={actions}
+                            slot={slot("actions")}
+                        />
                     ) : null}
                     {caret ? <Caret {...slot("caret")} /> : null}
                 </Content>

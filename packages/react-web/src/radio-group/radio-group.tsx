@@ -56,6 +56,7 @@ import { useDirection, useComponentState } from "../provider";
 
 /** What Root shares with its radios. */
 interface RadioGroupContextValue {
+    readonly scope: ComponentScope<typeof radioGroupAnatomy>;
     readonly api: RadioGroupWebApi;
     /** The group's variants, every radio's defaults. */
     readonly variants: RadioGroupVariantProps;
@@ -175,6 +176,7 @@ function Root(props: RadioGroupRootProps): ReactNode {
     return (
         <groupContext.Provider
             value={{
+                scope,
                 api,
                 variants: {
                     color: props.color,
@@ -275,16 +277,28 @@ function ItemDot({ unstyled, ...props }: RadioGroupPartProps): ReactNode {
     return scope.render("dot", { element: "span", unstyled, props });
 }
 
+/** A row `<label>` pairing a radio control with its visible `Label`. */
+function Option({ unstyled, ...props }: RadioGroupPartProps): ReactNode {
+    const { scope } = groupContext.use("Option");
+    return scope.render("item", { element: "label", unstyled, props });
+}
+
+/** The visible label beside a radio inside `Option`. */
+function Label({ unstyled, ...props }: RadioGroupPartProps): ReactNode {
+    const { scope } = groupContext.use("Label");
+    return scope.render("label", { element: "span", unstyled, props });
+}
+
 type GroupKeyed = Omit<SlotKeyedProps<typeof radioGroupAnatomy>, "unstyled">;
 
 /** The ready-made radio group's props: Root's, with `className`, `style` and `slotProps` keyed by
- *  the group's own part (`root`), the radios as `items`, and `radioProps`, every radio's
- *  defaults. */
+ *  the group's own parts (`root`, `item`, `label`), the radios as `items`, and `radioProps`, every
+ *  radio's defaults. */
 export interface RadioGroupProps
     extends
         Omit<RadioGroupRootProps, keyof GroupKeyed | "children">,
         GroupKeyed,
-        Omit<RadioGroupContentProps, "items"> {
+        Omit<RadioGroupContentProps<ReactNode>, "items"> {
     /** The radios, in order: each its data and its own `className`, `style`, `slotProps`,
      *  `unstyled` and `tokens`, over `radioProps`. */
     readonly items?: readonly RadioGroupEntry[] | undefined;
@@ -297,7 +311,7 @@ export interface RadioGroupProps
 const NO_RADIO_PROPS: InnerPropsOf<typeof radioAnatomy> = {};
 
 /** One radio of the ready-made group: its data, and its own customizing props, over `radioProps`. */
-export type RadioGroupEntry = RadioGroupItem &
+export type RadioGroupEntry = RadioGroupItem<ReactNode> &
     Omit<InnerPropsOf<typeof radioAnatomy>, "testId">;
 
 /** One radio of the ready-made group, drawn with its defaults and its own customizing props. Each
@@ -305,9 +319,15 @@ export type RadioGroupEntry = RadioGroupItem &
 function RadioEntry({
     item,
     defaults,
+    groupDisabled,
+    optionSlot,
+    labelSlot,
 }: {
     readonly item: RadioGroupEntry;
     readonly defaults: InnerPropsOf<typeof radioAnatomy>;
+    readonly groupDisabled: boolean | undefined;
+    readonly optionSlot: object;
+    readonly labelSlot: object;
 }): ReactNode {
     const merged = overDefaults(defaults, {
         className: item.className,
@@ -317,9 +337,11 @@ function RadioEntry({
         tokens: item.tokens,
     } as InnerPropsOf<typeof radioAnatomy>);
     const slot = useSlotProps(merged);
-    return (
+    const hasLabel = item.label !== undefined && item.label !== null;
+    const control = (
         <Item
             {...slot("root")}
+            as={hasLabel ? "span" : undefined}
             value={item.value}
             disabled={item.disabled}
             invalid={item.invalid}
@@ -329,16 +351,26 @@ function RadioEntry({
             unstyled={merged.unstyled}
         >
             <ItemTouchTarget {...slot("touchTarget")} />
-            <ItemInput aria-label={item.label} {...slot("input")} />
+            <ItemInput aria-label={item["aria-label"]} {...slot("input")} />
             <ItemRing {...slot("ring")}>
                 <ItemDot {...slot("dot")} />
             </ItemRing>
         </Item>
     );
+    if (!hasLabel) return control;
+    return (
+        <Option
+            data-disabled={item.disabled || groupDisabled ? "" : undefined}
+            {...optionSlot}
+        >
+            {control}
+            <Label {...labelSlot}>{item.label}</Label>
+        </Option>
+    );
 }
 
 /** The ready-made radio group: a radio per item, each with every part in the preset's structure,
- *  named by its item's `label`. */
+ *  paired with its visible `label` when given. */
 function ReadyMade(props: RadioGroupProps): ReactNode {
     const {
         className: _className,
@@ -349,6 +381,8 @@ function ReadyMade(props: RadioGroupProps): ReactNode {
         ...rootProps
     } = props;
     const group = useSlotProps(props);
+    const optionSlot = group("item") as object;
+    const labelSlot = group("label") as object;
     return (
         <Root {...rootProps} {...(group("root") as object)}>
             {(items ?? []).map((item) => (
@@ -356,6 +390,9 @@ function ReadyMade(props: RadioGroupProps): ReactNode {
                     key={item.value}
                     item={item}
                     defaults={radioProps}
+                    groupDisabled={props.disabled}
+                    optionSlot={optionSlot}
+                    labelSlot={labelSlot}
                 />
             ))}
         </Root>
@@ -364,10 +401,12 @@ function ReadyMade(props: RadioGroupProps): ReactNode {
 
 /** Material's radio buttons in a group. Use it ready-made, `<RadioGroup name="size"
  *  aria-label="Size" items={[{ value: "s", label: "Small" }, …]} />`, or compose its parts:
- *  `RadioGroup.Root` holding an `Item` per radio, each with `ItemTouchTarget`, `ItemInput`, and
- *  `ItemRing` holding `ItemDot`. */
+ *  `RadioGroup.Root` holding `RadioGroup.Option` (with `Item` and `Label`) or bare `Item` per
+ *  radio, each with `ItemTouchTarget`, `ItemInput`, and `ItemRing` holding `ItemDot`. */
 export const RadioGroup = Object.assign(ReadyMade, {
     Root,
+    Option,
+    Label,
     Item,
     ItemTouchTarget,
     ItemInput,

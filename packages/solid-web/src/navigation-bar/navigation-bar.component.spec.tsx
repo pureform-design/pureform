@@ -221,25 +221,45 @@ describe("NavigationRail", () => {
         expect(label.textContent).toBe("Mail");
     });
 
-    it("draws one heading over each section's destinations, the rail's only", async () => {
-        const items = [
-            { ...ITEMS[0]!, section: "Mail" },
-            ITEMS[1]!,
-            { ...ITEMS[2]!, section: "Mail" },
+    it("draws group headings, separators, disabled groups, and badges on the rail and bar", async () => {
+        const railEntries = [
+            {
+                kind: "group" as const,
+                label: "Mail",
+                items: [
+                    { ...ITEMS[0]!, badge: 3 },
+                    { ...ITEMS[2]!, badge: true },
+                ],
+            },
+            { kind: "separator" as const },
+            {
+                kind: "group" as const,
+                label: "Other",
+                disabled: true,
+                items: [ITEMS[1]!],
+            },
         ];
+        const barItems = [{ ...ITEMS[0]!, badge: "9+" }, ITEMS[1]!, ITEMS[2]!];
         withRegistry(() => (
             <>
-                <NavigationRail aria-label="Main" items={items} expanded />
-                <NavigationBar aria-label="Bar" items={items} />
+                <NavigationRail
+                    aria-label="Main"
+                    items={railEntries}
+                    expanded
+                />
+                <NavigationBar aria-label="Bar" items={barItems} />
             </>
         ));
         await settle();
         const labels = document.querySelectorAll<HTMLElement>(
             '[data-part="section-label"]',
         );
-        expect(labels).toHaveLength(1);
-        expect(labels[0]!.textContent).toBe("Mail");
-        // The section's destinations sit together under it; the bar keeps its order.
+        expect([...labels].map((el) => el.textContent)).toEqual([
+            "Mail",
+            "Other",
+        ]);
+        const railRoot = byTestId(testIds.navigationRail.root);
+        expect(railRoot.querySelector("hr")).not.toBeNull();
         const values = (root: string) =>
             [
                 ...byTestId(root).querySelectorAll<HTMLElement>(
@@ -259,6 +279,18 @@ describe("NavigationRail", () => {
         expect(labels[0]!.nextElementSibling!.getAttribute("data-value")).toBe(
             "home",
         );
+        const disabledItem = railRoot.querySelector<HTMLButtonElement>(
+            '[data-value="search"]',
+        )!;
+        expect(disabledItem.disabled).toBe(true);
+        const railBadges = railRoot.querySelectorAll(".badge");
+        expect(railBadges.length).toBe(2);
+        expect(railBadges[0]!.textContent).toBe("3");
+        const barBadges = byTestId(testIds.navigationBar.root).querySelectorAll(
+            ".badge",
+        );
+        expect(barBadges.length).toBe(1);
+        expect(barBadges[0]!.textContent).toBe("9+");
     });
 
     it("selects expanded, and a modal rail is expanded too", async () => {

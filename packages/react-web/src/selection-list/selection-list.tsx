@@ -5,10 +5,17 @@
 
 import type { listAnatomy, listItemAnatomy } from "@pureform/anatomy";
 import {
+    filterEntries,
+    isEntryGroup,
+    isEntrySeparator,
+    isPresent,
+    listItemPosition,
     SELECTION_LIST_CONTENT_PROPS,
     selectionListOptions,
 } from "@pureform/binding-core";
 import type {
+    CollectionEntry,
+    EntryGroup,
     ListInstances,
     SelectionListItem,
     SelectionListRootOwnProps,
@@ -20,7 +27,7 @@ import {
 } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as selectionList from "@pureform/machines/selection-list";
-import { type ReactNode, type Ref, useId, useMemo } from "react";
+import { Fragment, type ReactNode, type Ref, useId, useMemo } from "react";
 
 import { useControllable } from "../controllable";
 import { useItemInteractionSources } from "../interaction";
@@ -33,16 +40,26 @@ import type { InnerPropsOf, SlotKeyedProps } from "../parts";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { Separator } from "../separator/separator";
 
 /** One option of the selection list: a list item's content and variants, its value, and its own
  *  customizing props. */
-export type SelectionListEntry = SelectionListItem<ReactNode> &
+export type SelectionListItemEntry = SelectionListItem<ReactNode> &
     InnerPropsOf<typeof listItemAnatomy>;
+
+/** A group of options in the selection list, optionally preceded by a subheader label. */
+export type SelectionListGroup = EntryGroup<SelectionListItemEntry, ReactNode>;
+
+/** One entry in the selection list's `items`: an option, a group, or a separator. */
+export type SelectionListEntry = CollectionEntry<
+    SelectionListItemEntry,
+    ReactNode
+>;
 
 type Keyed = SlotKeyedProps<
     typeof listAnatomy,
     never,
-    ListInstances<SelectionListEntry>
+    ListInstances<SelectionListItemEntry>
 >;
 
 /** The selection list's props: the list's variants (`variant`, `density`, `color`, …) and own
@@ -100,9 +117,10 @@ export function SelectionList(props: SelectionListProps): ReactNode {
     const slot = useSlotProps<
         typeof listAnatomy,
         never,
-        ListInstances<SelectionListEntry>
+        ListInstances<SelectionListItemEntry>
     >(props);
     const each = slot.each("item");
+    const segmented = props.variant === "segmented";
     const collection = useMemo(
         () => selectionList.collection({ items: selectionListOptions(items) }),
         [items],
@@ -129,6 +147,94 @@ export function SelectionList(props: SelectionListProps): ReactNode {
         (rootSlot as { ref?: Ref<HTMLElement> }).ref,
         contentProps["ref"] as Ref<HTMLElement> | undefined,
     );
+    const renderItem = (
+        raw: SelectionListItemEntry,
+        currentIndex: number,
+        runIndex: number,
+        runLength: number,
+        groupDisabled: boolean,
+    ) => {
+        const {
+            value,
+            textValue: _text,
+            disabled,
+            interactionSource,
+            ...item
+        } = raw;
+        return (
+            <List.Item
+                key={value}
+                {...slot(
+                    "item",
+                    each ? { index: currentIndex, item: raw } : undefined,
+                )}
+                role="presentation"
+            >
+                <ListItem
+                    position={listItemPosition(runIndex, runLength, segmented)}
+                    {...overDefaults(
+                        listItemProps as ListItemProps | undefined,
+                        item as ListItemProps,
+                    )}
+                    {...(api.getItemProps({
+                        item: collection.find(value)!,
+                    }) as object)}
+                    interactive
+                    disabled={!!(disabled || groupDisabled || props.disabled)}
+                    interactionSource={sources.item(value, interactionSource)}
+                />
+            </List.Item>
+        );
+    };
+    const entries = filterEntries(items);
+    const rendered: ReactNode[] = [];
+    let itemIndex = 0;
+    let index = 0;
+    while (index < entries.length) {
+        const entry = entries[index]!;
+        if (isEntrySeparator(entry)) {
+            rendered.push(<Separator key={`__pf_sep_${index}`} as="li" />);
+            index++;
+        } else if (isEntryGroup(entry)) {
+            const groupKey = entry.id ?? `__pf_group_${index}`;
+            const groupDisabled = !!entry.disabled;
+            rendered.push(
+                <Fragment key={groupKey}>
+                    {isPresent(entry.label) ? (
+                        <List.Subheader {...slot("subheader")}>
+                            {entry.label}
+                        </List.Subheader>
+                    ) : null}
+                    {entry.items.map((raw, j) =>
+                        renderItem(
+                            raw,
+                            itemIndex++,
+                            j,
+                            entry.items.length,
+                            groupDisabled,
+                        ),
+                    )}
+                </Fragment>,
+            );
+            index++;
+        } else {
+            const runStart = index;
+            while (
+                index < entries.length &&
+                !isEntrySeparator(entries[index]!) &&
+                !isEntryGroup(entries[index]!)
+            ) {
+                index++;
+            }
+            const runLength = index - runStart;
+            for (let j = 0; j < runLength; j++) {
+                const raw = entries[runStart + j] as SelectionListItemEntry;
+                rendered.push(
+                    renderItem(raw, itemIndex++, j, runLength, false),
+                );
+            }
+        }
+    }
     return (
         <List.Root
             {...(rest as ListRootProps)}
@@ -136,43 +242,7 @@ export function SelectionList(props: SelectionListProps): ReactNode {
             {...(contentProps as object)}
             ref={mergedRef}
         >
-            {items.map(
-                (
-                    {
-                        value,
-                        textValue: _text,
-                        disabled,
-                        interactionSource,
-                        ...item
-                    },
-                    index,
-                ) => (
-                    <List.Item
-                        key={value}
-                        {...slot(
-                            "item",
-                            each ? { index, item: items[index]! } : undefined,
-                        )}
-                        role="presentation"
-                    >
-                        <ListItem
-                            {...overDefaults(
-                                listItemProps as ListItemProps | undefined,
-                                item as ListItemProps,
-                            )}
-                            {...(api.getItemProps({
-                                item: collection.find(value)!,
-                            }) as object)}
-                            interactive
-                            disabled={!!(disabled || props.disabled)}
-                            interactionSource={sources.item(
-                                value,
-                                interactionSource,
-                            )}
-                        />
-                    </List.Item>
-                ),
-            )}
+            {rendered}
         </List.Root>
     );
 }

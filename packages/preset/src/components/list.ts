@@ -224,8 +224,8 @@ export const list = listPf.slotComponent({
             "Material list container: a ul around list items in li elements. Segmented sets the items apart as tiles; give each item its position.",
     },
     tokens: LIST.tokens,
-    slots: ["root", "item"],
-    structure: { root: ["item"] },
+    slots: ["root", "item", "subheader"],
+    structure: { root: ["item", "subheader"] },
     variants: { variant: ["standard", "segmented"] },
     recipe: () => ({
         base: {
@@ -242,6 +242,16 @@ export const list = listPf.slotComponent({
             },
             // A flex box draws no list marker.
             item: { display: flex, flexDirection: column },
+            subheader: {
+                display: flex,
+                alignItems: center,
+                textStyle: textStyle("titleSmall"),
+                color: sys("onSurfaceVariant"),
+                paddingInlineStart: spacing("4"),
+                paddingInlineEnd: spacing("4"),
+                paddingBlockStart: spacing("2"),
+                paddingBlockEnd: spacing("2"),
+            },
         },
         variants: {
             variant: {

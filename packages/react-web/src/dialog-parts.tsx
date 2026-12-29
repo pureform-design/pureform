@@ -276,11 +276,21 @@ export function dialogParts<
             display: string,
             machine?: (api: DialogWebApi) => object,
         ) =>
-        ({ unstyled, as, ...props }: DialogChromeTriggerProps): ReactNode => {
+        ({
+            unstyled,
+            as,
+            render,
+            ...props
+        }: DialogChromeTriggerProps & {
+            readonly render?:
+                | ((props: Record<string, unknown>) => ReactNode)
+                | undefined;
+        }): ReactNode => {
             const { scope, api } = context.use(display);
             return scope.render(name(key), {
                 element: "button",
                 as: as as ElementType | undefined,
+                render,
                 ...(machine ? { machine: machine(api) } : {}),
                 unstyled,
                 props,

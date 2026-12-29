@@ -38,6 +38,10 @@ export interface TreeNode<Node = unknown> extends InteractionSourceProps {
     readonly leading?: Node;
     /** Flip the leading icon under `rtl`, for an icon that points. */
     readonly mirrorLeading?: boolean | undefined;
+    /** Secondary text below the label. */
+    readonly supportingText?: Node;
+    /** Trailing content (e.g. count, badge, or metadata) before the branch indicator. */
+    readonly trailing?: Node;
     readonly disabled?: boolean | undefined;
     /** Its children, which make it a branch. */
     readonly children?: readonly TreeNode<Node>[] | undefined;
@@ -175,7 +179,10 @@ export interface TreeInstances<Node = unknown> {
     readonly branch: TreeNodeInstance<Node>;
     readonly node: TreeNodeInstance<Node>;
     readonly leading: TreeNodeInstance<Node>;
+    readonly content: TreeNodeInstance<Node>;
     readonly text: TreeNodeInstance<Node>;
+    readonly supportingText: TreeNodeInstance<Node>;
+    readonly trailing: TreeNodeInstance<Node>;
     readonly indicator: TreeNodeInstance<Node>;
     readonly group: TreeNodeInstance<Node>;
 }

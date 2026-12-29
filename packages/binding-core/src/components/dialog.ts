@@ -14,6 +14,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
 import type { Unstyled } from "../parts";
+import type { ReadyMadeActions, ReadyMadeTrigger } from "../trigger";
 
 /** The dialog's parts: `"root" | "trigger" | "positioner" | "content"` (the surface) `| "icon" |
  *  "headline" | "body" | "actions" | "closeTrigger"`, and `"backdrop"`. */
@@ -122,9 +123,10 @@ export const DIALOG_ROOT_PROPS = [
 
 /** What the ready-made dialog renders inside Root, in the framework's node type. */
 export interface DialogContentProps<Node> {
-    /** The trigger's label: the ready-made dialog renders its trigger as a button only when
-     *  given. */
-    readonly trigger?: Node;
+    /** What opens the dialog: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node` receiving the trigger's merged props. `slotProps.trigger.as`
+     *  also works even when `trigger` is omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** An icon above the headline; renders only when given, centering the headline. */
     readonly icon?: Node;
     /** Flip the icon under `rtl`, for an icon that points. @control */
@@ -133,8 +135,9 @@ export interface DialogContentProps<Node> {
     readonly headline?: Node;
     /** The message, which describes it. */
     readonly body?: Node;
-    /** The buttons at the end: text buttons, the confirming one last. */
-    readonly actions?: Node;
+    /** The buttons at the end: text buttons (the confirming one last), or a render function
+     *  `({ close }) => Node` receiving the overlay's close handler. */
+    readonly actions?: ReadyMadeActions<Node> | undefined;
 }
 
 /** The keys of `DialogContentProps`, but for `icon`, which Root takes as a variant too. */

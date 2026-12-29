@@ -32,6 +32,7 @@
 import { typed } from "@pureform/core";
 import {
     add,
+    center,
     colorMix,
     column,
     flex,
@@ -156,7 +157,10 @@ export const createTree = <
                 "branch",
                 "node",
                 "leading",
+                "content",
                 "text",
+                "supportingText",
+                "trailing",
                 "indicator",
                 "group",
             ],
@@ -165,7 +169,8 @@ export const createTree = <
                 // A leaf's row sits in the tree or a group too, and a branch in a group.
                 tree: ["branch"],
                 branch: ["node", "group"],
-                node: ["leading", "text", "indicator"],
+                node: ["leading", "content", "trailing", "indicator"],
+                content: ["text", "supportingText"],
             },
             indication: [
                 {
@@ -223,11 +228,28 @@ export const createTree = <
                         ...parts.leading,
                         rawRules: { css: branchPart },
                     },
+                    content: {
+                        display: flex,
+                        flexDirection: column,
+                        flexGrow: unitless(1),
+                        minWidth: px(0),
+                    },
                     text: {
                         textStyle: textStyle("bodyLarge"),
                         flexGrow: unitless(1),
                         minWidth: px(0),
                         overflow: hidden,
+                    },
+                    supportingText: {
+                        ...parts.supportingText,
+                        rawRules: { css: branchPart },
+                    },
+                    trailing: {
+                        ...parts.trailingText("labelSmall"),
+                        display: flex,
+                        alignItems: center,
+                        flexShrink: unitless(0),
+                        rawRules: { css: branchPart },
                     },
                     indicator: {
                         ...expandIndicator(

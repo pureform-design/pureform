@@ -91,8 +91,8 @@ export const popoverDomMachineProps = (
 
 /** Zag's dialog props for the search view (`searchViewDialogProps`), with `input`, which finds
  *  the view's input, taking focus as it opens. */
-export const searchViewDomDialogProps = (
-    props: SearchViewBehaviorProps,
+export const searchViewDomDialogProps = <Node = unknown>(
+    props: SearchViewBehaviorProps<Node>,
     input: () => HTMLElement | null,
 ) => ({ ...searchViewDialogProps(props), initialFocusEl: input });
 

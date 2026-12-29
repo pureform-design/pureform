@@ -5,10 +5,16 @@
 
 import type { listAnatomy, listItemAnatomy } from "@pureform/anatomy";
 import {
+    filterEntries,
+    isEntryGroup,
+    isEntrySeparator,
+    listItemPosition,
     SELECTION_LIST_CONTENT_PROPS,
     selectionListOptions,
 } from "@pureform/binding-core";
 import type {
+    CollectionEntry,
+    EntryGroup,
     ListInstances,
     SelectionListItem,
     SelectionListRootOwnProps,
@@ -28,9 +34,11 @@ import {
     createMemo,
     createUniqueId,
     For,
+    Match,
     merge,
     omit,
     onCleanup,
+    Switch,
     untrack,
 } from "solid-js";
 
@@ -40,22 +48,35 @@ import { ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import { List } from "../list/list";
 import type { ListRootProps } from "../list/list";
-import { createSlotProps } from "../parts";
+import { createSlotProps, Present } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { Separator } from "../separator/separator";
 
 type ListItemDefaults = InnerPropsOf<typeof listItemAnatomy>;
 
 /** One option of the selection list: a list item's content and variants, its value, and its own
  *  customizing props. */
-export type SelectionListEntry = SelectionListItem<JSX.Element> &
+export type SelectionListItemEntry = SelectionListItem<JSX.Element> &
     ListItemDefaults;
+
+/** A group of options in the selection list, optionally preceded by a subheader label. */
+export type SelectionListGroup = EntryGroup<
+    SelectionListItemEntry,
+    JSX.Element
+>;
+
+/** One entry in the selection list's `items`: an option, a group, or a separator. */
+export type SelectionListEntry = CollectionEntry<
+    SelectionListItemEntry,
+    JSX.Element
+>;
 
 type Keyed = SlotKeyedProps<
     typeof listAnatomy,
     never,
-    ListInstances<SelectionListEntry>
+    ListInstances<SelectionListItemEntry>
 >;
 
 /** The selection list's props: the list's variants (`variant`, `density`, `color`, …) and own
@@ -137,9 +158,91 @@ export function SelectionList(props: SelectionListProps): JSX.Element {
     const slots = createSlotProps<
         typeof listAnatomy,
         never,
-        ListInstances<SelectionListEntry>
+        ListInstances<SelectionListItemEntry>
     >(props);
     const root = slots("root");
+    const subheader = slots("subheader");
+    type FlatRow =
+        | {
+              readonly kind: "item";
+              readonly key: string;
+              readonly item: SelectionListItemEntry;
+              readonly itemIndex: number;
+              readonly runIndex: number;
+              readonly runLength: number;
+              readonly groupDisabled: boolean;
+          }
+        | {
+              readonly kind: "subheader";
+              readonly key: string;
+              readonly label: JSX.Element;
+          }
+        | {
+              readonly kind: "separator";
+              readonly key: string;
+          };
+    const rows = createMemo((): FlatRow[] => {
+        const input = filterEntries(items());
+        const result: FlatRow[] = [];
+        let itemIndex = 0;
+        let index = 0;
+        while (index < input.length) {
+            const entry = input[index]!;
+            if (isEntrySeparator(entry)) {
+                result.push({
+                    kind: "separator",
+                    key: `__pf_sep_${index}`,
+                });
+                index++;
+            } else if (isEntryGroup(entry)) {
+                const groupKey = entry.id ?? `__pf_group_${index}`;
+                if (entry.label !== undefined && entry.label !== null) {
+                    result.push({
+                        kind: "subheader",
+                        key: `${groupKey}__subheader`,
+                        label: entry.label,
+                    });
+                }
+                const runLength = entry.items.length;
+                for (let j = 0; j < runLength; j++) {
+                    const item = entry.items[j]!;
+                    result.push({
+                        kind: "item",
+                        key: item.value,
+                        item,
+                        itemIndex: itemIndex++,
+                        runIndex: j,
+                        runLength,
+                        groupDisabled: !!entry.disabled,
+                    });
+                }
+                index++;
+            } else {
+                const runStart = index;
+                while (
+                    index < input.length &&
+                    !isEntrySeparator(input[index]!) &&
+                    !isEntryGroup(input[index]!)
+                ) {
+                    index++;
+                }
+                const runLength = index - runStart;
+                for (let j = 0; j < runLength; j++) {
+                    const item = input[runStart + j] as SelectionListItemEntry;
+                    result.push({
+                        kind: "item",
+                        key: item.value,
+                        item,
+                        itemIndex: itemIndex++,
+                        runIndex: j,
+                        runLength,
+                        groupDisabled: false,
+                    });
+                }
+            }
+        }
+        return result;
+    });
     // The list's variants and the element's props, with the listbox's props over them.
     const list = merge(
         omit(
@@ -165,51 +268,108 @@ export function SelectionList(props: SelectionListProps): JSX.Element {
     ) as ListRootProps;
     return (
         <List.Root {...list}>
-            <For
-                each={items()}
-                keyed={(item: SelectionListItem<JSX.Element>) => item.value}
-            >
-                {(item, index) => {
-                    const option = () => collection().find(item().value)!;
-                    const source = sources.item(
-                        () => item().value,
-                        () => item().interactionSource,
-                    );
-                    const row = merge(
-                        () =>
-                            overDefaults(
-                                props.listItemProps as object | undefined,
-                                omit(
-                                    item(),
-                                    "value",
-                                    "textValue",
-                                    "disabled",
-                                    "interactionSource",
-                                ),
-                            ),
-                        () => api().getItemProps({ item: option() }),
-                        {
-                            interactive: true,
-                            get disabled() {
-                                return !!(item().disabled || props.disabled);
-                            },
-                            get interactionSource() {
-                                return source();
-                            },
-                        },
-                    ) as ListItemProps;
-                    return (
-                        <List.Item
-                            {...slots("item", () => ({
-                                index: index(),
-                                item: item() as SelectionListEntry,
-                            }))}
-                            role="presentation"
+            <For each={rows()} keyed={(row) => row.key}>
+                {(row) => (
+                    <Switch>
+                        <Match when={row().kind === "separator"}>
+                            <Separator as="li" />
+                        </Match>
+                        <Match
+                            when={
+                                row().kind === "subheader"
+                                    ? (row() as Extract<
+                                          FlatRow,
+                                          { kind: "subheader" }
+                                      >)
+                                    : false
+                            }
                         >
-                            <ListItem {...row} />
-                        </List.Item>
-                    );
-                }}
+                            {(header) => (
+                                <Present value={header().label}>
+                                    {(content) => (
+                                        <List.Subheader {...subheader}>
+                                            {content()}
+                                        </List.Subheader>
+                                    )}
+                                </Present>
+                            )}
+                        </Match>
+                        <Match
+                            when={
+                                row().kind === "item"
+                                    ? (row() as Extract<
+                                          FlatRow,
+                                          { kind: "item" }
+                                      >)
+                                    : false
+                            }
+                        >
+                            {(itemRow) => {
+                                const item = () => itemRow().item;
+                                const option = () =>
+                                    collection().find(item().value)!;
+                                const source = sources.item(
+                                    () => item().value,
+                                    () => item().interactionSource,
+                                );
+                                const position = () =>
+                                    props.variant === "segmented"
+                                        ? listItemPosition(
+                                              itemRow().runIndex,
+                                              itemRow().runLength,
+                                              true,
+                                          )
+                                        : undefined;
+                                const rowProps = merge(
+                                    () =>
+                                        overDefaults(
+                                            props.listItemProps as
+                                                | object
+                                                | undefined,
+                                            omit(
+                                                item(),
+                                                "value",
+                                                "textValue",
+                                                "disabled",
+                                                "interactionSource",
+                                            ),
+                                        ),
+                                    () =>
+                                        api().getItemProps({ item: option() }),
+                                    {
+                                        interactive: true,
+                                        get position() {
+                                            return (
+                                                item().position ?? position()
+                                            );
+                                        },
+                                        get disabled() {
+                                            return !!(
+                                                item().disabled ||
+                                                itemRow().groupDisabled ||
+                                                props.disabled
+                                            );
+                                        },
+                                        get interactionSource() {
+                                            return source();
+                                        },
+                                    },
+                                ) as ListItemProps;
+                                return (
+                                    <List.Item
+                                        {...slots("item", () => ({
+                                            index: itemRow().itemIndex,
+                                            item: item(),
+                                        }))}
+                                        role="presentation"
+                                    >
+                                        <ListItem {...rowProps} />
+                                    </List.Item>
+                                );
+                            }}
+                        </Match>
+                    </Switch>
+                )}
             </For>
         </List.Root>
     );

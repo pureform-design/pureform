@@ -14,6 +14,7 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Unstyled } from "../parts";
+import type { ReadyMadeTrigger } from "../trigger";
 import type { DialogBehaviorProps, OverlayCloseProps } from "./dialog";
 import { DIALOG_BEHAVIOR_PROPS } from "./dialog";
 
@@ -57,9 +58,10 @@ export const FULLSCREEN_DIALOG_ROOT_PROPS = [
 
 /** What the ready-made full-screen dialog renders inside Root, in the framework's node type. */
 export interface FullscreenDialogContentProps<Node> {
-    /** The trigger's label: the ready-made dialog renders its trigger as a button only when
-     *  given. */
-    readonly trigger?: Node;
+    /** What opens the dialog: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** The close trigger's accessible name; it's an icon button, always rendered.
      *  @default "Close" */
     readonly closeLabel?: string | undefined;

@@ -7,7 +7,7 @@ import {
     isPresent,
     overflowCount,
     TOOLBAR_OVERFLOW_LABEL,
-    toolbarMenuItems,
+    toolbarEntriesSplit,
     toolbarMenuPositioning,
     toolbarMenuSelect,
     toolbarOverflowTestId,
@@ -15,6 +15,7 @@ import {
     providedTokensFromPaths,
 } from "@pureform/binding-core";
 import type {
+    CollectionEntry,
     ToolbarContentProps,
     ToolbarItem,
     ToolbarPart,
@@ -35,6 +36,7 @@ import { Menu } from "../menu";
 import type { MenuProps, MenuTriggerProps } from "../menu";
 import { testIdOf, withEngine } from "../parts";
 import { ProvidedTokens } from "../provided-tokens";
+import { Separator } from "../single-part";
 import { useNativeSlotReader } from "../slot-props";
 import type { InnerPropsOf, NativeSlotProps } from "../slot-props";
 import { inFlowInline, useComponentSlots } from "../styles";
@@ -44,8 +46,10 @@ export interface ToolbarHosts {
     readonly root: "View";
 }
 
-export type ToolbarEntry = ToolbarItem<ReactNode> &
+export type ToolbarAction = ToolbarItem<ReactNode> &
     Omit<InnerPropsOf<ButtonProps> & InnerPropsOf<IconButtonProps>, "testId">;
+
+export type ToolbarEntry = CollectionEntry<ToolbarAction, ReactNode>;
 
 export interface ToolbarProps
     extends
@@ -108,7 +112,7 @@ const spacing = (
 };
 
 // One element: an icon button named by its label, or a text button.
-const element = (item: ToolbarEntry, props: ToolbarProps) => {
+const element = (item: ToolbarAction, props: ToolbarProps) => {
     const custom = {
         style: item.style,
         slotProps: item.slotProps,
@@ -164,7 +168,11 @@ function ToolbarImpl(props: ToolbarProps): ReactNode {
         views: v,
         selected,
     } = useComponentSlots<ToolbarPart>("toolbar", toolbarSelection(props));
-    const items = props.items ?? [];
+    const entries = props.items ?? [];
+    const { flatItems: allItems } = toolbarEntriesSplit<ReactNode>(
+        entries,
+        Number.POSITIVE_INFINITY,
+    );
     const vertical = props.orientation === "vertical";
     const overflow = !!props.overflow;
     const sizes = useRef(new Map<string, number>());
@@ -180,9 +188,9 @@ function ToolbarImpl(props: ToolbarProps): ReactNode {
     // How many elements stay in the row; all of them, with the overflow button, until measured.
     const count =
         !overflow || room === undefined
-            ? items.length
+            ? allItems.length
             : overflowCount({
-                  sizes: items.map(
+                  sizes: allItems.map(
                       // oxlint-disable-next-line react/refs -- sizes measured at layout; a measure that changes them renders again
                       (item) => sizes.current.get(item.value) ?? 0,
                   ),
@@ -190,8 +198,20 @@ function ToolbarImpl(props: ToolbarProps): ReactNode {
                   gap: own.gap,
                   trigger,
               });
+    const split = toolbarEntriesSplit<ReactNode>(entries, count);
+    const visibleSepIndices = new Set<number>();
+    for (let i = 0; i < split.visible.length; i += 1) {
+        const tok = split.visible[i]!;
+        const next = split.visible[i + 1];
+        if (tok.kind === "separator" && next?.kind === "item") {
+            visibleSepIndices.add(next.index);
+        }
+    }
+    const separatorProps = {
+        orientation: vertical ? "horizontal" : "vertical",
+    } as const;
     const overflowing =
-        overflow && (room === undefined || count < items.length);
+        overflow && (room === undefined || count < allItems.length);
     const id = (part: ToolbarPart) =>
         testIdOf(toolbarAnatomy, part, props.testId);
     const slot = nativeSlots(props);
@@ -238,33 +258,37 @@ function ToolbarImpl(props: ToolbarProps): ReactNode {
             )}
             testID={id("root")}
         >
-            {items.map((item, index) =>
-                overflow ? (
-                    <View
-                        key={item.value}
-                        style={index < count ? undefined : HIDDEN}
-                        onLayout={(event) => {
-                            // A hidden element lays out at nothing: keep its last size.
-                            const size = sizeOf(event);
-                            if (size === 0) return;
-                            sizes.current.set(item.value, size);
-                            setMeasured((n) => n + 1);
-                        }}
-                    >
-                        {element(item, props)}
-                    </View>
-                ) : (
-                    <Fragment key={item.value}>{element(item, props)}</Fragment>
-                ),
-            )}
+            {allItems.map((item, index) => (
+                <Fragment key={item.value}>
+                    {visibleSepIndices.has(index) ? (
+                        <Separator {...separatorProps} />
+                    ) : null}
+                    {overflow ? (
+                        <View
+                            style={index < count ? undefined : HIDDEN}
+                            onLayout={(event) => {
+                                // A hidden element lays out at nothing: keep its last size.
+                                const size = sizeOf(event);
+                                if (size === 0) return;
+                                sizes.current.set(item.value, size);
+                                setMeasured((n) => n + 1);
+                            }}
+                        >
+                            {element(item as ToolbarAction, props)}
+                        </View>
+                    ) : (
+                        element(item as ToolbarAction, props)
+                    )}
+                </Fragment>
+            ))}
             {overflow ? (
                 <Menu
                     {...props.menuProps}
-                    items={toolbarMenuItems(items, count)}
+                    items={split.overflow}
                     trigger={overflowButton}
                     positioning={toolbarMenuPositioning(props.orientation)}
                     onSelect={(details) =>
-                        toolbarMenuSelect(items, details.value)
+                        toolbarMenuSelect(entries, details.value)
                     }
                 />
             ) : null}

@@ -2,9 +2,9 @@
 // which holds the dot, and ripples from its center. In a `RadioGroup`, a radio is checked when its
 // value is the group's, and a press picks it; on its own, it takes `checked` and `onPress`.
 
-import { compositeTestIds, radioAnatomy } from "@pureform/anatomy";
+import { radioAnatomy, testIds } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
-import { radioSelection } from "@pureform/binding-core";
+import { isPresent, radioSelection } from "@pureform/binding-core";
 import type {
     ChangeDetails,
     InteractiveProps,
@@ -150,6 +150,8 @@ export const Radio = memo(withEngine(RadioImpl, "Radio"));
 /** What each part of the group renders as, for its keyed `style` and `slotProps`. */
 export interface RadioGroupHosts {
     readonly root: "View";
+    readonly item: "Pressable";
+    readonly label: "Text";
 }
 
 export interface RadioGroupProps
@@ -177,7 +179,7 @@ export interface RadioGroupProps
 }
 
 /** One radio of the ready-made group: its data, and its own customizing props, over `radioProps`. */
-export type RadioGroupEntry = RadioGroupItem &
+export type RadioGroupEntry = RadioGroupItem<ReactNode> &
     Omit<InnerPropsOf<RadioProps>, "testId">;
 
 /** A group of radios, one of which is checked: `<RadioGroup items={sizes} defaultValue="m" />`,
@@ -189,7 +191,9 @@ export function RadioGroup(props: RadioGroupProps): ReactNode {
         (props.orientation ?? defaults.radioGroup?.orientation) === "horizontal"
             ? "horizontal"
             : "vertical";
-    const { styles: s, views: v } = useComponentSlots<"root">("radioGroup", {
+    const { styles: s, views: v } = useComponentSlots<
+        "root" | "item" | "label"
+    >("radioGroup", {
         orientation: props.orientation,
     });
     const machineId = useId();
@@ -242,7 +246,7 @@ export function RadioGroup(props: RadioGroupProps): ReactNode {
                 ? {}
                 : { "aria-label": props["aria-label"] })}
             style={slot.style("root", s.root)}
-            testID={compositeTestIds.radioGroup.root}
+            testID={testIds.radioGroup.root}
         >
             <RadioGroupContext value={context}>
                 {props.items?.map((item) => {
@@ -251,11 +255,19 @@ export function RadioGroup(props: RadioGroupProps): ReactNode {
                         slotProps: item.slotProps,
                         tokens: item.tokens,
                     } as InnerPropsOf<RadioProps>);
-                    return (
+                    const ariaLabel =
+                        item["aria-label"] ??
+                        (typeof item.label === "string"
+                            ? item.label
+                            : undefined);
+                    const itemDisabled = Boolean(item.disabled) || disabled;
+                    const radio = (
                         <Radio
                             key={item.value}
                             value={item.value}
-                            aria-label={item.label}
+                            {...(ariaLabel === undefined
+                                ? {}
+                                : { "aria-label": ariaLabel })}
                             {...(item.disabled ? { disabled: true } : {})}
                             {...(item.invalid ? { invalid: true } : {})}
                             {...(item.interactionSource === undefined
@@ -280,6 +292,29 @@ export function RadioGroup(props: RadioGroupProps): ReactNode {
                                           item.testId ?? radioDefaults.testId,
                                   })}
                         />
+                    );
+                    if (!isPresent(item.label)) return radio;
+                    return (
+                        <v.item.Pressable
+                            {...slot.props("item")}
+                            key={item.value}
+                            disabled={itemDisabled || undefined}
+                            onPress={() => {
+                                if (!itemDisabled) pick(item.value);
+                            }}
+                            style={slot.style("item", s.item)}
+                            testID={testIds.radioGroup.item}
+                        >
+                            {radio}
+                            <v.label.Text
+                                {...slot.props("label")}
+                                selectable={false}
+                                style={slot.style("label", s.label)}
+                                testID={testIds.radioGroup.label}
+                            >
+                                {item.label}
+                            </v.label.Text>
+                        </v.item.Pressable>
                     );
                 })}
                 {props.children}

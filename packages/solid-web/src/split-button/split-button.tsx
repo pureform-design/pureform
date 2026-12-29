@@ -7,6 +7,7 @@
 import { splitButtonAnatomy } from "@pureform/anatomy";
 import type { menuOverlayAnatomy } from "@pureform/anatomy";
 import {
+    menuGrouped,
     SPLIT_BUTTON_CONTENT_PROPS,
     SPLIT_BUTTON_MENU_LABEL,
     SPLIT_BUTTON_ROOT_PROPS,
@@ -69,6 +70,7 @@ export interface SplitButtonRootProps
      *  `slotProps` (the ready-made also reaches the menu's other parts, an item's also by item,
      *  `MenuScopeInstances`). */
     readonly menuProps?: SplitButtonMenuProps | undefined;
+    readonly grouped?: boolean | undefined;
 }
 
 type MenuAnatomy = typeof menuOverlayAnatomy;
@@ -127,7 +129,13 @@ function Root(props: SplitButtonRootProps): JSX.Element {
         indication: () => props.indication,
     });
     const menuRoot = createMenuSlotProps(props)("root") as object;
-    const rest = omit(props, "as", "menuProps", ...SPLIT_BUTTON_ROOT_PROPS);
+    const rest = omit(
+        props,
+        "as",
+        "menuProps",
+        "grouped",
+        ...SPLIT_BUTTON_ROOT_PROPS,
+    );
     return (
         <context.Provider value={{ scope, disabled: () => !!props.disabled }}>
             <Menu.Root
@@ -146,6 +154,7 @@ function Root(props: SplitButtonRootProps): JSX.Element {
                 testId={props.menuProps?.testId}
                 unstyled={props.menuProps?.unstyled}
                 tokens={props.menuProps?.tokens}
+                grouped={props.grouped}
             >
                 {scope.render("root", {
                     element: "div",
@@ -261,8 +270,9 @@ function ReadyMade(props: SplitButtonProps): JSX.Element {
     const trailingButton = slots("trailingButton");
     const trailingIcon = slots("trailingIcon");
     const menuSlots = createMenuSlotProps(props);
+    const levelGrouped = () => menuGrouped(props.items, props.grouped);
     return (
-        <Root {...own} {...root}>
+        <Root {...own} grouped={levelGrouped()} {...root}>
             <LeadingButton
                 onClick={() => props.onAction?.()}
                 {...leadingButton}
@@ -283,7 +293,11 @@ function ReadyMade(props: SplitButtonProps): JSX.Element {
             </TrailingButton>
             <Menu.Positioner {...menuSlots("positioner")}>
                 <Menu.Content {...menuSlots("content")}>
-                    <Menu.Items items={props.items ?? []} slot={menuSlots} />
+                    <Menu.Items
+                        items={props.items ?? []}
+                        slot={menuSlots}
+                        grouped={levelGrouped()}
+                    />
                 </Menu.Content>
             </Menu.Positioner>
         </Root>

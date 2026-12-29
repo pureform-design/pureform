@@ -74,9 +74,9 @@ const itemId = (
     id === undefined ? undefined : (value) => id(String(value));
 /** Zag's select props from Root's, besides `id`, `dir`, the collection, and the controllable
  *  `value` and `open`. `fieldsetDisabled` is the binding's `useFieldsetDisabled`. */
-export const selectMachineProps = (
+export const selectMachineProps = <Node = unknown>(
     props: Omit<
-        SelectBehaviorProps,
+        SelectBehaviorProps<Node>,
         "value" | "defaultValue" | "onValueChange"
     >,
     fieldsetDisabled: boolean,
@@ -477,7 +477,9 @@ export const navigationItemMachineProps = (item: NavigationItemOwnProps) => ({
 /** Zag's dialog props for the view, besides `id`, `dir` and the controllable `open`: modal, so
  *  focus stays in it and goes back to the search bar once it closes. The web adds the input that
  *  takes focus as it opens (`@pureform/binding-web`'s `searchViewDomDialogProps`). */
-export const searchViewDialogProps = (props: SearchViewBehaviorProps) => ({
+export const searchViewDialogProps = <Node = unknown>(
+    props: SearchViewBehaviorProps<Node>,
+) => ({
     modal: true,
     role: "dialog" as const,
     restoreFocus: true,
@@ -486,8 +488,8 @@ export const searchViewDialogProps = (props: SearchViewBehaviorProps) => ({
 });
 /** Zag's combobox props for the query, besides `id`, `dir`, the collection and the controllable
  *  `inputValue`: always open while the view is, and leaving dismissal to the view's dialog. */
-export const searchViewComboboxProps = (
-    props: SearchViewBehaviorProps,
+export const searchViewComboboxProps = <Node = unknown>(
+    props: SearchViewBehaviorProps<Node>,
     open: boolean,
 ) => ({
     open,
@@ -532,8 +534,8 @@ export const accordionMachineProps = (props: AccordionBehaviorProps) => ({
 
 /** Zag's combobox props from Root's, besides `id`, `dir`, the collection, and the controllable
  *  `value`, `inputValue` and `open`. `fieldsetDisabled` is the binding's `useFieldsetDisabled`. */
-export const autocompleteMachineProps = (
-    props: AutocompleteBehaviorProps,
+export const autocompleteMachineProps = <Node = unknown>(
+    props: AutocompleteBehaviorProps<Node>,
     fieldsetDisabled: boolean,
 ) => ({
     disabled: props.disabled || fieldsetDisabled,

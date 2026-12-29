@@ -140,4 +140,46 @@ describe("SelectionList", () => {
             byTestId(testIds.list.root).hasAttribute("aria-multiselectable"),
         ).toBe(false);
     });
+
+    it("supports grouped subheaders, separators, and propagates group.disabled", async () => {
+        const onValueChange =
+            vi.fn<(details: ChangeDetails<"value", string[]>) => void>();
+        withRegistry(() => (
+            <SelectionList
+                items={[
+                    {
+                        kind: "group",
+                        label: "Active",
+                        items: [{ value: "inbox", headline: "Inbox" }],
+                    },
+                    { kind: "separator" },
+                    {
+                        kind: "group",
+                        label: "Disabled",
+                        disabled: true,
+                        items: [{ value: "trash", headline: "Trash" }],
+                    },
+                ]}
+                onValueChange={onValueChange}
+            />
+        ));
+        await settle();
+        expect(
+            [
+                ...document.querySelectorAll(
+                    `[data-testid="${testIds.list.subheader}"]`,
+                ),
+            ].map((el) => el.textContent),
+        ).toEqual(["Active", "Disabled"]);
+        expect(document.querySelectorAll('[role="separator"]')).toHaveLength(1);
+        const [inbox, trash] = options();
+        expect(trash!.getAttribute("aria-disabled")).toBe("true");
+        await userEvent.click(trash!, { force: true });
+        await userEvent.click(inbox!);
+        await settle();
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(onValueChange.mock.calls[0]?.[0]).toMatchObject({
+            value: ["inbox"],
+        });
+    });
 });

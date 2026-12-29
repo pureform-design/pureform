@@ -12,7 +12,15 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
+import {
+    type CollectionEntry,
+    type EntryGroup,
+    type EntrySeparator,
+    flattenEntries,
+    hasEntryGroups,
+} from "../entries";
 import type { ItemInstance, Unstyled } from "../parts";
+import type { ReadyMadeTrigger } from "../trigger";
 import type { IndicationProps, InteractionSourceProps } from "./indication";
 import type { OverlayPositioning } from "./overlay";
 import type { VariantProp } from "./variants";
@@ -126,14 +134,24 @@ export interface MenuItem<Node = unknown> extends InteractionSourceProps {
     /** Flip the icons under `rtl`, for icons that point. */
     readonly mirrorLeadingIcon?: boolean | undefined;
     readonly mirrorTrailingIcon?: boolean | undefined;
-    /** A submenu's items: the item opens them in a menu beside it, an arrow in its trailing
-     *  place, instead of being chosen. */
-    readonly items?: readonly MenuItem<Node>[] | undefined;
+    /** A submenu's entries (items, groups, separators): the item opens them in a menu beside it,
+     *  an arrow in its trailing place, instead of being chosen. */
+    readonly items?: readonly MenuEntry<Node>[] | undefined;
 }
 
-/** Whether a ready-made item opens a submenu. */
-export const hasSubmenu = (item: Pick<MenuItem, "items">): boolean =>
-    (item.items?.length ?? 0) > 0;
+/** A group of the ready-made menu's items, with an optional label and disabled state. */
+export type MenuGroup<Node = unknown> = EntryGroup<MenuItem<Node>, Node>;
+
+/** A visual separator between menu items or groups. */
+export type MenuSeparator = EntrySeparator;
+
+/** One entry in a ready-made menu or submenu: an item, a group, or a separator. */
+export type MenuEntry<Node = unknown> = CollectionEntry<MenuItem<Node>, Node>;
+
+/** Whether a ready-made item opens a submenu (contains at least one leaf item). */
+export const hasSubmenu = <Node = unknown>(
+    item: Pick<MenuItem<Node>, "items">,
+): boolean => item.items !== undefined && flattenEntries(item.items).length > 0;
 
 /** Where a submenu opens: beside its trigger item, toward the end of the line. */
 export const submenuPositioning = (
@@ -236,51 +254,44 @@ export const menuSubmenuAdapt = (
 export const MENU_BACK_VALUE = "pf-menu-back";
 
 /** A drilled menu at `path` (the values of the submenu items drilled into, outermost first):
- *  the innermost submenu's item, if any, and the items it shows (the top level's `items` and
- *  `groups`, or that submenu's items). A value that no longer opens a submenu ends the path. */
+ *  the innermost submenu's item, if any, and the entries it shows (the top level's `items`, or
+ *  that submenu's `items`). A value that no longer opens a submenu ends the path. */
 export const menuDrillLevel = <Node>(
-    items: readonly MenuItem<Node>[],
-    groups: readonly MenuGroup<Node>[],
+    entries: readonly MenuEntry<Node>[],
     path: readonly string[],
 ): {
     readonly submenu: MenuItem<Node> | undefined;
     readonly depth: number;
-    readonly items: readonly MenuItem<Node>[];
-    readonly groups: readonly MenuGroup<Node>[];
+    readonly entries: readonly MenuEntry<Node>[];
 } => {
-    let level: readonly MenuItem<Node>[] = [
-        ...items,
-        ...groups.flatMap((group) => group.items),
-    ];
+    let current: readonly MenuEntry<Node>[] = entries;
     let submenu: MenuItem<Node> | undefined;
     let depth = 0;
     for (const value of path) {
-        const next = level.find((entry) => entry.value === value);
+        const next = flattenEntries(current).find(
+            (entry) => entry.value === value,
+        );
         if (!next || !hasSubmenu(next)) break;
         submenu = next;
         depth++;
-        level = next.items!;
+        current = next.items!;
     }
-    return submenu
-        ? { submenu, depth, items: level, groups: [] }
-        : { submenu, depth, items, groups };
+    return { submenu, depth, entries: current };
 };
 
 /** What picking `value` in a drilled menu at `path` does: the path it moves to (out, on the back
  *  row; in, on an item with a submenu), or `undefined` for a leaf, which the app hears. */
 export const menuDrillPick = <Node>(
-    items: readonly MenuItem<Node>[],
-    groups: readonly MenuGroup<Node>[],
+    entries: readonly MenuEntry<Node>[],
     path: readonly string[],
     value: string,
 ): readonly string[] | undefined => {
-    const level = menuDrillLevel(items, groups, path);
+    const level = menuDrillLevel(entries, path);
     if (value === MENU_BACK_VALUE)
         return path.slice(0, Math.max(0, level.depth - 1));
-    const chosen = [
-        ...level.items,
-        ...level.groups.flatMap((group) => group.items),
-    ].find((entry) => entry.value === value);
+    const chosen = flattenEntries(level.entries).find(
+        (entry) => entry.value === value,
+    );
     return chosen && hasSubmenu(chosen)
         ? [...path.slice(0, level.depth), value]
         : undefined;
@@ -290,14 +301,13 @@ export const menuDrillPick = <Node>(
  *  submenu included): the values of the submenu items around it, outermost first, then its own;
  *  `undefined` when no item with a submenu has that value. */
 export const menuDrillPathTo = <Node>(
-    items: readonly MenuItem<Node>[],
-    groups: readonly MenuGroup<Node>[],
+    entries: readonly MenuEntry<Node>[],
     value: string,
 ): readonly string[] | undefined => {
     const find = (
-        level: readonly MenuItem<Node>[],
+        level: readonly MenuEntry<Node>[],
     ): readonly string[] | undefined => {
-        for (const entry of level) {
+        for (const entry of flattenEntries(level)) {
             if (!hasSubmenu(entry)) continue;
             if (entry.value === value) return [value];
             const inner = find(entry.items ?? []);
@@ -305,30 +315,25 @@ export const menuDrillPathTo = <Node>(
         }
         return undefined;
     };
-    return find([...items, ...groups.flatMap((group) => group.items)]);
+    return find(entries);
 };
 
-/** A group of the ready-made menu's items, with an optional label. */
-export interface MenuGroup<Node = unknown> {
-    /** Its id among the groups, which its label's id is built from. */
-    readonly id: string;
-    readonly label?: Node;
-    readonly items: readonly MenuItem<Node>[];
-}
-
 /** What the ready-made menu renders inside Root, in the framework's node type. */
-export interface MenuContentProps<Node> {
-    /** The trigger's label: the ready-made menu renders its trigger as a button only when given. */
-    readonly trigger?: Node;
+export interface MenuContentProps<
+    Node,
+    TriggerProps = Record<string, unknown>,
+> {
+    /** The trigger: a label/node drawn as a `Button`, or a render function receiving the merged
+     *  trigger props. Omit when using `slotProps.trigger.as` or a `contextTrigger` alone. */
+    readonly trigger?: ReadyMadeTrigger<Node, TriggerProps> | undefined;
     /** An area that opens the menu at the pointer: a right-click, a touch held down (React Native: a
      *  long press, at the touch point), or the context menu key or Shift+F10 pressed in it. Given,
      *  the ready-made menu renders it (around this content) before the menu; it works with or
      *  without a `trigger`. */
     readonly contextTrigger?: Node;
-    /** The items, in order. */
-    readonly items?: readonly MenuItem<Node>[] | undefined;
-    /** Groups of items, after `items`; the menu is `grouped` unless told otherwise. */
-    readonly groups?: readonly MenuGroup<Node>[] | undefined;
+    /** The menu's entries, in order: items, groups (`kind: "group"`), and separators
+     *  (`kind: "separator"`). */
+    readonly items?: readonly MenuEntry<Node>[] | undefined;
     /** How an item with `items` opens its submenu: `cascade` beside it, `drill` in the menu's
      *  place under a row that goes back, `auto` cascading when a submenu fits beside the
      *  open menu, measured as it opens (within its container and the window), else drilling.
@@ -346,7 +351,6 @@ export const MENU_CONTENT_PROPS = [
     "trigger",
     "contextTrigger",
     "items",
-    "groups",
     "submenu",
     "container",
 ] as const satisfies readonly (keyof MenuContentProps<unknown>)[];
@@ -360,12 +364,14 @@ export const menuSelection = (props: MenuVariantProps): Selection<"menu"> => ({
     tokens: props.tokens,
 });
 
-/** Whether the ready-made menu draws its groups as tiles: `grouped`, else whether it has
- *  groups. */
+/** Whether a menu level draws its groups as tiles: explicit `grouped`, else `true` when the
+ *  level's entries contain any group (`undefined` otherwise so recipe variant classes omit the
+ *  default false state). */
 export const menuGrouped = (
-    props: Pick<MenuVariantProps, "grouped"> &
-        Pick<MenuContentProps<unknown>, "groups">,
-): boolean => props.grouped ?? (props.groups?.length ?? 0) > 0;
+    entries: readonly MenuEntry<unknown>[] | undefined,
+    grouped?: boolean | undefined,
+): boolean | undefined =>
+    grouped ?? (hasEntryGroups(entries) ? true : undefined);
 
 /** Zag's item props for one item from the ready-made menu's data. */
 export const menuItemProps = (item: MenuItem) => ({
@@ -435,4 +441,6 @@ export interface MenuScopeInstances<Item> {
     readonly itemContent: ItemInstance<Item>;
     readonly itemLabel: ItemInstance<Item>;
     readonly itemSupportingText: ItemInstance<Item>;
+    readonly itemTrailing: ItemInstance<Item>;
+    readonly itemTrailingText: ItemInstance<Item>;
 }

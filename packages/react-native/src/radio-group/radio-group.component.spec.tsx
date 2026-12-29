@@ -86,4 +86,28 @@ describe("RadioGroup", () => {
         await userEvent.click(root);
         expect(onPress).toHaveBeenCalledTimes(1);
     });
+
+    it("renders visible labels for items and selects when clicking the label", async () => {
+        const onValueChange = vi.fn();
+        await render(
+            <RadioGroup
+                aria-label="Size"
+                defaultValue="s"
+                onValueChange={onValueChange}
+                items={[
+                    { value: "s", label: "Small" },
+                    { value: "m", label: "Medium" },
+                    { value: "l", "aria-label": "Large" },
+                ]}
+            />,
+        );
+        const labels = [
+            ...document.querySelectorAll(
+                '[data-testid="pf-radio-group-label"]',
+            ),
+        ];
+        expect(labels.map((el) => el.textContent)).toEqual(["Small", "Medium"]);
+        await userEvent.click(labels[1]!);
+        expect(onValueChange).toHaveBeenCalledWith({ value: "m" });
+    });
 });

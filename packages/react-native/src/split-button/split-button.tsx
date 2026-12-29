@@ -206,7 +206,7 @@ function SplitButtonImpl(props: SplitButtonProps): ReactNode {
     return (
         <Menu
             {...props.menuProps}
-            items={props.items as readonly MenuItem<ReactNode>[] | undefined}
+            items={props.items}
             trigger={trigger}
             open={props.open}
             defaultOpen={props.defaultOpen}

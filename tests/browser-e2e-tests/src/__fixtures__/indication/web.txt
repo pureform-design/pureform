@@ -3336,7 +3336,11 @@ tree.node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline no
     focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 tree.leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4005 0.034 298.613)
+tree.content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.4005 0.034 298.613)
 tree.text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.4005 0.034 298.613)
+tree.supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4005 0.034 298.613)
 tree.indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4005 0.034 298.613)
@@ -3350,7 +3354,11 @@ tree[selectedColor=tertiary].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.00
     focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 tree[selectedColor=tertiary].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4044 0.0591 359.127)
+tree[selectedColor=tertiary].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.4044 0.0591 359.127)
 tree[selectedColor=tertiary].text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.4044 0.0591 359.127)
+tree[selectedColor=tertiary].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4044 0.0591 359.127)
 tree[selectedColor=tertiary].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4044 0.0591 359.127)
@@ -3364,7 +3372,11 @@ tree[selectedColor=success].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.005
     focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 tree[selectedColor=success].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3849 0.1167 146.268)
+tree[selectedColor=success].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3849 0.1167 146.268)
 tree[selectedColor=success].text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3849 0.1167 146.268)
+tree[selectedColor=success].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3849 0.1167 146.268)
 tree[selectedColor=success].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3849 0.1167 146.268)
@@ -3378,7 +3390,11 @@ tree[selectedColor=warning].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.005
     focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 tree[selectedColor=warning].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3956 0.0809 90.5623)
+tree[selectedColor=warning].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3956 0.0809 90.5623)
 tree[selectedColor=warning].text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3956 0.0809 90.5623)
+tree[selectedColor=warning].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3956 0.0809 90.5623)
 tree[selectedColor=warning].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3956 0.0809 90.5623)
@@ -3392,7 +3408,11 @@ tree[selectedColor=error].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 
     focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 tree[selectedColor=error].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4171 0.1702 27.3795)
+tree[selectedColor=error].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.4171 0.1702 27.3795)
 tree[selectedColor=error].text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.4171 0.1702 27.3795)
+tree[selectedColor=error].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4171 0.1702 27.3795)
 tree[selectedColor=error].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4171 0.1702 27.3795)
@@ -3406,7 +3426,11 @@ tree[selectedColor=info].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 3
     focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 tree[selectedColor=info].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3911 0.0701 217.604)
+tree[selectedColor=info].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3911 0.0701 217.604)
 tree[selectedColor=info].text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3911 0.0701 217.604)
+tree[selectedColor=info].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3911 0.0701 217.604)
 tree[selectedColor=info].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.3911 0.0701 217.604)

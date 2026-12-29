@@ -11,6 +11,7 @@ import {
     richTooltipSelection,
 } from "@pureform/binding-core";
 import type {
+    ReadyMadeActions,
     RichTooltipContentProps,
     RichTooltipRootOwnProps,
 } from "@pureform/binding-core";
@@ -26,10 +27,9 @@ import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as tooltip from "@pureform/machines/tooltip";
 import { type ElementType, type ReactNode, useId } from "react";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
-import { useComponent, useSlotProps, asRoot } from "../parts";
+import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
@@ -37,6 +37,7 @@ import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { useTooltipLongPress } from "../tooltip/long-press";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof richTooltipOverlayAnatomy;
 
@@ -111,14 +112,20 @@ function Root(props: RichTooltipRootProps): ReactNode {
 function Trigger({
     unstyled,
     as,
+    render,
     ...props
-}: RichTooltipTriggerProps): ReactNode {
+}: RichTooltipTriggerProps & {
+    readonly render?:
+        | ((props: Record<string, unknown>) => ReactNode)
+        | undefined;
+}): ReactNode {
     const { scope, api, interactive } = context.use("Trigger");
     const longPress = useTooltipLongPress(api.setOpen, interactive);
     return scope.render("trigger", {
         element: "button",
         ref: longPress,
         as: as as ElementType | undefined,
+        render,
         machine: api.getTriggerProps(),
         unstyled,
         props,
@@ -215,6 +222,23 @@ export interface RichTooltipProps
         SlotKeyedProps<Anatomy>,
         RichTooltipContentProps<ReactNode> {}
 
+function ReadyMadeActions({
+    actions,
+    slot,
+}: {
+    readonly actions: ReadyMadeActions<ReactNode>;
+    readonly slot: PartProps;
+}): ReactNode {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...slot}>
+            {typeof actions === "function"
+                ? actions({ close: () => api.setOpen(false) })
+                : actions}
+        </Actions>
+    );
+}
+
 /** The ready-made tooltip: the trigger, drawn as a button, when given a label, and the tooltip
  *  with its subhead, text, and actions, each only when given, and, given `caret`, a caret. */
 function ReadyMade(props: RichTooltipProps): ReactNode {
@@ -232,13 +256,11 @@ function ReadyMade(props: RichTooltipProps): ReactNode {
     const slot = useSlotProps(props);
     return (
         <Root {...rootProps} {...(slot("root") as object)}>
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
                     {isPresent(subhead) ? (
@@ -250,7 +272,10 @@ function ReadyMade(props: RichTooltipProps): ReactNode {
                         </SupportingText>
                     ) : null}
                     {isPresent(actions) ? (
-                        <Actions {...slot("actions")}>{actions}</Actions>
+                        <ReadyMadeActions
+                            actions={actions}
+                            slot={slot("actions")}
+                        />
                     ) : null}
                     {caret ? <Caret {...slot("caret")} /> : null}
                 </Content>

@@ -14,8 +14,6 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 import type { Controllable } from "../controllable";
 import type { ItemInstance, Unstyled } from "../parts";
 import type { InteractiveProps } from "./indication";
-import { selectItemGroups } from "./select";
-import type { SelectItemGroup } from "./select";
 
 /** The native select's parts: `"root" | "select" | "icon" | "group" | "option"`. */
 export type NativeSelectPart = PartName<typeof nativeSelectAnatomy>;
@@ -126,15 +124,32 @@ export interface NativeSelectItem {
     readonly value: string;
     readonly label: string;
     readonly disabled?: boolean | undefined;
-    /** The label of the `<optgroup>` it belongs to. A group's options sit together, in the order
-     *  the groups first appear. */
-    readonly group?: string | undefined;
+}
+
+/** An `<optgroup>` of native select options. HTML `<optgroup>` requires a string `label` and
+ *  supports `disabled`. */
+export interface NativeSelectGroup {
+    readonly kind: "group";
+    readonly label: string;
+    readonly disabled?: boolean | undefined;
+    readonly items: readonly NativeSelectItem[];
+}
+
+/** One entry in a ready-made native select's `items`: an option or a titled group. */
+export type NativeSelectEntry = NativeSelectItem | NativeSelectGroup;
+
+/** One `<optgroup>` run (or ungrouped run with `group: undefined`). */
+export interface NativeSelectGroupRun {
+    readonly group: string | undefined;
+    readonly disabled?: boolean | undefined;
+    readonly items: readonly NativeSelectItem[];
 }
 
 /** What the ready-made native select renders, in the framework's node type. */
 export interface NativeSelectContentProps<Node> {
-    /** The options, as data. Or give `<NativeSelect.Option>`s as children. */
-    readonly items?: readonly NativeSelectItem[] | undefined;
+    /** The options, as data: plain items or `{ kind: "group", label, disabled?, items }`. Or give
+     *  `<NativeSelect.Option>`s as children. */
+    readonly items?: readonly NativeSelectEntry[] | undefined;
     /** A first option with no value, shown while none is chosen. @control */
     readonly placeholder?: string | undefined;
     /** The chevron. @default a down arrow */
@@ -193,10 +208,56 @@ export const sameNativeSelectValue = (
     );
 };
 
-/** The options by `<optgroup>`: options outside any group come in their own runs, in order. */
+const isNativeSelectGroup = (
+    entry: NativeSelectEntry,
+): entry is NativeSelectGroup => "kind" in entry && entry.kind === "group";
+
+/** The options by `<optgroup>`: consecutive ungrouped items stay in their own runs, and each
+ *  `{ kind: "group", label, disabled?, items }` becomes one `<optgroup>` run (empty groups are
+ *  omitted). */
 export const nativeSelectGroups = (
-    items: readonly NativeSelectItem[],
-): SelectItemGroup<NativeSelectItem>[] => selectItemGroups(items);
+    entries: readonly NativeSelectEntry[],
+): NativeSelectGroupRun[] => {
+    const runs: NativeSelectGroupRun[] = [];
+    let ungrouped: NativeSelectItem[] | undefined;
+    for (const entry of entries) {
+        if (isNativeSelectGroup(entry)) {
+            ungrouped = undefined;
+            if (entry.items.length === 0) continue;
+            runs.push({
+                group: entry.label,
+                disabled: entry.disabled,
+                items: entry.items,
+            });
+        } else {
+            if (!ungrouped) {
+                ungrouped = [];
+                runs.push({ group: undefined, items: ungrouped });
+            }
+            ungrouped.push(entry);
+        }
+    }
+    return runs;
+};
+
+/** Flattens `NativeSelectEntry[]` into the ordered list of selectable options (propagating
+ *  `group.disabled`). */
+export const flattenNativeSelectEntries = (
+    entries: readonly NativeSelectEntry[] | undefined,
+): NativeSelectItem[] => {
+    if (!entries) return [];
+    const out: NativeSelectItem[] = [];
+    for (const entry of entries) {
+        if (isNativeSelectGroup(entry)) {
+            for (const item of entry.items) {
+                out.push(entry.disabled ? { ...item, disabled: true } : item);
+            }
+        } else {
+            out.push(entry);
+        }
+    }
+    return out;
+};
 
 /** The ready-made native select's repeated parts, each to its copy (`ItemInstance`): an option
  *  (its index in the order drawn, groups together, and its data; the placeholder is `-1`, with an

@@ -213,9 +213,9 @@ describe("Menu", () => {
             menuCase,
             {
                 open: true,
-                items: [],
-                groups: [
+                items: [
                     {
+                        kind: "group",
                         id: "edit",
                         label: "Edit",
                         items: [

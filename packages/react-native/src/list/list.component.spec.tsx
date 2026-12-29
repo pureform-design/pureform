@@ -12,7 +12,12 @@ import { mount } from "../testing/render";
 let registry: TestRegistry;
 
 beforeAll(async () => {
-    registry = await presetRegistry(["list", "listItem", "ripple"]);
+    registry = await presetRegistry([
+        "list",
+        "listItem",
+        "ripple",
+        "separator",
+    ]);
 });
 
 const render = (view: ReactNode) =>
@@ -95,5 +100,62 @@ describe("List's and SelectionList's item by item on React Native", () => {
         )!;
         expect(new DOMMatrix(getComputedStyle(leading).transform).a).toBe(-1);
         expect(new DOMMatrix(getComputedStyle(trailing).transform).a).toBe(1);
+    });
+
+    it("renders subheaders, separators, and propagates group.disabled in List and SelectionList", async () => {
+        await render(
+            <List
+                aria-label="Mailboxes"
+                items={[
+                    {
+                        kind: "group",
+                        id: "primary",
+                        label: "Primary",
+                        items: [{ headline: "Inbox" }],
+                    },
+                    { kind: "separator" },
+                    {
+                        kind: "group",
+                        id: "archived",
+                        label: "Archived",
+                        disabled: true,
+                        items: [{ headline: "Old" }],
+                    },
+                ]}
+            />,
+        );
+        const subheaders = [
+            ...document.querySelectorAll(
+                `[data-testid="${testIds.list.subheader}"]`,
+            ),
+        ];
+        expect(subheaders.map((el) => el.textContent)).toEqual([
+            "Primary",
+            "Archived",
+        ]);
+        expect(document.querySelectorAll('[role="separator"]')).toHaveLength(1);
+
+        await render(
+            <SelectionList
+                aria-label="Folders"
+                items={[
+                    {
+                        kind: "group",
+                        label: "Active",
+                        items: [{ value: "inbox", headline: "Inbox" }],
+                    },
+                    { kind: "separator" },
+                    {
+                        kind: "group",
+                        label: "Locked",
+                        disabled: true,
+                        items: [{ value: "trash", headline: "Trash" }],
+                    },
+                ]}
+            />,
+        );
+        const options = [...document.querySelectorAll('[role="option"]')];
+        expect(options).toHaveLength(2);
+        expect(options[1]?.getAttribute("aria-disabled")).toBe("true");
     });
 });

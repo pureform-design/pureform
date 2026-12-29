@@ -166,7 +166,11 @@ tree.node: bg transparent | color rgba(28, 27, 30, 1) | outline none
     focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 tree.leading: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
+tree.content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(74, 68, 88, 1)
 tree.text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(74, 68, 88, 1)
+tree.supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
 tree.indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
@@ -180,7 +184,11 @@ tree[selectedColor=tertiary].node: bg transparent | color rgba(28, 27, 30, 1) | 
     focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 tree[selectedColor=tertiary].leading: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(99, 59, 72, 1)
+tree[selectedColor=tertiary].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(99, 59, 72, 1)
 tree[selectedColor=tertiary].text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(99, 59, 72, 1)
+tree[selectedColor=tertiary].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(99, 59, 72, 1)
 tree[selectedColor=tertiary].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(99, 59, 72, 1)
@@ -194,7 +202,11 @@ tree[selectedColor=success].node: bg transparent | color rgba(28, 27, 30, 1) | o
     focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 tree[selectedColor=success].leading: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(0, 83, 23, 1)
+tree[selectedColor=success].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(0, 83, 23, 1)
 tree[selectedColor=success].text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(0, 83, 23, 1)
+tree[selectedColor=success].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(0, 83, 23, 1)
 tree[selectedColor=success].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(0, 83, 23, 1)
@@ -208,7 +220,11 @@ tree[selectedColor=warning].node: bg transparent | color rgba(28, 27, 30, 1) | o
     focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 tree[selectedColor=warning].leading: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(87, 68, 0, 1)
+tree[selectedColor=warning].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(87, 68, 0, 1)
 tree[selectedColor=warning].text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(87, 68, 0, 1)
+tree[selectedColor=warning].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(87, 68, 0, 1)
 tree[selectedColor=warning].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(87, 68, 0, 1)
@@ -222,7 +238,11 @@ tree[selectedColor=error].node: bg transparent | color rgba(28, 27, 30, 1) | out
     focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 tree[selectedColor=error].leading: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(147, 0, 10, 1)
+tree[selectedColor=error].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(147, 0, 10, 1)
 tree[selectedColor=error].text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(147, 0, 10, 1)
+tree[selectedColor=error].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(147, 0, 10, 1)
 tree[selectedColor=error].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(147, 0, 10, 1)
@@ -236,7 +256,11 @@ tree[selectedColor=info].node: bg transparent | color rgba(28, 27, 30, 1) | outl
     focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 tree[selectedColor=info].leading: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(0, 78, 94, 1)
+tree[selectedColor=info].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(0, 78, 94, 1)
 tree[selectedColor=info].text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(0, 78, 94, 1)
+tree[selectedColor=info].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(0, 78, 94, 1)
 tree[selectedColor=info].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(0, 78, 94, 1)

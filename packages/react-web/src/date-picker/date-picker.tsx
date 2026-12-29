@@ -74,12 +74,13 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
-import { useSlotProps, asRoot } from "../parts";
+import { asControl, useSlotProps } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
 import { pickerAction } from "../picker-actions";
 import type { PickerActionProps } from "../picker-actions";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 function DatePickerEditIcon(): ReactNode {
     return useIcon("datePicker", "edit", { fallback: <EditIcon /> });
@@ -425,13 +426,11 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
     const days = picker.view === "day";
     return (
         <>
-            {isPresent(own.trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={own.trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={own.trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Backdrop {...slot("backdrop")} />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
@@ -446,21 +445,19 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                         </SelectedDate>
                         {own.onModeToggle ? (
                             <ModeToggle
-                                as={IconButton}
                                 icon={<DatePickerEditIcon />}
                                 aria-label={
                                     own.modeToggleLabel ??
                                     "Switch to text input"
                                 }
                                 onClick={own.onModeToggle}
-                                {...asRoot(slot("modeToggle"))}
+                                {...asControl(slot("modeToggle"), IconButton)}
                             />
                         ) : null}
                     </Header>
                     <Divider {...slot("divider")} />
                     <Controls {...slot("controls")}>
                         <ViewTrigger
-                            as={Button}
                             variant="text"
                             label={new Intl.DateTimeFormat(locale, {
                                 month: "long",
@@ -472,21 +469,19 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                                 ),
                             )}
                             secondaryIcon={<DatePickerDropdownIcon />}
-                            {...asRoot(slot("viewTrigger"))}
+                            {...asControl(slot("viewTrigger"), Button)}
                         />
                         {days ? (
                             <>
                                 <Prev
-                                    as={IconButton}
                                     icon={<DatePickerPrevIcon />}
                                     mirror
-                                    {...asRoot(slot("prev"))}
+                                    {...asControl(slot("prev"), IconButton)}
                                 />
                                 <Next
-                                    as={IconButton}
                                     icon={<DatePickerNextIcon />}
                                     mirror
-                                    {...asRoot(slot("next"))}
+                                    {...asControl(slot("next"), IconButton)}
                                 />
                             </>
                         ) : null}

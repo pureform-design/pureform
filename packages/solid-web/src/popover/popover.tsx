@@ -6,10 +6,14 @@
 
 import { popoverOverlayAnatomy } from "@pureform/anatomy";
 import {
+    isPresent,
     POPOVER_CONTENT_PROPS,
     popoverSelection,
 } from "@pureform/binding-core";
-import type { PopoverContentProps } from "@pureform/binding-core";
+import type {
+    PopoverContentProps,
+    ReadyMadeActions,
+} from "@pureform/binding-core";
 import {
     connectPopoverWeb,
     overlayPositionerProps,
@@ -40,19 +44,19 @@ import {
     untrack,
 } from "solid-js";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import {
     DropdownParentProvider,
     useExclusiveDropdown,
 } from "../exclusive-dropdown";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof popoverOverlayAnatomy;
 
@@ -268,6 +272,23 @@ const READY_MADE_PROPS = [
     ...POPOVER_CONTENT_PROPS,
 ] as const;
 
+function ReadyMadeActions(props: {
+    readonly actions: () => ReadyMadeActions<JSX.Element>;
+    readonly slot: PartProps;
+}): JSX.Element {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...props.slot}>
+            {(() => {
+                const value = props.actions();
+                return typeof value === "function"
+                    ? value({ close: () => api().setOpen(false) })
+                    : value;
+            })()}
+        </Actions>
+    );
+}
+
 /** The ready-made popover: the trigger, drawn as a button, when given a label, and the popover
  *  with its heading, body, and actions, each only when given, and, given `caret`, a caret. */
 function ReadyMade(props: PopoverProps): JSX.Element {
@@ -283,11 +304,11 @@ function ReadyMade(props: PopoverProps): JSX.Element {
     const actions = slots("actions");
     return (
         <Root {...own} {...root}>
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Positioner {...positioner}>
                 <Content {...content}>
                     <Present value={props.heading}>
@@ -298,7 +319,10 @@ function ReadyMade(props: PopoverProps): JSX.Element {
                     </Present>
                     <Present value={props.actions}>
                         {(content) => (
-                            <Actions {...actions}>{content()}</Actions>
+                            <ReadyMadeActions
+                                actions={content}
+                                slot={actions}
+                            />
                         )}
                     </Present>
                     <Show when={props.caret}>

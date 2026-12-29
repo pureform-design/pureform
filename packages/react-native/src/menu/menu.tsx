@@ -14,7 +14,11 @@
 import { menuAnatomy, menuOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
+    filterEntries,
+    flattenEntries,
     hasSubmenu,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
     MENU_BACK_VALUE,
     menuDrillLevel,
@@ -25,12 +29,13 @@ import {
     menuSubmenuAdapt,
     menuSubmenuMode,
     menuSubmenuRoomOf,
+    segmentEntries,
     submenuPositioning,
 } from "@pureform/binding-core";
 import type {
     ChangeDetails,
     IndicationProps,
-    MenuGroup,
+    MenuEntry,
     MenuInstances,
     MenuItem,
     MenuItemInstance,
@@ -79,6 +84,7 @@ import { Portal } from "../portal";
 import type { WindowRect } from "../portal-host";
 import { themeSpring, useOverlayPresence } from "../presence";
 import { useDirection, useEngine, usePureform } from "../provider";
+import { Separator } from "../separator";
 import {
     useNativeSlotReader,
     withUnselectable,
@@ -113,10 +119,9 @@ export interface MenuProps
         MenuVariantProps,
         IndicationProps,
         NativeSlotProps<MenuHosts, MenuInstances<ReactNode>> {
-    readonly items?: readonly MenuItem<ReactNode>[] | undefined;
-    /** Groups of items, after `items`, each with an optional label. The menu is `grouped` unless
-     *  told otherwise. */
-    readonly groups?: readonly MenuGroup<ReactNode>[] | undefined;
+    /** The menu's entries: items, groups (`kind: "group"`), and separators (`kind: "separator"`).
+     *  When any group is present, the menu is `grouped` unless told otherwise. */
+    readonly items?: readonly MenuEntry<ReactNode>[] | undefined;
     /** What opens it, rendered in place: a label, for a `Button`, or a function rendering your
      *  own trigger with the props it's given (`(trigger) => <IconButton {...trigger} … />`).
      *  Given it, the menu opens over the page against the trigger and closes itself; without
@@ -725,16 +730,15 @@ function MenuImpl(
             setPath(next);
         });
     };
-    const level = menuDrillLevel(props.items ?? [], props.groups ?? [], path);
+    const level = menuDrillLevel(props.items ?? [], path);
     const { submenu } = level;
-    const shown = [
-        ...level.items,
-        ...level.groups.flatMap((group) => group.items),
-    ];
+    const pruned = filterEntries(level.entries);
+    const shown = flattenEntries(pruned);
+    const levelGrouped = menuGrouped(pruned, props.grouped);
     const selection = useStableSelection(
         menuSelection({
             ...props,
-            grouped: submenu ? false : menuGrouped(props),
+            grouped: levelGrouped,
         }),
     );
     const select = useStableCallback(
@@ -746,13 +750,7 @@ function MenuImpl(
         ) => {
             // Once drilled into, it stays a drill; a cascade or `auto` is decided as a submenu
             // opens.
-            const pick = () =>
-                menuDrillPick(
-                    props.items ?? [],
-                    props.groups ?? [],
-                    path,
-                    value,
-                );
+            const pick = () => menuDrillPick(props.items ?? [], path, value);
             if (props.submenu === "drill" || path.length > 0) {
                 const next = pick();
                 if (next) return drillTo(next, value, label);
@@ -808,12 +806,7 @@ function MenuImpl(
                 menuWidth: bounds.menu.right - bounds.menu.left,
             };
         if (menuSubmenuMode(props.submenu, room || undefined) === "drill") {
-            const next = menuDrillPick(
-                props.items ?? [],
-                props.groups ?? [],
-                path,
-                chosen.value,
-            );
+            const next = menuDrillPick(props.items ?? [], path, chosen.value);
             if (next) return drillTo(next, chosen.value, label);
         }
         setBeside({
@@ -872,19 +865,14 @@ function MenuImpl(
             const now = menuSubmenuAdapt(mode, room);
             if (now === mode) return;
             if (mode === "cascade") {
-                const next = menuDrillPathTo(
-                    props.items ?? [],
-                    props.groups ?? [],
-                    measured.value,
-                );
+                const next = menuDrillPathTo(props.items ?? [], measured.value);
                 setBeside(undefined);
                 if (next) drillTo(next, measured.value, null);
                 return;
             }
-            const chosen = [
-                ...(props.items ?? []),
-                ...(props.groups ?? []).flatMap((group) => group.items),
-            ].find((entry) => entry.value === measured.value);
+            const chosen = flattenEntries(props.items ?? []).find(
+                (entry) => entry.value === measured.value,
+            );
             if (!chosen) return;
             setPath([]);
             setBeside({ item: chosen, row: measured.row });
@@ -985,6 +973,106 @@ function MenuImpl(
         ) : (
             <DrillSize level={path.join("\u0000")}>{rows}</DrillSize>
         );
+    const backNode = submenu
+        ? item(
+              {
+                  value: MENU_BACK_VALUE,
+                  label: submenu.label,
+                  leadingIcon: <MenuSubmenuIcon role="submenuStart" />,
+                  mirrorLeadingIcon: true,
+                  closeOnSelect: false,
+              },
+              -1,
+          )
+        : null;
+    const renderItems = (
+        list: readonly MenuItem<ReactNode>[],
+        groupDisabled?: boolean,
+    ) =>
+        list.map((entry, index) =>
+            item(
+                groupDisabled && !entry.disabled
+                    ? { ...entry, disabled: true }
+                    : entry,
+                index,
+            ),
+        );
+    const renderedEntries = levelGrouped
+        ? segmentEntries(pruned).map((segment, segIdx) => {
+              if (isEntrySeparator(segment)) {
+                  return <Separator key={segment.key ?? `__sep-${segIdx}`} />;
+              }
+              return (
+                  <v.itemGroup.View
+                      {...slot.props("itemGroup")}
+                      key={segment.id}
+                      role={segment.anonymous ? "presentation" : "group"}
+                      {...(!segment.anonymous &&
+                      typeof segment.label === "string"
+                          ? { "aria-label": segment.label }
+                          : {})}
+                      style={slot.style("itemGroup", s.itemGroup)}
+                      testID={id("itemGroup")}
+                  >
+                      {!segment.anonymous && isPresent(segment.label)
+                          ? fadeIn(
+                                `${segment.id}\u0000label`,
+                                <v.itemGroupLabel.Text
+                                    {...slot.props("itemGroupLabel")}
+                                    selectable={false}
+                                    style={slot.style(
+                                        "itemGroupLabel",
+                                        s.itemGroupLabel,
+                                    )}
+                                    testID={id("itemGroupLabel")}
+                                >
+                                    {segment.label}
+                                </v.itemGroupLabel.Text>,
+                            )
+                          : null}
+                      {renderItems(segment.items, segment.disabled)}
+                  </v.itemGroup.View>
+              );
+          })
+        : pruned.map((entry, entryIdx) => {
+              if (isEntrySeparator(entry)) {
+                  return <Separator key={entry.key ?? `__sep-${entryIdx}`} />;
+              }
+              if (isEntryGroup(entry)) {
+                  const groupId = entry.id ?? `__group-${entryIdx}`;
+                  return (
+                      <v.itemGroup.View
+                          {...slot.props("itemGroup")}
+                          key={groupId}
+                          role="group"
+                          {...(typeof entry.label === "string"
+                              ? { "aria-label": entry.label }
+                              : {})}
+                          style={slot.style("itemGroup", s.itemGroup)}
+                          testID={id("itemGroup")}
+                      >
+                          {isPresent(entry.label)
+                              ? fadeIn(
+                                    `${groupId}\u0000label`,
+                                    <v.itemGroupLabel.Text
+                                        {...slot.props("itemGroupLabel")}
+                                        selectable={false}
+                                        style={slot.style(
+                                            "itemGroupLabel",
+                                            s.itemGroupLabel,
+                                        )}
+                                        testID={id("itemGroupLabel")}
+                                    >
+                                        {entry.label}
+                                    </v.itemGroupLabel.Text>,
+                                )
+                              : null}
+                          {renderItems(entry.items, entry.disabled)}
+                      </v.itemGroup.View>
+                  );
+              }
+              return item(entry, entryIdx);
+          });
     // The engine's view where it enters and leaves, the slot's own while it's still.
     const Root = props.open === undefined ? v.root : engine;
     return (
@@ -1022,54 +1110,19 @@ function MenuImpl(
         >
             {drills(
                 <>
-                    {submenu ? (
-                        <>
-                            {item(
-                                {
-                                    value: MENU_BACK_VALUE,
-                                    label: submenu.label,
-                                    leadingIcon: (
-                                        <MenuSubmenuIcon role="submenuStart" />
-                                    ),
-                                    mirrorLeadingIcon: true,
-                                    closeOnSelect: false,
-                                },
-                                -1,
-                            )}
-                            {level.items.map(item)}
-                        </>
-                    ) : null}
-                    {submenu ? null : level.items.map(item)}
-                    {level.groups.map((group) => (
+                    {backNode && levelGrouped ? (
                         <v.itemGroup.View
                             {...slot.props("itemGroup")}
-                            key={group.id}
-                            role="group"
-                            {...(typeof group.label === "string"
-                                ? { "aria-label": group.label }
-                                : {})}
+                            role="presentation"
                             style={slot.style("itemGroup", s.itemGroup)}
                             testID={id("itemGroup")}
                         >
-                            {isPresent(group.label)
-                                ? fadeIn(
-                                      `${group.id}\u0000label`,
-                                      <v.itemGroupLabel.Text
-                                          {...slot.props("itemGroupLabel")}
-                                          selectable={false}
-                                          style={slot.style(
-                                              "itemGroupLabel",
-                                              s.itemGroupLabel,
-                                          )}
-                                          testID={id("itemGroupLabel")}
-                                      >
-                                          {group.label}
-                                      </v.itemGroupLabel.Text>,
-                                  )
-                                : null}
-                            {group.items.map(item)}
+                            {backNode}
                         </v.itemGroup.View>
-                    ))}
+                    ) : (
+                        backNode
+                    )}
+                    {renderedEntries}
                 </>,
             )}
             {measuring ? (
@@ -1093,8 +1146,7 @@ function MenuImpl(
                         <Surface
                             {...props}
                             items={measuring.item.items}
-                            groups={undefined}
-                            grouped={false}
+                            grouped={undefined}
                             open={undefined}
                             submenu="cascade"
                             measuring
@@ -1152,8 +1204,7 @@ function MenuImpl(
                                     <Surface
                                         {...props}
                                         items={shownBeside.item.items}
-                                        groups={undefined}
-                                        grouped={false}
+                                        grouped={undefined}
                                         open={undefined}
                                         shown={visible && beside !== undefined}
                                         depth={depth + 1}
@@ -1494,10 +1545,9 @@ function MenuOverlay(props: MenuProps): ReactNode {
         openContext(at);
     };
     const select = (details: MenuSelectDetails) => {
-        const item = [
-            ...(props.items ?? []),
-            ...(props.groups ?? []).flatMap((group) => group.items),
-        ].find((entry) => entry.value === details.value);
+        const item = flattenEntries(props.items ?? []).find(
+            (entry) => entry.value === details.value,
+        );
         selectItem(details.value, item?.closeOnSelect);
     };
     const given: MenuTriggerProps = {
