@@ -25,6 +25,9 @@ export interface UsageManifestEntry {
     readonly components: readonly string[];
     /** Variant values selected per component. Omitted component or group keeps all values. */
     readonly variants?: VariantUsage;
+    /** Provider variant defaults declared by this subpath (`"*"` when dynamic defaults keep all
+     *  variants), applied to consumer and transitive components at consumer scan time. */
+    readonly defaults?: VariantUsage | "*";
     /** Token usage metadata for `"safe"` token pruning. */
     readonly tokens?: UsageManifestTokens;
     /** Bare package specifiers (e.g. `"@pureform-mdx/solid-web/docs"`) resolved transitively
@@ -55,15 +58,16 @@ const parseVariants = (
     value: unknown,
     subpath: string,
     source?: string,
+    field = "variants",
 ): VariantUsage => {
     if (!isRecord(value)) {
-        fail(`exports["${subpath}"].variants must be an object`, source);
+        fail(`exports["${subpath}"].${field} must be an object`, source);
     }
     const variants: Record<string, Record<string, readonly string[]>> = {};
     for (const [component, groups] of Object.entries(value)) {
         if (!isRecord(groups)) {
             fail(
-                `exports["${subpath}"].variants["${component}"] must be an object`,
+                `exports["${subpath}"].${field}["${component}"] must be an object`,
                 source,
             );
         }
@@ -71,7 +75,7 @@ const parseVariants = (
         for (const [group, values] of Object.entries(groups)) {
             if (!isStringArray(values)) {
                 fail(
-                    `exports["${subpath}"].variants["${component}"]["${group}"] must be a string array`,
+                    `exports["${subpath}"].${field}["${component}"]["${group}"] must be a string array`,
                     source,
                 );
             }
@@ -155,6 +159,13 @@ export const parseUsageManifest = (
             entry["variants"] === undefined
                 ? undefined
                 : parseVariants(entry["variants"], subpath, source);
+        const rawDefaults = entry["defaults"];
+        const defaults: VariantUsage | "*" | undefined =
+            rawDefaults === undefined
+                ? undefined
+                : rawDefaults === "*"
+                  ? "*"
+                  : parseVariants(rawDefaults, subpath, source, "defaults");
         const tokens =
             entry["tokens"] === undefined
                 ? undefined
@@ -169,6 +180,10 @@ export const parseUsageManifest = (
         exports[subpath] = {
             components: [...new Set(components)].sort(),
             ...(variants && Object.keys(variants).length > 0 && { variants }),
+            ...(defaults &&
+                (defaults === "*" || Object.keys(defaults).length > 0) && {
+                    defaults,
+                }),
             ...(tokens && Object.keys(tokens).length > 0 && { tokens }),
             ...(packages &&
                 packages.length > 0 && {
@@ -194,28 +209,35 @@ export const manifestEntryToUsage = (entry: UsageManifestEntry): Usage => ({
         }),
 });
 
+const sortVariantUsage = (
+    usage: VariantUsage | undefined,
+): VariantUsage | undefined => {
+    if (!usage || Object.keys(usage).length === 0) return undefined;
+    const next: Record<string, Record<string, readonly string[]>> = {};
+    for (const comp of Object.keys(usage).sort()) {
+        const groups = usage[comp]!;
+        const nextGroups: Record<string, readonly string[]> = {};
+        for (const group of Object.keys(groups).sort()) {
+            nextGroups[group] = [...groups[group]!].sort();
+        }
+        next[comp] = nextGroups;
+    }
+    return next;
+};
+
 /** Serializes a `UsageManifest` deterministically with sorted keys and a trailing newline. */
 export const formatUsageManifest = (manifest: UsageManifest): string => {
     const normalized = parseUsageManifest(manifest);
     const sortedExports: Record<string, UsageManifestEntry> = {};
     for (const subpath of Object.keys(normalized.exports).sort()) {
         const entry = normalized.exports[subpath]!;
-        let sortedVariants: VariantUsage | undefined;
-        if (entry.variants && Object.keys(entry.variants).length > 0) {
-            const next: Record<string, Record<string, readonly string[]>> = {};
-            for (const comp of Object.keys(entry.variants).sort()) {
-                const groups = entry.variants[comp]!;
-                const nextGroups: Record<string, readonly string[]> = {};
-                for (const group of Object.keys(groups).sort()) {
-                    nextGroups[group] = [...groups[group]!].sort();
-                }
-                next[comp] = nextGroups;
-            }
-            sortedVariants = next;
-        }
+        const sortedVariants = sortVariantUsage(entry.variants);
+        const sortedDefaults =
+            entry.defaults === "*" ? "*" : sortVariantUsage(entry.defaults);
         sortedExports[subpath] = {
             components: [...entry.components].sort(),
             ...(sortedVariants && { variants: sortedVariants }),
+            ...(sortedDefaults && { defaults: sortedDefaults }),
             ...(entry.tokens && { tokens: entry.tokens }),
             ...(entry.packages &&
                 entry.packages.length > 0 && {

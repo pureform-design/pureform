@@ -17,6 +17,7 @@ import type {
     UsageManifest,
     UsageManifestEntry,
     UsageManifestTokens,
+    VariantUsage,
 } from "@pureform/generate";
 
 const BINDING_SET = new Set<string>(BINDING_PACKAGES);
@@ -106,19 +107,10 @@ const resolveBounded = (
     return undefined;
 };
 
-const IMPORT_EXPORT_CONDITIONS = new Set([
-    "import",
-    "node",
-    "default",
-    "browser",
-]);
-
-const REQUIRE_EXPORT_CONDITIONS = new Set([
-    "require",
-    "node",
-    "default",
-    "browser",
-]);
+const BROWSER_IMPORT_CONDITIONS = new Set(["browser", "import", "default"]);
+const NODE_IMPORT_CONDITIONS = new Set(["node", "import", "default"]);
+const BROWSER_REQUIRE_CONDITIONS = new Set(["browser", "require", "default"]);
+const NODE_REQUIRE_CONDITIONS = new Set(["node", "require", "default"]);
 
 const resolveExportTarget = (
     target: unknown,
@@ -143,13 +135,14 @@ const resolveExportTarget = (
     return undefined;
 };
 
-/** Resolves `${pkg}/pureform.usage.json` from `importer`, preferring ESM `import`
- *  exports over `require`, falling back to `require`, `package.json#pureform.usage`,
- *  and `createRequire().resolve`. */
-export const resolveManifestPath = (
+/** Resolves `${pkg}/pureform.usage.json` from `importer` for all applicable ESM targets
+ *  (`browser` and `node` separately so neither target's manifest silently shadows the other
+ *  for a single generated `.pureform/` output), preferring `import` over `require`, then
+ *  falling back to `require`, `package.json#pureform.usage`, and `createRequire().resolve`. */
+export const resolveManifestPaths = (
     pkg: string,
     importer: string,
-): string | undefined => {
+): readonly string[] => {
     const pkgJsonPath = findPackageJson(pkg, importer);
     if (pkgJsonPath) {
         try {
@@ -160,17 +153,37 @@ export const resolveManifestPath = (
             };
             const manifestExport =
                 pkgJson?.exports?.[`./${USAGE_MANIFEST_FILENAME}`];
-            const exportTarget =
-                resolveExportTarget(manifestExport, IMPORT_EXPORT_CONDITIONS) ??
-                resolveExportTarget(manifestExport, REQUIRE_EXPORT_CONDITIONS);
-            if (exportTarget) {
-                const resolved = resolveBounded(pkgDir, exportTarget);
-                if (resolved) return resolved;
-            }
+            const collect = (conditionSets: readonly ReadonlySet<string>[]) => {
+                const found: string[] = [];
+                for (const conditions of conditionSets) {
+                    const target = resolveExportTarget(
+                        manifestExport,
+                        conditions,
+                    );
+                    if (!target) continue;
+                    const resolved = resolveBounded(pkgDir, target);
+                    if (resolved && !found.includes(resolved)) {
+                        found.push(resolved);
+                    }
+                }
+                return found;
+            };
+            const importPaths = collect([
+                BROWSER_IMPORT_CONDITIONS,
+                NODE_IMPORT_CONDITIONS,
+            ]);
+            if (importPaths.length > 0) return importPaths;
+
+            const requirePaths = collect([
+                BROWSER_REQUIRE_CONDITIONS,
+                NODE_REQUIRE_CONDITIONS,
+            ]);
+            if (requirePaths.length > 0) return requirePaths;
+
             const usagePath = pkgJson?.pureform?.usage;
             if (typeof usagePath === "string") {
                 const resolved = resolveBounded(pkgDir, usagePath);
-                if (resolved) return resolved;
+                if (resolved) return [resolved];
             }
         } catch {
             // Fall through to CommonJS resolution below.
@@ -178,11 +191,17 @@ export const resolveManifestPath = (
     }
     const req = createRequire(importer);
     try {
-        return canonicalize(req.resolve(`${pkg}/${USAGE_MANIFEST_FILENAME}`));
+        return [canonicalize(req.resolve(`${pkg}/${USAGE_MANIFEST_FILENAME}`))];
     } catch {
-        return undefined;
+        return [];
     }
 };
+
+/** Resolves the first `${pkg}/pureform.usage.json` path from `importer`. */
+export const resolveManifestPath = (
+    pkg: string,
+    importer: string,
+): string | undefined => resolveManifestPaths(pkg, importer)[0];
 
 /** Whether a `package.json` declares any `@pureform/*` binding package in dependencies or
  *  peerDependencies. */
@@ -213,6 +232,7 @@ export interface AggregatedManifestTokens {
 
 export interface ManifestResolution {
     readonly usages: readonly Usage[];
+    readonly defaults: readonly (VariantUsage | "*")[];
     readonly tokens: AggregatedManifestTokens;
     readonly warnings: readonly string[];
 }
@@ -230,7 +250,7 @@ export interface ManifestResolver {
 
 /** Creates a memoized resolver for a single scan pass. */
 export const createManifestResolver = (): ManifestResolver => {
-    const manifestPathCache = new Map<string, string | null>();
+    const manifestPathCache = new Map<string, readonly string[]>();
     const manifestCache = new Map<string, UsageManifest | null>();
     const pkgJsonCache = new Map<string, string | null>();
     const visitedEntries = new Set<string>();
@@ -238,21 +258,21 @@ export const createManifestResolver = (): ManifestResolver => {
     const warnedSubpath = new Set<string>();
     const warnings: string[] = [];
     const usages: Usage[] = [];
+    const defaults: (VariantUsage | "*")[] = [];
     const vars = new Set<string>();
     const keepTokens = new Set<string>();
     let runtimeTheme = false;
     let dynamic = false;
 
-    const getManifestPath = (
+    const getManifestPaths = (
         pkg: string,
         importer: string,
-    ): string | undefined => {
+    ): readonly string[] => {
         const key = `${dirname(importer)}\0${pkg}`;
-        if (manifestPathCache.has(key)) {
-            return manifestPathCache.get(key) ?? undefined;
-        }
-        const found = resolveManifestPath(pkg, importer);
-        manifestPathCache.set(key, found ?? null);
+        const cached = manifestPathCache.get(key);
+        if (cached) return cached;
+        const found = resolveManifestPaths(pkg, importer);
+        manifestPathCache.set(key, found);
         return found;
     };
 
@@ -304,6 +324,7 @@ export const createManifestResolver = (): ManifestResolver => {
         if (visitedEntries.has(key)) return;
         visitedEntries.add(key);
         usages.push(manifestEntryToUsage(entry));
+        if (entry.defaults) defaults.push(entry.defaults);
         recordTokens(entry.tokens);
         for (const dep of entry.packages ?? []) {
             resolveSpecifier(dep, manifestPath);
@@ -314,26 +335,28 @@ export const createManifestResolver = (): ManifestResolver => {
         const parsed = parsePackageSpecifier(specifier);
         if (!parsed) return;
         const { pkg, subpath } = parsed;
-        const manifestPath = getManifestPath(pkg, importer);
-        if (manifestPath) {
-            const manifest = loadManifest(manifestPath);
-            if (!manifest) return;
-            const entry = manifest.exports[subpath];
-            if (entry) {
-                visitEntry(manifestPath, subpath, entry);
-                return;
-            }
-            const warnKey = `${manifestPath}\0${subpath}`;
-            if (!warnedSubpath.has(warnKey)) {
-                warnedSubpath.add(warnKey);
-                warnings.push(
-                    `pureform: ${pkg}'s ${USAGE_MANIFEST_FILENAME} has no entry for "${subpath}"; keeping all exports from ${pkg}.`,
-                );
-            }
-            for (const [expSubpath, expEntry] of Object.entries(
-                manifest.exports,
-            )) {
-                visitEntry(manifestPath, expSubpath, expEntry);
+        const manifestPaths = getManifestPaths(pkg, importer);
+        if (manifestPaths.length > 0) {
+            for (const manifestPath of manifestPaths) {
+                const manifest = loadManifest(manifestPath);
+                if (!manifest) continue;
+                const entry = manifest.exports[subpath];
+                if (entry) {
+                    visitEntry(manifestPath, subpath, entry);
+                    continue;
+                }
+                const warnKey = `${manifestPath}\0${subpath}`;
+                if (!warnedSubpath.has(warnKey)) {
+                    warnedSubpath.add(warnKey);
+                    warnings.push(
+                        `pureform: ${pkg}'s ${USAGE_MANIFEST_FILENAME} has no entry for "${subpath}"; keeping all exports from ${pkg}.`,
+                    );
+                }
+                for (const [expSubpath, expEntry] of Object.entries(
+                    manifest.exports,
+                )) {
+                    visitEntry(manifestPath, expSubpath, expEntry);
+                }
             }
             return;
         }
@@ -353,7 +376,7 @@ export const createManifestResolver = (): ManifestResolver => {
         isPureformPackage(specifier: string, importer: string): boolean {
             const parsed = parsePackageSpecifier(specifier);
             if (!parsed) return false;
-            if (getManifestPath(parsed.pkg, importer)) return true;
+            if (getManifestPaths(parsed.pkg, importer).length > 0) return true;
             const pkgJsonPath = getPkgJsonPath(parsed.pkg, importer);
             return (
                 pkgJsonPath !== undefined &&
@@ -363,6 +386,7 @@ export const createManifestResolver = (): ManifestResolver => {
         result(): ManifestResolution {
             return {
                 usages,
+                defaults,
                 tokens: {
                     vars: [...vars].sort(),
                     keepTokens: [...keepTokens].sort(),
@@ -382,6 +406,7 @@ export const loadUsageInput = (
     root: string,
 ): {
     readonly usage: Usage;
+    readonly defaults?: readonly (VariantUsage | "*")[];
     readonly tokens?: UsageManifestTokens;
     readonly warnings?: readonly string[];
 } => {
@@ -392,11 +417,13 @@ export const loadUsageInput = (
         const manifest = parseUsageManifest(raw, file);
         const entries = Object.values(manifest.exports);
         const resolver = createManifestResolver();
+        const defaults: (VariantUsage | "*")[] = [];
         const vars = new Set<string>();
         const keepTokens = new Set<string>();
         let runtimeTheme = false;
         let dynamic = false;
         for (const entry of entries) {
+            if (entry.defaults) defaults.push(entry.defaults);
             for (const v of entry.tokens?.vars ?? []) vars.add(v);
             for (const k of entry.tokens?.keepTokens ?? []) keepTokens.add(k);
             if (entry.tokens?.runtimeTheme) runtimeTheme = true;
@@ -406,6 +433,7 @@ export const loadUsageInput = (
             }
         }
         const transitive = resolver.result();
+        defaults.push(...transitive.defaults);
         for (const v of transitive.tokens.vars) vars.add(v);
         for (const k of transitive.tokens.keepTokens) keepTokens.add(k);
         if (transitive.tokens.runtimeTheme) runtimeTheme = true;
@@ -417,6 +445,7 @@ export const loadUsageInput = (
         );
         return {
             usage,
+            ...(defaults.length > 0 && { defaults }),
             tokens: {
                 ...(vars.size > 0 && { vars: [...vars].sort() }),
                 ...(keepTokens.size > 0 && {

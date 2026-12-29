@@ -95,4 +95,32 @@ describe("formatUsageManifest & manifestEntryToUsage", () => {
             keepTokens: ["colors.primary"],
         });
     });
+
+    it("parses and deterministically formats entry defaults", () => {
+        const formatted = formatUsageManifest({
+            schemaVersion: USAGE_MANIFEST_VERSION,
+            exports: {
+                ".": {
+                    components: [],
+                    defaults: { button: { variant: ["tonal", "filled"] } },
+                    packages: ["@example/lib-b"],
+                },
+                "./dynamic": {
+                    components: [],
+                    defaults: "*",
+                },
+            },
+        });
+        const parsed = parseUsageManifest(JSON.parse(formatted));
+        expect(parsed.exports["."]?.defaults).toEqual({
+            button: { variant: ["filled", "tonal"] },
+        });
+        expect(parsed.exports["./dynamic"]?.defaults).toBe("*");
+        expect(() =>
+            parseUsageManifest({
+                schemaVersion: USAGE_MANIFEST_VERSION,
+                exports: { ".": { components: [], defaults: "bad" } },
+            }),
+        ).toThrow(/defaults/);
+    });
 });

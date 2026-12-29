@@ -392,6 +392,9 @@ export const scanPackageUsage = (
                 Object.keys(merged.variants).length > 0 && {
                     variants: merged.variants,
                 }),
+            ...(scanned.providerDefaults && {
+                defaults: scanned.providerDefaults,
+            }),
             ...(tokens && { tokens }),
             ...(packages.size > 0 && { packages: [...packages].sort() }),
         };

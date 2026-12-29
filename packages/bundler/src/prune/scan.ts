@@ -39,6 +39,12 @@ export interface ScanOptions {
     /** Resolve external packages' `pureform.usage.json` manifests. Default `true`. Set `false`
      *  when scanning a library to emit its own manifest. */
     readonly resolveExternal?: boolean;
+    /** Additional usages (such as explicit `prune.usage` inputs) merged into the collector before
+     *  provider defaults and `allVariants` finalize variants. */
+    readonly extraUsages?: readonly Usage[];
+    /** Additional provider defaults (such as from explicit `prune.usage` manifests) applied before
+     *  finalizing variants. */
+    readonly extraDefaults?: readonly (VariantUsage | "*")[];
 }
 
 /** A bare non-`@pureform/*` import seen during scanning. */
@@ -58,6 +64,9 @@ export interface ScanResult {
     readonly externalImports?: readonly ExternalImport[];
     /** Token usage gathered from library manifests and static `tokenVar(...)` calls. */
     readonly manifestTokens?: TokenUse;
+    /** Provider variant defaults declared by scanned files (`"*"` when dynamic defaults keep all
+     *  variants), preserved in emitted package manifests for transitive/consumer components. */
+    readonly providerDefaults?: VariantUsage | "*";
 }
 
 const SCRIPT = /\.(?:[cm]?[jt]sx?)$/;
@@ -159,6 +168,48 @@ class Collector {
             }
             this.use(entry, listed, rest);
         }
+    }
+
+    /** Merges external provider defaults into the collector before `usage()` finalizes variants. */
+    mergeDefaults(defaults: VariantUsage | "*"): void {
+        if (defaults === "*") {
+            this.allVariants = true;
+            return;
+        }
+        for (const [entry, groups] of Object.entries(defaults)) {
+            for (const [group, values] of Object.entries(groups)) {
+                this.defaults.push([
+                    entry,
+                    group,
+                    values.includes("*") ? ALL : new Set(values),
+                ]);
+            }
+        }
+    }
+
+    /** Serializable provider defaults collected during this scan (`"*"` when `allVariants`). */
+    providerDefaults(): VariantUsage | "*" | undefined {
+        if (this.allVariants) return "*";
+        if (this.defaults.length === 0) return undefined;
+        const grouped = new Map<string, Map<string, Values>>();
+        for (const [entry, group, values] of this.defaults) {
+            let entryMap = grouped.get(entry);
+            if (!entryMap) {
+                entryMap = new Map();
+                grouped.set(entry, entryMap);
+            }
+            const existing = entryMap.get(group);
+            entryMap.set(group, existing ? union(existing, values) : values);
+        }
+        const out: Record<string, Record<string, string[]>> = {};
+        for (const [entry, groups] of grouped) {
+            const groupOut: Record<string, string[]> = {};
+            for (const [group, values] of groups) {
+                groupOut[group] = values === ALL ? ["*"] : [...values].sort();
+            }
+            if (Object.keys(groupOut).length > 0) out[entry] = groupOut;
+        }
+        return Object.keys(out).length > 0 ? (out as VariantUsage) : undefined;
     }
 
     usage(): Usage {
@@ -1028,6 +1079,9 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         for (const externalUsage of resolved.usages) {
             collector.merge(externalUsage);
         }
+        for (const externalDefaults of resolved.defaults) {
+            collector.mergeDefaults(externalDefaults);
+        }
         warnings.push(...resolved.warnings);
         for (const v of resolved.tokens.vars) manifestVars.add(v);
         for (const k of resolved.tokens.keepTokens) manifestKeepTokens.add(k);
@@ -1035,7 +1089,15 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         if (resolved.tokens.dynamic) manifestDynamic = true;
     }
 
+    for (const extraUsage of options.extraUsages ?? []) {
+        collector.merge(extraUsage);
+    }
+    for (const extraDefault of options.extraDefaults ?? []) {
+        collector.mergeDefaults(extraDefault);
+    }
+
     const usage = collector.usage();
+    const providerDefaults = collector.providerDefaults();
 
     return {
         usage,
@@ -1049,6 +1111,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             dynamic: manifestDynamic,
             unreadable: undefined,
         },
+        ...(providerDefaults && { providerDefaults }),
     };
 };
 

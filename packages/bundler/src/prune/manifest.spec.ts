@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { findUsage } from "./index";
+import { findUsage, scanPackageUsage } from "./index";
 import { createManifestResolver } from "./manifest";
 
 const tempDirs: string[] = [];
@@ -402,13 +402,18 @@ describe("consumer manifest resolution", () => {
         const resolved = findUsage(root, join(root, ".pureform"), {});
         expect(resolved.usage?.components).toEqual(["card", "chip", "tabs"]);
 
-        // Declaration order in conditional exports selects `node.import` over later `import`.
+        // Conditional exports preserve both the `node.import` and browser `import` manifests.
         const condResolver = createManifestResolver();
         condResolver.resolve(
             "@example/cond-order",
             join(root, "src/index.tsx"),
         );
-        expect(condResolver.result().usages[0]?.components).toEqual(["dialog"]);
+        expect(
+            condResolver
+                .result()
+                .usages.flatMap((u) => u.components)
+                .sort(),
+        ).toEqual(["button", "dialog"]);
 
         const fallback = findUsage(root, join(root, ".pureform"), {
             usage: ["bad.usage.json"],
@@ -516,5 +521,145 @@ describe("consumer manifest resolution", () => {
             expect(bad.usage).toBeUndefined();
             expect(bad.warnings.some((w) => w.includes(field))).toBe(true);
         }
+    });
+
+    it("unions node and browser conditional manifests, applies provider defaults to explicit prune.usage, and preserves deferred transitive defaults", () => {
+        const libARoot = makeApp({
+            "package.json": {
+                name: "@example/lib-a",
+                type: "module",
+                exports: { ".": "./src/index.tsx" },
+                peerDependencies: { "@example/lib-b": "*" },
+            },
+            "src/index.tsx": `
+                import { PureformProvider } from "@pureform/solid-web";
+                import { LibBButton } from "@example/lib-b";
+                export const Shell = () => (
+                    <PureformProvider defaults={{ button: { variant: "tonal" } }}>
+                        <LibBButton />
+                    </PureformProvider>
+                );
+            `,
+            "node_modules/@example/lib-b/package.json": {
+                name: "@example/lib-b",
+                type: "module",
+                exports: {
+                    ".": "./dist/index.js",
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/lib-b/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["button"],
+                        variants: { button: { variant: [], "*": [] } },
+                    },
+                },
+            },
+        });
+        const libAScan = scanPackageUsage({ root: libARoot });
+        expect(libAScan.manifest.exports["."]?.packages).toEqual([
+            "@example/lib-b",
+        ]);
+        expect(libAScan.manifest.exports["."]?.defaults).toEqual({
+            button: { variant: ["tonal"] },
+        });
+
+        const appRoot = makeApp({
+            "src/index.tsx": `
+                import { PureformProvider } from "@pureform/solid-web";
+                import { TargetSplit } from "@example/target-split";
+                import { Shell } from "@example/lib-a";
+                export const App = () => (
+                    <PureformProvider defaults={{ card: { variant: "outlined" } }}>
+                        <TargetSplit />
+                        <Shell />
+                    </PureformProvider>
+                );
+            `,
+            "src/dynamic.tsx": `
+                import { PureformProvider } from "@pureform/solid-web";
+                export const App = (defaults: Record<string, unknown>) => (
+                    <PureformProvider defaults={defaults} />
+                );
+            `,
+            "node_modules/@example/target-split/package.json": {
+                name: "@example/target-split",
+                type: "module",
+                exports: {
+                    ".": "./dist/index.js",
+                    "./pureform.usage.json": {
+                        node: "./dist/node.usage.json",
+                        browser: "./dist/browser.usage.json",
+                    },
+                },
+            },
+            "node_modules/@example/target-split/dist/node.usage.json": {
+                schemaVersion: 1,
+                exports: { ".": { components: ["badge"] } },
+            },
+            "node_modules/@example/target-split/dist/browser.usage.json": {
+                schemaVersion: 1,
+                exports: { ".": { components: ["dialog"] } },
+            },
+            "node_modules/@example/lib-a/package.json": {
+                name: "@example/lib-a",
+                type: "module",
+                exports: {
+                    ".": "./dist/index.js",
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/lib-a/dist/pureform.usage.json":
+                libAScan.manifest,
+            "node_modules/@example/lib-b/package.json": {
+                name: "@example/lib-b",
+                type: "module",
+                exports: {
+                    ".": "./dist/index.js",
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/lib-b/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["button"],
+                        variants: { button: { variant: [], "*": [] } },
+                    },
+                },
+            },
+        });
+
+        const res = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/index.tsx"],
+            usage: [
+                {
+                    components: ["card"],
+                    variants: { card: { variant: [], "*": [] } },
+                },
+            ],
+        });
+        expect(res.usage?.components).toEqual([
+            "badge",
+            "button",
+            "card",
+            "dialog",
+        ]);
+        expect(res.usage?.variants?.button?.variant).toEqual(["tonal"]);
+        expect(res.usage?.variants?.card?.variant).toEqual(["outlined"]);
+
+        const dynRes = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/dynamic.tsx"],
+            usage: [
+                {
+                    components: ["card"],
+                    variants: { card: { variant: [], "*": [] } },
+                },
+            ],
+        });
+        expect(dynRes.usage?.components).toEqual(["card"]);
+        expect(dynRes.usage?.variants).toEqual({});
     });
 });

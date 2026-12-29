@@ -2,7 +2,7 @@
 // what was kept.
 
 import { mergeUsage } from "@pureform/generate";
-import type { GenerateResult, Usage } from "@pureform/generate";
+import type { GenerateResult, Usage, VariantUsage } from "@pureform/generate";
 
 import type { PruneOptions } from "../options";
 import { loadUsageInput } from "./manifest";
@@ -32,12 +32,47 @@ export const findUsage = (
     outDir: string,
     options: PruneOptions,
 ): Pruning => {
+    const extraWarnings: string[] = [];
+    const extraUsages: Usage[] = [];
+    const extraDefaults: (VariantUsage | "*")[] = [];
+    const extraVars = new Set<string>();
+    const extraKeepTokens = new Set<string>();
+    let extraRuntimeTheme = false;
+    let extraDynamic = false;
+
+    for (const input of options.usage ?? []) {
+        try {
+            const loaded = loadUsageInput(input, root);
+            extraUsages.push(loaded.usage);
+            for (const d of loaded.defaults ?? []) extraDefaults.push(d);
+            for (const warning of loaded.warnings ?? []) {
+                extraWarnings.push(warning);
+            }
+            for (const v of loaded.tokens?.vars ?? []) extraVars.add(v);
+            for (const k of loaded.tokens?.keepTokens ?? []) {
+                extraKeepTokens.add(k);
+            }
+            if (loaded.tokens?.runtimeTheme) extraRuntimeTheme = true;
+            if (loaded.tokens?.dynamic) extraDynamic = true;
+        } catch (error) {
+            return {
+                usage: undefined,
+                warnings: [
+                    ...extraWarnings,
+                    `pureform: pruning kept every component and variant, since loading \`prune.usage\` failed: ${error instanceof Error ? error.message : String(error)}`,
+                ],
+            };
+        }
+    }
+
     let scanned;
     try {
         scanned = scanUsage({
             root,
             outDir,
             ...scanOptions(options),
+            ...(extraUsages.length > 0 && { extraUsages }),
+            ...(extraDefaults.length > 0 && { extraDefaults }),
         });
     } catch (error) {
         return {
@@ -56,36 +91,13 @@ export const findUsage = (
         };
     }
 
-    const warnings: string[] = [...scanned.warnings];
-    const extraUsages: Usage[] = [];
-    const extraVars = new Set<string>(scanned.manifestTokens?.vars ?? []);
-    const extraKeepTokens = new Set<string>(
-        scanned.manifestTokens?.keepTokens ?? [],
-    );
-    let extraRuntimeTheme = scanned.manifestTokens?.runtimeTheme ?? false;
-    let extraDynamic = scanned.manifestTokens?.dynamic ?? false;
-
-    for (const input of options.usage ?? []) {
-        try {
-            const loaded = loadUsageInput(input, root);
-            extraUsages.push(loaded.usage);
-            for (const warning of loaded.warnings ?? []) warnings.push(warning);
-            for (const v of loaded.tokens?.vars ?? []) extraVars.add(v);
-            for (const k of loaded.tokens?.keepTokens ?? []) {
-                extraKeepTokens.add(k);
-            }
-            if (loaded.tokens?.runtimeTheme) extraRuntimeTheme = true;
-            if (loaded.tokens?.dynamic) extraDynamic = true;
-        } catch (error) {
-            return {
-                usage: undefined,
-                warnings: [
-                    ...warnings,
-                    `pureform: pruning kept every component and variant, since loading \`prune.usage\` failed: ${error instanceof Error ? error.message : String(error)}`,
-                ],
-            };
-        }
+    const warnings: string[] = [...scanned.warnings, ...extraWarnings];
+    for (const v of scanned.manifestTokens?.vars ?? []) extraVars.add(v);
+    for (const k of scanned.manifestTokens?.keepTokens ?? []) {
+        extraKeepTokens.add(k);
     }
+    if (scanned.manifestTokens?.runtimeTheme) extraRuntimeTheme = true;
+    if (scanned.manifestTokens?.dynamic) extraDynamic = true;
 
     const keep = options.keep ?? [];
     let merged: Usage;
