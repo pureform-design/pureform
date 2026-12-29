@@ -80,7 +80,30 @@ export default {
             },
             build: {
                 target: "esnext",
-                rolldownOptions: { shimMissingExports: true },
+                rolldownOptions: {
+                    shimMissingExports: true,
+                    output: {
+                        // Split large precomputed native style tables so no static asset
+                        // exceeds Cloudflare Pages' 25 MiB per-file limit.
+                        codeSplitting: {
+                            groups: [
+                                {
+                                    name: "pureform-native-circular-progress",
+                                    test: /\.pureform\/native\/.*\/circularProgress\.[jt]s$/,
+                                },
+                                {
+                                    name: "pureform-native-icon-button",
+                                    test: /\.pureform\/native\/.*\/iconButton\.[jt]s$/,
+                                },
+                                {
+                                    name: "pureform-native-tables",
+                                    test: /\.pureform\/native\//,
+                                    maxSize: 10 * 1024 * 1024,
+                                },
+                            ],
+                        },
+                    },
+                },
             },
             define: {
                 global: "globalThis",
