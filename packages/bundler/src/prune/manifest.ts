@@ -106,19 +106,28 @@ const resolveBounded = (
     return undefined;
 };
 
-const EXPORT_CONDITIONS = new Set([
+const IMPORT_EXPORT_CONDITIONS = new Set([
     "import",
     "node",
     "default",
     "browser",
-    "require",
 ]);
 
-const resolveExportTarget = (target: unknown): string | undefined => {
+const REQUIRE_EXPORT_CONDITIONS = new Set([
+    "require",
+    "node",
+    "default",
+    "browser",
+]);
+
+const resolveExportTarget = (
+    target: unknown,
+    conditions: ReadonlySet<string>,
+): string | undefined => {
     if (typeof target === "string") return target;
     if (Array.isArray(target)) {
         for (const item of target) {
-            const resolved = resolveExportTarget(item);
+            const resolved = resolveExportTarget(item, conditions);
             if (resolved) return resolved;
         }
         return undefined;
@@ -126,17 +135,17 @@ const resolveExportTarget = (target: unknown): string | undefined => {
     if (target && typeof target === "object") {
         const record = target as Record<string, unknown>;
         for (const [key, value] of Object.entries(record)) {
-            if (!EXPORT_CONDITIONS.has(key)) continue;
-            const resolved = resolveExportTarget(value);
+            if (!conditions.has(key)) continue;
+            const resolved = resolveExportTarget(value, conditions);
             if (resolved) return resolved;
         }
     }
     return undefined;
 };
 
-/** Resolves `${pkg}/pureform.usage.json` from `importer`, preferring ESM/conditional
- *  exports in declaration order, falling back to `package.json#pureform.usage` and
- *  `createRequire().resolve`. */
+/** Resolves `${pkg}/pureform.usage.json` from `importer`, preferring ESM `import`
+ *  exports over `require`, falling back to `require`, `package.json#pureform.usage`,
+ *  and `createRequire().resolve`. */
 export const resolveManifestPath = (
     pkg: string,
     importer: string,
@@ -151,7 +160,9 @@ export const resolveManifestPath = (
             };
             const manifestExport =
                 pkgJson?.exports?.[`./${USAGE_MANIFEST_FILENAME}`];
-            const exportTarget = resolveExportTarget(manifestExport);
+            const exportTarget =
+                resolveExportTarget(manifestExport, IMPORT_EXPORT_CONDITIONS) ??
+                resolveExportTarget(manifestExport, REQUIRE_EXPORT_CONDITIONS);
             if (exportTarget) {
                 const resolved = resolveBounded(pkgDir, exportTarget);
                 if (resolved) return resolved;
