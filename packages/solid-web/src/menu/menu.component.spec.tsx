@@ -640,6 +640,33 @@ describe("Menu, submenus", () => {
         expect(share.getAnimations()).toHaveLength(1);
     });
 
+    it("drills repeatedly without triggering Solid effect relay tear diagnostics", async () => {
+        const warn = vi.spyOn(console, "warn");
+        const info = vi.spyOn(console, "info");
+        try {
+            withRegistry(() => (
+                <Menu trigger="Edit" submenu="drill" items={NESTED} />
+            ));
+            await settle();
+            await userEvent.click(byTestId(ids.trigger));
+            await frames();
+            // Drill in and out several times so any repeated relay tear fires.
+            for (let step = 0; step < 4; step++) {
+                await userEvent.click(items()[1]!);
+                await frames();
+                await userEvent.click(items()[0]!);
+                await frames();
+            }
+            const diagnostics = [...warn.mock.calls, ...info.mock.calls]
+                .map((args) => String(args[0]))
+                .filter((msg) => msg.includes("EFFECT_RELAY_TEAR"));
+            expect(diagnostics).toEqual([]);
+        } finally {
+            warn.mockRestore();
+            info.mockRestore();
+        }
+    });
+
     // The submenu as it opens: its content shown, or drilled into (the rows read the submenu's).
     const openShare = async (view: () => unknown) => {
         await userEvent.keyboard("{Escape}{Escape}");
