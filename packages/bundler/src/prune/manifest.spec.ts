@@ -1,0 +1,306 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import { findUsage } from "./index";
+
+const tempDirs: string[] = [];
+
+const makeApp = (files: Record<string, string | object>): string => {
+    const dir = mkdtempSync(join(tmpdir(), "pureform-manifest-"));
+    tempDirs.push(dir);
+    for (const [rel, content] of Object.entries(files)) {
+        const full = join(dir, rel);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(
+            full,
+            typeof content === "string"
+                ? content
+                : JSON.stringify(content, null, 2),
+        );
+    }
+    return dir;
+};
+
+afterEach(() => {
+    while (tempDirs.length > 0) {
+        rmSync(tempDirs.pop()!, { recursive: true, force: true });
+    }
+});
+
+describe("consumer manifest resolution", () => {
+    it("merges subpath-specific components, variants, and tokens from pureform.usage.json", () => {
+        const root = makeApp({
+            "src/App.tsx": `
+                import { Button } from "@pureform/solid-web/button";
+                import { MdxCard } from "@example/mdx";
+                export const App = () => <><Button variant="filled" /><MdxCard /></>;
+            `,
+            "node_modules/@example/mdx/package.json": {
+                name: "@example/mdx",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.jsx" },
+                    "./docs": { import: "./dist/docs.jsx" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/mdx/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["card", "text"],
+                        variants: { card: { variant: ["outlined"] } },
+                        tokens: {
+                            vars: ["pf-colors-primary"],
+                            keepTokens: ["radii.medium"],
+                        },
+                    },
+                    "./docs": {
+                        components: ["accordion", "tabs"],
+                    },
+                },
+            },
+        });
+
+        const result = findUsage(root, join(root, ".pureform"), {
+            tokens: "safe",
+        });
+
+        expect(result.warnings).toEqual([]);
+        expect(result.usage?.components).toEqual([
+            "button",
+            "card",
+            "ripple",
+            "text",
+        ]);
+        expect(result.usage?.variants?.["button"]?.["variant"]).toEqual([
+            "filled",
+        ]);
+        expect(result.usage?.variants?.["card"]).toEqual({
+            variant: ["outlined"],
+        });
+        expect(result.usage?.appVars).toContain("pf-colors-primary");
+        expect(result.usage?.keepTokens).toEqual(["radii.medium"]);
+    });
+
+    it("resolves transitive packages with cycle protection and widens overlapping variants", () => {
+        const root = makeApp({
+            "src/App.tsx": `
+                import { Button } from "@pureform/solid-web/button";
+                import { DocsShell } from "@example/docs";
+                export const App = () => <><Button variant="filled" /><DocsShell /></>;
+            `,
+            "node_modules/@example/docs/package.json": {
+                name: "@example/docs",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.jsx" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/docs/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["button", "doc-callout"],
+                        packages: ["@example/mdx/docs", "@example/cycle-a"],
+                    },
+                },
+            },
+            "node_modules/@example/mdx/package.json": {
+                name: "@example/mdx",
+                type: "module",
+                exports: {
+                    "./docs": { import: "./dist/docs.jsx" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/mdx/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    "./docs": {
+                        components: ["accordion", "tabs"],
+                        variants: { tabs: { variant: ["primary"] } },
+                    },
+                },
+            },
+            "node_modules/@example/cycle-a/package.json": {
+                name: "@example/cycle-a",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/cycle-a/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["divider"],
+                        packages: ["@example/cycle-b"],
+                    },
+                },
+            },
+            "node_modules/@example/cycle-b/package.json": {
+                name: "@example/cycle-b",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/cycle-b/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["skeleton"],
+                        packages: ["@example/cycle-a"],
+                    },
+                },
+            },
+        });
+
+        const result = findUsage(root, join(root, ".pureform"), {});
+        expect(result.warnings).toEqual([]);
+        expect(result.usage?.components).toEqual([
+            "accordion",
+            "button",
+            "divider",
+            "doc-callout",
+            "ripple",
+            "skeleton",
+            "tabs",
+        ]);
+        // @example/docs keeps all variants of `button`, widening the app's `variant="filled"`.
+        expect(result.usage?.variants).toEqual({
+            tabs: { variant: ["primary"] },
+        });
+    });
+
+    it("supports package.json#pureform.usage fallback and warns on unmigrated ESM-only Pureform libraries", () => {
+        const root = makeApp({
+            "src/App.tsx": `
+                import { Fallback } from "@example/fallback";
+                import { Legacy } from "@example/unmigrated";
+                export const App = () => <><Fallback /><Legacy /></>;
+            `,
+            "node_modules/@example/fallback/package.json": {
+                name: "@example/fallback",
+                type: "module",
+                pureform: { usage: "./dist/pureform.usage.json" },
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                },
+            },
+            "node_modules/@example/fallback/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": { components: ["chip"] },
+                },
+            },
+            "node_modules/@example/unmigrated/package.json": {
+                name: "@example/unmigrated",
+                type: "module",
+                peerDependencies: { "@pureform/solid-web": "^0.1.0" },
+                exports: {
+                    ".": { import: "./dist/index.jsx" },
+                },
+            },
+        });
+
+        const result = findUsage(root, join(root, ".pureform"), {});
+        expect(result.usage?.components).toEqual(["chip"]);
+        expect(result.warnings).toHaveLength(1);
+        expect(result.warnings[0]).toContain("@example/unmigrated");
+        expect(result.warnings[0]).toContain("pureform.usage.json");
+    });
+
+    it("disables safe token pruning when a manifest declares runtimeTheme or dynamic tokens", () => {
+        const root = makeApp({
+            "src/App.tsx": `
+                import { Dynamic } from "@example/runtime";
+                export const App = () => <Dynamic />;
+            `,
+            "node_modules/@example/runtime/package.json": {
+                name: "@example/runtime",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/runtime/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["card"],
+                        tokens: { runtimeTheme: true },
+                    },
+                },
+            },
+        });
+
+        const result = findUsage(root, join(root, ".pureform"), {
+            tokens: "safe",
+        });
+        expect(result.usage?.pruneTokens).toBeUndefined();
+        expect(result.warnings.some((w) => w.includes("runtime-theme"))).toBe(
+            true,
+        );
+    });
+
+    it("scans direct tokenVar() calls and supports prune.usage inline and manifest file escape hatches", () => {
+        const root = makeApp({
+            "src/App.tsx": `
+                import { tokenVar } from "@pureform/styling-web/theme-vars";
+                export const primary = tokenVar("colors.primary");
+            `,
+            "extra.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["dialog"],
+                        tokens: { keepTokens: ["fonts.mono"] },
+                        packages: ["@example/transitive-extra"],
+                    },
+                },
+            },
+            "node_modules/@example/transitive-extra/package.json": {
+                name: "@example/transitive-extra",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/transitive-extra/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["badge"],
+                        tokens: { vars: ["pf-colors-accent"] },
+                    },
+                },
+            },
+        });
+
+        const result = findUsage(root, join(root, ".pureform"), {
+            tokens: "safe",
+            usage: ["extra.usage.json", { components: ["snackbar"] }],
+        });
+        expect(result.warnings).toEqual([]);
+        expect(result.usage?.components).toEqual([
+            "badge",
+            "dialog",
+            "snackbar",
+        ]);
+        expect(result.usage?.appVars).toEqual(["pf-colors-accent"]);
+        expect(result.usage?.keepTokens).toEqual([
+            "colors.primary",
+            "fonts.mono",
+        ]);
+    });
+});

@@ -18,4 +18,13 @@ export type {
     ResolvedCodegenOptions,
 } from "./codegen-file";
 export { VERSION } from "./package-version";
-export { GENERATE_USAGE, main, parseGenerateFlags, USAGE } from "./program";
+export {
+    GENERATE_USAGE,
+    main,
+    parseGenerateFlags,
+    parseScanFlags,
+    SCAN_USAGE,
+    USAGE,
+} from "./program";
+export { runScan } from "./scan";
+export type { ScanFlags } from "./scan";

@@ -2,7 +2,12 @@ import type { CoreConfig } from "@pureform/core/types";
 import { describe, expect, it } from "vitest";
 
 import { componentShape } from "./shape";
-import { keepsValue, narrowConfig, normalizeVariants } from "./usage";
+import {
+    keepsValue,
+    mergeUsage,
+    narrowConfig,
+    normalizeVariants,
+} from "./usage";
 
 const config = {
     tokens: {},
@@ -411,5 +416,135 @@ describe("narrowConfig (icons)", () => {
             "close",
             "upload",
         ]);
+    });
+});
+
+describe("mergeUsage", () => {
+    it("unions disjoint components and preserves each component's narrowed variants", () => {
+        expect(
+            mergeUsage(
+                {
+                    components: ["button"],
+                    variants: { button: { variant: ["filled"], "*": [] } },
+                },
+                {
+                    components: ["card"],
+                    variants: { card: { variant: ["outlined"] } },
+                },
+            ),
+        ).toEqual({
+            components: ["button", "card"],
+            variants: {
+                button: { variant: ["filled"], "*": [] },
+                card: { variant: ["outlined"] },
+            },
+        });
+    });
+
+    it("widens a component's variants when another usage includes that component without narrowing", () => {
+        expect(
+            mergeUsage(
+                {
+                    components: ["button", "card"],
+                    variants: {
+                        button: { variant: ["filled"], "*": [] },
+                        card: { variant: ["outlined"] },
+                    },
+                },
+                {
+                    components: ["button"],
+                },
+            ),
+        ).toEqual({
+            components: ["button", "card"],
+            variants: {
+                card: { variant: ["outlined"] },
+            },
+        });
+    });
+
+    it("merges overlapping variant groups, wildcards, and '*' fallback groups accurately", () => {
+        expect(
+            mergeUsage(
+                {
+                    components: ["button"],
+                    variants: {
+                        button: {
+                            variant: ["filled"],
+                            size: ["small"],
+                            "*": [],
+                        },
+                    },
+                },
+                {
+                    components: ["button"],
+                    variants: {
+                        button: { variant: ["tonal"], size: ["*"], "*": [] },
+                    },
+                },
+            ),
+        ).toEqual({
+            components: ["button"],
+            variants: {
+                button: {
+                    size: ["*"],
+                    variant: ["filled", "tonal"],
+                    "*": [],
+                },
+            },
+        });
+
+        // A group omitted in one usage uses its rest ('*' = all when omitted), widening that group.
+        expect(
+            mergeUsage(
+                {
+                    components: ["button"],
+                    variants: { button: { variant: ["filled"], "*": [] } },
+                },
+                {
+                    components: ["button"],
+                    variants: { button: { size: ["large"] } },
+                },
+            ),
+        ).toEqual({
+            components: ["button"],
+            variants: {
+                button: { size: ["large"] },
+            },
+        });
+    });
+
+    it("merges themes, appVars, keepTokens, and pruneTokens", () => {
+        expect(
+            mergeUsage(
+                {
+                    components: ["button"],
+                    themes: ["teal"],
+                    pruneTokens: true,
+                    appVars: ["colors-primary"],
+                    keepTokens: ["colors.primary"],
+                },
+                {
+                    components: ["card"],
+                    themes: ["rose"],
+                    appVars: ["colors-surface"],
+                    keepTokens: ["radii.*"],
+                },
+            ),
+        ).toEqual({
+            components: ["button", "card"],
+            themes: ["rose", "teal"],
+            pruneTokens: true,
+            appVars: ["colors-primary", "colors-surface"],
+            keepTokens: ["colors.primary", "radii.*"],
+        });
+
+        // Omitted themes in any usage means keep all themes.
+        expect(
+            mergeUsage(
+                { components: ["button"], themes: ["teal"] },
+                { components: ["card"] },
+            ).themes,
+        ).toBeUndefined();
     });
 });

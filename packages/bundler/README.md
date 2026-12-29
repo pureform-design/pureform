@@ -259,11 +259,36 @@ files, the ripple stays.
 dynamically imported registry hooks, or the generated registry imported as a namespace or
 dynamically.
 
-**What it can't see** (use `keep`, or `prune: false`): components drawn from packages under
-`node_modules` (a design system that wraps pureform), names passed through `usePureform()`'s
-registry or a registry passed around under another name, and a registry hook assigned to another
-name (`const use = useClasses`; a wrapper that calls it with a parameter keeps everything
-instead). The scan isn't the bundler's module graph: unused files under the root
+**Library usage manifests (`pureform.usage.json`)**: Component libraries and token helper packages
+built on Pureform can emit a static `pureform.usage.json` manifest via `pureformScanner()` (from
+`@pureform/bundler/vite`, `/rollup`, `/rolldown`, or `@pureform/bundler`) or `pureform scan`
+(`@pureform/cli`) and export it as `"./pureform.usage.json"` in `package.json`. When a consumer
+app imports a library subpath, `findUsage` resolves its manifest, merges its components, variants,
+and token usage (including transitive `packages`), and keeps `prune: true` working across package
+boundaries. Extra manifests or `Usage` objects can also be supplied directly via `prune.usage`.
+
+```ts
+// Library vite.config.ts
+import { pureformScanner } from "@pureform/bundler/vite";
+
+export default defineConfig({
+    plugins: [
+        pureformScanner({
+            // usageOutputPath: "pureform.usage.json",
+            // keep: ["custom-component"],
+            // exclude: ["src/dynamic-styling.ts"],
+            // keepTokens: ["colors.surface"],
+        }),
+    ],
+});
+```
+
+**What it can't see** (use `keep`, `prune.usage`, or `prune: false`): components drawn from
+packages under `node_modules` that don't ship a `pureform.usage.json` manifest (the scanner emits
+a warning when an imported package depends on Pureform bindings without a manifest), names passed
+through `usePureform()`'s registry or a registry passed around under another name, and a registry
+hook assigned to another name (`const use = useClasses`; a wrapper that calls it with a parameter
+keeps everything instead). The scan isn't the bundler's module graph: unused files under the root
 count as used.
 
 ## Build and test

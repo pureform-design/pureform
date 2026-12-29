@@ -77,8 +77,21 @@ export type {
     VersionProblem,
 } from "./version-check";
 export {
+    formatUsageManifest,
+    manifestEntryToUsage,
+    parseUsageManifest,
+    USAGE_MANIFEST_FILENAME,
+    USAGE_MANIFEST_VERSION,
+} from "./manifest";
+export type {
+    UsageManifest,
+    UsageManifestEntry,
+    UsageManifestTokens,
+} from "./manifest";
+export {
     countTokens,
     keepsValue,
+    mergeUsage,
     narrowConfig,
     normalizeVariants,
     tokenPruning,

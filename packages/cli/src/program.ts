@@ -9,12 +9,16 @@ import { CliError } from "./errors";
 import { runGenerate } from "./generate";
 import type { CliIO } from "./generate";
 import { VERSION } from "./package-version";
+import { runScan } from "./scan";
+import type { ScanFlags } from "./scan";
 
 export const USAGE = `Usage: pureform <command> [options]
 
 Commands:
   generate    Write the generated registry to .pureform/ (the style registry's modules
               and declarations) from pureform.config.ts, without a bundler.
+  scan        Scan a library package's exports and write pureform.usage.json so consumer
+              apps can keep pruning enabled.
 
 Options:
   -h, --help     Show this help, or a command's with \`pureform <command> --help\`.
@@ -46,6 +50,27 @@ Options:
   --out-dir <dir>      The folder to write, relative to the root (default: .pureform).
   --no-version-check     Skip checking that the installed pureform packages share a version.
   -h, --help           Show this help.`;
+
+export const SCAN_USAGE = `Usage: pureform scan [options]
+
+Scans a component library's source entry points and writes pureform.usage.json so
+consumer apps can keep \`prune: true\` enabled.
+
+Options:
+  --root <dir>           Package root directory (default: the working directory).
+  --entry <subpath=file> Entry point to scan (repeatable; defaults to package.json#exports
+                         mapped to src/, or src/index.{ts,tsx,js,jsx}).
+  --out <file>           Output file path relative to --root
+                         (default: dist/pureform.usage.json).
+  --keep <names>         Extra component names to include (comma-separated or repeatable).
+  --exclude <paths>      Source files or directories to skip (comma-separated or repeatable).
+  --keep-tokens <paths>  Extra token paths to preserve (comma-separated or repeatable).
+  --vars <names>         Extra CSS custom property names (comma-separated or repeatable).
+  --no-tokens            Skip scanning for CSS token variables and theme reads.
+  --no-strict            Warn instead of failing on dynamic component usage.
+  --check                Compare the existing manifest with what would be written, write
+                         nothing, and exit 1 when it differs.
+  -h, --help             Show this help.`;
 
 const defaultIO = (): CliIO => ({
     cwd: process.cwd(),
@@ -112,6 +137,43 @@ export const parseGenerateFlags = (
     };
 };
 
+/** Parses `pureform scan`'s flags (the arguments after `scan`). */
+export const parseScanFlags = (
+    args: readonly string[],
+): ScanFlags & { readonly help?: boolean } => {
+    let parsed;
+    try {
+        parsed = parseArgs({
+            args: [...args],
+            strict: true,
+            allowPositionals: false,
+            allowNegative: true,
+            options: {
+                root: { type: "string" },
+                entry: { type: "string", multiple: true },
+                out: { type: "string" },
+                keep: { type: "string", multiple: true },
+                exclude: { type: "string", multiple: true },
+                "keep-tokens": { type: "string", multiple: true },
+                vars: { type: "string", multiple: true },
+                tokens: { type: "boolean" },
+                strict: { type: "boolean" },
+                check: { type: "boolean" },
+                help: { type: "boolean", short: "h" },
+            },
+        });
+    } catch (error) {
+        throw new CliError(
+            `pureform: ${error instanceof Error ? error.message : String(error)}\nRun \`pureform scan --help\` for the options.`,
+        );
+    }
+    const { "keep-tokens": keepTokens, ...rest } = parsed.values;
+    return {
+        ...rest,
+        ...(keepTokens === undefined ? {} : { keepTokens }),
+    };
+};
+
 /** Runs the command line with these arguments (without `node` and the script). Resolves to the
  *  exit code: 0, 1 when the command fails, 2 when it's called wrong. */
 export const main = async (
@@ -128,6 +190,22 @@ export const main = async (
     if (command === "--version" || command === "-v") {
         settled.stdout(VERSION);
         return 0;
+    }
+    if (command === "scan") {
+        let scanFlags: ReturnType<typeof parseScanFlags>;
+        try {
+            scanFlags = parseScanFlags(rest);
+        } catch (error) {
+            settled.stderr(
+                error instanceof Error ? error.message : String(error),
+            );
+            return 2;
+        }
+        if (scanFlags.help) {
+            settled.stdout(SCAN_USAGE);
+            return 0;
+        }
+        return runScan(scanFlags, settled);
     }
     if (command !== "generate") {
         settled.stderr(

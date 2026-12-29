@@ -1,0 +1,377 @@
+// Resolution and traversal of library usage manifests (`pureform.usage.json`) for consumer pruning
+// and producer package dependency detection.
+
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire, isBuiltin } from "node:module";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+
+import { BINDING_PACKAGES } from "@pureform/binding-core/usage";
+import {
+    manifestEntryToUsage,
+    mergeUsage,
+    parseUsageManifest,
+    USAGE_MANIFEST_FILENAME,
+} from "@pureform/generate";
+import type {
+    Usage,
+    UsageManifest,
+    UsageManifestEntry,
+    UsageManifestTokens,
+} from "@pureform/generate";
+
+const BINDING_SET = new Set<string>(BINDING_PACKAGES);
+
+export interface ParsedPackageSpecifier {
+    readonly pkg: string;
+    readonly subpath: string;
+}
+
+/** Splits a bare module specifier into package name and export subpath (`"."` or `"./..."`),
+ *  or returns `undefined` for relative, absolute, builtin, virtual, or `@pureform/*` specifiers. */
+export const parsePackageSpecifier = (
+    specifier: string,
+): ParsedPackageSpecifier | undefined => {
+    if (
+        !specifier ||
+        specifier.startsWith(".") ||
+        specifier.startsWith("/") ||
+        specifier.startsWith("#") ||
+        specifier.startsWith("\0") ||
+        specifier.includes(":") ||
+        isAbsolute(specifier) ||
+        isBuiltin(specifier)
+    ) {
+        return undefined;
+    }
+    const clean = specifier.split("?")[0]!;
+    if (clean.startsWith("@")) {
+        const parts = clean.split("/");
+        if (parts.length < 2) return undefined;
+        const pkg = `${parts[0]}/${parts[1]}`;
+        if (pkg.startsWith("@pureform/")) return undefined;
+        const rest = parts.slice(2).join("/");
+        return { pkg, subpath: rest ? `./${rest}` : "." };
+    }
+    const slash = clean.indexOf("/");
+    if (slash === -1) return { pkg: clean, subpath: "." };
+    return {
+        pkg: clean.slice(0, slash),
+        subpath: `./${clean.slice(slash + 1)}`,
+    };
+};
+
+/** Locates an installed package's `package.json` from `importer`, working for ESM-only packages
+ *  that do not export `./package.json` in both Node and Bun. */
+export const findPackageJson = (
+    pkg: string,
+    importer: string,
+): string | undefined => {
+    const req = createRequire(importer);
+    try {
+        return req.resolve(`${pkg}/package.json`);
+    } catch {
+        // ESM-only packages often omit `./package.json` from `exports`.
+    }
+    const paths = req.resolve.paths(pkg) ?? [];
+    for (const base of paths) {
+        const candidate = join(base, pkg, "package.json");
+        if (existsSync(candidate)) return candidate;
+    }
+    return undefined;
+};
+
+const readJson = (file: string): unknown =>
+    JSON.parse(readFileSync(file, "utf8")) as unknown;
+
+/** Resolves `${pkg}/pureform.usage.json` from `importer`, falling back to `package.json#pureform.usage`. */
+export const resolveManifestPath = (
+    pkg: string,
+    importer: string,
+): string | undefined => {
+    const req = createRequire(importer);
+    try {
+        return req.resolve(`${pkg}/${USAGE_MANIFEST_FILENAME}`);
+    } catch {
+        // Fall through to `package.json#pureform.usage`.
+    }
+    const pkgJsonPath = findPackageJson(pkg, importer);
+    if (!pkgJsonPath) return undefined;
+    try {
+        const pkgJson = readJson(pkgJsonPath) as {
+            pureform?: { usage?: unknown };
+        };
+        const usagePath = pkgJson?.pureform?.usage;
+        if (typeof usagePath === "string" && usagePath.length > 0) {
+            const pkgDir = dirname(pkgJsonPath);
+            const candidate = resolve(pkgDir, usagePath);
+            if (
+                (candidate === pkgDir || candidate.startsWith(pkgDir + sep)) &&
+                existsSync(candidate)
+            ) {
+                return candidate;
+            }
+        }
+    } catch {
+        // Ignore unreadable package.json; handled by caller if needed.
+    }
+    return undefined;
+};
+
+/** Whether a `package.json` declares any `@pureform/*` binding package in dependencies or
+ *  peerDependencies. */
+export const packageUsesPureformBindings = (pkgJsonPath: string): boolean => {
+    try {
+        const pkgJson = readJson(pkgJsonPath) as {
+            dependencies?: Record<string, unknown>;
+            peerDependencies?: Record<string, unknown>;
+        };
+        for (const field of [pkgJson.dependencies, pkgJson.peerDependencies]) {
+            if (!field || typeof field !== "object") continue;
+            for (const dep of Object.keys(field)) {
+                if (BINDING_SET.has(dep)) return true;
+            }
+        }
+    } catch {
+        // Unreadable package.json.
+    }
+    return false;
+};
+
+export interface AggregatedManifestTokens {
+    readonly vars: readonly string[];
+    readonly keepTokens: readonly string[];
+    readonly runtimeTheme: boolean;
+    readonly dynamic: boolean;
+}
+
+export interface ManifestResolution {
+    readonly usages: readonly Usage[];
+    readonly tokens: AggregatedManifestTokens;
+    readonly warnings: readonly string[];
+}
+
+export interface ManifestResolver {
+    /** Resolves an imported bare specifier and any transitive `packages` into usage, tokens,
+     *  and warnings. */
+    resolve(specifier: string, importer: string): void;
+    /** Whether a bare specifier points to a package with a usage manifest or Pureform bindings
+     *  (used by producer scans to record transitive `packages`). */
+    isPureformPackage(specifier: string, importer: string): boolean;
+    /** Accumulated result across all `resolve()` calls. */
+    result(): ManifestResolution;
+}
+
+/** Creates a memoized resolver for a single scan pass. */
+export const createManifestResolver = (): ManifestResolver => {
+    const manifestPathCache = new Map<string, string | null>();
+    const manifestCache = new Map<string, UsageManifest | null>();
+    const pkgJsonCache = new Map<string, string | null>();
+    const visitedEntries = new Set<string>();
+    const warnedMissing = new Set<string>();
+    const warnedSubpath = new Set<string>();
+    const warnings: string[] = [];
+    const usages: Usage[] = [];
+    const vars = new Set<string>();
+    const keepTokens = new Set<string>();
+    let runtimeTheme = false;
+    let dynamic = false;
+
+    const getManifestPath = (
+        pkg: string,
+        importer: string,
+    ): string | undefined => {
+        const key = `${dirname(importer)}\0${pkg}`;
+        if (manifestPathCache.has(key)) {
+            return manifestPathCache.get(key) ?? undefined;
+        }
+        const found = resolveManifestPath(pkg, importer);
+        manifestPathCache.set(key, found ?? null);
+        return found;
+    };
+
+    const getPkgJsonPath = (
+        pkg: string,
+        importer: string,
+    ): string | undefined => {
+        const key = `${dirname(importer)}\0${pkg}`;
+        if (pkgJsonCache.has(key)) return pkgJsonCache.get(key) ?? undefined;
+        const found = findPackageJson(pkg, importer);
+        pkgJsonCache.set(key, found ?? null);
+        return found;
+    };
+
+    const loadManifest = (manifestPath: string): UsageManifest | undefined => {
+        if (manifestCache.has(manifestPath)) {
+            return manifestCache.get(manifestPath) ?? undefined;
+        }
+        try {
+            const parsed = parseUsageManifest(
+                readJson(manifestPath),
+                manifestPath,
+            );
+            manifestCache.set(manifestPath, parsed);
+            return parsed;
+        } catch (error) {
+            manifestCache.set(manifestPath, null);
+            warnings.push(
+                error instanceof Error ? error.message : String(error),
+            );
+            return undefined;
+        }
+    };
+
+    const recordTokens = (tokens: UsageManifestTokens | undefined) => {
+        if (!tokens) return;
+        for (const v of tokens.vars ?? []) vars.add(v);
+        for (const k of tokens.keepTokens ?? []) keepTokens.add(k);
+        if (tokens.runtimeTheme) runtimeTheme = true;
+        if (tokens.dynamic) dynamic = true;
+    };
+
+    const visitEntry = (
+        manifestPath: string,
+        subpath: string,
+        entry: UsageManifestEntry,
+    ) => {
+        const key = `${manifestPath}\0${subpath}`;
+        if (visitedEntries.has(key)) return;
+        visitedEntries.add(key);
+        usages.push(manifestEntryToUsage(entry));
+        recordTokens(entry.tokens);
+        for (const dep of entry.packages ?? []) {
+            resolveSpecifier(dep, manifestPath);
+        }
+    };
+
+    const resolveSpecifier = (specifier: string, importer: string) => {
+        const parsed = parsePackageSpecifier(specifier);
+        if (!parsed) return;
+        const { pkg, subpath } = parsed;
+        const manifestPath = getManifestPath(pkg, importer);
+        if (manifestPath) {
+            const manifest = loadManifest(manifestPath);
+            if (!manifest) return;
+            const entry = manifest.exports[subpath];
+            if (entry) {
+                visitEntry(manifestPath, subpath, entry);
+                return;
+            }
+            const warnKey = `${manifestPath}\0${subpath}`;
+            if (!warnedSubpath.has(warnKey)) {
+                warnedSubpath.add(warnKey);
+                warnings.push(
+                    `pureform: ${pkg}'s ${USAGE_MANIFEST_FILENAME} has no entry for "${subpath}"; keeping all exports from ${pkg}.`,
+                );
+            }
+            for (const [expSubpath, expEntry] of Object.entries(
+                manifest.exports,
+            )) {
+                visitEntry(manifestPath, expSubpath, expEntry);
+            }
+            return;
+        }
+        // Safety net: warn if an imported package depends on Pureform bindings without a manifest.
+        if (warnedMissing.has(pkg)) return;
+        const pkgJsonPath = getPkgJsonPath(pkg, importer);
+        if (pkgJsonPath && packageUsesPureformBindings(pkgJsonPath)) {
+            warnedMissing.add(pkg);
+            warnings.push(
+                `pureform: ${pkg} depends on Pureform bindings but does not export ${USAGE_MANIFEST_FILENAME}; components it renders may be pruned. Publish a manifest with pureformScanner or \`pureform scan\`, add its components to \`prune.keep\`, or set \`prune: false\`.`,
+            );
+        }
+    };
+
+    return {
+        resolve: resolveSpecifier,
+        isPureformPackage(specifier: string, importer: string): boolean {
+            const parsed = parsePackageSpecifier(specifier);
+            if (!parsed) return false;
+            if (getManifestPath(parsed.pkg, importer)) return true;
+            const pkgJsonPath = getPkgJsonPath(parsed.pkg, importer);
+            return (
+                pkgJsonPath !== undefined &&
+                packageUsesPureformBindings(pkgJsonPath)
+            );
+        },
+        result(): ManifestResolution {
+            return {
+                usages,
+                tokens: {
+                    vars: [...vars].sort(),
+                    keepTokens: [...keepTokens].sort(),
+                    runtimeTheme,
+                    dynamic,
+                },
+                warnings,
+            };
+        },
+    };
+};
+
+/** Loads an explicit `prune.usage` entry: either an inline `Usage` object or a path to a
+ *  `pureform.usage.json` manifest or raw `Usage` JSON file. */
+export const loadUsageInput = (
+    input: string | Usage,
+    root: string,
+): {
+    readonly usage: Usage;
+    readonly tokens?: UsageManifestTokens;
+    readonly warnings?: readonly string[];
+} => {
+    if (typeof input !== "string") return { usage: input };
+    const file = resolve(root, input);
+    const raw = readJson(file) as Record<string, unknown>;
+    if (raw && typeof raw === "object" && "schemaVersion" in raw) {
+        const manifest = parseUsageManifest(raw, file);
+        const entries = Object.values(manifest.exports);
+        const resolver = createManifestResolver();
+        const vars = new Set<string>();
+        const keepTokens = new Set<string>();
+        let runtimeTheme = false;
+        let dynamic = false;
+        for (const entry of entries) {
+            for (const v of entry.tokens?.vars ?? []) vars.add(v);
+            for (const k of entry.tokens?.keepTokens ?? []) keepTokens.add(k);
+            if (entry.tokens?.runtimeTheme) runtimeTheme = true;
+            if (entry.tokens?.dynamic) dynamic = true;
+            for (const pkg of entry.packages ?? []) {
+                resolver.resolve(pkg, file);
+            }
+        }
+        const transitive = resolver.result();
+        for (const v of transitive.tokens.vars) vars.add(v);
+        for (const k of transitive.tokens.keepTokens) keepTokens.add(k);
+        if (transitive.tokens.runtimeTheme) runtimeTheme = true;
+        if (transitive.tokens.dynamic) dynamic = true;
+
+        const usage = mergeUsage(
+            ...entries.map(manifestEntryToUsage),
+            ...transitive.usages,
+        );
+        return {
+            usage,
+            tokens: {
+                ...(vars.size > 0 && { vars: [...vars].sort() }),
+                ...(keepTokens.size > 0 && {
+                    keepTokens: [...keepTokens].sort(),
+                }),
+                ...(runtimeTheme && { runtimeTheme }),
+                ...(dynamic && { dynamic }),
+            },
+            ...(transitive.warnings.length > 0 && {
+                warnings: transitive.warnings,
+            }),
+        };
+    }
+    if (
+        !raw ||
+        typeof raw !== "object" ||
+        !Array.isArray(raw["components"]) ||
+        !raw["components"].every((c) => typeof c === "string")
+    ) {
+        throw new Error(
+            `pureform: invalid usage file at ${file}: expected a UsageManifest or a Usage object with a string[] "components" field.`,
+        );
+    }
+    return { usage: raw as unknown as Usage };
+};

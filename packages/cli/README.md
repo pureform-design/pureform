@@ -24,6 +24,8 @@ pureform generate --prune          # also write each target's pruned output, as 
 pureform generate --check          # compare, write nothing, exit 1 when it differs
 pureform generate --watch          # write, then again on every change to the config
 pureform generate --target panda --options '{"prefix":"pf"}' --components button,checkbox
+pureform scan                      # scan library exports and write dist/pureform.usage.json
+pureform scan --check              # verify an existing pureform.usage.json is up to date
 ```
 
 | Flag                   | Default                                         | What it does                                                                             |
