@@ -590,8 +590,8 @@ describe("consumer manifest resolution", () => {
                 exports: {
                     ".": "./dist/index.js",
                     "./pureform.usage.json": {
-                        node: "./dist/node.usage.json",
-                        browser: "./dist/browser.usage.json",
+                        node: { require: "./dist/node.usage.json" },
+                        browser: { import: "./dist/browser.usage.json" },
                     },
                 },
             },

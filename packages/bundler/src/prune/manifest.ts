@@ -153,32 +153,26 @@ export const resolveManifestPaths = (
             };
             const manifestExport =
                 pkgJson?.exports?.[`./${USAGE_MANIFEST_FILENAME}`];
-            const collect = (conditionSets: readonly ReadonlySet<string>[]) => {
-                const found: string[] = [];
-                for (const conditions of conditionSets) {
-                    const target = resolveExportTarget(
-                        manifestExport,
-                        conditions,
-                    );
-                    if (!target) continue;
-                    const resolved = resolveBounded(pkgDir, target);
-                    if (resolved && !found.includes(resolved)) {
-                        found.push(resolved);
-                    }
-                }
-                return found;
+            const resolveTarget = (
+                importConditions: ReadonlySet<string>,
+                requireConditions: ReadonlySet<string>,
+            ): string | undefined => {
+                const target =
+                    resolveExportTarget(manifestExport, importConditions) ??
+                    resolveExportTarget(manifestExport, requireConditions);
+                return target ? resolveBounded(pkgDir, target) : undefined;
             };
-            const importPaths = collect([
-                BROWSER_IMPORT_CONDITIONS,
-                NODE_IMPORT_CONDITIONS,
-            ]);
-            if (importPaths.length > 0) return importPaths;
-
-            const requirePaths = collect([
-                BROWSER_REQUIRE_CONDITIONS,
-                NODE_REQUIRE_CONDITIONS,
-            ]);
-            if (requirePaths.length > 0) return requirePaths;
+            const found: string[] = [];
+            for (const resolved of [
+                resolveTarget(
+                    BROWSER_IMPORT_CONDITIONS,
+                    BROWSER_REQUIRE_CONDITIONS,
+                ),
+                resolveTarget(NODE_IMPORT_CONDITIONS, NODE_REQUIRE_CONDITIONS),
+            ]) {
+                if (resolved && !found.includes(resolved)) found.push(resolved);
+            }
+            if (found.length > 0) return found;
 
             const usagePath = pkgJson?.pureform?.usage;
             if (typeof usagePath === "string") {
