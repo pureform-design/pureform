@@ -21,7 +21,8 @@ const DYNAMIC_CUSTOM_PROPERTY =
 const STYLESHEET_IMPORT =
     /(?:import(?:\s+[^'"]+?\s+from)?\s*|import\s*\(\s*)["'](\.\.?\/[^"']+\.(?:css|scss|sass|less|pcss))(?:\?[^"']*)?["']/g;
 const CSS_AT_IMPORT =
-    /@import\s+(?:url\(\s*)?["'](\.\.?\/[^"']+\.(?:css|scss|sass|less|pcss))(?:\?[^"']*)?["']/g;
+    /@import\s+(?:url\(\s*(?:["']([^"']+)["']|([^\s"')]+))\s*\)|["']([^"']+)["'])/g;
+const RELATIVE_STYLESHEET = /^\.\.?\/.*\.(?:css|scss|sass|less|pcss)$/i;
 
 /** Options for scanning a component library to produce `pureform.usage.json`. */
 export interface PackageScanOptions {
@@ -216,7 +217,11 @@ const collectImportedStylesheets = (
         }
         const dir = dirname(cssFile);
         for (const match of source.matchAll(CSS_AT_IMPORT)) {
-            const target = resolve(dir, match[1]!);
+            const raw = match[1] ?? match[2] ?? match[3];
+            if (!raw) continue;
+            const specifier = raw.split(/[?#]/, 1)[0]!;
+            if (!RELATIVE_STYLESHEET.test(specifier)) continue;
+            const target = resolve(dir, specifier);
             if (!visited.has(target) && existsSync(target)) {
                 visited.add(target);
                 queue.push(target);

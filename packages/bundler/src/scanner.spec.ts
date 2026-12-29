@@ -277,10 +277,14 @@ describe("pureformScanner Vite plugin", () => {
             `,
             "src/docs/styles.css": `
                 @import "./nested.css";
+                @import url(./unquoted.css);
                 .doc { color: var(--pf-colors-primary); }
             `,
             "src/docs/nested.css": `
                 .nested { border-radius: var(--pf-radii-md); }
+            `,
+            "src/docs/unquoted.css": `
+                .unquoted { gap: var(--pf-spacing-sm); }
             `,
             "src/dynamic.tsx": `
                 import { useRegistry } from "@pureform/solid-web";
@@ -299,7 +303,12 @@ describe("pureformScanner Vite plugin", () => {
             "./docs/index",
         ]);
         expect(explicit.manifest.exports["./docs/index"]?.tokens).toEqual({
-            vars: ["colors-", "pf-colors-primary", "pf-radii-md"],
+            vars: [
+                "colors-",
+                "pf-colors-primary",
+                "pf-radii-md",
+                "pf-spacing-sm",
+            ],
             dynamic: true,
         });
 
