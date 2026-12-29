@@ -941,8 +941,15 @@ function ReadyMade(props: MenuProps): JSX.Element {
             }
         },
     );
-    // The drill motion's content id, highlight handle, and the step it starts from: plain, not
-    // reactive.
+    // The drill motion's content id, highlight handle, and pre-transition snapshot: intentionally
+    // plain (not reactive). Safe because no JSX, memo, or effect tracks these fields—`contentId`
+    // and `highlight` are imperative handles read only inside event/resize callbacks (`drillTo`,
+    // `check`), and `from` is a one-shot snapshot written right before `setPath(next)` and
+    // consumed by `DrillMotion`'s effect (which is already triggered by `path()` and `contentId()`).
+    // Make a field reactive if any view or effect needs to re-run solely when `contentId`,
+    // `highlight`, or `from` changes without a corresponding `path()` / `drills()` / `auto()`
+    // update (for example, reacting to `contentId` mounting outside `DrillMotion`, or setting
+    // `from` independently of `setPath`).
     const drillState: {
         contentId?: string | undefined;
         from?: MenuDrillSnapshot | undefined;
