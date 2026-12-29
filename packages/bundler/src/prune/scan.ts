@@ -18,7 +18,7 @@ import {
     ANATOMY_HOOK,
 } from "@pureform/binding-core/usage";
 import type { ComponentUsage } from "@pureform/binding-core/usage";
-import { mergeUsage, resolveRelative } from "@pureform/generate";
+import { resolveRelative } from "@pureform/generate";
 import type { Usage, VariantUsage } from "@pureform/generate";
 import { parseSync } from "oxc-parser";
 
@@ -136,6 +136,29 @@ class Collector {
             group,
             union(state.listed.get(group) ?? state.rest, values),
         );
+    }
+
+    /** Merges external manifest usage into the collector before provider defaults and
+     *  `allVariants` are finalized. */
+    merge(usage: Usage): void {
+        for (const entry of usage.components) {
+            const entryVariants = usage.variants?.[entry];
+            if (!entryVariants) {
+                this.use(entry, new Map(), ALL);
+                continue;
+            }
+            const rawRest = entryVariants["*"];
+            const rest: Values =
+                rawRest === undefined || rawRest.includes("*")
+                    ? ALL
+                    : new Set(rawRest);
+            const listed = new Map<string, Values>();
+            for (const [group, values] of Object.entries(entryVariants)) {
+                if (group === "*") continue;
+                listed.set(group, values.includes("*") ? ALL : new Set(values));
+            }
+            this.use(entry, listed, rest);
+        }
     }
 
     usage(): Usage {
@@ -990,7 +1013,6 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         };
     }
 
-    let usage = collector.usage();
     const warnings: string[] = [];
     const manifestVars = new Set<string>();
     const manifestKeepTokens = new Set<string>(collector.keepTokens);
@@ -1003,8 +1025,8 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             resolver.resolve(imp.specifier, imp.importer);
         }
         const resolved = resolver.result();
-        if (resolved.usages.length > 0) {
-            usage = mergeUsage(usage, ...resolved.usages);
+        for (const externalUsage of resolved.usages) {
+            collector.merge(externalUsage);
         }
         warnings.push(...resolved.warnings);
         for (const v of resolved.tokens.vars) manifestVars.add(v);
@@ -1012,6 +1034,8 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         if (resolved.tokens.runtimeTheme) manifestRuntimeTheme = true;
         if (resolved.tokens.dynamic) manifestDynamic = true;
     }
+
+    const usage = collector.usage();
 
     return {
         usage,

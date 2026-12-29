@@ -424,4 +424,97 @@ describe("consumer manifest resolution", () => {
             stringVariantFallback.warnings.some((w) => w.includes("variants")),
         ).toBe(true);
     });
+
+    it("prefers import over require manifest exports, validates raw token arrays, and applies provider defaults to manifest-only components", () => {
+        const root = makeApp({
+            "src/index.tsx": `
+                import { PureformProvider } from "@pureform/solid-web";
+                import { DualExport } from "@example/dual-manifest";
+                import { LibButton } from "@example/lib-button";
+                export const App = () => (
+                    <PureformProvider defaults={{ button: { variant: "tonal" } }}>
+                        <DualExport />
+                        <LibButton />
+                    </PureformProvider>
+                );
+            `,
+            "src/dynamic-defaults.tsx": `
+                import { PureformProvider } from "@pureform/solid-web";
+                import { LibButton } from "@example/lib-button";
+                export const App = (defaults: Record<string, unknown>) => (
+                    <PureformProvider defaults={defaults}>
+                        <LibButton />
+                    </PureformProvider>
+                );
+            `,
+            "node_modules/@example/dual-manifest/package.json": {
+                name: "@example/dual-manifest",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": {
+                        import: "./dist/esm.usage.json",
+                        require: "./dist/cjs.usage.json",
+                    },
+                },
+            },
+            "node_modules/@example/dual-manifest/dist/esm.usage.json": {
+                schemaVersion: 1,
+                exports: { ".": { components: ["dialog"] } },
+            },
+            "node_modules/@example/dual-manifest/dist/cjs.usage.json": {
+                schemaVersion: 1,
+                exports: { ".": { components: ["badge"] } },
+            },
+            "node_modules/@example/lib-button/package.json": {
+                name: "@example/lib-button",
+                type: "module",
+                exports: {
+                    ".": { import: "./dist/index.js" },
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/lib-button/dist/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["button"],
+                        variants: { button: { variant: [], "*": [] } },
+                    },
+                },
+            },
+            "bad-keep-tokens.usage.json": {
+                components: ["card"],
+                keepTokens: [42],
+            },
+            "bad-app-vars.usage.json": {
+                components: ["card"],
+                appVars: [123],
+            },
+        });
+
+        const staticRes = findUsage(root, join(root, ".pureform"), {
+            include: ["src/index.tsx"],
+        });
+        expect(staticRes.usage?.components).toEqual(["button", "dialog"]);
+        expect(staticRes.usage?.variants?.button?.variant).toEqual(["tonal"]);
+
+        const dynamicRes = findUsage(root, join(root, ".pureform"), {
+            include: ["src/dynamic-defaults.tsx"],
+        });
+        expect(dynamicRes.usage?.components).toEqual(["button"]);
+        expect(dynamicRes.usage?.variants).toEqual({});
+
+        for (const [file, field] of [
+            ["bad-keep-tokens.usage.json", "keepTokens"],
+            ["bad-app-vars.usage.json", "appVars"],
+        ] as const) {
+            const bad = findUsage(root, join(root, ".pureform"), {
+                include: ["src/index.tsx"],
+                usage: [file],
+            });
+            expect(bad.usage).toBeUndefined();
+            expect(bad.warnings.some((w) => w.includes(field))).toBe(true);
+        }
+    });
 });

@@ -134,42 +134,43 @@ const resolveExportTarget = (target: unknown): string | undefined => {
     return undefined;
 };
 
-/** Resolves `${pkg}/pureform.usage.json` from `importer`, supporting ESM-only conditional
- *  exports and falling back to `package.json#pureform.usage`. */
+/** Resolves `${pkg}/pureform.usage.json` from `importer`, preferring ESM/conditional
+ *  exports in declaration order, falling back to `package.json#pureform.usage` and
+ *  `createRequire().resolve`. */
 export const resolveManifestPath = (
     pkg: string,
     importer: string,
 ): string | undefined => {
+    const pkgJsonPath = findPackageJson(pkg, importer);
+    if (pkgJsonPath) {
+        try {
+            const pkgDir = dirname(pkgJsonPath);
+            const pkgJson = readJson(pkgJsonPath) as {
+                exports?: Record<string, unknown>;
+                pureform?: { usage?: unknown };
+            };
+            const manifestExport =
+                pkgJson?.exports?.[`./${USAGE_MANIFEST_FILENAME}`];
+            const exportTarget = resolveExportTarget(manifestExport);
+            if (exportTarget) {
+                const resolved = resolveBounded(pkgDir, exportTarget);
+                if (resolved) return resolved;
+            }
+            const usagePath = pkgJson?.pureform?.usage;
+            if (typeof usagePath === "string") {
+                const resolved = resolveBounded(pkgDir, usagePath);
+                if (resolved) return resolved;
+            }
+        } catch {
+            // Fall through to CommonJS resolution below.
+        }
+    }
     const req = createRequire(importer);
     try {
         return canonicalize(req.resolve(`${pkg}/${USAGE_MANIFEST_FILENAME}`));
     } catch {
-        // Fall through to conditional `exports` / `package.json#pureform.usage`.
+        return undefined;
     }
-    const pkgJsonPath = findPackageJson(pkg, importer);
-    if (!pkgJsonPath) return undefined;
-    try {
-        const pkgDir = dirname(pkgJsonPath);
-        const pkgJson = readJson(pkgJsonPath) as {
-            exports?: Record<string, unknown>;
-            pureform?: { usage?: unknown };
-        };
-        const manifestExport =
-            pkgJson?.exports?.[`./${USAGE_MANIFEST_FILENAME}`];
-        const exportTarget = resolveExportTarget(manifestExport);
-        if (exportTarget) {
-            const resolved = resolveBounded(pkgDir, exportTarget);
-            if (resolved) return resolved;
-        }
-        const usagePath = pkgJson?.pureform?.usage;
-        if (typeof usagePath === "string") {
-            const resolved = resolveBounded(pkgDir, usagePath);
-            if (resolved) return resolved;
-        }
-    } catch {
-        // Ignore unreadable package.json; handled by caller if needed.
-    }
-    return undefined;
 };
 
 /** Whether a `package.json` declares any `@pureform/*` binding package in dependencies or
@@ -448,6 +449,18 @@ export const loadUsageInput = (
         if (!validVariants) {
             throw new Error(
                 `pureform: invalid usage file at ${file}: "variants" must map component names to objects of string[] variant values.`,
+            );
+        }
+    }
+    for (const field of ["keepTokens", "appVars", "themes"] as const) {
+        const value = raw[field];
+        if (
+            value !== undefined &&
+            (!Array.isArray(value) ||
+                !value.every((v) => typeof v === "string"))
+        ) {
+            throw new Error(
+                `pureform: invalid usage file at ${file}: "${field}" must be a string[].`,
             );
         }
     }
