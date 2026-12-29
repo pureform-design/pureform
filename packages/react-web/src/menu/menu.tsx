@@ -802,39 +802,32 @@ function AutoSubmenu(props: { readonly value: string }): null {
     return null;
 }
 
-/** A drilled-in level's first row, highlighted as the level comes in, so the keys go on from
- *  there. */
-function HighlightOnDrill(props: {
-    readonly level: string;
-    readonly first: string | undefined;
-}): null {
-    const { api } = context.use("Content");
-    const { level, first } = props;
-    useEffect(() => {
-        if (level !== "" && first !== undefined) api.setHighlightedValue(first);
-        // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a new level moves the highlight
-    }, [level]);
-    return null;
-}
-
-/** A drilled menu's motion between levels: it notes the content's id for the step's start, and
- *  runs the step once the new level is drawn (`menuDrillTo`). */
+/** A drilled menu's motion between levels: it notes the content's id and highlight handle for the
+ *  step's start, and runs the step once the new level is drawn (`menuDrillTo`). */
 function DrillMotion(props: {
     readonly level: string;
     readonly contentId: RefObject<string | undefined>;
     readonly from: RefObject<MenuDrillSnapshot | undefined>;
+    readonly highlight: RefObject<((value: string) => void) | undefined>;
 }): null {
     const { api } = context.use("Content");
-    const { level, contentId, from } = props;
+    const { level, contentId, from, highlight } = props;
     const spring = springRoleVar(
         useComponentState().registry,
         "spatialDefault",
     );
-    // oxlint-disable-next-line react/immutability -- the content id and the drill snapshot are refs the drill step reads as it runs
-    contentId.current = api.getContentProps().id;
+    const id = api.getContentProps().id;
+    useLayoutEffect(() => {
+        contentId.current = id;
+        highlight.current = (value) => api.setHighlightedValue(value);
+        return () => {
+            contentId.current = undefined;
+            highlight.current = undefined;
+        };
+    }, [api, contentId, highlight, id]);
     useLayoutEffect(() => {
         const snapshot = from.current;
-        // oxlint-disable-next-line react/immutability -- the content id and the drill snapshot are refs the drill step reads as it runs
+        // oxlint-disable-next-line react/immutability -- the drill snapshot is a ref the drill step consumes as it runs
         from.current = undefined;
         if (!snapshot || !contentId.current) return;
         const content = document.getElementById(contentId.current);
@@ -896,6 +889,9 @@ function ReadyMade(props: MenuProps): ReactNode {
     }, [props.open]);
     const contentId = useRef<string | undefined>(undefined);
     const drillFrom = useRef<MenuDrillSnapshot | undefined>(undefined);
+    const drillHighlight = useRef<((value: string) => void) | undefined>(
+        undefined,
+    );
     const drillTo = (next: readonly string[], value: string) => {
         const content = contentId.current
             ? document.getElementById(contentId.current)
@@ -907,6 +903,15 @@ function ReadyMade(props: MenuProps): ReactNode {
                 ? menuDrillFrom(content, value, MENU_BACK_VALUE)
                 : menuDrillFrom(content, MENU_BACK_VALUE, path.at(-1)!);
         setPath(next);
+        // Highlight the drilled-in level's first row in the same render as `setPath` rather than
+        // relaying it in a post-paint effect.
+        if (next.length > 0) {
+            const target = menuDrillLevel(allItems, allGroups, next);
+            const first = target.submenu
+                ? MENU_BACK_VALUE
+                : target.items[0]?.value;
+            if (first !== undefined) drillHighlight.current?.(first);
+        }
     };
     const onSelect = (details: MenuSelectDetails) => {
         const next = drill
@@ -1018,19 +1023,12 @@ function ReadyMade(props: MenuProps): ReactNode {
                 ) : null}
                 <Positioner {...slot("positioner")}>
                     <Content {...slot("content")}>
-                        {drill ? (
+                        {drill || auto ? (
                             <DrillMotion
                                 level={path.join("\u0000")}
                                 contentId={contentId}
                                 from={drillFrom}
-                            />
-                        ) : null}
-                        {drill ? (
-                            <HighlightOnDrill
-                                level={path.join("\u0000")}
-                                first={
-                                    submenu ? MENU_BACK_VALUE : items[0]?.value
-                                }
+                                highlight={drillHighlight}
                             />
                         ) : null}
                         {submenu ? (
