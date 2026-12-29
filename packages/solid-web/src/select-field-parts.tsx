@@ -159,13 +159,27 @@ export function selectFieldParts<I extends SelectFieldItem>(
     }
 
     function ItemGroup(
-        props: SelectFieldPartProps & { readonly id: string },
+        props: SelectFieldPartProps & {
+            readonly id: string;
+            readonly labelled?: boolean | undefined;
+        },
     ): JSX.Element {
         const { menu, api } = context.use("ItemGroup");
-        const rest = omit(props, "unstyled", "id");
+        const rest = omit(props, "unstyled", "id", "labelled");
         return menu.render("itemGroup", {
             element: "div",
-            machine: () => api().getItemGroupProps({ id: props.id }),
+            machine: () => {
+                const groupProps = api().getItemGroupProps({ id: props.id });
+                if (
+                    props.labelled === false &&
+                    "aria-labelledby" in groupProps
+                ) {
+                    const { "aria-labelledby": _, ...unlabelled } =
+                        groupProps as Record<string, unknown>;
+                    return unlabelled;
+                }
+                return groupProps;
+            },
             unstyled: () => props.unstyled,
             props: rest,
         });
@@ -213,6 +227,36 @@ export function selectFieldParts<I extends SelectFieldItem>(
         );
     }
 
+    const itemPart = (
+        part:
+            | "itemLeading"
+            | "itemContent"
+            | "itemSupportingText"
+            | "itemTrailing"
+            | "itemTrailingText",
+        name: string,
+    ) =>
+        function ItemPart(props: SelectFieldIconProps): JSX.Element {
+            const { menu } = context.use(name);
+            itemContext.use(name);
+            const rest = omit(props, "unstyled", "mirror");
+            return menu.render(part, {
+                element: "span",
+                states: () => ({ mirrored: props.mirror }),
+                unstyled: () => props.unstyled,
+                props: rest,
+            });
+        };
+
+    const ItemLeading = itemPart("itemLeading", "ItemLeading");
+    const ItemContent = itemPart("itemContent", "ItemContent");
+    const ItemSupportingText = itemPart(
+        "itemSupportingText",
+        "ItemSupportingText",
+    );
+    const ItemTrailing = itemPart("itemTrailing", "ItemTrailing");
+    const ItemTrailingText = itemPart("itemTrailingText", "ItemTrailingText");
+
     function ItemLabel(props: SelectFieldPartProps): JSX.Element {
         const { menu, api } = context.use("ItemLabel");
         const { item } = itemContext.use("ItemLabel");
@@ -232,6 +276,11 @@ export function selectFieldParts<I extends SelectFieldItem>(
         ItemGroup,
         ItemGroupLabel,
         Item,
+        ItemLeading,
+        ItemContent,
         ItemLabel,
+        ItemSupportingText,
+        ItemTrailing,
+        ItemTrailingText,
     };
 }

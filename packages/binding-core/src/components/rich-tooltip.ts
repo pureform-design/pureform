@@ -10,6 +10,7 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Unstyled } from "../parts";
+import type { ReadyMadeActions, ReadyMadeTrigger } from "../trigger";
 import type { TooltipBehaviorProps } from "./tooltip";
 import { isInteractiveTooltip } from "./tooltip";
 
@@ -50,12 +51,14 @@ export const RICH_TOOLTIP_ROOT_PROPS = [
 
 /** What the ready-made rich tooltip renders inside Root, in the framework's node type. */
 export interface RichTooltipContentProps<Node> {
-    /** The trigger's label: rendered as a button only when given. */
-    readonly trigger?: Node;
+    /** What opens the tooltip: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     readonly subhead?: Node;
     readonly supportingText?: Node;
-    /** Text buttons. */
-    readonly actions?: Node;
+    /** Text buttons, or a render function `({ close }) => Node`. */
+    readonly actions?: ReadyMadeActions<Node> | undefined;
     /** Whether to draw a caret pointing at the trigger. @control */
     readonly caret?: boolean | undefined;
 }

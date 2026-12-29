@@ -60,6 +60,7 @@ export interface MenuOptionItemProps extends MenuItemProps {
 
 export interface MenuItemGroupProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
     readonly first?: boolean | undefined;
     readonly last?: boolean | undefined;
 }

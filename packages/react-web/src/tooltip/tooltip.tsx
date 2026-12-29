@@ -8,7 +8,6 @@
 import { tooltipOverlayAnatomy } from "@pureform/anatomy";
 import {
     isInteractiveTooltip,
-    isPresent,
     TOOLTIP_ROOT_PROPS,
     tooltipSelection,
 } from "@pureform/binding-core";
@@ -28,16 +27,16 @@ import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as tooltip from "@pureform/machines/tooltip";
 import { type ElementType, type ReactNode, useId } from "react";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
-import { useComponent, useSlotProps, asRoot } from "../parts";
+import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 import { useTooltipLongPress } from "./long-press";
 
 type Anatomy = typeof tooltipOverlayAnatomy;
@@ -108,13 +107,23 @@ function Root(props: TooltipRootProps): ReactNode {
 
 /** What the tooltip describes: it opens when the pointer rests on it or keyboard focus reaches
  *  it, and the trigger points `aria-describedby` at it while it's open. */
-function Trigger({ unstyled, as, ...props }: TooltipTriggerProps): ReactNode {
+function Trigger({
+    unstyled,
+    as,
+    render,
+    ...props
+}: TooltipTriggerProps & {
+    readonly render?:
+        | ((props: Record<string, unknown>) => ReactNode)
+        | undefined;
+}): ReactNode {
     const { scope, api, interactive } = context.use("Trigger");
     const longPress = useTooltipLongPress(api.setOpen, interactive);
     return scope.render("trigger", {
         element: "button",
         ref: longPress,
         as: as as ElementType | undefined,
+        render,
         machine: api.getTriggerProps(),
         unstyled,
         props,
@@ -211,13 +220,11 @@ function ReadyMade(props: TooltipProps): ReactNode {
     const slot = useSlotProps(props);
     return (
         <Root {...rootProps} {...(slot("root") as object)}>
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
                     <SupportingText {...slot("supportingText")}>

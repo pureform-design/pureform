@@ -163,44 +163,49 @@ describe("NavigationRail", () => {
         expect(header.textContent).toBe("Menu");
     });
 
-    it("draws one heading over each section's destinations, the rail's only", async () => {
-        const items = [
-            { ...ITEMS[0]!, section: "Mail" },
-            ITEMS[1]!,
-            { ...ITEMS[2]!, section: "Mail" },
-        ];
+    it("draws group headings, separators, group disabled, and badges on the rail", async () => {
         withRegistry(
-            <>
-                <NavigationRail aria-label="Main" items={items} expanded />
-                <NavigationBar aria-label="Bar" items={items} />
-            </>,
+            <NavigationRail
+                aria-label="Main"
+                expanded
+                items={[
+                    {
+                        kind: "group",
+                        label: "Mail",
+                        items: [{ ...ITEMS[0]!, badge: 3 }, ITEMS[2]!],
+                    },
+                    { kind: "separator" },
+                    {
+                        kind: "group",
+                        disabled: true,
+                        items: [ITEMS[1]!],
+                    },
+                ]}
+            />,
         );
         await settle();
-        const labels = document.querySelectorAll<HTMLElement>(
+        const root = byTestId(testIds.navigationRail.root);
+        const labels = root.querySelectorAll<HTMLElement>(
             '[data-part="section-label"]',
         );
         expect(labels).toHaveLength(1);
         expect(labels[0]!.textContent).toBe("Mail");
-        // The section's destinations sit together under it; the bar keeps its order.
-        const values = (root: string) =>
-            [
-                ...byTestId(root).querySelectorAll<HTMLElement>(
-                    '[data-part="item"]',
-                ),
-            ].map((item) => item.dataset["value"]);
-        expect(values(testIds.navigationRail.root)).toEqual([
-            "home",
-            "settings",
-            "search",
-        ]);
-        expect(values(testIds.navigationBar.root)).toEqual([
-            "home",
-            "search",
-            "settings",
-        ]);
         expect(labels[0]!.nextElementSibling!.getAttribute("data-value")).toBe(
             "home",
         );
+        const values = [
+            ...root.querySelectorAll<HTMLElement>('[data-part="item"]'),
+        ].map((item) => item.dataset["value"]);
+        expect(values).toEqual(["home", "settings", "search"]);
+        expect(root.querySelector('[data-scope="separator"]')).not.toBeNull();
+        expect(root.querySelector('[data-scope="badge"]')?.textContent).toBe(
+            "3",
+        );
+        expect(
+            root
+                .querySelector('[data-value="search"]')
+                ?.hasAttribute("data-disabled"),
+        ).toBe(true);
     });
 
     it("composes a section label over a run of destinations", async () => {

@@ -5,7 +5,8 @@ import {
     tilePosition,
 } from "@pureform/binding-core";
 import { menuGrouped, menuSelection } from "@pureform/binding-core";
-import { selectGroupedItems, selectItemGroups } from "@pureform/binding-core";
+import { flattenEntries } from "@pureform/binding-core";
+import type { CollectionEntry } from "@pureform/binding-core";
 import { describe, expect, it } from "vitest";
 
 import { listItemSelection } from "../index";
@@ -52,10 +53,10 @@ describe("list", () => {
 
 describe("menu", () => {
     it("is grouped when given groups, unless told", () => {
-        expect(menuGrouped({})).toBe(false);
-        expect(menuGrouped({ groups: [{ id: "a", items: [] }] })).toBe(true);
+        expect(menuGrouped([])).toBeUndefined();
+        expect(menuGrouped([{ kind: "group", id: "a", items: [] }])).toBe(true);
         expect(
-            menuGrouped({ grouped: false, groups: [{ id: "a", items: [] }] }),
+            menuGrouped([{ kind: "group", id: "a", items: [] }], false),
         ).toBe(false);
         expect(menuSelection({ vibrant: true })).toMatchObject({
             vibrant: true,
@@ -78,28 +79,31 @@ describe("menu", () => {
 });
 
 describe("select", () => {
-    it("groups its options in the order each group first appears", () => {
-        const items = [
+    it("flattens entry groups and separators in order, propagating group disabled", () => {
+        interface Option {
+            readonly value: string;
+            readonly label: string;
+            readonly disabled?: boolean | undefined;
+        }
+        const entries: readonly CollectionEntry<Option, string>[] = [
             { value: "a", label: "A" },
-            { value: "x", label: "X", group: "Fruit" },
-            { value: "y", label: "Y", group: "Veg" },
-            { value: "z", label: "Z", group: "Fruit" },
+            { kind: "separator" },
+            {
+                kind: "group",
+                label: "Fruit",
+                disabled: true,
+                items: [
+                    { value: "x", label: "X" },
+                    { value: "z", label: "Z" },
+                ],
+            },
         ];
         expect(
-            selectItemGroups(items).map((g) => [
-                g.group,
-                g.items.map((i) => i.value),
-            ]),
+            flattenEntries(entries).map((i) => [i.value, i.disabled]),
         ).toEqual([
-            [undefined, ["a"]],
-            ["Fruit", ["x", "z"]],
-            ["Veg", ["y"]],
-        ]);
-        expect(selectGroupedItems(items).map((i) => i.value)).toEqual([
-            "a",
-            "x",
-            "z",
-            "y",
+            ["a", undefined],
+            ["x", true],
+            ["z", true],
         ]);
     });
 });

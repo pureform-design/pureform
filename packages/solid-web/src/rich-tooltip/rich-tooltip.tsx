@@ -6,11 +6,13 @@
 import { richTooltipOverlayAnatomy } from "@pureform/anatomy";
 import {
     isInteractiveRichTooltip,
+    isPresent,
     RICH_TOOLTIP_CONTENT_PROPS,
     RICH_TOOLTIP_ROOT_PROPS,
     richTooltipSelection,
 } from "@pureform/binding-core";
 import type {
+    ReadyMadeActions,
     RichTooltipContentProps,
     RichTooltipRootOwnProps,
 } from "@pureform/binding-core";
@@ -37,16 +39,16 @@ import {
     Show,
 } from "solid-js";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { useTooltipLongPress } from "../tooltip/long-press";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof richTooltipOverlayAnatomy;
 
@@ -262,6 +264,23 @@ const READY_MADE_PROPS = [
     ...RICH_TOOLTIP_CONTENT_PROPS,
 ] as const;
 
+function ReadyMadeActions(props: {
+    readonly actions: () => ReadyMadeActions<JSX.Element>;
+    readonly slot: PartProps;
+}): JSX.Element {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...props.slot}>
+            {(() => {
+                const value = props.actions();
+                return typeof value === "function"
+                    ? value({ close: () => api().setOpen(false) })
+                    : value;
+            })()}
+        </Actions>
+    );
+}
+
 /** The ready-made tooltip: the trigger, drawn as a button, when given a label, and the tooltip
  *  with its subhead, text, and actions, each only when given, and, given `caret`, a caret. */
 function ReadyMade(props: RichTooltipProps): JSX.Element {
@@ -277,11 +296,11 @@ function ReadyMade(props: RichTooltipProps): JSX.Element {
     const actions = slots("actions");
     return (
         <Root {...own} {...root}>
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Positioner {...positioner}>
                 <Content {...content}>
                     <Present value={props.subhead}>
@@ -298,7 +317,10 @@ function ReadyMade(props: RichTooltipProps): JSX.Element {
                     </Present>
                     <Present value={props.actions}>
                         {(content) => (
-                            <Actions {...actions}>{content()}</Actions>
+                            <ReadyMadeActions
+                                actions={content}
+                                slot={actions}
+                            />
                         )}
                     </Present>
                     <Show when={props.caret}>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { overflowCount } from "../overflow";
 import {
+    toolbarEntriesSplit,
     toolbarKeyTarget,
     toolbarMenuItems,
     toolbarMenuSelect,
@@ -96,17 +97,62 @@ describe("toolbar", () => {
 
     it("moves the elements past the count into menu items, toggles as checkboxes", () => {
         const menu = toolbarMenuItems(items, 1);
-        expect(menu.map((item) => item.value)).toEqual(["italic", "link"]);
+        expect(
+            menu.map((item) => ("value" in item ? item.value : undefined)),
+        ).toEqual(["italic", "link"]);
         expect(menu[0]).toMatchObject({
             label: "Italic",
             leadingIcon: "I",
             disabled: true,
         });
-        expect(menu[0]?.type).toBeUndefined();
+        expect(
+            menu[0] && "type" in menu[0] ? menu[0].type : undefined,
+        ).toBeUndefined();
         expect(toolbarMenuItems(items, 0)[0]).toMatchObject({
             type: "checkbox",
             checked: true,
         });
+    });
+
+    it("splits grouped and separated toolbar entries cleanly across the overflow cut", () => {
+        const split = toolbarEntriesSplit(
+            [
+                { kind: "separator" },
+                { value: "bold", label: "Bold" },
+                { kind: "separator" },
+                {
+                    kind: "group",
+                    label: "Format",
+                    disabled: true,
+                    items: [
+                        { value: "italic", label: "Italic" },
+                        { value: "underline", label: "Underline" },
+                    ],
+                },
+                { kind: "separator" },
+            ],
+            2,
+        );
+        expect(split.flatItems.map((i) => [i.value, i.disabled])).toEqual([
+            ["bold", undefined],
+            ["italic", true],
+            ["underline", true],
+        ]);
+        expect(split.visible.map((t) => t.kind)).toEqual([
+            "item",
+            "separator",
+            "item",
+        ]);
+        expect(split.overflow).toEqual([
+            {
+                kind: "group",
+                label: "Format",
+                disabled: true,
+                items: [
+                    { value: "underline", label: "Underline", disabled: true },
+                ],
+            },
+        ]);
     });
 
     it("runs a chosen menu item's click", () => {

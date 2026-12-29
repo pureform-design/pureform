@@ -14,6 +14,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
 import type { Unstyled } from "../parts";
+import type { ReadyMadeActions, ReadyMadeTrigger } from "../trigger";
 import type { OverlayPositioning } from "./overlay";
 
 /** The popover's parts: `"root" | "trigger" | "positioner" | "content"` (the surface) `| "caret" |
@@ -86,14 +87,16 @@ export const POPOVER_ROOT_PROPS = [
 
 /** What the ready-made popover renders inside Root, in the framework's node type. */
 export interface PopoverContentProps<Node> {
-    /** The trigger's label: rendered as a button only when given. */
-    readonly trigger?: Node;
+    /** What opens the popover: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** The heading, which names the popover. Not `title`, which is the element's own attribute. */
     readonly heading?: Node;
     /** What the popover holds: text, or a filter's or a small form's controls. */
     readonly body?: Node;
-    /** Buttons, at the end. */
-    readonly actions?: Node;
+    /** Buttons, at the end, or a render function `({ close }) => Node`. */
+    readonly actions?: ReadyMadeActions<Node> | undefined;
     /** Whether to draw a caret pointing at the trigger. @control */
     readonly caret?: boolean | undefined;
 }

@@ -4,6 +4,8 @@
 // one. Each option is a list item marked with `aria-selected`, which its selected colors read.
 
 import type { Controllable } from "../controllable";
+import { flattenEntries } from "../entries";
+import type { CollectionEntry, EntryGroup } from "../entries";
 import type { InteractionSourceProps } from "./indication";
 import type { ListRootOwnProps } from "./list";
 import type { ListItemContentProps, ListItemVariantProps } from "./list-item";
@@ -64,10 +66,22 @@ export interface SelectionListItem<Node = unknown>
     readonly disabled?: boolean | undefined;
 }
 
+/** A group of options in a ready-made selection list, optionally preceded by a subheader label. */
+export type SelectionListGroup<Node = unknown> = EntryGroup<
+    SelectionListItem<Node>,
+    Node
+>;
+
+/** One entry in a ready-made selection list's `items`: an option, a group, or a separator. */
+export type SelectionListEntry<Node = unknown> = CollectionEntry<
+    SelectionListItem<Node>,
+    Node
+>;
+
 /** What the ready-made selection list renders inside Root. */
 export interface SelectionListContentProps<Node> {
-    /** The options, in order. */
-    readonly items?: readonly SelectionListItem<Node>[] | undefined;
+    /** The options, groups, and separators, in order. */
+    readonly items?: readonly SelectionListEntry<Node>[] | undefined;
 }
 
 /** The keys of `SelectionListContentProps`. */
@@ -82,15 +96,18 @@ export interface SelectionListOption {
     readonly disabled: boolean;
 }
 
-/** The listbox's collection items from the options: each with its typeahead text and whether
- *  it's disabled. */
+/** The listbox's collection items from the entries: flattens groups (propagating `group.disabled`)
+ *  and omits separators, each with its typeahead text and whether it's disabled. */
 export const selectionListOptions = (
-    items: readonly Pick<
-        SelectionListItem,
-        "value" | "textValue" | "headline" | "disabled"
+    items: readonly CollectionEntry<
+        Pick<
+            SelectionListItem,
+            "value" | "textValue" | "headline" | "disabled"
+        >,
+        unknown
     >[],
 ): SelectionListOption[] =>
-    items.map((item) => ({
+    flattenEntries(items).map((item) => ({
         value: item.value,
         label:
             item.textValue ??

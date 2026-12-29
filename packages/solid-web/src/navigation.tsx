@@ -13,11 +13,16 @@ import type {
     TestIdOverride,
 } from "@pureform/anatomy";
 import {
+    filterEntries,
+    flattenEntries,
+    isEntryGroup,
+    isEntrySeparator,
+    isPresent,
     NAVIGATION_CONTENT_PROPS,
     NAVIGATION_ITEM_PROPS,
     NAVIGATION_ROOT_PROPS,
-    navigationSections,
     navigationSelection,
+    resolveItemBadge,
 } from "@pureform/binding-core";
 import type {
     NavigationComponent,
@@ -26,6 +31,8 @@ import type {
     NavigationItem,
     NavigationItemOwnProps,
     NavigationModalProps,
+    NavigationRailEntry,
+    NavigationRailGroup,
     NavigationRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
@@ -63,13 +70,16 @@ import {
     createUniqueId,
     For,
     isStatic,
+    Match,
     omit,
     onCleanup,
     Show,
+    Switch,
     untrack,
     useContext,
 } from "solid-js";
 
+import { Badge } from "./badge";
 import { useControllable } from "./controllable";
 import { itemInteractionSources } from "./interaction";
 import type { ItemInteractionSources } from "./interaction";
@@ -79,6 +89,7 @@ import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "./parts";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
 import { useDirection } from "./provider";
+import { Separator } from "./separator";
 
 type Anatomy = typeof navigationBarAnatomy | typeof navigationRailAnatomy;
 
@@ -516,6 +527,8 @@ export function createNavigation<C extends NavigationComponent>(config: {
     function Destination(props: {
         readonly item: Accessor<NavigationItem<JSX.Element>>;
         readonly index: Accessor<number>;
+        readonly groupDisabled?: Accessor<boolean> | undefined;
+        readonly badgePlacement: Accessor<"anchored" | "flow">;
         readonly slots: SlotPropsOf<
             PartName<Anatomy>,
             NavigationInstances<JSX.Element>
@@ -529,11 +542,13 @@ export function createNavigation<C extends NavigationComponent>(config: {
             item: item(),
             selected: api().value === item().value,
         });
+        const badge = () =>
+            resolveItemBadge(item().badge, props.badgePlacement());
         return (
             <Item
                 value={item().value}
                 href={item().href}
-                disabled={item().disabled}
+                disabled={item().disabled || props.groupDisabled?.()}
                 interactionSource={item().interactionSource}
                 {...(slots("item", copy) as object)}
             >
@@ -545,13 +560,46 @@ export function createNavigation<C extends NavigationComponent>(config: {
                     >
                         {item().icon}
                     </OptionalIcon>
+                    <Show
+                        when={
+                            badge() && badge()!.placement === "anchored"
+                                ? badge()
+                                : undefined
+                        }
+                    >
+                        {(b) => (
+                            <Badge
+                                size={b().size}
+                                placement={b().placement}
+                                label={b().label}
+                            >
+                                {b().content}
+                            </Badge>
+                        )}
+                    </Show>
                 </Indicator>
                 <Label {...slots("label", copy)}>{item().label}</Label>
+                <Show
+                    when={
+                        badge() && badge()!.placement === "flow"
+                            ? badge()
+                            : undefined
+                    }
+                >
+                    {(b) => (
+                        <Badge
+                            size={b().size}
+                            placement={b().placement}
+                            label={b().label}
+                        >
+                            {b().content}
+                        </Badge>
+                    )}
+                </Show>
             </Item>
         );
     }
 
-    /** A ready-made destination's section label, when it has one: the rail's only. */
     /** The ready-made component: a destination per item, each with every part in the preset's
      *  structure, the icon only when given. */
     function ReadyMade(props: NavigationProps<C>): JSX.Element {
@@ -570,15 +618,24 @@ export function createNavigation<C extends NavigationComponent>(config: {
             "sectionLabel",
         );
         const modal = { scrim: slots("scrim"), dialog: slots("dialog") };
-        // The bar ignores `section`: its destinations stay in one run, in order.
-        const sections = createMemo(() =>
-            hasHeader
-                ? navigationSections(props.items ?? [])
-                : [{ group: undefined, items: props.items ?? [] }],
+        const entries = createMemo(() =>
+            filterEntries(
+                (props.items ??
+                    []) as readonly NavigationRailEntry<JSX.Element>[],
+            ),
         );
+        const flatItems = createMemo(() => flattenEntries(entries()));
         const indexes = createMemo(
-            () => new Map((props.items ?? []).map((item, at) => [item, at])),
+            () => new Map(flatItems().map((item, at) => [item.value, at])),
         );
+        const badgePlacement = (): "anchored" | "flow" => {
+            if (!hasHeader) return "anchored";
+            const rail = props as {
+                readonly expanded?: boolean | undefined;
+                readonly modal?: boolean | undefined;
+            };
+            return (rail.expanded ?? rail.modal) ? "flow" : "anchored";
+        };
         return (
             <ModalSlots value={modal}>
                 <Root {...own} {...root}>
@@ -594,33 +651,78 @@ export function createNavigation<C extends NavigationComponent>(config: {
                             )}
                         </Present>
                     </Show>
-                    <For each={sections()} keyed={false}>
-                        {(section) => (
-                            <>
-                                <Show when={section().group}>
-                                    {(name) => (
-                                        <SectionLabel {...sectionLabel}>
-                                            {name()}
-                                        </SectionLabel>
-                                    )}
-                                </Show>
-                                <For
-                                    each={section().items}
-                                    keyed={(
-                                        item: NavigationItem<JSX.Element>,
-                                    ) => item.value}
+                    <For each={entries()} keyed={false}>
+                        {(entry) => (
+                            <Switch
+                                fallback={
+                                    <Destination
+                                        item={() =>
+                                            entry() as NavigationItem<JSX.Element>
+                                        }
+                                        index={() =>
+                                            indexes().get(
+                                                (
+                                                    entry() as NavigationItem<JSX.Element>
+                                                ).value,
+                                            ) ?? 0
+                                        }
+                                        badgePlacement={badgePlacement}
+                                        slots={slots}
+                                    />
+                                }
+                            >
+                                <Match when={isEntrySeparator(entry())}>
+                                    <Show when={hasHeader}>
+                                        <Separator />
+                                    </Show>
+                                </Match>
+                                <Match
+                                    when={
+                                        isEntryGroup(entry())
+                                            ? (entry() as NavigationRailGroup<JSX.Element>)
+                                            : undefined
+                                    }
                                 >
-                                    {(item) => (
-                                        <Destination
-                                            item={item}
-                                            index={() =>
-                                                indexes().get(item()) ?? 0
-                                            }
-                                            slots={slots}
-                                        />
+                                    {(group) => (
+                                        <>
+                                            <Show
+                                                when={
+                                                    hasHeader &&
+                                                    isPresent(group().label)
+                                                }
+                                            >
+                                                <SectionLabel {...sectionLabel}>
+                                                    {group().label}
+                                                </SectionLabel>
+                                            </Show>
+                                            <For
+                                                each={group().items}
+                                                keyed={(
+                                                    item: NavigationItem<JSX.Element>,
+                                                ) => item.value}
+                                            >
+                                                {(item) => (
+                                                    <Destination
+                                                        item={item}
+                                                        index={() =>
+                                                            indexes().get(
+                                                                item().value,
+                                                            ) ?? 0
+                                                        }
+                                                        groupDisabled={() =>
+                                                            !!group().disabled
+                                                        }
+                                                        badgePlacement={
+                                                            badgePlacement
+                                                        }
+                                                        slots={slots}
+                                                    />
+                                                )}
+                                            </For>
+                                        </>
                                     )}
-                                </For>
-                            </>
+                                </Match>
+                            </Switch>
                         )}
                     </For>
                 </Root>

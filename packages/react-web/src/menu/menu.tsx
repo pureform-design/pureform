@@ -8,7 +8,10 @@
 import { menuOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    filterEntries,
     hasSubmenu,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
     MENU_BACK_VALUE,
     MENU_ITEM_PROPS,
@@ -22,11 +25,13 @@ import {
     menuSubmenuAdapt,
     menuSubmenuRoomOf,
     menuSubmenuMode,
+    segmentEntries,
     submenuPositioning,
 } from "@pureform/binding-core";
 import type {
     MenuBehaviorProps,
     MenuContentProps,
+    MenuEntry,
     MenuItem as MenuItemData,
     MenuInstances,
     MenuItemBehaviorProps,
@@ -75,7 +80,6 @@ import {
     useState,
 } from "react";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import {
     DropdownParentProvider,
@@ -86,13 +90,15 @@ import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
-import { useComponent, useSlotProps, asRoot } from "../parts";
+import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { useComponentState, useDirection } from "../provider";
+import { Separator } from "../separator";
+import { ReadyMadeTrigger } from "../trigger";
 
 function MenuSubmenuStartIcon(): ReactNode {
     return useIcon("menu", "submenuStart", {
@@ -160,6 +166,9 @@ export interface MenuPartProps extends PartProps {
  *  Button}`), which takes the rest of the props. */
 export interface MenuTriggerProps extends MenuPartProps {
     readonly as?: ElementType | undefined;
+    readonly render?:
+        | ((props: Record<string, unknown>) => ReactNode)
+        | undefined;
     readonly [prop: string]: unknown;
 }
 
@@ -180,6 +189,7 @@ export interface MenuItemProps
  *  `last` override that marking. */
 export interface MenuItemGroupProps extends MenuPartProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
     readonly first?: boolean | undefined;
     readonly last?: boolean | undefined;
 }
@@ -311,11 +321,17 @@ function Submenu(props: MenuRootProps): ReactNode {
 }
 
 /** The button that opens the menu: a click, Enter, Space, or the arrow keys up and down. */
-function Trigger({ unstyled, as, ...props }: MenuTriggerProps): ReactNode {
+function Trigger({
+    unstyled,
+    as,
+    render,
+    ...props
+}: MenuTriggerProps): ReactNode {
     const { scope, api } = context.use("Trigger");
     return scope.render("trigger", {
         element: "button",
         as: as as ElementType | undefined,
+        render,
         machine: api.getTriggerProps(),
         unstyled,
         props,
@@ -386,6 +402,7 @@ function Content({ unstyled, ...props }: MenuPartProps): ReactNode {
 function ItemGroup({
     unstyled,
     id,
+    labelled,
     first,
     last,
     ...props
@@ -393,7 +410,7 @@ function ItemGroup({
     const { scope, api } = context.use("ItemGroup");
     return scope.render("itemGroup", {
         element: "div",
-        machine: api.getItemGroupProps({ id, first, last }),
+        machine: api.getItemGroupProps({ id, labelled, first, last }),
         unstyled,
         props,
     });
@@ -595,6 +612,18 @@ export interface MenuItemEntryProps {
     readonly index?: number | undefined;
     /** How deep its submenu is, for a function of the row: `0` for the menu's own items. */
     readonly depth?: number | undefined;
+    /** An item's own `disabled` overridden by a disabled enclosing group. */
+    readonly groupDisabled?: boolean | undefined;
+}
+
+/** `Items`'s props: a level's entry union (`MenuEntry[]`), slot props, and whether groups draw as
+ *  tiles at this level. */
+export interface MenuItemsProps {
+    readonly items: readonly MenuEntry<ReactNode>[];
+    readonly slot?: MenuItemSlot | undefined;
+    readonly drill?: boolean | undefined;
+    readonly depth?: number | undefined;
+    readonly grouped?: boolean | undefined;
 }
 
 const NO_SLOT: MenuItemSlot = () => ({});
@@ -623,56 +652,159 @@ function ItemEntry({
     drill,
     index = 0,
     depth = 0,
+    groupDisabled,
 }: MenuItemEntryProps): ReactNode {
     const auto = useContext(AutoSubmenuContext);
     const slot = given as RowSlot;
-    const row = eachRow(slot) ? { item, index, depth } : undefined;
-    if (hasSubmenu(item) && (drill || auto?.drills.has(item.value))) {
+    const effective =
+        groupDisabled && !item.disabled ? { ...item, disabled: true } : item;
+    const row = eachRow(slot) ? { item: effective, index, depth } : undefined;
+    if (hasSubmenu(effective) && (drill || auto?.drills.has(effective.value))) {
         return (
             <Item
-                {...menuItemProps(item)}
+                {...menuItemProps(effective)}
                 closeOnSelect={false}
                 aria-haspopup="menu"
                 {...slot("item", row)}
             >
-                <ItemParts item={item} slot={slot} row={row} />
+                <ItemParts item={effective} slot={slot} row={row} />
                 <ItemTrailing mirror {...slot("itemTrailing", row)}>
                     <MenuSubmenuEndIcon />
                 </ItemTrailing>
             </Item>
         );
     }
-    if (hasSubmenu(item)) {
+    if (hasSubmenu(effective)) {
+        const subEntries = effective.items ?? [];
+        const subGrouped = menuGrouped(subEntries);
         return (
-            <Submenu defaultOpen={auto?.reopen === item.value || undefined}>
-                <AutoSubmenu value={item.value} />
+            <Submenu
+                defaultOpen={auto?.reopen === effective.value || undefined}
+                grouped={subGrouped}
+            >
+                <AutoSubmenu value={effective.value} />
                 <TriggerItem {...slot("item", row)}>
-                    <ItemParts item={item} slot={slot} row={row} />
+                    <ItemParts item={effective} slot={slot} row={row} />
                     <ItemTrailing mirror {...slot("itemTrailing", row)}>
                         <MenuSubmenuEndIcon />
                     </ItemTrailing>
                 </TriggerItem>
                 <Positioner {...slot("positioner")}>
                     <Content {...slot("content")}>
-                        {(item.items ?? []).map((entry, at) => (
-                            <ItemEntry
-                                key={entry.value}
-                                item={entry}
-                                slot={given}
-                                index={at}
-                                depth={depth + 1}
-                            />
-                        ))}
+                        <Items
+                            items={subEntries}
+                            slot={given}
+                            depth={depth + 1}
+                            grouped={subGrouped}
+                        />
                     </Content>
                 </Positioner>
             </Submenu>
         );
     }
     return (
-        <Item {...menuItemProps(item)} {...slot("item", row)}>
-            <ItemParts item={item} slot={slot} row={row} />
+        <Item {...menuItemProps(effective)} {...slot("item", row)}>
+            <ItemParts item={effective} slot={slot} row={row} />
         </Item>
     );
+}
+
+/** A menu level's entries (`MenuEntry[]`), handling groups, anonymous presentation tiles when
+ *  `grouped`, separators, and `group.disabled`. */
+function Items({
+    items,
+    slot: given = NO_SLOT,
+    drill,
+    depth = 0,
+    grouped,
+}: MenuItemsProps): ReactNode {
+    const slot = given as RowSlot;
+    const pruned = filterEntries(items);
+    if (grouped) {
+        const segments = segmentEntries(pruned);
+        return segments.map((segment, segIdx) => {
+            if (isEntrySeparator(segment)) {
+                return <Separator key={segment.key ?? `__sep-${segIdx}`} />;
+            }
+            const labelled = !segment.anonymous && isPresent(segment.label);
+            return (
+                <ItemGroup
+                    key={segment.id}
+                    {...slot("itemGroup")}
+                    id={segment.id}
+                    labelled={labelled}
+                    role={segment.anonymous ? "presentation" : undefined}
+                >
+                    {!segment.anonymous && isPresent(segment.label) ? (
+                        <ItemGroupLabel
+                            group={segment.id}
+                            {...slot("itemGroupLabel")}
+                        >
+                            {segment.label}
+                        </ItemGroupLabel>
+                    ) : null}
+                    {segment.items.map((item, index) => (
+                        <ItemEntry
+                            key={item.value}
+                            item={item}
+                            slot={given}
+                            drill={drill}
+                            index={index}
+                            depth={depth}
+                            groupDisabled={segment.disabled}
+                        />
+                    ))}
+                </ItemGroup>
+            );
+        });
+    }
+    return pruned.map((entry, entryIdx) => {
+        if (isEntrySeparator(entry)) {
+            return <Separator key={entry.key ?? `__sep-${entryIdx}`} />;
+        }
+        if (isEntryGroup(entry)) {
+            const labelled = isPresent(entry.label);
+            const groupId = entry.id ?? `__pf_group_${entryIdx}`;
+            return (
+                <ItemGroup
+                    key={groupId}
+                    {...slot("itemGroup")}
+                    id={groupId}
+                    labelled={labelled}
+                >
+                    {labelled ? (
+                        <ItemGroupLabel
+                            group={groupId}
+                            {...slot("itemGroupLabel")}
+                        >
+                            {entry.label}
+                        </ItemGroupLabel>
+                    ) : null}
+                    {entry.items.map((item, index) => (
+                        <ItemEntry
+                            key={item.value}
+                            item={item}
+                            slot={given}
+                            drill={drill}
+                            index={index}
+                            depth={depth}
+                            groupDisabled={entry.disabled}
+                        />
+                    ))}
+                </ItemGroup>
+            );
+        }
+        return (
+            <ItemEntry
+                key={entry.value}
+                item={entry}
+                slot={given}
+                drill={drill}
+                index={entryIdx}
+                depth={depth}
+            />
+        );
+    });
 }
 
 /** An item's parts from its data. */
@@ -857,8 +989,8 @@ export interface MenuProps
         SlotKeyedProps<Anatomy, never, MenuInstances<ReactNode>>,
         MenuContentProps<ReactNode> {}
 
-/** The ready-made menu: the trigger, drawn as a button, when given a label, and the menu with an
- *  item per entry of `items`, then a group per entry of `groups`. */
+/** The ready-made menu: the trigger (label/node in a button, render function, or `slotProps.trigger.as`),
+ *  and the menu with `items` (`MenuEntry[]`: items, groups, and separators). */
 function ReadyMade(props: MenuProps): ReactNode {
     const {
         className: _className,
@@ -867,7 +999,6 @@ function ReadyMade(props: MenuProps): ReactNode {
         trigger,
         contextTrigger,
         items: allItems = [],
-        groups: allGroups = [],
         submenu: submenuProp,
         container,
         ...rootProps
@@ -883,9 +1014,10 @@ function ReadyMade(props: MenuProps): ReactNode {
     const fits = useRef(new Map<string, SubmenuFit>());
     // The submenu item to open as a cascade once, when room returns to a drilled one.
     const [reopen, setReopen] = useState<string>();
-    const level = menuDrillLevel(allItems, allGroups, drill ? path : []);
-    const { items, groups, submenu } = level;
+    const level = menuDrillLevel(allItems, drill ? path : []);
+    const { entries: items, submenu } = level;
     const depth = drill ? level.depth : 0;
+    const levelGrouped = menuGrouped(items, rootProps.grouped);
     const back =
         submenu && eachRow(slot)
             ? { item: submenu, index: -1, depth }
@@ -917,18 +1049,18 @@ function ReadyMade(props: MenuProps): ReactNode {
         // Highlight the drilled-in level's first row in the same render as `setPath` rather than
         // relaying it in a post-paint effect.
         if (next.length > 0) {
-            const target = menuDrillLevel(allItems, allGroups, next);
+            const target = menuDrillLevel(allItems, next);
             const first = target.submenu
                 ? MENU_BACK_VALUE
-                : target.items[0]?.value;
+                : firstEntryValue(target.entries);
             if (first !== undefined) drillHighlight.current?.(first);
         }
     };
     const onSelect = (details: MenuSelectDetails) => {
         const next = drill
-            ? menuDrillPick(allItems, allGroups, path, details.value)
+            ? menuDrillPick(allItems, path, details.value)
             : drills.has(details.value)
-              ? menuDrillPathTo(allItems, allGroups, details.value)
+              ? menuDrillPathTo(allItems, details.value)
               : undefined;
         if (next) return drillTo(next, details.value);
         rootProps.onSelect?.(details);
@@ -943,7 +1075,7 @@ function ReadyMade(props: MenuProps): ReactNode {
                   drill: (value, now) => {
                       setDrills((before) => new Set(before).add(value));
                       const next = now
-                          ? menuDrillPathTo(allItems, allGroups, value)
+                          ? menuDrillPathTo(allItems, value)
                           : undefined;
                       if (next) drillTo(next, value);
                   },
@@ -1011,22 +1143,37 @@ function ReadyMade(props: MenuProps): ReactNode {
         }
         rootProps.onOpenChange?.(details);
     };
+    const backRow = submenu ? (
+        <Item
+            value={MENU_BACK_VALUE}
+            valueText={submenu.valueText}
+            closeOnSelect={false}
+            {...slot("item", back)}
+        >
+            <ItemLeading mirror {...slot("itemLeading", back)}>
+                <MenuSubmenuStartIcon />
+            </ItemLeading>
+            <ItemContent {...slot("itemContent", back)}>
+                <ItemLabel {...slot("itemLabel", back)}>
+                    {submenu.label}
+                </ItemLabel>
+            </ItemContent>
+        </Item>
+    ) : null;
     return (
         <AutoSubmenuContext.Provider value={autoSubmenu}>
             <Root
                 {...rootProps}
                 onSelect={onSelect}
                 onOpenChange={onOpenChange}
-                grouped={(!submenu && menuGrouped(props)) || undefined}
+                grouped={levelGrouped}
                 {...(slot("root") as object)}
             >
-                {isPresent(trigger) ? (
-                    <Trigger
-                        as={Button}
-                        label={trigger}
-                        {...asRoot(slot("trigger"))}
-                    />
-                ) : null}
+                <ReadyMadeTrigger
+                    trigger={trigger}
+                    slot={slot("trigger")}
+                    part={Trigger}
+                />
                 {isPresent(contextTrigger) ? (
                     <ContextTrigger {...slot("contextTrigger")}>
                         {contextTrigger}
@@ -1040,9 +1187,7 @@ function ReadyMade(props: MenuProps): ReactNode {
                                 first={
                                     submenu
                                         ? MENU_BACK_VALUE
-                                        : (items[0]?.value ??
-                                          groups.find((g) => g.items.length > 0)
-                                              ?.items[0]?.value)
+                                        : firstEntryValue(items)
                                 }
                                 level={path.join("\u0000")}
                                 contentId={contentId}
@@ -1050,69 +1195,45 @@ function ReadyMade(props: MenuProps): ReactNode {
                                 highlight={drillHighlight}
                             />
                         ) : null}
-                        {submenu ? (
-                            // The row that goes back out, headed by the submenu's item.
-                            <Item
-                                value={MENU_BACK_VALUE}
-                                valueText={submenu.valueText}
-                                closeOnSelect={false}
-                                {...slot("item", back)}
-                            >
-                                <ItemLeading
-                                    mirror
-                                    {...slot("itemLeading", back)}
-                                >
-                                    <MenuSubmenuStartIcon />
-                                </ItemLeading>
-                                <ItemContent {...slot("itemContent", back)}>
-                                    <ItemLabel {...slot("itemLabel", back)}>
-                                        {submenu.label}
-                                    </ItemLabel>
-                                </ItemContent>
-                            </Item>
-                        ) : null}
-                        {items.map((item, index) => (
-                            <ItemEntry
-                                key={item.value}
-                                item={item}
-                                slot={slot}
-                                drill={drill}
-                                index={index}
-                                depth={depth}
-                            />
-                        ))}
-                        {groups.map((group) => (
+                        {backRow && levelGrouped ? (
                             <ItemGroup
-                                key={group.id}
                                 {...slot("itemGroup")}
-                                id={group.id}
+                                id="__back"
+                                labelled={false}
+                                role="presentation"
                             >
-                                {isPresent(group.label) ? (
-                                    <ItemGroupLabel
-                                        group={group.id}
-                                        {...slot("itemGroupLabel")}
-                                    >
-                                        {group.label}
-                                    </ItemGroupLabel>
-                                ) : null}
-                                {group.items.map((item, index) => (
-                                    <ItemEntry
-                                        key={item.value}
-                                        item={item}
-                                        slot={slot}
-                                        drill={drill}
-                                        index={index}
-                                        depth={depth}
-                                    />
-                                ))}
+                                {backRow}
                             </ItemGroup>
-                        ))}
+                        ) : (
+                            backRow
+                        )}
+                        <Items
+                            items={items}
+                            slot={slot}
+                            drill={drill}
+                            depth={depth}
+                            grouped={levelGrouped}
+                        />
                     </Content>
                 </Positioner>
             </Root>
         </AutoSubmenuContext.Provider>
     );
 }
+
+const firstEntryValue = (
+    entries: readonly MenuEntry<ReactNode>[],
+): string | undefined => {
+    for (const entry of entries) {
+        if (isEntrySeparator(entry)) continue;
+        if (isEntryGroup(entry)) {
+            if (entry.items.length > 0) return entry.items[0]!.value;
+            continue;
+        }
+        return entry.value;
+    }
+    return undefined;
+};
 
 /** Material's menu. Use it ready-made, `<Menu trigger="Edit" items={[{ value: "cut", label:
  *  "Cut" }, …]} onSelect={…} />`, or compose its parts under `Menu.Root`: `Trigger` (`as={Button}`
@@ -1135,6 +1256,7 @@ export const Menu = Object.assign(ReadyMade, {
     Item,
     TriggerItem,
     ItemEntry,
+    Items,
     ItemLeading,
     ItemContent,
     ItemLabel,

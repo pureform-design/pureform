@@ -5,8 +5,8 @@
 
 import type { ComponentAnatomy } from "@pureform/anatomy";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
-import { presentProps } from "@pureform/binding-web";
-import type { ReactNode } from "react";
+import { markMenuGroupEdges, presentProps } from "@pureform/binding-web";
+import { useCallback, type ReactNode } from "react";
 
 import type { ItemInteractionSources } from "./interaction";
 import type { PartContext } from "./part-context";
@@ -144,9 +144,22 @@ export function selectFieldParts<I extends SelectFieldItem>(
 
     function Content({ unstyled, ...props }: SelectFieldPartProps): ReactNode {
         const { menu, api, presence } = context.use("Content");
+        const ref = useCallback(
+            (element: HTMLElement | null) => {
+                presence.ref(element);
+                if (!element) return undefined;
+                const stop = markMenuGroupEdges(element);
+                return () => {
+                    stop();
+                    presence.ref(null);
+                };
+            },
+            // oxlint-disable-next-line react-hooks/exhaustive-deps -- presence.ref is the stable callback; presence itself is new each render
+            [presence.ref],
+        );
         return menu.render("root", {
             element: "div",
-            ref: presence.ref,
+            ref,
             machine: presentProps(api.getContentProps(), presence.present),
             unstyled,
             props,
@@ -156,12 +169,23 @@ export function selectFieldParts<I extends SelectFieldItem>(
     function ItemGroup({
         unstyled,
         id,
+        labelled = true,
         ...props
-    }: SelectFieldPartProps & { readonly id: string }): ReactNode {
+    }: SelectFieldPartProps & {
+        readonly id: string;
+        readonly labelled?: boolean | undefined;
+    }): ReactNode {
         const { menu, api } = context.use("ItemGroup");
+        const groupProps = api.getItemGroupProps({ id }) as Record<
+            string,
+            unknown
+        >;
+        const machine = labelled
+            ? groupProps
+            : { ...groupProps, "aria-labelledby": undefined };
         return menu.render("itemGroup", {
             element: "div",
-            machine: api.getItemGroupProps({ id }),
+            machine,
             unstyled,
             props,
         });
@@ -221,6 +245,29 @@ export function selectFieldParts<I extends SelectFieldItem>(
         });
     }
 
+    const itemPart = (
+        part:
+            | "itemLeading"
+            | "itemContent"
+            | "itemSupportingText"
+            | "itemTrailing"
+            | "itemTrailingText",
+        name: string,
+    ) =>
+        function ItemPart({
+            unstyled,
+            mirror,
+            ...props
+        }: SelectFieldIconProps): ReactNode {
+            const { menu } = context.use(name);
+            return menu.render(part, {
+                element: "span",
+                states: { mirrored: mirror },
+                unstyled,
+                props,
+            });
+        };
+
     return {
         ...field,
         Positioner,
@@ -228,6 +275,14 @@ export function selectFieldParts<I extends SelectFieldItem>(
         ItemGroup,
         ItemGroupLabel,
         Item,
+        ItemLeading: itemPart("itemLeading", "ItemLeading"),
+        ItemContent: itemPart("itemContent", "ItemContent"),
         ItemLabel,
+        ItemSupportingText: itemPart(
+            "itemSupportingText",
+            "ItemSupportingText",
+        ),
+        ItemTrailing: itemPart("itemTrailing", "ItemTrailing"),
+        ItemTrailingText: itemPart("itemTrailingText", "ItemTrailingText"),
     };
 }

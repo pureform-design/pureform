@@ -8,6 +8,7 @@ import { tabsCompositeAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
     isPresent,
+    resolveItemBadge,
     TABS_ROOT_PROPS,
     tabsDefaultValue,
     tabsHaveIcons,
@@ -45,6 +46,7 @@ import {
     useState,
 } from "react";
 
+import { Badge } from "../badge";
 import { useControllable } from "../controllable";
 import { FadeThrough } from "../fade-through/fade-through";
 import type { FadeThroughProps } from "../fade-through/fade-through";
@@ -407,6 +409,21 @@ function ReadyMadeTabs(
                                     {item.label}
                                 </Label>
                             ) : null}
+                            {(() => {
+                                const badge = resolveItemBadge(
+                                    item.badge,
+                                    isPresent(item.icon) ? "anchored" : "flow",
+                                );
+                                return badge ? (
+                                    <Badge
+                                        size={badge.size}
+                                        placement={badge.placement}
+                                        label={badge.label}
+                                    >
+                                        {badge.content}
+                                    </Badge>
+                                ) : null;
+                            })()}
                             <Indicator {...slot("indicator", tab)} />
                         </Tab>
                     );

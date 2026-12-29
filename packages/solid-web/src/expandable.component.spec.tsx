@@ -199,12 +199,64 @@ describe("Tree", () => {
             [...rows[0]!.children]
                 .map((el) => el.getAttribute("data-pf-part"))
                 .filter(Boolean),
-        ).toEqual(["leading", "text", "indicator"]);
+        ).toEqual(["leading", "content", "indicator"]);
         expect(all(t.indicator!)).toHaveLength(1);
         expect(all(t.group!)[0]!.hidden).toBe(true);
         expect(rows[3]!.getAttribute("role")).toBe("treeitem");
         expect(branch.tabIndex).toBe(0);
         expect(rows[3]!.tabIndex).toBe(-1);
+    });
+
+    it("renders supportingText inside content and trailing before the branch indicator", async () => {
+        withRegistry(() => (
+            <Tree
+                aria-label="Files"
+                items={[
+                    {
+                        value: "src",
+                        label: "src",
+                        supportingText: "2 files",
+                        trailing: "12 KB",
+                        children: [
+                            {
+                                value: "index",
+                                label: "index.ts",
+                                supportingText: "Entry point",
+                                trailing: "4 KB",
+                            },
+                        ],
+                    },
+                ]}
+                defaultExpandedValue={["src"]}
+            />
+        ));
+        await settle();
+        const [branchRow, leafRow] = all(t.node!);
+        expect(
+            [...branchRow!.children]
+                .map((el) => el.getAttribute("data-pf-part"))
+                .filter(Boolean),
+        ).toEqual(["content", "trailing", "indicator"]);
+        expect(
+            [
+                ...branchRow!.querySelector('[data-pf-part="content"]')!
+                    .children,
+            ].map((el) => el.getAttribute("data-pf-part")),
+        ).toEqual(["text", "supporting-text"]);
+        expect(
+            branchRow!.querySelector('[data-pf-part="supporting-text"]')!
+                .textContent,
+        ).toBe("2 files");
+        expect(
+            branchRow!.querySelector('[data-pf-part="trailing"]')!.textContent,
+        ).toBe("12 KB");
+        expect(
+            leafRow!.querySelector('[data-pf-part="supporting-text"]')!
+                .textContent,
+        ).toBe("Entry point");
+        expect(
+            leafRow!.querySelector('[data-pf-part="trailing"]')!.textContent,
+        ).toBe("4 KB");
     });
 
     it("expands with the right arrow and walks the rows by direction, selecting with Enter", async () => {

@@ -4,6 +4,26 @@
 // `@pureform/binding-web`.
 
 export {
+    filterEntries,
+    flattenEntries,
+    hasEntryGroups,
+    isEntryGroup,
+    isEntrySeparator,
+    segmentEntries,
+} from "./entries";
+export type {
+    CollectionEntry,
+    EntryGroup,
+    EntrySegment,
+    EntrySeparator,
+} from "./entries";
+export { hasSlotAs } from "./trigger";
+export type {
+    ReadyMadeActions,
+    ReadyMadeOverlayActions,
+    ReadyMadeTrigger,
+} from "./trigger";
+export {
     BUTTON_CONTENT_PROPS,
     BUTTON_ROOT_PROPS,
     buttonSelection,
@@ -109,6 +129,8 @@ export {
 export type {
     SelectionListBehaviorProps,
     SelectionListContentProps,
+    SelectionListEntry,
+    SelectionListGroup,
     SelectionListItem,
     SelectionListOption,
     SelectionListRootOwnProps,
@@ -334,6 +356,8 @@ export {
 } from "./components/list";
 export type {
     ListContentProps,
+    ListEntry,
+    ListGroup,
     ListItemData,
     ListOwnVariantProps,
     ListPart,
@@ -392,12 +416,14 @@ export type {
     MenuBehaviorProps,
     MenuContentProps,
     MenuElementIds,
+    MenuEntry,
     MenuGroup,
     MenuItem,
     MenuItemBehaviorProps,
     MenuPart,
     MenuRootOwnProps,
     MenuSelectDetails,
+    MenuSeparator,
     MenuSubmenu,
     MenuSubmenuBox,
     MenuSubmenuRoom,
@@ -407,7 +433,6 @@ export {
     NAVIGATION_CONTENT_PROPS,
     NAVIGATION_ITEM_PROPS,
     NAVIGATION_ROOT_PROPS,
-    navigationSections,
     navigationSelection,
 } from "./components/navigation";
 export type {
@@ -421,6 +446,8 @@ export type {
     NavigationItemOwnProps,
     NavigationModalProps,
     NavigationPart,
+    NavigationRailEntry,
+    NavigationRailGroup,
     NavigationRailVariantProps,
     NavigationRootOwnProps,
     NavigationVariantProps,
@@ -460,14 +487,15 @@ export {
     SELECT_CONTENT_PROPS,
     SELECT_INPUT_LABEL_PROPS,
     SELECT_ROOT_PROPS,
+    flattenSelectEntries,
     fromSelectList,
-    selectSummary,
-    toSelectList,
-    selectGroupedItems,
-    selectItemGroups,
+    segmentSelectEntries,
+    selectHasGroups,
     selectMenuSelection,
     selectSelection,
+    selectSummary,
     selectSupportingTextId,
+    toSelectList,
 } from "./components/select";
 export {
     AUTOCOMPLETE_ROOT_PROPS,
@@ -482,7 +510,9 @@ export {
 export type {
     AutocompleteBehaviorProps,
     AutocompleteElementIds,
+    AutocompleteEntry,
     AutocompleteFilter,
+    AutocompleteGroup,
     AutocompleteItem,
     AutocompleteMenuPart,
     AutocompletePart,
@@ -569,8 +599,9 @@ export type {
     SelectBehaviorProps,
     SelectContentProps,
     SelectElementIds,
+    SelectEntry,
+    SelectGroup,
     SelectItem,
-    SelectItemGroup,
     SelectMenuPart,
     SelectPart,
     SelectPositioning,
@@ -589,6 +620,7 @@ export {
     TOOLBAR_CONTENT_PROPS,
     TOOLBAR_OVERFLOW_LABEL,
     TOOLBAR_ROOT_PROPS,
+    toolbarEntriesSplit,
     toolbarKeyTarget,
     toolbarMenuItems,
     toolbarMenuPositioning,
@@ -599,10 +631,13 @@ export {
 } from "./components/toolbar";
 export type {
     ToolbarContentProps,
+    ToolbarEntry,
+    ToolbarGroup,
     ToolbarItem,
     ToolbarPart,
     ToolbarRootOwnProps,
     ToolbarVariantProps,
+    ToolbarVisibleToken,
 } from "./components/toolbar";
 export {
     TABLE_CONTENT_PROPS,
@@ -892,6 +927,7 @@ export {
     NATIVE_SELECT_ATTRIBUTE_PROPS,
     NATIVE_SELECT_CONTENT_PROPS,
     NATIVE_SELECT_ROOT_PROPS,
+    flattenNativeSelectEntries,
     nativeSelectGroups,
     nativeSelectSelection,
     nativeSelectValue,
@@ -901,6 +937,9 @@ export {
 export type {
     NativeSelectBehaviorProps,
     NativeSelectContentProps,
+    NativeSelectEntry,
+    NativeSelectGroup,
+    NativeSelectGroupRun,
     NativeSelectItem,
     NativeSelectPart,
     NativeSelectRootOwnProps,
@@ -1074,11 +1113,14 @@ export {
     BADGE_ROOT_PROPS,
     badgeRootProps,
     badgeSelection,
+    resolveItemBadge,
 } from "./components/badge";
 export type {
     BadgePart,
     BadgeRootOwnProps,
     BadgeVariantProps,
+    ItemBadge,
+    ResolvedItemBadge,
 } from "./components/badge";
 export {
     AVATAR_ROOT_PROPS,
@@ -1249,20 +1291,26 @@ export type {
     SearchBarVariantProps,
 } from "./components/search-bar";
 export {
+    flattenSearchViewEntries,
     opensSearchView,
     SEARCH_VIEW_COLLECTION,
     SEARCH_VIEW_CONTENT_PROPS,
     SEARCH_VIEW_ROOT_PROPS,
     searchViewCarriedKey,
+    searchViewHasGroups,
     searchViewLabel,
     searchViewMatches,
     searchViewMenuSelection,
     searchViewSelection,
+    segmentSearchViewEntries,
 } from "./components/search-view";
 export type {
     SearchViewBehaviorProps,
     SearchViewContentProps,
     SearchViewElementIds,
+    SearchViewEntry,
+    SearchViewFilter,
+    SearchViewGroup,
     SearchViewItem,
     SearchViewItemPart,
     SearchViewPart,

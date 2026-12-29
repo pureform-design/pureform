@@ -11,9 +11,13 @@ import {
 } from "@pureform/anatomy";
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
+    filterEntries,
+    flattenEntries,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
-    navigationSections,
     navigationSelection,
+    resolveItemBadge,
     tabsHaveIcons,
     tabsSelection,
 } from "@pureform/binding-core";
@@ -25,6 +29,7 @@ import type {
     NavigationItem,
     NavigationItemInstance,
     NavigationModalProps,
+    NavigationRailEntry,
     NavigationVariantProps,
     TabsItem,
     TabsVariantProps,
@@ -63,6 +68,7 @@ import {
 import { PortalHost } from "./portal-host";
 import { useDirection, useEngine } from "./provider";
 import { resolveText } from "./resolve-text";
+import { Badge, Separator } from "./single-part";
 import { Scrim } from "./single-part";
 import {
     useNativeScrimSlots,
@@ -220,6 +226,21 @@ function TabImpl(props: TabProps): ReactNode {
                         {item.label}
                     </v.label.Text>
                 ) : null}
+                {(() => {
+                    const badge = resolveItemBadge(
+                        item.badge,
+                        isPresent(item.icon) ? "anchored" : "flow",
+                    );
+                    return badge ? (
+                        <Badge
+                            size={badge.size}
+                            placement={badge.placement}
+                            label={badge.label}
+                        >
+                            {badge.content}
+                        </Badge>
+                    ) : null;
+                })()}
                 <v.indicator.View
                     {...slot.props("indicator")}
                     pointerEvents="none"
@@ -421,7 +442,9 @@ export type NavigationProps<C extends NavigationComponent> =
             : unknown) &
         IndicationProps &
         NativeSlotProps<NavigationHosts, NavigationInstances<ReactNode>> & {
-            readonly items: readonly NavigationItem<ReactNode>[];
+            readonly items: C extends "navigationRail"
+                ? readonly NavigationRailEntry<ReactNode>[]
+                : readonly NavigationItem<ReactNode>[];
             /** Disables every destination. */
             readonly disabled?: boolean | undefined;
             /** The current destination's value. Controlled when defined. */
@@ -452,6 +475,7 @@ interface DestinationProps {
     readonly testId: TestIdOverride<NavigationPart> | undefined;
     /** Every destination is disabled. */
     readonly disabled: boolean;
+    readonly badgePlacement: "anchored" | "flow";
     readonly selected: boolean;
     readonly onPick: (value: string) => void;
 }
@@ -533,6 +557,21 @@ function DestinationImpl(props: DestinationProps): ReactNode {
                         {item.icon}
                     </IconSlot>
                 </v.icon.View>
+                {(() => {
+                    const badge = resolveItemBadge(
+                        item.badge,
+                        props.badgePlacement,
+                    );
+                    return badge && badge.placement === "anchored" ? (
+                        <Badge
+                            size={badge.size}
+                            placement={badge.placement}
+                            label={badge.label}
+                        >
+                            {badge.content}
+                        </Badge>
+                    ) : null;
+                })()}
                 {indication.layer(selected)}
             </v.indicator.View>
             <v.label.Text
@@ -543,6 +582,21 @@ function DestinationImpl(props: DestinationProps): ReactNode {
             >
                 {item.label}
             </v.label.Text>
+            {(() => {
+                const badge = resolveItemBadge(
+                    item.badge,
+                    props.badgePlacement,
+                );
+                return badge && badge.placement === "flow" ? (
+                    <Badge
+                        size={badge.size}
+                        placement={badge.placement}
+                        label={badge.label}
+                    >
+                        {badge.content}
+                    </Badge>
+                ) : null;
+            })()}
         </v.item.Pressable>
     );
 }
@@ -554,11 +608,16 @@ function NavigationImpl<C extends NavigationComponent>(
 ): ReactNode {
     const nativeSlots = useNativeSlotReader(props.name);
     const slot = nativeSlots(props);
+    const entries = filterEntries(
+        props.items as readonly NavigationRailEntry<ReactNode>[],
+    );
+    const flatItems = flattenEntries(entries);
+    const indexByValue = new Map(flatItems.map((item, at) => [item.value, at]));
     const machineId = useId();
     const service = useMachine(navigation.machine, {
         id: machineId,
         value: props.value,
-        defaultValue: props.defaultValue ?? props.items[0]?.value ?? "",
+        defaultValue: props.defaultValue ?? flatItems[0]?.value ?? "",
         onValueChange: (details) => {
             if (details.value !== null) {
                 props.onValueChange?.({ value: details.value });
@@ -582,6 +641,32 @@ function NavigationImpl<C extends NavigationComponent>(
         props.name,
         selection,
     );
+    const isRail = props.name === "navigationRail";
+    const rail = props as {
+        readonly expanded?: boolean | undefined;
+        readonly modal?: boolean | undefined;
+    };
+    const badgePlacement: "anchored" | "flow" =
+        isRail && (rail.expanded ?? rail.modal) ? "flow" : "anchored";
+    const renderDestination = (
+        item: NavigationItem<ReactNode>,
+        groupDisabled?: boolean,
+    ) => (
+        <Destination
+            slot={slot}
+            key={item.value}
+            name={props.name}
+            item={item}
+            index={indexByValue.get(item.value) ?? -1}
+            selection={selection}
+            indication={props.indication}
+            testId={props.testId as TestIdOverride<NavigationPart>}
+            disabled={props.disabled === true || groupDisabled === true}
+            badgePlacement={badgePlacement}
+            selected={value === item.value}
+            onPick={pick}
+        />
+    );
     return (
         <v.root.View
             {...slot.props("root")}
@@ -596,7 +681,7 @@ function NavigationImpl<C extends NavigationComponent>(
                 props.testId as TestIdOverride<NavigationPart>,
             )}
         >
-            {props.name === "navigationRail" &&
+            {isRail &&
             isPresent((props as { readonly header?: ReactNode }).header) ? (
                 <v.header.View
                     {...slot.props("header")}
@@ -614,44 +699,38 @@ function NavigationImpl<C extends NavigationComponent>(
                     )}
                 </v.header.View>
             ) : null}
-            {(props.name === "navigationRail"
-                ? navigationSections(props.items)
-                : [{ group: undefined, items: props.items }]
-            ).map((section, index) => (
-                <Fragment key={section.group ?? `#${index}`}>
-                    {section.group === undefined ? null : (
-                        <v.sectionLabel.Text
-                            {...slot.props("sectionLabel")}
-                            selectable={false}
-                            style={slot.style("sectionLabel", s.sectionLabel)}
-                            testID={testIdOf(
-                                navigationRailAnatomy,
-                                "sectionLabel",
-                                props.testId as TestIdOverride<RailPart>,
+            {entries.map((entry, index) => {
+                if (isEntrySeparator(entry)) {
+                    return isRail ? <Separator key={`sep-${index}`} /> : null;
+                }
+                if (isEntryGroup(entry)) {
+                    return (
+                        <Fragment key={entry.id ?? `group-${index}`}>
+                            {isRail && isPresent(entry.label) ? (
+                                <v.sectionLabel.Text
+                                    {...slot.props("sectionLabel")}
+                                    selectable={false}
+                                    style={slot.style(
+                                        "sectionLabel",
+                                        s.sectionLabel,
+                                    )}
+                                    testID={testIdOf(
+                                        navigationRailAnatomy,
+                                        "sectionLabel",
+                                        props.testId as TestIdOverride<RailPart>,
+                                    )}
+                                >
+                                    {entry.label as ReactNode}
+                                </v.sectionLabel.Text>
+                            ) : null}
+                            {entry.items.map((item) =>
+                                renderDestination(item, entry.disabled),
                             )}
-                        >
-                            {section.group}
-                        </v.sectionLabel.Text>
-                    )}
-                    {section.items.map((item) => (
-                        <Destination
-                            slot={slot}
-                            key={item.value}
-                            name={props.name}
-                            item={item}
-                            index={props.items.indexOf(item)}
-                            selection={selection}
-                            indication={props.indication}
-                            testId={
-                                props.testId as TestIdOverride<NavigationPart>
-                            }
-                            disabled={props.disabled === true}
-                            selected={value === item.value}
-                            onPick={pick}
-                        />
-                    ))}
-                </Fragment>
-            ))}
+                        </Fragment>
+                    );
+                }
+                return renderDestination(entry);
+            })}
         </v.root.View>
     );
 }

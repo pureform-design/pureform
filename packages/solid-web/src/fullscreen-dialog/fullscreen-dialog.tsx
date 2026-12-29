@@ -32,9 +32,10 @@ import { dialogParts } from "../dialog-parts";
 import { CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
-import { createSlotProps, asRoot, Present } from "../parts";
+import { asControl, createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
+import { ReadyMadeTrigger } from "../trigger";
 
 function FullscreenDialogCloseIcon(): JSX.Element {
     const icon = useIcon("fullscreenDialog", "close", {
@@ -168,16 +169,15 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
     const body = slots("body");
     return (
         <Root {...own} {...root}>
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Positioner {...positioner}>
                 <Content {...content}>
                     <Header {...header}>
                         <CloseTrigger
-                            as={IconButton}
                             aria-label={props.closeLabel ?? "Close"}
                             icon={
                                 <Present
@@ -185,7 +185,7 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
                                     fallback={<FullscreenDialogCloseIcon />}
                                 />
                             }
-                            {...asRoot(closeTrigger)}
+                            {...asControl(closeTrigger, IconButton)}
                         />
                         <Present value={props.headline}>
                             {(content) => (
@@ -195,10 +195,9 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
                         <Present value={props.confirmAction}>
                             {(label) => (
                                 <ConfirmAction
-                                    as={Button}
                                     variant="text"
                                     label={label()}
-                                    {...asRoot(confirmAction)}
+                                    {...asControl(confirmAction, Button)}
                                 />
                             )}
                         </Present>

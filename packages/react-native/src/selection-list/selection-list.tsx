@@ -4,6 +4,11 @@
 
 import { listAnatomy } from "@pureform/anatomy";
 import {
+    filterEntries,
+    flattenEntries,
+    isEntryGroup,
+    isEntrySeparator,
+    isPresent,
     listItemPosition,
     listSelection,
     selectionListDefaults,
@@ -12,6 +17,7 @@ import type {
     ListPart,
     ListInstances,
     SelectionListContentProps,
+    SelectionListEntry,
     SelectionListItem,
     SelectionListRootOwnProps,
 } from "@pureform/binding-core";
@@ -25,6 +31,7 @@ import { ListDefaults, ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import type { ListItemDefaults } from "../list/list";
 import { testIdOf, withEngine } from "../parts";
+import { Separator } from "../separator";
 import { useNativeSlotReader } from "../slot-props";
 import type { NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -33,6 +40,7 @@ import { useComponentSlots } from "../styles";
 export interface SelectionListHosts {
     readonly root: "View";
     readonly item: "View";
+    readonly subheader: "Text";
 }
 
 export interface SelectionListProps
@@ -48,6 +56,86 @@ export interface SelectionListProps
     readonly listItemProps?: ListItemDefaults | undefined;
 }
 
+type SelectionListRenderRow =
+    | {
+          readonly kind: "subheader";
+          readonly key: string;
+          readonly label: ReactNode;
+      }
+    | { readonly kind: "separator"; readonly key: string }
+    | {
+          readonly kind: "item";
+          readonly item: SelectionListItem<ReactNode>;
+          readonly index: number;
+          readonly runIndex: number;
+          readonly runLength: number;
+          readonly groupDisabled: boolean;
+      };
+
+const buildSelectionListRows = (
+    input: readonly SelectionListEntry<ReactNode>[],
+): SelectionListRenderRow[] => {
+    const entries = filterEntries(input);
+    const rows: SelectionListRenderRow[] = [];
+    let itemIndex = 0;
+    let i = 0;
+    while (i < entries.length) {
+        const entry = entries[i]!;
+        if (isEntrySeparator(entry)) {
+            rows.push({ kind: "separator", key: `__pf_sep_${i}` });
+            i++;
+            continue;
+        }
+        if (isEntryGroup(entry)) {
+            if (isPresent(entry.label)) {
+                rows.push({
+                    kind: "subheader",
+                    key: entry.id ?? `__pf_grp_${i}`,
+                    label: entry.label,
+                });
+            }
+            const runLength = entry.items.length;
+            const groupDisabled = Boolean(entry.disabled);
+            for (let r = 0; r < runLength; r++) {
+                const item = entry.items[r]!;
+                rows.push({
+                    kind: "item",
+                    item,
+                    index: itemIndex,
+                    runIndex: r,
+                    runLength,
+                    groupDisabled,
+                });
+                itemIndex++;
+            }
+            i++;
+            continue;
+        }
+        const runStart = i;
+        while (
+            i < entries.length &&
+            !isEntrySeparator(entries[i]!) &&
+            !isEntryGroup(entries[i]!)
+        ) {
+            i++;
+        }
+        const runLength = i - runStart;
+        for (let r = 0; r < runLength; r++) {
+            const item = entries[runStart + r] as SelectionListItem<ReactNode>;
+            rows.push({
+                kind: "item",
+                item,
+                index: itemIndex,
+                runIndex: r,
+                runLength,
+                groupDisabled: false,
+            });
+            itemIndex++;
+        }
+    }
+    return rows;
+};
+
 function SelectionListImpl(props: SelectionListProps): ReactNode {
     const nativeSlots = useNativeSlotReader("list");
     const { styles: s, views: v } = useComponentSlots<ListPart>(
@@ -59,7 +147,9 @@ function SelectionListImpl(props: SelectionListProps): ReactNode {
         () => ({ density, selectedColor, leadingType }),
         [density, selectedColor, leadingType],
     );
-    const items = props.items ?? [];
+    const entries = useMemo(() => props.items ?? [], [props.items]);
+    const items = useMemo(() => flattenEntries(entries), [entries]);
+    const rows = useMemo(() => buildSelectionListRows(entries), [entries]);
     const { selectionMode, deselectable } = selectionListDefaults(props);
     const collection = useMemo(
         () =>
@@ -106,31 +196,36 @@ function SelectionListImpl(props: SelectionListProps): ReactNode {
                 style={slot.style("root", s.root)}
                 testID={id("root")}
             >
-                {items.map(
-                    (
-                        {
-                            value: key,
-                            textValue: _textValue,
-                            disabled,
-                            ...item
-                        },
-                        index,
-                    ) => (
+                {rows.map((row) => {
+                    if (row.kind === "subheader") {
+                        return (
+                            <v.subheader.Text
+                                {...slot.props("subheader")}
+                                key={row.key}
+                                style={slot.style("subheader", s.subheader)}
+                                testID={id("subheader")}
+                            >
+                                {row.label}
+                            </v.subheader.Text>
+                        );
+                    }
+                    if (row.kind === "separator") {
+                        return <Separator key={row.key} />;
+                    }
+                    const {
+                        value: key,
+                        textValue: _textValue,
+                        disabled,
+                        ...item
+                    } = row.item;
+                    const instance = each
+                        ? { index: row.index, item: row.item }
+                        : undefined;
+                    return (
                         <v.item.View
-                            {...slot.props(
-                                "item",
-                                each
-                                    ? { index, item: items[index]! }
-                                    : undefined,
-                            )}
+                            {...slot.props("item", instance)}
                             key={key}
-                            style={slot.style(
-                                "item",
-                                s.item,
-                                each
-                                    ? { index, item: items[index]! }
-                                    : undefined,
-                            )}
+                            style={slot.style("item", s.item, instance)}
                             testID={id("item")}
                         >
                             <ListItem
@@ -143,20 +238,24 @@ function SelectionListImpl(props: SelectionListProps): ReactNode {
                                 // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- ListItem's `selected` sets the option's selected state
                                 role="option"
                                 selected={value.includes(key)}
-                                disabled={disabled || props.disabled}
+                                disabled={
+                                    Boolean(disabled) ||
+                                    row.groupDisabled ||
+                                    props.disabled
+                                }
                                 onPress={() => press(key)}
                                 position={
                                     item.position ??
                                     listItemPosition(
-                                        index,
-                                        items.length,
+                                        row.runIndex,
+                                        row.runLength,
                                         segmented,
                                     )
                                 }
                             />
                         </v.item.View>
-                    ),
-                )}
+                    );
+                })}
             </v.root.View>
         </ListDefaults>
     );

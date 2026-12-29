@@ -11,9 +11,10 @@ import type {
 import {
     isPresent,
     isUnstyled,
+    menuGrouped,
     TOOLBAR_OVERFLOW_LABEL,
     TOOLBAR_ROOT_PROPS,
-    toolbarMenuItems,
+    toolbarEntriesSplit,
     toolbarMenuPositioning,
     toolbarMenuSelect,
     toolbarOverflowTestId,
@@ -21,6 +22,7 @@ import {
     toolbarSelection,
 } from "@pureform/binding-core";
 import type {
+    CollectionEntry,
     MenuItem,
     MenuScopeInstances,
     ToolbarContentProps,
@@ -40,7 +42,7 @@ import type {
     KeyboardEvent,
     ReactNode,
 } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "../button";
 import { MoreIcon } from "../glyphs";
@@ -54,6 +56,7 @@ import { omitProps } from "../props";
 import type { PartProps } from "../props";
 import { ProvidedTokens } from "../provided-tokens";
 import { useComponentState, useDirection } from "../provider";
+import { Separator } from "../separator";
 
 /** Root's props: the variants and tokens, `overflow`, `testId`, `as`, and the element's own
  *  props. Name the toolbar with `aria-label` or `aria-labelledby`. */
@@ -125,10 +128,13 @@ type MenuInnerProps = MenuScopeProps<
 
 const NO_MENU_PROPS: MenuInnerProps = {};
 
-/** One element of the ready-made toolbar, as data, with its own customizing props over the defaults
+/** One action of the ready-made toolbar, as data, with its own customizing props over the defaults
  *  for its kind (`iconButtonProps` with an icon, `buttonProps` without). */
-export type ToolbarEntry = ToolbarItem<ReactNode> &
+export type ToolbarAction = ToolbarItem<ReactNode> &
     Omit<ButtonDefaults & IconButtonDefaults, "testId">;
+
+/** One entry in the ready-made toolbar's `items`: an action, a group of actions, or a separator. */
+export type ToolbarEntry = CollectionEntry<ToolbarAction, ReactNode>;
 
 /** The ready-made toolbar's props: Root's, with `className`, `style` and `slotProps` keyed by the
  *  toolbar's own part (`root`), the elements as data, and the defaults of the buttons it draws:
@@ -161,7 +167,7 @@ function Element({
     buttonProps,
     iconButtonProps,
 }: {
-    readonly item: ToolbarEntry;
+    readonly item: ToolbarAction;
     readonly hidden: boolean;
     readonly buttonProps: ButtonDefaults | undefined;
     readonly iconButtonProps: IconButtonDefaults | undefined;
@@ -262,25 +268,46 @@ function ReadyMade(props: ToolbarProps): ReactNode {
         });
         return () => watcher.stop();
     }, [overflow, vertical, props.items]);
-    const shown = count ?? items.length;
+    const { flatItems: allItems } = toolbarEntriesSplit<ReactNode>(
+        items,
+        Number.POSITIVE_INFINITY,
+    );
+    const shown = count ?? allItems.length;
+    const split = toolbarEntriesSplit<ReactNode>(items, shown);
+    const visibleSepIndices = new Set<number>();
+    for (let i = 0; i < split.visible.length; i += 1) {
+        const tok = split.visible[i]!;
+        const next = split.visible[i + 1];
+        if (tok.kind === "separator" && next?.kind === "item") {
+            visibleSepIndices.add(next.index);
+        }
+    }
+    const separatorProps = {
+        orientation: vertical ? "horizontal" : "vertical",
+    } as const;
     const overflowing =
-        overflow && (count === undefined || shown < items.length);
+        overflow && (count === undefined || shown < allItems.length);
     return (
         <Root {...rootProps} {...(slot("root") as object)} ref={root}>
-            {items.map((item, index) => (
-                <Element
-                    key={item.value}
-                    item={item}
-                    buttonProps={buttonProps}
-                    iconButtonProps={iconButtonProps}
-                    hidden={overflow && index >= shown}
-                />
+            {allItems.map((item, index) => (
+                <Fragment key={item.value}>
+                    {visibleSepIndices.has(index) ? (
+                        <Separator {...separatorProps} />
+                    ) : null}
+                    <Element
+                        item={item as ToolbarAction}
+                        buttonProps={buttonProps}
+                        iconButtonProps={iconButtonProps}
+                        hidden={overflow && index >= shown}
+                    />
+                </Fragment>
             ))}
             {overflow ? (
                 <Menu.Root
                     testId={menuProps.testId}
                     unstyled={menuProps.unstyled}
                     tokens={menuProps.tokens}
+                    grouped={menuGrouped(split.overflow)}
                     {...menuRoot}
                     {...{ [OVERFLOW]: "" }}
                     style={
@@ -308,16 +335,11 @@ function ReadyMade(props: ToolbarProps): ReactNode {
                     />
                     <Menu.Positioner {...menuSlot("positioner")}>
                         <Menu.Content {...menuSlot("content")}>
-                            {toolbarMenuItems(items, shown).map(
-                                (item, index) => (
-                                    <Menu.ItemEntry
-                                        key={item.value}
-                                        item={item}
-                                        index={index}
-                                        slot={menuSlot}
-                                    />
-                                ),
-                            )}
+                            <Menu.Items
+                                items={split.overflow}
+                                slot={menuSlot}
+                                grouped={menuGrouped(split.overflow)}
+                            />
                         </Menu.Content>
                     </Menu.Positioner>
                 </Menu.Root>

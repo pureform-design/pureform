@@ -32,6 +32,7 @@ export interface ComboboxWebApi<T = unknown> extends combobox.Api<T> {
     readonly getContentProps: () => Record<string, unknown>;
     readonly getItemGroupProps: (props: {
         readonly id: string;
+        readonly labelled?: boolean | undefined;
     }) => Record<string, unknown>;
     readonly getItemGroupLabelProps: (props: {
         readonly htmlFor: string;
@@ -547,12 +548,19 @@ export function connectComboboxWeb<T = unknown>(
             });
         },
 
-        getItemGroupProps({ id }: { readonly id: string }) {
+        getItemGroupProps({
+            id,
+            labelled,
+        }: {
+            readonly id: string;
+            readonly labelled?: boolean | undefined;
+        }) {
             return normalize({
                 id: api.itemGroupId(id),
                 role: "group",
                 dir: api.dir,
-                "aria-labelledby": api.itemGroupLabelId(id),
+                "aria-labelledby":
+                    labelled === false ? undefined : api.itemGroupLabelId(id),
                 "data-scope": "combobox",
                 "data-part": "item-group",
             });

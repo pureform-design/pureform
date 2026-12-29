@@ -199,7 +199,7 @@ describe("Tree", () => {
             [...rows[0]!.children]
                 .map((el) => el.getAttribute("data-pf-part"))
                 .filter(Boolean),
-        ).toEqual(["leading", "text", "indicator"]);
+        ).toEqual(["leading", "content", "indicator"]);
         expect(all(t.indicator!)).toHaveLength(1);
         expect(all(t.group!)[0]!.hidden).toBe(true);
         expect(rows[3]!.getAttribute("role")).toBe("treeitem");

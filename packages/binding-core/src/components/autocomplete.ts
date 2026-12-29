@@ -12,20 +12,34 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
+import { filterEntries } from "../entries";
 import type { Unstyled } from "../parts";
 import type { IndicationProps } from "./indication";
-import type { SelectItem, SelectPositioning } from "./select";
+import { flattenSelectEntries } from "./select";
+import type {
+    SelectEntry,
+    SelectGroup,
+    SelectItem,
+    SelectPositioning,
+} from "./select";
 import type { VariantProp } from "./variants";
 
 /** The autocomplete's parts: the select's field, without the hidden select. */
 export type AutocompletePart = PartName<typeof autocompleteAnatomy>;
 
 /** The parts of the list of suggestions: `"positioner" | "root"` (the list,
- *  `Autocomplete.Content`) `| "itemGroup" | "itemGroupLabel" | "item" | "itemLabel"`. */
+ *  `Autocomplete.Content`) `| "itemGroup" | "itemGroupLabel" | "item" | "itemLeading" |
+ *  "itemContent" | "itemLabel" | "itemSupportingText" | "itemTrailing" | "itemTrailingText"`. */
 export type AutocompleteMenuPart = PartName<typeof autocompleteMenuAnatomy>;
 
 /** One suggestion, as data: the select's option. */
-export type AutocompleteItem = SelectItem;
+export type AutocompleteItem<Node = unknown> = SelectItem<Node>;
+
+/** A group of suggestions, optionally titled and/or disabled. */
+export type AutocompleteGroup<Node = unknown> = SelectGroup<Node>;
+
+/** One entry in a ready-made autocomplete's `items`: a suggestion, a group, or a separator. */
+export type AutocompleteEntry<Node = unknown> = SelectEntry<Node>;
 
 /** The autocomplete's variant groups and instance tokens, as the select's. */
 export interface AutocompleteVariantProps {
@@ -53,23 +67,25 @@ export interface AutocompleteElementIds {
 }
 
 /** Which suggestions match the typed text. */
-export type AutocompleteFilter = (
-    item: AutocompleteItem,
+export type AutocompleteFilter<Node = unknown> = (
+    item: AutocompleteItem<Node>,
     inputValue: string,
 ) => boolean;
 
 /** What the combobox machine takes from Root's props. `value` is the chosen suggestion's, or
  *  `null`; `inputValue` is the typed text; `open` is the list's. */
-export interface AutocompleteBehaviorProps
+export interface AutocompleteBehaviorProps<Node = unknown>
     extends
         Controllable<"value", string | null>,
         Controllable<"inputValue", string>,
         Controllable<"open", boolean> {
-    /** Every suggestion, in order; the list shows those `filter` keeps. */
-    readonly items?: readonly AutocompleteItem[] | undefined;
+    /** Every suggestion, in order: plain items, `{ kind: "group", label?, items }`, and
+     *  `{ kind: "separator" }`; the list shows those `filter` keeps (pruning empty groups and
+     *  collapsing stray separators). */
+    readonly items?: readonly AutocompleteEntry<Node>[] | undefined;
     /** Which suggestions the typed text keeps. `false` keeps all (the app filters `items`).
      *  @default labels containing the text, ignoring case */
-    readonly filter?: AutocompleteFilter | false | undefined;
+    readonly filter?: AutocompleteFilter<Node> | false | undefined;
     /** Keep text that matches no suggestion. @default true @control */
     readonly allowCustomValue?: boolean | undefined;
     /** Open the list when the input is clicked, not only when typing. @default false @control */
@@ -93,10 +109,10 @@ export interface AutocompleteBehaviorProps
 }
 
 /** Everything Root takes for itself, besides the element's own props and `as`. */
-export interface AutocompleteRootOwnProps
+export interface AutocompleteRootOwnProps<Node = unknown>
     extends
         AutocompleteVariantProps,
-        AutocompleteBehaviorProps,
+        AutocompleteBehaviorProps<Node>,
         IndicationProps {
     /** A prefix for every part's test id (`city` → `city-input`), or the field's ids by part. */
     readonly testId?: TestIdOverride<AutocompletePart> | undefined;
@@ -154,12 +170,16 @@ export const autocompleteSelection = (
     tokens: props.tokens,
 });
 
-/** The list's registry selection: the menu's, in the autocomplete's focusColor and density. */
+/** The list's registry selection: the menu's, in the autocomplete's focusColor, density, and
+ *  grouped state. */
 export const autocompleteMenuSelection = (
-    props: AutocompleteVariantProps,
+    props: AutocompleteVariantProps & {
+        readonly grouped?: boolean | undefined;
+    },
 ): Selection<"menu"> => ({
     selectedColor: props.focusColor as Selection<"menu">["selectedColor"],
     density: props.density as Selection<"menu">["density"],
+    ...(props.grouped ? { grouped: true } : {}),
 });
 
 /** Labels containing the typed text, ignoring case: the default filter. */
@@ -168,15 +188,21 @@ export const containsFilter: AutocompleteFilter = (item, inputValue) =>
         .toLocaleLowerCase()
         .includes(inputValue.trim().toLocaleLowerCase());
 
-/** The suggestions the list shows for the typed text. */
-export const autocompleteMatches = (
-    items: readonly AutocompleteItem[],
+/** The suggestions the list shows for the typed text, filtering items and pruning empty groups
+ *  and redundant separators. */
+export const autocompleteMatches = <Node = unknown>(
+    entries: readonly AutocompleteEntry<Node>[],
     inputValue: string,
-    filter: AutocompleteFilter | false | undefined,
-): AutocompleteItem[] =>
+    filter: AutocompleteFilter<Node> | false | undefined,
+): AutocompleteEntry<Node>[] =>
     filter === false
-        ? [...items]
-        : items.filter((item) => (filter ?? containsFilter)(item, inputValue));
+        ? [...entries]
+        : filterEntries(entries, (item) =>
+              (filter ?? (containsFilter as AutocompleteFilter<Node>))(
+                  item,
+                  inputValue,
+              ),
+          );
 
 /** The supporting text's id: the given one, else built from the machine's id. */
 export const autocompleteSupportingTextId = (
@@ -192,13 +218,15 @@ export const autocompleteFilterText = (details: {
 }): string => (details.reason === "input-change" ? details.inputValue : "");
 
 /** The input's text to start with: the given one, else the label of the chosen suggestion. */
-export const autocompleteInitialText = (
+export const autocompleteInitialText = <Node = unknown>(
     props: Pick<
-        AutocompleteBehaviorProps,
+        AutocompleteBehaviorProps<Node>,
         "items" | "value" | "defaultValue" | "defaultInputValue"
     >,
 ): string | undefined => {
     if (props.defaultInputValue !== undefined) return props.defaultInputValue;
     const value = props.value !== undefined ? props.value : props.defaultValue;
-    return props.items?.find((item) => item.value === value)?.label;
+    return flattenSelectEntries(props.items).find(
+        (item) => item.value === value,
+    )?.label;
 };

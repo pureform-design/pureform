@@ -31,9 +31,10 @@ import { dialogParts } from "../dialog-parts";
 import { CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
-import { useSlotProps, asRoot } from "../parts";
+import { asControl, useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof fullscreenDialogOverlayAnatomy;
 
@@ -157,18 +158,15 @@ function ReadyMade(props: FullscreenDialogProps): ReactNode {
     const slot = useSlotProps(props);
     return (
         <Root {...rootProps} {...(slot("root") as object)}>
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
                     <Header {...slot("header")}>
                         <CloseTrigger
-                            as={IconButton}
                             aria-label={closeLabel ?? "Close"}
                             icon={
                                 isPresent(closeIcon) ? (
@@ -177,7 +175,7 @@ function ReadyMade(props: FullscreenDialogProps): ReactNode {
                                     <FullscreenDialogCloseIcon />
                                 )
                             }
-                            {...asRoot(slot("closeTrigger") as object)}
+                            {...asControl(slot("closeTrigger"), IconButton)}
                         />
                         {isPresent(headline) ? (
                             <Headline {...slot("headline")}>
@@ -186,10 +184,9 @@ function ReadyMade(props: FullscreenDialogProps): ReactNode {
                         ) : null}
                         {isPresent(confirmAction) ? (
                             <ConfirmAction
-                                as={Button}
                                 variant="text"
                                 label={confirmAction}
-                                {...asRoot(slot("confirmAction") as object)}
+                                {...asControl(slot("confirmAction"), Button)}
                             />
                         ) : null}
                     </Header>

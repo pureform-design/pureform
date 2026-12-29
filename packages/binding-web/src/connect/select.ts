@@ -18,7 +18,10 @@ export interface SelectWebApi<T = unknown> extends select.Api<T> {
     getPositionerProps(): Record<string, unknown>;
     getContentProps(): Record<string, unknown>;
     getHiddenSelectProps(): Record<string, unknown>;
-    getItemGroupProps(props: { readonly id: string }): Record<string, unknown>;
+    getItemGroupProps(props: {
+        readonly id: string;
+        readonly labelled?: boolean | undefined;
+    }): Record<string, unknown>;
     getItemGroupLabelProps(props: {
         readonly htmlFor: string;
     }): Record<string, unknown>;
@@ -397,12 +400,13 @@ export function connectSelectWeb<T = unknown>(
             });
         },
 
-        getItemGroupProps({ id: groupId }) {
+        getItemGroupProps({ id: groupId, labelled }) {
             return normalize({
                 id: itemGroupId(groupId),
                 role: "group",
                 dir,
-                "aria-labelledby": itemGroupLabelId(groupId),
+                "aria-labelledby":
+                    labelled === false ? undefined : itemGroupLabelId(groupId),
                 "data-scope": "select",
                 "data-part": "item-group",
                 "data-disabled": dataAttr(api.disabled),

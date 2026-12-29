@@ -11,6 +11,7 @@ import type {
     TestIdOverride,
 } from "@pureform/anatomy";
 import {
+    hasSlotAs,
     isIconPart,
     isPerInstance,
     isUnstyled,
@@ -123,6 +124,10 @@ export interface RenderOptions extends PartOptions {
     readonly element: ElementType;
     /** The user's `as`: another element or a component (`as={Link}`) to render instead. */
     readonly as?: ElementType | undefined;
+    /** A direct render callback `(props) => ReactNode`, called without changing element identity. */
+    readonly render?:
+        | ((props: Record<string, unknown>) => ReactNode)
+        | undefined;
     /** A ref of the component's own, alongside the user's. */
     readonly ref?: Ref<HTMLElement> | undefined;
     /** The source of the item this part belongs to, for a composite's parts that show an item's
@@ -186,6 +191,9 @@ export const mergeRefs =
 
 interface PartElementProps {
     readonly tag: ElementType;
+    readonly render?:
+        | ((props: Record<string, unknown>) => ReactNode)
+        | undefined;
     readonly props: PartProps;
     readonly icon: boolean;
     readonly ownRef: Ref<HTMLElement> | undefined;
@@ -254,6 +262,7 @@ export function useStableMergedRefs<T>(
 
 function PartElement({
     tag,
+    render,
     props,
     icon,
     ownRef,
@@ -268,7 +277,9 @@ function PartElement({
         ownRef,
         userRef,
     );
-    const node = createElement(tag, { ...props, ref }, children);
+    const node = render
+        ? render({ ...props, ref })
+        : createElement(tag, { ...props, ref }, children);
     if (!icon) return node;
     return <IconPartContext value={element}>{node}</IconPartContext>;
 }
@@ -281,6 +292,7 @@ interface IndicatedPartElementProps extends PartElementProps {
 // hover or press forwarded from another origin marked on it.
 function IndicatedPartElement({
     tag,
+    render,
     props,
     icon,
     ownRef,
@@ -305,9 +317,11 @@ function IndicatedPartElement({
     const holds = indication.roles.some(({ entry, role }) =>
         holdsLayer(indication.scope.entries[entry], role),
     );
-    const node = holds
-        ? createElement(tag, merged, layer, children)
-        : createElement(tag, merged, children);
+    const node = render
+        ? render(merged)
+        : holds
+          ? createElement(tag, merged, layer, children)
+          : createElement(tag, merged, children);
     if (!icon) return node;
     return <IconPartContext value={element}>{node}</IconPartContext>;
 }
@@ -347,8 +361,19 @@ const createPartScope = <A extends ComponentAnatomy>(
                       children?: ReactNode;
                       ref?: Ref<HTMLElement>;
                       as?: ElementType;
+                      render?: (props: Record<string, unknown>) => ReactNode;
                   }
                 | undefined;
+            const renderFn = renderOptions.render ?? user?.render;
+            const cleanProps =
+                user?.render && user
+                    ? Object.fromEntries(
+                          Object.entries(user).filter(([k]) => k !== "render"),
+                      )
+                    : renderOptions.props;
+            const cleanOptions = user?.render
+                ? { ...renderOptions, props: cleanProps }
+                : renderOptions;
             const providerAs = providerPartAs(
                 anatomy,
                 part,
@@ -372,7 +397,8 @@ const createPartScope = <A extends ComponentAnatomy>(
                 return (
                     <IndicatedPartElement
                         tag={tag}
-                        props={scope.part(part, renderOptions)}
+                        render={renderFn}
+                        props={scope.part(part, cleanOptions)}
                         icon={isIconPart(anatomy, part)}
                         ownRef={renderOptions.ref}
                         machineRef={machineRef}
@@ -395,7 +421,8 @@ const createPartScope = <A extends ComponentAnatomy>(
             return (
                 <PartElement
                     tag={tag}
-                    props={scope.part(part, renderOptions)}
+                    render={renderFn}
+                    props={scope.part(part, cleanOptions)}
                     icon={isIconPart(anatomy, part)}
                     ownRef={renderOptions.ref}
                     machineRef={machineRef}
@@ -571,6 +598,21 @@ export const asRoot = (props: PartProps): PartProps => {
             [FORWARDED_SLOT_PROPS]: true,
         },
     } as PartProps;
+};
+
+/** A polymorphic control slot (a close button, confirm button, paginator button, …) that defaults
+ *  to `fallback` (e.g. `Button` or `IconButton`) with `asRoot` forwarding, unless `slotProps.<part>`
+ *  already provides its own `as`. */
+export const asControl = <C extends ElementType>(
+    props: PartProps,
+    fallback: C,
+): PartProps & { readonly as: ElementType } => {
+    if (hasSlotAs(props)) {
+        return props as PartProps & { readonly as: ElementType };
+    }
+    return { ...asRoot(props), as: fallback } as PartProps & {
+        readonly as: ElementType;
+    };
 };
 
 const NO_PROPS: PartProps = Object.freeze({});

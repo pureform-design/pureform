@@ -7,6 +7,8 @@
 import { tabsCompositeAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    isPresent,
+    resolveItemBadge,
     TABS_CONTENT_PROPS,
     TABS_LIST_LABEL_PROPS,
     TABS_ROOT_PROPS,
@@ -51,6 +53,7 @@ import {
     untrack,
 } from "solid-js";
 
+import { Badge } from "../badge";
 import { useControllable } from "../controllable";
 import { FadeThrough } from "../fade-through/fade-through";
 import type { FadeThroughProps } from "../fade-through/fade-through";
@@ -446,6 +449,24 @@ function ReadyMadeTabs(
                                         </Label>
                                     )}
                                 </Present>
+                                <Show
+                                    when={resolveItemBadge(
+                                        item().badge,
+                                        isPresent(item().icon)
+                                            ? "anchored"
+                                            : "flow",
+                                    )}
+                                >
+                                    {(b) => (
+                                        <Badge
+                                            size={b().size}
+                                            placement={b().placement}
+                                            label={b().label}
+                                        >
+                                            {b().content}
+                                        </Badge>
+                                    )}
+                                </Show>
                                 <Indicator {...slots("indicator", tab)} />
                             </Tab>
                         );

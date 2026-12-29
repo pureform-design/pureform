@@ -13,6 +13,8 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { ChangeDetails, Controllable } from "../controllable";
+import { flattenEntries, hasEntryGroups, segmentEntries } from "../entries";
+import type { EntryGroup, EntrySegment, EntrySeparator } from "../entries";
 import type { Unstyled } from "../parts";
 import type { IndicationProps, InteractionSourceProps } from "./indication";
 import type { VariantProp } from "./variants";
@@ -54,57 +56,49 @@ export interface SelectElementIds {
     readonly item?: ((value: string) => string) | undefined;
 }
 
-/** One option, as data. Option groups come with the menu's group parts (c1c). */
-export interface SelectItem extends InteractionSourceProps {
+/** One option, as data. `label` stays a `string` so Zag's collection, typeahead, and summary
+ *  can read it; `leading`, `supportingText`, `trailing`, and `trailingText` take the framework's
+ *  node type. */
+export interface SelectItem<Node = unknown> extends InteractionSourceProps {
     readonly value: string;
     /** What the option and the field show, and typeahead matches. */
     readonly label: string;
+    /** A second line under the label. */
+    readonly supportingText?: Node | undefined;
+    /** An icon or other node before the label. */
+    readonly leading?: Node | undefined;
+    /** An icon or other node at the end of the option. */
+    readonly trailing?: Node | undefined;
+    /** Secondary text at the end of the option. */
+    readonly trailingText?: Node | undefined;
     readonly disabled?: boolean | undefined;
-    /** The label of the option group it belongs to. A group's options sit together, in the
-     *  order the groups first appear. */
-    readonly group?: string | undefined;
 }
 
-/** A run of options under one group label (`undefined` for options outside any group). */
-export interface SelectItemGroup<Item = SelectItem> {
-    readonly group: string | undefined;
-    readonly items: readonly Item[];
-}
+/** A group of select options, optionally titled and/or disabled as a whole. */
+export type SelectGroup<Node = unknown> = EntryGroup<SelectItem<Node>, Node>;
 
-/** The options by group, in the order each group first appears; options outside any group form
- *  their own runs. The list shows them in this order, so give it the items in it too (see
- *  `selectGroupedItems`), or the arrow keys move in a different order than the eye. `groupOf`
- *  reads another tag than `group`: the rail's `section`, say. */
-export const selectItemGroups = <Item = SelectItem>(
-    items: readonly Item[],
-    groupOf: (item: Item) => string | undefined = (item) =>
-        (item as SelectItem).group,
-): SelectItemGroup<Item>[] => {
-    const groups: { group: string | undefined; items: Item[] }[] = [];
-    const byName = new Map<string, Item[]>();
-    for (const item of items) {
-        const group = groupOf(item);
-        if (group === undefined) {
-            const last = groups.at(-1);
-            if (last && last.group === undefined) last.items.push(item);
-            else groups.push({ group: undefined, items: [item] });
-            continue;
-        }
-        let run = byName.get(group);
-        if (!run) {
-            run = [];
-            byName.set(group, run);
-            groups.push({ group, items: run });
-        }
-        run.push(item);
-    }
-    return groups;
-};
+/** One entry in a ready-made select's `items`: an option, a group of options, or a separator. */
+export type SelectEntry<Node = unknown> =
+    | SelectItem<Node>
+    | SelectGroup<Node>
+    | EntrySeparator;
 
-/** The items in the order the list shows them: by group. */
-export const selectGroupedItems = (
-    items: readonly SelectItem[],
-): SelectItem[] => selectItemGroups(items).flatMap((group) => group.items);
+/** Flattens `SelectEntry[]` into the ordered list of selectable `SelectItem`s (propagating
+ *  `group.disabled`). */
+export const flattenSelectEntries = <Node = unknown>(
+    entries: readonly SelectEntry<Node>[] | undefined,
+): SelectItem<Node>[] => (entries ? flattenEntries(entries) : []);
+
+/** Segments `SelectEntry[]` into ordered runs of groups, ungrouped items, and separators. */
+export const segmentSelectEntries = <Node = unknown>(
+    entries: readonly SelectEntry<Node>[] | undefined,
+): EntrySegment<SelectItem<Node>, Node>[] =>
+    entries ? segmentEntries(entries) : [];
+
+/** Whether `entries` contain any `kind: "group"` entry. */
+export const selectHasGroups = <Node = unknown>(
+    entries: readonly SelectEntry<Node>[] | undefined,
+): boolean => hasEntryGroups(entries);
 
 /** Where the list opens: Zag's positioning options that matter here. @default `{ placement:
  *  "bottom-start", sameWidth: true }`, and the list never wider or taller than the room the
@@ -131,16 +125,19 @@ export interface SelectPositioning {
 /** What the select machine takes from Root's props. `open` is the list's. The value is the chosen
  *  option's, or `null`, or with `multiple` an array; each binding's props type it by `multiple`
  *  (`SelectValueProps`). */
-export interface SelectBehaviorProps
+export interface SelectBehaviorProps<Node = unknown>
     extends Controllable<"value", SelectValue>, Controllable<"open", boolean> {
     /** Lets several options be chosen: choosing one toggles it without closing the list, and a
      *  form submits each chosen value under `name`. The value is then an array. */
     readonly multiple?: boolean | undefined;
     /** What the field shows for the chosen options, as text. @default the labels, joined by
      *  ", " */
-    readonly summary?: ((chosen: readonly SelectItem[]) => string) | undefined;
-    /** The options, in order. */
-    readonly items?: readonly SelectItem[] | undefined;
+    readonly summary?:
+        | ((chosen: readonly SelectItem<Node>[]) => string)
+        | undefined;
+    /** The options, in order: plain items, `{ kind: "group", label?, items }`, and
+     *  `{ kind: "separator" }`. */
+    readonly items?: readonly SelectEntry<Node>[] | undefined;
     /** A disabled fieldset around the select disables it too. @control */
     readonly disabled?: boolean | undefined;
     /** Marks the field invalid (`aria-invalid`), which the error look keys on. @control */
@@ -197,9 +194,9 @@ export type SelectValueKeys =
     | "onValueChange";
 
 /** The chosen options' labels as the field's text: joined by ", ", or `summary`'s. */
-export const selectSummary = (
-    chosen: readonly SelectItem[],
-    summary?: SelectBehaviorProps["summary"],
+export const selectSummary = <Node = unknown>(
+    chosen: readonly SelectItem<Node>[],
+    summary?: SelectBehaviorProps<Node>["summary"],
 ): string =>
     summary ? summary(chosen) : chosen.map((item) => item.label).join(", ");
 
@@ -226,8 +223,8 @@ export const fromSelectList = (
 ): SelectValue => (multiple ? [...list] : (list[0] ?? null));
 
 /** Everything Root takes for itself, besides the element's own props and `as`. */
-export interface SelectRootOwnProps
-    extends SelectVariantProps, SelectBehaviorProps, IndicationProps {
+export interface SelectRootOwnProps<Node = unknown>
+    extends SelectVariantProps, SelectBehaviorProps<Node>, IndicationProps {
     /** A prefix for every part's test id (`size` → `size-input`, `size-item`), or the field's ids
      *  by part. */
     readonly testId?: TestIdOverride<SelectPart> | undefined;
@@ -290,6 +287,8 @@ export interface SelectContentProps<Node> {
     readonly prefixText?: Node;
     /** Text after the value; shows once the label floats. */
     readonly suffixText?: Node;
+    /** Content rendered inside the menu when there are no options to show. */
+    readonly empty?: Node;
 }
 
 /** The keys of `SelectContentProps`. */
@@ -300,6 +299,7 @@ export const SELECT_CONTENT_PROPS = [
     "trailingIcon",
     "prefixText",
     "suffixText",
+    "empty",
 ] as const satisfies readonly (keyof SelectContentProps<unknown>)[];
 
 /** The field's registry selection from Root's props. The arrow's room is always there. */
@@ -316,12 +316,14 @@ export const selectSelection = (
     tokens: props.tokens,
 });
 
-/** The list's registry selection: the menu's, in the select's focusColor and density. */
+/** The list's registry selection: the menu's, in the select's focusColor, density, and grouped
+ *  state. */
 export const selectMenuSelection = (
-    props: SelectVariantProps,
+    props: SelectVariantProps & { readonly grouped?: boolean | undefined },
 ): Selection<"menu"> => ({
     selectedColor: props.focusColor as Selection<"menu">["selectedColor"],
     density: props.density as Selection<"menu">["density"],
+    ...(props.grouped ? { grouped: true } : {}),
 });
 
 /** The collection's options: how Zag reads a `SelectItem`. */

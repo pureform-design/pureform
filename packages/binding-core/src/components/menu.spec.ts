@@ -84,46 +84,56 @@ describe("menuSubmenuRoomOf", () => {
 });
 
 describe("menuDrillLevel", () => {
-    const items = [
+    const entries = [
         { value: "cut", label: "Cut" },
         {
             value: "share",
             label: "Share",
             items: [
                 { value: "mail", label: "Mail" },
+                { kind: "separator" as const },
                 {
-                    value: "more",
-                    label: "More",
-                    items: [{ value: "print", label: "Print" }],
+                    kind: "group" as const,
+                    id: "sub",
+                    label: "Other",
+                    items: [
+                        {
+                            value: "more",
+                            label: "More",
+                            items: [{ value: "print", label: "Print" }],
+                        },
+                    ],
                 },
             ],
         },
+        {
+            kind: "group" as const,
+            id: "g",
+            items: [{ value: "help", label: "Help" }],
+        },
     ];
-    const groups = [{ id: "g", items: [{ value: "help", label: "Help" }] }];
 
-    it("shows the top level's items and groups at the start", () => {
-        expect(menuDrillLevel(items, groups, [])).toEqual({
+    it("shows the top level's entries at the start", () => {
+        expect(menuDrillLevel(entries, [])).toEqual({
             submenu: undefined,
             depth: 0,
-            items,
-            groups,
+            entries,
         });
     });
 
-    it("shows a submenu's items alone, however deep, and stops at a value that opens none", () => {
-        const one = menuDrillLevel(items, groups, ["share"]);
+    it("shows a submenu's entries (including groups and separators), however deep, and stops at a value that opens none", () => {
+        const one = menuDrillLevel(entries, ["share"]);
         expect(one.submenu?.value).toBe("share");
-        expect(one.items.map((item) => item.value)).toEqual(["mail", "more"]);
-        expect(one.groups).toEqual([]);
-        const two = menuDrillLevel(items, groups, ["share", "more"]);
+        expect(one.entries).toHaveLength(3);
+        const two = menuDrillLevel(entries, ["share", "more"]);
         expect(two.depth).toBe(2);
-        expect(two.items.map((item) => item.value)).toEqual(["print"]);
-        expect(menuDrillLevel(items, groups, ["cut", "x"]).depth).toBe(0);
+        expect(two.entries).toEqual([{ value: "print", label: "Print" }]);
+        expect(menuDrillLevel(entries, ["cut", "x"]).depth).toBe(0);
     });
 });
 
 describe("menuDrillPick", () => {
-    const items = [
+    const entries = [
         { value: "cut", label: "Cut" },
         {
             value: "share",
@@ -131,32 +141,38 @@ describe("menuDrillPick", () => {
             items: [
                 { value: "mail", label: "Mail" },
                 {
-                    value: "more",
-                    label: "More",
-                    items: [{ value: "print", label: "Print" }],
+                    kind: "group" as const,
+                    id: "nested",
+                    items: [
+                        {
+                            value: "more",
+                            label: "More",
+                            items: [{ value: "print", label: "Print" }],
+                        },
+                    ],
                 },
             ],
         },
     ];
     it("drills in on a submenu's item, out on the back row, and leaves a leaf to the app", () => {
-        expect(menuDrillPick(items, [], [], "share")).toEqual(["share"]);
-        expect(menuDrillPick(items, [], ["share"], "more")).toEqual([
+        expect(menuDrillPick(entries, [], "share")).toEqual(["share"]);
+        expect(menuDrillPick(entries, ["share"], "more")).toEqual([
             "share",
             "more",
         ]);
         expect(
-            menuDrillPick(items, [], ["share", "more"], MENU_BACK_VALUE),
+            menuDrillPick(entries, ["share", "more"], MENU_BACK_VALUE),
         ).toEqual(["share"]);
-        expect(menuDrillPick(items, [], [], "cut")).toBeUndefined();
-        expect(menuDrillPick(items, [], ["share"], "mail")).toBeUndefined();
+        expect(menuDrillPick(entries, [], "cut")).toBeUndefined();
+        expect(menuDrillPick(entries, ["share"], "mail")).toBeUndefined();
         // A stale path ends where it stops opening submenus.
-        expect(menuDrillPick(items, [], ["gone"], "share")).toEqual(["share"]);
+        expect(menuDrillPick(entries, ["gone"], "share")).toEqual(["share"]);
     });
 });
 
 describe("menuDrillPathTo", () => {
-    it("finds a submenu item at any depth, and nothing for a leaf", () => {
-        const items = [
+    it("finds a submenu item at any depth (inside groups too), and nothing for a leaf", () => {
+        const entries = [
             { value: "cut", label: "Cut" },
             {
                 value: "share",
@@ -169,9 +185,8 @@ describe("menuDrillPathTo", () => {
                     },
                 ],
             },
-        ];
-        const groups = [
             {
+                kind: "group" as const,
                 id: "more",
                 items: [
                     {
@@ -182,14 +197,11 @@ describe("menuDrillPathTo", () => {
                 ],
             },
         ];
-        expect(menuDrillPathTo(items, groups, "share")).toEqual(["share"]);
-        expect(menuDrillPathTo(items, groups, "social")).toEqual([
-            "share",
-            "social",
-        ]);
-        expect(menuDrillPathTo(items, groups, "tools")).toEqual(["tools"]);
-        expect(menuDrillPathTo(items, groups, "cut")).toBeUndefined();
-        expect(menuDrillPathTo(items, groups, "post")).toBeUndefined();
+        expect(menuDrillPathTo(entries, "share")).toEqual(["share"]);
+        expect(menuDrillPathTo(entries, "social")).toEqual(["share", "social"]);
+        expect(menuDrillPathTo(entries, "tools")).toEqual(["tools"]);
+        expect(menuDrillPathTo(entries, "cut")).toBeUndefined();
+        expect(menuDrillPathTo(entries, "post")).toBeUndefined();
     });
 });
 

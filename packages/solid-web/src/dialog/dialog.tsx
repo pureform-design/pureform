@@ -18,6 +18,7 @@ import type {
     DialogContentProps,
     DialogPart,
     DialogRootOwnProps,
+    ReadyMadeActions,
     Unstyled,
 } from "@pureform/binding-core";
 import {
@@ -28,11 +29,11 @@ import type { DialogFocusProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit, Show } from "solid-js";
 
-import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
-import { createIconSlot, createSlotProps, asRoot, Present } from "../parts";
+import { createIconSlot, createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof dialogOverlayAnatomy;
 
@@ -159,6 +160,23 @@ const READY_MADE_PROPS = [
     ...DIALOG_CONTENT_PROPS,
 ] as const;
 
+function ReadyMadeActions(props: {
+    readonly actions: () => ReadyMadeActions<JSX.Element>;
+    readonly slot: PartProps;
+}): JSX.Element {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...props.slot}>
+            {(() => {
+                const value = props.actions();
+                return typeof value === "function"
+                    ? value({ close: () => api().setOpen(false) })
+                    : value;
+            })()}
+        </Actions>
+    );
+}
+
 /** The ready-made dialog: the trigger, drawn as a button, when given a label, the backdrop, and the
  *  dialog with its icon, headline, body, and actions, each only when given. */
 function ReadyMade(props: DialogProps): JSX.Element {
@@ -180,11 +198,11 @@ function ReadyMade(props: DialogProps): JSX.Element {
             icon={isPresent(iconSlot.content()) || undefined}
             {...root}
         >
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>
@@ -207,7 +225,10 @@ function ReadyMade(props: DialogProps): JSX.Element {
                     </Present>
                     <Present value={props.actions}>
                         {(content) => (
-                            <Actions {...actions}>{content()}</Actions>
+                            <ReadyMadeActions
+                                actions={content}
+                                slot={actions}
+                            />
                         )}
                     </Present>
                 </Content>

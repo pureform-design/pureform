@@ -10,7 +10,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Unstyled } from "../parts";
 import type { IndicationProps } from "./indication";
-import type { MenuBehaviorProps, MenuItem } from "./menu";
+import type { MenuBehaviorProps, MenuEntry } from "./menu";
 import {
     MENU_BUTTON_BEHAVIOR_PROPS,
     menuButtonPositioning,
@@ -90,8 +90,9 @@ export interface SplitButtonContentProps<Node> {
     readonly menuLabel?: string | undefined;
     /** Called when the leading button is pressed. */
     readonly onAction?: (() => void) | undefined;
-    /** The menu's items, in order. */
-    readonly items?: readonly MenuItem<Node>[] | undefined;
+    /** The menu's entries, in order: items, groups (`kind: "group"`), and separators
+     *  (`kind: "separator"`). */
+    readonly items?: readonly MenuEntry<Node>[] | undefined;
 }
 
 /** The keys of `SplitButtonContentProps`. */

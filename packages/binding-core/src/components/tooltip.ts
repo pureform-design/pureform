@@ -12,6 +12,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
 import type { Unstyled } from "../parts";
+import type { ReadyMadeTrigger } from "../trigger";
 import type { OverlayPositioning } from "./overlay";
 
 /** The tooltip's parts: `"root" | "trigger" | "positioner" | "content"` (the surface) `| "caret"
@@ -81,9 +82,10 @@ export const TOOLTIP_ROOT_PROPS = [
 
 /** What the ready-made tooltip renders inside Root, in the framework's node type. */
 export interface TooltipContentProps<Node> {
-    /** The trigger's label: the ready-made tooltip renders its trigger as a button only when
-     *  given. */
-    readonly trigger?: Node;
+    /** What opens the tooltip: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** The text. */
     readonly supportingText?: Node;
     /** Whether to draw a caret pointing at the trigger. @control */

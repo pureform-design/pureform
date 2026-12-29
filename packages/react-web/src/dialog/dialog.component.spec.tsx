@@ -237,4 +237,37 @@ describe("Dialog, onClose", () => {
         expect(byTestId(ids.positioner).hidden).toBe(true);
         expect(onClose).not.toHaveBeenCalled();
     });
+
+    it("supports render-function trigger and actions({ close })", async () => {
+        withRegistry(
+            <Dialog
+                trigger={(props) => (
+                    <button {...props} data-custom-trigger="">
+                        Custom open
+                    </button>
+                )}
+                aria-label="Discard"
+                headline="Discard draft?"
+                actions={({ close }) => (
+                    <button type="button" onClick={close}>
+                        Dismiss
+                    </button>
+                )}
+            />,
+        );
+        await frames();
+        const trigger = document.querySelector<HTMLButtonElement>(
+            "[data-custom-trigger]",
+        )!;
+        expect(trigger).not.toBeNull();
+        await interact(async () => trigger.click());
+        await frames();
+        expect(byTestId(ids.positioner).hidden).toBe(false);
+        const dismiss = Array.from(document.querySelectorAll("button")).find(
+            (b) => b.textContent === "Dismiss",
+        )!;
+        await interact(async () => dismiss.click());
+        await frames();
+        expect(byTestId(ids.positioner).hidden).toBe(true);
+    });
 });

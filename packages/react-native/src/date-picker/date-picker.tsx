@@ -461,16 +461,22 @@ function ModalDatePicker(props: DatePickerProps): ReactNode {
         "DatePicker",
         props,
     );
+    const given = {
+        disabled: props.disabled,
+        onPress: show,
+        "aria-haspopup": "dialog" as const,
+        "aria-expanded": open,
+    };
     return (
         <>
-            {isPresent(props.trigger) ? (
+            {!isPresent(props.trigger) ? null : typeof props.trigger ===
+              "function" ? (
+                props.trigger(given)
+            ) : (
                 <Button
                     {...triggerButtonProps(nativeSlots(props, KEYS), undefined)}
                     label={props.trigger}
-                    disabled={props.disabled}
-                    onPress={show}
-                    aria-haspopup="dialog"
-                    aria-expanded={open}
+                    {...given}
                     testId={{
                         root: partId(
                             datePickerOverlayAnatomy,
@@ -479,7 +485,7 @@ function ModalDatePicker(props: DatePickerProps): ReactNode {
                         ),
                     }}
                 />
-            ) : null}
+            )}
             <ModalWindow
                 visible={presence.present}
                 label={

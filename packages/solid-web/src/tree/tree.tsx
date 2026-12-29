@@ -273,6 +273,17 @@ function Group(props: TreePartProps): JSX.Element {
     });
 }
 
+/** A row's text stack (label + optional supporting text). */
+function Content(props: TreePartProps): JSX.Element {
+    const { scope } = context.use("Content");
+    const rest = omit(props, "unstyled");
+    return scope.render("content", {
+        element: "span",
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
 /** A row's text. */
 function Text(props: TreePartProps): JSX.Element {
     const { scope, api } = context.use("Text");
@@ -284,6 +295,28 @@ function Text(props: TreePartProps): JSX.Element {
             branch
                 ? api().getBranchTextProps(ref())
                 : api().getItemTextProps(ref()),
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
+/** A row's secondary text below the label. */
+function SupportingText(props: TreePartProps): JSX.Element {
+    const { scope } = context.use("SupportingText");
+    const rest = omit(props, "unstyled");
+    return scope.render("supportingText", {
+        element: "span",
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
+/** A row's trailing content (count, badge, or metadata) before the branch indicator. */
+function Trailing(props: TreePartProps): JSX.Element {
+    const { scope } = context.use("Trailing");
+    const rest = omit(props, "unstyled");
+    return scope.render("trailing", {
+        element: "span",
         unstyled: () => props.unstyled,
         props: rest,
     });
@@ -377,9 +410,27 @@ function ReadyMade(props: TreeProps): JSX.Element {
                 >
                     {rowProps.node.leading}
                 </LeadingPart>
-                <Text {...slots("text", rowProps.at)}>
-                    {rowProps.node.label}
-                </Text>
+                <Content {...slots("content", rowProps.at)}>
+                    <Text {...slots("text", rowProps.at)}>
+                        {rowProps.node.label}
+                    </Text>
+                    <Present value={rowProps.node.supportingText}>
+                        {(content) => (
+                            <SupportingText
+                                {...slots("supportingText", rowProps.at)}
+                            >
+                                {content()}
+                            </SupportingText>
+                        )}
+                    </Present>
+                </Content>
+                <Present value={rowProps.node.trailing}>
+                    {(content) => (
+                        <Trailing {...slots("trailing", rowProps.at)}>
+                            {content()}
+                        </Trailing>
+                    )}
+                </Present>
             </>
         );
     };
@@ -481,6 +532,9 @@ export const Tree = Object.assign(ReadyMade, {
     Item,
     Group,
     Leading,
+    Content,
     Text,
+    SupportingText,
+    Trailing,
     Indicator,
 });

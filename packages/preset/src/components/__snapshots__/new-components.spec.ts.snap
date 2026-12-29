@@ -931,6 +931,16 @@ exports[`list > compiles to a stable Panda slot recipe 1`] = `
       "paddingInlineEnd": "0px",
       "paddingInlineStart": "0px",
     },
+    "subheader": {
+      "alignItems": "center",
+      "color": "token(colors.onSurfaceVariant)",
+      "display": "flex",
+      "paddingBlockEnd": "token(spacing.2)",
+      "paddingBlockStart": "token(spacing.2)",
+      "paddingInlineEnd": "token(spacing.4)",
+      "paddingInlineStart": "token(spacing.4)",
+      "textStyle": "titleSmall",
+    },
   },
   "className": "list",
   "compoundVariants": [],
@@ -943,6 +953,7 @@ exports[`list > compiles to a stable Panda slot recipe 1`] = `
   "slots": [
     "root",
     "item",
+    "subheader",
   ],
   "variants": {
     "variant": {

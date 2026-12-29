@@ -55,13 +55,13 @@ import {
     useState,
 } from "react";
 
-import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { DragHandle as DragHandleComponent } from "../drag-handle";
-import { useSlotProps, asRoot } from "../parts";
+import { useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useComponentState } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof bottomSheetOverlayAnatomy;
 
@@ -279,13 +279,11 @@ function ReadyMade(props: BottomSheetProps): ReactNode {
             dragHandle={dragHandle}
             {...(slot("root") as object)}
         >
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Backdrop {...slot("backdrop")} />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>

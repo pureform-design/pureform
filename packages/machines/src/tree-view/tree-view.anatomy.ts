@@ -17,7 +17,10 @@ const KEYS = [
     "itemText",
     "node",
     "leading",
+    "content",
     "text",
+    "supportingText",
+    "trailing",
     "indicator",
     "group",
 ] as const;

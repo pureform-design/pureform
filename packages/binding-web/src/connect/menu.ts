@@ -730,12 +730,13 @@ export function connectMenuWeb(
             }) as Record<string, unknown> & { id: string };
         },
 
-        getItemGroupProps({ id, first, last }: menu.ItemGroupProps) {
+        getItemGroupProps({ id, labelled, first, last }: menu.ItemGroupProps) {
             return normalize({
                 id: api.itemGroupId(id),
                 role: "group",
                 dir: api.dir,
-                "aria-labelledby": api.itemGroupLabelId(id),
+                "aria-labelledby":
+                    labelled === false ? undefined : api.itemGroupLabelId(id),
                 "data-scope": "menu",
                 "data-part": "item-group",
                 ...edgeProps("first", first),

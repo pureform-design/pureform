@@ -19,7 +19,7 @@ import { useMachine } from "@pureform/fsm-react-native";
 import * as treeView from "@pureform/machines/tree-view";
 import { useEffect, useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
-import { Platform } from "react-native";
+import { Platform, Text } from "react-native";
 
 import { Expanding } from "../expand";
 import { iconParts } from "../icon-style";
@@ -38,6 +38,9 @@ type Node = TreeNode<ReactNode>;
 /** What each part renders as, for its keyed `style` and `slotProps`. */
 export interface TreeHosts {
     readonly leading: "View";
+    readonly content: "View";
+    readonly supportingText: "Text";
+    readonly trailing: "View";
     readonly indicator: "View";
     readonly node: "Pressable";
     readonly text: "Text";
@@ -110,7 +113,10 @@ const NODE_PARTS = [
     "branch",
     "node",
     "leading",
+    "content",
     "text",
+    "supportingText",
+    "trailing",
     "indicator",
     "group",
 ] as const;
@@ -255,15 +261,47 @@ function Row(props: {
             testID={id("node")}
         >
             {icon("leading", node.leading)}
-            <v.text.Text
-                {...slot.props("text")}
-                nativeID={textId}
-                selectable={false}
-                style={slot.style("text", s.text)}
-                testID={id("text")}
+            <v.content.View
+                {...slot.props("content")}
+                style={slot.style("content", s.content)}
+                testID={id("content")}
             >
-                {node.label}
-            </v.text.Text>
+                <v.text.Text
+                    {...slot.props("text")}
+                    nativeID={textId}
+                    selectable={false}
+                    style={slot.style("text", s.text)}
+                    testID={id("text")}
+                >
+                    {node.label}
+                </v.text.Text>
+                {isPresent(node.supportingText) ? (
+                    <v.supportingText.Text
+                        {...slot.props("supportingText")}
+                        selectable={false}
+                        style={slot.style("supportingText", s.supportingText)}
+                        testID={id("supportingText")}
+                    >
+                        {node.supportingText}
+                    </v.supportingText.Text>
+                ) : null}
+            </v.content.View>
+            {isPresent(node.trailing) ? (
+                <v.trailing.View
+                    {...slot.props("trailing")}
+                    style={slot.style("trailing", s.trailing)}
+                    testID={id("trailing")}
+                >
+                    {typeof node.trailing === "string" ||
+                    typeof node.trailing === "number" ? (
+                        <Text selectable={false} style={s.supportingText}>
+                            {node.trailing}
+                        </Text>
+                    ) : (
+                        node.trailing
+                    )}
+                </v.trailing.View>
+            ) : null}
             {branch ? icon("indicator", <TreeExpandIcon />) : null}
             {indication.layer(selected)}
         </v.node.Pressable>

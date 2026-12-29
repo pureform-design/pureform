@@ -54,9 +54,23 @@ describe("RadioGroup, ready-made", () => {
         expect(group.hasAttribute("aria-labelledby")).toBe(false);
         expect(group.getAttribute("style")).toBeNull();
         expect(group.className).toBe("radioGroup sizes");
-        const roots = group.querySelectorAll(`[data-pf-part="root"]`);
+        const items = group.querySelectorAll(
+            `[data-scope="radio-group"][data-pf-part="item"]`,
+        );
+        expect(items).toHaveLength(2);
+        expect(items[0]!.tagName).toBe("LABEL");
+        const labels = group.querySelectorAll(
+            `[data-scope="radio-group"][data-pf-part="label"]`,
+        );
+        expect([...labels].map((el) => el.textContent)).toEqual([
+            "Small",
+            "Medium",
+        ]);
+        const roots = group.querySelectorAll(
+            `[data-scope="radio"][data-pf-part="root"]`,
+        );
         expect(roots).toHaveLength(2);
-        expect(roots[0]!.tagName).toBe("LABEL");
+        expect(roots[0]!.tagName).toBe("SPAN");
         expect(roots[0]!.className).toBe("radio radio--color-error");
         expect(
             [...roots[0]!.querySelectorAll("[data-pf-part]")].map((part) =>
@@ -64,13 +78,46 @@ describe("RadioGroup, ready-made", () => {
             ),
         ).toEqual(["touch-target", "input", "ring", "dot"]);
         expect(inputs().map((input) => input.name)).toEqual(["size", "size"]);
-        expect(
-            inputs().map((input) => input.getAttribute("aria-label")),
-        ).toEqual(["Small", "Medium"]);
         expect(inputs()[0]!.getAttribute("style")).toBeNull();
         expect(inputs()[0]!.hasAttribute("aria-labelledby")).toBe(false);
         expect(byTestId(ids.ring).getAttribute("aria-hidden")).toBe("true");
         expect(byTestId("medium-input")).toBe(inputs()[1]);
+    });
+
+    it("selects a radio when its visible label is clicked, and supports bare aria-label-only items", async () => {
+        const onValueChange =
+            vi.fn<(details: ChangeDetails<"value", string | null>) => void>();
+        withRegistry(() => (
+            <RadioGroup
+                aria-label="Size"
+                items={[
+                    { value: "s", label: "Small" },
+                    { value: "m", "aria-label": "Medium only" },
+                ]}
+                defaultValue="s"
+                onValueChange={onValueChange}
+            />
+        ));
+        await settle();
+        const group = byTestId(compositeTestIds.radioGroup.root);
+        // Only the labeled item gets an outer <label data-pf-part="item">; the aria-label-only one stays a bare radio.
+        expect(
+            group.querySelectorAll(
+                `[data-scope="radio-group"][data-pf-part="item"]`,
+            ),
+        ).toHaveLength(1);
+        expect(inputs()[1]!.getAttribute("aria-label")).toBe("Medium only");
+        // Clicking the visible label activates the first radio after clicking the second.
+        await userEvent.click(inputs()[1]!);
+        await settle();
+        expect(inputs().map((input) => input.checked)).toEqual([false, true]);
+        await userEvent.click(
+            group.querySelector(
+                `[data-scope="radio-group"][data-pf-part="label"]`,
+            )!,
+        );
+        await settle();
+        expect(inputs().map((input) => input.checked)).toEqual([true, false]);
     });
 
     it("checks a radio on a click, reporting the change once", async () => {

@@ -7,11 +7,12 @@
 import { selectAnatomy, selectMenuAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    flattenEntries,
+    hasEntryGroups,
     isPresent,
     SELECT_COLLECTION,
     SELECT_ROOT_PROPS,
-    selectGroupedItems,
-    selectItemGroups,
+    segmentEntries,
     selectMenuSelection,
     selectSummary,
     selectSelection,
@@ -21,6 +22,7 @@ import type {
     Direction,
     MenuScopeInstances,
     SelectContentProps,
+    SelectEntry,
     SelectItem,
     SelectRootOwnProps,
     SelectValue,
@@ -30,6 +32,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     connectSelectWeb,
+    markMenuGroupEdges,
     presentProps,
     scrollHighlightedOptionIntoView,
     selectHiddenSelectProps,
@@ -77,6 +80,7 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+import { Separator } from "../separator";
 
 function SelectIndicatorIcon(): ReactNode {
     return useIcon("select", "indicator", {
@@ -96,10 +100,11 @@ type MenuAnatomy = typeof selectMenuAnatomy;
 interface SelectContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly service: select.Service<SelectItem>;
-    readonly api: SelectWebApi<SelectItem>;
+    readonly service: select.Service<SelectItem<ReactNode>>;
+    readonly api: SelectWebApi<SelectItem<ReactNode>>;
     readonly dir: Direction;
-    readonly items: readonly SelectItem[];
+    readonly entries: readonly SelectEntry<ReactNode>[];
+    readonly items: readonly SelectItem<ReactNode>[];
     /** The supporting text's id, and the message it shows instead of its own. */
     readonly supportingTextId: string;
     readonly errorText: string | undefined;
@@ -112,7 +117,7 @@ interface SelectContextValue {
 
 /** What an option shares with its parts. */
 interface ItemContextValue {
-    readonly item: SelectItem;
+    readonly item: SelectItem<ReactNode>;
 }
 
 const context = createPartContext<SelectContextValue>("Select");
@@ -124,8 +129,8 @@ export type SelectRootProps = RootBaseProps & SelectValueProps;
 
 interface RootBaseProps
     extends
-        Omit<PartProps, keyof SelectRootOwnProps>,
-        Omit<SelectRootOwnProps, SelectValueKeys> {
+        Omit<PartProps, keyof SelectRootOwnProps<ReactNode>>,
+        Omit<SelectRootOwnProps<ReactNode>, SelectValueKeys> {
     /** Another element or component to render instead of `<div>`. */
     readonly as?: ElementType | undefined;
     /** The list's own props, drawn as a menu: `testId`, `unstyled`, and `tokens` (the ready-made
@@ -137,7 +142,10 @@ interface RootBaseProps
 export type { SelectValueProps };
 
 /** The select's list's own props, keyed by the menu's parts (an option's also by option). */
-export type SelectMenuProps = MenuScopeProps<MenuAnatomy, SelectItem>;
+export type SelectMenuProps = MenuScopeProps<
+    MenuAnatomy,
+    SelectItem<ReactNode>
+>;
 
 const NO_MENU_PROPS: SelectMenuProps = {};
 
@@ -153,10 +161,10 @@ export interface SelectIconProps extends SelectPartProps {
 
 /** An option's props: the option, as data, and a part's. */
 export interface SelectItemProps extends SelectPartProps {
-    readonly item: SelectItem;
+    readonly item: SelectItem<ReactNode>;
 }
 
-const NO_ITEMS: readonly SelectItem[] = [];
+const NO_ITEMS: readonly SelectEntry<ReactNode>[] = [];
 
 /** The select's root, a `<div>` around the field, the supporting text, the hidden select, and
  *  the list. */
@@ -166,16 +174,17 @@ function Root(props: SelectRootProps): ReactNode {
     const value = useControllable<"value", SelectValue>(
         "Select",
         "value",
-        props as SelectRootOwnProps,
+        props as SelectRootOwnProps<ReactNode>,
     );
     const open = useControllable<"open", boolean>("Select", "open", props);
     const [hidden, setHidden] = useState<HTMLSelectElement | null>(null);
     const fieldsetDisabled = useFieldsetDisabled(hidden);
-    const items = props.items ?? NO_ITEMS;
+    const entries = props.items ?? NO_ITEMS;
+    const items = useMemo(() => flattenEntries(entries), [entries]);
     const collection = useMemo(
         () =>
-            select.collection<SelectItem>({
-                items: selectGroupedItems(items),
+            select.collection<SelectItem<ReactNode>>({
+                items,
                 ...SELECT_COLLECTION,
             }),
         [items],
@@ -189,7 +198,7 @@ function Root(props: SelectRootProps): ReactNode {
         ...selectMachineProps(props, fieldsetDisabled),
         ...selectValueProps(value.machineProps, props.multiple),
         ...open.machineProps,
-    }) as select.Service<SelectItem>;
+    }) as select.Service<SelectItem<ReactNode>>;
     const api = connectSelectWeb(service, normalizeReactProps);
     useExclusiveDropdown(api.open, () =>
         service.send({ type: "CLOSE", restoreFocus: false }),
@@ -253,9 +262,10 @@ function Root(props: SelectRootProps): ReactNode {
         unstyled: props.unstyled,
     });
     const menuProps = props.menuProps ?? NO_MENU_PROPS;
+    const grouped = useMemo(() => hasEntryGroups(entries), [entries]);
     const menu = useComponent(selectMenuAnatomy, {
         selection: {
-            ...selectMenuSelection(props),
+            ...selectMenuSelection({ ...props, grouped }),
             tokens: menuProps.tokens,
         },
         testId:
@@ -277,6 +287,7 @@ function Root(props: SelectRootProps): ReactNode {
                 service,
                 api,
                 dir,
+                entries,
                 items,
                 supportingTextId: selectSupportingTextId(props, id),
                 errorText: props.error || undefined,
@@ -368,8 +379,16 @@ function Content({ unstyled, ...props }: SelectPartProps): ReactNode {
         (element: HTMLElement | null) => {
             contentRef(element);
             presence.ref(element);
+            if (!element) return undefined;
+            const stop = markMenuGroupEdges(element);
+            return () => {
+                stop();
+                contentRef(null);
+                presence.ref(null);
+            };
         },
-        [contentRef, presence],
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- presence.ref is the stable callback; presence itself is new each render
+        [contentRef, presence.ref],
     );
     return menu.render("root", {
         element: "div",
@@ -444,6 +463,7 @@ function HiddenSelect({ unstyled, ...props }: SelectPartProps): ReactNode {
 /** A group's props: its `id`, which its label points at, and a part's. */
 export interface SelectItemGroupProps extends SelectPartProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
 }
 
 /** A group label's props: the `id` of its group, and a part's. */
@@ -467,6 +487,7 @@ function ItemLeading({ unstyled, ...props }: SelectPartProps): ReactNode {
     const { menu, api } = context.use("ItemLeading");
     const { item } = itemContext.use("ItemLeading");
     const chosen = api.getItemState({ item: item as never }).selected;
+    const custom = isPresent(props.children);
     return menu.render("itemLeading", {
         element: "span",
         machine: { "aria-hidden": "true" },
@@ -475,16 +496,30 @@ function ItemLeading({ unstyled, ...props }: SelectPartProps): ReactNode {
             ...props,
             // Always drawn, so the labels line up; unseen until the option is chosen.
             style: {
-                visibility: chosen ? undefined : "hidden",
+                visibility: custom || chosen ? undefined : "hidden",
                 ...props.style,
             },
-            children: props.children ?? <SelectCheckIcon />,
+            children: custom ? props.children : <SelectCheckIcon />,
         },
     });
 }
 
+/** An option's content (its label and supporting text). */
+const ItemContent: (props: SelectPartProps) => ReactNode = field.ItemContent;
+
 /** An option's label. */
 const ItemLabel: (props: SelectPartProps) => ReactNode = field.ItemLabel;
+
+/** An option's supporting text. */
+const ItemSupportingText: (props: SelectPartProps) => ReactNode =
+    field.ItemSupportingText;
+
+/** An option's trailing icon or control. */
+const ItemTrailing: (props: SelectIconProps) => ReactNode = field.ItemTrailing;
+
+/** An option's trailing text. */
+const ItemTrailingText: (props: SelectPartProps) => ReactNode =
+    field.ItemTrailingText;
 
 /** The ready-made select's props: Root's, with `className`, `style`, and `slotProps` keyed by the
  *  field's parts, and the label, supporting text, and icons as content. `aria-label`,
@@ -504,17 +539,82 @@ export type SelectProps = Omit<
 // Inside Root, so it can read whether an error shows and the options.
 function ReadyMadeContent({ own }: { readonly own: SelectProps }): ReactNode {
     const multiple = own.multiple === true;
-    const { items, supportingTextId, errorText } = context.use("Root");
+    const groupId = useId();
+    const { entries, items, supportingTextId, errorText } = context.use("Root");
     const slot = useSlotProps(own);
     const menuSlot = useSlotProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<SelectItem>
+        MenuScopeInstances<SelectItem<ReactNode>>
     >(own.menuProps ?? NO_MENU_PROPS);
-    const each = menuSlot.each("item") || menuSlot.each("itemLabel");
+    const each =
+        menuSlot.each("item") ||
+        menuSlot.each("itemLeading") ||
+        menuSlot.each("itemContent") ||
+        menuSlot.each("itemLabel") ||
+        menuSlot.each("itemSupportingText") ||
+        menuSlot.each("itemTrailing") ||
+        menuSlot.each("itemTrailingText");
     let drawn = 0;
     const showsSupporting =
         isPresent(own.supportingText) || errorText !== undefined;
+    const segments = segmentEntries(entries);
+    const hasGroups = hasEntryGroups(entries);
+    const renderOption = (
+        item: SelectItem<ReactNode>,
+        groupDisabled?: boolean,
+    ) => {
+        const effective =
+            groupDisabled && !item.disabled
+                ? { ...item, disabled: true }
+                : item;
+        // oxlint-disable-next-line react/immutability -- counts the options drawn in this render, to index them in order
+        const index = drawn++;
+        const copy = each ? { index, item: effective } : undefined;
+        const hasSupporting = isPresent(effective.supportingText);
+        return (
+            <Item
+                key={effective.value}
+                item={effective}
+                {...menuSlot("item", copy)}
+            >
+                {multiple ? (
+                    <ItemLeading {...menuSlot("itemLeading", copy)} />
+                ) : null}
+                {isPresent(effective.leading) ? (
+                    <ItemLeading {...menuSlot("itemLeading", copy)}>
+                        {effective.leading}
+                    </ItemLeading>
+                ) : null}
+                {hasSupporting ? (
+                    <ItemContent {...menuSlot("itemContent", copy)}>
+                        <ItemLabel {...menuSlot("itemLabel", copy)}>
+                            {effective.label}
+                        </ItemLabel>
+                        <ItemSupportingText
+                            {...menuSlot("itemSupportingText", copy)}
+                        >
+                            {effective.supportingText}
+                        </ItemSupportingText>
+                    </ItemContent>
+                ) : (
+                    <ItemLabel {...menuSlot("itemLabel", copy)}>
+                        {effective.label}
+                    </ItemLabel>
+                )}
+                {isPresent(effective.trailing) ? (
+                    <ItemTrailing {...menuSlot("itemTrailing", copy)}>
+                        {effective.trailing}
+                    </ItemTrailing>
+                ) : null}
+                {isPresent(effective.trailingText) ? (
+                    <ItemTrailingText {...menuSlot("itemTrailingText", copy)}>
+                        {effective.trailingText}
+                    </ItemTrailingText>
+                ) : null}
+            </Item>
+        );
+    };
     return (
         <>
             <Container {...slot("container")}>
@@ -559,48 +659,49 @@ function ReadyMadeContent({ own }: { readonly own: SelectProps }): ReactNode {
             <HiddenSelect {...slot("hiddenSelect")} />
             <Positioner {...menuSlot("positioner")}>
                 <Content {...menuSlot("root")}>
-                    {selectItemGroups(items).map(({ group, items: run }) => {
-                        const options = run.map((item) => {
-                            // oxlint-disable-next-line react/immutability -- counts the options drawn in this render, to index them in order
-                            const index = drawn++;
-                            const copy = each ? { index, item } : undefined;
-                            return (
-                                <Item
-                                    key={item.value}
-                                    item={item}
-                                    {...menuSlot("item", copy)}
-                                >
-                                    {multiple ? (
-                                        <ItemLeading
-                                            {...menuSlot("itemLeading", copy)}
-                                        />
-                                    ) : null}
-                                    <ItemLabel {...menuSlot("itemLabel", copy)}>
-                                        {item.label}
-                                    </ItemLabel>
-                                </Item>
-                            );
-                        });
-                        return group === undefined ? (
-                            <Fragment key={`-${run[0]!.value}`}>
-                                {options}
-                            </Fragment>
-                        ) : (
-                            <ItemGroup
-                                key={group}
-                                {...menuSlot("itemGroup")}
-                                id={group}
-                            >
-                                <ItemGroupLabel
-                                    group={group}
-                                    {...menuSlot("itemGroupLabel")}
-                                >
-                                    {group}
-                                </ItemGroupLabel>
-                                {options}
-                            </ItemGroup>
-                        );
-                    })}
+                    {items.length === 0 && isPresent(own.empty)
+                        ? own.empty
+                        : segments.map((seg, segIndex) => {
+                              if (seg.kind === "separator") {
+                                  return (
+                                      <Separator
+                                          key={`sep-${segIndex}`}
+                                          inset="middle"
+                                      />
+                                  );
+                              }
+                              const options = seg.items.map((item) =>
+                                  renderOption(item, seg.disabled),
+                              );
+                              if (!hasGroups && seg.anonymous) {
+                                  return (
+                                      <Fragment key={`anon-${segIndex}`}>
+                                          {options}
+                                      </Fragment>
+                                  );
+                              }
+                              const id = `${groupId}-${seg.id || segIndex}`;
+                              const labelled =
+                                  !seg.anonymous && isPresent(seg.label);
+                              return (
+                                  <ItemGroup
+                                      key={id}
+                                      {...menuSlot("itemGroup")}
+                                      id={id}
+                                      labelled={labelled}
+                                  >
+                                      {labelled ? (
+                                          <ItemGroupLabel
+                                              group={id}
+                                              {...menuSlot("itemGroupLabel")}
+                                          >
+                                              {seg.label}
+                                          </ItemGroupLabel>
+                                      ) : null}
+                                      {options}
+                                  </ItemGroup>
+                              );
+                          })}
                 </Content>
             </Positioner>
         </>
@@ -625,6 +726,7 @@ function ReadyMade(props: SelectProps): ReactNode {
         trailingIcon: _trailingIcon,
         prefixText,
         suffixText,
+        empty: _empty,
         ...rootProps
     } = props;
     return (
@@ -663,5 +765,9 @@ export const Select = Object.assign(ReadyMade, {
     ItemGroupLabel,
     Item,
     ItemLeading,
+    ItemContent,
     ItemLabel,
+    ItemSupportingText,
+    ItemTrailing,
+    ItemTrailingText,
 });

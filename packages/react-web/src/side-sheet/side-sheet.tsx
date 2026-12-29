@@ -20,6 +20,7 @@ import {
     sideSheetSide,
 } from "@pureform/binding-core";
 import type {
+    ReadyMadeActions,
     SideSheetContentProps,
     SideSheetPart,
     SideSheetRootOwnProps,
@@ -42,15 +43,15 @@ import {
     useState,
 } from "react";
 
-import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
-import { useSlotProps, asRoot } from "../parts";
+import { asControl, useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useComponentState, useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 type Anatomy = typeof sideSheetOverlayAnatomy;
 
@@ -236,6 +237,23 @@ function SideSheetCloseIcon(): ReactNode {
     return useIcon("sideSheet", "close", { fallback: <CloseIcon /> });
 }
 
+function ReadyMadeActions({
+    actions,
+    slot,
+}: {
+    readonly actions: ReadyMadeActions<ReactNode>;
+    readonly slot: PartProps;
+}): ReactNode {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...slot}>
+            {typeof actions === "function"
+                ? actions({ close: () => api.setOpen(false) })
+                : actions}
+        </Actions>
+    );
+}
+
 /** The ready-made sheet: the trigger, drawn as a button, when given a label, a modal sheet's
  *  backdrop, and the sheet with its header (a back icon button when given `onBack`, the headline,
  *  and the close icon button), its body, and its actions when given. */
@@ -258,20 +276,17 @@ function ReadyMade(props: SideSheetProps): ReactNode {
     const slot = useSlotProps(props);
     return (
         <Root {...rootProps} {...(slot("root") as object)}>
-            {isPresent(trigger) ? (
-                <Trigger
-                    as={Button}
-                    label={trigger}
-                    {...asRoot(slot("trigger"))}
-                />
-            ) : null}
+            <ReadyMadeTrigger
+                trigger={trigger}
+                slot={slot("trigger")}
+                part={Trigger}
+            />
             <Backdrop {...slot("backdrop")} />
             <Positioner {...slot("positioner")}>
                 <Content {...slot("content")}>
                     <Header {...slot("header")}>
                         {onBack ? (
                             <BackButton
-                                as={IconButton}
                                 aria-label={backLabel ?? "Back"}
                                 icon={
                                     isPresent(backIcon) ? (
@@ -282,7 +297,7 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                                 }
                                 mirrorIcon
                                 onClick={() => onBack()}
-                                {...asRoot(slot("backButton") as object)}
+                                {...asControl(slot("backButton"), IconButton)}
                             />
                         ) : null}
                         {isPresent(headline) ? (
@@ -291,7 +306,6 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                             </Headline>
                         ) : null}
                         <CloseTrigger
-                            as={IconButton}
                             aria-label={closeLabel ?? "Close"}
                             icon={
                                 isPresent(closeIcon) ? (
@@ -300,14 +314,17 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                                     <SideSheetCloseIcon />
                                 )
                             }
-                            {...asRoot(slot("closeTrigger") as object)}
+                            {...asControl(slot("closeTrigger"), IconButton)}
                         />
                     </Header>
                     {isPresent(body) ? (
                         <Body {...slot("body")}>{body}</Body>
                     ) : null}
                     {isPresent(actions) ? (
-                        <Actions {...slot("actions")}>{actions}</Actions>
+                        <ReadyMadeActions
+                            actions={actions}
+                            slot={slot("actions")}
+                        />
                     ) : null}
                 </Content>
             </Positioner>

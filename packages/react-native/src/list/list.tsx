@@ -3,9 +3,17 @@
 // tiles, which rounds its corners.
 
 import { listAnatomy } from "@pureform/anatomy";
-import { listItemPosition, listSelection } from "@pureform/binding-core";
+import {
+    filterEntries,
+    isEntryGroup,
+    isEntrySeparator,
+    isPresent,
+    listItemPosition,
+    listSelection,
+} from "@pureform/binding-core";
 import type {
     ListContentProps,
+    ListEntry,
     ListInstances,
     ListItemData,
     ListPart,
@@ -18,6 +26,7 @@ import { overDefaults } from "../defaults";
 import { ListDefaults, ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import { testIdOf, withEngine } from "../parts";
+import { Separator } from "../separator";
 import { useNativeSlotReader } from "../slot-props";
 import type { InnerPropsOf, NativeSlotProps } from "../slot-props";
 import { useComponentSlots } from "../styles";
@@ -30,6 +39,7 @@ export type ListItemDefaults = InnerPropsOf<ListItemProps>;
 export interface ListHosts {
     readonly root: "View";
     readonly item: "View";
+    readonly subheader: "Text";
 }
 
 export interface ListProps
@@ -42,6 +52,89 @@ export interface ListProps
     readonly listItemProps?: ListItemDefaults | undefined;
 }
 
+type ListRenderRow =
+    | {
+          readonly kind: "subheader";
+          readonly key: string;
+          readonly label: ReactNode;
+      }
+    | { readonly kind: "separator"; readonly key: string }
+    | {
+          readonly kind: "item";
+          readonly key: string | number;
+          readonly item: ListItemData<ReactNode>;
+          readonly index: number;
+          readonly runIndex: number;
+          readonly runLength: number;
+          readonly groupDisabled: boolean;
+      };
+
+const buildListRows = (
+    input: readonly ListEntry<ReactNode>[],
+): ListRenderRow[] => {
+    const entries = filterEntries(input);
+    const rows: ListRenderRow[] = [];
+    let itemIndex = 0;
+    let i = 0;
+    while (i < entries.length) {
+        const entry = entries[i]!;
+        if (isEntrySeparator(entry)) {
+            rows.push({ kind: "separator", key: `__pf_sep_${i}` });
+            i++;
+            continue;
+        }
+        if (isEntryGroup(entry)) {
+            if (isPresent(entry.label)) {
+                rows.push({
+                    kind: "subheader",
+                    key: entry.id ?? `__pf_grp_${i}`,
+                    label: entry.label,
+                });
+            }
+            const runLength = entry.items.length;
+            const groupDisabled = Boolean(entry.disabled);
+            for (let r = 0; r < runLength; r++) {
+                const item = entry.items[r]!;
+                rows.push({
+                    kind: "item",
+                    key: item.value ?? itemIndex,
+                    item,
+                    index: itemIndex,
+                    runIndex: r,
+                    runLength,
+                    groupDisabled,
+                });
+                itemIndex++;
+            }
+            i++;
+            continue;
+        }
+        const runStart = i;
+        while (
+            i < entries.length &&
+            !isEntrySeparator(entries[i]!) &&
+            !isEntryGroup(entries[i]!)
+        ) {
+            i++;
+        }
+        const runLength = i - runStart;
+        for (let r = 0; r < runLength; r++) {
+            const item = entries[runStart + r] as ListItemData<ReactNode>;
+            rows.push({
+                kind: "item",
+                key: item.value ?? itemIndex,
+                item,
+                index: itemIndex,
+                runIndex: r,
+                runLength,
+                groupDisabled: false,
+            });
+            itemIndex++;
+        }
+    }
+    return rows;
+};
+
 function ListImpl(props: ListProps): ReactNode {
     const nativeSlots = useNativeSlotReader("list");
     const { styles: s, views: v } = useComponentSlots<ListPart>(
@@ -53,7 +146,7 @@ function ListImpl(props: ListProps): ReactNode {
         () => ({ density, selectedColor, leadingType }),
         [density, selectedColor, leadingType],
     );
-    const items = props.items ?? [];
+    const rows = useMemo(() => buildListRows(props.items ?? []), [props.items]);
     const segmented = props.variant === "segmented";
     const id = (part: ListPart) => testIdOf(listAnatomy, part, props.testId);
     const slot = nativeSlots(props);
@@ -69,16 +162,32 @@ function ListImpl(props: ListProps): ReactNode {
                 style={slot.style("root", s.root)}
                 testID={id("root")}
             >
-                {items.map(({ value, ...item }, index) => {
-                    const row = each
-                        ? { index, item: items[index]! }
+                {rows.map((row) => {
+                    if (row.kind === "subheader") {
+                        return (
+                            <v.subheader.Text
+                                {...slot.props("subheader")}
+                                key={row.key}
+                                style={slot.style("subheader", s.subheader)}
+                                testID={id("subheader")}
+                            >
+                                {row.label}
+                            </v.subheader.Text>
+                        );
+                    }
+                    if (row.kind === "separator") {
+                        return <Separator key={row.key} />;
+                    }
+                    const { value: _value, ...item } = row.item;
+                    const instance = each
+                        ? { index: row.index, item: row.item }
                         : undefined;
                     return (
                         <v.item.View
-                            {...slot.props("item", row)}
-                            key={value ?? index}
+                            {...slot.props("item", instance)}
+                            key={row.key}
                             role="listitem"
-                            style={slot.style("item", s.item, row)}
+                            style={slot.style("item", s.item, instance)}
                             testID={id("item")}
                         >
                             <ListItem
@@ -88,11 +197,14 @@ function ListImpl(props: ListProps): ReactNode {
                                         | undefined,
                                     item as ListItemProps,
                                 )}
+                                disabled={
+                                    Boolean(item.disabled) || row.groupDisabled
+                                }
                                 position={
                                     item.position ??
                                     listItemPosition(
-                                        index,
-                                        items.length,
+                                        row.runIndex,
+                                        row.runLength,
                                         segmented,
                                     )
                                 }

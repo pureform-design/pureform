@@ -13,6 +13,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
 import type { ItemInstance, Unstyled } from "../parts";
+import type { ItemBadge } from "./badge";
 import { isPresent } from "./content";
 import type { IndicationProps, InteractionSourceProps } from "./indication";
 import { PAGE_TRANSITION_PROPS } from "./page-transition";
@@ -118,6 +119,9 @@ export interface TabsItem<Node = unknown> extends InteractionSourceProps {
     readonly icon?: Node;
     /** Flip the icon under `rtl`, for an icon that points. */
     readonly mirrorIcon?: boolean | undefined;
+    /** A badge on the tab: `true` for a dot, a count/string, or badge options. Anchored to the
+     *  icon when the tab has one, else inline beside the label. */
+    readonly badge?: ItemBadge<Node> | undefined;
     readonly disabled?: boolean | undefined;
     /** The panel the tab shows. Tabs with no panels switch something else (a route), and name no
      *  panel in `aria-controls`. */

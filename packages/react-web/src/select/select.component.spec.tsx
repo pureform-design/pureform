@@ -234,15 +234,34 @@ describe("Select, multiple", () => {
 });
 
 describe("Select, option groups", () => {
-    it("renders grouped options under their labels, in the order the groups first appear", async () => {
+    it("renders grouped options, anonymous segments, separators, rich item slots, and disabled groups", async () => {
         withRegistry(
             <Select
                 label="Food"
                 items={[
                     { value: "none", label: "None" },
-                    { value: "apple", label: "Apple", group: "Fruit" },
-                    { value: "kale", label: "Kale", group: "Vegetables" },
-                    { value: "pear", label: "Pear", group: "Fruit" },
+                    { kind: "separator" },
+                    {
+                        kind: "group",
+                        id: "fruit",
+                        label: "Fruit",
+                        items: [
+                            {
+                                value: "apple",
+                                label: "Apple",
+                                supportingText: "Crisp",
+                                trailingText: "A",
+                            },
+                            { value: "pear", label: "Pear" },
+                        ],
+                    },
+                    {
+                        kind: "group",
+                        id: "veg",
+                        label: "Vegetables",
+                        disabled: true,
+                        items: [{ value: "kale", label: "Kale" }],
+                    },
                 ]}
             />,
         );
@@ -258,23 +277,39 @@ describe("Select, option groups", () => {
             "pear",
             "kale",
         ]);
-        expect(item("none").parentElement).toBe(byTestId(menu.root));
         const groups = [
             ...document.querySelectorAll<HTMLElement>(
                 `[data-testid="${menu.itemGroup}"]`,
             ),
         ];
-        expect(groups).toHaveLength(2);
-        expect(groups[0]!.className).toBe("menu__itemGroup");
-        expect(groups[0]!.getAttribute("role")).toBe("group");
+        expect(groups).toHaveLength(3);
+        expect(groups[0]!.hasAttribute("aria-labelledby")).toBe(false);
+        expect(groups[1]!.className).toBe("menu__itemGroup");
+        expect(groups[1]!.getAttribute("role")).toBe("group");
         const labels = document.querySelectorAll<HTMLElement>(
             `[data-testid="${menu.itemGroupLabel}"]`,
         );
         expect(labels[0]!.textContent).toBe("Fruit");
         expect(labels[0]!.className).toBe("menu__itemGroupLabel");
-        expect(groups[0]!.getAttribute("aria-labelledby")).toBe(labels[0]!.id);
-        expect(item("pear").parentElement).toBe(groups[0]);
-        expect(item("kale").parentElement).toBe(groups[1]);
+        expect(groups[1]!.getAttribute("aria-labelledby")).toBe(labels[0]!.id);
+        expect(item("pear").parentElement).toBe(groups[1]);
+        expect(item("kale").parentElement).toBe(groups[2]);
+        expect(item("kale").getAttribute("aria-disabled")).toBe("true");
+        expect(
+            item("apple").querySelector(
+                `[data-testid="${menu.itemSupportingText}"]`,
+            )?.textContent,
+        ).toBe("Crisp");
+        expect(
+            item("apple").querySelector(
+                `[data-testid="${menu.itemTrailingText}"]`,
+            )?.textContent,
+        ).toBe("A");
+        expect(
+            byTestId(menu.root).querySelector(
+                `[data-testid="${testIds.separator.root}"]`,
+            ),
+        ).not.toBeNull();
     });
 });
 

@@ -10,10 +10,12 @@ import type {
 } from "@pureform/anatomy";
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
+import { flattenEntries, isEntryGroup, isEntrySeparator } from "../entries";
+import type { CollectionEntry, EntryGroup } from "../entries";
 import type { ButtonPart } from "./button";
 import type { IconButtonPart } from "./icon-button";
 import type { InteractionSourceProps } from "./indication";
-import type { MenuItem } from "./menu";
+import type { MenuEntry, MenuItem } from "./menu";
 import type { VariantProp } from "./variants";
 
 /** The toolbar's parts: `"root"`. */
@@ -70,10 +72,20 @@ export interface ToolbarItem<Node = unknown> extends InteractionSourceProps {
     readonly testId?: TestIdOverride<ButtonPart | IconButtonPart> | undefined;
 }
 
+/** A group of related actions in a ready-made toolbar. Its `disabled` disables every action in
+ *  the group; in the overflow menu it becomes a menu group with its `label`. */
+export type ToolbarGroup<Node = unknown> = EntryGroup<ToolbarItem<Node>, Node>;
+
+/** One entry in a ready-made toolbar's `items`: an action, a group of actions, or a separator. */
+export type ToolbarEntry<Node = unknown> = CollectionEntry<
+    ToolbarItem<Node>,
+    Node
+>;
+
 /** What the ready-made toolbar renders inside Root. */
 export interface ToolbarContentProps<Node> {
-    /** The elements, in order. */
-    readonly items?: readonly ToolbarItem<Node>[] | undefined;
+    /** The elements, groups, and separators, in order. */
+    readonly items?: readonly ToolbarEntry<Node>[] | undefined;
     /** The overflow button's accessible name. @default "More options" */
     readonly overflowLabel?: string | undefined;
     /** The overflow button's icon. Three dots unless given. */
@@ -125,34 +137,147 @@ export const toolbarMenuPositioning = (orientation: unknown) => ({
     strategy: "fixed" as const,
 });
 
-/** The overflow menu's items: each element past `count`, with its label and icon, a checkbox
- *  item when it's a toggle. */
+const toToolbarMenuItem = <Node>(
+    item: ToolbarItem<Node>,
+    groupDisabled?: boolean,
+): MenuItem<Node> => ({
+    value: item.value,
+    label: item.label as Node,
+    ...(item.icon === undefined ? {} : { leadingIcon: item.icon }),
+    disabled: item.disabled || groupDisabled,
+    ...(item.selected === undefined
+        ? {}
+        : {
+              type: "checkbox" as const,
+              checked: item.selected,
+              onCheckedChange: (checked: boolean) =>
+                  item.onSelectedChange?.({ selected: checked }),
+          }),
+});
+
+/** One rendered token in the visible portion of a toolbar: an action with its 0-based flat item
+ *  index (for keyboard navigation and overflow measurement), or a collapsed separator. */
+export type ToolbarVisibleToken<Node = unknown> =
+    | {
+          readonly kind: "item";
+          readonly item: ToolbarItem<Node>;
+          readonly index: number;
+      }
+    | {
+          readonly kind: "separator";
+          readonly id?: string | undefined;
+      };
+
+/** Splits toolbar entries at `visibleCount` actions: returns the flat items (with `group.disabled`
+ *  propagated), the visible tokens (leading, trailing, and adjacent separators collapsed), and the
+ *  overflow menu entries (preserving groups and separators while pruning emptied groups and
+ *  collapsing separators across the cut). */
+export const toolbarEntriesSplit = <Node>(
+    entries: readonly ToolbarEntry<Node>[],
+    visibleCount: number,
+): {
+    readonly flatItems: ToolbarItem<Node>[];
+    readonly visible: ToolbarVisibleToken<Node>[];
+    readonly overflow: MenuEntry<Node>[];
+} => {
+    const flatItems: ToolbarItem<Node>[] = [];
+    const rawVisible: ToolbarVisibleToken<Node>[] = [];
+    const rawOverflow: MenuEntry<Node>[] = [];
+
+    let index = 0;
+    for (const entry of entries) {
+        if (isEntrySeparator(entry)) {
+            if (index < visibleCount) {
+                rawVisible.push(entry);
+            } else {
+                rawOverflow.push(entry);
+            }
+            continue;
+        }
+        if (isEntryGroup(entry)) {
+            const overflowGroupItems: MenuItem<Node>[] = [];
+            for (const rawItem of entry.items) {
+                const item: ToolbarItem<Node> = entry.disabled
+                    ? { ...rawItem, disabled: true }
+                    : rawItem;
+                flatItems.push(item);
+                if (index < visibleCount) {
+                    rawVisible.push({ kind: "item", item, index });
+                } else {
+                    overflowGroupItems.push(
+                        toToolbarMenuItem(item, entry.disabled),
+                    );
+                }
+                index += 1;
+            }
+            if (overflowGroupItems.length > 0) {
+                rawOverflow.push({
+                    kind: "group",
+                    ...(entry.id !== undefined ? { id: entry.id } : {}),
+                    ...(entry.label !== undefined
+                        ? { label: entry.label }
+                        : {}),
+                    ...(entry.disabled ? { disabled: true } : {}),
+                    items: overflowGroupItems,
+                });
+            }
+            continue;
+        }
+        flatItems.push(entry);
+        if (index < visibleCount) {
+            rawVisible.push({ kind: "item", item: entry, index });
+        } else {
+            rawOverflow.push(toToolbarMenuItem(entry));
+        }
+        index += 1;
+    }
+
+    const visible: ToolbarVisibleToken<Node>[] = [];
+    for (const token of rawVisible) {
+        if (token.kind === "separator") {
+            const prev = visible[visible.length - 1];
+            if (prev === undefined || prev.kind === "separator") continue;
+        }
+        visible.push(token);
+    }
+    while (visible[visible.length - 1]?.kind === "separator") {
+        visible.pop();
+    }
+
+    const overflow: MenuEntry<Node>[] = [];
+    for (const entry of rawOverflow) {
+        if (isEntrySeparator(entry)) {
+            const prev = overflow[overflow.length - 1];
+            if (prev === undefined || isEntrySeparator(prev)) continue;
+        }
+        overflow.push(entry);
+    }
+    while (
+        overflow.length > 0 &&
+        isEntrySeparator(overflow[overflow.length - 1]!)
+    ) {
+        overflow.pop();
+    }
+
+    return { flatItems, visible, overflow };
+};
+
+/** The overflow menu's entries: each element past `count`, preserving groups and separators with
+ *  leading, trailing, and adjacent separators collapsed across the cut. */
 export const toolbarMenuItems = <Node>(
-    items: readonly ToolbarItem<Node>[],
+    items: readonly ToolbarEntry<Node>[],
     count: number,
-): MenuItem<Node>[] =>
-    items.slice(count).map((item) => ({
-        value: item.value,
-        label: item.label as Node,
-        ...(item.icon === undefined ? {} : { leadingIcon: item.icon }),
-        disabled: item.disabled,
-        ...(item.selected === undefined
-            ? {}
-            : {
-                  type: "checkbox" as const,
-                  checked: item.selected,
-                  onCheckedChange: (checked: boolean) =>
-                      item.onSelectedChange?.({ selected: checked }),
-              }),
-    }));
+): MenuEntry<Node>[] => toolbarEntriesSplit<Node>(items, count).overflow;
 
 /** Runs what choosing an overflow menu item does: its element's `onClick`. A toggle's change
  *  comes from the menu's `onCheckedChange`. */
 export const toolbarMenuSelect = (
-    items: readonly ToolbarItem<unknown>[],
+    items: readonly ToolbarEntry<unknown>[],
     value: string,
 ): void => {
-    items.find((item) => item.value === value)?.onClick?.();
+    flattenEntries(items)
+        .find((item) => item.value === value)
+        ?.onClick?.();
 };
 
 const NEXT = { horizontal: "ArrowRight", vertical: "ArrowDown" } as const;

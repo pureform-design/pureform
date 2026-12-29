@@ -15,11 +15,13 @@ import type { TestIdOverride } from "@pureform/anatomy";
 import {
     SIDE_SHEET_CONTENT_PROPS,
     SIDE_SHEET_ROOT_PROPS,
+    isPresent,
     sideSheetSelection,
     sideSheetSide,
     sheetModal,
 } from "@pureform/binding-core";
 import type {
+    ReadyMadeActions,
     SideSheetContentProps,
     SideSheetPart,
     SideSheetRootOwnProps,
@@ -37,15 +39,15 @@ import { normalizeSolidProps } from "@pureform/fsm-solid-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit, onSettled, Show, untrack } from "solid-js";
 
-import { Button } from "../button";
 import { dialogParts } from "../dialog-parts";
 import { BackIcon, CloseIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
-import { createSlotProps, asRoot, Present } from "../parts";
+import { asControl, createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection, usePureform } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 
 function SideSheetBackIcon(): JSX.Element {
     const icon = useIcon("sideSheet", "back", {
@@ -232,6 +234,23 @@ const READY_MADE_PROPS = [
     ...SIDE_SHEET_CONTENT_PROPS,
 ] as const;
 
+function ReadyMadeActions(props: {
+    readonly actions: () => ReadyMadeActions<JSX.Element>;
+    readonly slot: PartProps;
+}): JSX.Element {
+    const { api } = context.use("Actions");
+    return (
+        <Actions {...props.slot}>
+            {(() => {
+                const value = props.actions();
+                return typeof value === "function"
+                    ? value({ close: () => api().setOpen(false) })
+                    : value;
+            })()}
+        </Actions>
+    );
+}
+
 /** The ready-made sheet: the trigger, drawn as a button, when given a label, a modal sheet's
  *  backdrop, and the sheet with its header (a back icon button when given `onBack`, the headline,
  *  and the close icon button), its body, and its actions when given. */
@@ -251,18 +270,17 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
     const actions = slots("actions");
     return (
         <Root {...own} {...root}>
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Backdrop {...backdrop} />
             <Positioner {...positioner}>
                 <Content {...content}>
                     <Header {...header}>
                         <Show when={props.onBack}>
                             <BackButton
-                                as={IconButton}
                                 aria-label={props.backLabel ?? "Back"}
                                 icon={
                                     <Present
@@ -272,7 +290,7 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                                 }
                                 mirrorIcon
                                 onClick={() => props.onBack?.()}
-                                {...asRoot(backButton)}
+                                {...asControl(backButton, IconButton)}
                             />
                         </Show>
                         <Present value={props.headline}>
@@ -281,7 +299,6 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                             )}
                         </Present>
                         <CloseTrigger
-                            as={IconButton}
                             aria-label={props.closeLabel ?? "Close"}
                             icon={
                                 <Present
@@ -289,7 +306,7 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                                     fallback={<SideSheetCloseIcon />}
                                 />
                             }
-                            {...asRoot(closeTrigger)}
+                            {...asControl(closeTrigger, IconButton)}
                         />
                     </Header>
                     <Present value={props.body}>
@@ -297,7 +314,10 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                     </Present>
                     <Present value={props.actions}>
                         {(content) => (
-                            <Actions {...actions}>{content()}</Actions>
+                            <ReadyMadeActions
+                                actions={content}
+                                slot={actions}
+                            />
                         )}
                     </Present>
                 </Content>

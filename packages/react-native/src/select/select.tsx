@@ -10,11 +10,12 @@
 import { selectAnatomy } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
 import {
+    flattenEntries,
     fromSelectList,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
     SELECT_COLLECTION,
-    selectGroupedItems,
-    selectItemGroups,
     selectMenuSelection,
     selectSelection,
     selectSummary,
@@ -23,6 +24,8 @@ import {
 import type {
     ChangeDetails,
     IndicationProps,
+    MenuEntry,
+    SelectEntry,
     SelectItem,
     SelectPart,
     SelectValue,
@@ -77,9 +80,13 @@ interface SelectBaseProps
         > {
     /** The menu's `style`, `slotProps`, `tokens` and `testId`. */
     readonly menuProps?: InnerPropsOf<MenuProps> | undefined;
-    readonly items: readonly SelectItem[];
+    readonly items: readonly SelectEntry<ReactNode>[];
     /** What the field shows for the chosen options. @default the labels, joined by ", " */
-    readonly summary?: ((chosen: readonly SelectItem[]) => string) | undefined;
+    readonly summary?:
+        | ((chosen: readonly SelectItem<ReactNode>[]) => string)
+        | undefined;
+    /** Rendered when the list has no items. */
+    readonly empty?: ReactNode;
     readonly testId?: TestIdOverride<SelectPart> | undefined;
     /** The select's name when it draws no `label`, as the web's `aria-label`. */
     readonly "aria-label"?: string | undefined;
@@ -106,18 +113,20 @@ function SelectCheckIcon(): ReactNode {
 /** Material's select: `<Select label="Size" items={sizes} defaultValue="m" />`. */
 export function Select(props: SelectProps): ReactNode {
     const {
-        items,
+        items: entries,
         value: _value,
         defaultValue: _defaultValue,
         onValueChange,
         multiple,
         summary,
+        empty,
         testId,
         indication,
         menuProps,
         "aria-label": ariaLabel,
         ...field
     } = props;
+    const flatItems = useMemo(() => flattenEntries(entries), [entries]);
     const name =
         ariaLabel ??
         (typeof props.label === "string" ? props.label : undefined);
@@ -135,11 +144,11 @@ export function Select(props: SelectProps): ReactNode {
     );
     const collection = useMemo(
         () =>
-            select.collection<SelectItem>({
-                items: selectGroupedItems(items),
+            select.collection<SelectItem<ReactNode>>({
+                items: flatItems,
                 ...SELECT_COLLECTION,
             }),
-        [items],
+        [flatItems],
     );
     const service = useMachine(select.machine, {
         id: machineId,
@@ -151,7 +160,7 @@ export function Select(props: SelectProps): ReactNode {
         onValueChange(details) {
             setChosen(fromSelectList(details.value, multiple));
         },
-    }) as select.Service<SelectItem>;
+    }) as select.Service<SelectItem<ReactNode>>;
     const api = select.createApi(service);
     const many = multiple ? api.value : undefined;
     const value = multiple ? null : (api.value[0] ?? null);
@@ -236,22 +245,11 @@ export function Select(props: SelectProps): ReactNode {
     const shown = summary
         ? selectSummary(api.selectedItems, summary)
         : api.valueAsString;
-    // The options by group: a run outside any group goes unlabelled.
-    const groups = useMemo(
-        () =>
-            selectItemGroups(items).map((run, index) => ({
-                id: run.group ?? `ungrouped-${index}`,
-                label: run.group,
-                items: run.items,
-            })),
-        [items],
-    );
-    const grouped = groups.some((run) => run.label !== undefined);
-    // A multiple select's options carry a check in their leading place, unseen until chosen, so
-    // the labels line up.
-    const checked = (entry: SelectItem) => ({
-        ...entry,
-        leadingIcon: (
+    const toMenuItem = (
+        entry: SelectItem<ReactNode>,
+        groupDisabled?: boolean,
+    ) => {
+        const check = multiple ? (
             <View
                 style={{
                     opacity: many?.includes(entry.value) ? 1 : 0,
@@ -259,12 +257,50 @@ export function Select(props: SelectProps): ReactNode {
             >
                 <SelectCheckIcon />
             </View>
-        ),
-    });
-    const options = multiple ? items.map(checked) : items;
-    const optionGroups = multiple
-        ? groups.map((run) => ({ ...run, items: run.items.map(checked) }))
-        : groups;
+        ) : null;
+        const leadingIcon =
+            check && isPresent(entry.leading) ? (
+                <View
+                    style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 4,
+                    }}
+                >
+                    {check}
+                    {entry.leading}
+                </View>
+            ) : (
+                (check ??
+                (isPresent(entry.leading) ? entry.leading : undefined))
+            );
+        return {
+            value: entry.value,
+            label: entry.label,
+            disabled: entry.disabled || groupDisabled,
+            supportingText: entry.supportingText,
+            trailingText: entry.trailingText,
+            trailingIcon: entry.trailing,
+            leadingIcon,
+        };
+    };
+    const menuEntries: readonly MenuEntry<ReactNode>[] = entries.map(
+        (entry) => {
+            if (isEntrySeparator(entry)) return entry;
+            if (isEntryGroup(entry)) {
+                return {
+                    kind: "group" as const,
+                    id: entry.id,
+                    label: entry.label,
+                    disabled: entry.disabled,
+                    items: entry.items.map((item) =>
+                        toMenuItem(item, entry.disabled),
+                    ),
+                };
+            }
+            return toMenuItem(entry);
+        },
+    );
     // The list the combobox controls, while it shows.
     const listId = useId();
     // React Native Web draws the `Modal` as a `role="dialog"`, which needs a name.
@@ -343,35 +379,42 @@ export function Select(props: SelectProps): ReactNode {
                                 return false;
                             }}
                         >
-                            <MenuListbox
-                                {...menuProps}
-                                listbox={{ id: listId, multiple: !!multiple }}
-                                {...(name !== undefined
-                                    ? { "aria-label": name }
-                                    : {})}
-                                {...selectMenuSelection({
-                                    focusColor: props.focusColor,
-                                    density: props.density,
-                                })}
-                                {...(grouped
-                                    ? { groups: optionGroups, grouped: false }
-                                    : { items: options })}
-                                {...(indication === undefined
-                                    ? {}
-                                    : { indication })}
-                                {...(multiple
-                                    ? { values: many ?? [] }
-                                    : { value })}
-                                onSelect={(details) => {
-                                    service.send({
-                                        type: "ITEM.CLICK",
-                                        value: details.value,
-                                    });
-                                    if (!multiple) {
-                                        refocus.current = Platform.OS === "web";
-                                    }
-                                }}
-                            />
+                            {flatItems.length === 0 && isPresent(empty) ? (
+                                empty
+                            ) : (
+                                <MenuListbox
+                                    {...menuProps}
+                                    listbox={{
+                                        id: listId,
+                                        multiple: !!multiple,
+                                    }}
+                                    {...(name !== undefined
+                                        ? { "aria-label": name }
+                                        : {})}
+                                    {...selectMenuSelection({
+                                        focusColor: props.focusColor,
+                                        density: props.density,
+                                    })}
+                                    items={menuEntries}
+                                    grouped={false}
+                                    {...(indication === undefined
+                                        ? {}
+                                        : { indication })}
+                                    {...(multiple
+                                        ? { values: many ?? [] }
+                                        : { value })}
+                                    onSelect={(details) => {
+                                        service.send({
+                                            type: "ITEM.CLICK",
+                                            value: details.value,
+                                        });
+                                        if (!multiple) {
+                                            refocus.current =
+                                                Platform.OS === "web";
+                                        }
+                                    }}
+                                />
+                            )}
                         </MenuKeys>
                     </engine.View>
                 ) : null}

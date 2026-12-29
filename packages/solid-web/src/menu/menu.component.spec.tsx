@@ -178,62 +178,93 @@ describe("Menu, context trigger", () => {
 });
 
 describe("Menu, groups and toggleable items", () => {
-    it("renders groups after the items, each a group named by its label, and sets grouped", async () => {
-        withRegistry(() => (
-            <Menu
-                trigger="Edit"
-                items={[{ value: "undo", label: "Undo" }]}
-                groups={[
-                    {
-                        id: "clipboard",
-                        label: "Clipboard",
-                        items: [
-                            {
-                                value: "cut",
-                                label: "Cut",
-                                supportingText: "To the clipboard",
-                            },
-                        ],
-                    },
-                    { id: "more", items: [{ value: "share", label: "Share" }] },
-                ]}
-            />
-        ));
-        await settle();
-        expect(byTestId(ids.content).className).toBe("menu menu--grouped-true");
-        const groups = document.querySelectorAll<HTMLElement>(
-            `[data-testid="${ids.itemGroup}"]`,
-        );
-        expect(groups).toHaveLength(2);
-        expect(groups[0]!.className).toBe("menu__itemGroup");
-        expect(groups[0]!.getAttribute("role")).toBe("group");
-        const label = byTestId(ids.itemGroupLabel);
-        expect(label.textContent).toBe("Clipboard");
-        expect(groups[0]!.getAttribute("aria-labelledby")).toBe(label.id);
-        expect(
-            document.querySelectorAll(`[data-testid="${ids.itemGroupLabel}"]`),
-        ).toHaveLength(1);
-        expect(items().map((item) => item.textContent)).toEqual([
-            "Undo",
-            "CutTo the clipboard",
-            "Share",
-        ]);
-        expect(items()[0]!.parentElement).toBe(byTestId(ids.content));
-        const supporting = byTestId(ids.itemSupportingText);
-        expect(supporting.textContent).toBe("To the clipboard");
-        expect(supporting.parentElement!.getAttribute("data-testid")).toBe(
-            ids.itemContent,
-        );
-        expect(
-            document.querySelectorAll(`[data-testid="${ids.itemContent}"]`),
-        ).toHaveLength(3);
+    it("renders mixed items, separators, and groups as tiles, omits aria-labelledby when unlabeled, and propagates group.disabled without Solid warnings", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            withRegistry(() => (
+                <Menu
+                    trigger="Edit"
+                    items={[
+                        { value: "undo", label: "Undo" },
+                        { kind: "separator" },
+                        {
+                            kind: "group",
+                            id: "clipboard",
+                            label: "Clipboard",
+                            items: [
+                                {
+                                    value: "cut",
+                                    label: "Cut",
+                                    supportingText: "To the clipboard",
+                                },
+                            ],
+                        },
+                        {
+                            kind: "group",
+                            id: "more",
+                            disabled: true,
+                            items: [{ value: "share", label: "Share" }],
+                        },
+                    ]}
+                />
+            ));
+            await settle();
+            expect(byTestId(ids.content).className).toBe(
+                "menu menu--grouped-true",
+            );
+            const groups = document.querySelectorAll<HTMLElement>(
+                `[data-testid="${ids.itemGroup}"]`,
+            );
+            // Bare run ("Undo") is wrapped in an anonymous presentation tile + 2 explicit groups.
+            expect(groups).toHaveLength(3);
+            expect(groups[0]!.getAttribute("role")).toBe("presentation");
+            expect(groups[0]!.hasAttribute("aria-labelledby")).toBe(false);
+            expect(groups[1]!.className).toBe("menu__itemGroup");
+            expect(groups[1]!.getAttribute("role")).toBe("group");
+            const label = byTestId(ids.itemGroupLabel);
+            expect(label.textContent).toBe("Clipboard");
+            expect(groups[1]!.getAttribute("aria-labelledby")).toBe(label.id);
+            expect(groups[2]!.getAttribute("role")).toBe("group");
+            expect(groups[2]!.hasAttribute("aria-labelledby")).toBe(false);
+            expect(
+                document.querySelectorAll(
+                    `[data-testid="${ids.itemGroupLabel}"]`,
+                ),
+            ).toHaveLength(1);
+            expect(items().map((item) => item.textContent)).toEqual([
+                "Undo",
+                "CutTo the clipboard",
+                "Share",
+            ]);
+            expect(items()[2]!.getAttribute("aria-disabled")).toBe("true");
+            expect(
+                document.querySelector('hr[data-pf-part="root"]'),
+            ).not.toBeNull();
+            const supporting = byTestId(ids.itemSupportingText);
+            expect(supporting.textContent).toBe("To the clipboard");
+            expect(supporting.parentElement!.getAttribute("data-testid")).toBe(
+                ids.itemContent,
+            );
+            expect(
+                document.querySelectorAll(`[data-testid="${ids.itemContent}"]`),
+            ).toHaveLength(3);
+            expect(warn).not.toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it("takes vibrant, and grouped over its groups", async () => {
         withRegistry(() => (
             <Menu
-                items={ITEMS}
-                groups={[{ id: "g", items: [{ value: "a", label: "A" }] }]}
+                items={[
+                    ...ITEMS,
+                    {
+                        kind: "group",
+                        id: "g",
+                        items: [{ value: "a", label: "A" }],
+                    },
+                ]}
                 vibrant
                 grouped={false}
             />
@@ -242,6 +273,49 @@ describe("Menu, groups and toggleable items", () => {
         expect(byTestId(ids.content).className).toBe(
             "menu menu--vibrant-true menu--grouped-false",
         );
+    });
+
+    it("supports custom triggers via render function and slotProps.trigger.as without Solid warnings", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            const Custom = (props: Record<string, unknown>) => (
+                <button {...props} data-custom="slot-as">
+                    Custom
+                </button>
+            );
+            withRegistry(() => (
+                <>
+                    <Menu
+                        testId="fn"
+                        trigger={(triggerProps) => (
+                            <button {...triggerProps} data-custom="render-fn">
+                                RenderFn
+                            </button>
+                        )}
+                        items={ITEMS}
+                    />
+                    <Menu
+                        testId="as"
+                        slotProps={{ trigger: { as: Custom } }}
+                        items={ITEMS}
+                    />
+                </>
+            ));
+            await settle();
+            const fnBtn = byTestId("fn-trigger");
+            expect(fnBtn.getAttribute("data-custom")).toBe("render-fn");
+            expect(fnBtn.getAttribute("aria-haspopup")).toBe("menu");
+            fnBtn.click();
+            await settle();
+            expect(fnBtn.getAttribute("aria-expanded")).toBe("true");
+
+            const asBtn = byTestId("as-trigger");
+            expect(asBtn.getAttribute("data-custom")).toBe("slot-as");
+            expect(asBtn.getAttribute("aria-haspopup")).toBe("menu");
+            expect(warn).not.toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it("toggles a checkbox item, reporting the change", async () => {

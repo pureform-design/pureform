@@ -17,6 +17,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 import type { Controllable } from "../controllable";
 import type { Unstyled } from "../parts";
 import { platformLanguage } from "../platform";
+import type { ReadyMadeTrigger } from "../trigger";
 import type { DialogBehaviorProps } from "./dialog";
 import type { VariantProp } from "./variants";
 
@@ -506,8 +507,10 @@ export const datePickerSelection = (
 
 /** What the ready-made modal date picker renders in its dialog, in the framework's node type. */
 export interface DatePickerContentProps<Node> extends PickerContentProps<Node> {
-    /** The trigger's label: renders a button that opens the dialog only when given. */
-    readonly trigger?: Node;
+    /** What opens the dialog: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
 }
 
 /** The keys of `DatePickerContentProps`. */

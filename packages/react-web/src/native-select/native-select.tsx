@@ -19,8 +19,8 @@ import {
 } from "@pureform/binding-core";
 import type {
     NativeSelectContentProps,
+    NativeSelectEntry,
     NativeSelectInstances,
-    NativeSelectItem,
     NativeSelectRootOwnProps,
     NativeSelectValue,
     NativeSelectValueKeys,
@@ -269,7 +269,7 @@ const READY_MADE_PROPS = [
 ] as const;
 
 const options = (
-    items: readonly NativeSelectItem[],
+    items: readonly NativeSelectEntry[],
     slot: SlotPropsOf<PartName<Anatomy>, NativeSelectInstances>,
 ): ReactNode => {
     const eachOption = slot.each("option");
@@ -299,6 +299,7 @@ const options = (
             <Group
                 key={`group-${index}`}
                 label={run.group}
+                disabled={run.disabled}
                 {...slot(
                     "group",
                     eachGroup ? { index: group, item: run.group } : undefined,

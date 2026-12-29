@@ -252,4 +252,41 @@ describe("Dialog, onClose", () => {
         warn.mockRestore();
         expect(relays).toEqual([]);
     });
+
+    it("supports render-function trigger and actions({ close }) without Solid warnings", async () => {
+        const warn = vi.spyOn(console, "warn");
+        withRegistry(() => (
+            <Dialog
+                trigger={(props) => (
+                    <button {...props} data-custom-trigger="">
+                        Custom open
+                    </button>
+                )}
+                aria-label="Discard"
+                headline="Discard draft?"
+                actions={({ close }) => (
+                    <button type="button" onClick={close}>
+                        Dismiss
+                    </button>
+                )}
+            />
+        ));
+        await frames();
+        const trigger = document.querySelector<HTMLButtonElement>(
+            "[data-custom-trigger]",
+        )!;
+        expect(trigger).not.toBeNull();
+        trigger.click();
+        await frames();
+        expect(byTestId(ids.positioner).hidden).toBe(false);
+        const dismiss = Array.from(document.querySelectorAll("button")).find(
+            (b) => b.textContent === "Dismiss",
+        )!;
+        dismiss.click();
+        await frames();
+        expect(byTestId(ids.positioner).hidden).toBe(true);
+        const warnings = warn.mock.calls.map(([m]) => String(m));
+        warn.mockRestore();
+        expect(warnings).toEqual([]);
+    });
 });

@@ -508,6 +508,53 @@ export const asRoot = (props: PartProps): PartProps => {
     return resolved as PartProps;
 };
 
+/** A control part drawn by default as `fallback` (such as `Button` or `IconButton`), while
+ *  honoring an explicit `slotProps.<part>.as` override: when `as` is absent, forwards `class`
+ *  and `style` to the default component's root via `asRoot`; when `as` is set, passes props
+ *  directly to that component. */
+export const asControl = (
+    props: PartProps,
+    fallback: ValidComponent,
+): PartProps => {
+    const rest = omit(props as Dict, "as", "class", "style");
+    const resolved = merge(
+        {
+            get as() {
+                return (props as { as?: ValidComponent }).as ?? fallback;
+            },
+        },
+        rest,
+        {
+            get class() {
+                return (props as { as?: ValidComponent }).as !== undefined
+                    ? (props as Dict).class
+                    : undefined;
+            },
+            get style() {
+                return (props as { as?: ValidComponent }).as !== undefined
+                    ? (props as Dict).style
+                    : undefined;
+            },
+            get slotProps() {
+                const { as, class: value, style, slotProps } = props as Dict;
+                if (as !== undefined || (value == null && style == null)) {
+                    return slotProps;
+                }
+                const keyed = (slotProps ?? {}) as Record<string, Dict>;
+                return {
+                    ...keyed,
+                    root: combinePartProps([
+                        keyed.root,
+                        { class: value, style },
+                    ]),
+                    [FORWARDED_SLOT_PROPS]: true,
+                };
+            },
+        },
+    );
+    return resolved as PartProps;
+};
+
 /** Bind each consumed part to one live merge. Call during setup, then spread the result from a
  *  variable. Repeated parts always pass an instance accessor; it is read only when a channel
  *  needs it. No reactive metadata decides which computations are installed during setup. */

@@ -45,8 +45,14 @@ const withRegistry = (view: React.ReactNode) =>
 
 const ITEMS = [
     { value: "s", label: "Small" },
-    { value: "m", label: "Medium", group: "Sizes" },
-    { value: "l", label: "Large", group: "Sizes", disabled: true },
+    {
+        kind: "group" as const,
+        label: "Sizes",
+        items: [
+            { value: "m", label: "Medium" },
+            { value: "l", label: "Large", disabled: true },
+        ],
+    },
 ];
 
 describe("NativeSelect on React Native", () => {

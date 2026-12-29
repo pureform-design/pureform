@@ -14,9 +14,10 @@ import type {
 import type { InstanceTokens, Selection } from "@pureform/styling";
 
 import type { Controllable } from "../controllable";
+import type { CollectionEntry, EntryGroup } from "../entries";
 import type { ItemInstance, Unstyled } from "../parts";
+import type { ItemBadge } from "./badge";
 import type { IndicationProps, InteractionSourceProps } from "./indication";
-import { selectItemGroups, type SelectItemGroup } from "./select";
 import type { VariantProp } from "./variants";
 
 /** The navigation components: Material's bar and rail, which share their parts and behavior. */
@@ -153,33 +154,40 @@ export interface NavigationItem<Node = unknown> extends NavigationItemOwnProps {
     readonly icon?: Node;
     /** Flip the icon under `rtl`, for an icon that points. */
     readonly mirrorIcon?: boolean | undefined;
-    /** The rail's section this destination belongs to. Destinations of one section sit
-     *  together under one heading with this text, shown while the rail is expanded, in the order
-     *  the sections first appear (like Select's `group`). The bar ignores it. */
-    readonly section?: string | undefined;
+    /** A badge on the destination: `true` for a dot, a count/string, or badge options. Anchored to
+     *  the icon when compact, or inline beside the label on an expanded rail. */
+    readonly badge?: ItemBadge<Node> | undefined;
 }
 
-/** The rail's destinations by `section`, through `selectItemGroups`: each run under one
- *  heading, `undefined` for destinations outside any section. */
-export const navigationSections = <
-    Item extends { readonly section?: string | undefined },
->(
-    items: readonly Item[],
-): SelectItemGroup<Item>[] => selectItemGroups(items, (item) => item.section);
+/** A section of destinations in a ready-made navigation rail. Its `label` shows as the section
+ *  heading while the rail is expanded, and `disabled` disables every destination in the group. */
+export type NavigationRailGroup<Node = unknown> = EntryGroup<
+    NavigationItem<Node>,
+    Node
+>;
+
+/** One entry in a ready-made navigation rail's `items`: a destination, a labelled group, or a
+ *  separator. */
+export type NavigationRailEntry<Node = unknown> = CollectionEntry<
+    NavigationItem<Node>,
+    Node
+>;
 
 /** What the ready-made components render inside Root, in the framework's node type. */
 export type NavigationContentProps<
     Node,
     C extends NavigationComponent = NavigationComponent,
-> = {
-    /** The destinations, in order. */
-    readonly items?: readonly NavigationItem<Node>[] | undefined;
-} & (C extends "navigationRail"
+> = C extends "navigationRail"
     ? {
+          /** The destinations, groups, and separators, in order. */
+          readonly items?: readonly NavigationRailEntry<Node>[] | undefined;
           /** The rail's header, above the destinations: a menu button and a FAB, say. */
           readonly header?: Node;
       }
-    : unknown);
+    : {
+          /** The destinations, in order. */
+          readonly items?: readonly NavigationItem<Node>[] | undefined;
+      };
 
 /** The keys of `NavigationContentProps`. */
 export const NAVIGATION_CONTENT_PROPS = [

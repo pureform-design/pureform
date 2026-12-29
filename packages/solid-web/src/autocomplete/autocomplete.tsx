@@ -16,14 +16,16 @@ import {
     autocompleteMenuSelection,
     autocompleteSelection,
     autocompleteSupportingTextId,
+    flattenSelectEntries,
     isPresent,
     SELECT_COLLECTION,
     SELECT_CONTENT_PROPS,
     SELECT_INPUT_LABEL_PROPS,
-    selectGroupedItems,
-    selectItemGroups,
+    segmentSelectEntries,
+    selectHasGroups,
 } from "@pureform/binding-core";
 import type {
+    AutocompleteEntry,
     AutocompleteItem,
     AutocompleteRootOwnProps,
     MenuScopeInstances,
@@ -34,6 +36,8 @@ import {
     autocompleteMachineProps,
     autocompleteTriggerProps,
     connectComboboxWeb,
+    markMenuGroupEdges,
+    presentProps,
     selectValueProps,
     toZagValue,
 } from "@pureform/binding-web";
@@ -52,6 +56,7 @@ import {
     createUniqueId,
     For,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -83,6 +88,7 @@ import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { selectFieldParts } from "../select-field-parts";
 import type { SelectFieldContext } from "../select-field-parts";
+import { Separator } from "../separator";
 
 function AutocompleteIndicatorIcon(): JSX.Element {
     const icon = useIcon("autocomplete", "indicator", {
@@ -95,13 +101,18 @@ function AutocompleteIndicatorIcon(): JSX.Element {
 type Anatomy = typeof autocompleteAnatomy;
 type MenuAnatomy = typeof autocompleteMenuAnatomy;
 
+type SolidAutocompleteItem = AutocompleteItem<JSX.Element>;
+type SolidAutocompleteEntry = AutocompleteEntry<JSX.Element>;
+
 /** What Root shares with its parts. */
 interface AutocompleteContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
-    readonly api: Accessor<ComboboxWebApi<AutocompleteItem>>;
-    /** The suggestions the typed text keeps, in the list's order. */
-    readonly matches: Accessor<readonly AutocompleteItem[]>;
+    readonly api: Accessor<ComboboxWebApi<SolidAutocompleteItem>>;
+    /** The matching entries (groups, items, separators) the typed text keeps. */
+    readonly matchedEntries: Accessor<readonly SolidAutocompleteEntry[]>;
+    /** The flat suggestions the typed text keeps, in the list's order. */
+    readonly matches: Accessor<readonly SolidAutocompleteItem[]>;
     readonly supportingTextId: Accessor<string>;
     readonly errorText: Accessor<string | undefined>;
     readonly setInput: (element: HTMLInputElement) => void;
@@ -110,7 +121,7 @@ interface AutocompleteContextValue {
 }
 
 interface ItemContextValue {
-    readonly item: Accessor<AutocompleteItem>;
+    readonly item: Accessor<SolidAutocompleteItem>;
 }
 
 const context = createPartContext<AutocompleteContextValue>("Autocomplete");
@@ -121,8 +132,8 @@ const itemContext = createPartContext<ItemContextValue>("Autocomplete", "Item");
  *  own props. */
 export interface AutocompleteRootProps
     extends
-        Omit<PartProps, keyof AutocompleteRootOwnProps>,
-        AutocompleteRootOwnProps {
+        Omit<PartProps, keyof AutocompleteRootOwnProps<JSX.Element>>,
+        AutocompleteRootOwnProps<JSX.Element> {
     /** Another element or component to render instead of `<div>`. */
     readonly as?: ValidComponent | undefined;
     /** The list's own props, drawn as a menu: `testId`, `unstyled`, and `tokens` (the ready-made
@@ -132,7 +143,7 @@ export interface AutocompleteRootProps
 }
 
 /** The list's own props, keyed by the menu's parts (an option's also by option). */
-type AutocompleteMenuProps = MenuScopeProps<MenuAnatomy, AutocompleteItem>;
+type AutocompleteMenuProps = MenuScopeProps<MenuAnatomy, SolidAutocompleteItem>;
 
 /** A part's props: the element's own, and the part's `unstyled`. */
 export interface AutocompletePartProps extends PartProps {
@@ -146,7 +157,7 @@ export interface AutocompleteIconProps extends AutocompletePartProps {
 
 /** A suggestion's props: the suggestion, as data, and a part's. */
 export interface AutocompleteItemProps extends AutocompletePartProps {
-    readonly item: AutocompleteItem;
+    readonly item: SolidAutocompleteItem;
 }
 
 /** The autocomplete's root, a `<div>` around the field, the supporting text, and the list. */
@@ -185,13 +196,13 @@ function Root(props: AutocompleteRootProps): JSX.Element {
             value: value.controlled() ? value.value() : undefined,
             defaultValue: value.defaultValue,
         });
-    const matches = createMemo(() =>
-        selectGroupedItems(
-            autocompleteMatches(props.items ?? [], typed(), props.filter),
-        ),
+    const matchedEntries = createMemo(() =>
+        autocompleteMatches(props.items ?? [], typed(), props.filter),
     );
+    const matches = createMemo(() => flattenSelectEntries(matchedEntries()));
+    const grouped = createMemo(() => selectHasGroups(matchedEntries()));
     const collection = createMemo(() =>
-        combobox.collection<AutocompleteItem>({
+        combobox.collection<SolidAutocompleteItem>({
             items: matches(),
             ...SELECT_COLLECTION,
         }),
@@ -220,7 +231,7 @@ function Root(props: AutocompleteRootProps): JSX.Element {
     });
     const api = createMemo(() =>
         connectComboboxWeb(
-            service as unknown as combobox.Service<AutocompleteItem>,
+            service as unknown as combobox.Service<SolidAutocompleteItem>,
             normalizeSolidProps,
         ),
     );
@@ -262,7 +273,11 @@ function Root(props: AutocompleteRootProps): JSX.Element {
     });
     const menu = useComponent(autocompleteMenuAnatomy, {
         selection: () => ({
-            ...autocompleteMenuSelection(props),
+            ...autocompleteMenuSelection({
+                focusColor: props.focusColor,
+                density: props.density,
+                grouped: grouped(),
+            }),
             tokens: props.menuProps?.tokens,
         }),
         testId: () =>
@@ -279,6 +294,7 @@ function Root(props: AutocompleteRootProps): JSX.Element {
                 scope,
                 menu,
                 api,
+                matchedEntries,
                 matches,
                 supportingTextId: () => autocompleteSupportingTextId(props, id),
                 errorText: () => props.error || undefined,
@@ -352,7 +368,24 @@ const Positioner: (props: AutocompletePartProps) => JSX.Element =
     field.Positioner;
 
 /** The list of suggestions, drawn as a menu. It stays while its exit animation runs. */
-const Content: (props: AutocompletePartProps) => JSX.Element = field.Content;
+function Content(props: AutocompletePartProps): JSX.Element {
+    const { menu, api, presence } = context.use("Content");
+    const rest = omit(props, "unstyled");
+    let stop: (() => void) | undefined;
+    onCleanup(() => stop?.());
+    return menu.render("root", {
+        element: "div",
+        ref: (el) => {
+            presence.ref(el);
+            stop?.();
+            stop = markMenuGroupEdges(el);
+        },
+        machine: () =>
+            presentProps(api().getContentProps(), presence.present()),
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
 
 /** The arrow at the end, which opens or closes the list and turns over while it's open. It
  *  isn't in the tab order: the input has the keys. */
@@ -368,9 +401,10 @@ function TrailingIcon(props: AutocompleteIconProps): JSX.Element {
     });
 }
 
-/** A group's props: its `id`, and a part's. */
+/** A group's props: its `id`, whether it has a visible label, and a part's. */
 export interface AutocompleteItemGroupProps extends AutocompletePartProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
 }
 
 /** A group label's props: the `id` of the group it names, and a part's. */
@@ -389,9 +423,29 @@ const ItemGroupLabel: (props: AutocompleteItemGroupLabelProps) => JSX.Element =
 /** A suggestion, drawn as a menu item; the highlighted one shows the hover state. */
 const Item: (props: AutocompleteItemProps) => JSX.Element = field.Item;
 
+/** An icon or other node before a suggestion's label. */
+const ItemLeading: (props: AutocompleteIconProps) => JSX.Element =
+    field.ItemLeading;
+
+/** A suggestion's text: its label and supporting text. */
+const ItemContent: (props: AutocompletePartProps) => JSX.Element =
+    field.ItemContent;
+
 /** A suggestion's label. */
 const ItemLabel: (props: AutocompletePartProps) => JSX.Element =
     field.ItemLabel;
+
+/** A second line under a suggestion's label. */
+const ItemSupportingText: (props: AutocompletePartProps) => JSX.Element =
+    field.ItemSupportingText;
+
+/** An icon or other node at the end of a suggestion. */
+const ItemTrailing: (props: AutocompleteIconProps) => JSX.Element =
+    field.ItemTrailing;
+
+/** Secondary text at the end of a suggestion. */
+const ItemTrailingText: (props: AutocompletePartProps) => JSX.Element =
+    field.ItemTrailingText;
 
 /** The ready-made autocomplete's props: Root's, with `class`, `style`, and `slotProps` keyed by
  *  the field's parts, and the label, supporting text, and icons as content. `aria-label`,
@@ -425,7 +479,8 @@ function ReadyMadeContent(props: {
     readonly prefixText: Accessor<JSX.Element>;
     readonly suffixText: Accessor<JSX.Element>;
 }): JSX.Element {
-    const { matches, supportingTextId, errorText } = context.use("Root");
+    const { matchedEntries, matches, supportingTextId, errorText } =
+        context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
     const own = props.own;
     // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
@@ -438,11 +493,12 @@ function ReadyMadeContent(props: {
     const label = slots("label");
     const trailingIcon = slots("trailingIcon");
     const supportingText = slots("supportingText");
-    const groups = createMemo(() => selectItemGroups(matches()));
+    const segments = createMemo(() => segmentSelectEntries(matchedEntries()));
+    const hasGroups = createMemo(() => selectHasGroups(matchedEntries()));
     const menuSlots = createSlotProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<AutocompleteItem>
+        MenuScopeInstances<SolidAutocompleteItem>
     >({
         get class() {
             return own.menuProps?.class;
@@ -459,32 +515,73 @@ function ReadyMadeContent(props: {
     } as SlotKeyedProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<AutocompleteItem>
+        MenuScopeInstances<SolidAutocompleteItem>
     >);
     const menuItemGroup = menuSlots("itemGroup");
     const menuItemGroupLabel = menuSlots("itemGroupLabel");
     const groupId = createUniqueId();
     // Each option's index in the order drawn, for a function of the copy.
     const order = createMemo(
-        () =>
-            new Map(
-                groups()
-                    .flatMap((group) => group.items)
-                    .map((item, index) => [item, index]),
-            ),
+        () => new Map(matches().map((item, index) => [item.value, index])),
     );
-    const renderItems = (list: () => readonly AutocompleteItem[]) => (
-        <For each={list()} keyed={(item: AutocompleteItem) => item.value}>
+    const renderItems = (
+        list: () => readonly SolidAutocompleteItem[],
+        groupDisabled?: boolean,
+    ) => (
+        <For each={list()} keyed={(item: SolidAutocompleteItem) => item.value}>
             {(item) => {
+                const resolved = () =>
+                    groupDisabled ? { ...item(), disabled: true } : item();
                 const copy = () => ({
-                    index: order().get(item()) ?? 0,
-                    item: item(),
+                    index: order().get(item().value) ?? 0,
+                    item: resolved(),
                 });
                 return (
-                    <Item item={item()} {...menuSlots("item", copy)}>
-                        <ItemLabel {...menuSlots("itemLabel", copy)}>
-                            {item().label}
-                        </ItemLabel>
+                    <Item item={resolved()} {...menuSlots("item", copy)}>
+                        <Present value={item().leading}>
+                            {(node) => (
+                                <ItemLeading
+                                    {...menuSlots("itemLeading", copy)}
+                                >
+                                    {node()}
+                                </ItemLeading>
+                            )}
+                        </Present>
+                        <ItemContent {...menuSlots("itemContent", copy)}>
+                            <ItemLabel {...menuSlots("itemLabel", copy)}>
+                                {item().label}
+                            </ItemLabel>
+                            <Present value={item().supportingText}>
+                                {(text) => (
+                                    <ItemSupportingText
+                                        {...menuSlots(
+                                            "itemSupportingText",
+                                            copy,
+                                        )}
+                                    >
+                                        {text()}
+                                    </ItemSupportingText>
+                                )}
+                            </Present>
+                        </ItemContent>
+                        <Present value={item().trailing}>
+                            {(node) => (
+                                <ItemTrailing
+                                    {...menuSlots("itemTrailing", copy)}
+                                >
+                                    {node()}
+                                </ItemTrailing>
+                            )}
+                        </Present>
+                        <Present value={item().trailingText}>
+                            {(text) => (
+                                <ItemTrailingText
+                                    {...menuSlots("itemTrailingText", copy)}
+                                >
+                                    {text()}
+                                </ItemTrailingText>
+                            )}
+                        </Present>
                     </Item>
                 );
             }}
@@ -539,30 +636,51 @@ function ReadyMadeContent(props: {
             </Show>
             <Positioner {...menuSlots("positioner")}>
                 <Content {...menuSlots("root")}>
-                    <For each={groups()} keyed={false}>
-                        {(group, index) => (
-                            <Show
-                                when={group().group}
-                                fallback={renderItems(() => group().items)}
-                            >
-                                {(name) => (
-                                    <ItemGroup
-                                        {...menuItemGroup}
-                                        id={`${groupId}-${index}`}
+                    <Show
+                        when={matches().length > 0}
+                        fallback={<Present value={own.empty} />}
+                    >
+                        <For each={segments()}>
+                            {(seg, index) => {
+                                if (seg.kind === "separator") {
+                                    return <Separator inset="middle" />;
+                                }
+                                const id = () =>
+                                    `${groupId}-${seg.id || index()}`;
+                                const labelled =
+                                    !seg.anonymous && isPresent(seg.label);
+                                return (
+                                    <Show
+                                        when={hasGroups() || !seg.anonymous}
+                                        fallback={renderItems(
+                                            () => seg.items,
+                                            seg.disabled,
+                                        )}
                                     >
-                                        <ItemGroupLabel
-                                            // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                            htmlFor={`${groupId}-${index}`}
-                                            {...menuItemGroupLabel}
+                                        <ItemGroup
+                                            {...menuItemGroup}
+                                            id={id()}
+                                            labelled={labelled}
                                         >
-                                            {name()}
-                                        </ItemGroupLabel>
-                                        {renderItems(() => group().items)}
-                                    </ItemGroup>
-                                )}
-                            </Show>
-                        )}
-                    </For>
+                                            <Show when={labelled}>
+                                                <ItemGroupLabel
+                                                    // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                    htmlFor={id()}
+                                                    {...menuItemGroupLabel}
+                                                >
+                                                    {seg.label}
+                                                </ItemGroupLabel>
+                                            </Show>
+                                            {renderItems(
+                                                () => seg.items,
+                                                seg.disabled,
+                                            )}
+                                        </ItemGroup>
+                                    </Show>
+                                );
+                            }}
+                        </For>
+                    </Show>
                 </Content>
             </Positioner>
         </>
@@ -618,5 +736,10 @@ export const Autocomplete = Object.assign(ReadyMade, {
     ItemGroup,
     ItemGroupLabel,
     Item,
+    ItemLeading,
+    ItemContent,
     ItemLabel,
+    ItemSupportingText,
+    ItemTrailing,
+    ItemTrailingText,
 });

@@ -102,7 +102,10 @@ describe("tree", () => {
             "branch",
             "node",
             "leading",
+            "content",
             "text",
+            "supportingText",
+            "trailing",
             "indicator",
             "group",
         ]);

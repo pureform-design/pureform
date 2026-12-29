@@ -143,10 +143,12 @@ export const RADIO_INPUT_LABEL_PROPS = [
 ] as const;
 
 /** One radio of the ready-made radio group, as data. */
-export interface RadioGroupItem extends InteractionSourceProps {
+export interface RadioGroupItem<Node = unknown> extends InteractionSourceProps {
     readonly value: string;
-    /** The radio's accessible name, on its input. */
-    readonly label: string;
+    /** The radio's visible label, rendered beside the control. */
+    readonly label?: Node;
+    /** Accessible name for the radio's input when no visible label is provided, or to override it. */
+    readonly "aria-label"?: string | undefined;
     readonly disabled?: boolean | undefined;
     readonly invalid?: boolean | undefined;
     /** The radio's test ids: a prefix or ids by part. */
@@ -154,9 +156,9 @@ export interface RadioGroupItem extends InteractionSourceProps {
 }
 
 /** What the ready-made radio group renders inside Root. */
-export interface RadioGroupContentProps {
+export interface RadioGroupContentProps<Node = unknown> {
     /** The radios, in order. */
-    readonly items?: readonly RadioGroupItem[] | undefined;
+    readonly items?: readonly RadioGroupItem<Node>[] | undefined;
 }
 
 /** The keys of `RadioGroupContentProps`. */

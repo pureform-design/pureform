@@ -48,7 +48,12 @@ import {
 import { IconButton } from "../icon-button/icon-button";
 import { useIcon } from "../icons";
 import { createPartContext } from "../part-context";
-import { createSlotProps, machinePart, useComponent, asRoot } from "../parts";
+import {
+    asControl,
+    createSlotProps,
+    machinePart,
+    useComponent,
+} from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
@@ -319,22 +324,18 @@ function ReadyMadeParts(props: {
             <Actions {...props.slots("actions")}>
                 <Show when={root.showFirstLastButtons}>
                     <FirstTrigger
-                        as={IconButton}
-                        {...asRoot(props.slots("firstTrigger"))}
+                        {...asControl(props.slots("firstTrigger"), IconButton)}
                     />
                 </Show>
                 <PrevTrigger
-                    as={IconButton}
-                    {...asRoot(props.slots("prevTrigger"))}
+                    {...asControl(props.slots("prevTrigger"), IconButton)}
                 />
                 <NextTrigger
-                    as={IconButton}
-                    {...asRoot(props.slots("nextTrigger"))}
+                    {...asControl(props.slots("nextTrigger"), IconButton)}
                 />
                 <Show when={root.showFirstLastButtons}>
                     <LastTrigger
-                        as={IconButton}
-                        {...asRoot(props.slots("lastTrigger"))}
+                        {...asControl(props.slots("lastTrigger"), IconButton)}
                     />
                 </Show>
             </Actions>

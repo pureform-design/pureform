@@ -137,7 +137,9 @@ export const paginatorPageSizes = (
         .sort((a, b) => a - b);
 
 /** The page sizes as the select's items. */
-export const paginatorSizeItems = (sizes: readonly number[]): SelectItem[] =>
+export const paginatorSizeItems = (
+    sizes: readonly number[],
+): SelectItem<never>[] =>
     sizes.map((size) => ({ value: String(size), label: String(size) }));
 
 /** The number of pages. None for no items. */

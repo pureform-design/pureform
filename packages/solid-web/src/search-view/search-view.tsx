@@ -16,26 +16,32 @@ import type {
     TestIdOverride,
 } from "@pureform/anatomy";
 import {
+    flattenSearchViewEntries,
+    hasSlotAs,
     isPresent,
     opensSearchView,
     SEARCH_VIEW_COLLECTION,
     SEARCH_VIEW_CONTENT_PROPS,
     SEARCH_VIEW_ROOT_PROPS,
     searchViewCarriedKey,
+    searchViewHasGroups,
     searchViewLabel,
     searchViewMatches,
     searchViewMenuSelection,
     searchViewSelection,
+    segmentSearchViewEntries,
 } from "@pureform/binding-core";
 import type {
     MenuScopeInstances,
     SearchViewContentProps,
+    SearchViewEntry,
     SearchViewItem,
     SearchViewPart,
     SearchViewRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    markMenuGroupEdges,
     presentProps,
     SEARCH_VIEW_ROOT_STYLE,
     followTriggerWidth,
@@ -67,6 +73,7 @@ import {
     createUniqueId,
     For,
     omit,
+    onCleanup,
     Show,
     untrack,
 } from "solid-js";
@@ -95,6 +102,7 @@ import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { SearchBar } from "../search-bar";
+import { Separator } from "../separator";
 
 function SearchViewBackIcon(): JSX.Element {
     const icon = useIcon("searchView", "back", {
@@ -116,13 +124,17 @@ type MenuAnatomy = typeof searchViewMenuAnatomy;
 type SearchBarAnatomy = typeof searchBarAnatomy;
 type IconButtonAnatomy = typeof iconButtonAnatomy;
 
+type SolidSearchViewItem = SearchViewItem<JSX.Element>;
+type SolidSearchViewEntry = SearchViewEntry<JSX.Element>;
+
 /** What Root shares with its parts. */
 interface SearchViewContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly menu: ComponentScope<MenuAnatomy>;
     readonly view: Accessor<DialogWebApi>;
-    readonly query: Accessor<ComboboxWebApi<SearchViewItem>>;
-    readonly matches: Accessor<readonly SearchViewItem[]>;
+    readonly query: Accessor<ComboboxWebApi<SolidSearchViewItem>>;
+    readonly matchedEntries: Accessor<readonly SolidSearchViewEntry[]>;
+    readonly matches: Accessor<readonly SolidSearchViewItem[]>;
     readonly variant: Accessor<string | undefined>;
     readonly setTrigger: (element: HTMLElement) => void;
     readonly presence: Presence;
@@ -135,7 +147,7 @@ interface SearchViewContextValue {
 }
 
 interface ItemContextValue {
-    readonly item: Accessor<SearchViewItem>;
+    readonly item: Accessor<SolidSearchViewItem>;
 }
 
 const context = createPartContext<SearchViewContextValue>("SearchView");
@@ -145,8 +157,8 @@ const itemContext = createPartContext<ItemContextValue>("SearchView", "Item");
  *  `onSelect`, …), `testId` and `unstyled` for every part, `as`, and the element's own props. */
 export interface SearchViewRootProps
     extends
-        Omit<PartProps, keyof SearchViewRootOwnProps>,
-        SearchViewRootOwnProps {
+        Omit<PartProps, keyof SearchViewRootOwnProps<JSX.Element>>,
+        SearchViewRootOwnProps<JSX.Element> {
     /** Another element or component to render instead of `<div>`. */
     readonly as?: ValidComponent | undefined;
     /** The suggestions' own props, drawn as menu items: `testId`, `unstyled`, and `tokens` (the
@@ -156,7 +168,7 @@ export interface SearchViewRootProps
 }
 
 /** The list's own props, keyed by the menu's parts (an option's also by option). */
-type SearchViewMenuProps = MenuScopeProps<MenuAnatomy, SearchViewItem>;
+type SearchViewMenuProps = MenuScopeProps<MenuAnatomy, SolidSearchViewItem>;
 
 /** A part's props: the element's own, and the part's `unstyled`. */
 export interface SearchViewPartProps extends PartProps {
@@ -170,7 +182,23 @@ export interface SearchViewIconProps extends SearchViewPartProps {
 
 /** A suggestion's props: the suggestion, as data, and a part's. */
 export interface SearchViewItemProps extends SearchViewPartProps {
-    readonly item: SearchViewItem;
+    readonly item: SolidSearchViewItem;
+}
+
+/** A group's props: its `id`, whether it has a visible label, and a part's. */
+export interface SearchViewItemGroupProps extends SearchViewPartProps {
+    readonly id: string;
+    readonly labelled?: boolean | undefined;
+}
+
+/** A group label's props: the `id` of the group it names, and a part's. */
+export interface SearchViewItemGroupLabelProps extends SearchViewPartProps {
+    readonly htmlFor: string;
+}
+
+/** The trigger's props: a part's, plus optional `as` to render a custom element or render function. */
+export interface SearchViewTriggerProps extends SearchViewPartProps {
+    readonly as?: ValidComponent | undefined;
 }
 
 /** The search view's root, a positioned `<div>` around the trigger and the view, so a docked
@@ -199,11 +227,15 @@ function Root(props: SearchViewRootProps): JSX.Element {
     const [typed, setTyped] = createSignal(
         untrack(() => props.inputValue ?? props.defaultInputValue ?? ""),
     );
-    const matches = createMemo(() =>
+    const matchedEntries = createMemo(() =>
         searchViewMatches(props.items ?? [], typed(), props.filter),
     );
+    const matches = createMemo(() =>
+        flattenSearchViewEntries(matchedEntries()),
+    );
+    const grouped = createMemo(() => searchViewHasGroups(matchedEntries()));
     const collection = createMemo(() =>
-        combobox.collection<SearchViewItem>({
+        combobox.collection<SolidSearchViewItem>({
             items: matches(),
             ...SEARCH_VIEW_COLLECTION,
         }),
@@ -238,7 +270,7 @@ function Root(props: SearchViewRootProps): JSX.Element {
     });
     const query = createMemo(() =>
         connectComboboxWeb(
-            service as unknown as combobox.Service<SearchViewItem>,
+            service as unknown as combobox.Service<SolidSearchViewItem>,
             normalizeSolidProps,
         ),
     );
@@ -270,7 +302,7 @@ function Root(props: SearchViewRootProps): JSX.Element {
     });
     const menu = useComponent(searchViewMenuAnatomy, {
         selection: () => ({
-            ...searchViewMenuSelection(),
+            ...searchViewMenuSelection({ grouped: grouped() }),
             tokens: props.menuProps?.tokens,
         }),
         testId: () =>
@@ -288,6 +320,7 @@ function Root(props: SearchViewRootProps): JSX.Element {
                 menu,
                 view: viewApi,
                 query,
+                matchedEntries,
                 matches,
                 variant: () => props.variant as string | undefined,
                 presence,
@@ -321,12 +354,13 @@ function Root(props: SearchViewRootProps): JSX.Element {
  *  (`aria-expanded`). A press on it, Enter, Space, the down arrow, or typing opens it, and a
  *  typed character carries over to the view's query. Put no interactive element in it: the
  *  ready-made's search bar is inert. The registry doesn't style it. */
-function Trigger(props: SearchViewPartProps): JSX.Element {
+function Trigger(props: SearchViewTriggerProps): JSX.Element {
     const { scope, view, query, label, disabled, setTrigger } =
         context.use("Trigger");
-    const rest = omit(props, "unstyled");
+    const rest = omit(props, "unstyled", "as");
     return scope.render("trigger", {
         element: "button",
+        as: () => props.as,
         ref: setTrigger,
         machine: () =>
             mergeWebProps(
@@ -469,8 +503,17 @@ function Divider(props: SearchViewPartProps): JSX.Element {
 function Content(props: SearchViewPartProps): JSX.Element {
     const { scope, query } = context.use("Content");
     const rest = omit(props, "unstyled");
+    let stop: (() => void) | undefined;
+    onCleanup(() => {
+        stop?.();
+        stop = undefined;
+    });
     return scope.render("content", {
         element: "div",
+        ref: (element) => {
+            stop?.();
+            stop = markMenuGroupEdges(element);
+        },
         // SearchView renders no combobox `<label>`, so drop Zag's `aria-labelledby` (whose server
         // default points to a nonexistent label id and is removed after hydration).
         machine: () => {
@@ -478,6 +521,39 @@ function Content(props: SearchViewPartProps): JSX.Element {
                 query().getContentProps();
             return contentProps;
         },
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
+/** A group of suggestions, named by the ItemGroupLabel whose `htmlFor` is its `id`. */
+function ItemGroup(props: SearchViewItemGroupProps): JSX.Element {
+    const { menu, query } = context.use("ItemGroup");
+    const rest = omit(props, "unstyled", "id", "labelled");
+    return menu.render("itemGroup", {
+        element: "div",
+        machine: () => {
+            const groupProps = query().getItemGroupProps({ id: props.id });
+            if (props.labelled === false && "aria-labelledby" in groupProps) {
+                const { "aria-labelledby": _, ...unlabelled } =
+                    groupProps as Record<string, unknown>;
+                return unlabelled;
+            }
+            return groupProps;
+        },
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
+/** A group's label. */
+function ItemGroupLabel(props: SearchViewItemGroupLabelProps): JSX.Element {
+    const { menu, query } = context.use("ItemGroupLabel");
+    const rest = omit(props, "unstyled", "htmlFor");
+    return menu.render("itemGroupLabel", {
+        element: "div",
+        machine: () =>
+            query().getItemGroupLabelProps({ htmlFor: props.htmlFor }),
         unstyled: () => props.unstyled,
         props: rest,
     });
@@ -509,7 +585,12 @@ function Item(props: SearchViewItemProps): JSX.Element {
 }
 
 const itemPart = (
-    part: "itemLeading" | "itemContent" | "itemSupportingText" | "itemTrailing",
+    part:
+        | "itemLeading"
+        | "itemContent"
+        | "itemSupportingText"
+        | "itemTrailing"
+        | "itemTrailingText",
     name: string,
 ) =>
     function ItemPart(props: SearchViewIconProps): JSX.Element {
@@ -531,6 +612,8 @@ const ItemContent = itemPart("itemContent", "ItemContent");
 const ItemSupportingText = itemPart("itemSupportingText", "ItemSupportingText");
 /** An icon after a suggestion's text. */
 const ItemTrailing = itemPart("itemTrailing", "ItemTrailing");
+/** Secondary text at the end of a suggestion. */
+const ItemTrailingText = itemPart("itemTrailingText", "ItemTrailingText");
 
 /** A suggestion's label. */
 function ItemLabel(props: SearchViewPartProps): JSX.Element {
@@ -579,7 +662,7 @@ function ReadyMadeContent(props: {
     readonly own: SearchViewProps;
     readonly slots: ReturnType<typeof createSlotProps<Anatomy>>;
 }): JSX.Element {
-    const { view, query, matches } = context.use("Root");
+    const { view, query, matchedEntries, matches } = context.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
     const own = props.own;
     const barScope = useComponent(searchBarAnatomy, {
@@ -599,7 +682,7 @@ function ReadyMadeContent(props: {
     const menuSlots = createSlotProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<SearchViewItem>
+        MenuScopeInstances<SolidSearchViewItem>
     >({
         get class() {
             return own.menuProps?.class;
@@ -616,35 +699,122 @@ function ReadyMadeContent(props: {
     } as SlotKeyedProps<
         MenuAnatomy,
         never,
-        MenuScopeInstances<SearchViewItem>
+        MenuScopeInstances<SolidSearchViewItem>
     >);
-    const triggerContent = createMemo(() => own.trigger);
+    const menuItemGroup = menuSlots("itemGroup");
+    const menuItemGroupLabel = menuSlots("itemGroupLabel");
+    const groupId = createUniqueId();
+    const segments = createMemo(() =>
+        segmentSearchViewEntries(matchedEntries()),
+    );
+    const hasGroups = createMemo(() => searchViewHasGroups(matchedEntries()));
+    const order = createMemo(
+        () => new Map(matches().map((item, index) => [item.value, index])),
+    );
+    const renderItems = (
+        list: () => readonly SolidSearchViewItem[],
+        groupDisabled?: boolean,
+    ) => (
+        <For each={list()} keyed={(item: SolidSearchViewItem) => item.value}>
+            {(item) => {
+                const resolved = () =>
+                    groupDisabled ? { ...item(), disabled: true } : item();
+                const copy = () => ({
+                    index: order().get(item().value) ?? 0,
+                    item: resolved(),
+                });
+                return (
+                    <Item item={resolved()} {...menuSlots("item", copy)}>
+                        <Present value={item().leading}>
+                            {(node) => (
+                                <ItemLeading
+                                    {...menuSlots("itemLeading", copy)}
+                                >
+                                    {node()}
+                                </ItemLeading>
+                            )}
+                        </Present>
+                        <ItemContent {...menuSlots("itemContent", copy)}>
+                            <ItemLabel {...menuSlots("itemLabel", copy)}>
+                                {item().label}
+                            </ItemLabel>
+                            <Present value={item().supportingText}>
+                                {(text) => (
+                                    <ItemSupportingText
+                                        {...menuSlots(
+                                            "itemSupportingText",
+                                            copy,
+                                        )}
+                                    >
+                                        {text()}
+                                    </ItemSupportingText>
+                                )}
+                            </Present>
+                        </ItemContent>
+                        <Present value={item().trailing}>
+                            {(node) => (
+                                <ItemTrailing
+                                    {...menuSlots("itemTrailing", copy)}
+                                >
+                                    {node()}
+                                </ItemTrailing>
+                            )}
+                        </Present>
+                        <Present value={item().trailingText}>
+                            {(text) => (
+                                <ItemTrailingText
+                                    {...menuSlots("itemTrailingText", copy)}
+                                >
+                                    {text()}
+                                </ItemTrailingText>
+                            )}
+                        </Present>
+                    </Item>
+                );
+            }}
+        </For>
+    );
     const trailing = createIconSlot(() => own.trailing);
     const trailingSlot = slots("trailing");
+    const triggerSlot = slots("trigger");
+    const trigger = createMemo(() => own.trigger);
+    const customTrigger = () => isPresent(trigger()) || hasSlotAs(triggerSlot);
     return (
         <>
-            <Trigger
-                style={
-                    isPresent(triggerContent())
-                        ? { "max-width": "none" }
-                        : searchViewBarSizing(barRoot.style)
+            <Show
+                when={typeof trigger() === "function"}
+                fallback={
+                    <Trigger
+                        style={
+                            customTrigger()
+                                ? { "max-width": "none" }
+                                : searchViewBarSizing(barRoot.style)
+                        }
+                        {...triggerSlot}
+                    >
+                        <Show
+                            when={customTrigger()}
+                            fallback={
+                                <SearchBar
+                                    {...own.searchBarProps}
+                                    as="span"
+                                    inert
+                                    placeholder={own.placeholder}
+                                    disabled={own.disabled}
+                                    value={query().inputValue}
+                                    readOnly
+                                />
+                            }
+                        >
+                            {isPresent(trigger())
+                                ? (trigger() as JSX.Element)
+                                : null}
+                        </Show>
+                    </Trigger>
                 }
-                {...slots("trigger")}
             >
-                {isPresent(triggerContent()) ? (
-                    triggerContent()
-                ) : (
-                    <SearchBar
-                        {...own.searchBarProps}
-                        as="span"
-                        inert
-                        placeholder={own.placeholder}
-                        disabled={own.disabled}
-                        value={query().inputValue}
-                        readOnly
-                    />
-                )}
-            </Trigger>
+                <Trigger {...triggerSlot} as={trigger() as ValidComponent} />
+            </Show>
             <Positioner {...slots("positioner")}>
                 <Surface {...slots("surface")}>
                     <Header {...slots("header")}>
@@ -696,56 +866,57 @@ function ReadyMadeContent(props: {
                         <Present
                             value={own.children}
                             fallback={
-                                <For
-                                    each={matches()}
-                                    keyed={(item: SearchViewItem) => item.value}
+                                <Show
+                                    when={matches().length > 0}
+                                    fallback={<Present value={own.empty} />}
                                 >
-                                    {(item, index) => {
-                                        const copy = () => ({
-                                            index: index(),
-                                            item: item(),
-                                        });
-                                        return (
-                                            <Item
-                                                item={item()}
-                                                {...menuSlots("item", copy)}
-                                            >
-                                                <ItemContent
-                                                    {...menuSlots(
-                                                        "itemContent",
-                                                        copy,
+                                    <For each={segments()}>
+                                        {(seg, index) => {
+                                            if (seg.kind === "separator") {
+                                                return (
+                                                    <Separator inset="middle" />
+                                                );
+                                            }
+                                            const id = () =>
+                                                `${groupId}-${seg.id || index()}`;
+                                            const labelled =
+                                                !seg.anonymous &&
+                                                isPresent(seg.label);
+                                            return (
+                                                <Show
+                                                    when={
+                                                        hasGroups() ||
+                                                        !seg.anonymous
+                                                    }
+                                                    fallback={renderItems(
+                                                        () => seg.items,
+                                                        seg.disabled,
                                                     )}
                                                 >
-                                                    <ItemLabel
-                                                        {...menuSlots(
-                                                            "itemLabel",
-                                                            copy,
-                                                        )}
+                                                    <ItemGroup
+                                                        {...menuItemGroup}
+                                                        id={id()}
+                                                        labelled={labelled}
                                                     >
-                                                        {item().label}
-                                                    </ItemLabel>
-                                                    <Present
-                                                        value={
-                                                            item()
-                                                                .supportingText
-                                                        }
-                                                    >
-                                                        {(text) => (
-                                                            <ItemSupportingText
-                                                                {...menuSlots(
-                                                                    "itemSupportingText",
-                                                                    copy,
-                                                                )}
+                                                        <Show when={labelled}>
+                                                            <ItemGroupLabel
+                                                                // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                                htmlFor={id()}
+                                                                {...menuItemGroupLabel}
                                                             >
-                                                                {text()}
-                                                            </ItemSupportingText>
+                                                                {seg.label}
+                                                            </ItemGroupLabel>
+                                                        </Show>
+                                                        {renderItems(
+                                                            () => seg.items,
+                                                            seg.disabled,
                                                         )}
-                                                    </Present>
-                                                </ItemContent>
-                                            </Item>
-                                        );
-                                    }}
-                                </For>
+                                                    </ItemGroup>
+                                                </Show>
+                                            );
+                                        }}
+                                    </For>
+                                </Show>
                             }
                         />
                     </Content>
@@ -785,10 +956,13 @@ export const SearchView = Object.assign(ReadyMade, {
     Trailing,
     Divider,
     Content,
+    ItemGroup,
+    ItemGroupLabel,
     Item,
     ItemLeading,
     ItemContent,
     ItemLabel,
     ItemSupportingText,
     ItemTrailing,
+    ItemTrailingText,
 });

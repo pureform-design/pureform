@@ -5,26 +5,32 @@
 import { listAnatomy } from "@pureform/anatomy";
 import type { listItemAnatomy } from "@pureform/anatomy";
 import {
+    filterEntries,
+    isEntryGroup,
+    isEntrySeparator,
     LIST_CONTENT_PROPS,
     LIST_ROOT_PROPS,
     listItemPosition,
     listSelection,
 } from "@pureform/binding-core";
 import type {
+    CollectionEntry,
+    EntryGroup,
     ListInstances,
     ListItemData,
     ListRootOwnProps,
 } from "@pureform/binding-core";
 import { overDefaults } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createMemo, For, omit } from "solid-js";
+import { createMemo, For, Match, omit, Switch } from "solid-js";
 
 import { ListDefaults, ListItem } from "../list-item/list-item";
 import type { ListItemProps } from "../list-item/list-item";
 import { createPartContext } from "../part-context";
-import { createSlotProps, useComponent } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, InnerPropsOf, SlotKeyedProps } from "../parts";
 import type { PartProps } from "../props";
+import { Separator } from "../separator/separator";
 
 /** What Root shares with its items. */
 interface ListContextValue {
@@ -85,25 +91,44 @@ function Item(props: ListItemWrapperProps): JSX.Element {
     });
 }
 
+/** A group subheader `<li>` before a section of items. */
+function Subheader(props: ListItemWrapperProps): JSX.Element {
+    const { scope } = context.use("Subheader");
+    const rest = omit(props, "unstyled");
+    return scope.render("subheader", {
+        element: "li",
+        machine: () => ({ role: "presentation" }),
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
 type ListItemDefaults = InnerPropsOf<typeof listItemAnatomy>;
 
 /** One item of the ready-made list: a list item's content, variants and own customizing props. */
-export type ListEntry = ListItemData<JSX.Element> & ListItemDefaults;
+export type ListItemEntry = ListItemData<JSX.Element> & ListItemDefaults;
+
+/** A group of items in the ready-made list, optionally preceded by a subheader label. */
+export type ListGroup = EntryGroup<ListItemEntry, JSX.Element>;
+
+/** One entry in the ready-made list's `items`: an item, a group, or a separator. */
+export type ListEntry = CollectionEntry<ListItemEntry, JSX.Element>;
 
 type Keyed = SlotKeyedProps<
     typeof listAnatomy,
     never,
-    ListInstances<ListEntry>
+    ListInstances<ListItemEntry>
 >;
 
 /** The ready-made list's props: Root's, with `class`, `style`, `slotProps` and `unstyled` keyed by
- *  the list's own parts (`root`, the `<ul>`; `item`, each `<li>`, also by item, `ListInstances`),
- *  the items as data, and `listItemProps`,
- *  every list item's defaults, under each item's own. */
+ *  the list's own parts (`root`, the `<ul>`; `item`, each `<li>`, also by item, `ListInstances`;
+ *  `subheader`, each group label `<li>`), the items/groups/separators as data, and
+ *  `listItemProps`, every list item's defaults, under each item's own. */
 export interface ListProps
     extends Omit<ListRootProps, keyof Keyed | "children">, Keyed {
-    /** The items, in order: each a list item's content, variants, and its own `class`, `style`,
-     *  `slotProps`, `unstyled`, `testId` and `tokens`, over `listItemProps`. */
+    /** The items, groups, and separators, in order: each item has a list item's content, variants,
+     *  and its own `class`, `style`, `slotProps`, `unstyled`, `testId` and `tokens`, over
+     *  `listItemProps`. */
     readonly items?: readonly ListEntry[] | undefined;
     /** Every list item's `class`, `style`, `slotProps`, `unstyled`, `testId` and `tokens`, under
      *  the item's own: `{ class: { headline: "bold" }, tokens: { … } }`. */
@@ -118,71 +143,189 @@ const READY_MADE_PROPS = [
     ...LIST_CONTENT_PROPS,
 ] as const;
 
-interface ListRow {
-    readonly key: string | number;
-    readonly item: ListEntry;
-}
+type FlatListNode =
+    | {
+          readonly kind: "item";
+          readonly key: string | number;
+          readonly item: ListItemEntry;
+          readonly itemIndex: number;
+          readonly runIndex: number;
+          readonly runLength: number;
+          readonly groupDisabled: boolean;
+      }
+    | {
+          readonly kind: "subheader";
+          readonly key: string;
+          readonly label: JSX.Element;
+      }
+    | {
+          readonly kind: "separator";
+          readonly key: string;
+      };
 
-/** The ready-made list: an item per entry of `items`, each a ListItem in an `<li>`, with its
- *  position among the tiles when segmented (an item's own `position` wins). An item's row
- *  is kept while its `value` (else its index) stays among the items, and follows its props. */
+/** The ready-made list: an item per entry of `items` (plus group subheaders and separators), each
+ *  item a ListItem in an `<li>`, with its position among the tiles when segmented (an item's own
+ *  `position` wins). */
 function ReadyMade(props: ListProps): JSX.Element {
     const slots = createSlotProps<
         typeof listAnatomy,
         never,
-        ListInstances<ListEntry>
+        ListInstances<ListItemEntry>
     >(props);
     const root = slots("root");
-    // An entry per item, kept while its item is the same object, so a row's props change only
-    // when its item does.
-    let previous = new Map<string | number, ListRow>();
-    const entries = createMemo(() => {
-        const next = new Map<string | number, ListRow>();
-        const list = (props.items ?? []).map((item, index) => {
-            const key = item.value ?? index;
-            const kept = previous.get(key);
-            const entry = kept?.item === item ? kept : { key, item };
-            next.set(key, entry);
-            return entry;
-        });
-        previous = next;
-        return list;
+    const subheader = slots("subheader");
+    const rows = createMemo((): FlatListNode[] => {
+        const input = filterEntries(props.items ?? []);
+        const result: FlatListNode[] = [];
+        let itemIndex = 0;
+        let index = 0;
+        while (index < input.length) {
+            const entry = input[index]!;
+            if (isEntrySeparator(entry)) {
+                result.push({
+                    kind: "separator",
+                    key: `__pf_sep_${index}`,
+                });
+                index++;
+            } else if (isEntryGroup(entry)) {
+                const groupKey = entry.id ?? `__pf_group_${index}`;
+                if (entry.label !== undefined && entry.label !== null) {
+                    result.push({
+                        kind: "subheader",
+                        key: `${groupKey}__subheader`,
+                        label: entry.label,
+                    });
+                }
+                const runLength = entry.items.length;
+                for (let j = 0; j < runLength; j++) {
+                    const item = entry.items[j]!;
+                    result.push({
+                        kind: "item",
+                        key: item.value ?? `${groupKey}_${j}`,
+                        item,
+                        itemIndex: itemIndex++,
+                        runIndex: j,
+                        runLength,
+                        groupDisabled: !!entry.disabled,
+                    });
+                }
+                index++;
+            } else {
+                // Collect contiguous top-level items for segmented tile positioning.
+                const runStart = index;
+                while (
+                    index < input.length &&
+                    !isEntrySeparator(input[index]!) &&
+                    !isEntryGroup(input[index]!)
+                ) {
+                    index++;
+                }
+                const runLength = index - runStart;
+                for (let j = 0; j < runLength; j++) {
+                    const item = input[runStart + j] as ListItemEntry;
+                    result.push({
+                        kind: "item",
+                        key: item.value ?? runStart + j,
+                        item,
+                        itemIndex: itemIndex++,
+                        runIndex: j,
+                        runLength,
+                        groupDisabled: false,
+                    });
+                }
+            }
+        }
+        return result;
     });
-    const position = (index: number) =>
-        props.variant === "segmented"
-            ? listItemPosition(index, entries().length, true)
-            : undefined;
     const own = omit(props, ...READY_MADE_PROPS) as ListRootProps;
     return (
         <Root {...own} {...root}>
-            <For each={entries()} keyed={(entry) => entry.key}>
-                {(entry, index) => {
-                    const own = createMemo(() => {
-                        const item = omit(
-                            entry().item,
-                            "value",
-                        ) as ListItemProps;
-                        return overDefaults(
-                            props.listItemProps as ListItemProps | undefined,
-                            item,
-                        ) as ListItemProps;
-                    });
-                    return (
-                        <Item
-                            {...slots("item", () => ({
-                                index: index(),
-                                item: entry().item,
-                            }))}
-                        >
-                            <ListItem position={position(index())} {...own()} />
-                        </Item>
-                    );
-                }}
+            <For each={rows()} keyed={(row) => row.key}>
+                {(row) => (
+                    <Switch>
+                        <Match when={row().kind === "separator"}>
+                            <Separator as="li" />
+                        </Match>
+                        <Match when={row().kind === "subheader"}>
+                            <Present
+                                value={
+                                    (
+                                        row() as Extract<
+                                            FlatListNode,
+                                            { kind: "subheader" }
+                                        >
+                                    ).label
+                                }
+                            >
+                                {(content) => (
+                                    <Subheader {...subheader}>
+                                        {content()}
+                                    </Subheader>
+                                )}
+                            </Present>
+                        </Match>
+                        <Match when={row().kind === "item"}>
+                            {(() => {
+                                const itemRow = () =>
+                                    row() as Extract<
+                                        FlatListNode,
+                                        { kind: "item" }
+                                    >;
+                                const itemRef = createMemo(
+                                    () => itemRow().item,
+                                );
+                                const groupDisabled = createMemo(
+                                    () => itemRow().groupDisabled,
+                                );
+                                const ownItem = createMemo(() => {
+                                    const item = omit(
+                                        itemRef(),
+                                        "value",
+                                    ) as ListItemProps;
+                                    const merged = overDefaults(
+                                        props.listItemProps as
+                                            | ListItemProps
+                                            | undefined,
+                                        item,
+                                    ) as ListItemProps;
+                                    return groupDisabled()
+                                        ? ({
+                                              ...merged,
+                                              disabled: true,
+                                          } as ListItemProps)
+                                        : merged;
+                                });
+                                const position = () =>
+                                    props.variant === "segmented"
+                                        ? listItemPosition(
+                                              itemRow().runIndex,
+                                              itemRow().runLength,
+                                              true,
+                                          )
+                                        : undefined;
+                                return (
+                                    <Item
+                                        {...slots("item", () => ({
+                                            index: itemRow().itemIndex,
+                                            item: itemRef(),
+                                        }))}
+                                    >
+                                        <ListItem
+                                            position={position()}
+                                            {...ownItem()}
+                                        />
+                                    </Item>
+                                );
+                            })()}
+                        </Match>
+                    </Switch>
+                )}
             </For>
         </Root>
     );
 }
 
 /** Material's list. Use it ready-made, `<List items={[{ headline: "Inbox", href: "/inbox" }, …]}
- *  />`, or compose it: `List.Root` holding a `List.Item` per item, each holding a `ListItem`. */
-export const List = Object.assign(ReadyMade, { Root, Item });
+ *  />`, or compose it: `List.Root` holding a `List.Item` per item (and optional `List.Subheader`
+ *  labels), each item holding a `ListItem`. */
+export const List = Object.assign(ReadyMade, { Root, Item, Subheader });

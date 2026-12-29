@@ -8,7 +8,12 @@
 import { menuOverlayAnatomy } from "@pureform/anatomy";
 import type { PartName } from "@pureform/anatomy";
 import {
+    filterEntries,
+    flattenEntries,
     hasSubmenu,
+    isEntryGroup,
+    isEntrySeparator,
+    isPresent,
     MENU_BACK_VALUE,
     MENU_CONTENT_PROPS,
     MENU_ITEM_PROPS,
@@ -22,11 +27,12 @@ import {
     menuSubmenuAdapt,
     menuSubmenuRoomOf,
     menuSubmenuMode,
+    segmentEntries,
     submenuPositioning,
 } from "@pureform/binding-core";
 import type {
     MenuContentProps,
-    MenuGroup,
+    MenuEntry,
     MenuInstances,
     MenuItem,
     MenuItemInstance,
@@ -79,7 +85,6 @@ import {
     useContext,
 } from "solid-js";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import {
     DropdownParentProvider,
@@ -90,12 +95,14 @@ import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent, asRoot } from "../parts";
+import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection, usePureform } from "../provider";
+import { Separator } from "../separator";
+import { ReadyMadeTrigger } from "../trigger";
 
 function MenuSubmenuStartIcon(): JSX.Element {
     const icon = useIcon("menu", "submenuStart", {
@@ -182,6 +189,7 @@ export interface MenuItemProps extends MenuPartProps, MenuItemBehaviorProps {}
  *  override that marking. */
 export interface MenuItemGroupProps extends MenuPartProps {
     readonly id: string;
+    readonly labelled?: boolean | undefined;
     readonly first?: boolean | undefined;
     readonly last?: boolean | undefined;
 }
@@ -392,12 +400,13 @@ function Content(props: MenuPartProps): JSX.Element {
 /** A group of items, named by the ItemGroupLabel whose `htmlFor` is its `id`. */
 function ItemGroup(props: MenuItemGroupProps): JSX.Element {
     const { scope, api } = context.use("ItemGroup");
-    const rest = omit(props, "unstyled", "id", "first", "last");
+    const rest = omit(props, "unstyled", "id", "labelled", "first", "last");
     return scope.render("itemGroup", {
         element: "div",
         machine: () =>
             api().getItemGroupProps({
                 id: props.id,
+                labelled: props.labelled,
                 first: props.first,
                 last: props.last,
             }),
@@ -605,10 +614,14 @@ type RowSlot = (
     instance?: Accessor<MenuItemInstance<JSX.Element>>,
 ) => PartProps;
 
-/** `Items`' props: the items as data, and the slot props each of their parts takes. */
+/** `Items`' props: the entries as data, and the slot props each of their parts takes. */
 export interface MenuItemsProps {
-    readonly items: readonly MenuItem<JSX.Element>[];
+    readonly items: readonly MenuEntry<JSX.Element>[];
     readonly slot?: MenuItemSlot | undefined;
+    /** Whether the surrounding surface draws groups as tiles (`grouped`). When true, bare item
+     *  runs are wrapped in anonymous presentation tiles so `markMenuGroupEdges` rounds outer
+     *  corners properly. */
+    readonly grouped?: boolean | undefined;
     /** An entry with `items` is a row that drills into them (the menu's `onSelect` hears its
      *  value) rather than a submenu beside it. */
     readonly drill?: boolean | undefined;
@@ -645,8 +658,10 @@ interface SubmenuFit {
 
 const AutoSubmenuContext = createContext<AutoSubmenuValue | null>(null);
 
-/** An `Item` per entry of `items`, with its icons, label, supporting text and trailing text, or
- *  a `Submenu` for an entry with `items` of its own: what the ready-made menu renders, for a component that holds a menu (the split button). */
+/** An `Item` per entry of `items`, with its icons, label, supporting text and trailing text,
+ *  groups (`kind: "group"`), separators (`kind: "separator"`), or a `Submenu` for an entry with
+ *  `items` of its own: what the ready-made menu renders, and reused by components holding a menu
+ *  (such as `SplitButton`). */
 function Items(props: MenuItemsProps): JSX.Element {
     const given = untrack(() => props.slot) ?? NO_SLOT;
     const slot = given as RowSlot;
@@ -655,6 +670,8 @@ function Items(props: MenuItemsProps): JSX.Element {
         props.drill || (auto?.active() && auto.drills().has(value));
     const positioner = slot("positioner");
     const content = slot("content");
+    const itemGroup = slot("itemGroup");
+    const itemGroupLabel = slot("itemGroupLabel");
     const parts = (
         item: () => MenuItem<JSX.Element>,
         row: Accessor<MenuItemInstance<JSX.Element>>,
@@ -697,80 +714,174 @@ function Items(props: MenuItemsProps): JSX.Element {
             {trailing}
         </>
     );
-    return (
-        <For
-            each={props.items}
-            keyed={(item: MenuItem<JSX.Element>) => item.value}
-        >
-            {(item, index) => {
-                const row = () => ({
-                    item: item(),
-                    index: index(),
-                    depth: props.depth ?? 0,
-                });
-                const itemSlot = slot("item", row);
-                const itemTrailing = slot("itemTrailing", row);
-                return (
+    const renderItem = (
+        item: () => MenuItem<JSX.Element>,
+        index: () => number,
+        groupDisabled?: () => boolean | undefined,
+    ) => {
+        const effectiveItem = () =>
+            groupDisabled?.() && !item().disabled
+                ? { ...item(), disabled: true }
+                : item();
+        const row = () => ({
+            item: effectiveItem(),
+            index: index(),
+            depth: props.depth ?? 0,
+        });
+        const itemSlot = slot("item", row);
+        const itemTrailing = slot("itemTrailing", row);
+        const subEntries = () => effectiveItem().items ?? [];
+        const subGrouped = () => menuGrouped(subEntries());
+        return (
+            <Show
+                when={
+                    hasSubmenu(effectiveItem()) &&
+                    !drills(effectiveItem().value)
+                }
+                fallback={
                     <Show
-                        when={hasSubmenu(item()) && !drills(item().value)}
+                        when={hasSubmenu(effectiveItem())}
                         fallback={
-                            <Show
-                                when={hasSubmenu(item())}
-                                fallback={
-                                    <Item
-                                        {...menuItemProps(item())}
-                                        {...itemSlot}
-                                    >
-                                        {parts(item, row)}
-                                    </Item>
-                                }
+                            <Item
+                                {...menuItemProps(effectiveItem())}
+                                {...itemSlot}
                             >
-                                <Item
-                                    {...menuItemProps(item())}
-                                    closeOnSelect={false}
-                                    aria-haspopup="menu"
-                                    {...itemSlot}
-                                >
-                                    {parts(
-                                        item,
-                                        row,
-                                        <ItemTrailing mirror {...itemTrailing}>
-                                            <MenuSubmenuEndIcon />
-                                        </ItemTrailing>,
-                                    )}
-                                </Item>
-                            </Show>
+                                {parts(effectiveItem, row)}
+                            </Item>
                         }
                     >
-                        <Submenu
-                            defaultOpen={
-                                auto?.reopen() === item().value || undefined
-                            }
+                        <Item
+                            {...menuItemProps(effectiveItem())}
+                            closeOnSelect={false}
+                            aria-haspopup="menu"
+                            {...itemSlot}
                         >
-                            <AutoSubmenu value={item().value} />
-                            <TriggerItem {...itemSlot}>
-                                {parts(
-                                    item,
-                                    row,
-                                    <ItemTrailing mirror {...itemTrailing}>
-                                        <MenuSubmenuEndIcon />
-                                    </ItemTrailing>,
-                                )}
-                            </TriggerItem>
-                            <Positioner {...positioner}>
-                                <Content {...content}>
-                                    <Items
-                                        items={item().items ?? []}
-                                        slot={given}
-                                        depth={(props.depth ?? 0) + 1}
-                                    />
-                                </Content>
-                            </Positioner>
-                        </Submenu>
+                            {parts(
+                                effectiveItem,
+                                row,
+                                <ItemTrailing mirror {...itemTrailing}>
+                                    <MenuSubmenuEndIcon />
+                                </ItemTrailing>,
+                            )}
+                        </Item>
                     </Show>
-                );
-            }}
+                }
+            >
+                <Submenu
+                    grouped={subGrouped()}
+                    defaultOpen={
+                        auto?.reopen() === effectiveItem().value || undefined
+                    }
+                >
+                    <AutoSubmenu value={effectiveItem().value} />
+                    <TriggerItem {...itemSlot}>
+                        {parts(
+                            effectiveItem,
+                            row,
+                            <ItemTrailing mirror {...itemTrailing}>
+                                <MenuSubmenuEndIcon />
+                            </ItemTrailing>,
+                        )}
+                    </TriggerItem>
+                    <Positioner {...positioner}>
+                        <Content {...content}>
+                            <Items
+                                items={subEntries()}
+                                slot={given}
+                                grouped={subGrouped()}
+                                depth={(props.depth ?? 0) + 1}
+                            />
+                        </Content>
+                    </Positioner>
+                </Submenu>
+            </Show>
+        );
+    };
+    const renderItemList = (
+        list: () => readonly MenuItem<JSX.Element>[],
+        groupDisabled?: () => boolean | undefined,
+    ) => (
+        <For each={list()} keyed={(item: MenuItem<JSX.Element>) => item.value}>
+            {(item, index) => renderItem(item, index, groupDisabled)}
         </For>
+    );
+    const pruned = createMemo(() => filterEntries(props.items));
+    const segments = createMemo(() => segmentEntries(pruned()));
+    return (
+        <Show
+            when={props.grouped}
+            fallback={
+                <For each={pruned()}>
+                    {(entry, index) => {
+                        if (isEntrySeparator(entry)) return <Separator />;
+                        if (!isEntryGroup(entry)) {
+                            return renderItem(() => entry, index);
+                        }
+                        const labelled = isPresent(entry.label);
+                        const groupId = () =>
+                            entry.id ?? `__pf_group_${index()}`;
+                        return (
+                            <ItemGroup
+                                {...itemGroup}
+                                id={groupId()}
+                                labelled={labelled}
+                            >
+                                <Present value={entry.label}>
+                                    {(label) => (
+                                        <ItemGroupLabel
+                                            // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                            htmlFor={groupId()}
+                                            {...itemGroupLabel}
+                                        >
+                                            {label()}
+                                        </ItemGroupLabel>
+                                    )}
+                                </Present>
+                                {renderItemList(
+                                    () => entry.items,
+                                    () => entry.disabled,
+                                )}
+                            </ItemGroup>
+                        );
+                    }}
+                </For>
+            }
+        >
+            <For each={segments()}>
+                {(segment) => {
+                    if (isEntrySeparator(segment)) return <Separator />;
+                    const labelled =
+                        !segment.anonymous && isPresent(segment.label);
+                    const role = segment.anonymous ? "presentation" : undefined;
+                    return (
+                        <ItemGroup
+                            {...itemGroup}
+                            id={segment.id}
+                            labelled={labelled}
+                            role={role}
+                        >
+                            <Show when={!segment.anonymous}>
+                                <Present value={segment.label}>
+                                    {(label) => (
+                                        <ItemGroupLabel
+                                            // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                            htmlFor={segment.id}
+                                            {...itemGroupLabel}
+                                        >
+                                            {label()}
+                                        </ItemGroupLabel>
+                                    )}
+                                </Present>
+                            </Show>
+                            {renderItemList(
+                                () => segment.items,
+                                () => segment.disabled,
+                            )}
+                        </ItemGroup>
+                    );
+                }}
+            </For>
+        </Show>
     );
 }
 
@@ -937,14 +1048,13 @@ function ReadyMade(props: MenuProps): JSX.Element {
     // The submenu item to open as a cascade once, when room returns to a drilled one.
     const [reopen, setReopen] = createSignal<string>();
     const level = createMemo(() =>
-        menuDrillLevel(
-            props.items ?? [],
-            props.groups ?? [],
-            drill() ? path() : [],
-        ),
+        menuDrillLevel(props.items ?? [], drill() ? path() : []),
     );
-    const items = () => level().items;
-    const groups = () => level().groups;
+    const entries = () => level().entries;
+    const isGrouped = () =>
+        level().submenu
+            ? menuGrouped(entries())
+            : menuGrouped(entries(), props.grouped);
     // Out of any submenu once it closes.
     createEffect(
         () => props.open,
@@ -983,31 +1093,18 @@ function ReadyMade(props: MenuProps): JSX.Element {
         // Highlight the drilled-in level's first row in the same flush as `setPath` so the menu
         // machine doesn't relay a second flush after `path` changes.
         if (next.length > 0) {
-            const target = menuDrillLevel(
-                props.items ?? [],
-                props.groups ?? [],
-                next,
-            );
+            const target = menuDrillLevel(props.items ?? [], next);
             const first = target.submenu
                 ? MENU_BACK_VALUE
-                : target.items[0]?.value;
+                : flattenEntries(target.entries)[0]?.value;
             if (first !== undefined) drillState.highlight?.(first);
         }
     };
     const onSelect = (details: MenuSelectDetails) => {
         const next = drill()
-            ? menuDrillPick(
-                  props.items ?? [],
-                  props.groups ?? [],
-                  path(),
-                  details.value,
-              )
+            ? menuDrillPick(props.items ?? [], path(), details.value)
             : drills().has(details.value)
-              ? menuDrillPathTo(
-                    props.items ?? [],
-                    props.groups ?? [],
-                    details.value,
-                )
+              ? menuDrillPathTo(props.items ?? [], details.value)
               : undefined;
         if (next) return drillTo(next, details.value);
         props.onSelect?.(details);
@@ -1021,7 +1118,7 @@ function ReadyMade(props: MenuProps): JSX.Element {
         drill: (value, now) => {
             setDrills((before) => new Set(before).add(value));
             const next = now
-                ? menuDrillPathTo(props.items ?? [], props.groups ?? [], value)
+                ? menuDrillPathTo(props.items ?? [], value)
                 : undefined;
             if (next) drillTo(next, value);
         },
@@ -1106,29 +1203,20 @@ function ReadyMade(props: MenuProps): JSX.Element {
     const positioner = slots("positioner");
     const content = slots("content");
     const itemGroup = slots("itemGroup");
-    const itemGroupLabel = slots("itemGroupLabel");
     return (
         <AutoSubmenuContext value={autoSubmenu}>
             <Root
                 {...own}
                 onSelect={onSelect}
                 onOpenChange={onOpenChange}
-                grouped={
-                    level().submenu
-                        ? props.grouped
-                        : menuGrouped(props) || props.grouped
-                }
+                grouped={isGrouped()}
                 {...root}
             >
-                <Present value={props.trigger}>
-                    {(content) => (
-                        <Trigger
-                            as={Button}
-                            label={content()}
-                            {...asRoot(trigger)}
-                        />
-                    )}
-                </Present>
+                <ReadyMadeTrigger
+                    trigger={props.trigger}
+                    slot={trigger}
+                    part={Trigger}
+                />
                 <Present value={props.contextTrigger}>
                     {(content) => (
                         <ContextTrigger {...contextTrigger}>
@@ -1144,10 +1232,7 @@ function ReadyMade(props: MenuProps): JSX.Element {
                                 first={
                                     level().submenu
                                         ? MENU_BACK_VALUE
-                                        : (items()[0]?.value ??
-                                          groups().find(
-                                              (g) => g.items.length > 0,
-                                          )?.items[0]?.value)
+                                        : flattenEntries(entries())[0]?.value
                                 }
                                 level={path().join("\u0000")}
                                 drill={drillState}
@@ -1160,7 +1245,7 @@ function ReadyMade(props: MenuProps): JSX.Element {
                                     index: -1,
                                     depth: depth(),
                                 });
-                                return (
+                                const backRow = () => (
                                     // The row that goes back out, headed by the submenu's item.
                                     <Item
                                         value={MENU_BACK_VALUE}
@@ -1185,40 +1270,30 @@ function ReadyMade(props: MenuProps): JSX.Element {
                                         </ItemContent>
                                     </Item>
                                 );
+                                return (
+                                    <Show
+                                        when={isGrouped()}
+                                        fallback={backRow()}
+                                    >
+                                        <ItemGroup
+                                            {...itemGroup}
+                                            id="__pf_back"
+                                            labelled={false}
+                                            role="presentation"
+                                        >
+                                            {backRow()}
+                                        </ItemGroup>
+                                    </Show>
+                                );
                             }}
                         </Show>
                         <Items
-                            items={items()}
+                            items={entries()}
                             slot={slots}
+                            grouped={isGrouped()}
                             drill={drill()}
                             depth={depth()}
                         />
-                        <For
-                            each={groups()}
-                            keyed={(group: MenuGroup<JSX.Element>) => group.id}
-                        >
-                            {(group) => (
-                                <ItemGroup {...itemGroup} id={group().id}>
-                                    <Present value={group().label}>
-                                        {(label) => (
-                                            <ItemGroupLabel
-                                                // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                                htmlFor={group().id}
-                                                {...itemGroupLabel}
-                                            >
-                                                {label()}
-                                            </ItemGroupLabel>
-                                        )}
-                                    </Present>
-                                    <Items
-                                        items={group().items}
-                                        slot={slots}
-                                        drill={drill()}
-                                        depth={depth()}
-                                    />
-                                </ItemGroup>
-                            )}
-                        </For>
                     </Content>
                 </Positioner>
             </Root>

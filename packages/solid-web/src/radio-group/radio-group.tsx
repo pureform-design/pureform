@@ -59,6 +59,7 @@ import { useDirection, usePureform } from "../provider";
 
 /** What Root shares with its radios. */
 interface RadioGroupContextValue {
+    readonly scope: ComponentScope<typeof radioGroupAnatomy>;
     readonly api: Accessor<RadioGroupWebApi>;
     /** The group's variants, every radio's defaults. */
     readonly variants: Accessor<RadioGroupVariantProps>;
@@ -155,6 +156,7 @@ function Root(props: RadioGroupRootProps): JSX.Element {
     return (
         <groupContext.Provider
             value={{
+                scope,
                 api,
                 variants: () => ({
                     color: props.color,
@@ -274,18 +276,41 @@ function ItemDot(props: RadioGroupPartProps): JSX.Element {
     });
 }
 
+/** A row `<label>` pairing a radio control with its visible `Label`. */
+function Option(props: RadioGroupPartProps): JSX.Element {
+    const { scope } = groupContext.use("Option");
+    const rest = omit(props, "unstyled");
+    return scope.render("item", {
+        element: "label",
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
+/** The visible label beside a radio inside `Option`. */
+function Label(props: RadioGroupPartProps): JSX.Element {
+    const { scope } = groupContext.use("Label");
+    const rest = omit(props, "unstyled");
+    return scope.render("label", {
+        element: "span",
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
+
 type GroupKeyed = Pick<
     SlotKeyedProps<typeof radioGroupAnatomy>,
     "class" | "style" | "slotProps"
 >;
 
 /** The ready-made radio group's props: Root's, with `class`, `style` and `slotProps` keyed by the
- *  group's own part (`root`), the radios as `items`, and `radioProps`, every radio's defaults. */
+ *  group's own parts (`root`, `item`, `label`), the radios as `items`, and `radioProps`, every
+ *  radio's defaults. */
 export interface RadioGroupProps
     extends
         Omit<RadioGroupRootProps, keyof GroupKeyed | "children">,
         GroupKeyed,
-        Omit<RadioGroupContentProps, "items"> {
+        Omit<RadioGroupContentProps<JSX.Element>, "items"> {
     /** The radios, in order: each its data and its own `class`, `style`, `slotProps`, `unstyled`
      *  and `tokens`, over `radioProps`. */
     readonly items?: readonly RadioGroupEntry[] | undefined;
@@ -304,7 +329,7 @@ const READY_MADE_PROPS = [
 ] as const;
 
 /** One radio of the ready-made group: its data, and its own customizing props, over `radioProps`. */
-export type RadioGroupEntry = RadioGroupItem &
+export type RadioGroupEntry = RadioGroupItem<JSX.Element> &
     Omit<InnerPropsOf<typeof radioAnatomy>, "testId">;
 
 /** One radio of the ready-made group, drawn with its defaults and its own customizing props. Each
@@ -312,6 +337,9 @@ export type RadioGroupEntry = RadioGroupItem &
 function RadioEntry(props: {
     readonly item: () => RadioGroupEntry;
     readonly defaults: () => InnerPropsOf<typeof radioAnatomy> | undefined;
+    readonly groupDisabled: () => boolean | undefined;
+    readonly optionSlot: object;
+    readonly labelSlot: object;
 }): JSX.Element {
     const merged = () =>
         overDefaults(props.defaults(), {
@@ -337,9 +365,13 @@ function RadioEntry(props: {
     const input = slot("input");
     const ring = slot("ring");
     const dot = slot("dot");
-    return (
+    const hasLabel = () =>
+        props.item().label !== undefined && props.item().label !== null;
+    const isDisabled = () => !!(props.item().disabled || props.groupDisabled());
+    const control = (asSpan: boolean) => (
         <Item
             {...root}
+            as={asSpan ? "span" : undefined}
             value={props.item().value}
             disabled={props.item().disabled}
             invalid={props.item().invalid}
@@ -349,20 +381,38 @@ function RadioEntry(props: {
             unstyled={merged().unstyled}
         >
             <ItemTouchTarget {...touchTarget} />
-            <ItemInput aria-label={props.item().label} {...input} />
+            <ItemInput aria-label={props.item()["aria-label"]} {...input} />
             <ItemRing {...ring}>
                 <ItemDot {...dot} />
             </ItemRing>
         </Item>
     );
+    return (
+        <>
+            {hasLabel() ? (
+                <Option
+                    data-disabled={isDisabled() ? "" : undefined}
+                    {...props.optionSlot}
+                >
+                    {control(true)}
+                    <Label {...props.labelSlot}>{props.item().label}</Label>
+                </Option>
+            ) : (
+                control(false)
+            )}
+        </>
+    );
 }
 
 /** The ready-made radio group: a radio per item, each with every part in the preset's
- *  structure, named by its item's `label`. */
+ *  structure, paired with its visible `label` when given. */
 function ReadyMade(props: RadioGroupProps): JSX.Element {
-    const group = createSlotProps(
+    const groupSlots = createSlotProps(
         props as GroupKeyed as SlotKeyedProps<typeof radioGroupAnatomy>,
-    )("root");
+    );
+    const group = groupSlots("root");
+    const optionSlot = groupSlots("item");
+    const labelSlot = groupSlots("label");
     const own = omit(props, ...READY_MADE_PROPS) as RadioGroupRootProps;
     return (
         <Root {...own} {...(group as object)}>
@@ -371,7 +421,13 @@ function ReadyMade(props: RadioGroupProps): JSX.Element {
                 keyed={(item: RadioGroupEntry) => item.value}
             >
                 {(item) => (
-                    <RadioEntry item={item} defaults={() => props.radioProps} />
+                    <RadioEntry
+                        item={item}
+                        defaults={() => props.radioProps}
+                        groupDisabled={() => props.disabled}
+                        optionSlot={optionSlot as object}
+                        labelSlot={labelSlot as object}
+                    />
                 )}
             </For>
         </Root>
@@ -380,10 +436,12 @@ function ReadyMade(props: RadioGroupProps): JSX.Element {
 
 /** Material's radio buttons in a group. Use it ready-made, `<RadioGroup name="size"
  *  aria-label="Size" items={[{ value: "s", label: "Small" }, …]} />`, or compose its parts:
- *  `RadioGroup.Root` holding an `Item` per radio, each with `ItemTouchTarget`, `ItemInput`, and
- *  `ItemRing` holding `ItemDot`. */
+ *  `RadioGroup.Root` holding `RadioGroup.Option` (with `Item` and `Label`) or bare `Item` per
+ *  radio, each with `ItemTouchTarget`, `ItemInput`, and `ItemRing` holding `ItemDot`. */
 export const RadioGroup = Object.assign(ReadyMade, {
     Root,
+    Option,
+    Label,
     Item,
     ItemTouchTarget,
     ItemInput,

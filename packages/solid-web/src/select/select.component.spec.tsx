@@ -232,15 +232,34 @@ describe("Select, ready-made", () => {
         expect(byTestId(menu.root).getAttribute("data-scope")).toBe("select");
     });
 
-    it("renders grouped options together in a group named by its label", async () => {
+    it("renders grouped options, anonymous segments, separators, rich item slots, and empty fallback", async () => {
         withRegistry(() => (
             <Select
                 label="Food"
                 items={[
-                    { value: "apple", label: "Apple", group: "Fruit" },
+                    {
+                        kind: "group",
+                        id: "fruit",
+                        label: "Fruit",
+                        items: [
+                            {
+                                value: "apple",
+                                label: "Apple",
+                                supportingText: "Crisp",
+                                trailingText: "A",
+                            },
+                            { value: "pear", label: "Pear" },
+                        ],
+                    },
+                    { kind: "separator" },
                     { value: "none", label: "None" },
-                    { value: "kale", label: "Kale", group: "Vegetables" },
-                    { value: "pear", label: "Pear", group: "Fruit" },
+                    {
+                        kind: "group",
+                        id: "veg",
+                        label: "Vegetables",
+                        disabled: true,
+                        items: [{ value: "kale", label: "Kale" }],
+                    },
                 ]}
             />
         ));
@@ -250,7 +269,7 @@ describe("Select, ready-made", () => {
                 `[data-testid="${menu.itemGroup}"]`,
             ),
         ];
-        expect(groups).toHaveLength(2);
+        expect(groups).toHaveLength(3);
         expect(groups[0]!.className).toBe("menu__itemGroup");
         expect(groups[0]!.getAttribute("role")).toBe("group");
         const labels = [
@@ -263,12 +282,28 @@ describe("Select, ready-made", () => {
             "Vegetables",
         ]);
         expect(groups[0]!.getAttribute("aria-labelledby")).toBe(labels[0]!.id);
+        expect(groups[1]!.hasAttribute("aria-labelledby")).toBe(false);
         expect(
             [
                 ...groups[0]!.querySelectorAll(`[data-testid="${menu.item}"]`),
             ].map((option) => option.getAttribute("data-value")),
         ).toEqual(["apple", "pear"]);
-        expect(item("none").parentElement).toBe(byTestId(menu.root));
+        expect(
+            item("apple").querySelector(
+                `[data-testid="${menu.itemSupportingText}"]`,
+            )?.textContent,
+        ).toBe("Crisp");
+        expect(
+            item("apple").querySelector(
+                `[data-testid="${menu.itemTrailingText}"]`,
+            )?.textContent,
+        ).toBe("A");
+        expect(item("kale").getAttribute("aria-disabled")).toBe("true");
+        expect(
+            byTestId(menu.root).querySelector(
+                `[data-testid="${testIds.separator.root}"]`,
+            ),
+        ).not.toBeNull();
     });
 
     it("opens with a click and chooses an option, reporting the change once", async () => {

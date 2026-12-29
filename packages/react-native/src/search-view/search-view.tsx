@@ -15,6 +15,9 @@ import {
 } from "@pureform/anatomy";
 import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
+    flattenEntries,
+    isEntryGroup,
+    isEntrySeparator,
     isPresent,
     opensSearchView,
     searchViewCarriedKey,
@@ -27,7 +30,9 @@ import {
 import type {
     ChangeDetails,
     IndicationProps,
+    MenuEntry,
     SearchViewContentProps,
+    SearchViewEntry,
     SearchViewItem,
     SearchViewSelectDetails,
     SearchViewSubmitDetails,
@@ -123,12 +128,12 @@ export interface SearchViewProps
         | ((details: ChangeDetails<"inputValue", string>) => void)
         | undefined;
     /** The suggestions, in order; the view shows those `filter` keeps. */
-    readonly items?: readonly SearchViewItem[] | undefined;
+    readonly items?: readonly SearchViewEntry<ReactNode>[] | undefined;
     /** Which suggestions the query keeps. `false` keeps all (the app filters `items`). */
-    readonly filter?: AutocompleteFilter | false | undefined;
+    readonly filter?: AutocompleteFilter<ReactNode> | false | undefined;
     /** A suggestion was chosen; the query becomes its label. */
     readonly onSelect?:
-        | ((details: SearchViewSelectDetails) => void)
+        | ((details: SearchViewSelectDetails<ReactNode>) => void)
         | undefined;
     /** The keyboard's submit: search for the query. */
     readonly onSubmit?:
@@ -177,10 +182,11 @@ export function SearchView(props: SearchViewProps): ReactNode {
     );
     // The suggestions the view's combobox controls.
     const listId = useId();
-    const allItems = useMemo(() => props.items ?? [], [props.items]);
+    const allEntries = useMemo(() => props.items ?? [], [props.items]);
+    const allItems = useMemo(() => flattenEntries(allEntries), [allEntries]);
     const collection = useMemo(
         () =>
-            combobox.collection<SearchViewItem>({
+            combobox.collection<SearchViewItem<ReactNode>>({
                 items: allItems,
                 itemToValue: (item) => item.value,
                 itemToString: (item) => item.label,
@@ -252,7 +258,41 @@ export function SearchView(props: SearchViewProps): ReactNode {
         testIdOf(searchViewOverlayAnatomy, KEYS(part) as Key, props.testId);
     const slot = nativeSlots(props, KEYS);
     const label = searchViewLabel(props);
-    const matches = searchViewMatches(allItems, query, props.filter);
+    const matchedEntries = searchViewMatches<ReactNode>(
+        allEntries,
+        query,
+        props.filter,
+    );
+    const matches = flattenEntries(matchedEntries);
+    const toMenuItem = (
+        entry: SearchViewItem<ReactNode>,
+        groupDisabled?: boolean,
+    ) => ({
+        value: entry.value,
+        label: entry.label,
+        disabled: entry.disabled || groupDisabled,
+        supportingText: entry.supportingText,
+        trailingText: entry.trailingText,
+        leadingIcon: entry.leading,
+        trailingIcon: entry.trailing,
+    });
+    const menuEntries: readonly MenuEntry<ReactNode>[] = matchedEntries.map(
+        (entry) => {
+            if (isEntrySeparator(entry)) return entry;
+            if (isEntryGroup(entry)) {
+                return {
+                    kind: "group" as const,
+                    id: entry.id,
+                    label: entry.label,
+                    disabled: entry.disabled,
+                    items: entry.items.map((item) =>
+                        toMenuItem(item, entry.disabled),
+                    ),
+                };
+            }
+            return toMenuItem(entry);
+        },
+    );
     const select = (value: string) => {
         ensureStarted();
         service.send({ type: "ITEM.SELECT", value });
@@ -461,7 +501,7 @@ export function SearchView(props: SearchViewProps): ReactNode {
                                         (matches.length > 0 ? (
                                             <MenuItems
                                                 {...searchViewMenuSelection()}
-                                                items={matches}
+                                                items={menuEntries}
                                                 {...(props.indication ===
                                                 undefined
                                                     ? {}
@@ -473,6 +513,8 @@ export function SearchView(props: SearchViewProps): ReactNode {
                                                     select(details.value)
                                                 }
                                             />
+                                        ) : isPresent(props.empty) ? (
+                                            props.empty
                                         ) : null);
                                     return props.scrollable === false ? (
                                         content

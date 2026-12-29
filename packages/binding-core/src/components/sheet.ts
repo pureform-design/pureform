@@ -18,6 +18,7 @@ import type { InstanceTokens, Selection } from "@pureform/styling";
 import type { ChangeDetails } from "../controllable";
 import { chooseAnchor } from "../drag";
 import type { Unstyled } from "../parts";
+import type { ReadyMadeActions, ReadyMadeTrigger } from "../trigger";
 import type {
     CloseQuestion,
     DialogBehaviorProps,
@@ -346,9 +347,10 @@ export const SIDE_SHEET_ROOT_PROPS = [
 
 /** What the ready-made bottom sheet renders inside Root, in the framework's node type. */
 export interface BottomSheetContentProps<Node> {
-    /** The trigger's label: the ready-made sheet renders its trigger as a button only when
-     *  given. */
-    readonly trigger?: Node;
+    /** What opens the sheet: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** The drag handle's accessible name. @default for what a press does: "Close sheet", or on a
      *  sheet moving between partly and fully open, "Expand sheet" or "Collapse sheet" */
     readonly dragHandleLabel?: string | undefined;
@@ -365,9 +367,10 @@ export const BOTTOM_SHEET_CONTENT_PROPS = [
 
 /** What the ready-made side sheet renders inside Root, in the framework's node type. */
 export interface SideSheetContentProps<Node> {
-    /** The trigger's label: the ready-made sheet renders its trigger as a button only when
-     *  given. */
-    readonly trigger?: Node;
+    /** What opens the sheet: a label/node rendered inside a default `Button`, or a render
+     *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
+     *  omitted. */
+    readonly trigger?: ReadyMadeTrigger<Node> | undefined;
     /** The title, which names the sheet. */
     readonly headline?: Node;
     /** Called by the back button, which shows only when this is given. */
@@ -383,8 +386,9 @@ export interface SideSheetContentProps<Node> {
     readonly closeIcon?: Node;
     /** The content, which describes the sheet. */
     readonly body?: Node;
-    /** The buttons under the content, the main one first. The row shows only when given. */
-    readonly actions?: Node;
+    /** The buttons under the content, the main one first, or a render function `({ close }) => Node`.
+     *  The row shows only when given. */
+    readonly actions?: ReadyMadeActions<Node> | undefined;
 }
 
 /** The keys of `SideSheetContentProps`. */

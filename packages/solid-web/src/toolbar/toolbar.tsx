@@ -11,10 +11,11 @@ import type {
 import {
     isPresent,
     isUnstyled,
+    menuGrouped,
     TOOLBAR_CONTENT_PROPS,
     TOOLBAR_OVERFLOW_LABEL,
     TOOLBAR_ROOT_PROPS,
-    toolbarMenuItems,
+    toolbarEntriesSplit,
     toolbarMenuPositioning,
     toolbarMenuSelect,
     toolbarOverflowTestId,
@@ -22,6 +23,7 @@ import {
     toolbarSelection,
 } from "@pureform/binding-core";
 import type {
+    CollectionEntry,
     MenuItem,
     MenuScopeInstances,
     ToolbarContentProps,
@@ -36,7 +38,15 @@ import {
 } from "@pureform/binding-web";
 import { moveToolbarFocus, watchOverflow } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { createEffect, createSignal, For, merge, omit, Show } from "solid-js";
+import {
+    createEffect,
+    createMemo,
+    createSignal,
+    For,
+    merge,
+    omit,
+    Show,
+} from "solid-js";
 
 import { Button } from "../button";
 import { MoreIcon } from "../glyphs";
@@ -57,6 +67,7 @@ import { mergeStyles } from "../props";
 import type { PartProps } from "../props";
 import { ProvidedTokens } from "../provided-tokens";
 import { useDirection, usePureform } from "../provider";
+import { Separator } from "../separator";
 
 function ToolbarOverflowIcon(): JSX.Element {
     const icon = useIcon("toolbar", "overflow", {
@@ -128,10 +139,13 @@ type Keyed = Pick<
 type ButtonDefaults = InnerPropsOf<typeof buttonAnatomy>;
 type IconButtonDefaults = InnerPropsOf<typeof iconButtonAnatomy>;
 
-/** One element of the ready-made toolbar, as data, with its own customizing props over the defaults
+/** One action of the ready-made toolbar, as data, with its own customizing props over the defaults
  *  for its kind (`iconButtonProps` with an icon, `buttonProps` without). */
-export type ToolbarEntry = ToolbarItem<JSX.Element> &
+export type ToolbarAction = ToolbarItem<JSX.Element> &
     Omit<ButtonDefaults & IconButtonDefaults, "testId">;
+
+/** One entry in the ready-made toolbar's `items`: an action, a group of actions, or a separator. */
+export type ToolbarEntry = CollectionEntry<ToolbarAction, JSX.Element>;
 
 /** The ready-made toolbar's props: Root's, with `class`, `style` and `slotProps` keyed by the
  *  toolbar's own part (`root`), the elements as data, and the defaults of the buttons it draws:
@@ -175,7 +189,7 @@ const OVERFLOW = "data-pf-toolbar-overflow";
 
 // One element in the row: an icon button named by its label, or a text button.
 function Element(props: {
-    readonly item: ToolbarEntry;
+    readonly item: ToolbarAction;
     readonly hidden: boolean;
     readonly buttonProps: ButtonDefaults | undefined;
     readonly iconButtonProps: IconButtonDefaults | undefined;
@@ -282,7 +296,12 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
         MenuScopeInstances<MenuItem<JSX.Element>>
     >);
     const menuRoot = menuSlots("root");
-    const items = () => props.items ?? [];
+    const entries = () => props.items ?? [];
+    const totalCount = createMemo(
+        () =>
+            toolbarEntriesSplit(entries(), Number.POSITIVE_INFINITY).flatItems
+                .length,
+    );
     const [root, setRoot] = createSignal<HTMLElement | undefined>(undefined, {
         ownedWrite: true,
     });
@@ -294,7 +313,7 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
                 root(),
                 !!props.overflow,
                 props.orientation === "vertical",
-                items(),
+                entries(),
             ] as const,
         ([element, overflow, vertical]) => {
             if (!element || !overflow) return;
@@ -315,20 +334,53 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
             return () => watcher.stop();
         },
     );
-    const shown = () => count() ?? items().length;
+    const shown = () => count() ?? totalCount();
+    const split = createMemo(() =>
+        toolbarEntriesSplit<JSX.Element>(entries(), shown()),
+    );
+    const allItems = createMemo(
+        () =>
+            toolbarEntriesSplit<JSX.Element>(
+                entries(),
+                Number.POSITIVE_INFINITY,
+            ).flatItems,
+    );
+    const visibleSepIndices = createMemo(() => {
+        // Track which flat item indices have a visible separator immediately before them.
+        const before = new Set<number>();
+        const vis = split().visible;
+        for (let i = 0; i < vis.length; i += 1) {
+            const tok = vis[i]!;
+            const next = vis[i + 1];
+            if (tok.kind === "separator" && next?.kind === "item") {
+                before.add(next.index);
+            }
+        }
+        return before;
+    });
     const overflowing = () =>
-        !!props.overflow && (count() === undefined || shown() < items().length);
+        !!props.overflow && (count() === undefined || shown() < totalCount());
+    const separatorProps = () =>
+        ({
+            orientation:
+                props.orientation === "vertical" ? "horizontal" : "vertical",
+        }) as const;
     const own = omit(props, ...READY_MADE_PROPS) as ToolbarRootProps;
     return (
         <Root {...own} {...(rootSlot as object)} ref={setRoot}>
-            <For each={items()} keyed={(item) => item.value}>
+            <For each={allItems()} keyed={(item) => item.value}>
                 {(item, index) => (
-                    <Element
-                        item={item()}
-                        buttonProps={props.buttonProps}
-                        iconButtonProps={props.iconButtonProps}
-                        hidden={!!props.overflow && index() >= shown()}
-                    />
+                    <>
+                        <Show when={visibleSepIndices().has(index())}>
+                            <Separator {...separatorProps()} />
+                        </Show>
+                        <Element
+                            item={item() as ToolbarAction}
+                            buttonProps={props.buttonProps}
+                            iconButtonProps={props.iconButtonProps}
+                            hidden={!!props.overflow && index() >= shown()}
+                        />
+                    </>
                 )}
             </For>
             <Show when={props.overflow}>
@@ -336,6 +388,7 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
                     testId={props.menuProps?.testId}
                     unstyled={props.menuProps?.unstyled}
                     tokens={props.menuProps?.tokens}
+                    grouped={menuGrouped(split().overflow)}
                     {...(menuRoot as object)}
                     {...{ [OVERFLOW]: "" }}
                     style={
@@ -345,7 +398,7 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
                     }
                     positioning={toolbarMenuPositioning(props.orientation)}
                     onSelect={(details) =>
-                        toolbarMenuSelect(items(), details.value)
+                        toolbarMenuSelect(entries(), details.value)
                     }
                 >
                     <Menu.Trigger
@@ -365,8 +418,9 @@ function ReadyMade(props: ToolbarProps): JSX.Element {
                     <Menu.Positioner {...menuSlots("positioner")}>
                         <Menu.Content {...menuSlots("content")}>
                             <Menu.Items
-                                items={toolbarMenuItems(items(), shown())}
+                                items={split().overflow}
                                 slot={menuSlots}
+                                grouped={menuGrouped(split().overflow)}
                             />
                         </Menu.Content>
                     </Menu.Positioner>

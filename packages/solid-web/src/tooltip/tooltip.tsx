@@ -39,15 +39,15 @@ import {
     Show,
 } from "solid-js";
 
-import { Button } from "../button";
 import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
-import { createSlotProps, Present, useComponent, asRoot } from "../parts";
+import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
+import { ReadyMadeTrigger } from "../trigger";
 import { useTooltipLongPress } from "./long-press";
 
 type Anatomy = typeof tooltipOverlayAnatomy;
@@ -253,11 +253,11 @@ function ReadyMade(props: TooltipProps): JSX.Element {
     const supportingText = slots("supportingText");
     return (
         <Root {...own} {...root}>
-            <Present value={props.trigger}>
-                {(label) => (
-                    <Trigger as={Button} label={label()} {...asRoot(trigger)} />
-                )}
-            </Present>
+            <ReadyMadeTrigger
+                trigger={props.trigger}
+                slot={trigger}
+                part={Trigger}
+            />
             <Positioner {...positioner}>
                 <Content {...content}>
                     <SupportingText {...supportingText}>
