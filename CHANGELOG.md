@@ -1,3 +1,8 @@
+## [v0.1.0-rc.15] - 2026-12-29
+
+#### Bug Fixes
+- (**storybook-web**) split precomputed native tables to stay under Cloudflare Pages 25 MiB limit (#137) - (269ab00) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.14] - 2026-12-29
 
 #### Bug Fixes
