@@ -44,7 +44,7 @@ describe("parseGenerateFlags", () => {
 
     it("rejects unknown flags, unknown targets, and --watch with --check", () => {
         expect(() => parseGenerateFlags(["--nope"])).toThrow(
-            /Unknown option '--nope'/,
+            /unknown option '--nope'/i,
         );
         expect(() => parseGenerateFlags(["--target", "vue"])).toThrow(
             "pureform: --target vue isn't a target. Use one of panda, css, tailwind, native.",
@@ -53,7 +53,7 @@ describe("parseGenerateFlags", () => {
             "don't go together",
         );
         expect(() => parseGenerateFlags(["extra"])).toThrow(
-            /Unexpected argument .extra./,
+            /too many arguments/i,
         );
     });
 });
@@ -81,19 +81,26 @@ describe("main", () => {
             stdout: GENERATE_USAGE,
             stderr: "",
         });
+        expect(await run(root, ["help"])).toEqual({
+            code: 0,
+            stdout: USAGE,
+            stderr: "",
+        });
+        expect(await run(root, ["help", "generate"])).toEqual({
+            code: 0,
+            stdout: GENERATE_USAGE,
+            stderr: "",
+        });
+        expect((await run(root, ["help", "bogus"])).code).toBe(2);
     });
 
     it("exits 2 on a wrong call", async () => {
         const root = tempApp();
         const unknown = await run(root, ["build"]);
         expect(unknown.code).toBe(2);
-        expect(unknown.stderr).toBe(
-            "pureform: unknown command build. Run `pureform --help` for the commands.",
-        );
+        expect(unknown.stderr).toContain("unknown command 'build'");
         const flag = await run(root, ["generate", "--target"]);
         expect(flag.code).toBe(2);
-        expect(flag.stderr).toContain(
-            "Run `pureform generate --help` for the options.",
-        );
+        expect(flag.stderr).toContain("argument missing");
     });
 });

@@ -19,6 +19,7 @@ export type {
 } from "./codegen-file";
 export { VERSION } from "./package-version";
 export {
+    createProgram,
     GENERATE_USAGE,
     main,
     parseGenerateFlags,
