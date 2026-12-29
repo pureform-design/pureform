@@ -1,7 +1,7 @@
 import { compositeTestIds } from "@pureform/anatomy";
 import { screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -625,6 +625,120 @@ describe("Menu, submenus", () => {
         } finally {
             holding.mockRestore();
         }
+    });
+
+    it("keeps parent item text from wrapping or shifting when drilling back from a narrower submenu", async () => {
+        const itemsWithNarrowSubmenu = [
+            { value: "export", label: "Export document to Markdown format" },
+            {
+                value: "share",
+                label: "Share",
+                items: [
+                    { value: "mail", label: "Mail" },
+                    { value: "sms", label: "SMS" },
+                ],
+            },
+            { value: "delete", label: "Delete selected items" },
+        ];
+        withRegistry(
+            <Menu
+                trigger="Actions"
+                submenu="drill"
+                items={itemsWithNarrowSubmenu}
+            />,
+        );
+        await settle();
+        await interact(() => userEvent.click(byTestId(ids.trigger)));
+        await frames();
+
+        const parentWidth = contents()[0]!.getBoundingClientRect().width;
+        const expectedExportLabel = items()[0]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+        const expectedDeleteLabel = items()[2]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+
+        // Drill into the narrower submenu and let it settle.
+        await interact(() => userEvent.click(items()[1]!));
+        await frames(30);
+        const submenuWidth = contents()[0]!.getBoundingClientRect().width;
+        expect(submenuWidth).toBeLessThan(parentWidth - 30);
+
+        // Hold the return animations at frame 0 so the test inspects the initial squeezed frame.
+        // oxlint-disable-next-line typescript/unbound-method -- called back with the element's `this`
+        const animate = Element.prototype.animate;
+        const holding = vi
+            .spyOn(Element.prototype, "animate")
+            .mockImplementation(function (this: Element, ...args) {
+                const animation = animate.apply(this, args);
+                animation.pause();
+                animation.currentTime = 0;
+                return animation;
+            });
+        try {
+            await interact(() => userEvent.click(items()[0]!));
+            const animations = contents()[0]!.getAnimations({ subtree: true });
+            expect(animations.length).toBeGreaterThan(0);
+
+            const backExportLabel = items()[0]!
+                .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+                .getBoundingClientRect();
+            const backDeleteLabel = items()[2]!
+                .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+                .getBoundingClientRect();
+
+            expect(backExportLabel.height).toBeCloseTo(
+                expectedExportLabel.height,
+                0,
+            );
+            expect(backExportLabel.width).toBeCloseTo(
+                expectedExportLabel.width,
+                0,
+            );
+            expect(backExportLabel.left).toBeCloseTo(
+                expectedExportLabel.left,
+                0,
+            );
+            expect(backExportLabel.top).toBeCloseTo(expectedExportLabel.top, 0);
+            expect(backDeleteLabel.top).toBeCloseTo(expectedDeleteLabel.top, 0);
+            expect(backDeleteLabel.left).toBeCloseTo(
+                expectedDeleteLabel.left,
+                0,
+            );
+        } finally {
+            holding.mockRestore();
+        }
+    });
+
+    it("restores highlight when switching submenu mode back to drill with a retained drill level", async () => {
+        let setMode: (mode: "drill" | "cascade") => void = () => {};
+        function Harness() {
+            const [mode, set] = useState<"drill" | "cascade">("drill");
+            setMode = set;
+            return <Menu trigger="Edit" submenu={mode} items={NESTED} />;
+        }
+        withRegistry(<Harness />);
+        await settle();
+        await interact(() => userEvent.click(byTestId(ids.trigger)));
+        await frames();
+        await interact(() => userEvent.click(items()[1]!));
+        await frames();
+        expect(labels()).toEqual(["Share", "Mail", "Copy link"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+
+        // Switch to cascade, highlight a root item (`Cut`), then switch back to drill.
+        setMode("cascade");
+        await frames();
+        expect(items()[0]!.dataset["value"]).toBe("cut");
+        await interact(() => userEvent.hover(items()[0]!));
+        await frames();
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+
+        setMode("drill");
+        await frames();
+        expect(labels()).toEqual(["Share", "Mail", "Copy link"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
     });
 
     // The submenu as it opens: its content shown, or drilled into (the rows read the submenu's).

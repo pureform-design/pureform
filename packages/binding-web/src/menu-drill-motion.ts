@@ -91,8 +91,24 @@ export const menuDrillTo = (
         return [];
     const options = { duration: timing.duration, easing: timing.easing };
     const animations: Animation[] = [];
+    // Measure target geometry before starting animations so animating `content`'s width never
+    // squeezes children or skews the FLIP label delta.
     const box = content.getBoundingClientRect();
-    if (box.width !== snapshot.width || box.height !== snapshot.height) {
+    const widthChanged = box.width !== snapshot.width;
+    const target = row(content, snapshot.to);
+    const label = labelOf(target);
+    const labelNow =
+        label && snapshot.label ? label.getBoundingClientRect() : undefined;
+    const layoutChildren: { element: Element; width: number }[] = [];
+    for (const child of content.children) {
+        if (!child.matches('[data-part="item"], [data-pf-part="item-group"]'))
+            continue;
+        layoutChildren.push({
+            element: child,
+            width: widthChanged ? child.getBoundingClientRect().width : 0,
+        });
+    }
+    if (widthChanged || box.height !== snapshot.height) {
         animations.push(
             content.animate(
                 [
@@ -111,12 +127,9 @@ export const menuDrillTo = (
             ),
         );
     }
-    const target = row(content, snapshot.to);
-    const label = labelOf(target);
-    if (label && snapshot.label) {
-        const now = label.getBoundingClientRect();
-        const dx = snapshot.label.left - now.left;
-        const dy = snapshot.label.top - now.top;
+    if (label && snapshot.label && labelNow) {
+        const dx = snapshot.label.left - labelNow.left;
+        const dy = snapshot.label.top - labelNow.top;
         if (dx !== 0 || dy !== 0) {
             animations.push(
                 label.animate(
@@ -129,15 +142,31 @@ export const menuDrillTo = (
             );
         }
     }
-    // The level's other rows and groups fade in around the label.
-    for (const other of content.children) {
-        if (
-            other === target ||
-            !other.matches('[data-part="item"], [data-pf-part="item-group"]')
-        )
+    // Pin direct children to their target width while `content`'s width animates so text doesn't
+    // re-wrap or shift as the menu grows/shrinks, and fade the non-target rows and groups in.
+    for (const { element, width } of layoutChildren) {
+        const lock =
+            widthChanged && width > 0
+                ? {
+                      width: `${width}px`,
+                      minWidth: `${width}px`,
+                      boxSizing: "border-box",
+                  }
+                : undefined;
+        if (element === target) {
+            if (lock) animations.push(element.animate([lock, lock], options));
             continue;
+        }
         animations.push(
-            other.animate([{ opacity: 0 }, { opacity: 1 }], options),
+            element.animate(
+                lock
+                    ? [
+                          { opacity: 0, ...lock },
+                          { opacity: 1, ...lock },
+                      ]
+                    : [{ opacity: 0 }, { opacity: 1 }],
+                options,
+            ),
         );
     }
     return animations;

@@ -1,4 +1,5 @@
 import { render } from "@solidjs/web";
+import { createSignal, flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -96,6 +97,42 @@ describe("@pureform/icons-iconify/solid", () => {
             expect(id0).not.toBe(id1);
             expect(svgs[0]!.querySelector("path")!.getAttribute("fill")).toBe(
                 `url(#${id0})`,
+            );
+        } finally {
+            dispose();
+        }
+    });
+
+    it("switches reactively between inline IconifyIconData and string renderer icons", () => {
+        const [icon, setIcon] = createSignal<IconifyIconData | string>(
+            HOME_OUTLINE,
+        );
+        const container = document.createElement("div");
+        const dispose = render(
+            () => (
+                <IconifyProvider renderer={SolidStubRenderer}>
+                    <IconifyIcon icon={icon()} size={18} />
+                </IconifyProvider>
+            ),
+            container,
+        );
+        try {
+            expect(container.querySelector("svg")?.innerHTML).toContain(
+                "M12 5.69",
+            );
+
+            setIcon(() => "mdi:home");
+            flush();
+            expect(container.querySelector("svg")).toBeNull();
+            expect(
+                container.querySelector("span")?.getAttribute("data-icon"),
+            ).toBe("mdi:home");
+
+            setIcon(() => HOME_FILLED);
+            flush();
+            expect(container.querySelector("span")).toBeNull();
+            expect(container.querySelector("svg")?.innerHTML).toContain(
+                "M10 20v-6h4v6",
             );
         } finally {
             dispose();

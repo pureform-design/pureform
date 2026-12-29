@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, merge, omit } from "solid-js";
+import { merge, omit } from "solid-js";
 
 import {
     type MaterialSymbolVariant,
@@ -48,12 +48,12 @@ export function MaterialSymbol(props: MaterialSymbolProps): JSX.Element {
         "style",
     );
 
-    const className = createMemo(() => [
+    const className = () => [
         materialSymbolClassName(props.variant ?? "outlined"),
         props.class,
-    ]);
+    ];
 
-    const mergedStyle = createMemo((): JSX.CSSProperties | string => {
+    const mergedStyle = (): JSX.CSSProperties | string => {
         const variation = buildFontVariationSettings({
             filled: props.filled,
             weight: props.weight,
@@ -96,7 +96,7 @@ export function MaterialSymbol(props: MaterialSymbolProps): JSX.Element {
             return { ...base, ...props.style };
         }
         return base;
-    });
+    };
 
     return (
         <span {...rest} class={className()} style={mergedStyle()}>
@@ -111,9 +111,11 @@ export function adaptMaterialSymbol(
     defaults?: Omit<MaterialSymbolProps, "name">,
 ): (props: Omit<MaterialSymbolProps, "name">) => JSX.Element {
     return (props: Omit<MaterialSymbolProps, "name">): JSX.Element => {
-        const merged = merge(defaults ?? {}, props, {
-            name,
-        }) as MaterialSymbolProps;
+        const merged = (
+            defaults !== undefined
+                ? merge(defaults, props, { name })
+                : merge(props, { name })
+        ) as MaterialSymbolProps;
         return <MaterialSymbol {...merged} />;
     };
 }

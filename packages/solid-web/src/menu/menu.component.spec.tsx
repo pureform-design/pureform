@@ -640,6 +640,122 @@ describe("Menu, submenus", () => {
         expect(share.getAnimations()).toHaveLength(1);
     });
 
+    it("keeps parent item text from wrapping or shifting when drilling back from a narrower submenu", async () => {
+        const itemsWithNarrowSubmenu = [
+            { value: "export", label: "Export document to Markdown format" },
+            {
+                value: "share",
+                label: "Share",
+                items: [
+                    { value: "mail", label: "Mail" },
+                    { value: "sms", label: "SMS" },
+                ],
+            },
+            { value: "delete", label: "Delete selected items" },
+        ];
+        withRegistry(() => (
+            <Menu
+                trigger="Actions"
+                submenu="drill"
+                items={itemsWithNarrowSubmenu}
+            />
+        ));
+        await settle();
+        await userEvent.click(byTestId(ids.trigger));
+        await frames();
+
+        const parentWidth = contents()[0]!.getBoundingClientRect().width;
+        const expectedExportLabel = items()[0]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+        const expectedDeleteLabel = items()[2]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+
+        // Drill into the narrower submenu and let it settle.
+        await userEvent.click(items()[1]!);
+        await frames(30);
+        const submenuWidth = contents()[0]!.getBoundingClientRect().width;
+        expect(submenuWidth).toBeLessThan(parentWidth - 30);
+
+        // Return to the parent menu and freeze the transition at frame 0.
+        await userEvent.click(items()[0]!);
+        const animations = contents()[0]!.getAnimations({ subtree: true });
+        expect(animations.length).toBeGreaterThan(0);
+        for (const animation of animations) {
+            animation.pause();
+            animation.currentTime = 0;
+        }
+
+        const backExportLabel = items()[0]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+        const backDeleteLabel = items()[2]!
+            .querySelector(`[data-testid="${ids.itemLabel}"]`)!
+            .getBoundingClientRect();
+
+        expect(backExportLabel.height).toBeCloseTo(
+            expectedExportLabel.height,
+            0,
+        );
+        expect(backExportLabel.width).toBeCloseTo(expectedExportLabel.width, 0);
+        expect(backExportLabel.left).toBeCloseTo(expectedExportLabel.left, 0);
+        expect(backExportLabel.top).toBeCloseTo(expectedExportLabel.top, 0);
+        expect(backDeleteLabel.top).toBeCloseTo(expectedDeleteLabel.top, 0);
+        expect(backDeleteLabel.left).toBeCloseTo(expectedDeleteLabel.left, 0);
+    });
+
+    it("drills repeatedly without triggering Solid effect relay tear diagnostics", async () => {
+        const warn = vi.spyOn(console, "warn");
+        const info = vi.spyOn(console, "info");
+        try {
+            withRegistry(() => (
+                <Menu trigger="Edit" submenu="drill" items={NESTED} />
+            ));
+            await settle();
+            await userEvent.click(byTestId(ids.trigger));
+            await frames();
+            // Drill in and out several times so any repeated relay tear fires.
+            for (let step = 0; step < 4; step++) {
+                await userEvent.click(items()[1]!);
+                await frames();
+                await userEvent.click(items()[0]!);
+                await frames();
+            }
+            const diagnostics = [...warn.mock.calls, ...info.mock.calls]
+                .map((args) => String(args[0]))
+                .filter((msg) => msg.includes("EFFECT_RELAY_TEAR"));
+            expect(diagnostics).toEqual([]);
+        } finally {
+            warn.mockRestore();
+            info.mockRestore();
+        }
+    });
+
+    it("reconciles highlight to the first root item when item updates invalidate a retained drill path", async () => {
+        const [menuItems, setMenuItems] = createSignal(NESTED);
+        withRegistry(() => (
+            <Menu trigger="Edit" submenu="drill" items={menuItems()} />
+        ));
+        await settle();
+        await userEvent.click(byTestId(ids.trigger));
+        await frames();
+        await userEvent.click(items()[1]!);
+        await frames();
+        expect(labels()).toEqual(["Share", "Mail", "Copy link"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+
+        // Remove `share`'s children while drilled into it: the menu falls back to root rows and
+        // highlight moves from the gone back row to the first root item.
+        setMenuItems([
+            { value: "cut", label: "Cut" },
+            { value: "share", label: "Share" },
+        ]);
+        await frames();
+        expect(labels()).toEqual(["Cut", "Share"]);
+        expect(items()[0]!.hasAttribute("data-pf-hover")).toBe(true);
+    });
+
     // The submenu as it opens: its content shown, or drilled into (the rows read the submenu's).
     const openShare = async (view: () => unknown) => {
         await userEvent.keyboard("{Escape}{Escape}");

@@ -869,42 +869,49 @@ function AutoSubmenu(props: { readonly value: string }): JSX.Element {
     return null;
 }
 
-/** A drilled-in level's first row, highlighted as the level comes in, so the keys go on from
- *  there. */
-function HighlightOnDrill(props: {
-    readonly level: string;
-    readonly first: string | undefined;
-}): JSX.Element {
-    const { api } = context.use("Content");
-    createEffect(
-        () => [props.level, props.first] as const,
-        ([level, first]) => {
-            if (level !== "" && first !== undefined)
-                untrack(api).setHighlightedValue(first);
-        },
-    );
-    return null;
-}
-
-/** A drilled menu's motion between levels: it notes the content's id for the step's start, and
- *  runs the step once the new level is drawn (`menuDrillTo`). */
+/** A drilled menu's motion between levels: it notes the content's id and highlight handle for the
+ *  step's start, runs the step once the new level is drawn (`menuDrillTo`), and reconciles
+ *  highlight when a retained drill level becomes active again or its first row changes outside
+ *  `drillTo`. */
 function DrillMotion(props: {
+    readonly active: boolean;
+    readonly first: string | undefined;
     readonly level: string;
     readonly drill: {
         contentId?: string | undefined;
         from?: MenuDrillSnapshot | undefined;
+        highlight?: ((value: string) => void) | undefined;
     };
 }): JSX.Element {
     const { api } = context.use("Content");
     const state = usePureform();
+    props.drill.highlight = (value) => untrack(api).setHighlightedValue(value);
+    onCleanup(() => {
+        props.drill.highlight = undefined;
+        props.drill.contentId = undefined;
+    });
+    const contentId = createMemo(() => {
+        const id = api().getContentProps().id;
+        return typeof id === "string" ? id : undefined;
+    });
     createEffect(
-        () => [props.level, api().getContentProps().id] as const,
+        () => [props.active, props.first] as const,
+        ([active, first]) => {
+            if (!active || first === undefined) return;
+            const current = untrack(api);
+            if (current.highlightedValue !== first) {
+                current.setHighlightedValue(first);
+            }
+        },
+    );
+    createEffect(
+        () => [props.level, contentId()] as const,
         ([, id]) => {
-            props.drill.contentId = typeof id === "string" ? id : undefined;
+            props.drill.contentId = id;
             const snapshot = props.drill.from;
             props.drill.from = undefined;
-            if (!snapshot || !props.drill.contentId) return;
-            const content = document.getElementById(props.drill.contentId);
+            if (!snapshot || !id) return;
+            const content = document.getElementById(id);
             const spring = untrack(() =>
                 springRoleVar(state().registry, "spatialDefault"),
             );
@@ -948,10 +955,19 @@ function ReadyMade(props: MenuProps): JSX.Element {
             }
         },
     );
-    // The drill motion's content id and the step it starts from: plain, not reactive.
+    // The drill motion's content id, highlight handle, and pre-transition snapshot: intentionally
+    // plain (not reactive). Safe because no JSX, memo, or effect tracks these fields—`contentId`
+    // and `highlight` are imperative handles read only inside event/resize callbacks (`drillTo`,
+    // `check`), and `from` is a one-shot snapshot written right before `setPath(next)` and
+    // consumed by `DrillMotion`'s effect (which is already triggered by `path()` and `contentId()`).
+    // Make a field reactive if any view or effect needs to re-run solely when `contentId`,
+    // `highlight`, or `from` changes without a corresponding `path()` / `drills()` / `auto()`
+    // update (for example, reacting to `contentId` mounting outside `DrillMotion`, or setting
+    // `from` independently of `setPath`).
     const drillState: {
         contentId?: string | undefined;
         from?: MenuDrillSnapshot | undefined;
+        highlight?: ((value: string) => void) | undefined;
     } = {};
     const drillTo = (next: readonly string[], value: string) => {
         const content = drillState.contentId
@@ -964,6 +980,19 @@ function ReadyMade(props: MenuProps): JSX.Element {
                 ? menuDrillFrom(content, value, MENU_BACK_VALUE)
                 : menuDrillFrom(content, MENU_BACK_VALUE, path().at(-1)!);
         setPath(next);
+        // Highlight the drilled-in level's first row in the same flush as `setPath` so the menu
+        // machine doesn't relay a second flush after `path` changes.
+        if (next.length > 0) {
+            const target = menuDrillLevel(
+                props.items ?? [],
+                props.groups ?? [],
+                next,
+            );
+            const first = target.submenu
+                ? MENU_BACK_VALUE
+                : target.items[0]?.value;
+            if (first !== undefined) drillState.highlight?.(first);
+        }
     };
     const onSelect = (details: MenuSelectDetails) => {
         const next = drill()
@@ -1109,20 +1138,19 @@ function ReadyMade(props: MenuProps): JSX.Element {
                 </Present>
                 <Positioner {...positioner}>
                     <Content {...content}>
-                        <Show when={drill()}>
+                        <Show when={drill() || auto()}>
                             <DrillMotion
-                                level={path().join("\u0000")}
-                                drill={drillState}
-                            />
-                        </Show>
-                        <Show when={drill()}>
-                            <HighlightOnDrill
-                                level={path().join("\u0000")}
+                                active={drill() && path().length > 0}
                                 first={
                                     level().submenu
                                         ? MENU_BACK_VALUE
-                                        : items()[0]?.value
+                                        : (items()[0]?.value ??
+                                          groups().find(
+                                              (g) => g.items.length > 0,
+                                          )?.items[0]?.value)
                                 }
+                                level={path().join("\u0000")}
+                                drill={drillState}
                             />
                         </Show>
                         <Show when={level().submenu}>
