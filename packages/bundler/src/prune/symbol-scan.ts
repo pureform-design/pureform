@@ -358,6 +358,8 @@ const parseModule = (
                     if (target && SCRIPT.test(target)) {
                         localDeps.add(target);
                     }
+                } else if (isPureformPackage(specifier, file)) {
+                    hasSideEffectImport = true;
                 }
             }
         }

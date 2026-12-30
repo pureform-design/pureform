@@ -990,6 +990,24 @@ describe("pureformScanner Vite plugin", () => {
                 export { Plain } from "./plain";
                 export { x as marker } from "./side";
             `,
+            "node_modules/@acme/ext-effects/package.json": {
+                name: "@acme/ext-effects",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            },
+            "node_modules/@acme/ext-effects/index.js": "export {};",
+            "node_modules/@acme/ext-effects/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": { components: ["chip"] },
+                },
+            },
+            "src/ext-barrel.tsx": `
+                export { Plain } from "./plain";
+                export { marker } from "@acme/ext-effects";
+            `,
         });
         const modEffects = scanPackageUsage({
             root: modEffectsRoot,
@@ -997,6 +1015,7 @@ describe("pureformScanner Vite plugin", () => {
                 ".": "src/index.tsx",
                 "./side": "src/with-side-effect.tsx",
                 "./barrel": "src/barrel.tsx",
+                "./ext-barrel": "src/ext-barrel.tsx",
             },
         });
         expect(
@@ -1016,20 +1035,43 @@ describe("pureformScanner Vite plugin", () => {
             "badge",
             "text",
         ]);
+        expect(
+            modEffects.manifest.exports["./ext-barrel"]?.symbols?.["Plain"],
+        ).toBeUndefined();
+        expect(modEffects.manifest.exports["./ext-barrel"]?.packages).toEqual([
+            "@acme/ext-effects",
+        ]);
 
         // Consumer importing Plain without rendering it still preserves module-level `icon`,
-        // and importing Plain from a barrel that also re-exports a module with top-level `<Badge />` preserves `badge`
+        // importing Plain from a local barrel preserves sibling module-level `badge`,
+        // and importing Plain from an external re-export barrel preserves `@acme/ext-effects` (`chip`)
         const consumerRoot = makeDir({
+            "node_modules/@acme/ext-effects/package.json": {
+                name: "@acme/ext-effects",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            },
+            "node_modules/@acme/ext-effects/index.js": "export {};",
+            "node_modules/@acme/ext-effects/pureform.usage.json": {
+                schemaVersion: 1,
+                exports: {
+                    ".": { components: ["chip"] },
+                },
+            },
             "node_modules/@acme/effects/package.json": {
                 name: "@acme/effects",
                 exports: {
                     ".": "./index.js",
                     "./barrel": "./barrel.js",
+                    "./ext-barrel": "./ext-barrel.js",
                     "./pureform.usage.json": "./pureform.usage.json",
                 },
             },
             "node_modules/@acme/effects/index.js": "export {};",
             "node_modules/@acme/effects/barrel.js": "export {};",
+            "node_modules/@acme/effects/ext-barrel.js": "export {};",
             "node_modules/@acme/effects/pureform.usage.json":
                 modEffects.manifest,
             "src/app.tsx": `
@@ -1040,6 +1082,10 @@ describe("pureformScanner Vite plugin", () => {
                 import { Plain } from "@acme/effects/barrel";
                 export const App = () => <Plain />;
             `,
+            "src/ext-barrel-app.tsx": `
+                import { Plain } from "@acme/effects/ext-barrel";
+                export const ExtApp = () => <Plain />;
+            `,
         });
         const consumerUsage = findUsage(
             consumerRoot,
@@ -1048,6 +1094,7 @@ describe("pureformScanner Vite plugin", () => {
         );
         expect([...consumerUsage.usage!.components].sort()).toEqual([
             "badge",
+            "chip",
             "icon",
             "text",
         ]);
