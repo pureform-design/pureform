@@ -72,7 +72,32 @@ const isSliderTarget = (
     while (node && node !== boundary) {
         if (
             (node instanceof HTMLInputElement && node.type === "range") ||
-            node.getAttribute("role") === "slider"
+            node.getAttribute("role") === "slider" ||
+            node.getAttribute("data-scope") === "slider"
+        )
+            return true;
+        node = node.parentElement;
+    }
+    return false;
+};
+
+const isNestedOverlayTarget = (
+    target: EventTarget | null,
+    boundary: HTMLElement,
+): boolean => {
+    let node: Element | null =
+        target instanceof Element
+            ? target
+            : target instanceof Node
+              ? target.parentElement
+              : null;
+    while (node && node !== boundary) {
+        const part = node.getAttribute("data-part");
+        const scope = node.getAttribute("data-scope");
+        if (
+            node.getAttribute("role") === "dialog" ||
+            (part === "content" &&
+                (scope === "bottom-sheet" || scope === "side-sheet"))
         )
             return true;
         node = node.parentElement;
@@ -140,6 +165,7 @@ export const dragToDismiss = (
               from: number;
               onHandle: boolean;
               target: EventTarget | null;
+              down: PointerEvent;
               dragging?: boolean;
           }
         | undefined;
@@ -287,7 +313,11 @@ export const dragToDismiss = (
         if (to === placed) return;
         stopSettle?.();
         surface.style.transition = "none";
-        place(surface, restOffset(surface));
+        place(surface, to);
+        if (start && !start.dragging) {
+            start.from = to;
+            offset = to;
+        }
         // oxlint-disable-next-line typescript/no-meaningless-void-operator -- forces a style recalculation, which the read result isn't needed for
         void getComputedStyle(surface).translate;
         surface.style.removeProperty("transition");
@@ -316,12 +346,16 @@ export const dragToDismiss = (
         watch();
         const surface = sheet();
         if (surface?.getAttribute("data-state") === "closed") return;
+        if (surface && isNestedOverlayTarget(event.target, surface)) return;
         const onHandle = isHandleTarget(event.target, surface);
-        if (!onHandle) {
-            if (event.pointerType === "mouse") return;
+        if (onHandle) {
+            asker.cancel();
+        } else {
+            // Only touch drags the sheet body: mouse selects text, and pen lacks `touchmove`
+            // cancellation so native vertical panning would cancel the gesture mid-drag.
+            if (event.pointerType !== "touch") return;
             if (surface && isSliderTarget(event.target, surface)) return;
         }
-        asker.cancel();
         const from = surface ? restOffset(surface) : 0;
         start = {
             x: event.clientX,
@@ -330,6 +364,7 @@ export const dragToDismiss = (
             from,
             onHandle,
             target: event.target,
+            down: event,
         };
         speed.reset();
         speed.add(event.clientY, event.timeStamp);
@@ -337,6 +372,10 @@ export const dragToDismiss = (
     };
     const onMove = (event: PointerEvent) => {
         if (start?.id !== event.pointerId || start.dragging === false) return;
+        if (start.dragging === undefined && start.down.defaultPrevented) {
+            start.dragging = false;
+            return;
+        }
         const dx = event.clientX - start.x;
         const dy = event.clientY - start.y;
         const surface = sheet();
@@ -344,6 +383,7 @@ export const dragToDismiss = (
             if (start.onHandle) {
                 speed.add(event.clientY, event.timeStamp);
                 if (Math.abs(dy) <= HANDLE_SLOP) return;
+                asker.cancel();
                 start.dragging = true;
                 try {
                     element.setPointerCapture?.(event.pointerId);
@@ -358,6 +398,7 @@ export const dragToDismiss = (
                     start.dragging = false;
                     return;
                 }
+                asker.cancel();
                 start.dragging = true;
                 try {
                     element.setPointerCapture?.(event.pointerId);
@@ -413,6 +454,10 @@ export const dragToDismiss = (
     const onTouchMove = (event: TouchEvent) => {
         if (!start || start.dragging === false || event.touches.length !== 1)
             return;
+        if (start.dragging === undefined && start.down.defaultPrevented) {
+            start.dragging = false;
+            return;
+        }
         if (start.dragging === true) {
             event.preventDefault();
             return;
@@ -481,6 +526,10 @@ export const dragToDismiss = (
         if (next === rest || partialOffset(surface) === undefined) return;
         offset = restOffset(surface);
         setRest(next);
+        if (start && !start.dragging) {
+            start.from = restOffset(surface);
+            offset = start.from;
+        }
         settleTo(0);
     };
     return Object.assign(stop, { rest: moveTo, toggle });

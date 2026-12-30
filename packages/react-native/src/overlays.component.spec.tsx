@@ -1717,6 +1717,34 @@ describe("the sheets", () => {
         expect(asked).toEqual([false]);
     });
 
+    it("lets a custom child ScrollView keep downward drags when scrollable={false}", async () => {
+        const asked: boolean[] = [];
+        await render(
+            <BottomSheet
+                modal={false}
+                open
+                scrollable={false}
+                partiallyExpandable={false}
+                onOpenChange={(details) => asked.push(details.open)}
+            >
+                <View
+                    testID="custom-scroller"
+                    onStartShouldSetResponder={() => true}
+                    onMoveShouldSetResponder={() => true}
+                    style={{ height: 200 }}
+                />
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const custom = byTestId("custom-scroller");
+        await laidOut(root);
+        const start = box(root).top;
+        const releaseCustom = await dragDown(custom, [20, 100, 200]);
+        expect(box(root).top).toBe(start);
+        await releaseCustom();
+        expect(asked).toEqual([]);
+    });
+
     it("rests a tall bottom sheet partly open by default, and moves it between partly and fully open", async () => {
         const expanded: boolean[] = [];
         const tall = window.innerHeight;

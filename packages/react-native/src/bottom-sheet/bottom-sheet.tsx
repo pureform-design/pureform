@@ -227,6 +227,7 @@ function BottomSheetImpl(
     const placing = useRef(false);
     const dragging = useRef(false);
     const scrollY = useRef(0);
+    const scrollerRef = useRef<unknown>(null);
     const latestScrollable = useRef(props.scrollable !== false);
     // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
     latestScrollable.current = props.scrollable !== false;
@@ -273,7 +274,6 @@ function BottomSheetImpl(
     }, [screen.height, latestReplace]);
     useEffect(() => {
         if (!shown.current) return;
-        scrollY.current = 0;
         drag.setValue(0);
         if (height.current > 0) latestPlace();
         else placing.current = true;
@@ -342,6 +342,9 @@ function BottomSheetImpl(
                 dragging.current = false;
                 latestSettle(gesture.vy);
             },
+            onPanResponderReject: () => {
+                dragging.current = false;
+            },
         };
         return {
             handlePan: PanResponder.create({
@@ -359,8 +362,20 @@ function BottomSheetImpl(
                         return false;
                     // Dragging up only expands a partly open sheet; otherwise let ScrollView scroll.
                     if (gesture.dy < 0) return latestRestOffset() > 0;
-                    // Dragging down moves the sheet once the body is at its top (or non-scrollable).
-                    return !latestScrollable.current || scrollY.current <= 0;
+                    // Capture downward drags only when the built-in ScrollView is at its top;
+                    // custom scroll containers (`scrollable={false}`) decide in bubble phase.
+                    return latestScrollable.current && scrollY.current <= 0;
+                },
+                onMoveShouldSetPanResponder: (_, gesture) => {
+                    if (
+                        Math.abs(gesture.dy) <= 8 ||
+                        Math.abs(gesture.dy) <= Math.abs(gesture.dx)
+                    )
+                        return false;
+                    if (gesture.dy < 0) return latestRestOffset() > 0;
+                    // When `scrollable={false}`, non-scrollable areas still drag in bubble phase
+                    // while custom child scroll containers keep their own downward drags.
+                    return !latestScrollable.current;
                 },
                 ...callbacks,
             }),
@@ -464,6 +479,12 @@ function BottomSheetImpl(
                                 )
                             ) : (
                                 <ScrollView
+                                    ref={(node) => {
+                                        if (node !== scrollerRef.current) {
+                                            scrollerRef.current = node;
+                                            scrollY.current = 0;
+                                        }
+                                    }}
                                     onScroll={(event) => {
                                         scrollY.current =
                                             event.nativeEvent.contentOffset.y;

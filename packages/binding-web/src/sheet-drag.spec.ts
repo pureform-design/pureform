@@ -502,6 +502,7 @@ describe("dragToDismiss on sheet surface", () => {
             pointerType,
             button: 0,
             bubbles: true,
+            cancelable: true,
         });
         Object.defineProperty(event, "timeStamp", { value: timeStamp });
         return event;
@@ -511,6 +512,7 @@ describe("dragToDismiss on sheet surface", () => {
         readonly height?: number;
         readonly partial?: boolean;
         readonly scrollable?: boolean;
+        readonly onClose?: () => boolean | Promise<boolean>;
     }) => {
         const sheet = document.createElement("div");
         sheet.style.height = `${options?.height ?? 400}px`;
@@ -533,7 +535,7 @@ describe("dragToDismiss on sheet surface", () => {
             sheet,
             () => sheet,
             dismiss,
-            undefined,
+            options?.onClose,
             closeAsker(),
             {
                 handle: () => handle,
@@ -725,5 +727,101 @@ describe("dragToDismiss on sheet surface", () => {
         // Finger 1 lifts short of threshold and settles cleanly back to 0.
         body.dispatchEvent(touchPointer("pointerup", 100, 140, 200));
         expect(sheet.style.translate).toBe("");
+    });
+
+    it("excludes slider tracks ([data-scope='slider']) and delegated pointerdown.preventDefault()", () => {
+        const { sheet, body } = setupSurface();
+        const sliderRoot = document.createElement("div");
+        sliderRoot.setAttribute("data-scope", "slider");
+        const track = document.createElement("div");
+        track.setAttribute("data-part", "track");
+        sliderRoot.append(track);
+        const customControl = document.createElement("div");
+        body.append(sliderRoot, customControl);
+
+        // Drag on slider track is ignored.
+        track.dispatchEvent(touchPointer("pointerdown", 100, 100, 0));
+        track.dispatchEvent(touchPointer("pointermove", 100, 250, 100));
+        expect(sheet.style.translate).toBe("");
+        track.dispatchEvent(touchPointer("pointerup", 100, 250, 200));
+
+        // A delegated ancestor listener cancelling pointerdown after sheet's onDown prevents drag.
+        const cancelDown = (event: PointerEvent) => event.preventDefault();
+        document.addEventListener("pointerdown", cancelDown);
+        try {
+            const down = touchPointer("pointerdown", 100, 100, 1000);
+            customControl.dispatchEvent(down);
+            expect(down.defaultPrevented).toBe(true);
+            customControl.dispatchEvent(
+                touchPointer("pointermove", 100, 250, 1100),
+            );
+            expect(sheet.style.translate).toBe("");
+            customControl.dispatchEvent(
+                touchPointer("pointerup", 100, 250, 1200),
+            );
+        } finally {
+            document.removeEventListener("pointerdown", cancelDown);
+        }
+    });
+
+    it("preserves a pending onClose answer on a body tap and ignores nested sheets and pen body drags", async () => {
+        let resolveClose!: (allow: boolean) => void;
+        const onClose = vi.fn<() => Promise<boolean>>(
+            () =>
+                new Promise<boolean>((resolve) => {
+                    resolveClose = resolve;
+                }),
+        );
+        const { sheet, body, dismiss } = setupSurface({ onClose });
+        const nested = document.createElement("div");
+        nested.setAttribute("role", "dialog");
+        const nestedBody = document.createElement("div");
+        nested.append(nestedBody);
+        body.append(nested);
+
+        // Pen drag on the body is ignored.
+        body.dispatchEvent(touchPointer("pointerdown", 100, 100, 0, "pen"));
+        body.dispatchEvent(touchPointer("pointermove", 100, 250, 100, "pen"));
+        expect(sheet.style.translate).toBe("");
+        body.dispatchEvent(touchPointer("pointerup", 100, 250, 200, "pen"));
+
+        // Nested dialog gesture does not move the parent sheet.
+        nestedBody.dispatchEvent(touchPointer("pointerdown", 100, 100, 300));
+        nestedBody.dispatchEvent(touchPointer("pointermove", 100, 250, 400));
+        expect(sheet.style.translate).toBe("");
+        nestedBody.dispatchEvent(touchPointer("pointerup", 100, 250, 500));
+
+        // Verify pending onClose survives a body tap.
+        body.dispatchEvent(touchPointer("pointerdown", 100, 100, 1000));
+        body.dispatchEvent(touchPointer("pointermove", 100, 350, 1100));
+        body.dispatchEvent(touchPointer("pointerup", 100, 350, 1200));
+        expect(onClose).toHaveBeenCalledTimes(1);
+
+        // Tap on the body must not cancel the pending onClose promise.
+        body.dispatchEvent(touchPointer("pointerdown", 100, 100, 1300));
+        body.dispatchEvent(touchPointer("pointerup", 100, 102, 1350));
+        resolveClose(true);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("rebases a pending press when controlled rest() changes before dragging starts", async () => {
+        const { sheet, handle, drag } = setupSurface({
+            height: 700,
+            partial: true,
+        });
+        await Promise.resolve();
+        expect(sheet.style.translate).not.toBe("");
+
+        // Press on handle while partly open, then controlled rest moves sheet to expanded (0).
+        handle.dispatchEvent(pointer("pointerdown", 300, 0));
+        drag.rest("expanded");
+        expect(sheet.style.translate).toBe("");
+
+        // Moving up by 10px from the rebased 0 origin must stay clamped at 0, not jump back near partial.
+        handle.dispatchEvent(pointer("pointermove", 290, 50));
+        expect(sheet.style.translate).toBe("0px");
+        handle.dispatchEvent(pointer("pointerup", 290, 100));
     });
 });
