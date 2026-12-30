@@ -1132,6 +1132,12 @@ describe("pureformScanner Vite plugin", () => {
                     return <>{props.show && <Checkbox />}</>;
                 }
 
+                export function MutatedThenDestructuredProp(props: { show?: boolean }) {
+                    Object.assign(props, { show: true });
+                    const { show } = props;
+                    return <>{show && <Checkbox />}</>;
+                }
+
                 export function ParamInitWriteProp({
                     show,
                     init = ((show = true), 1),
@@ -1180,6 +1186,12 @@ describe("pureformScanner Vite plugin", () => {
         ).toContain("checkbox");
         expect(
             coreSymbols?.["ConditionalEscapeMutatedProp"]?.when,
+        ).toBeUndefined();
+        expect(
+            coreSymbols?.["MutatedThenDestructuredProp"]?.always.components,
+        ).toContain("checkbox");
+        expect(
+            coreSymbols?.["MutatedThenDestructuredProp"]?.when,
         ).toBeUndefined();
         expect(
             coreSymbols?.["ParamInitWriteProp"]?.always.components,

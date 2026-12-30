@@ -933,6 +933,15 @@ const collectPropsContext = (
     // `const { a, b } = props` destructuring.
     const recognizedDeclarators = new Set<Node>();
     const recognizedSplitPropsCalls = new Set<Node>();
+    const derivedFrom = new Map<string, Set<string>>();
+    const recordDerived = (source: string, target: string) => {
+        let set = derivedFrom.get(source);
+        if (!set) {
+            set = new Set();
+            derivedFrom.set(source, set);
+        }
+        set.add(target);
+    };
     const body = fn.body as Node;
     if (body.type === "BlockStatement") {
         for (const stmt of body.body as Node[]) {
@@ -945,6 +954,7 @@ const collectPropsContext = (
                     propsAliases.has(init.name as string) &&
                     (decl.id as Node).type === "ObjectPattern"
                 ) {
+                    const sourceAlias = init.name as string;
                     recognizedDeclarators.add(decl);
                     for (const prop of (decl.id as Node).properties as Node[]) {
                         if (prop.type !== "Property" || prop.computed) continue;
@@ -959,6 +969,7 @@ const collectPropsContext = (
                         const val = prop.value as Node;
                         if (val.type === "Identifier") {
                             destructured.set(val.name as string, keyName);
+                            recordDerived(sourceAlias, val.name as string);
                         }
                     }
                 } else if (
@@ -975,12 +986,14 @@ const collectPropsContext = (
                         unwrap(firstArg).type === "Identifier" &&
                         propsAliases.has(unwrap(firstArg).name as string)
                     ) {
+                        const sourceAlias = unwrap(firstArg).name as string;
                         recognizedDeclarators.add(decl);
                         recognizedSplitPropsCalls.add(init);
                         for (const elem of (decl.id as Node)
                             .elements as (Node | null)[]) {
                             if (elem?.type === "Identifier") {
                                 propsAliases.add(elem.name as string);
+                                recordDerived(sourceAlias, elem.name as string);
                             }
                         }
                     }
@@ -1153,9 +1166,20 @@ const collectPropsContext = (
         scanParamDefaults(param);
     }
     scanUnsafe(body);
-    for (const name of unsafeNames) {
+    const unsafeQueue = [...unsafeNames];
+    while (unsafeQueue.length > 0) {
+        const name = unsafeQueue.pop()!;
         propsAliases.delete(name);
         destructured.delete(name);
+        const derived = derivedFrom.get(name);
+        if (derived) {
+            for (const child of derived) {
+                if (!unsafeNames.has(child)) {
+                    unsafeNames.add(child);
+                    unsafeQueue.push(child);
+                }
+            }
+        }
     }
 
     return { propsAliases, destructured };
