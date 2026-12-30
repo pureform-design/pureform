@@ -19,11 +19,28 @@ import {
 } from "@pureform/binding-core/usage";
 import type { ComponentUsage } from "@pureform/binding-core/usage";
 import { resolveRelative } from "@pureform/generate";
-import type { Usage, VariantUsage } from "@pureform/generate";
+import type {
+    Usage,
+    UsageManifestEntry,
+    UsageManifestFragment,
+    UsageManifestPropForward,
+    UsageManifestSymbol,
+    VariantUsage,
+} from "@pureform/generate";
 import { parseSync } from "oxc-parser";
 
 import { REGISTRY_ID, toPosix } from "../options";
 import { createManifestResolver, parsePackageSpecifier } from "./manifest";
+import type { ManifestResolver } from "./manifest";
+import {
+    ALL,
+    evaluatePropPredicate,
+    isDefinitelyFalse,
+    isDefinitelyFalsy,
+    normalizeJsxText,
+    normalizeJsxTextCandidates,
+} from "./predicates";
+import type { JsxCallSite, StaticValues } from "./predicates";
 
 /** What the scan reads. */
 export interface ScanOptions {
@@ -86,8 +103,7 @@ const BINDING = new RegExp(
 
 type Node = { readonly type: string; readonly [key: string]: unknown };
 
-const ALL = "all" as const;
-type Values = Set<string> | typeof ALL;
+type Values = StaticValues;
 
 const union = (a: Values, b: Values): Values =>
     a === ALL || b === ALL ? ALL : new Set([...a, ...b]);
@@ -170,6 +186,56 @@ class Collector {
         }
     }
 
+    /** Merges a per-symbol manifest fragment (with optional call-site prop forwarding). */
+    mergeFragment(
+        fragment: UsageManifestFragment,
+        forwards?: readonly UsageManifestPropForward[],
+        props?: ReadonlyMap<string, Values>,
+    ): void {
+        for (const entry of fragment.components) {
+            const entryVariants = fragment.variants?.[entry];
+            const entryForwards =
+                forwards && props
+                    ? forwards.filter((fwd) => fwd.component === entry)
+                    : [];
+            if (!entryVariants && entryForwards.length === 0) {
+                this.use(entry, new Map(), ALL);
+                continue;
+            }
+            const rawRest = entryVariants?.["*"];
+            const rest: Values =
+                rawRest === undefined || rawRest.includes("*")
+                    ? ALL
+                    : new Set(rawRest);
+            const listed = new Map<string, Values>();
+            if (entryVariants) {
+                for (const [group, values] of Object.entries(entryVariants)) {
+                    if (group === "*") continue;
+                    listed.set(
+                        group,
+                        values.includes("*") ? ALL : new Set(values),
+                    );
+                }
+            }
+            for (const fwd of entryForwards) {
+                const val = props!.get(fwd.prop) ?? new Set<string>();
+                const existing = listed.get(fwd.group);
+                listed.set(fwd.group, existing ? union(existing, val) : val);
+            }
+            this.use(entry, listed, rest);
+        }
+        if (forwards && props) {
+            for (const fwd of forwards) {
+                if (fragment.components.includes(fwd.component)) continue;
+                this.add(
+                    fwd.component,
+                    fwd.group,
+                    props.get(fwd.prop) ?? new Set<string>(),
+                );
+            }
+        }
+    }
+
     /** Merges external provider defaults into the collector before `usage()` finalizes variants. */
     mergeDefaults(defaults: VariantUsage | "*"): void {
         if (defaults === "*") {
@@ -244,6 +310,7 @@ const unwrap = (node: Node): Node => {
     let current = node;
     while (
         [
+            "ChainExpression",
             "ParenthesizedExpression",
             "TSAsExpression",
             "TSSatisfiesExpression",
@@ -287,11 +354,19 @@ const staticValues = (input: Node | null | undefined): Values => {
                       ),
                   ])
                 : ALL;
-        case "ConditionalExpression":
-            return union(
-                staticValues(node.consequent as Node),
-                staticValues(node.alternate as Node),
-            );
+        case "ConditionalExpression": {
+            const a = staticValues(node.consequent as Node);
+            const b = staticValues(node.alternate as Node);
+            if (a === ALL || b === ALL) return ALL;
+            // Preserve `null`/`undefined` alongside `false` so `notFalse` predicates do not prune.
+            if (
+                (a.size === 0 && b.has("false")) ||
+                (b.size === 0 && a.has("false"))
+            ) {
+                return ALL;
+            }
+            return union(a, b);
+        }
         case "JSXExpressionContainer":
             return (node.expression as Node).type === "JSXEmptyExpression"
                 ? new Set()
@@ -380,9 +455,25 @@ interface Bindings {
     readonly rootNamespaces: Set<string>;
     readonly anatomies: Map<string, string>; // local → exported anatomy name
     readonly anatomyNamespaces: Set<string>;
-    readonly registries: Set<string>; // locals holding the registry
+    readonly registries: Set<string>; // imported locals holding the registry
     readonly tokenVars: Set<string>; // locals bound to `tokenVar` from `@pureform/styling-web`
     readonly tokenVarNamespaces: Set<string>;
+    readonly externalSymbols: Map<
+        string,
+        {
+            readonly specifier: string;
+            readonly manifestPath: string;
+            readonly symbol: UsageManifestSymbol;
+        }
+    >;
+    readonly externalNamespaces: Map<
+        string,
+        {
+            readonly specifier: string;
+            readonly manifestPath: string;
+            readonly entry: UsageManifestEntry;
+        }
+    >;
 }
 
 /** Reads one file's usage into the collector; returns the relative imports to follow. */
@@ -392,6 +483,7 @@ const scanFile = (
     options: ScanOptions,
     collector: Collector,
     externalImports: ExternalImport[],
+    resolver?: ManifestResolver,
 ): string[] => {
     const shown = toPosix(relative(options.root, file));
     const parsed = parseSync(file, source, { sourceType: "module" });
@@ -412,6 +504,22 @@ const scanFile = (
         registries: new Set(),
         tokenVars: new Set(),
         tokenVarNamespaces: new Set(),
+        externalSymbols: new Map(),
+        externalNamespaces: new Map(),
+    };
+
+    const applyFragment = (
+        manifestPath: string,
+        fragment: UsageManifestFragment,
+        forwards?: readonly UsageManifestPropForward[],
+        props?: ReadonlyMap<string, Values>,
+    ) => {
+        collector.mergeFragment(fragment, forwards, props);
+        if (resolver) {
+            for (const dep of fragment.packages ?? []) {
+                resolver.resolve(dep, manifestPath);
+            }
+        }
     };
 
     // The ripple a component draws for its indication's layer, which the usage adds at the end
@@ -443,9 +551,16 @@ const scanFile = (
         const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
             subpath
         ];
-        for (const entry of Object.keys(usage?.entries ?? {})) {
+        if (!usage) return;
+        for (const entry of Object.keys(usage.entries)) {
             if (indicationEntry(subpath, entry)) continue;
             collector.use(entry, new Map(), ALL);
+        }
+        for (const rule of usage.conditional ?? []) {
+            for (const entry of Object.keys(rule.entries)) {
+                if (indicationEntry(subpath, entry)) continue;
+                collector.use(entry, new Map(), ALL);
+            }
         }
     };
     const wholeEntry = (entry: string) => collector.use(entry, new Map(), ALL);
@@ -488,7 +603,13 @@ const scanFile = (
                     );
                     if (
                         node.type === "ExportAllDeclaration" ||
-                        names.some((name) => name in REGISTRY_HOOKS)
+                        names.some(
+                            (name) =>
+                                name in REGISTRY_HOOKS ||
+                                name === ANATOMY_HOOK ||
+                                name === "useRegistry" ||
+                                name === "usePureform",
+                        )
                     ) {
                         collector.bails.push(
                             `${shown} re-exports ${specifier}'s registry hooks, whose calls elsewhere the scan can't follow`,
@@ -583,11 +704,19 @@ const scanFile = (
                     const imported =
                         item.type === "ImportSpecifier"
                             ? ((item.imported as Node).name as string)
-                            : undefined;
+                            : item.type === "ExportSpecifier"
+                              ? ((item.local as Node).name as string)
+                              : undefined;
                     if (imported === "registry") {
-                        bindings.registries.add(
-                            (item.local as Node).name as string,
-                        );
+                        if (reexport) {
+                            collector.bails.push(
+                                `${shown} re-exports the generated registry, which the scan can't follow`,
+                            );
+                        } else {
+                            bindings.registries.add(
+                                (item.local as Node).name as string,
+                            );
+                        }
                     } else if (item.type === "ImportNamespaceSpecifier") {
                         collector.bails.push(
                             `${shown} imports the generated registry as a namespace, which the scan can't follow`,
@@ -609,6 +738,55 @@ const scanFile = (
         }
         if (parsePackageSpecifier(specifier)) {
             externalImports.push({ specifier, importer: file });
+            if (resolver) {
+                if (
+                    !reexport &&
+                    node.type === "ImportDeclaration" &&
+                    specifiers.length > 0
+                ) {
+                    const resolved = resolver.lookupEntry(specifier, file);
+                    if (resolved) {
+                        for (const item of specifiers) {
+                            const local = (item.local as Node).name as string;
+                            if (item.type === "ImportNamespaceSpecifier") {
+                                bindings.externalNamespaces.set(local, {
+                                    specifier,
+                                    manifestPath: resolved.manifestPath,
+                                    entry: resolved.entry,
+                                });
+                            } else {
+                                const imported =
+                                    item.type === "ImportDefaultSpecifier"
+                                        ? "default"
+                                        : ((item.imported as Node)
+                                              .name as string);
+                                const symbols = resolved.entry.symbols;
+                                const sym =
+                                    symbols && Object.hasOwn(symbols, imported)
+                                        ? symbols[imported]
+                                        : undefined;
+                                if (sym) {
+                                    bindings.externalSymbols.set(local, {
+                                        specifier,
+                                        manifestPath: resolved.manifestPath,
+                                        symbol: sym,
+                                    });
+                                    if (sym.opaque) {
+                                        applyFragment(
+                                            resolved.manifestPath,
+                                            sym.full,
+                                        );
+                                    }
+                                } else {
+                                    resolver.resolve(specifier, file);
+                                }
+                            }
+                        }
+                        return;
+                    }
+                }
+                resolver.resolve(specifier, file);
+            }
         }
     };
 
@@ -622,7 +800,9 @@ const scanFile = (
         }
     }
 
-    const componentOfTag = (name: Node): string | undefined => {
+    const componentTagInfo = (
+        name: Node,
+    ): { readonly subpath: string; readonly part?: string } | undefined => {
         let root = name;
         const path: string[] = [];
         while (root.type === "JSXMemberExpression") {
@@ -631,12 +811,21 @@ const scanFile = (
         }
         if (root.type !== "JSXIdentifier") return undefined;
         const local = root.name as string;
-        return (
+        const subpath =
             bindings.components.get(local) ??
             (path.length > 0
                 ? bindings.componentNamespaces.get(local)
-                : undefined)
-        );
+                : undefined);
+        if (!subpath) return undefined;
+        // For namespace imports (`import * as T from "..."; <T.Table.SelectionCell />`), the
+        // first member is the component export name and the last member (when nested) is the part.
+        const isNamespace = !bindings.components.has(local);
+        const part = isNamespace
+            ? path.length > 1
+                ? path.at(-1)
+                : undefined
+            : path.at(-1);
+        return { subpath, ...(part !== undefined && { part }) };
     };
 
     const hookOf = (callee: Node): string | undefined => {
@@ -735,47 +924,535 @@ const scanFile = (
         }
     };
 
-    const element = (opening: Node) => {
+    const safeNodes = new WeakSet<Node>();
+    const exportedDeclarators = new WeakSet<Node>();
+    const trackedDeclarators = new WeakSet<Node>();
+
+    interface ScopeFrame {
+        readonly registries: Set<string>;
+        readonly pureformStates: Set<string>;
+        readonly shadowed: Set<string>;
+    }
+    const scopeStack: ScopeFrame[] = [
+        {
+            registries: new Set(bindings.registries),
+            pureformStates: new Set(),
+            shadowed: new Set(),
+        },
+    ];
+
+    const isLocalRegistry = (name: string): boolean => {
+        for (let i = scopeStack.length - 1; i >= 0; i--) {
+            const frame = scopeStack[i]!;
+            if (frame.registries.has(name)) return true;
+            if (frame.pureformStates.has(name) || frame.shadowed.has(name)) {
+                return false;
+            }
+        }
+        return false;
+    };
+
+    const isLocalPureformState = (name: string): boolean => {
+        for (let i = scopeStack.length - 1; i >= 0; i--) {
+            const frame = scopeStack[i]!;
+            if (frame.pureformStates.has(name)) return true;
+            if (frame.registries.has(name) || frame.shadowed.has(name)) {
+                return false;
+            }
+        }
+        return false;
+    };
+
+    const collectPatternIds = (pattern: unknown, out: Set<string>): void => {
+        if (!pattern || typeof pattern !== "object") return;
+        const p = pattern as Node;
+        if (p.type === "Identifier") {
+            out.add(p.name as string);
+        } else if (p.type === "AssignmentPattern") {
+            collectPatternIds(p.left, out);
+        } else if (p.type === "RestElement") {
+            collectPatternIds(p.argument, out);
+        } else if (p.type === "ArrayPattern") {
+            for (const el of (p.elements as unknown[]) ?? []) {
+                collectPatternIds(el, out);
+            }
+        } else if (p.type === "ObjectPattern") {
+            for (const prop of (p.properties as Node[]) ?? []) {
+                if (prop.type === "RestElement") {
+                    collectPatternIds(prop.argument, out);
+                } else if (prop.type === "Property") {
+                    collectPatternIds(prop.value, out);
+                }
+            }
+        }
+    };
+
+    const isSensitiveHook = (name: string | undefined): boolean =>
+        name !== undefined &&
+        (name in REGISTRY_HOOKS ||
+            name === ANATOMY_HOOK ||
+            name === "useRegistry" ||
+            name === "usePureform");
+
+    const markUnwrapChain = (node: Node): Node => {
+        let current = node;
+        safeNodes.add(current);
+        while (
+            [
+                "ChainExpression",
+                "ParenthesizedExpression",
+                "TSAsExpression",
+                "TSSatisfiesExpression",
+                "TSNonNullExpression",
+                "TSTypeAssertion",
+            ].includes(current.type)
+        ) {
+            current = current.expression as Node;
+            safeNodes.add(current);
+        }
+        return current;
+    };
+
+    const markSafeHookCallee = (callee: Node) => {
+        const inner = markUnwrapChain(callee);
+        if (
+            inner.type === "MemberExpression" &&
+            !inner.computed &&
+            (inner.object as Node).type === "Identifier" &&
+            bindings.rootNamespaces.has((inner.object as Node).name as string)
+        ) {
+            safeNodes.add(inner.object as Node);
+        }
+    };
+
+    const isUseRegistryCall = (input: Node): boolean => {
+        const node = unwrap(input);
+        if (node.type !== "CallExpression") return false;
+        if (hookOf(node.callee as Node) === "useRegistry") return true;
+        return (
+            (node.arguments as Node[]).length === 0 &&
+            isUseRegistryCall(node.callee as Node)
+        );
+    };
+
+    const isUsePureformCall = (input: Node): boolean => {
+        const node = unwrap(input);
+        return (
+            node.type === "CallExpression" &&
+            hookOf(node.callee as Node) === "usePureform"
+        );
+    };
+
+    const isPureformStateExpr = (input: Node): boolean => {
+        const node = unwrap(input);
+        if (isUsePureformCall(node)) return true;
+        if (
+            node.type === "Identifier" &&
+            isLocalPureformState(node.name as string)
+        ) {
+            return true;
+        }
+        if (
+            node.type === "CallExpression" &&
+            (node.arguments as Node[]).length === 0
+        ) {
+            const callee = unwrap(node.callee as Node);
+            return (
+                isUsePureformCall(callee) ||
+                (callee.type === "Identifier" &&
+                    isLocalPureformState(callee.name as string))
+            );
+        }
+        return false;
+    };
+
+    const isRegistryExpr = (input: Node): boolean => {
+        const node = unwrap(input);
+        if (
+            node.type === "Identifier" &&
+            isLocalRegistry(node.name as string)
+        ) {
+            return true;
+        }
+        if (isUseRegistryCall(node)) return true;
+        if (
+            node.type === "CallExpression" &&
+            (node.arguments as Node[]).length === 0
+        ) {
+            const callee = unwrap(node.callee as Node);
+            if (
+                callee.type === "Identifier" &&
+                isLocalRegistry(callee.name as string)
+            ) {
+                return true;
+            }
+        }
+        if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.property as Node).name === "registry" &&
+            isPureformStateExpr(node.object as Node)
+        ) {
+            return true;
+        }
+        return false;
+    };
+
+    const registerBlockDecls = (stmts: Node[], frame: ScopeFrame): void => {
+        const declarators: Node[] = [];
+        for (const stmt of stmts) {
+            if (
+                stmt.type === "ExportNamedDeclaration" &&
+                !stmt.source &&
+                stmt.declaration
+            ) {
+                const decl = stmt.declaration as Node;
+                if (decl.type === "VariableDeclaration") {
+                    for (const d of decl.declarations as Node[]) {
+                        exportedDeclarators.add(d);
+                        declarators.push(d);
+                    }
+                } else if (
+                    (decl.type === "FunctionDeclaration" ||
+                        decl.type === "ClassDeclaration") &&
+                    decl.id
+                ) {
+                    frame.shadowed.add((decl.id as Node).name as string);
+                }
+            } else if (stmt.type === "VariableDeclaration") {
+                if (stmt.kind !== "var") {
+                    for (const d of stmt.declarations as Node[]) {
+                        declarators.push(d);
+                    }
+                }
+            } else if (
+                (stmt.type === "FunctionDeclaration" ||
+                    stmt.type === "ClassDeclaration") &&
+                stmt.id
+            ) {
+                frame.shadowed.add((stmt.id as Node).name as string);
+            }
+        }
+
+        // Shadow all block-declared identifiers first so aliases to shadowed names don't resolve to outer scopes.
+        for (const d of declarators) {
+            const ids = new Set<string>();
+            collectPatternIds(d.id, ids);
+            for (const name of ids) {
+                frame.shadowed.add(name);
+            }
+        }
+
+        // Fixed-point over declarators in this block so closures and aliases resolve regardless of order.
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const d of declarators) {
+                if (exportedDeclarators.has(d)) continue;
+                const init = d.init as Node | null;
+                const id = d.id as Node;
+                if (init && isRegistryExpr(init)) {
+                    if (id.type === "Identifier") {
+                        const name = id.name as string;
+                        trackedDeclarators.add(d);
+                        if (!frame.registries.has(name)) {
+                            frame.registries.add(name);
+                            frame.shadowed.delete(name);
+                            changed = true;
+                        }
+                    }
+                } else if (init && isPureformStateExpr(init)) {
+                    if (id.type === "Identifier") {
+                        const name = id.name as string;
+                        trackedDeclarators.add(d);
+                        if (!frame.pureformStates.has(name)) {
+                            frame.pureformStates.add(name);
+                            frame.shadowed.delete(name);
+                            changed = true;
+                        }
+                    } else if (id.type === "ObjectPattern") {
+                        trackedDeclarators.add(d);
+                        for (const prop of id.properties as Node[]) {
+                            if (
+                                prop.type === "Property" &&
+                                !prop.computed &&
+                                propertyName(prop) === "registry" &&
+                                (prop.value as Node).type === "Identifier"
+                            ) {
+                                const name = (prop.value as Node)
+                                    .name as string;
+                                if (!frame.registries.has(name)) {
+                                    frame.registries.add(name);
+                                    frame.shadowed.delete(name);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    const markSafeStateExpr = (input: Node): void => {
+        const node = markUnwrapChain(input);
+        if (node.type === "CallExpression") {
+            if (hookOf(node.callee as Node) === "usePureform") {
+                markSafeHookCallee(node.callee as Node);
+            } else {
+                markSafeStateExpr(node.callee as Node);
+            }
+        }
+    };
+
+    const markSafeRegistryExpr = (input: Node): void => {
+        const node = markUnwrapChain(input);
+        if (node.type === "CallExpression") {
+            if (hookOf(node.callee as Node) === "useRegistry") {
+                markSafeHookCallee(node.callee as Node);
+            } else {
+                markSafeRegistryExpr(node.callee as Node);
+            }
+        } else if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.property as Node).name === "registry" &&
+            isPureformStateExpr(node.object as Node)
+        ) {
+            markSafeStateExpr(node.object as Node);
+        }
+    };
+
+    const applyJsxChildren = (
+        children: readonly Node[] | undefined,
+        props: Map<string, Values>,
+        exactFalse: Set<string>,
+        exactFalsy: Set<string>,
+    ) => {
+        if (!children || children.length === 0) return;
+        const effective = children.filter((child) => {
+            if (child.type === "JSXText") {
+                return normalizeJsxText(child.value as string) !== "";
+            }
+            if (child.type === "JSXExpressionContainer") {
+                return (child.expression as Node).type !== "JSXEmptyExpression";
+            }
+            return true;
+        });
+        if (effective.length === 0) return;
+        exactFalse.delete("children");
+        exactFalsy.delete("children");
+        if (effective.length === 1) {
+            const only = effective[0]!;
+            if (only.type === "JSXExpressionContainer") {
+                props.set("children", staticValues(only));
+                if (isDefinitelyFalse(only)) exactFalse.add("children");
+                if (isDefinitelyFalsy(only)) exactFalsy.add("children");
+                return;
+            }
+            if (only.type === "JSXText") {
+                props.set(
+                    "children",
+                    normalizeJsxTextCandidates(only.value as string),
+                );
+                return;
+            }
+        }
+        props.set("children", ALL);
+    };
+
+    const element = (opening: Node, children?: readonly Node[]) => {
         const name = opening.name as Node;
         if (isProvider(name)) {
             collector.providers++;
             let layerless = false;
             for (const attribute of opening.attributes as Node[]) {
                 providerDefaults(attribute);
-                if (
-                    attribute.type === "JSXAttribute" &&
-                    (attribute.name as Node).name === INDICATION.prop
-                ) {
-                    layerless = isLayerless(attribute.value as Node | null);
+                if (attribute.type === "JSXAttribute") {
+                    const attrName = (attribute.name as Node).name;
+                    if (attrName === INDICATION.prop) {
+                        layerless = isLayerless(attribute.value as Node | null);
+                    } else if (
+                        attrName === "registry" &&
+                        (attribute.value as Node | null)?.type ===
+                            "JSXExpressionContainer"
+                    ) {
+                        const expr = (attribute.value as Node)
+                            .expression as Node;
+                        if (isRegistryExpr(expr)) {
+                            markSafeRegistryExpr(expr);
+                        }
+                    }
                 }
             }
             if (!layerless) collector.layerless = false;
             return;
         }
-        const subpath = componentOfTag(name);
-        if (!subpath) return;
-        const entries = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
+        const tag = componentTagInfo(name);
+        if (!tag) {
+            // Check per-symbol external library component call sites.
+            let root = name;
+            const path: string[] = [];
+            while (root.type === "JSXMemberExpression") {
+                path.unshift((root.property as Node).name as string);
+                root = root.object as Node;
+            }
+            if (root.type !== "JSXIdentifier") return;
+            const local = root.name as string;
+            const boundSym = bindings.externalSymbols.get(local);
+            let specifier: string;
+            let manifestPath: string;
+            let sym: UsageManifestSymbol | undefined;
+            let extPart: string | undefined;
+            if (boundSym) {
+                specifier = boundSym.specifier;
+                manifestPath = boundSym.manifestPath;
+                sym = boundSym.symbol;
+                extPart = path.at(-1);
+            } else if (path.length > 0) {
+                const boundNs = bindings.externalNamespaces.get(local);
+                if (!boundNs) return;
+                specifier = boundNs.specifier;
+                manifestPath = boundNs.manifestPath;
+                const nsSymbols = boundNs.entry.symbols;
+                sym =
+                    nsSymbols && Object.hasOwn(nsSymbols, path[0]!)
+                        ? nsSymbols[path[0]!]
+                        : undefined;
+                if (!sym) {
+                    resolver?.resolve(specifier, file);
+                    return;
+                }
+                extPart = path.length > 1 ? path.at(-1) : undefined;
+            } else {
+                return;
+            }
+
+            // Member expressions on external symbols (e.g. `<Card.Action />`) may target
+            // compound sub-components attached outside the function body; fall back to
+            // the subpath union unless the manifest explicitly models that part.
+            if (
+                extPart !== undefined &&
+                !sym.when?.some(
+                    (rule) =>
+                        rule.when.kind === "part" && rule.when.part === extPart,
+                )
+            ) {
+                resolver?.resolve(specifier, file);
+                return;
+            }
+
+            let hasSpread = false;
+            const props = new Map<string, Values>();
+            const exactFalse = new Set<string>();
+            const exactFalsy = new Set<string>();
+            for (const attribute of opening.attributes as Node[]) {
+                if (attribute.type === "JSXSpreadAttribute") {
+                    hasSpread = true;
+                    continue;
+                }
+                const prop = (attribute.name as Node).name as string;
+                const attrVal = attribute.value as Node | null;
+                exactFalse.delete(prop);
+                exactFalsy.delete(prop);
+                if (attrVal === null) {
+                    props.set(prop, new Set(["true"]));
+                } else {
+                    props.set(prop, staticValues(attrVal));
+                    if (isDefinitelyFalse(attrVal)) exactFalse.add(prop);
+                    if (isDefinitelyFalsy(attrVal)) exactFalsy.add(prop);
+                }
+            }
+            applyJsxChildren(children, props, exactFalse, exactFalsy);
+            if (hasSpread || sym.opaque) {
+                applyFragment(manifestPath, sym.full);
+                return;
+            }
+            applyFragment(manifestPath, sym.always, sym.forward, props);
+            if (sym.when && sym.when.length > 0) {
+                const site: JsxCallSite = {
+                    ...(extPart !== undefined && { part: extPart }),
+                    hasSpread: false,
+                    props,
+                    exactFalse,
+                    exactFalsy,
+                };
+                for (const rule of sym.when) {
+                    if (evaluatePropPredicate(rule.when, site)) {
+                        applyFragment(
+                            manifestPath,
+                            rule.use,
+                            rule.forward,
+                            props,
+                        );
+                    }
+                }
+            }
+            return;
+        }
+        const { subpath, part } = tag;
+        const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
             subpath
-        ]!.entries;
+        ]!;
+        let hasSpread = false;
+        const props = new Map<string, Values>();
+        const exactFalse = new Set<string>();
+        const exactFalsy = new Set<string>();
         for (const attribute of opening.attributes as Node[]) {
             if (attribute.type === "JSXSpreadAttribute") {
+                hasSpread = true;
                 wholeModule(subpath);
                 continue;
             }
             const prop = (attribute.name as Node).name as string;
-            if (
-                prop === INDICATION.prop &&
-                !isLayerless(attribute.value as Node | null)
-            ) {
+            const attrVal = attribute.value as Node | null;
+            exactFalse.delete(prop);
+            exactFalsy.delete(prop);
+            if (prop === INDICATION.prop && !isLayerless(attrVal)) {
                 collector.layerless = false;
             }
             const values =
-                attribute.value === null
-                    ? new Set(["true"])
-                    : staticValues(attribute.value as Node);
-            for (const [entry, groups] of Object.entries(entries)) {
+                attrVal === null ? new Set(["true"]) : staticValues(attrVal);
+            props.set(prop, values);
+            if (attrVal !== null) {
+                if (isDefinitelyFalse(attrVal)) exactFalse.add(prop);
+                if (isDefinitelyFalsy(attrVal)) exactFalsy.add(prop);
+            }
+            for (const [entry, groups] of Object.entries(usage.entries)) {
                 for (const [group, from] of Object.entries(groups)) {
                     if (from === prop) collector.add(entry, group, values);
+                }
+            }
+        }
+        applyJsxChildren(children, props, exactFalse, exactFalsy);
+        if (!hasSpread && usage.conditional && usage.conditional.length > 0) {
+            const site: JsxCallSite = {
+                ...(part !== undefined && { part }),
+                hasSpread,
+                props,
+                exactFalse,
+                exactFalsy,
+            };
+            for (const rule of usage.conditional) {
+                if (!evaluatePropPredicate(rule.when, site)) continue;
+                for (const [entry, groups] of Object.entries(rule.entries)) {
+                    if (indicationEntry(subpath, entry)) continue;
+                    collector.use(
+                        entry,
+                        new Map(
+                            Object.keys(groups).map((group) => [
+                                group,
+                                new Set(),
+                            ]),
+                        ),
+                        ALL,
+                    );
+                    for (const [group, from] of Object.entries(groups)) {
+                        const values = props.get(from);
+                        if (values !== undefined) {
+                            collector.add(entry, group, values);
+                        }
+                    }
                 }
             }
         }
@@ -784,6 +1461,7 @@ const scanFile = (
     const call = (node: Node) => {
         const args = node.arguments as Node[];
         const hook = hookOf(node.callee as Node);
+        if (hook) markSafeHookCallee(node.callee as Node);
         if (hook === INDICATION.hook) collector.indicated = true;
         if (hook && hook in REGISTRY_HOOKS) {
             const name = args[0] ? unwrap(args[0]) : undefined;
@@ -872,19 +1550,24 @@ const scanFile = (
         if (
             callee.type === "MemberExpression" &&
             !callee.computed &&
-            (callee.object as Node).type === "Identifier" &&
-            bindings.registries.has((callee.object as Node).name as string) &&
-            ["entry", "preload"].includes(
-                (callee.property as Node).name as string,
-            )
+            isRegistryExpr(callee.object as Node)
         ) {
-            const name = args[0] ? unwrap(args[0]) : undefined;
-            if (name?.type === "Literal" && typeof name.value === "string") {
-                wholeEntry(name.value);
-            } else {
-                collector.bails.push(
-                    `${shown} reads the registry with a component name the scan can't read`,
-                );
+            const method = (callee.property as Node).name as string;
+            if (method === "entry" || method === "preload") {
+                markSafeRegistryExpr(callee.object as Node);
+                const name = args[0] ? unwrap(args[0]) : undefined;
+                if (
+                    name?.type === "Literal" &&
+                    typeof name.value === "string"
+                ) {
+                    wholeEntry(name.value);
+                } else {
+                    collector.bails.push(
+                        `${shown} reads the registry with a component name the scan can't read`,
+                    );
+                }
+            } else if (method === "has") {
+                markSafeRegistryExpr(callee.object as Node);
             }
         }
     };
@@ -894,6 +1577,14 @@ const scanFile = (
             bindings.components.get(name) ??
             bindings.componentNamespaces.get(name);
         if (subpath) wholeModule(subpath);
+        const boundSym = bindings.externalSymbols.get(name);
+        if (boundSym) {
+            applyFragment(boundSym.manifestPath, boundSym.symbol.full);
+        }
+        const boundNs = bindings.externalNamespaces.get(name);
+        if (boundNs) {
+            resolver?.resolve(boundNs.specifier, file);
+        }
     };
 
     const walk = (value: unknown, parentKey?: string, parent?: Node): void => {
@@ -918,6 +1609,13 @@ const scanFile = (
                 }
                 break;
             }
+            case "JSXElement": {
+                const opening = node.openingElement as Node;
+                element(opening, node.children as Node[]);
+                walk(opening.attributes, "attributes", opening);
+                walk(node.children, "children", node);
+                return;
+            }
             case "JSXOpeningElement":
                 element(node);
                 walk(node.attributes, "attributes", node);
@@ -926,18 +1624,220 @@ const scanFile = (
                 return;
             case "CallExpression":
                 call(node);
-                break;
-            // const registry = useRegistry()
-            case "VariableDeclarator": {
-                const init = node.init ? unwrap(node.init as Node) : undefined;
-                if (
-                    init?.type === "CallExpression" &&
-                    hookOf(init.callee as Node) === "useRegistry" &&
-                    (node.id as Node).type === "Identifier"
-                ) {
-                    bindings.registries.add((node.id as Node).name as string);
+                if (!safeNodes.has(node)) {
+                    if (isRegistryExpr(node)) {
+                        collector.bails.push(
+                            `${shown} passes or reads the registry in a way the scan can't follow`,
+                        );
+                        markSafeRegistryExpr(node);
+                    } else if (isPureformStateExpr(node)) {
+                        collector.bails.push(
+                            `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                        );
+                        markSafeStateExpr(node);
+                    }
                 }
                 break;
+            case "MemberExpression": {
+                if (!node.computed) {
+                    const prop = (node.property as Node).name as string;
+                    if (
+                        isRegistryExpr(node.object as Node) &&
+                        (prop === "names" || prop === "has")
+                    ) {
+                        markSafeRegistryExpr(node.object as Node);
+                    } else if (
+                        isPureformStateExpr(node.object as Node) &&
+                        prop !== "registry"
+                    ) {
+                        markSafeStateExpr(node.object as Node);
+                    } else if (
+                        (node.object as Node).type === "Identifier" &&
+                        bindings.rootNamespaces.has(
+                            (node.object as Node).name as string,
+                        )
+                    ) {
+                        if (!isSensitiveHook(prop)) {
+                            safeNodes.add(node.object as Node);
+                        } else if (!safeNodes.has(node)) {
+                            collector.bails.push(
+                                `${shown} passes or reads a registry hook in a way the scan can't follow`,
+                            );
+                            safeNodes.add(node);
+                            safeNodes.add(node.object as Node);
+                        }
+                    }
+                }
+                if (!safeNodes.has(node) && isRegistryExpr(node)) {
+                    collector.bails.push(
+                        `${shown} passes or reads the registry in a way the scan can't follow`,
+                    );
+                    markSafeRegistryExpr(node);
+                }
+                break;
+            }
+            // const registry = useRegistry() / const { registry } = usePureform() / const state = usePureform()
+            case "VariableDeclarator": {
+                const init = node.init as Node | null;
+                const isTracked =
+                    trackedDeclarators.has(node) &&
+                    !exportedDeclarators.has(node);
+                if (init && isRegistryExpr(init)) {
+                    const id = node.id as Node;
+                    if (isTracked && id.type === "Identifier") {
+                        safeNodes.add(id);
+                    } else if (
+                        id.type === "ObjectPattern" &&
+                        (id.properties as Node[]).every(
+                            (prop) =>
+                                prop.type === "Property" &&
+                                !prop.computed &&
+                                (propertyName(prop) === "names" ||
+                                    propertyName(prop) === "has"),
+                        )
+                    ) {
+                        // Safe non-lookup metadata destructuring (`{ names } = registry`).
+                    } else {
+                        collector.bails.push(
+                            `${shown} passes or reads the registry in a way the scan can't follow`,
+                        );
+                    }
+                    markSafeRegistryExpr(init);
+                } else if (init && isPureformStateExpr(init)) {
+                    const id = node.id as Node;
+                    if (isTracked && id.type === "Identifier") {
+                        safeNodes.add(id);
+                    } else if (id.type === "ObjectPattern") {
+                        for (const prop of id.properties as Node[]) {
+                            if (prop.type === "Property" && !prop.computed) {
+                                if (propertyName(prop) === "registry") {
+                                    if (
+                                        isTracked &&
+                                        (prop.value as Node).type ===
+                                            "Identifier"
+                                    ) {
+                                        safeNodes.add(prop.value as Node);
+                                    } else {
+                                        collector.bails.push(
+                                            `${shown} passes or reads the registry in a way the scan can't follow`,
+                                        );
+                                    }
+                                }
+                            } else {
+                                collector.bails.push(
+                                    `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                                );
+                            }
+                        }
+                    } else {
+                        collector.bails.push(
+                            `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                        );
+                    }
+                    markSafeStateExpr(init);
+                }
+                break;
+            }
+            case "BlockStatement": {
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                scopeStack.push(frame);
+                try {
+                    registerBlockDecls(node.body as Node[], frame);
+                    walk(node.body, "body", node);
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
+            }
+            case "SwitchStatement": {
+                walk(node.discriminant, "discriminant", node);
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                scopeStack.push(frame);
+                try {
+                    const stmts = (node.cases as Node[]).flatMap(
+                        (c) => (c.consequent as Node[]) ?? [],
+                    );
+                    registerBlockDecls(stmts, frame);
+                    walk(node.cases, "cases", node);
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
+            }
+            case "ForStatement":
+            case "ForInStatement":
+            case "ForOfStatement":
+            case "CatchClause": {
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                if (node.type === "CatchClause") {
+                    collectPatternIds(node.param, frame.shadowed);
+                } else {
+                    const binding =
+                        node.type === "ForStatement"
+                            ? (node.init as Node | null)
+                            : (node.left as Node | null);
+                    if (
+                        binding?.type === "VariableDeclaration" &&
+                        binding.kind !== "var"
+                    ) {
+                        for (const d of binding.declarations as Node[]) {
+                            collectPatternIds(d.id, frame.shadowed);
+                        }
+                    }
+                }
+                scopeStack.push(frame);
+                try {
+                    for (const [key, child] of Object.entries(node)) {
+                        if (key === "type" || key === "typeAnnotation")
+                            continue;
+                        if (child && typeof child === "object") {
+                            walk(child, key, node);
+                        }
+                    }
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
+            }
+            case "FunctionDeclaration":
+            case "FunctionExpression":
+            case "ArrowFunctionExpression": {
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                for (const param of (node.params as Node[]) ?? []) {
+                    collectPatternIds(param, frame.shadowed);
+                }
+                if (node.id && (node.id as Node).type === "Identifier") {
+                    frame.shadowed.add((node.id as Node).name as string);
+                }
+                scopeStack.push(frame);
+                try {
+                    for (const [key, child] of Object.entries(node)) {
+                        if (key === "type" || key === "typeAnnotation")
+                            continue;
+                        if (child && typeof child === "object") {
+                            walk(child, key, node);
+                        }
+                    }
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
             }
             case "Identifier":
                 if (!(
@@ -945,14 +1845,37 @@ const scanFile = (
                     ((parent.type === "MemberExpression" &&
                         parentKey === "property" &&
                         !parent.computed) ||
-                        (parent.type === "Property" &&
+                        ((parent.type === "Property" ||
+                            parent.type === "PropertyDefinition" ||
+                            parent.type === "MethodDefinition") &&
                             parentKey === "key" &&
                             !parent.computed) ||
+                        (parent.type === "ExportSpecifier" &&
+                            parentKey === "exported") ||
                         parent.type === "LabeledStatement" ||
                         parent.type === "BreakStatement" ||
                         parent.type === "ContinueStatement")
                 )) {
-                    reference(node.name as string);
+                    const name = node.name as string;
+                    reference(name);
+                    if (!safeNodes.has(node)) {
+                        if (isLocalRegistry(name)) {
+                            collector.bails.push(
+                                `${shown} passes or reads the registry in a way the scan can't follow`,
+                            );
+                        } else if (isLocalPureformState(name)) {
+                            collector.bails.push(
+                                `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                            );
+                        } else if (
+                            isSensitiveHook(bindings.hooks.get(name)) ||
+                            bindings.rootNamespaces.has(name)
+                        ) {
+                            collector.bails.push(
+                                `${shown} passes or reads a registry hook in a way the scan can't follow`,
+                            );
+                        }
+                    }
                 }
                 return;
             default:
@@ -963,6 +1886,10 @@ const scanFile = (
             if (child && typeof child === "object") walk(child, key, node);
         }
     };
+    registerBlockDecls(
+        parsed.program.body as unknown as Node[],
+        scopeStack[0]!,
+    );
     walk(parsed.program.body);
     return follow;
 };
@@ -1020,6 +1947,10 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
     }
     const collector = new Collector();
     const externalImports: ExternalImport[] = [];
+    const resolver =
+        options.resolveExternal !== false
+            ? createManifestResolver()
+            : undefined;
     const seen = new Set<string>();
     while (queue.length > 0) {
         const file = queue.shift()!;
@@ -1037,6 +1968,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             options,
             collector,
             externalImports,
+            resolver,
         )) {
             if (
                 !seen.has(next) &&
@@ -1070,11 +2002,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
     let manifestRuntimeTheme = false;
     let manifestDynamic = collector.dynamicTokens;
 
-    if (options.resolveExternal !== false && externalImports.length > 0) {
-        const resolver = createManifestResolver();
-        for (const imp of externalImports) {
-            resolver.resolve(imp.specifier, imp.importer);
-        }
+    if (resolver) {
         const resolved = resolver.result();
         for (const externalUsage of resolved.usages) {
             collector.merge(externalUsage);

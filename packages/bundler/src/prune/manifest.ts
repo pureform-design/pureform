@@ -231,10 +231,23 @@ export interface ManifestResolution {
     readonly warnings: readonly string[];
 }
 
+export interface ResolvedSymbolEntry {
+    readonly manifestPath: string;
+    readonly subpath: string;
+    readonly entry: UsageManifestEntry;
+}
+
 export interface ManifestResolver {
     /** Resolves an imported bare specifier and any transitive `packages` into usage, tokens,
      *  and warnings. */
     resolve(specifier: string, importer: string): void;
+    /** Looks up a single-target manifest entry that provides per-symbol `symbols` metadata,
+     *  recording its subpath-level `defaults` and `tokens`. Returns `undefined` when the
+     *  specifier should fall back to subpath-level `resolve()`. */
+    lookupEntry(
+        specifier: string,
+        importer: string,
+    ): ResolvedSymbolEntry | undefined;
     /** Whether a bare specifier points to a package with a usage manifest or Pureform bindings
      *  (used by producer scans to record transitive `packages`). */
     isPureformPackage(specifier: string, importer: string): boolean;
@@ -309,6 +322,20 @@ export const createManifestResolver = (): ManifestResolver => {
         if (tokens.dynamic) dynamic = true;
     };
 
+    const visitedMeta = new Set<string>();
+
+    const recordEntryMeta = (
+        manifestPath: string,
+        subpath: string,
+        entry: UsageManifestEntry,
+    ) => {
+        const key = `${manifestPath}\0${subpath}`;
+        if (visitedMeta.has(key)) return;
+        visitedMeta.add(key);
+        if (entry.defaults) defaults.push(entry.defaults);
+        recordTokens(entry.tokens);
+    };
+
     const visitEntry = (
         manifestPath: string,
         subpath: string,
@@ -318,8 +345,7 @@ export const createManifestResolver = (): ManifestResolver => {
         if (visitedEntries.has(key)) return;
         visitedEntries.add(key);
         usages.push(manifestEntryToUsage(entry));
-        if (entry.defaults) defaults.push(entry.defaults);
-        recordTokens(entry.tokens);
+        recordEntryMeta(manifestPath, subpath, entry);
         for (const dep of entry.packages ?? []) {
             resolveSpecifier(dep, manifestPath);
         }
@@ -365,8 +391,29 @@ export const createManifestResolver = (): ManifestResolver => {
         }
     };
 
+    const lookupEntry = (
+        specifier: string,
+        importer: string,
+    ): ResolvedSymbolEntry | undefined => {
+        const parsed = parsePackageSpecifier(specifier);
+        if (!parsed) return undefined;
+        const { pkg, subpath } = parsed;
+        const manifestPaths = getManifestPaths(pkg, importer);
+        if (manifestPaths.length !== 1) return undefined;
+        const manifestPath = manifestPaths[0]!;
+        const manifest = loadManifest(manifestPath);
+        if (!manifest) return undefined;
+        const entry = manifest.exports[subpath];
+        if (!entry?.symbols || Object.keys(entry.symbols).length === 0) {
+            return undefined;
+        }
+        recordEntryMeta(manifestPath, subpath, entry);
+        return { manifestPath, subpath, entry };
+    };
+
     return {
         resolve: resolveSpecifier,
+        lookupEntry,
         isPureformPackage(specifier: string, importer: string): boolean {
             const parsed = parsePackageSpecifier(specifier);
             if (!parsed) return false;

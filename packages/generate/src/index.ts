@@ -86,7 +86,12 @@ export {
 export type {
     UsageManifest,
     UsageManifestEntry,
+    UsageManifestFragment,
+    UsageManifestPredicate,
+    UsageManifestPropForward,
+    UsageManifestSymbol,
     UsageManifestTokens,
+    UsageManifestWhenRule,
 } from "./manifest";
 export {
     countTokens,

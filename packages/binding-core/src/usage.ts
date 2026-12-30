@@ -7,12 +7,35 @@
 // entry, whose root is the layer inside each surface, unless every indication the app passes has
 // no layer (`INDICATION`).
 
-/** What one component draws: the registry entries, each with the groups its props set. */
-export interface ComponentUsage {
+/** A static predicate over a JSX call site's props or compound part name. */
+export type UsagePropPredicate =
+    | { readonly kind: "present"; readonly prop: string }
+    | { readonly kind: "truthy"; readonly prop: string }
+    | { readonly kind: "notFalse"; readonly prop: string }
+    | {
+          readonly kind: "equals";
+          readonly prop: string;
+          readonly values: readonly string[];
+      }
+    | { readonly kind: "part"; readonly part: string };
+
+/** Registry entries drawn only when a component's call site matches `when`. */
+export interface ConditionalComponentUsage {
+    readonly when: UsagePropPredicate;
     /** Registry name → variant group → the prop that sets it as given. */
     readonly entries: Readonly<
         Record<string, Readonly<Record<string, string>>>
     >;
+}
+
+/** What one component draws: the registry entries, each with the groups its props set. */
+export interface ComponentUsage {
+    /** Unconditionally drawn registry entries: registry name → variant group → prop name. */
+    readonly entries: Readonly<
+        Record<string, Readonly<Record<string, string>>>
+    >;
+    /** Registry entries drawn only when the call site matches `when` (or on spreads/non-JSX refs). */
+    readonly conditional?: readonly ConditionalComponentUsage[];
 }
 
 const same = <const G extends readonly string[]>(
@@ -126,8 +149,16 @@ export const COMPONENT_USAGE = {
     "circular-progress": {
         entries: { circularProgress: same("color", "shape") },
     },
-    // `icon` follows the icon content; the backdrop is a scrim, and the trigger a button.
-    dialog: { entries: { dialog: {}, scrim: {}, button: {}, ripple: {} } },
+    // `icon` follows the icon content; the backdrop is a scrim, and the trigger a button when given.
+    dialog: {
+        entries: { dialog: {}, scrim: {} },
+        conditional: [
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {}, ripple: {} },
+            },
+        ],
+    },
     // The trigger is a button, the close trigger an icon button, and the confirm action a button.
     "fullscreen-dialog": {
         entries: {
@@ -138,15 +169,26 @@ export const COMPONENT_USAGE = {
         },
     },
     // `modal` defaults to on, so it isn't passed as given. A modal sheet is drawn over the scrim;
-    // the trigger is a button, and the drag handle its own component.
+    // the trigger is a button when given, and the drag handle its own component.
     "bottom-sheet": {
         entries: {
             bottomSheet: {},
             dragHandle: {},
-            scrim: {},
-            button: {},
-            ripple: {},
         },
+        conditional: [
+            {
+                when: { kind: "notFalse", prop: "modal" },
+                entries: { scrim: {} },
+            },
+            {
+                when: { kind: "part", part: "Backdrop" },
+                entries: { scrim: {} },
+            },
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {}, ripple: {} },
+            },
+        ],
     },
     "drag-handle": { entries: { dragHandle: same("orientation") } },
     splitter: { entries: { splitter: same("orientation") } },
@@ -217,14 +259,19 @@ export const COMPONENT_USAGE = {
         },
     },
     media: { entries: { media: same("aspect", "shape") } },
-    // The trigger is a button; `grouped` follows the groups unless given.
+    // The trigger is a button when given; `grouped` follows the groups unless given.
     menu: {
         entries: {
             menu: same("selectedColor", "density", "vibrant"),
-            button: {},
             ripple: {},
             separator: {},
         },
+        conditional: [
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {} },
+            },
+        ],
     },
     "navigation-bar": {
         entries: {
@@ -239,9 +286,18 @@ export const COMPONENT_USAGE = {
             navigationRail: same("color", "expanded", "modal"),
             badge: {},
             separator: {},
-            scrim: {},
             ripple: {},
         },
+        conditional: [
+            {
+                when: { kind: "truthy", prop: "modal" },
+                entries: { scrim: {} },
+            },
+            {
+                when: { kind: "part", part: "Backdrop" },
+                entries: { scrim: {} },
+            },
+        ],
     },
     // The group's color and density reach each radio.
     "radio-group": {
@@ -251,22 +307,40 @@ export const COMPONENT_USAGE = {
             ripple: {},
         },
     },
-    // The trigger is a button.
+    // The trigger is a button when given.
     popover: {
-        entries: { popover: {}, button: {}, ripple: {} },
+        entries: { popover: {} },
+        conditional: [
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {}, ripple: {} },
+            },
+        ],
     },
-    // The trigger is a button.
+    // The trigger is a button when given.
     "rich-tooltip": {
-        entries: { richTooltip: {}, button: {}, ripple: {} },
+        entries: { richTooltip: {} },
+        conditional: [
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {}, ripple: {} },
+            },
+        ],
     },
     ripple: { entries: { ripple: {} } },
     scrim: { entries: { scrim: {} } },
     "fade-through": { entries: { fadeThrough: {} } },
     "horizontal-shared-axis": { entries: { horizontalSharedAxis: {} } },
     // The scroll state sets `scrolled` and `collapsed`, and `search` follows the search bar; the
-    // search bar is drawn scrolled and centered.
+    // search bar is drawn scrolled and centered when `searchBarProps` is given.
     "app-bar": {
-        entries: { appBar: same("size", "centered"), searchBar: {} },
+        entries: { appBar: same("size", "centered") },
+        conditional: [
+            {
+                when: { kind: "present", prop: "searchBarProps" },
+                entries: { searchBar: {} },
+            },
+        ],
     },
     "search-bar": { entries: { searchBar: {} } },
     // The ready-made trigger is a search bar; the suggestions are menu items in the menu's
@@ -282,16 +356,28 @@ export const COMPONENT_USAGE = {
         },
     },
     // `modal` defaults to on and `coplanar` applies to a standard sheet only, so neither is given.
-    // A modal sheet is drawn over the scrim; the trigger and actions are buttons, the back and
+    // A modal sheet is drawn over the scrim; the trigger is a button when given, and the back and
     // close buttons icon buttons.
     "side-sheet": {
         entries: {
             sideSheet: {},
-            scrim: {},
-            button: {},
             iconButton: {},
             ripple: {},
         },
+        conditional: [
+            {
+                when: { kind: "notFalse", prop: "modal" },
+                entries: { scrim: {} },
+            },
+            {
+                when: { kind: "part", part: "Backdrop" },
+                entries: { scrim: {} },
+            },
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {} },
+            },
+        ],
     },
     // `leadingIcon` follows the icon content and `trailingIcon` is always set; the list is a
     // menu in the select's focusColor and density.
@@ -329,13 +415,26 @@ export const COMPONENT_USAGE = {
         },
     },
     // The actions are the app's buttons.
-    // The selection column's checkboxes are checkboxes; `striped` picks the rows' part.
+    // The selection column's checkboxes are checkboxes when `selectionMode` or `SelectionCell` is used.
     table: {
         entries: {
             dataTable: same("stickyHeader", "density"),
-            checkbox: {},
             ripple: {},
         },
+        conditional: [
+            {
+                when: {
+                    kind: "equals",
+                    prop: "selectionMode",
+                    values: ["single", "multiple"],
+                },
+                entries: { checkbox: {} },
+            },
+            {
+                when: { kind: "part", part: "SelectionCell" },
+                entries: { checkbox: {} },
+            },
+        ],
     },
     "time-picker": {
         entries: { timePicker: same("mode", "vibrant"), ripple: {} },
@@ -364,10 +463,26 @@ export const COMPONENT_USAGE = {
     stepper: {
         entries: {
             stepper: same("orientation", "density"),
-            horizontalSharedAxis: {},
-            fadeThrough: {},
             ripple: {},
         },
+        conditional: [
+            {
+                when: {
+                    kind: "equals",
+                    prop: "transition",
+                    values: ["sharedAxis"],
+                },
+                entries: { horizontalSharedAxis: {} },
+            },
+            {
+                when: {
+                    kind: "equals",
+                    prop: "transition",
+                    values: ["fadeThrough"],
+                },
+                entries: { fadeThrough: {} },
+            },
+        ],
     },
     switch: { entries: { switchControl: same("color"), ripple: {} } },
     // `icon` follows the tabs' icons; `transition` moves the panels in a shared axis or a fade
@@ -376,10 +491,26 @@ export const COMPONENT_USAGE = {
         entries: {
             tabs: same("variant", "inlineIcon", "scrollable", "color"),
             badge: {},
-            horizontalSharedAxis: {},
-            fadeThrough: {},
             ripple: {},
         },
+        conditional: [
+            {
+                when: {
+                    kind: "equals",
+                    prop: "transition",
+                    values: ["sharedAxis"],
+                },
+                entries: { horizontalSharedAxis: {} },
+            },
+            {
+                when: {
+                    kind: "equals",
+                    prop: "transition",
+                    values: ["fadeThrough"],
+                },
+                entries: { fadeThrough: {} },
+            },
+        ],
     },
     // Its trigger is a button, each file a list item with an icon button and a progress bar.
     "file-upload": {
@@ -426,8 +557,16 @@ export const COMPONENT_USAGE = {
             textField: same("variant", "focusColor", "density", "secure"),
         },
     },
-    // The trigger is a button.
-    tooltip: { entries: { tooltip: {}, button: {}, ripple: {} } },
+    // The trigger is a button when given.
+    tooltip: {
+        entries: { tooltip: {} },
+        conditional: [
+            {
+                when: { kind: "present", prop: "trigger" },
+                entries: { button: {}, ripple: {} },
+            },
+        ],
+    },
     "touch-target": { entries: { touchTarget: {} } },
 } as const satisfies Readonly<Record<string, ComponentUsage>>;
 

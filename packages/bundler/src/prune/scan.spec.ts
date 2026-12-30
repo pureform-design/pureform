@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { findUsage } from "./index";
 import { scanTokenUse, scanUsage } from "./scan";
 
 const app = (files: Record<string, string>): string => {
@@ -356,6 +357,724 @@ describe("scanUsage", () => {
         const result = scan({ "src/app.tsx": source });
         expect(result.usage).toBeUndefined();
         expect(result.warnings.join("\n")).toContain(warning);
+    });
+});
+
+describe("conditional built-in component usage", () => {
+    it("gates table checkbox on selectionMode or SelectionCell while keeping ripple", () => {
+        const plain = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => <Table columns={[]} data={[]} />;
+            `,
+        });
+        expect(plain.usage?.components).toEqual(["dataTable", "ripple"]);
+
+        const none = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => <Table columns={[]} data={[]} selectionMode="none" />;
+            `,
+        });
+        expect(none.usage?.components).toEqual(["dataTable", "ripple"]);
+
+        const multi = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => <Table columns={[]} data={[]} selectionMode="multiple" />;
+            `,
+        });
+        expect(multi.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+
+        const compound = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/react-web/table";
+                export const App = () => <Table.Root><Table.SelectionCell /></Table.Root>;
+            `,
+        });
+        expect(compound.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+    });
+
+    it("gates app-bar searchBar on searchBarProps", () => {
+        const plain = scan({
+            "src/app.tsx": `
+                import { AppBar } from "@pureform/solid-web/app-bar";
+                export const App = () => <AppBar title="Home" />;
+            `,
+        });
+        expect(plain.usage?.components).toEqual(["appBar"]);
+
+        const withSearch = scan({
+            "src/app.tsx": `
+                import { AppBar } from "@pureform/react-native/app-bar";
+                export const App = () => <AppBar title="Home" searchBarProps={{ placeholder: "Search" }} />;
+            `,
+        });
+        expect(withSearch.usage?.components).toEqual(["appBar", "searchBar"]);
+    });
+
+    it("gates bottom-sheet scrim on modal !== false on root without sibling parts falsely triggering it", () => {
+        const nonModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => (
+                    <BottomSheet.Root modal={false}>
+                        <BottomSheet.Content>Body</BottomSheet.Content>
+                    </BottomSheet.Root>
+                );
+            `,
+        });
+        expect(nonModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+        ]);
+
+        const defaultModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => <BottomSheet>Body</BottomSheet>;
+            `,
+        });
+        expect(defaultModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+            "scrim",
+        ]);
+
+        const withBackdropAndTrigger = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/react-web/bottom-sheet";
+                export const App = () => (
+                    <BottomSheet.Root modal={false} trigger={<span />}>
+                        <BottomSheet.Backdrop />
+                    </BottomSheet.Root>
+                );
+            `,
+        });
+        expect(withBackdropAndTrigger.usage?.components).toEqual([
+            "bottomSheet",
+            "button",
+            "dragHandle",
+            "ripple",
+            "scrim",
+        ]);
+
+        const ternaryUndefinedModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = (props: { inline: boolean }) => (
+                    <BottomSheet modal={props.inline ? false : undefined}>Body</BottomSheet>
+                );
+            `,
+        });
+        expect(ternaryUndefinedModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+            "scrim",
+        ]);
+
+        // String literal `"false"` is truthy and !== false, so it must NOT prune scrim.
+        const stringFalseModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => (
+                    <BottomSheet modal={"false" as any}>Body</BottomSheet>
+                );
+            `,
+        });
+        expect(stringFalseModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+            "scrim",
+        ]);
+    });
+
+    it("gates tabs transitions and dialog trigger across web and react-native", () => {
+        const tabsPlain = scan({
+            "src/app.tsx": `
+                import { Tabs } from "@pureform/react-native/tabs";
+                export const App = () => <Tabs items={[]} />;
+            `,
+        });
+        expect(tabsPlain.usage?.components).toEqual([
+            "badge",
+            "ripple",
+            "tabs",
+        ]);
+
+        const tabsWithTransition = scan({
+            "src/app.tsx": `
+                import { Tabs } from "@pureform/solid-web/tabs";
+                export const App = () => <Tabs items={[]} transition="sharedAxis" />;
+            `,
+        });
+        expect(tabsWithTransition.usage?.components).toEqual([
+            "badge",
+            "horizontalSharedAxis",
+            "ripple",
+            "tabs",
+        ]);
+
+        const dialogPlain = scan({
+            "src/app.tsx": `
+                import { Dialog } from "@pureform/solid-web/dialog";
+                export const App = () => <Dialog open title="Hi">Body</Dialog>;
+            `,
+        });
+        expect(dialogPlain.usage?.components).toEqual(["dialog", "scrim"]);
+
+        const dialogWithTrigger = scan({
+            "src/app.tsx": `
+                import { Dialog } from "@pureform/solid-web/dialog";
+                export const App = () => <Dialog trigger="Open" title="Hi">Body</Dialog>;
+            `,
+        });
+        expect(dialogWithTrigger.usage?.components).toEqual([
+            "button",
+            "dialog",
+            "ripple",
+            "scrim",
+        ]);
+    });
+
+    it("widens to all conditional entries on spread, dynamic prop, or non-JSX value reference", () => {
+        const spread = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = (props: any) => <Table {...props} />;
+            `,
+        });
+        expect(spread.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+
+        const dynamicProp = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = (props: { mode: "none" | "multiple" }) => (
+                    <Table selectionMode={props.mode} />
+                );
+            `,
+        });
+        expect(dynamicProp.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+
+        const valueRef = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => [Table];
+            `,
+        });
+        expect(valueRef.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+    });
+
+    it("tracks usePureform().registry and Solid useRegistry() accessors without bailing on non-registry fields", () => {
+        const reactLiteral = scan({
+            "src/app.tsx": `
+                import { usePureform } from "@pureform/react-web";
+                export const App = () => {
+                    const { registry, dir } = usePureform();
+                    registry.entry("docsLayout");
+                    return <div>{dir}</div>;
+                };
+            `,
+        });
+        expect(reactLiteral.warnings).toEqual([]);
+        expect(reactLiteral.usage?.components).toEqual(["docsLayout"]);
+
+        const solidLiteral = scan({
+            "src/app.tsx": `
+                import { usePureform, useRegistry } from "@pureform/solid-web";
+                export const App = () => {
+                    const state = usePureform();
+                    state().registry.entry("docsSidebar");
+                    const reg = useRegistry();
+                    reg().preload("docsToc");
+                    return <div>{state().theme}</div>;
+                };
+            `,
+        });
+        expect(solidLiteral.warnings).toEqual([]);
+        expect(solidLiteral.usage?.components).toEqual([
+            "docsSidebar",
+            "docsToc",
+        ]);
+
+        const nonRegistryOnly = scan({
+            "src/app.tsx": `
+                import { usePureform } from "@pureform/react-web";
+                import { usePureform as useSolidPureform } from "@pureform/solid-web";
+                export const ReactView = () => {
+                    const { theme, dir, motion, defaults } = usePureform();
+                    return <div>{theme}{dir}{motion}{String(defaults)}</div>;
+                };
+                export const SolidView = () => {
+                    const state = useSolidPureform();
+                    return <div>{state().dir}{state().motion}</div>;
+                };
+                export const OtherComponent = (state: { value: number }) => {
+                    const [count] = [state.value];
+                    return <span>{count}</span>;
+                };
+                export const AnotherComponent = () => {
+                    const state = () => 42;
+                    return <span>{state()}</span>;
+                };
+                export const ShadowedInsideBlock = (items: number[]) => {
+                    const state = usePureform();
+                    const theme = state.theme;
+                    if (theme === "dark") {
+                        const state = { count: 1 };
+                        const copy = state;
+                        console.log(copy);
+                    }
+                    for (const state of items) {
+                        console.log(state);
+                    }
+                    try {
+                        throw new Error();
+                    } catch (state) {
+                        console.log(state);
+                    }
+                    class Store {
+                        state = 1;
+                    }
+                    return <div>{theme}{new Store().state}</div>;
+                };
+            `,
+        });
+        expect(nonRegistryOnly.warnings).toEqual([]);
+        expect(nonRegistryOnly.usage?.components).toEqual([]);
+    });
+
+    it.each([
+        [
+            "React usePureform().registry passed to a helper",
+            `
+                import { usePureform } from "@pureform/react-web";
+                declare function lookupStaticEntry(r: unknown, n: string): unknown;
+                export const useDocs = (name: string) => {
+                    const { registry } = usePureform();
+                    return lookupStaticEntry(registry, name);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "Solid state().registry passed to a helper",
+            `
+                import { usePureform } from "@pureform/solid-web";
+                declare function lookupStaticEntry(r: unknown, n: string): unknown;
+                export const useDocs = (name: string) => {
+                    const state = usePureform();
+                    return lookupStaticEntry(state().registry, name);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "Solid destructured { registry } = state() passed to a helper",
+            `
+                import { usePureform } from "@pureform/solid-web";
+                declare function lookupStaticEntry(r: unknown, n: string): unknown;
+                export const useDocs = (name: string) => {
+                    const state = usePureform();
+                    const { registry } = state();
+                    return lookupStaticEntry(registry, name);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "inline usePureform().registry.entry(dynamic)",
+            `
+                import { usePureform } from "@pureform/react-web";
+                export const useDocs = (name: string) => usePureform().registry.entry(name);
+            `,
+            "reads the registry with a component name the scan can't read",
+        ],
+        [
+            "usePureform() state escaping to a helper",
+            `
+                import { usePureform } from "@pureform/solid-web";
+                declare function helper(s: unknown): unknown;
+                export const App = () => {
+                    const state = usePureform();
+                    return helper(state());
+                };
+            `,
+            "usePureform()",
+        ],
+        [
+            "usePureform() rest destructuring capturing registry",
+            `
+                import { usePureform } from "@pureform/react-web";
+                export const App = () => {
+                    const { dir, ...rest } = usePureform();
+                    return [dir, rest];
+                };
+            `,
+            "usePureform()",
+        ],
+        [
+            "useRegistry() passed to a helper",
+            `
+                import { useRegistry } from "@pureform/react-web";
+                declare function lookup(r: unknown, n: string): unknown;
+                export const App = (n: string) => lookup(useRegistry(), n);
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "Solid useRegistry() accessor result passed to a helper",
+            `
+                import { useRegistry } from "@pureform/solid-web";
+                declare function lookup(r: unknown, n: string): unknown;
+                export const App = (n: string) => {
+                    const reg = useRegistry();
+                    return lookup(reg(), n);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "imported registry passed to a helper",
+            `
+                import { registry } from "../.pureform";
+                declare function lookup(r: unknown, n: string): unknown;
+                export const read = (n: string) => lookup(registry, n);
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "registry.entry detached as a function value",
+            `
+                import { registry } from "../.pureform";
+                const fn = registry.entry;
+                export const read = (n: string) => fn(n);
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "re-exporting registry from the generated output",
+            `export { registry } from "../.pureform";`,
+            "re-exports the generated registry",
+        ],
+        [
+            "re-exporting usePureform or useRegistry",
+            `export { usePureform } from "@pureform/react-web";`,
+            "re-exports @pureform/react-web's registry hooks",
+        ],
+        [
+            "passing useClasses as a value instead of calling it",
+            `
+                import { useClasses } from "@pureform/react-web";
+                declare function run(fn: unknown): unknown;
+                export const App = () => run(useClasses);
+            `,
+            "passes or reads a registry hook",
+        ],
+        [
+            "exporting a local const alias of registry",
+            `
+                import { registry } from "../.pureform";
+                export const r = registry;
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "a function declared before a const registry alias reading it dynamically",
+            `
+                import { registry } from "../.pureform";
+                export function lookup(name: string) {
+                    return reg.entry(name);
+                }
+                const reg = registry;
+            `,
+            "reads the registry with a component name the scan can't read",
+        ],
+        [
+            "a registry alias inside a switch case read dynamically",
+            `
+                import { registry } from "../.pureform";
+                export function pick(mode: number, name: string) {
+                    switch (mode) {
+                        case 1:
+                            const reg = registry;
+                            return reg.entry(name);
+                    }
+                }
+            `,
+            "reads the registry with a component name the scan can't read",
+        ],
+        [
+            "a var alias of registry inside a nested block",
+            `
+                import { registry } from "../.pureform";
+                export function pick(cond: boolean, name: string) {
+                    if (cond) {
+                        var reg = registry;
+                    }
+                    return reg!.entry(name);
+                }
+            `,
+            "passes or reads the registry",
+        ],
+    ])("bails when %s", (_label, source, message) => {
+        const result = scan({ "src/app.tsx": source });
+        expect(result.usage).toBeUndefined();
+        expect(result.warnings.join("\n")).toContain(message);
+    });
+
+    it("guards Object.prototype names on external symbol lookups", () => {
+        const root = app({
+            "node_modules/@acme/ui/package.json": JSON.stringify({
+                name: "@acme/ui",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            }),
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": JSON.stringify({
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["badge", "text"],
+                        symbols: {
+                            Card: {
+                                always: { components: ["text"] },
+                                full: { components: ["text"] },
+                            },
+                        },
+                    },
+                },
+            }),
+            "src/app.tsx": `
+                import { toString } from "@acme/ui";
+                import * as UI from "@acme/ui";
+                export const App = () => (
+                    <>
+                        <toString />
+                        <UI.constructor />
+                    </>
+                );
+            `,
+        });
+        const result = findUsage(root, join(root, ".pureform"), {});
+        expect([...result.usage!.components].sort()).toEqual(["badge", "text"]);
+    });
+
+    it("treats nested JSX children as call-site children prop for external symbols", () => {
+        const manifest = JSON.stringify({
+            schemaVersion: 1,
+            exports: {
+                ".": {
+                    components: ["icon", "text"],
+                    symbols: {
+                        Panel: {
+                            always: { components: ["text"] },
+                            when: [
+                                {
+                                    when: { kind: "truthy", prop: "children" },
+                                    use: { components: ["icon"] },
+                                },
+                            ],
+                            full: { components: ["icon", "text"] },
+                        },
+                    },
+                },
+            },
+        });
+        const pkg = JSON.stringify({
+            name: "@acme/ui",
+            exports: {
+                ".": "./index.js",
+                "./pureform.usage.json": "./pureform.usage.json",
+            },
+        });
+
+        const withTextRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": manifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => <Panel children={false}>hello</Panel>;
+            `,
+        });
+        const withTextChild = findUsage(
+            withTextRoot,
+            join(withTextRoot, ".pureform"),
+            {},
+        );
+        expect([...withTextChild.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
+
+        const inlineSpacesRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": manifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => <Panel>   </Panel>;
+            `,
+        });
+        const inlineSpaces = findUsage(
+            inlineSpacesRoot,
+            join(inlineSpacesRoot, ".pureform"),
+            {},
+        );
+        expect([...inlineSpaces.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
+
+        const multilineWhitespaceRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": manifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => (
+                    <Panel>
+                        
+                    </Panel>
+                );
+            `,
+        });
+        const multilineWhitespace = findUsage(
+            multilineWhitespaceRoot,
+            join(multilineWhitespaceRoot, ".pureform"),
+            {},
+        );
+        expect([...multilineWhitespace.usage!.components].sort()).toEqual([
+            "text",
+        ]);
+
+        // Multiline JSX text normalizes to "hello" for equals(children, ["hello"])
+        const eqManifest = JSON.stringify({
+            schemaVersion: 1,
+            exports: {
+                ".": {
+                    components: ["icon", "text"],
+                    symbols: {
+                        Panel: {
+                            always: { components: ["text"] },
+                            when: [
+                                {
+                                    when: {
+                                        kind: "equals",
+                                        prop: "children",
+                                        values: ["hello"],
+                                    },
+                                    use: { components: ["icon"] },
+                                },
+                            ],
+                            full: { components: ["icon", "text"] },
+                        },
+                    },
+                },
+            },
+        });
+        const multilineTextRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": eqManifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => (
+                    <Panel>
+                        hello
+                    </Panel>
+                );
+            `,
+        });
+        const multilineText = findUsage(
+            multilineTextRoot,
+            join(multilineTextRoot, ".pureform"),
+            {},
+        );
+        expect([...multilineText.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
+    });
+
+    it("resets exactFalse and exactFalsy when duplicate JSX attributes override earlier ones", () => {
+        const builtin = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => <BottomSheet modal={false} modal />;
+            `,
+        });
+        expect(builtin.usage!.components).toContain("scrim");
+
+        const externalRoot = app({
+            "node_modules/@acme/ui/package.json": JSON.stringify({
+                name: "@acme/ui",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            }),
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": JSON.stringify({
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["icon", "text"],
+                        symbols: {
+                            Notice: {
+                                always: { components: ["text"] },
+                                when: [
+                                    {
+                                        when: {
+                                            kind: "notFalse",
+                                            prop: "confirm",
+                                        },
+                                        use: { components: ["icon"] },
+                                    },
+                                ],
+                                full: { components: ["icon", "text"] },
+                            },
+                        },
+                    },
+                },
+            }),
+            "src/app.tsx": `
+                import { Notice } from "@acme/ui";
+                export const App = () => <Notice confirm={false} confirm />;
+            `,
+        });
+        const external = findUsage(
+            externalRoot,
+            join(externalRoot, ".pureform"),
+            {},
+        );
+        expect([...external.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
     });
 });
 

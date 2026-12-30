@@ -3,7 +3,25 @@ import { describe, expect, it } from "vitest";
 
 import * as core from ".";
 import { COMPONENT_USAGE } from "./usage";
-import type { ComponentSubpath } from "./usage";
+import type { ComponentSubpath, ComponentUsage } from "./usage";
+
+/** All entry names a component usage can draw (unconditional + conditional). */
+const allEntryNames = (usage: ComponentUsage): string[] => [
+    ...new Set([
+        ...Object.keys(usage.entries),
+        ...(usage.conditional ?? []).flatMap((rule) =>
+            Object.keys(rule.entries),
+        ),
+    ]),
+];
+
+/** All entry maps (unconditional + conditional) for prop-to-group checks. */
+const allEntryMaps = (
+    usage: ComponentUsage,
+): Readonly<Record<string, Readonly<Record<string, string>>>>[] => [
+    usage.entries,
+    ...(usage.conditional ?? []).map((rule) => rule.entries),
+];
 
 // The bindings' component sources, by path from this folder.
 const SOURCES = import.meta.glob<string>(
@@ -227,22 +245,26 @@ describe("COMPONENT_USAGE", () => {
     });
 
     it("passes each listed group to the registry from its prop, as given", () => {
-        for (const [subpath, { entries }] of Object.entries(COMPONENT_USAGE)) {
-            for (const [entry, groups] of Object.entries(entries)) {
-                for (const [group, prop] of Object.entries(
-                    groups as Record<string, string>,
-                )) {
-                    const at = `${subpath}: ${entry}.${group}`;
-                    expect(
-                        select(subpath as ComponentSubpath, entry, {
-                            [prop]: "given",
-                        })[group],
-                        at,
-                    ).toBe("given");
-                    expect(
-                        select(subpath as ComponentSubpath, entry, {})[group],
-                        at,
-                    ).toBeUndefined();
+        for (const [subpath, usage] of Object.entries(COMPONENT_USAGE)) {
+            for (const entries of allEntryMaps(usage)) {
+                for (const [entry, groups] of Object.entries(entries)) {
+                    for (const [group, prop] of Object.entries(
+                        groups as Record<string, string>,
+                    )) {
+                        const at = `${subpath}: ${entry}.${group}`;
+                        expect(
+                            select(subpath as ComponentSubpath, entry, {
+                                [prop]: "given",
+                            })[group],
+                            at,
+                        ).toBe("given");
+                        expect(
+                            select(subpath as ComponentSubpath, entry, {})[
+                                group
+                            ],
+                            at,
+                        ).toBeUndefined();
+                    }
                 }
             }
         }
@@ -273,7 +295,7 @@ describe("COMPONENT_USAGE", () => {
         const exports = Object.keys(
             PACKAGES["../../react-native/package.json"]!.exports,
         ).map((key) => key.replace(/^\.\/?/, ""));
-        for (const [subpath, { entries }] of Object.entries(COMPONENT_USAGE)) {
+        for (const [subpath, usage] of Object.entries(COMPONENT_USAGE)) {
             if (!exports.includes(subpath)) continue;
             // A file several components share draws each of theirs.
             const users = new Set([
@@ -284,9 +306,7 @@ describe("COMPONENT_USAGE", () => {
             ]);
             const listed = new Set(
                 [...users].flatMap((user) =>
-                    Object.keys(
-                        COMPONENT_USAGE[user as ComponentSubpath].entries,
-                    ),
+                    allEntryNames(COMPONENT_USAGE[user as ComponentSubpath]),
                 ),
             );
             const drawn = drawnBy(
@@ -296,16 +316,14 @@ describe("COMPONENT_USAGE", () => {
                     ...sharedSources("react-native", subpath),
                 ].join("\n"),
             );
-            expect(Object.keys(entries).length + drawn.size).toBeGreaterThan(0);
+            expect(allEntryNames(usage).length + drawn.size).toBeGreaterThan(0);
             for (const entry of drawn) expect(listed, subpath).toContain(entry);
         }
     });
 
     for (const binding of ["solid-web", "react-web"] as const) {
         it(`lists every entry the ${binding} components draw`, () => {
-            for (const [subpath, { entries }] of Object.entries(
-                COMPONENT_USAGE,
-            )) {
+            for (const [subpath, usage] of Object.entries(COMPONENT_USAGE)) {
                 const drawn = drawnBy(
                     binding,
                     [
@@ -336,7 +354,7 @@ describe("COMPONENT_USAGE", () => {
                 if (subpath === "navigation-rail") {
                     drawn.delete("navigationBar");
                 }
-                const own = Object.keys(entries).filter(
+                const own = allEntryNames(usage).filter(
                     (entry) => !NATIVE_ONLY[subpath]?.includes(entry),
                 );
                 expect(own.sort(), subpath).toEqual([...drawn].sort());
@@ -346,12 +364,12 @@ describe("COMPONENT_USAGE", () => {
 
     for (const binding of ["solid-web", "react-web", "react-native"] as const) {
         it(`sets no listed group from anything but its own prop in the ${binding} components`, () => {
-            for (const [subpath, { entries }] of Object.entries(
-                COMPONENT_USAGE,
-            )) {
+            for (const [subpath, usage] of Object.entries(COMPONENT_USAGE)) {
                 const props = new Set(
-                    Object.values(entries).flatMap((groups) =>
-                        Object.values(groups as Record<string, string>),
+                    allEntryMaps(usage).flatMap((entries) =>
+                        Object.values(entries).flatMap((groups) =>
+                            Object.values(groups as Record<string, string>),
+                        ),
                     ),
                 );
                 const text = [

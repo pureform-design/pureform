@@ -123,4 +123,142 @@ describe("formatUsageManifest & manifestEntryToUsage", () => {
             }),
         ).toThrow(/defaults/);
     });
+
+    it("parses, validates, and deterministically formats per-symbol summaries", () => {
+        const formatted = formatUsageManifest({
+            schemaVersion: USAGE_MANIFEST_VERSION,
+            exports: {
+                ".": {
+                    components: ["button", "card", "dialog", "ripple", "scrim"],
+                    symbols: {
+                        Zeta: {
+                            always: { components: ["card"] },
+                            full: { components: ["card"] },
+                            opaque: true,
+                        },
+                        ActionCard: {
+                            always: {
+                                components: ["card", "ripple"],
+                                variants: { card: { variant: ["outlined"] } },
+                            },
+                            when: [
+                                {
+                                    when: {
+                                        kind: "truthy",
+                                        prop: "confirmAction",
+                                    },
+                                    use: {
+                                        components: [
+                                            "scrim",
+                                            "dialog",
+                                            "dialog",
+                                        ],
+                                    },
+                                    forward: [
+                                        {
+                                            prop: "actionVariant",
+                                            component: "button",
+                                            group: "variant",
+                                        },
+                                    ],
+                                },
+                                {
+                                    when: {
+                                        kind: "equals",
+                                        prop: "mode",
+                                        values: ["b", "a", "b"],
+                                    },
+                                    use: {
+                                        components: ["button"],
+                                        packages: ["@example/ext"],
+                                    },
+                                },
+                            ],
+                            forward: [
+                                {
+                                    prop: "variant",
+                                    component: "card",
+                                    group: "variant",
+                                },
+                                {
+                                    prop: "variant",
+                                    component: "card",
+                                    group: "variant",
+                                },
+                            ],
+                            full: {
+                                components: [
+                                    "scrim",
+                                    "button",
+                                    "card",
+                                    "dialog",
+                                    "ripple",
+                                ],
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        const parsed = parseUsageManifest(JSON.parse(formatted));
+        expect(Object.keys(parsed.exports["."]!.symbols!)).toEqual([
+            "ActionCard",
+            "Zeta",
+        ]);
+        expect(parsed.exports["."]!.symbols!["ActionCard"]).toEqual({
+            always: {
+                components: ["card", "ripple"],
+                variants: { card: { variant: ["outlined"] } },
+            },
+            when: [
+                {
+                    when: { kind: "truthy", prop: "confirmAction" },
+                    use: { components: ["dialog", "scrim"] },
+                    forward: [
+                        {
+                            prop: "actionVariant",
+                            component: "button",
+                            group: "variant",
+                        },
+                    ],
+                },
+                {
+                    when: { kind: "equals", prop: "mode", values: ["a", "b"] },
+                    use: {
+                        components: ["button"],
+                        packages: ["@example/ext"],
+                    },
+                },
+            ],
+            forward: [{ prop: "variant", component: "card", group: "variant" }],
+            full: {
+                components: ["button", "card", "dialog", "ripple", "scrim"],
+            },
+        });
+        expect(parsed.exports["."]!.symbols!["Zeta"]?.opaque).toBe(true);
+
+        expect(() =>
+            parseUsageManifest({
+                schemaVersion: USAGE_MANIFEST_VERSION,
+                exports: {
+                    ".": {
+                        components: [],
+                        symbols: {
+                            Bad: {
+                                always: { components: [] },
+                                full: { components: [] },
+                                when: [
+                                    {
+                                        when: { kind: "unknown", prop: "x" },
+                                        use: { components: [] },
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                },
+            }),
+        ).toThrow(/kind/);
+    });
 });

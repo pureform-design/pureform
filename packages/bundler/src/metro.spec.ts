@@ -163,4 +163,75 @@ describe("withPureform with several targets", () => {
             '"divider"',
         );
     });
+
+    it("prunes conditional built-in and per-symbol library entries in React Native with prune: true", async () => {
+        const root = tempApp(
+            "dataTable",
+            "checkbox",
+            "ripple",
+            "card",
+            "dialog",
+        );
+        writeTree(root, {
+            "parts.ts": `const part = (name: string) => ({ kind: "component", name, recipe: { base: {} } });\nexport const parts = { dataTable: part("dataTable"), checkbox: part("checkbox"), ripple: part("ripple"), card: part("card"), dialog: part("dialog") };\n`,
+            "main.ts": `import { registry } from "virtual:pureform/registry";\nexport const names = registry.names;\nexport const classes = [];\nexport const themes = [];\n`,
+            "node_modules/@example/rn-ui/package.json": JSON.stringify({
+                name: "@example/rn-ui",
+                type: "module",
+                exports: {
+                    ".": "./dist/index.js",
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            }),
+            "node_modules/@example/rn-ui/dist/pureform.usage.json":
+                JSON.stringify({
+                    schemaVersion: 1,
+                    exports: {
+                        ".": {
+                            components: ["card", "dialog", "ripple"],
+                            symbols: {
+                                SheetCard: {
+                                    always: { components: ["card", "ripple"] },
+                                    when: [
+                                        {
+                                            when: {
+                                                kind: "truthy",
+                                                prop: "confirm",
+                                            },
+                                            use: { components: ["dialog"] },
+                                        },
+                                    ],
+                                    full: {
+                                        components: [
+                                            "card",
+                                            "dialog",
+                                            "ripple",
+                                        ],
+                                    },
+                                },
+                            },
+                        },
+                    },
+                }),
+            "src/ui.tsx": `
+                import { Table } from "@pureform/react-native/table";
+                import { SheetCard } from "@example/rn-ui";
+                export const Screen = () => (
+                    <>
+                        <Table columns={[]} data={[]} />
+                        <SheetCard />
+                    </>
+                );
+            `,
+        });
+        await withPureform(
+            { projectRoot: root },
+            { target: fakeAdapter("native"), watch: false, prune: true },
+        );
+        const index = outputFile(root, "fake/pruned/index.ts");
+        expect(index).toContain('"dataTable"');
+        expect(index).toContain('"card"');
+        expect(index).not.toContain('"checkbox"');
+        expect(index).not.toContain('"dialog"');
+    });
 });

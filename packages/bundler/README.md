@@ -237,8 +237,9 @@ generated registry, the bundler's `outDir`, and test and story files are skipped
   or a function returning one), other groups at their defaults; `useClassFactory(name)`,
   `useLazyClassFactory`, `useStyleFactory`: the entry with every value;
 - `useComponent(anatomy, { selection })` with an anatomy from `@pureform/anatomy`;
-- `registry.entry("name")` and `.preload("name")` on the generated `registry` or `useRegistry()`,
-  and imports of `.pureform/web/<name>`: the entry with every value;
+- `registry.entry("name")` and `.preload("name")` on the generated `registry`, `useRegistry()`, or
+  `usePureform().registry` (including Solid's `state().registry` / `reg()` accessors), and imports
+  of `.pureform/web/<name>`: the entry with every value;
 - `<PureformProvider defaults={{ button: { variant: "text" } }}>`: those values (any other
   `defaults` keeps every value of every component).
 
@@ -256,15 +257,23 @@ files, the ripple stays.
 **When it keeps everything** and warns (`pureform: pruning kept every component and variant, since
 …`): a file that doesn't parse, a registry hook or `registry.entry` with a name it can't read,
 `useComponent` with an anatomy it can't name, an unknown component subpath, re-exported or
-dynamically imported registry hooks, or the generated registry imported as a namespace or
-dynamically.
+dynamically imported registry hooks, registry hooks or `registry` / `usePureform()` state passed
+around or read in a way the scan can't follow (while non-registry fields of `usePureform()` such as
+`theme`, `dir`, `motion`, or `defaults` do not bail), or the generated registry imported as a
+namespace or dynamically.
 
 **Library usage manifests (`pureform.usage.json`)**: Component libraries and token helper packages
 built on Pureform can emit a static `pureform.usage.json` manifest via `pureformScanner()` (from
 `@pureform/bundler/vite`, `/rollup`, or `/rolldown`, or `pureformScanner.vite()` / `.rollup()` /
 `.rolldown()` from `@pureform/bundler`) or `pureform scan` (`@pureform/cli`) and export it as
-`"./pureform.usage.json"` in `package.json`. When a consumer app imports a library subpath, `findUsage` resolves its manifest, merges its components, variants,
-and token usage (including transitive `packages`), and keeps `prune: true` working across package
+`"./pureform.usage.json"` in `package.json`. Each export subpath records its full conservative union
+(`components`, `variants`, `defaults`, `tokens`, `packages`) alongside optional per-symbol
+`symbols` summaries (`always`, prop-gated `when` rules, prop-to-variant `forward` mappings, and
+conservative `full` fallback). When a consumer app imports a library component, `findUsage` evaluates
+each JSX call site's props against `symbols` (falling back safely to `full` on spreads, dynamic
+references, or opaque symbols) and also evaluates conditional sub-entries on built-in Pureform
+components (such as `Table`'s `checkbox` on `selectionMode`, `Dialog`'s `button` on `trigger`, or
+`BottomSheet`'s `scrim` on `modal !== false`), keeping `prune: true` precise across package
 boundaries. Extra manifests or `Usage` objects can also be supplied directly via `prune.usage`.
 
 ```ts
@@ -285,11 +294,8 @@ export default defineConfig({
 
 **What it can't see** (use `keep`, `prune.usage`, or `prune: false`): components drawn from
 packages under `node_modules` that don't ship a `pureform.usage.json` manifest (the scanner emits
-a warning when an imported package depends on Pureform bindings without a manifest), names passed
-through `usePureform()`'s registry or a registry passed around under another name, and a registry
-hook assigned to another name (`const use = useClasses`; a wrapper that calls it with a parameter
-keeps everything instead). The scan isn't the bundler's module graph: unused files under the root
-count as used.
+a warning when an imported package depends on Pureform bindings without a manifest). The scan isn't
+the bundler's module graph: unused files under the root count as used.
 
 ## Build and test
 
