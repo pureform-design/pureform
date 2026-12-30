@@ -1,3 +1,8 @@
+## [v0.1.0-rc.17] - 2026-12-30
+
+#### Features
+- (**bundler,generate**) add scanner grammar, JSDoc annotations, and wrapper manifests (#141) - (3cff7f5) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.16] - 2026-12-30
 
 #### Features
