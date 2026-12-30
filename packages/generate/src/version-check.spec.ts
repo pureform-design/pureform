@@ -174,6 +174,52 @@ describe("findInstalled", () => {
             ["@pureform/styling", "0.3.0"],
         ]);
     });
+
+    it("keeps isolated-store symlinks reachable transitively from a declared dependency (pnpm hoist)", () => {
+        const root = tempRoot();
+        writeTree(root, {
+            "node_modules/.pnpm/@pureform+core@0.3.0/node_modules/@pureform/core/package.json":
+                { name: "@pureform/core", version: "0.3.0" },
+            "node_modules/.pnpm/@pureform+styling@0.4.0/node_modules/@pureform/styling/package.json":
+                { name: "@pureform/styling", version: "0.4.0" },
+            "node_modules/.pnpm/my-ui@1.0.0/node_modules/my-ui/package.json": {
+                name: "my-ui",
+                version: "1.0.0",
+                dependencies: { "@pureform/core": "0.3.0" },
+            },
+            "app/package.json": {
+                name: "app",
+                dependencies: {
+                    "@pureform/styling": "0.4.0",
+                    "my-ui": "1.0.0",
+                },
+            },
+        });
+        for (const [pkgName, targetRel] of [
+            [
+                "@pureform/core",
+                "node_modules/.pnpm/@pureform+core@0.3.0/node_modules/@pureform/core",
+            ],
+            [
+                "@pureform/styling",
+                "node_modules/.pnpm/@pureform+styling@0.4.0/node_modules/@pureform/styling",
+            ],
+            ["my-ui", "node_modules/.pnpm/my-ui@1.0.0/node_modules/my-ui"],
+        ] as const) {
+            const linkPath = join(root, "app/node_modules", pkgName);
+            mkdirSync(dirname(linkPath), { recursive: true });
+            symlinkSync(join(root, targetRel), linkPath, "dir");
+        }
+
+        const found = findInstalled(`${root}/app`, [
+            "@pureform/core",
+            "@pureform/styling",
+        ]);
+        expect(found.map((entry) => [entry.name, entry.version])).toEqual([
+            ["@pureform/core", "0.3.0"],
+            ["@pureform/styling", "0.4.0"],
+        ]);
+    });
 });
 
 describe("checkTrain", () => {

@@ -339,8 +339,14 @@ interface ParamInfo {
     readonly index: number;
     /** Positional identifier name, when param is an Identifier (or AssignmentPattern of one). */
     readonly name?: string;
+    /** True when the parameter itself has a default value (`AssignmentPattern`). */
+    readonly hasDefault?: boolean;
     /** Destructured ObjectPattern properties: propKey → local variable name. */
     readonly objectProps?: ReadonlyMap<string, string>;
+    /** True when an ObjectPattern has a non-empty default (`= { ... }` or non-object expr). */
+    readonly objectDefaultNonEmpty?: boolean;
+    /** Destructured prop keys that have a default value (`{ a = 1 }`). */
+    readonly objectPropDefaults?: ReadonlySet<string>;
 }
 
 const propKeyName = (node: AstNode): string | undefined => {
@@ -355,30 +361,215 @@ const propKeyName = (node: AstNode): string | undefined => {
 const unwrapParam = (param: AstNode): AstNode =>
     param.type === "AssignmentPattern" ? (param.left as AstNode) : param;
 
+const isEmptyObjectLiteral = (node: AstNode | undefined): boolean =>
+    node?.type === "ObjectExpression" &&
+    ((node.properties as AstNode[] | undefined)?.length ?? 0) === 0;
+
 const extractParams = (fnNode: AstNode): ParamInfo[] => {
     const rawParams = (fnNode.params as AstNode[] | undefined) ?? [];
+    const startOffset =
+        rawParams.length > 0 &&
+        unwrapParam(rawParams[0]!).type === "Identifier" &&
+        (unwrapParam(rawParams[0]!).name as string) === "this"
+            ? 1
+            : 0;
     const out: ParamInfo[] = [];
-    for (let index = 0; index < rawParams.length; index++) {
-        const param = unwrapParam(rawParams[index]!);
+    for (let rawIndex = startOffset; rawIndex < rawParams.length; rawIndex++) {
+        const index = rawIndex - startOffset;
+        const raw = rawParams[rawIndex]!;
+        const isDefaulted = raw.type === "AssignmentPattern";
+        const param = isDefaulted ? (raw.left as AstNode) : raw;
         if (param.type === "Identifier") {
-            out.push({ index, name: param.name as string });
+            out.push({
+                index,
+                name: param.name as string,
+                ...(isDefaulted && { hasDefault: true }),
+            });
         } else if (param.type === "ObjectPattern") {
             const props = new Map<string, string>();
+            const propDefaults = new Set<string>();
             for (const prop of (param.properties as AstNode[]) ?? []) {
                 if (prop.type !== "Property") continue;
                 const key = propKeyName(prop);
                 if (!key) continue;
-                const value = unwrapParam(prop.value as AstNode);
+                const rawVal = prop.value as AstNode;
+                const propHasDefault = rawVal.type === "AssignmentPattern";
+                const value = propHasDefault
+                    ? (rawVal.left as AstNode)
+                    : rawVal;
                 if (value.type === "Identifier") {
                     props.set(key, value.name as string);
+                    if (propHasDefault) propDefaults.add(key);
                 }
             }
-            out.push({ index, objectProps: props });
+            const objectDefaultNonEmpty =
+                isDefaulted && !isEmptyObjectLiteral(raw.right as AstNode);
+            out.push({
+                index,
+                objectProps: props,
+                ...(objectDefaultNonEmpty && { objectDefaultNonEmpty: true }),
+                ...(propDefaults.size > 0 && {
+                    objectPropDefaults: propDefaults,
+                }),
+            });
         } else {
-            out.push({ index });
+            out.push({ index, ...(isDefaulted && { hasDefault: true }) });
         }
     }
     return out;
+};
+
+const collectPatternIdNames = (pattern: unknown, out: Set<string>): void => {
+    if (!pattern || typeof pattern !== "object") return;
+    const p = pattern as AstNode;
+    if (p.type === "Identifier") {
+        out.add(p.name as string);
+    } else if (p.type === "AssignmentPattern") {
+        collectPatternIdNames(p.left, out);
+    } else if (p.type === "RestElement") {
+        collectPatternIdNames(p.argument, out);
+    } else if (p.type === "ArrayPattern") {
+        for (const el of (p.elements as unknown[]) ?? []) {
+            collectPatternIdNames(el, out);
+        }
+    } else if (p.type === "ObjectPattern") {
+        for (const prop of (p.properties as AstNode[]) ?? []) {
+            if (prop.type === "RestElement") {
+                collectPatternIdNames(prop.argument, out);
+            } else if (prop.type === "Property") {
+                collectPatternIdNames(prop.value, out);
+            }
+        }
+    }
+};
+
+const hasWriteToBoundParam = (
+    fnNode: AstNode,
+    locals: ReadonlyMap<string, GrammarBinding>,
+    memberProps: ReadonlyMap<string, ReadonlyMap<string, GrammarBinding>>,
+): boolean => {
+    if (locals.size === 0 && memberProps.size === 0) return false;
+    const body = fnNode.body as AstNode | undefined;
+    if (!body) return false;
+
+    const watched = new Set<string>([...locals.keys(), ...memberProps.keys()]);
+    const shadowedStack: Set<string>[] = [];
+
+    const isShadowed = (name: string): boolean => {
+        for (let i = shadowedStack.length - 1; i >= 0; i--) {
+            if (shadowedStack[i]!.has(name)) return true;
+        }
+        return false;
+    };
+
+    const isWatchedTarget = (target: unknown): boolean => {
+        if (!target || typeof target !== "object") return false;
+        const n = target as AstNode;
+        if (n.type === "Identifier") {
+            const id = n.name as string;
+            return watched.has(id) && !isShadowed(id);
+        }
+        if (n.type === "MemberExpression") {
+            let root: AstNode = n;
+            while (root.type === "MemberExpression") {
+                root = root.object as AstNode;
+            }
+            if (root.type === "Identifier") {
+                const id = root.name as string;
+                return watched.has(id) && !isShadowed(id);
+            }
+            return false;
+        }
+        if (
+            n.type === "ArrayPattern" ||
+            n.type === "ObjectPattern" ||
+            n.type === "AssignmentPattern" ||
+            n.type === "RestElement"
+        ) {
+            const assigned = new Set<string>();
+            collectPatternIdNames(n, assigned);
+            for (const id of assigned) {
+                if (watched.has(id) && !isShadowed(id)) return true;
+            }
+        }
+        return false;
+    };
+
+    let found = false;
+    const walk = (node: unknown): void => {
+        if (found || !node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+            for (const item of node) walk(item);
+            return;
+        }
+        const n = node as AstNode;
+        const type = n.type;
+        if (!type) return;
+        if (type.startsWith("TS") && !type.endsWith("Expression")) return;
+
+        if (type === "AssignmentExpression") {
+            if (isWatchedTarget(n.left)) {
+                found = true;
+                return;
+            }
+        } else if (type === "UpdateExpression") {
+            if (isWatchedTarget(n.argument)) {
+                found = true;
+                return;
+            }
+        } else if (type === "BlockStatement") {
+            const frame = new Set<string>();
+            for (const stmt of (n.body as AstNode[]) ?? []) {
+                if (stmt.type === "VariableDeclaration") {
+                    for (const d of (stmt.declarations as AstNode[]) ?? []) {
+                        collectPatternIdNames(d.id, frame);
+                    }
+                } else if (
+                    (stmt.type === "FunctionDeclaration" ||
+                        stmt.type === "ClassDeclaration") &&
+                    stmt.id &&
+                    (stmt.id as AstNode).type === "Identifier"
+                ) {
+                    frame.add((stmt.id as AstNode).name as string);
+                }
+            }
+            shadowedStack.push(frame);
+            for (const stmt of (n.body as AstNode[]) ?? []) walk(stmt);
+            shadowedStack.pop();
+            return;
+        } else if (
+            type === "FunctionDeclaration" ||
+            type === "FunctionExpression" ||
+            type === "ArrowFunctionExpression"
+        ) {
+            const frame = new Set<string>();
+            for (const p of (n.params as AstNode[]) ?? []) {
+                collectPatternIdNames(p, frame);
+            }
+            if (n.id && (n.id as AstNode).type === "Identifier") {
+                frame.add((n.id as AstNode).name as string);
+            }
+            shadowedStack.push(frame);
+            walk(n.body);
+            shadowedStack.pop();
+            return;
+        } else if (type === "CatchClause") {
+            const frame = new Set<string>();
+            if (n.param) collectPatternIdNames(n.param, frame);
+            shadowedStack.push(frame);
+            walk(n.body);
+            shadowedStack.pop();
+            return;
+        }
+
+        for (const [k, v] of Object.entries(n)) {
+            if (k === "type" || k === "typeAnnotation") continue;
+            if (v && typeof v === "object") walk(v);
+        }
+    };
+
+    walk(body);
+    return found;
 };
 
 const matchConventionalSymbol = (
@@ -412,13 +603,21 @@ export const resolveWrapperSignature = (input: {
     const paramByName = new Map<string, ParamInfo>();
     const destructuredByKey = new Map<
         string,
-        { readonly index: number; readonly local: string }
+        {
+            readonly index: number;
+            readonly local: string;
+            readonly hasDefault: boolean;
+        }
     >();
     for (const info of paramInfos) {
         if (info.name) paramByName.set(info.name, info);
         if (info.objectProps) {
             for (const [key, local] of info.objectProps) {
-                destructuredByKey.set(key, { index: info.index, local });
+                destructuredByKey.set(key, {
+                    index: info.index,
+                    local,
+                    hasDefault: info.objectPropDefaults?.has(key) ?? false,
+                });
             }
         }
     }
@@ -426,6 +625,14 @@ export const resolveWrapperSignature = (input: {
     const params: Record<number, GrammarBinding> = {};
     const props: Record<string, GrammarBinding> = {};
     let optionsArg: number | undefined;
+    let optionsArgConflict = false;
+    const setOptionsArg = (idx: number) => {
+        if (optionsArg !== undefined && optionsArg !== idx) {
+            optionsArgConflict = true;
+        } else {
+            optionsArg = idx;
+        }
+    };
     let defaultSelection: "all" | "defaults" | undefined;
     const keep = new Set<string>();
     const keepTokens = new Set<string>();
@@ -521,7 +728,7 @@ export const resolveWrapperSignature = (input: {
         for (const c of candidateProps) {
             if (c.symbol === "selection" && !hasComponentOrAnatomy) continue;
             props[c.key] = c.symbol;
-            if (optionsArg === undefined) optionsArg = c.index;
+            setOptionsArg(c.index);
             locals.set(c.local, c.symbol);
         }
     }
@@ -551,7 +758,7 @@ export const resolveWrapperSignature = (input: {
                     continue;
                 }
                 props[propKey] = binding;
-                optionsArg = paramInfo.index;
+                setOptionsArg(paramInfo.index);
                 addMemberBinding(rootName, propKey, binding);
             } else {
                 const paramInfo = paramByName.get(target);
@@ -562,7 +769,7 @@ export const resolveWrapperSignature = (input: {
                     const destructured = destructuredByKey.get(target);
                     if (destructured) {
                         props[target] = binding;
-                        optionsArg = destructured.index;
+                        setOptionsArg(destructured.index);
                         locals.set(destructured.local, binding);
                     } else {
                         errors.push(
@@ -592,9 +799,7 @@ export const resolveWrapperSignature = (input: {
                 const destructured = destructuredByKey.get(key);
                 if (destructured) {
                     locals.set(destructured.local, binding);
-                    if (optionsArg === undefined) {
-                        optionsArg = destructured.index;
-                    }
+                    setOptionsArg(destructured.index);
                 } else {
                     const optIdx = explicitRule.optionsArg ?? 0;
                     const optParam = paramInfos[optIdx];
@@ -606,6 +811,7 @@ export const resolveWrapperSignature = (input: {
         }
         if (explicitRule.optionsArg !== undefined) {
             optionsArg = explicitRule.optionsArg;
+            optionsArgConflict = false;
         }
         if (explicitRule.defaultSelection !== undefined) {
             defaultSelection = explicitRule.defaultSelection;
@@ -613,6 +819,40 @@ export const resolveWrapperSignature = (input: {
         for (const c of explicitRule.keep ?? []) keep.add(c);
         for (const t of explicitRule.keepTokens ?? []) keepTokens.add(t);
         if (explicitRule.safe !== undefined) safe = explicitRule.safe;
+    }
+
+    // Soundness checks: unsupported defaults, conflicting object-argument indexes, or
+    // writes to bound parameters make the wrapper opaque so callers bail conservatively.
+    if (optionsArgConflict) {
+        opaque = true;
+    }
+    if (!opaque) {
+        for (const idxStr of Object.keys(params)) {
+            if (paramInfos[Number(idxStr)]?.hasDefault) {
+                opaque = true;
+                break;
+            }
+        }
+    }
+    if (!opaque && Object.keys(props).length > 0) {
+        const optInfo = paramInfos[optionsArg ?? 0];
+        if (optInfo?.hasDefault || optInfo?.objectDefaultNonEmpty) {
+            opaque = true;
+        } else {
+            for (const key of Object.keys(props)) {
+                if (destructuredByKey.get(key)?.hasDefault) {
+                    opaque = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (!opaque && hasWriteToBoundParam(fnNode, locals, memberProps)) {
+        opaque = true;
+    }
+    if (opaque) {
+        locals.clear();
+        memberProps.clear();
     }
 
     const hasAny =

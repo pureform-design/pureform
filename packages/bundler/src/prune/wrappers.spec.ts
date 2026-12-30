@@ -917,4 +917,378 @@ describe("Soundness regressions from review", () => {
 
         expect(result.usage).toBeUndefined();
     });
+
+    it("marks wrappers with default values on bound params or destructured props opaque", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(componentName: string, selection: () => Record<string, unknown> = () => ({ size: "lg" })) {
+                    return useClasses(componentName, selection);
+                }
+
+                export function App() {
+                    return useW("button");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("excludes TypeScript this parameters from wrapper argument indexes", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                import { tokenVar } from "@pureform/styling-web/theme-vars";
+
+                function useW(this: void, componentName: string, tokenPath: string) {
+                    return [useClasses(componentName), tokenVar(tokenPath)];
+                }
+
+                export function App() {
+                    return useW("button", "colors.primary");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button"]);
+        expect(result.manifestTokens?.keepTokens).toContain("colors.primary");
+    });
+
+    it("marks wrappers with props split across multiple object arguments opaque", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(
+                    { componentName }: { componentName: string },
+                    { selection }: { selection: () => Record<string, unknown> },
+                ) {
+                    return useClasses(componentName, selection);
+                }
+
+                export function App() {
+                    return useW({ componentName: "button" }, { selection: () => ({ size: "lg" }) });
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("omits exported wrapper metadata when a subpath has module-level Pureform effects", () => {
+        const root = makeFixture({
+            "package.json": JSON.stringify({
+                name: "@acme/with-effects",
+                exports: { ".": "./src/index.tsx" },
+            }),
+            "src/index.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                import { Badge } from "@pureform/solid-web/badge";
+
+                export const globalEl = <Badge />;
+
+                export function useW(componentName: string) {
+                    return useClasses(componentName);
+                }
+            `,
+        });
+
+        const scanned = scanPackageUsage({
+            root,
+            entries: { ".": "src/index.tsx" },
+        });
+        expect(scanned.manifest.exports["."]?.components).toContain("badge");
+        expect(scanned.manifest.exports["."]?.wrappers).toBeUndefined();
+    });
+
+    it("resolves exports of imported wrapper bindings (named and default)", () => {
+        const root = makeFixture({
+            "package.json": JSON.stringify({
+                name: "@acme/reexport-wrapper",
+                exports: { ".": "./src/index.ts" },
+            }),
+            "src/slots.ts": `
+                import { useClasses } from "@pureform/solid-web";
+                export function useW(componentName: string) {
+                    return useClasses(componentName);
+                }
+            `,
+            "src/index.ts": `
+                import { useW } from "./slots";
+                export { useW };
+                export default useW;
+            `,
+        });
+
+        const scanned = scanPackageUsage({
+            root,
+            entries: { ".": "src/index.ts" },
+        });
+        expect(scanned.manifest.exports["."]?.wrappers?.useW).toEqual({
+            params: { 0: "component" },
+        });
+        expect(scanned.manifest.exports["."]?.wrappers?.default).toEqual({
+            params: { 0: "component" },
+        });
+    });
+
+    it("tracks export name in barrel recursion guard for export * + aliased re-export", () => {
+        const root = makeFixture({
+            "src/slots.ts": `
+                import { useClasses } from "@pureform/solid-web";
+                export function useW(componentName: string) {
+                    return useClasses(componentName);
+                }
+            `,
+            "src/barrel.ts": `
+                export * from "./slots";
+                export { useW as custom } from "./slots";
+            `,
+            "src/App.tsx": `
+                import { custom } from "./barrel";
+                export function App() {
+                    return custom("button");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src/App.tsx"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button"]);
+    });
+
+    it("follows relative dynamic imports during Phase 1 discovery", () => {
+        const root = makeFixture({
+            "src/lazy.tsx": `
+                import { Button } from "@pureform/solid-web/button";
+                export default function Lazy() {
+                    return <Button />;
+                }
+            `,
+            "src/index.tsx": `
+                export const load = () => import("./lazy");
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src/index.tsx"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toContain("button");
+    });
+
+    it("marks wrapper opaque when a bound parameter is reassigned", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(componentName: string) {
+                    componentName = "button";
+                    return useClasses(componentName);
+                }
+
+                export function App() {
+                    return useW("card");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("resolves self-recursive calls inside named wrapper functions", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(componentName: string, again = true): unknown {
+                    if (again) return useW("button", false);
+                    return useClasses(componentName);
+                }
+
+                export function App() {
+                    return useW("card");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button", "card"]);
+    });
+
+    it("bails when a wrapper forwards a component param with a fixed selection to another wrapper", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function inner(componentName: string, selection: () => Record<string, unknown>) {
+                    return useClasses(componentName, selection);
+                }
+
+                function outer(componentName: string, selection: () => Record<string, unknown>) {
+                    return inner(componentName, () => ({ size: "lg" }));
+                }
+
+                export function App() {
+                    return outer("button", () => ({ size: "sm" }));
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("unions multiple selection bindings on the same wrapper", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(
+                    componentName: string,
+                    selection: () => Record<string, unknown>,
+                    pfSelection: () => Record<string, unknown>,
+                ) {
+                    return [useClasses(componentName, selection), useClasses(componentName, pfSelection)];
+                }
+
+                export function App() {
+                    return useW("button", () => ({ size: "lg" }), () => ({ size: "sm" }));
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button"]);
+        expect(result.usage?.variants?.button?.size).toEqual(["lg", "sm"]);
+    });
+
+    it("bails when an options object passed to a wrapper has a computed property key", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW({ componentName, selection }: { componentName: string; selection?: () => Record<string, unknown> }) {
+                    return useClasses(componentName, selection);
+                }
+
+                export function App(k: string) {
+                    return useW({ componentName: "button", [k]: () => ({ size: "lg" }) });
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("unwraps JSXExpressionContainer for registry and selection wrapper props", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { PureformProvider, useClasses } from "@pureform/solid-web";
+                import { registry } from "../.pureform";
+
+                function Box({ registry: reg, componentName, selection }: { registry: typeof registry; componentName: string; selection?: () => Record<string, unknown> }) {
+                    const cls = useClasses(componentName, selection);
+                    return <PureformProvider registry={reg}>{cls}</PureformProvider>;
+                }
+
+                export function App() {
+                    return <Box registry={registry} componentName="button" selection={() => ({ size: "lg" })} />;
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button"]);
+        expect(result.usage?.variants?.button?.size).toEqual(["lg"]);
+    });
+
+    it("merges compatible duplicate wrapper exports across multiple entry files", () => {
+        const root = makeFixture({
+            "package.json": JSON.stringify({
+                name: "@acme/multi-entry",
+                exports: { ".": "./src/a.tsx" },
+            }),
+            "src/a.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                import { Button } from "@pureform/solid-web/button";
+                export function useW(componentName: string) {
+                    return [<Button />, useClasses(componentName)];
+                }
+            `,
+            "src/b.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                import { Icon } from "@pureform/solid-web/icon";
+                export function useW(componentName: string) {
+                    return [<Icon />, useClasses(componentName)];
+                }
+            `,
+        });
+
+        const scanned = scanPackageUsage({
+            root,
+            entries: { ".": ["src/a.tsx", "src/b.tsx"] },
+        });
+        expect(scanned.manifest.exports["."]?.wrappers?.useW?.keep).toEqual(
+            expect.arrayContaining(["button", "icon"]),
+        );
+    });
 });

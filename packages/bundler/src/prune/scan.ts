@@ -1111,20 +1111,72 @@ const parseFilePhase1 = (
                 const local = (spec.local as Node).name as string;
                 const exported = (spec.exported as Node).name as string;
                 const fn = fnByLocalName.get(local);
-                if (fn && !fn.exportedNames.includes(exported)) {
-                    fn.exportedNames.push(exported);
+                if (fn) {
+                    if (!fn.exportedNames.includes(exported)) {
+                        fn.exportedNames.push(exported);
+                    }
+                } else {
+                    const localImp = bindings.localImports.get(local);
+                    if (localImp) {
+                        reexports.push({
+                            file: localImp.file,
+                            local: localImp.imported,
+                            exported,
+                        });
+                    }
                 }
             }
         } else if (stmt.type === "ExportDefaultDeclaration") {
             const decl = stmt.declaration as Node;
             if (decl.type === "Identifier") {
-                const fn = fnByLocalName.get(decl.name as string);
-                if (fn && !fn.exportedNames.includes("default")) {
-                    fn.exportedNames.push("default");
+                const local = decl.name as string;
+                const fn = fnByLocalName.get(local);
+                if (fn) {
+                    if (!fn.exportedNames.includes("default")) {
+                        fn.exportedNames.push("default");
+                    }
+                } else {
+                    const localImp = bindings.localImports.get(local);
+                    if (localImp) {
+                        reexports.push({
+                            file: localImp.file,
+                            local: localImp.imported,
+                            exported: "default",
+                        });
+                    }
                 }
             }
         }
     }
+
+    // Queue literal relative dynamic imports during Phase 1 so lazy-loaded local files
+    // are discovered before wrapper resolution.
+    const collectDynamicImports = (node: unknown): void => {
+        if (!node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+            for (const item of node) collectDynamicImports(item);
+            return;
+        }
+        const n = node as Node;
+        const type = n.type as string | undefined;
+        if (!type) return;
+        if (type.startsWith("TS") && !type.endsWith("Expression")) return;
+        if (type === "ImportExpression") {
+            const src = n.source as Node | undefined;
+            if (src?.type === "Literal" && typeof src.value === "string") {
+                const spec = src.value;
+                if (spec.startsWith(".") || isAbsolute(spec)) {
+                    const target = resolveRelative(file, spec);
+                    if (target && SCRIPT.test(target)) follow.push(target);
+                }
+            }
+        }
+        for (const [k, v] of Object.entries(n)) {
+            if (k === "type" || k === "typeAnnotation") continue;
+            if (v && typeof v === "object") collectDynamicImports(v);
+        }
+    };
+    collectDynamicImports(body);
 
     return {
         file,
@@ -1175,8 +1227,9 @@ const resolveAllWrappers = (
         exportName: string,
         visited = new Set<string>(),
     ): WrapperSignature | undefined => {
-        if (visited.has(file)) return undefined;
-        visited.add(file);
+        const visitKey = `${file}\0${exportName}`;
+        if (visited.has(visitKey)) return undefined;
+        visited.add(visitKey);
         const direct = exported.get(file)?.get(exportName);
         if (direct) return direct;
         const pf = parsedFiles.get(file);
@@ -1323,6 +1376,7 @@ const scanFilePhase2 = (
     interface WrapperFrame {
         readonly sig: WrapperSignature;
         readonly scopeDepth: number;
+        readonly selfName?: string;
     }
     const wrapperStack: WrapperFrame[] = [];
 
@@ -2022,9 +2076,20 @@ const scanFilePhase2 = (
         const node = unwrap(callee);
         if (node.type === "Identifier") {
             const name = node.name as string;
-            if (isShadowed(name)) return undefined;
-            const sig = activeWrappers.get(name);
-            return sig ? { sig, safeTarget: node } : undefined;
+            if (!isShadowed(name)) {
+                const sig = activeWrappers.get(name);
+                return sig ? { sig, safeTarget: node } : undefined;
+            }
+            for (let i = wrapperStack.length - 1; i >= 0; i--) {
+                const entry = wrapperStack[i]!;
+                if (
+                    entry.selfName === name &&
+                    !isShadowedBelow(name, entry.scopeDepth)
+                ) {
+                    return { sig: entry.sig, safeTarget: node };
+                }
+            }
+            return undefined;
         }
         if (
             node.type === "MemberExpression" &&
@@ -2044,8 +2109,17 @@ const scanFilePhase2 = (
     const resolveWrapperJsx = (name: Node): WrapperSignature | undefined => {
         if (name.type === "JSXIdentifier") {
             const local = name.name as string;
-            if (isShadowed(local)) return undefined;
-            return activeWrappers.get(local);
+            if (!isShadowed(local)) return activeWrappers.get(local);
+            for (let i = wrapperStack.length - 1; i >= 0; i--) {
+                const entry = wrapperStack[i]!;
+                if (
+                    entry.selfName === local &&
+                    !isShadowedBelow(local, entry.scopeDepth)
+                ) {
+                    return entry.sig;
+                }
+            }
+            return undefined;
         }
         if (
             name.type === "JSXMemberExpression" &&
@@ -2081,6 +2155,8 @@ const scanFilePhase2 = (
         if (sig.dynamicTokens) collector.dynamicTokens = true;
 
         const targetComponents: string[] = [];
+        let deferredComponentOrAnatomy = false;
+        let hasNonForwardedSelectionOrVariant = false;
         let hasSelection = false;
         let selectionResult: { listed: Map<string, Values>; rest: Values } = {
             listed: new Map(),
@@ -2108,6 +2184,9 @@ const scanFilePhase2 = (
                         );
                     }
                 } else {
+                    if (expr || jsxBooleanShorthand) {
+                        hasNonForwardedSelectionOrVariant = true;
+                    }
                     const existing = pairedVariants.get(binding.group);
                     pairedVariants.set(
                         binding.group,
@@ -2128,7 +2207,10 @@ const scanFilePhase2 = (
                     break;
                 }
                 case "component": {
-                    if (expr && boundParamKind(expr) === "component") break;
+                    if (expr && boundParamKind(expr) === "component") {
+                        deferredComponentOrAnatomy = true;
+                        break;
+                    }
                     const names = extractStaticStrings(expr);
                     if (!names || names.length === 0) {
                         collector.bails.push(
@@ -2140,7 +2222,10 @@ const scanFilePhase2 = (
                     break;
                 }
                 case "anatomy": {
-                    if (expr && boundParamKind(expr) === "anatomy") break;
+                    if (expr && boundParamKind(expr) === "anatomy") {
+                        deferredComponentOrAnatomy = true;
+                        break;
+                    }
                     const resolved = resolveAnatomyExpr(expr);
                     if (!resolved) {
                         collector.bails.push(
@@ -2157,21 +2242,38 @@ const scanFilePhase2 = (
                 }
                 case "selection": {
                     if (expr && boundParamKind(expr) === "selection") break;
-                    hasSelection = true;
                     const unwrapped = expr ? unwrap(expr) : undefined;
-                    if (
+                    const isNullish =
                         !unwrapped ||
                         (unwrapped.type === "Literal" &&
                             unwrapped.value === null) ||
                         (unwrapped.type === "Identifier" &&
-                            unwrapped.name === "undefined")
-                    ) {
-                        selectionResult = {
-                            listed: new Map(),
-                            rest: new Set(),
-                        };
+                            unwrapped.name === "undefined");
+                    if (!isNullish) {
+                        hasNonForwardedSelectionOrVariant = true;
+                    }
+                    const nextSel = isNullish
+                        ? {
+                              listed: new Map<string, Values>(),
+                              rest: new Set<string>(),
+                          }
+                        : selectionOf(unwrapped);
+                    if (!hasSelection) {
+                        hasSelection = true;
+                        selectionResult = nextSel;
                     } else {
-                        selectionResult = selectionOf(unwrapped);
+                        const mergedListed = new Map(selectionResult.listed);
+                        for (const [group, values] of nextSel.listed) {
+                            const existing = mergedListed.get(group);
+                            mergedListed.set(
+                                group,
+                                existing ? union(existing, values) : values,
+                            );
+                        }
+                        selectionResult = {
+                            listed: mergedListed,
+                            rest: union(selectionResult.rest, nextSel.rest),
+                        };
                     }
                     break;
                 }
@@ -2206,6 +2308,13 @@ const scanFilePhase2 = (
                     break;
                 }
             }
+        }
+
+        if (deferredComponentOrAnatomy && hasNonForwardedSelectionOrVariant) {
+            collector.bails.push(
+                `${shown} passes a fixed selection to ${sig.name} for a forwarded component, which the scan can't follow`,
+            );
+            return;
         }
 
         for (const comp of targetComponents) {
@@ -2254,20 +2363,22 @@ const scanFilePhase2 = (
                 (optArg.type === "Identifier" && optArg.name === "undefined");
             if (optArg && optArg.type === "ObjectExpression") {
                 const propMap = new Map<string, Node>();
-                let hasSpread = false;
+                let hasDynamicProp = false;
                 for (const prop of optArg.properties as Node[]) {
                     if (prop.type !== "Property") {
-                        hasSpread = true;
+                        hasDynamicProp = true;
                         continue;
                     }
                     const key = propertyName(prop);
-                    if (key !== undefined) {
+                    if (key === undefined) {
+                        hasDynamicProp = true;
+                    } else {
                         propMap.set(key, prop.value as Node);
                     }
                 }
-                if (hasSpread) {
+                if (hasDynamicProp) {
                     collector.bails.push(
-                        `${shown} spreads options into wrapper ${sig.name}, which the scan can't follow`,
+                        `${shown} passes dynamic options into wrapper ${sig.name}, which the scan can't follow`,
                     );
                     return;
                 }
@@ -2303,6 +2414,12 @@ const scanFilePhase2 = (
             const val = attr.value as Node | null;
             if (val === null) {
                 propMap.set(propName, { expr: undefined, shorthand: true });
+            } else if (val.type === "JSXExpressionContainer") {
+                const expr = val.expression as Node;
+                propMap.set(propName, {
+                    expr: expr.type === "JSXEmptyExpression" ? undefined : expr,
+                    shorthand: false,
+                });
             } else {
                 propMap.set(propName, { expr: val, shorthand: false });
             }
@@ -3126,9 +3243,14 @@ const scanFilePhase2 = (
                 const wrapperSig = localWrappersByNode.get(node);
                 scopeStack.push(frame);
                 if (wrapperSig) {
+                    const selfName =
+                        node.id && (node.id as Node).type === "Identifier"
+                            ? ((node.id as Node).name as string)
+                            : undefined;
                     wrapperStack.push({
                         sig: wrapperSig,
                         scopeDepth: scopeStack.length - 1,
+                        ...(selfName !== undefined && { selfName }),
                     });
                 }
                 try {
@@ -3459,11 +3581,27 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         }
     }
 
-    const exportedWrappers: Record<string, UsageManifestWrapper> = {};
+    const sameWrapperBindings = (
+        a: WrapperSignature,
+        b: WrapperSignature,
+    ): boolean =>
+        a.optionsArg === b.optionsArg &&
+        a.defaultSelection === b.defaultSelection &&
+        a.safe === b.safe &&
+        a.opaque === b.opaque &&
+        JSON.stringify(a.params) === JSON.stringify(b.params) &&
+        JSON.stringify(a.props) === JSON.stringify(b.props);
+
+    const exportedSigByName = new Map<string, WrapperSignature>();
+    const conflictedExports = new Set<string>();
     for (const entryFile of entryFiles) {
         for (const [expName, sig] of wrappers.resolveAllExports(entryFile)) {
-            if (exportedWrappers[expName]) continue;
-            if (wrapperHasExternalBody.has(sig)) continue;
+            if (conflictedExports.has(expName)) continue;
+            if (wrapperHasExternalBody.has(sig)) {
+                conflictedExports.add(expName);
+                exportedSigByName.delete(expName);
+                continue;
+            }
             const bodyComps = wrapperBodyComponents.get(sig);
             const mergedSig: WrapperSignature =
                 bodyComps && bodyComps.size > 0
@@ -3474,8 +3612,34 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
                           ].sort(),
                       }
                     : sig;
-            exportedWrappers[expName] = wrapperSignatureToManifest(mergedSig);
+            const prev = exportedSigByName.get(expName);
+            if (!prev) {
+                exportedSigByName.set(expName, mergedSig);
+            } else if (sameWrapperBindings(prev, mergedSig)) {
+                exportedSigByName.set(expName, {
+                    ...prev,
+                    keep: [
+                        ...new Set([...prev.keep, ...mergedSig.keep]),
+                    ].sort(),
+                    keepTokens: [
+                        ...new Set([
+                            ...prev.keepTokens,
+                            ...mergedSig.keepTokens,
+                        ]),
+                    ].sort(),
+                    dynamicTokens:
+                        prev.dynamicTokens || mergedSig.dynamicTokens,
+                });
+            } else {
+                conflictedExports.add(expName);
+                exportedSigByName.delete(expName);
+            }
         }
+    }
+
+    const exportedWrappers: Record<string, UsageManifestWrapper> = {};
+    for (const [expName, sig] of exportedSigByName) {
+        exportedWrappers[expName] = wrapperSignatureToManifest(sig);
     }
 
     const files = [...seen];

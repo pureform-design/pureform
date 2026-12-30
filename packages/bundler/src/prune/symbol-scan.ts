@@ -526,11 +526,13 @@ const parseModule = (
                     }
                 }
             }
-        } else if (
-            stmt.type === "ExportDefaultDeclaration" &&
-            !unwrapComponentFn(decl, bindings)
-        ) {
-            moduleEffectNodes.push(decl);
+        } else if (stmt.type === "ExportDefaultDeclaration") {
+            if (
+                decl.type !== "Identifier" &&
+                !unwrapComponentFn(decl, bindings)
+            ) {
+                moduleEffectNodes.push(decl);
+            }
         } else if (
             stmt.type !== "ExportAllDeclaration" &&
             stmt.type !== "ExportNamedDeclaration" &&
@@ -1713,16 +1715,22 @@ const analyzeBody = (
         }
         if (sig.safe) return;
         const components: string[] = [];
+        let deferredComponentOrAnatomy = false;
+        let hasNonForwardedSelectionOrVariant = false;
         const variantBindings: Array<{
             readonly group: string;
             readonly component?: string;
             readonly expr: Node | undefined;
         }> = [];
-        let selectionExpr: Node | undefined;
+        const selectionExprs: Node[] = [];
         let hasSelectionBinding = false;
 
         for (const { binding, expr } of entries) {
             if (typeof binding !== "string") {
+                if (expr && boundParamKind(expr)) continue;
+                if (!binding.component && expr) {
+                    hasNonForwardedSelectionOrVariant = true;
+                }
                 variantBindings.push({
                     group: binding.group,
                     ...(binding.component !== undefined && {
@@ -1741,7 +1749,10 @@ const analyzeBody = (
             }
             switch (binding) {
                 case "component": {
-                    if (boundParamKind(expr) === "component") break;
+                    if (boundParamKind(expr) === "component") {
+                        deferredComponentOrAnatomy = true;
+                        break;
+                    }
                     const names = extractStaticStrings(expr as AstNode);
                     if (!names) {
                         bail = true;
@@ -1750,13 +1761,18 @@ const analyzeBody = (
                     components.push(...names);
                     break;
                 }
-                case "selection":
+                case "selection": {
                     if (boundParamKind(expr) === "selection") break;
+                    hasNonForwardedSelectionOrVariant = true;
                     hasSelectionBinding = true;
-                    selectionExpr = expr;
+                    selectionExprs.push(expr);
                     break;
+                }
                 case "anatomy":
-                    if (boundParamKind(expr) === "anatomy") break;
+                    if (boundParamKind(expr) === "anatomy") {
+                        deferredComponentOrAnatomy = true;
+                        break;
+                    }
                     bail = true;
                     return;
                 case "registry":
@@ -1768,6 +1784,11 @@ const analyzeBody = (
                 case "indication":
                     break;
             }
+        }
+
+        if (deferredComponentOrAnatomy && hasNonForwardedSelectionOrVariant) {
+            bail = true;
+            return;
         }
 
         for (const vb of variantBindings) {
@@ -1807,37 +1828,47 @@ const analyzeBody = (
 
         if (components.length === 0) return;
 
-        const selObj = hasSelectionBinding
-            ? unwrapSelectionObject(selectionExpr)
-            : undefined;
         const selProps = new Map<string, StaticValues>();
         const selForwarded = new Map<string, string>();
-        let selValid = selObj !== undefined;
-        if (selObj) {
-            for (const prop of selObj.properties as Node[]) {
-                if (prop.type !== "Property" || prop.computed) {
+        let selValid = hasSelectionBinding && selectionExprs.length > 0;
+        if (selValid) {
+            for (const se of selectionExprs) {
+                const selObj = unwrapSelectionObject(se);
+                if (!selObj) {
                     selValid = false;
                     break;
                 }
-                const keyNode = prop.key as Node;
-                const keyName =
-                    keyNode.type === "Identifier"
-                        ? (keyNode.name as string)
-                        : keyNode.type === "Literal" &&
-                            typeof keyNode.value === "string"
-                          ? keyNode.value
-                          : undefined;
-                if (!keyName) {
-                    selValid = false;
-                    break;
+                for (const prop of selObj.properties as Node[]) {
+                    if (prop.type !== "Property" || prop.computed) {
+                        selValid = false;
+                        break;
+                    }
+                    const keyNode = prop.key as Node;
+                    const keyName =
+                        keyNode.type === "Identifier"
+                            ? (keyNode.name as string)
+                            : keyNode.type === "Literal" &&
+                                typeof keyNode.value === "string"
+                              ? keyNode.value
+                              : undefined;
+                    if (!keyName) {
+                        selValid = false;
+                        break;
+                    }
+                    const val = prop.value as Node;
+                    const fwd = propNameOf(val, propsCtx);
+                    if (fwd !== undefined) {
+                        selForwarded.set(keyName, fwd);
+                    } else {
+                        const vals = staticValues(val);
+                        const existing = selProps.get(keyName);
+                        selProps.set(
+                            keyName,
+                            existing ? unionValues(existing, vals) : vals,
+                        );
+                    }
                 }
-                const val = prop.value as Node;
-                const fwd = propNameOf(val, propsCtx);
-                if (fwd !== undefined) {
-                    selForwarded.set(keyName, fwd);
-                } else {
-                    selProps.set(keyName, staticValues(val));
-                }
+                if (!selValid) break;
             }
         }
 
@@ -2916,12 +2947,20 @@ const analyzeBody = (
 };
 
 /** Scans exported component symbols for a library subpath's entry file(s). */
+export interface SubpathSymbolScanResult {
+    readonly symbols?: Readonly<Record<string, UsageManifestSymbol>>;
+    /** True when any reachable module in the subpath has module-level Pureform effects,
+     *  side-effect imports, or failed to parse. When true, per-export metadata (both
+     *  `symbols` and `wrappers`) must be omitted so consumers keep the subpath union. */
+    readonly hasModuleEffects: boolean;
+}
+
 export const scanSubpathSymbols = (
     entryFiles: readonly string[],
     isPureformPackage: (specifier: string, importer: string) => boolean,
     keep: readonly string[] = [],
     grammar?: ScannerGrammarOptions,
-): Readonly<Record<string, UsageManifestSymbol>> | undefined => {
+): SubpathSymbolScanResult => {
     const cache = new Map<string, ParsedModule | null>();
     const helperCache = new Map<string, BucketState>();
     const moduleEffectCache = new Map<string, BucketState | null>();
@@ -2968,7 +3007,7 @@ export const scanSubpathSymbols = (
         if (visitedModules.has(current)) continue;
         visitedModules.add(current);
         const currentMod = parseModule(current, cache, isPureformPackage);
-        if (!currentMod) return undefined;
+        if (!currentMod) return { hasModuleEffects: true };
         for (const dep of currentMod.localDependencies) {
             if (!visitedModules.has(dep)) moduleStack.push(dep);
         }
@@ -2983,9 +3022,9 @@ export const scanSubpathSymbols = (
 
     for (const file of visitedModules) {
         const currentMod = cache.get(file);
-        if (!currentMod) return undefined;
+        if (!currentMod) return { hasModuleEffects: true };
         const eff = getModuleEffects(currentMod);
-        if (!eff || hasModuleEffects(eff)) return undefined;
+        if (!eff || hasModuleEffects(eff)) return { hasModuleEffects: true };
     }
 
     const allExports = new Map<string, ResolvedExport>();
@@ -3053,5 +3092,8 @@ export const scanSubpathSymbols = (
         }
     }
 
-    return Object.keys(symbols).length > 0 ? symbols : undefined;
+    return {
+        ...(Object.keys(symbols).length > 0 && { symbols }),
+        hasModuleEffects: false,
+    };
 };

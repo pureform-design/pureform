@@ -88,16 +88,12 @@ const isIsolatedStoreSymlink = (pkgDir: string): boolean => {
     }
 };
 
-const readDeclaredDeps = (
-    dir: string,
-    cache: Map<string, ReadonlySet<string> | null>,
-): ReadonlySet<string> | null => {
-    if (cache.has(dir)) return cache.get(dir) ?? null;
-    const pkgPath = join(dir, "package.json");
-    if (!existsSync(pkgPath)) {
-        cache.set(dir, null);
-        return null;
-    }
+const readPackageDeps = (
+    pkgDir: string,
+    includeDev: boolean,
+): readonly string[] | null => {
+    const pkgPath = join(pkgDir, "package.json");
+    if (!existsSync(pkgPath)) return null;
     try {
         const json = JSON.parse(readFileSync(pkgPath, "utf8")) as {
             dependencies?: Record<string, string>;
@@ -105,44 +101,111 @@ const readDeclaredDeps = (
             optionalDependencies?: Record<string, string>;
             peerDependencies?: Record<string, string>;
         };
-        const declared = new Set<string>();
-        for (const section of [
-            json.dependencies,
-            json.devDependencies,
-            json.optionalDependencies,
-            json.peerDependencies,
-        ]) {
+        const sections = includeDev
+            ? [
+                  json.dependencies,
+                  json.devDependencies,
+                  json.optionalDependencies,
+                  json.peerDependencies,
+              ]
+            : [
+                  json.dependencies,
+                  json.optionalDependencies,
+                  json.peerDependencies,
+              ];
+        const deps: string[] = [];
+        for (const section of sections) {
             if (!section || typeof section !== "object") continue;
-            for (const dep of Object.keys(section)) declared.add(dep);
+            for (const dep of Object.keys(section)) deps.push(dep);
         }
-        cache.set(dir, declared);
-        return declared;
+        return deps;
     } catch {
+        return null;
+    }
+};
+
+const resolveInstalledPkgDir = (
+    fromDir: string,
+    stopAt: string,
+    depName: string,
+): string | null => {
+    let dir = resolve(fromDir);
+    const limit = resolve(stopAt);
+    for (;;) {
+        const candidate = join(dir, "node_modules", depName);
+        if (existsSync(join(candidate, "package.json"))) return candidate;
+        if (dir === limit) return null;
+        const parent = dirname(dir);
+        if (parent === dir) return null;
+        dir = parent;
+    }
+};
+
+/** Returns all package names declared directly by `dir/package.json` or transitively by
+ *  any installed dependency reachable from `dir`. Returns `null` when `dir/package.json`
+ *  cannot be read, signaling that callers should not filter symlinks in `dir`. */
+const readReachableDeps = (
+    dir: string,
+    cache: Map<string, ReadonlySet<string> | null>,
+): ReadonlySet<string> | null => {
+    if (cache.has(dir)) return cache.get(dir) ?? null;
+    const direct = readPackageDeps(dir, true);
+    if (direct === null) {
         cache.set(dir, null);
         return null;
     }
+    const reachable = new Set<string>(direct);
+    const visitedDirs = new Set<string>();
+    const queue: Array<{ readonly pkgDir: string; readonly fromDir: string }> =
+        [];
+    for (const dep of direct) {
+        const resolved = resolveInstalledPkgDir(dir, dir, dep);
+        if (resolved) queue.push({ pkgDir: resolved, fromDir: resolved });
+    }
+    while (queue.length > 0) {
+        const { pkgDir } = queue.pop()!;
+        let real: string;
+        try {
+            real = realpathSync(pkgDir);
+        } catch {
+            continue;
+        }
+        if (visitedDirs.has(real)) continue;
+        visitedDirs.add(real);
+        const transitive = readPackageDeps(real, false);
+        if (!transitive) continue;
+        for (const dep of transitive) {
+            reachable.add(dep);
+            const next =
+                resolveInstalledPkgDir(real, dirname(real), dep) ??
+                resolveInstalledPkgDir(dir, dir, dep);
+            if (next) queue.push({ pkgDir: next, fromDir: next });
+        }
+    }
+    cache.set(dir, reachable);
+    return reachable;
 };
 
 /** The installed packages among `names`, found as Node finds them from `root`: the nearest
  *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out.
  *  Orphaned symlinks into an isolated package store (`.bun/` or `.pnpm/`) that are not
- *  declared in the directory's `package.json` are skipped. */
+ *  reachable from `dir/package.json` or its installed dependencies are skipped. */
 export const findInstalled = (
     root: string,
     names: readonly string[] = CORE_PACKAGES,
 ): InstalledPackage[] => {
     const found: InstalledPackage[] = [];
-    const declaredCache = new Map<string, ReadonlySet<string> | null>();
+    const reachableCache = new Map<string, ReadonlySet<string> | null>();
     for (const name of names) {
         let dir = resolve(root);
         for (;;) {
             const pkgDir = join(dir, "node_modules", name);
             const manifest = join(pkgDir, "package.json");
             if (existsSync(manifest)) {
-                const declared = isIsolatedStoreSymlink(pkgDir)
-                    ? readDeclaredDeps(dir, declaredCache)
+                const reachable = isIsolatedStoreSymlink(pkgDir)
+                    ? readReachableDeps(dir, reachableCache)
                     : null;
-                if (declared === null || declared.has(name)) {
+                if (reachable === null || reachable.has(name)) {
                     const json = JSON.parse(readFileSync(manifest, "utf8")) as {
                         version?: string;
                         peerDependencies?: Record<string, string>;

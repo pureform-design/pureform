@@ -393,7 +393,7 @@ export const scanPackageUsage = (
                 : scanned.usage;
 
         const absEntries = include.map((entryPath) => resolve(root, entryPath));
-        const symbols = scanSubpathSymbols(
+        const symbolScan = scanSubpathSymbols(
             absEntries,
             (specifier, importer) =>
                 resolver.isPureformPackage(specifier, importer),
@@ -412,8 +412,9 @@ export const scanPackageUsage = (
             }),
             ...(tokens && { tokens }),
             ...(packages.size > 0 && { packages: [...packages].sort() }),
-            ...(symbols && { symbols }),
-            ...(scanned.wrappers &&
+            ...(symbolScan.symbols && { symbols: symbolScan.symbols }),
+            ...(!symbolScan.hasModuleEffects &&
+                scanned.wrappers &&
                 Object.keys(scanned.wrappers).length > 0 && {
                     wrappers: scanned.wrappers,
                 }),
