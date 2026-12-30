@@ -2537,7 +2537,6 @@ const scanFilePhase2 = (
                 if (
                     bindings.externalImportIds.has(local) ||
                     (!activeWrappers.has(local) &&
-                        !activeWrapperNamespaces.has(local) &&
                         (bindings.localImports.has(local) ||
                             bindings.localNamespaces.has(local) ||
                             nonWrapperLocalDecls.has(local)))
@@ -2805,8 +2804,7 @@ const scanFilePhase2 = (
             ) {
                 wholeEntry(name.value);
             } else if (args[1] && boundParamKind(args[1]) === "selection") {
-                recordBodyComponent(name.value);
-                collector.use(name.value, new Map(), new Set());
+                wholeEntry(name.value);
             } else {
                 const { listed, rest } = selectionOf(args[1]);
                 recordBodyComponent(name.value);
@@ -2886,7 +2884,7 @@ const scanFilePhase2 = (
                 selectionVal && boundParamKind(selectionVal) === "selection"
                     ? {
                           listed: new Map<string, Values>(),
-                          rest: new Set<string>() as Values,
+                          rest: ALL as Values,
                       }
                     : selectionVal
                       ? selectionOf(selectionVal)

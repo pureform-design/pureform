@@ -1547,4 +1547,107 @@ describe("Soundness regressions from review", () => {
         });
         expect(result.usage).toBeUndefined();
     });
+
+    it("marks wrapper opaque when a loop declaration default expression writes to a bound parameter", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(componentName: string) {
+                    for (const { x = (componentName = "button") } of [{} as { x?: string }]) {
+                        void x;
+                    }
+                    return useClasses(componentName);
+                }
+
+                export function App() {
+                    return useW("card");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("marks exported wrapper opaque when its JSX body renders a non-wrapper member from a namespace that also exports a wrapper", () => {
+        const root = makeFixture({
+            "package.json": JSON.stringify({
+                name: "@acme/ns-mixed",
+                exports: { ".": "./src/index.tsx" },
+            }),
+            "src/helpers.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                export function Helper() {
+                    return <button class={String(useClasses("button"))} />;
+                }
+                export function unrelated(componentName: string) {
+                    return useClasses(componentName);
+                }
+            `,
+            "src/index.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                import * as W from "./helpers";
+
+                export function Plain() {
+                    return <div />;
+                }
+
+                export function Outer({ componentName }: { componentName: string }) {
+                    const cls = useClasses(componentName);
+                    return (
+                        <div class={String(cls)}>
+                            <W.Helper />
+                        </div>
+                    );
+                }
+            `,
+        });
+
+        const scanned = scanPackageUsage({
+            root,
+            entries: { ".": "src/index.tsx" },
+        });
+        expect(scanned.manifest.exports["."]?.wrappers?.Outer).toEqual({
+            opaque: true,
+        });
+    });
+
+    it("retains all variants for fixed body targets that receive a forwarded selection parameter", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function usePair(
+                    componentName: string,
+                    selection: () => Record<string, unknown>,
+                ) {
+                    return [
+                        useClasses(componentName, selection),
+                        useClasses("button", selection),
+                    ];
+                }
+
+                export function App() {
+                    return usePair("card", () => ({ size: "lg" }));
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button", "card"]);
+        expect(result.usage?.variants?.card).toEqual({ size: ["lg"], "*": [] });
+        // Fixed target "button" must retain all variants rather than only defaults.
+        expect(result.usage?.variants?.button).toBeUndefined();
+    });
 });

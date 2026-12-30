@@ -541,6 +541,10 @@ const hasWriteToBoundParam = (
                 }
                 walk(n.right);
                 shadowedStack.push(scope);
+                for (const decl of (left.declarations as AstNode[]) ?? []) {
+                    walk(decl.id);
+                    if (decl.init) walk(decl.init);
+                }
                 walk(n.body);
                 shadowedStack.pop();
                 return;
@@ -578,6 +582,7 @@ const hasWriteToBoundParam = (
                 frame.add((n.id as AstNode).name as string);
             }
             shadowedStack.push(frame);
+            for (const p of (n.params as AstNode[]) ?? []) walk(p);
             walk(n.body);
             shadowedStack.pop();
             return;
@@ -585,6 +590,7 @@ const hasWriteToBoundParam = (
             const frame = new Set<string>();
             if (n.param) collectPatternIdNames(n.param, frame);
             shadowedStack.push(frame);
+            if (n.param) walk(n.param);
             walk(n.body);
             shadowedStack.pop();
             return;
