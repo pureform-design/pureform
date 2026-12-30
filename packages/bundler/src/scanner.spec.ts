@@ -1122,6 +1122,18 @@ describe("pureformScanner Vite plugin", () => {
                     return <>{props.show && <Checkbox />}</>;
                 }
 
+                export function ObjectAssignMutatedProp(props: { show?: boolean }) {
+                    Object.assign(props, { show: true });
+                    return <>{props.show && <Checkbox />}</>;
+                }
+
+                export function ParamInitWriteProp({
+                    show,
+                    init = ((show = true), 1),
+                }: { show?: boolean; init?: number }) {
+                    return <>{init && show && <Checkbox />}</>;
+                }
+
                 export function ParamDefault({ icon = <Icon /> }: { icon?: any }) {
                     return <Text>{icon}</Text>;
                 }
@@ -1154,6 +1166,14 @@ describe("pureformScanner Vite plugin", () => {
             coreSymbols?.["DestructuredMutatedProp"]?.always.components,
         ).toContain("checkbox");
         expect(coreSymbols?.["DestructuredMutatedProp"]?.when).toBeUndefined();
+        expect(
+            coreSymbols?.["ObjectAssignMutatedProp"]?.always.components,
+        ).toContain("checkbox");
+        expect(coreSymbols?.["ObjectAssignMutatedProp"]?.when).toBeUndefined();
+        expect(
+            coreSymbols?.["ParamInitWriteProp"]?.always.components,
+        ).toContain("checkbox");
+        expect(coreSymbols?.["ParamInitWriteProp"]?.when).toBeUndefined();
         expect(coreSymbols?.["ParamDefault"]?.always.components).toEqual([
             "button",
             "icon",
@@ -1203,5 +1223,29 @@ describe("pureformScanner Vite plugin", () => {
         expect(collisionSymbols?.["OnlyB"]?.always.components).toEqual([
             "icon",
         ]);
+
+        // 4. Deep diamond DAG of local helpers memoizes completed analyses without exponential blowup
+        const dagLines = [
+            `import { Icon } from "@pureform/solid-web/icon";`,
+            `const H0 = () => <Icon />;`,
+        ];
+        for (let i = 1; i <= 20; i++) {
+            dagLines.push(
+                `const H${i} = (flag?: boolean) => (flag ? <H${i - 1} /> : <H${i - 1} />);`,
+            );
+        }
+        dagLines.push(`export const Root = () => <H20 />;`);
+        const dagRoot = makeDir({
+            "src/index.tsx": dagLines.join("\n"),
+        });
+        const dagStart = performance.now();
+        const dag = scanPackageUsage({
+            root: dagRoot,
+            entries: { ".": "src/index.tsx" },
+        });
+        expect(
+            dag.manifest.exports["."]?.symbols?.["Root"]?.always.components,
+        ).toEqual(["icon"]);
+        expect(performance.now() - dagStart).toBeLessThan(1000);
     });
 });

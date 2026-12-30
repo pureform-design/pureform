@@ -970,6 +970,54 @@ describe("conditional built-in component usage", () => {
         expect([...multilineWhitespace.usage!.components].sort()).toEqual([
             "text",
         ]);
+
+        // Multiline JSX text normalizes to "hello" for equals(children, ["hello"])
+        const eqManifest = JSON.stringify({
+            schemaVersion: 1,
+            exports: {
+                ".": {
+                    components: ["icon", "text"],
+                    symbols: {
+                        Panel: {
+                            always: { components: ["text"] },
+                            when: [
+                                {
+                                    when: {
+                                        kind: "equals",
+                                        prop: "children",
+                                        values: ["hello"],
+                                    },
+                                    use: { components: ["icon"] },
+                                },
+                            ],
+                            full: { components: ["icon", "text"] },
+                        },
+                    },
+                },
+            },
+        });
+        const multilineTextRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": eqManifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => (
+                    <Panel>
+                        hello
+                    </Panel>
+                );
+            `,
+        });
+        const multilineText = findUsage(
+            multilineTextRoot,
+            join(multilineTextRoot, ".pureform"),
+            {},
+        );
+        expect([...multilineText.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
     });
 
     it("resets exactFalse and exactFalsy when duplicate JSX attributes override earlier ones", () => {

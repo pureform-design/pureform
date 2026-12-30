@@ -87,6 +87,40 @@ export const isDefinitelyFalsy = (node: AstNode): boolean => {
     }
 };
 
+/** Normalizes JSX text the same way React/Babel/TypeScript JSX compilers do:
+ *  strips leading whitespace on non-first lines, trailing whitespace on non-last lines,
+ *  drops empty lines, and joins remaining lines with a single space while preserving
+ *  single-line whitespace-only text. */
+export const normalizeJsxText = (value: string): string => {
+    const lines = value.split(/\r\n|\n|\r/);
+    let lastNonEmptyLine = 0;
+    for (let i = 0; i < lines.length; i++) {
+        if (/[^ \t]/.test(lines[i]!)) {
+            lastNonEmptyLine = i;
+        }
+    }
+    let out = "";
+    for (let i = 0; i < lines.length; i++) {
+        const isFirstLine = i === 0;
+        const isLastLine = i === lines.length - 1;
+        const isLastNonEmptyLine = i === lastNonEmptyLine;
+        let trimmed = lines[i]!.replace(/\t/g, " ");
+        if (!isFirstLine) {
+            trimmed = trimmed.replace(/^[ ]+/, "");
+        }
+        if (!isLastLine) {
+            trimmed = trimmed.replace(/[ ]+$/, "");
+        }
+        if (trimmed) {
+            if (!isLastNonEmptyLine) {
+                trimmed += " ";
+            }
+            out += trimmed;
+        }
+    }
+    return out;
+};
+
 /** Evaluates a static `UsagePropPredicate` against a JSX call site.
  *  Always errs on the conservative side (`true`) for spreads and non-static expressions. */
 export const evaluatePropPredicate = (

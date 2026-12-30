@@ -37,6 +37,7 @@ import {
     evaluatePropPredicate,
     isDefinitelyFalse,
     isDefinitelyFalsy,
+    normalizeJsxText,
 } from "./predicates";
 import type { JsxCallSite, StaticValues } from "./predicates";
 
@@ -1230,11 +1231,7 @@ const scanFile = (
         if (!children || children.length === 0) return;
         const effective = children.filter((child) => {
             if (child.type === "JSXText") {
-                const value = child.value as string;
-                return (
-                    value !== "" &&
-                    !(value.trim() === "" && /[\r\n]/.test(value))
-                );
+                return normalizeJsxText(child.value as string) !== "";
             }
             if (child.type === "JSXExpressionContainer") {
                 return (child.expression as Node).type !== "JSXEmptyExpression";
@@ -1253,7 +1250,10 @@ const scanFile = (
                 return;
             }
             if (only.type === "JSXText") {
-                props.set("children", new Set([only.value as string]));
+                props.set(
+                    "children",
+                    new Set([normalizeJsxText(only.value as string)]),
+                );
                 return;
             }
         }

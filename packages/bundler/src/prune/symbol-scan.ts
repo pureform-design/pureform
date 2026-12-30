@@ -27,6 +27,7 @@ import {
     evaluatePropPredicate,
     isDefinitelyFalse,
     isDefinitelyFalsy,
+    normalizeJsxText,
 } from "./predicates";
 import type { StaticValues } from "./predicates";
 
@@ -741,7 +742,11 @@ const mergeBuckets = (target: BucketState, source: BucketState) => {
             const existing = targetEntry.get(group);
             targetEntry.set(
                 group,
-                existing ? unionValues(existing, values) : values,
+                existing
+                    ? unionValues(existing, values)
+                    : values === ALL
+                      ? ALL
+                      : new Set(values),
             );
         }
     }
@@ -927,6 +932,7 @@ const collectPropsContext = (
     // Scan top-level statements of a BlockStatement for `splitProps(props, ...)` and
     // `const { a, b } = props` destructuring.
     const recognizedDeclarators = new Set<Node>();
+    const recognizedSplitPropsCalls = new Set<Node>();
     const body = fn.body as Node;
     if (body.type === "BlockStatement") {
         for (const stmt of body.body as Node[]) {
@@ -970,6 +976,7 @@ const collectPropsContext = (
                         propsAliases.has(unwrap(firstArg).name as string)
                     ) {
                         recognizedDeclarators.add(decl);
+                        recognizedSplitPropsCalls.add(init);
                         for (const elem of (decl.id as Node)
                             .elements as (Node | null)[]) {
                             if (elem?.type === "Identifier") {
@@ -1039,6 +1046,15 @@ const collectPropsContext = (
         } else if (type === "VariableDeclarator") {
             if (!recognizedDeclarators.has(n)) {
                 collectPatternIds(n.id);
+                if (n.init) {
+                    const init = unwrap(n.init as Node);
+                    if (
+                        init.type === "Identifier" &&
+                        propsAliases.has(init.name as string)
+                    ) {
+                        unsafeNames.add(init.name as string);
+                    }
+                }
             }
         } else if (type === "AssignmentExpression") {
             let target = unwrap(n.left as Node);
@@ -1046,6 +1062,13 @@ const collectPropsContext = (
                 target = unwrap(target.object as Node);
             }
             collectPatternIds(target);
+            const rhs = unwrap(n.right as Node);
+            if (
+                rhs.type === "Identifier" &&
+                propsAliases.has(rhs.name as string)
+            ) {
+                unsafeNames.add(rhs.name as string);
+            }
         } else if (type === "UpdateExpression") {
             let target = unwrap(n.argument as Node);
             while (target.type === "MemberExpression") {
@@ -1058,12 +1081,53 @@ const collectPropsContext = (
                 target = unwrap(target.object as Node);
             }
             collectPatternIds(target);
+        } else if (
+            (type === "CallExpression" || type === "NewExpression") &&
+            !recognizedSplitPropsCalls.has(n)
+        ) {
+            for (const arg of (n.arguments as Node[]) ?? []) {
+                const unwrappedArg = unwrap(arg);
+                if (
+                    unwrappedArg.type === "Identifier" &&
+                    propsAliases.has(unwrappedArg.name as string)
+                ) {
+                    unsafeNames.add(unwrappedArg.name as string);
+                }
+            }
         }
         for (const [k, v] of Object.entries(n)) {
             if (k === "type" || k === "start" || k === "end") continue;
             scanUnsafe(v);
         }
     };
+    const scanParamDefaults = (pattern: unknown) => {
+        if (!pattern || typeof pattern !== "object") return;
+        const p = pattern as Node;
+        if (p.type === "AssignmentPattern") {
+            scanParamDefaults(p.left);
+            scanUnsafe(p.right);
+        } else if (p.type === "ObjectPattern") {
+            for (const prop of (p.properties as Node[]) ?? []) {
+                if (prop.type === "Property") {
+                    if (prop.computed) {
+                        scanUnsafe(prop.key);
+                    }
+                    scanParamDefaults(prop.value);
+                } else if (prop.type === "RestElement") {
+                    scanParamDefaults(prop.argument);
+                }
+            }
+        } else if (p.type === "ArrayPattern") {
+            for (const el of (p.elements as unknown[]) ?? []) {
+                scanParamDefaults(el);
+            }
+        } else if (p.type === "RestElement") {
+            scanParamDefaults(p.argument);
+        }
+    };
+    for (const param of (fn.params as Node[]) ?? []) {
+        scanParamDefaults(param);
+    }
     scanUnsafe(body);
     for (const name of unsafeNames) {
         propsAliases.delete(name);
@@ -1090,6 +1154,7 @@ const analyzeComponent = (
     isPureformPackage: (specifier: string, importer: string) => boolean,
     keep: readonly string[],
     activeStack: Set<string>,
+    helperCache: Map<string, BucketState>,
     moduleEffects?: BucketState,
 ): AnalyzedSymbol | undefined =>
     analyzeBody(
@@ -1100,6 +1165,7 @@ const analyzeComponent = (
         isPureformPackage,
         keep,
         activeStack,
+        helperCache,
         (fn.params as Node[]) ?? [],
         moduleEffects,
     );
@@ -1112,6 +1178,7 @@ const analyzeBody = (
     isPureformPackage: (specifier: string, importer: string) => boolean,
     keep: readonly string[],
     activeStack: Set<string>,
+    helperCache: Map<string, BucketState>,
     paramNodes: readonly Node[] = [],
     moduleEffects?: BucketState,
     moduleLevel = false,
@@ -1287,6 +1354,12 @@ const analyzeBody = (
             }
             const targetFn = unwrapComponentFn(declNode, implMod.bindings);
             if (targetFn) {
+                const cacheKey = `${implMod.file}\0${declNode.start}:${declNode.end}\0fn`;
+                const cached = helperCache.get(cacheKey);
+                if (cached) {
+                    mergeBuckets(bucket, cached);
+                    return;
+                }
                 const child = analyzeComponent(
                     implMod,
                     targetFn,
@@ -1294,11 +1367,13 @@ const analyzeBody = (
                     isPureformPackage,
                     [],
                     activeStack,
+                    helperCache,
                 );
                 if (!child) {
                     bail = true;
                     return;
                 }
+                helperCache.set(cacheKey, child.fullBucket);
                 mergeBuckets(bucket, child.fullBucket);
                 return;
             }
@@ -1313,6 +1388,12 @@ const analyzeBody = (
                     ? (declNode.init as Node | undefined)
                     : declNode;
             if (exprNode) {
+                const cacheKey = `${implMod.file}\0${declNode.start}:${declNode.end}\0expr`;
+                const cached = helperCache.get(cacheKey);
+                if (cached) {
+                    mergeBuckets(bucket, cached);
+                    return;
+                }
                 const child = analyzeBody(
                     implMod,
                     exprNode,
@@ -1321,11 +1402,13 @@ const analyzeBody = (
                     isPureformPackage,
                     [],
                     activeStack,
+                    helperCache,
                 );
                 if (!child) {
                     bail = true;
                     return;
                 }
+                helperCache.set(cacheKey, child.fullBucket);
                 mergeBuckets(bucket, child.fullBucket);
             }
         } finally {
@@ -1576,10 +1659,8 @@ const analyzeBody = (
                 const jsxChildren = ((n.children as Node[]) ?? []).filter(
                     (child) => {
                         if (child.type === "JSXText") {
-                            const value = child.value as string;
                             return (
-                                value !== "" &&
-                                !(value.trim() === "" && /[\r\n]/.test(value))
+                                normalizeJsxText(child.value as string) !== ""
                             );
                         }
                         if (child.type === "JSXExpressionContainer") {
@@ -1613,7 +1694,9 @@ const analyzeBody = (
                         } else if (only.type === "JSXText") {
                             props.set(
                                 "children",
-                                new Set([only.value as string]),
+                                new Set([
+                                    normalizeJsxText(only.value as string),
+                                ]),
                             );
                         } else {
                             props.set("children", ALL);
@@ -1904,6 +1987,7 @@ export const scanSubpathSymbols = (
     keep: readonly string[] = [],
 ): Readonly<Record<string, UsageManifestSymbol>> | undefined => {
     const cache = new Map<string, ParsedModule | null>();
+    const helperCache = new Map<string, BucketState>();
     const moduleEffectCache = new Map<string, BucketState | null>();
     const getModuleEffects = (mod: ParsedModule): BucketState | null => {
         if (moduleEffectCache.has(mod.file)) {
@@ -1926,6 +2010,7 @@ export const scanSubpathSymbols = (
             isPureformPackage,
             [],
             new Set(),
+            helperCache,
             [],
             undefined,
             true,
@@ -1998,6 +2083,7 @@ export const scanSubpathSymbols = (
             isPureformPackage,
             keep,
             new Set([`${target.file}\0${name}`]),
+            helperCache,
         );
         if (analyzed) {
             symbols[name] = analyzed.symbol;
