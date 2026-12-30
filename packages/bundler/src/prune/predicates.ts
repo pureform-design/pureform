@@ -87,11 +87,10 @@ export const isDefinitelyFalsy = (node: AstNode): boolean => {
     }
 };
 
-/** Normalizes JSX text the same way React/Babel/TypeScript JSX compilers do:
- *  strips leading whitespace on non-first lines, trailing whitespace on non-last lines,
- *  drops empty lines, and joins remaining lines with a single space while preserving
- *  single-line whitespace-only text. */
-export const normalizeJsxText = (value: string): string => {
+const normalizeJsxTextWithTabMode = (
+    value: string,
+    replaceTabsWithSpace: boolean,
+): string => {
     const lines = value.split(/\r\n|\n|\r/);
     let lastNonEmptyLine = 0;
     for (let i = 0; i < lines.length; i++) {
@@ -104,12 +103,14 @@ export const normalizeJsxText = (value: string): string => {
         const isFirstLine = i === 0;
         const isLastLine = i === lines.length - 1;
         const isLastNonEmptyLine = i === lastNonEmptyLine;
-        let trimmed = lines[i]!.replace(/\t/g, " ");
+        let trimmed = replaceTabsWithSpace
+            ? lines[i]!.replace(/\t/g, " ")
+            : lines[i]!;
         if (!isFirstLine) {
-            trimmed = trimmed.replace(/^[ ]+/, "");
+            trimmed = trimmed.replace(/^[ \t]+/, "");
         }
         if (!isLastLine) {
-            trimmed = trimmed.replace(/[ ]+$/, "");
+            trimmed = trimmed.replace(/[ \t]+$/, "");
         }
         if (trimmed) {
             if (!isLastNonEmptyLine) {
@@ -119,6 +120,23 @@ export const normalizeJsxText = (value: string): string => {
         }
     }
     return out;
+};
+
+/** Normalizes JSX text using Babel's whitespace rules (stripping leading whitespace on
+ *  non-first lines, trailing whitespace on non-last lines, dropping empty lines, joining
+ *  remaining lines with a single space, and replacing tabs with spaces while preserving
+ *  single-line whitespace-only text). */
+export const normalizeJsxText = (value: string): string =>
+    normalizeJsxTextWithTabMode(value, true);
+
+/** Returns all compiler-normalized JSX text candidates for `value`.
+ *  Babel converts remaining tabs to spaces, whereas TypeScript preserves tabs inside
+ *  JSX text; returning both candidates keeps equality predicates sound under either compiler. */
+export const normalizeJsxTextCandidates = (value: string): Set<string> => {
+    const babel = normalizeJsxTextWithTabMode(value, true);
+    if (!value.includes("\t")) return new Set([babel]);
+    const ts = normalizeJsxTextWithTabMode(value, false);
+    return ts === babel ? new Set([babel]) : new Set([babel, ts]);
 };
 
 /** Evaluates a static `UsagePropPredicate` against a JSX call site.

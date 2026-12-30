@@ -28,6 +28,7 @@ import {
     isDefinitelyFalse,
     isDefinitelyFalsy,
     normalizeJsxText,
+    normalizeJsxTextCandidates,
 } from "./predicates";
 import type { StaticValues } from "./predicates";
 
@@ -1742,9 +1743,9 @@ const analyzeBody = (
                         } else if (only.type === "JSXText") {
                             props.set(
                                 "children",
-                                new Set([
-                                    normalizeJsxText(only.value as string),
-                                ]),
+                                normalizeJsxTextCandidates(
+                                    only.value as string,
+                                ),
                             );
                         } else {
                             props.set("children", ALL);

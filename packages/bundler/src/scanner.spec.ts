@@ -1271,4 +1271,44 @@ describe("pureformScanner Vite plugin", () => {
         ).toEqual(["icon"]);
         expect(performance.now() - dagStart).toBeLessThan(1000);
     });
+
+    it("keeps conditional rules matching either tab-preserving (TS) or space-normalized (Babel) JSX text", () => {
+        const libDir = makeDir({
+            "src/index.tsx": `
+                import { Icon } from "@pureform/solid-web/icon";
+                import { Checkbox } from "@pureform/solid-web/checkbox";
+                import { Text } from "@pureform/solid-web/text";
+                export const TabPanel = (props: { children?: string }) => (
+                    <>
+                        {props.children === "\\thello" && <Icon />}
+                        {props.children === " hello" && <Checkbox />}
+                        {props.children === "world" && <Text />}
+                    </>
+                );
+            `,
+        });
+        const { manifest } = scanPackageUsage({
+            root: libDir,
+            entries: { ".": "src/index.tsx" },
+        });
+
+        const appDir = makeDir({
+            "node_modules/tab-lib/package.json": JSON.stringify({
+                name: "tab-lib",
+                exports: { ".": "./index.js" },
+                pureform: { usage: "./pureform.usage.json" },
+            }),
+            "node_modules/tab-lib/pureform.usage.json": JSON.stringify(manifest),
+            "src/app.tsx": `
+                import { TabPanel } from "tab-lib";
+                export const App = () => <TabPanel>\thello</TabPanel>;
+            `,
+        });
+        const result = findUsage(appDir, join(appDir, ".pureform"), {});
+        expect(result.usage?.components).toEqual([
+            "checkbox",
+            "icon",
+            "ripple",
+        ]);
+    });
 });

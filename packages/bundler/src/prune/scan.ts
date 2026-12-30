@@ -38,6 +38,7 @@ import {
     isDefinitelyFalse,
     isDefinitelyFalsy,
     normalizeJsxText,
+    normalizeJsxTextCandidates,
 } from "./predicates";
 import type { JsxCallSite, StaticValues } from "./predicates";
 
@@ -1252,7 +1253,7 @@ const scanFile = (
             if (only.type === "JSXText") {
                 props.set(
                     "children",
-                    new Set([normalizeJsxText(only.value as string)]),
+                    normalizeJsxTextCandidates(only.value as string),
                 );
                 return;
             }
