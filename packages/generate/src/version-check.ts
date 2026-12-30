@@ -2,7 +2,7 @@
 // every installed binding's peer range must include it. A mismatch is what breaks builds, so
 // `generate` fails with the packages and the versions to install.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { compareVersions, isVersion, satisfies } from "./semver";
@@ -77,31 +77,86 @@ export interface InstalledPackage {
     readonly peerDependencies?: Readonly<Record<string, string>>;
 }
 
+const ISOLATED_STORE_SEGMENT = /(?:^|[\\/])\.(?:bun|pnpm)(?:[\\/]|$)/;
+
+const isIsolatedStoreSymlink = (pkgDir: string): boolean => {
+    try {
+        if (!lstatSync(pkgDir).isSymbolicLink()) return false;
+        return ISOLATED_STORE_SEGMENT.test(realpathSync(pkgDir));
+    } catch {
+        return false;
+    }
+};
+
+const readDeclaredDeps = (
+    dir: string,
+    cache: Map<string, ReadonlySet<string> | null>,
+): ReadonlySet<string> | null => {
+    if (cache.has(dir)) return cache.get(dir) ?? null;
+    const pkgPath = join(dir, "package.json");
+    if (!existsSync(pkgPath)) {
+        cache.set(dir, null);
+        return null;
+    }
+    try {
+        const json = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+            dependencies?: Record<string, string>;
+            devDependencies?: Record<string, string>;
+            optionalDependencies?: Record<string, string>;
+            peerDependencies?: Record<string, string>;
+        };
+        const declared = new Set<string>();
+        for (const section of [
+            json.dependencies,
+            json.devDependencies,
+            json.optionalDependencies,
+            json.peerDependencies,
+        ]) {
+            if (!section || typeof section !== "object") continue;
+            for (const dep of Object.keys(section)) declared.add(dep);
+        }
+        cache.set(dir, declared);
+        return declared;
+    } catch {
+        cache.set(dir, null);
+        return null;
+    }
+};
+
 /** The installed packages among `names`, found as Node finds them from `root`: the nearest
- *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out. */
+ *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out.
+ *  Orphaned symlinks into an isolated package store (`.bun/` or `.pnpm/`) that are not
+ *  declared in the directory's `package.json` are skipped. */
 export const findInstalled = (
     root: string,
     names: readonly string[] = CORE_PACKAGES,
 ): InstalledPackage[] => {
     const found: InstalledPackage[] = [];
+    const declaredCache = new Map<string, ReadonlySet<string> | null>();
     for (const name of names) {
         let dir = resolve(root);
         for (;;) {
-            const manifest = join(dir, "node_modules", name, "package.json");
+            const pkgDir = join(dir, "node_modules", name);
+            const manifest = join(pkgDir, "package.json");
             if (existsSync(manifest)) {
-                const json = JSON.parse(readFileSync(manifest, "utf8")) as {
-                    version?: string;
-                    peerDependencies?: Record<string, string>;
-                };
-                found.push({
-                    name,
-                    version: json.version ?? "",
-                    dir: dirname(manifest),
-                    ...(json.peerDependencies
-                        ? { peerDependencies: json.peerDependencies }
-                        : {}),
-                });
-                break;
+                const declared = isIsolatedStoreSymlink(pkgDir)
+                    ? readDeclaredDeps(dir, declaredCache)
+                    : null;
+                if (declared === null || declared.has(name)) {
+                    const json = JSON.parse(readFileSync(manifest, "utf8")) as {
+                        version?: string;
+                        peerDependencies?: Record<string, string>;
+                    };
+                    found.push({
+                        name,
+                        version: json.version ?? "",
+                        dir: dirname(manifest),
+                        ...(json.peerDependencies
+                            ? { peerDependencies: json.peerDependencies }
+                            : {}),
+                    });
+                    break;
+                }
             }
             const parent = dirname(dir);
             if (parent === dir) break;
