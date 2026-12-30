@@ -185,6 +185,7 @@ interface ParsedModule {
     readonly bindings: ModuleBindings;
     readonly moduleEffectNodes: readonly Node[];
     readonly hasSideEffectImport: boolean;
+    readonly localDependencies: readonly string[];
 }
 
 const parseModule = (
@@ -225,6 +226,7 @@ const parseModule = (
         reactNamespaces: new Set(),
     };
     const moduleEffectNodes: Node[] = [];
+    const localDeps = new Set<string>();
     let hasSideEffectImport = false;
 
     for (const stmt of program.body as Node[]) {
@@ -302,6 +304,7 @@ const parseModule = (
             if (specifier.startsWith(".") || isAbsolute(specifier)) {
                 const target = resolveRelative(file, specifier);
                 if (target && SCRIPT.test(target)) {
+                    localDeps.add(target);
                     for (const item of specifiers) {
                         const local = (item.local as Node).name as string;
                         if (item.type === "ImportNamespaceSpecifier") {
@@ -336,6 +339,27 @@ const parseModule = (
                 }
             }
             continue;
+        }
+        if (
+            (stmt.type === "ExportNamedDeclaration" ||
+                stmt.type === "ExportAllDeclaration") &&
+            stmt.exportKind !== "type" &&
+            stmt.source
+        ) {
+            const hasRuntimeReExport =
+                stmt.type === "ExportAllDeclaration" ||
+                ((stmt.specifiers as Node[]) ?? []).some(
+                    (s) => s.exportKind !== "type",
+                );
+            if (hasRuntimeReExport) {
+                const specifier = (stmt.source as Node).value as string;
+                if (specifier.startsWith(".") || isAbsolute(specifier)) {
+                    const target = resolveRelative(file, specifier);
+                    if (target && SCRIPT.test(target)) {
+                        localDeps.add(target);
+                    }
+                }
+            }
         }
         const decl =
             stmt.type === "ExportNamedDeclaration" ||
@@ -440,6 +464,7 @@ const parseModule = (
         bindings,
         moduleEffectNodes,
         hasSideEffectImport,
+        localDependencies: [...localDeps],
     };
     cache.set(file, mod);
     return mod;
@@ -1911,11 +1936,19 @@ export const scanSubpathSymbols = (
     const hasModuleEffects = (bucket: BucketState): boolean =>
         bucket.components.size > 0 || bucket.packages.size > 0;
 
-    for (const entry of entryFiles) {
-        const entryMod = parseModule(entry, cache, isPureformPackage);
-        if (!entryMod) return undefined;
-        const eff = getModuleEffects(entryMod);
+    const visitedModules = new Set<string>();
+    const moduleStack = [...entryFiles];
+    while (moduleStack.length > 0) {
+        const current = moduleStack.pop()!;
+        if (visitedModules.has(current)) continue;
+        visitedModules.add(current);
+        const currentMod = parseModule(current, cache, isPureformPackage);
+        if (!currentMod) return undefined;
+        const eff = getModuleEffects(currentMod);
         if (!eff || hasModuleEffects(eff)) return undefined;
+        for (const dep of currentMod.localDependencies) {
+            if (!visitedModules.has(dep)) moduleStack.push(dep);
+        }
     }
 
     const allExports = new Map<string, ResolvedExport>();

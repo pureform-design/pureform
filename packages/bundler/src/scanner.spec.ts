@@ -973,6 +973,10 @@ describe("pureformScanner Vite plugin", () => {
                 const topLevelEl = <Icon />;
                 export const Plain = () => <Text />;
             `,
+            "src/plain.tsx": `
+                import { Text } from "@pureform/solid-web/text";
+                export const Plain = () => <Text />;
+            `,
             "src/side.tsx": `
                 import { Badge } from "@pureform/solid-web/badge";
                 export const x = <Badge />;
@@ -982,12 +986,17 @@ describe("pureformScanner Vite plugin", () => {
                 import { Text } from "@pureform/solid-web/text";
                 export const AlsoPlain = () => <Text />;
             `,
+            "src/barrel.tsx": `
+                export { Plain } from "./plain";
+                export { x as marker } from "./side";
+            `,
         });
         const modEffects = scanPackageUsage({
             root: modEffectsRoot,
             entries: {
                 ".": "src/index.tsx",
                 "./side": "src/with-side-effect.tsx",
+                "./barrel": "src/barrel.tsx",
             },
         });
         expect(
@@ -1000,22 +1009,36 @@ describe("pureformScanner Vite plugin", () => {
         expect(
             modEffects.manifest.exports["./side"]?.symbols?.["AlsoPlain"],
         ).toBeUndefined();
+        expect(
+            modEffects.manifest.exports["./barrel"]?.symbols?.["Plain"],
+        ).toBeUndefined();
+        expect(modEffects.manifest.exports["./barrel"]?.components).toEqual([
+            "badge",
+            "text",
+        ]);
 
-        // Consumer importing Plain without rendering it still preserves module-level `icon`
+        // Consumer importing Plain without rendering it still preserves module-level `icon`,
+        // and importing Plain from a barrel that also re-exports a module with top-level `<Badge />` preserves `badge`
         const consumerRoot = makeDir({
             "node_modules/@acme/effects/package.json": {
                 name: "@acme/effects",
                 exports: {
                     ".": "./index.js",
+                    "./barrel": "./barrel.js",
                     "./pureform.usage.json": "./pureform.usage.json",
                 },
             },
             "node_modules/@acme/effects/index.js": "export {};",
+            "node_modules/@acme/effects/barrel.js": "export {};",
             "node_modules/@acme/effects/pureform.usage.json":
                 modEffects.manifest,
             "src/app.tsx": `
                 import { Plain } from "@acme/effects";
                 export const unused = Plain;
+            `,
+            "src/barrel-app.tsx": `
+                import { Plain } from "@acme/effects/barrel";
+                export const App = () => <Plain />;
             `,
         });
         const consumerUsage = findUsage(
@@ -1024,6 +1047,7 @@ describe("pureformScanner Vite plugin", () => {
             {},
         );
         expect([...consumerUsage.usage!.components].sort()).toEqual([
+            "badge",
             "icon",
             "text",
         ]);
