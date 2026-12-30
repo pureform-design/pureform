@@ -935,4 +935,32 @@ describe("pureformScanner Vite plugin", () => {
         expect(symbols?.["UsesLateHelper"]).toBeUndefined();
         expect(symbols?.["TreeNode"]).toBeUndefined();
     });
+
+    it("fails loudly in strict mode when a library passes usePureform().registry to a helper", () => {
+        const root = makeDir({
+            "src/styling.ts": `
+                import { usePureform } from "@pureform/solid-web";
+                declare function lookupStaticEntry(r: unknown, name: string): unknown;
+                export const useDocsClasses = (name: string) => {
+                    const state = usePureform();
+                    return lookupStaticEntry(state().registry, name);
+                };
+            `,
+            "src/index.tsx": `
+                import { useDocsClasses } from "./styling";
+                export const DocsLayout = () => {
+                    useDocsClasses("docsLayout");
+                    return <div />;
+                };
+            `,
+        });
+
+        expect(() =>
+            scanPackageUsage({
+                root,
+                entries: { ".": join(root, "src/index.tsx") },
+                strict: true,
+            }),
+        ).toThrow(/passes or reads the registry/);
+    });
 });

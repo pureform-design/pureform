@@ -583,6 +583,264 @@ describe("conditional built-in component usage", () => {
             "ripple",
         ]);
     });
+
+    it("tracks usePureform().registry and Solid useRegistry() accessors without bailing on non-registry fields", () => {
+        const reactLiteral = scan({
+            "src/app.tsx": `
+                import { usePureform } from "@pureform/react-web";
+                export const App = () => {
+                    const { registry, dir } = usePureform();
+                    registry.entry("docsLayout");
+                    return <div>{dir}</div>;
+                };
+            `,
+        });
+        expect(reactLiteral.warnings).toEqual([]);
+        expect(reactLiteral.usage?.components).toEqual(["docsLayout"]);
+
+        const solidLiteral = scan({
+            "src/app.tsx": `
+                import { usePureform, useRegistry } from "@pureform/solid-web";
+                export const App = () => {
+                    const state = usePureform();
+                    state().registry.entry("docsSidebar");
+                    const reg = useRegistry();
+                    reg().preload("docsToc");
+                    return <div>{state().theme}</div>;
+                };
+            `,
+        });
+        expect(solidLiteral.warnings).toEqual([]);
+        expect(solidLiteral.usage?.components).toEqual([
+            "docsSidebar",
+            "docsToc",
+        ]);
+
+        const nonRegistryOnly = scan({
+            "src/app.tsx": `
+                import { usePureform } from "@pureform/react-web";
+                import { usePureform as useSolidPureform } from "@pureform/solid-web";
+                export const ReactView = () => {
+                    const { theme, dir, motion, defaults } = usePureform();
+                    return <div>{theme}{dir}{motion}{String(defaults)}</div>;
+                };
+                export const SolidView = () => {
+                    const state = useSolidPureform();
+                    return <div>{state().dir}{state().motion}</div>;
+                };
+                export const OtherComponent = (state: { value: number }) => {
+                    const [count] = [state.value];
+                    return <span>{count}</span>;
+                };
+                export const AnotherComponent = () => {
+                    const state = () => 42;
+                    return <span>{state()}</span>;
+                };
+                export const ShadowedInsideBlock = (items: number[]) => {
+                    const state = usePureform();
+                    const theme = state.theme;
+                    if (theme === "dark") {
+                        const state = { count: 1 };
+                        const copy = state;
+                        console.log(copy);
+                    }
+                    for (const state of items) {
+                        console.log(state);
+                    }
+                    try {
+                        throw new Error();
+                    } catch (state) {
+                        console.log(state);
+                    }
+                    class Store {
+                        state = 1;
+                    }
+                    return <div>{theme}{new Store().state}</div>;
+                };
+            `,
+        });
+        expect(nonRegistryOnly.warnings).toEqual([]);
+        expect(nonRegistryOnly.usage?.components).toEqual([]);
+    });
+
+    it.each([
+        [
+            "React usePureform().registry passed to a helper",
+            `
+                import { usePureform } from "@pureform/react-web";
+                declare function lookupStaticEntry(r: unknown, n: string): unknown;
+                export const useDocs = (name: string) => {
+                    const { registry } = usePureform();
+                    return lookupStaticEntry(registry, name);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "Solid state().registry passed to a helper",
+            `
+                import { usePureform } from "@pureform/solid-web";
+                declare function lookupStaticEntry(r: unknown, n: string): unknown;
+                export const useDocs = (name: string) => {
+                    const state = usePureform();
+                    return lookupStaticEntry(state().registry, name);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "Solid destructured { registry } = state() passed to a helper",
+            `
+                import { usePureform } from "@pureform/solid-web";
+                declare function lookupStaticEntry(r: unknown, n: string): unknown;
+                export const useDocs = (name: string) => {
+                    const state = usePureform();
+                    const { registry } = state();
+                    return lookupStaticEntry(registry, name);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "inline usePureform().registry.entry(dynamic)",
+            `
+                import { usePureform } from "@pureform/react-web";
+                export const useDocs = (name: string) => usePureform().registry.entry(name);
+            `,
+            "reads the registry with a component name the scan can't read",
+        ],
+        [
+            "usePureform() state escaping to a helper",
+            `
+                import { usePureform } from "@pureform/solid-web";
+                declare function helper(s: unknown): unknown;
+                export const App = () => {
+                    const state = usePureform();
+                    return helper(state());
+                };
+            `,
+            "usePureform()",
+        ],
+        [
+            "usePureform() rest destructuring capturing registry",
+            `
+                import { usePureform } from "@pureform/react-web";
+                export const App = () => {
+                    const { dir, ...rest } = usePureform();
+                    return [dir, rest];
+                };
+            `,
+            "usePureform()",
+        ],
+        [
+            "useRegistry() passed to a helper",
+            `
+                import { useRegistry } from "@pureform/react-web";
+                declare function lookup(r: unknown, n: string): unknown;
+                export const App = (n: string) => lookup(useRegistry(), n);
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "Solid useRegistry() accessor result passed to a helper",
+            `
+                import { useRegistry } from "@pureform/solid-web";
+                declare function lookup(r: unknown, n: string): unknown;
+                export const App = (n: string) => {
+                    const reg = useRegistry();
+                    return lookup(reg(), n);
+                };
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "imported registry passed to a helper",
+            `
+                import { registry } from "../.pureform";
+                declare function lookup(r: unknown, n: string): unknown;
+                export const read = (n: string) => lookup(registry, n);
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "registry.entry detached as a function value",
+            `
+                import { registry } from "../.pureform";
+                const fn = registry.entry;
+                export const read = (n: string) => fn(n);
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "re-exporting registry from the generated output",
+            `export { registry } from "../.pureform";`,
+            "re-exports the generated registry",
+        ],
+        [
+            "re-exporting usePureform or useRegistry",
+            `export { usePureform } from "@pureform/react-web";`,
+            "re-exports @pureform/react-web's registry hooks",
+        ],
+        [
+            "passing useClasses as a value instead of calling it",
+            `
+                import { useClasses } from "@pureform/react-web";
+                declare function run(fn: unknown): unknown;
+                export const App = () => run(useClasses);
+            `,
+            "passes or reads a registry hook",
+        ],
+        [
+            "exporting a local const alias of registry",
+            `
+                import { registry } from "../.pureform";
+                export const r = registry;
+            `,
+            "passes or reads the registry",
+        ],
+        [
+            "a function declared before a const registry alias reading it dynamically",
+            `
+                import { registry } from "../.pureform";
+                export function lookup(name: string) {
+                    return reg.entry(name);
+                }
+                const reg = registry;
+            `,
+            "reads the registry with a component name the scan can't read",
+        ],
+        [
+            "a registry alias inside a switch case read dynamically",
+            `
+                import { registry } from "../.pureform";
+                export function pick(mode: number, name: string) {
+                    switch (mode) {
+                        case 1:
+                            const reg = registry;
+                            return reg.entry(name);
+                    }
+                }
+            `,
+            "reads the registry with a component name the scan can't read",
+        ],
+        [
+            "a var alias of registry inside a nested block",
+            `
+                import { registry } from "../.pureform";
+                export function pick(cond: boolean, name: string) {
+                    if (cond) {
+                        var reg = registry;
+                    }
+                    return reg!.entry(name);
+                }
+            `,
+            "passes or reads the registry",
+        ],
+    ])("bails when %s", (_label, source, message) => {
+        const result = scan({ "src/app.tsx": source });
+        expect(result.usage).toBeUndefined();
+        expect(result.warnings.join("\n")).toContain(message);
+    });
 });
 
 describe("scanTokenUse", () => {

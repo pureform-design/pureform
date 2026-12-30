@@ -308,6 +308,7 @@ const unwrap = (node: Node): Node => {
     let current = node;
     while (
         [
+            "ChainExpression",
             "ParenthesizedExpression",
             "TSAsExpression",
             "TSSatisfiesExpression",
@@ -452,7 +453,7 @@ interface Bindings {
     readonly rootNamespaces: Set<string>;
     readonly anatomies: Map<string, string>; // local → exported anatomy name
     readonly anatomyNamespaces: Set<string>;
-    readonly registries: Set<string>; // locals holding the registry
+    readonly registries: Set<string>; // imported locals holding the registry
     readonly tokenVars: Set<string>; // locals bound to `tokenVar` from `@pureform/styling-web`
     readonly tokenVarNamespaces: Set<string>;
     readonly externalSymbols: Map<
@@ -600,7 +601,13 @@ const scanFile = (
                     );
                     if (
                         node.type === "ExportAllDeclaration" ||
-                        names.some((name) => name in REGISTRY_HOOKS)
+                        names.some(
+                            (name) =>
+                                name in REGISTRY_HOOKS ||
+                                name === ANATOMY_HOOK ||
+                                name === "useRegistry" ||
+                                name === "usePureform",
+                        )
                     ) {
                         collector.bails.push(
                             `${shown} re-exports ${specifier}'s registry hooks, whose calls elsewhere the scan can't follow`,
@@ -695,11 +702,19 @@ const scanFile = (
                     const imported =
                         item.type === "ImportSpecifier"
                             ? ((item.imported as Node).name as string)
-                            : undefined;
+                            : item.type === "ExportSpecifier"
+                              ? ((item.local as Node).name as string)
+                              : undefined;
                     if (imported === "registry") {
-                        bindings.registries.add(
-                            (item.local as Node).name as string,
-                        );
+                        if (reexport) {
+                            collector.bails.push(
+                                `${shown} re-exports the generated registry, which the scan can't follow`,
+                            );
+                        } else {
+                            bindings.registries.add(
+                                (item.local as Node).name as string,
+                            );
+                        }
                     } else if (item.type === "ImportNamespaceSpecifier") {
                         collector.bails.push(
                             `${shown} imports the generated registry as a namespace, which the scan can't follow`,
@@ -903,6 +918,305 @@ const scanFile = (
         }
     };
 
+    const safeNodes = new WeakSet<Node>();
+    const exportedDeclarators = new WeakSet<Node>();
+    const trackedDeclarators = new WeakSet<Node>();
+
+    interface ScopeFrame {
+        readonly registries: Set<string>;
+        readonly pureformStates: Set<string>;
+        readonly shadowed: Set<string>;
+    }
+    const scopeStack: ScopeFrame[] = [
+        {
+            registries: new Set(bindings.registries),
+            pureformStates: new Set(),
+            shadowed: new Set(),
+        },
+    ];
+
+    const isLocalRegistry = (name: string): boolean => {
+        for (let i = scopeStack.length - 1; i >= 0; i--) {
+            const frame = scopeStack[i]!;
+            if (frame.registries.has(name)) return true;
+            if (frame.pureformStates.has(name) || frame.shadowed.has(name)) {
+                return false;
+            }
+        }
+        return false;
+    };
+
+    const isLocalPureformState = (name: string): boolean => {
+        for (let i = scopeStack.length - 1; i >= 0; i--) {
+            const frame = scopeStack[i]!;
+            if (frame.pureformStates.has(name)) return true;
+            if (frame.registries.has(name) || frame.shadowed.has(name)) {
+                return false;
+            }
+        }
+        return false;
+    };
+
+    const collectPatternIds = (pattern: unknown, out: Set<string>): void => {
+        if (!pattern || typeof pattern !== "object") return;
+        const p = pattern as Node;
+        if (p.type === "Identifier") {
+            out.add(p.name as string);
+        } else if (p.type === "AssignmentPattern") {
+            collectPatternIds(p.left, out);
+        } else if (p.type === "RestElement") {
+            collectPatternIds(p.argument, out);
+        } else if (p.type === "ArrayPattern") {
+            for (const el of (p.elements as unknown[]) ?? []) {
+                collectPatternIds(el, out);
+            }
+        } else if (p.type === "ObjectPattern") {
+            for (const prop of (p.properties as Node[]) ?? []) {
+                if (prop.type === "RestElement") {
+                    collectPatternIds(prop.argument, out);
+                } else if (prop.type === "Property") {
+                    collectPatternIds(prop.value, out);
+                }
+            }
+        }
+    };
+
+    const isSensitiveHook = (name: string | undefined): boolean =>
+        name !== undefined &&
+        (name in REGISTRY_HOOKS ||
+            name === ANATOMY_HOOK ||
+            name === "useRegistry" ||
+            name === "usePureform");
+
+    const markUnwrapChain = (node: Node): Node => {
+        let current = node;
+        safeNodes.add(current);
+        while (
+            [
+                "ChainExpression",
+                "ParenthesizedExpression",
+                "TSAsExpression",
+                "TSSatisfiesExpression",
+                "TSNonNullExpression",
+                "TSTypeAssertion",
+            ].includes(current.type)
+        ) {
+            current = current.expression as Node;
+            safeNodes.add(current);
+        }
+        return current;
+    };
+
+    const markSafeHookCallee = (callee: Node) => {
+        const inner = markUnwrapChain(callee);
+        if (
+            inner.type === "MemberExpression" &&
+            !inner.computed &&
+            (inner.object as Node).type === "Identifier" &&
+            bindings.rootNamespaces.has((inner.object as Node).name as string)
+        ) {
+            safeNodes.add(inner.object as Node);
+        }
+    };
+
+    const isUseRegistryCall = (input: Node): boolean => {
+        const node = unwrap(input);
+        if (node.type !== "CallExpression") return false;
+        if (hookOf(node.callee as Node) === "useRegistry") return true;
+        return (
+            (node.arguments as Node[]).length === 0 &&
+            isUseRegistryCall(node.callee as Node)
+        );
+    };
+
+    const isUsePureformCall = (input: Node): boolean => {
+        const node = unwrap(input);
+        return (
+            node.type === "CallExpression" &&
+            hookOf(node.callee as Node) === "usePureform"
+        );
+    };
+
+    const isPureformStateExpr = (input: Node): boolean => {
+        const node = unwrap(input);
+        if (isUsePureformCall(node)) return true;
+        if (
+            node.type === "Identifier" &&
+            isLocalPureformState(node.name as string)
+        ) {
+            return true;
+        }
+        if (
+            node.type === "CallExpression" &&
+            (node.arguments as Node[]).length === 0
+        ) {
+            const callee = unwrap(node.callee as Node);
+            return (
+                isUsePureformCall(callee) ||
+                (callee.type === "Identifier" &&
+                    isLocalPureformState(callee.name as string))
+            );
+        }
+        return false;
+    };
+
+    const isRegistryExpr = (input: Node): boolean => {
+        const node = unwrap(input);
+        if (
+            node.type === "Identifier" &&
+            isLocalRegistry(node.name as string)
+        ) {
+            return true;
+        }
+        if (isUseRegistryCall(node)) return true;
+        if (
+            node.type === "CallExpression" &&
+            (node.arguments as Node[]).length === 0
+        ) {
+            const callee = unwrap(node.callee as Node);
+            if (
+                callee.type === "Identifier" &&
+                isLocalRegistry(callee.name as string)
+            ) {
+                return true;
+            }
+        }
+        if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.property as Node).name === "registry" &&
+            isPureformStateExpr(node.object as Node)
+        ) {
+            return true;
+        }
+        return false;
+    };
+
+    const registerBlockDecls = (stmts: Node[], frame: ScopeFrame): void => {
+        const declarators: Node[] = [];
+        for (const stmt of stmts) {
+            if (
+                stmt.type === "ExportNamedDeclaration" &&
+                !stmt.source &&
+                stmt.declaration
+            ) {
+                const decl = stmt.declaration as Node;
+                if (decl.type === "VariableDeclaration") {
+                    for (const d of decl.declarations as Node[]) {
+                        exportedDeclarators.add(d);
+                        declarators.push(d);
+                    }
+                } else if (
+                    (decl.type === "FunctionDeclaration" ||
+                        decl.type === "ClassDeclaration") &&
+                    decl.id
+                ) {
+                    frame.shadowed.add((decl.id as Node).name as string);
+                }
+            } else if (stmt.type === "VariableDeclaration") {
+                if (stmt.kind !== "var") {
+                    for (const d of stmt.declarations as Node[]) {
+                        declarators.push(d);
+                    }
+                }
+            } else if (
+                (stmt.type === "FunctionDeclaration" ||
+                    stmt.type === "ClassDeclaration") &&
+                stmt.id
+            ) {
+                frame.shadowed.add((stmt.id as Node).name as string);
+            }
+        }
+
+        // Shadow all block-declared identifiers first so aliases to shadowed names don't resolve to outer scopes.
+        for (const d of declarators) {
+            const ids = new Set<string>();
+            collectPatternIds(d.id, ids);
+            for (const name of ids) {
+                frame.shadowed.add(name);
+            }
+        }
+
+        // Fixed-point over declarators in this block so closures and aliases resolve regardless of order.
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const d of declarators) {
+                if (exportedDeclarators.has(d)) continue;
+                const init = d.init as Node | null;
+                const id = d.id as Node;
+                if (init && isRegistryExpr(init)) {
+                    if (id.type === "Identifier") {
+                        const name = id.name as string;
+                        trackedDeclarators.add(d);
+                        if (!frame.registries.has(name)) {
+                            frame.registries.add(name);
+                            frame.shadowed.delete(name);
+                            changed = true;
+                        }
+                    }
+                } else if (init && isPureformStateExpr(init)) {
+                    if (id.type === "Identifier") {
+                        const name = id.name as string;
+                        trackedDeclarators.add(d);
+                        if (!frame.pureformStates.has(name)) {
+                            frame.pureformStates.add(name);
+                            frame.shadowed.delete(name);
+                            changed = true;
+                        }
+                    } else if (id.type === "ObjectPattern") {
+                        trackedDeclarators.add(d);
+                        for (const prop of id.properties as Node[]) {
+                            if (
+                                prop.type === "Property" &&
+                                !prop.computed &&
+                                propertyName(prop) === "registry" &&
+                                (prop.value as Node).type === "Identifier"
+                            ) {
+                                const name = (prop.value as Node)
+                                    .name as string;
+                                if (!frame.registries.has(name)) {
+                                    frame.registries.add(name);
+                                    frame.shadowed.delete(name);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    const markSafeStateExpr = (input: Node): void => {
+        const node = markUnwrapChain(input);
+        if (node.type === "CallExpression") {
+            if (hookOf(node.callee as Node) === "usePureform") {
+                markSafeHookCallee(node.callee as Node);
+            } else {
+                markSafeStateExpr(node.callee as Node);
+            }
+        }
+    };
+
+    const markSafeRegistryExpr = (input: Node): void => {
+        const node = markUnwrapChain(input);
+        if (node.type === "CallExpression") {
+            if (hookOf(node.callee as Node) === "useRegistry") {
+                markSafeHookCallee(node.callee as Node);
+            } else {
+                markSafeRegistryExpr(node.callee as Node);
+            }
+        } else if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.property as Node).name === "registry" &&
+            isPureformStateExpr(node.object as Node)
+        ) {
+            markSafeStateExpr(node.object as Node);
+        }
+    };
+
     const element = (opening: Node) => {
         const name = opening.name as Node;
         if (isProvider(name)) {
@@ -910,11 +1224,21 @@ const scanFile = (
             let layerless = false;
             for (const attribute of opening.attributes as Node[]) {
                 providerDefaults(attribute);
-                if (
-                    attribute.type === "JSXAttribute" &&
-                    (attribute.name as Node).name === INDICATION.prop
-                ) {
-                    layerless = isLayerless(attribute.value as Node | null);
+                if (attribute.type === "JSXAttribute") {
+                    const attrName = (attribute.name as Node).name;
+                    if (attrName === INDICATION.prop) {
+                        layerless = isLayerless(attribute.value as Node | null);
+                    } else if (
+                        attrName === "registry" &&
+                        (attribute.value as Node | null)?.type ===
+                            "JSXExpressionContainer"
+                    ) {
+                        const expr = (attribute.value as Node)
+                            .expression as Node;
+                        if (isRegistryExpr(expr)) {
+                            markSafeRegistryExpr(expr);
+                        }
+                    }
                 }
             }
             if (!layerless) collector.layerless = false;
@@ -1083,6 +1407,7 @@ const scanFile = (
     const call = (node: Node) => {
         const args = node.arguments as Node[];
         const hook = hookOf(node.callee as Node);
+        if (hook) markSafeHookCallee(node.callee as Node);
         if (hook === INDICATION.hook) collector.indicated = true;
         if (hook && hook in REGISTRY_HOOKS) {
             const name = args[0] ? unwrap(args[0]) : undefined;
@@ -1171,19 +1496,24 @@ const scanFile = (
         if (
             callee.type === "MemberExpression" &&
             !callee.computed &&
-            (callee.object as Node).type === "Identifier" &&
-            bindings.registries.has((callee.object as Node).name as string) &&
-            ["entry", "preload"].includes(
-                (callee.property as Node).name as string,
-            )
+            isRegistryExpr(callee.object as Node)
         ) {
-            const name = args[0] ? unwrap(args[0]) : undefined;
-            if (name?.type === "Literal" && typeof name.value === "string") {
-                wholeEntry(name.value);
-            } else {
-                collector.bails.push(
-                    `${shown} reads the registry with a component name the scan can't read`,
-                );
+            const method = (callee.property as Node).name as string;
+            if (method === "entry" || method === "preload") {
+                markSafeRegistryExpr(callee.object as Node);
+                const name = args[0] ? unwrap(args[0]) : undefined;
+                if (
+                    name?.type === "Literal" &&
+                    typeof name.value === "string"
+                ) {
+                    wholeEntry(name.value);
+                } else {
+                    collector.bails.push(
+                        `${shown} reads the registry with a component name the scan can't read`,
+                    );
+                }
+            } else if (method === "has") {
+                markSafeRegistryExpr(callee.object as Node);
             }
         }
     };
@@ -1233,18 +1563,220 @@ const scanFile = (
                 return;
             case "CallExpression":
                 call(node);
-                break;
-            // const registry = useRegistry()
-            case "VariableDeclarator": {
-                const init = node.init ? unwrap(node.init as Node) : undefined;
-                if (
-                    init?.type === "CallExpression" &&
-                    hookOf(init.callee as Node) === "useRegistry" &&
-                    (node.id as Node).type === "Identifier"
-                ) {
-                    bindings.registries.add((node.id as Node).name as string);
+                if (!safeNodes.has(node)) {
+                    if (isRegistryExpr(node)) {
+                        collector.bails.push(
+                            `${shown} passes or reads the registry in a way the scan can't follow`,
+                        );
+                        markSafeRegistryExpr(node);
+                    } else if (isPureformStateExpr(node)) {
+                        collector.bails.push(
+                            `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                        );
+                        markSafeStateExpr(node);
+                    }
                 }
                 break;
+            case "MemberExpression": {
+                if (!node.computed) {
+                    const prop = (node.property as Node).name as string;
+                    if (
+                        isRegistryExpr(node.object as Node) &&
+                        (prop === "names" || prop === "has")
+                    ) {
+                        markSafeRegistryExpr(node.object as Node);
+                    } else if (
+                        isPureformStateExpr(node.object as Node) &&
+                        prop !== "registry"
+                    ) {
+                        markSafeStateExpr(node.object as Node);
+                    } else if (
+                        (node.object as Node).type === "Identifier" &&
+                        bindings.rootNamespaces.has(
+                            (node.object as Node).name as string,
+                        )
+                    ) {
+                        if (!isSensitiveHook(prop)) {
+                            safeNodes.add(node.object as Node);
+                        } else if (!safeNodes.has(node)) {
+                            collector.bails.push(
+                                `${shown} passes or reads a registry hook in a way the scan can't follow`,
+                            );
+                            safeNodes.add(node);
+                            safeNodes.add(node.object as Node);
+                        }
+                    }
+                }
+                if (!safeNodes.has(node) && isRegistryExpr(node)) {
+                    collector.bails.push(
+                        `${shown} passes or reads the registry in a way the scan can't follow`,
+                    );
+                    markSafeRegistryExpr(node);
+                }
+                break;
+            }
+            // const registry = useRegistry() / const { registry } = usePureform() / const state = usePureform()
+            case "VariableDeclarator": {
+                const init = node.init as Node | null;
+                const isTracked =
+                    trackedDeclarators.has(node) &&
+                    !exportedDeclarators.has(node);
+                if (init && isRegistryExpr(init)) {
+                    const id = node.id as Node;
+                    if (isTracked && id.type === "Identifier") {
+                        safeNodes.add(id);
+                    } else if (
+                        id.type === "ObjectPattern" &&
+                        (id.properties as Node[]).every(
+                            (prop) =>
+                                prop.type === "Property" &&
+                                !prop.computed &&
+                                (propertyName(prop) === "names" ||
+                                    propertyName(prop) === "has"),
+                        )
+                    ) {
+                        // Safe non-lookup metadata destructuring (`{ names } = registry`).
+                    } else {
+                        collector.bails.push(
+                            `${shown} passes or reads the registry in a way the scan can't follow`,
+                        );
+                    }
+                    markSafeRegistryExpr(init);
+                } else if (init && isPureformStateExpr(init)) {
+                    const id = node.id as Node;
+                    if (isTracked && id.type === "Identifier") {
+                        safeNodes.add(id);
+                    } else if (id.type === "ObjectPattern") {
+                        for (const prop of id.properties as Node[]) {
+                            if (prop.type === "Property" && !prop.computed) {
+                                if (propertyName(prop) === "registry") {
+                                    if (
+                                        isTracked &&
+                                        (prop.value as Node).type ===
+                                            "Identifier"
+                                    ) {
+                                        safeNodes.add(prop.value as Node);
+                                    } else {
+                                        collector.bails.push(
+                                            `${shown} passes or reads the registry in a way the scan can't follow`,
+                                        );
+                                    }
+                                }
+                            } else {
+                                collector.bails.push(
+                                    `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                                );
+                            }
+                        }
+                    } else {
+                        collector.bails.push(
+                            `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                        );
+                    }
+                    markSafeStateExpr(init);
+                }
+                break;
+            }
+            case "BlockStatement": {
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                scopeStack.push(frame);
+                try {
+                    registerBlockDecls(node.body as Node[], frame);
+                    walk(node.body, "body", node);
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
+            }
+            case "SwitchStatement": {
+                walk(node.discriminant, "discriminant", node);
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                scopeStack.push(frame);
+                try {
+                    const stmts = (node.cases as Node[]).flatMap(
+                        (c) => (c.consequent as Node[]) ?? [],
+                    );
+                    registerBlockDecls(stmts, frame);
+                    walk(node.cases, "cases", node);
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
+            }
+            case "ForStatement":
+            case "ForInStatement":
+            case "ForOfStatement":
+            case "CatchClause": {
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                if (node.type === "CatchClause") {
+                    collectPatternIds(node.param, frame.shadowed);
+                } else {
+                    const binding =
+                        node.type === "ForStatement"
+                            ? (node.init as Node | null)
+                            : (node.left as Node | null);
+                    if (
+                        binding?.type === "VariableDeclaration" &&
+                        binding.kind !== "var"
+                    ) {
+                        for (const d of binding.declarations as Node[]) {
+                            collectPatternIds(d.id, frame.shadowed);
+                        }
+                    }
+                }
+                scopeStack.push(frame);
+                try {
+                    for (const [key, child] of Object.entries(node)) {
+                        if (key === "type" || key === "typeAnnotation")
+                            continue;
+                        if (child && typeof child === "object") {
+                            walk(child, key, node);
+                        }
+                    }
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
+            }
+            case "FunctionDeclaration":
+            case "FunctionExpression":
+            case "ArrowFunctionExpression": {
+                const frame: ScopeFrame = {
+                    registries: new Set(),
+                    pureformStates: new Set(),
+                    shadowed: new Set(),
+                };
+                for (const param of (node.params as Node[]) ?? []) {
+                    collectPatternIds(param, frame.shadowed);
+                }
+                if (node.id && (node.id as Node).type === "Identifier") {
+                    frame.shadowed.add((node.id as Node).name as string);
+                }
+                scopeStack.push(frame);
+                try {
+                    for (const [key, child] of Object.entries(node)) {
+                        if (key === "type" || key === "typeAnnotation")
+                            continue;
+                        if (child && typeof child === "object") {
+                            walk(child, key, node);
+                        }
+                    }
+                } finally {
+                    scopeStack.pop();
+                }
+                return;
             }
             case "Identifier":
                 if (!(
@@ -1252,14 +1784,37 @@ const scanFile = (
                     ((parent.type === "MemberExpression" &&
                         parentKey === "property" &&
                         !parent.computed) ||
-                        (parent.type === "Property" &&
+                        ((parent.type === "Property" ||
+                            parent.type === "PropertyDefinition" ||
+                            parent.type === "MethodDefinition") &&
                             parentKey === "key" &&
                             !parent.computed) ||
+                        (parent.type === "ExportSpecifier" &&
+                            parentKey === "exported") ||
                         parent.type === "LabeledStatement" ||
                         parent.type === "BreakStatement" ||
                         parent.type === "ContinueStatement")
                 )) {
-                    reference(node.name as string);
+                    const name = node.name as string;
+                    reference(name);
+                    if (!safeNodes.has(node)) {
+                        if (isLocalRegistry(name)) {
+                            collector.bails.push(
+                                `${shown} passes or reads the registry in a way the scan can't follow`,
+                            );
+                        } else if (isLocalPureformState(name)) {
+                            collector.bails.push(
+                                `${shown} passes or reads usePureform()'s state in a way the scan can't follow`,
+                            );
+                        } else if (
+                            isSensitiveHook(bindings.hooks.get(name)) ||
+                            bindings.rootNamespaces.has(name)
+                        ) {
+                            collector.bails.push(
+                                `${shown} passes or reads a registry hook in a way the scan can't follow`,
+                            );
+                        }
+                    }
                 }
                 return;
             default:
@@ -1270,6 +1825,10 @@ const scanFile = (
             if (child && typeof child === "object") walk(child, key, node);
         }
     };
+    registerBlockDecls(
+        parsed.program.body as unknown as Node[],
+        scopeStack[0]!,
+    );
     walk(parsed.program.body);
     return follow;
 };
