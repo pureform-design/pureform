@@ -19,6 +19,59 @@ export interface UsageManifestTokens {
     readonly dynamic?: boolean;
 }
 
+/** A component/variant/package usage slice used inside per-symbol manifest summaries. */
+export interface UsageManifestFragment {
+    /** Component registry entry names rendered by this slice. */
+    readonly components: readonly string[];
+    /** Variant values selected per component. Omitted component or group keeps all values. */
+    readonly variants?: VariantUsage;
+    /** Bare package specifiers referenced by this slice. */
+    readonly packages?: readonly string[];
+}
+
+/** A prop on a wrapper component forwarded directly to a Pureform component's variant group. */
+export interface UsageManifestPropForward {
+    /** Prop name on the wrapper component. */
+    readonly prop: string;
+    /** Target Pureform component registry entry name (e.g. `"button"`). */
+    readonly component: string;
+    /** Target variant group name on `component` (e.g. `"variant"`). */
+    readonly group: string;
+}
+
+/** A static JSX call-site predicate evaluated against a wrapper component's props. */
+export type UsageManifestPredicate =
+    | { readonly kind: "present"; readonly prop: string }
+    | { readonly kind: "truthy"; readonly prop: string }
+    | { readonly kind: "notFalse"; readonly prop: string }
+    | {
+          readonly kind: "equals";
+          readonly prop: string;
+          readonly values: readonly string[];
+      }
+    | { readonly kind: "part"; readonly part: string };
+
+/** Usage contributed only when a wrapper call site satisfies `when`. */
+export interface UsageManifestWhenRule {
+    readonly when: UsageManifestPredicate;
+    readonly use: UsageManifestFragment;
+    readonly forward?: readonly UsageManifestPropForward[];
+}
+
+/** Per-exported-symbol usage summary enabling prop-aware consumer pruning. */
+export interface UsageManifestSymbol {
+    /** Unconditional usage whenever this symbol is rendered. */
+    readonly always: UsageManifestFragment;
+    /** Conditional usage gated by static JSX prop predicates. */
+    readonly when?: readonly UsageManifestWhenRule[];
+    /** Unconditional prop-to-variant forwarding rules. */
+    readonly forward?: readonly UsageManifestPropForward[];
+    /** Conservative full union used on spread props, dynamic refs, or opaque call sites. */
+    readonly full: UsageManifestFragment;
+    /** True when the symbol's body could not be statically decomposed (consumer falls back to `full`). */
+    readonly opaque?: boolean;
+}
+
 /** Usage metadata for a single package export subpath (e.g. `"."`, `"./docs"`). */
 export interface UsageManifestEntry {
     /** Component registry entry names rendered or referenced by this subpath. */
@@ -33,6 +86,8 @@ export interface UsageManifestEntry {
     /** Bare package specifiers (e.g. `"@pureform-mdx/solid-web/docs"`) resolved transitively
      *  at consumer build time. */
     readonly packages?: readonly string[];
+    /** Optional per-exported-symbol usage summaries for prop-aware consumer pruning. */
+    readonly symbols?: Readonly<Record<string, UsageManifestSymbol>>;
 }
 
 /** Versioned package usage manifest emitted as `pureform.usage.json`. */
@@ -127,6 +182,245 @@ const parseTokens = (
     };
 };
 
+const isNonEmptyString = (value: unknown): value is string =>
+    typeof value === "string" && value.length > 0;
+
+const parseFragment = (
+    value: unknown,
+    subpath: string,
+    field: string,
+    source?: string,
+): UsageManifestFragment => {
+    if (!isRecord(value)) {
+        fail(`exports["${subpath}"].${field} must be an object`, source);
+    }
+    const components = value["components"];
+    if (!isStringArray(components)) {
+        fail(
+            `exports["${subpath}"].${field}.components must be a string array`,
+            source,
+        );
+    }
+    const variants =
+        value["variants"] === undefined
+            ? undefined
+            : parseVariants(
+                  value["variants"],
+                  subpath,
+                  source,
+                  `${field}.variants`,
+              );
+    const packages = value["packages"];
+    if (packages !== undefined && !isStringArray(packages)) {
+        fail(
+            `exports["${subpath}"].${field}.packages must be a string array`,
+            source,
+        );
+    }
+    return {
+        components: [...new Set(components)].sort(),
+        ...(variants && Object.keys(variants).length > 0 && { variants }),
+        ...(packages &&
+            packages.length > 0 && {
+                packages: [...new Set(packages)].sort(),
+            }),
+    };
+};
+
+const parseForwards = (
+    value: unknown,
+    subpath: string,
+    field: string,
+    source?: string,
+): readonly UsageManifestPropForward[] => {
+    if (!Array.isArray(value)) {
+        fail(`exports["${subpath}"].${field} must be an array`, source);
+    }
+    const seen = new Map<string, UsageManifestPropForward>();
+    for (let index = 0; index < value.length; index++) {
+        const item = value[index];
+        if (!isRecord(item)) {
+            fail(
+                `exports["${subpath}"].${field}[${index}] must be an object`,
+                source,
+            );
+        }
+        const { prop, component, group } = item;
+        if (
+            !isNonEmptyString(prop) ||
+            !isNonEmptyString(component) ||
+            !isNonEmptyString(group)
+        ) {
+            fail(
+                `exports["${subpath}"].${field}[${index}] must have non-empty string prop, component, and group`,
+                source,
+            );
+        }
+        const key = `${prop}\0${component}\0${group}`;
+        seen.set(key, { prop, component, group });
+    }
+    return [...seen.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, entry]) => entry);
+};
+
+const parsePredicate = (
+    value: unknown,
+    subpath: string,
+    field: string,
+    source?: string,
+): UsageManifestPredicate => {
+    if (!isRecord(value)) {
+        fail(`exports["${subpath}"].${field} must be an object`, source);
+    }
+    const kind = value["kind"];
+    switch (kind) {
+        case "present":
+        case "truthy":
+        case "notFalse": {
+            const prop = value["prop"];
+            if (!isNonEmptyString(prop)) {
+                fail(
+                    `exports["${subpath}"].${field}.prop must be a non-empty string`,
+                    source,
+                );
+            }
+            return { kind, prop };
+        }
+        case "equals": {
+            const prop = value["prop"];
+            const values = value["values"];
+            if (!isNonEmptyString(prop)) {
+                fail(
+                    `exports["${subpath}"].${field}.prop must be a non-empty string`,
+                    source,
+                );
+            }
+            if (!isStringArray(values) || values.length === 0) {
+                fail(
+                    `exports["${subpath}"].${field}.values must be a non-empty string array`,
+                    source,
+                );
+            }
+            return { kind, prop, values: [...new Set(values)].sort() };
+        }
+        case "part": {
+            const part = value["part"];
+            if (!isNonEmptyString(part)) {
+                fail(
+                    `exports["${subpath}"].${field}.part must be a non-empty string`,
+                    source,
+                );
+            }
+            return { kind, part };
+        }
+        default:
+            fail(
+                `exports["${subpath}"].${field}.kind must be one of present, truthy, notFalse, equals, part`,
+                source,
+            );
+    }
+};
+
+const parseSymbols = (
+    value: unknown,
+    subpath: string,
+    source?: string,
+): Readonly<Record<string, UsageManifestSymbol>> => {
+    if (!isRecord(value)) {
+        fail(`exports["${subpath}"].symbols must be an object`, source);
+    }
+    const symbols: Record<string, UsageManifestSymbol> = {};
+    for (const name of Object.keys(value).sort()) {
+        const raw = value[name];
+        const base = `symbols["${name}"]`;
+        if (!isRecord(raw)) {
+            fail(`exports["${subpath}"].${base} must be an object`, source);
+        }
+        const always = parseFragment(
+            raw["always"],
+            subpath,
+            `${base}.always`,
+            source,
+        );
+        const full = parseFragment(
+            raw["full"],
+            subpath,
+            `${base}.full`,
+            source,
+        );
+        const rawWhen = raw["when"];
+        let when: readonly UsageManifestWhenRule[] | undefined;
+        if (rawWhen !== undefined) {
+            if (!Array.isArray(rawWhen)) {
+                fail(
+                    `exports["${subpath}"].${base}.when must be an array`,
+                    source,
+                );
+            }
+            when = rawWhen.map((rule, index) => {
+                const ruleField = `${base}.when[${index}]`;
+                if (!isRecord(rule)) {
+                    fail(
+                        `exports["${subpath}"].${ruleField} must be an object`,
+                        source,
+                    );
+                }
+                const predicate = parsePredicate(
+                    rule["when"],
+                    subpath,
+                    `${ruleField}.when`,
+                    source,
+                );
+                const use = parseFragment(
+                    rule["use"],
+                    subpath,
+                    `${ruleField}.use`,
+                    source,
+                );
+                const forward =
+                    rule["forward"] === undefined
+                        ? undefined
+                        : parseForwards(
+                              rule["forward"],
+                              subpath,
+                              `${ruleField}.forward`,
+                              source,
+                          );
+                return {
+                    when: predicate,
+                    use,
+                    ...(forward && forward.length > 0 && { forward }),
+                };
+            });
+        }
+        const forward =
+            raw["forward"] === undefined
+                ? undefined
+                : parseForwards(
+                      raw["forward"],
+                      subpath,
+                      `${base}.forward`,
+                      source,
+                  );
+        const opaque = raw["opaque"];
+        if (opaque !== undefined && typeof opaque !== "boolean") {
+            fail(
+                `exports["${subpath}"].${base}.opaque must be a boolean`,
+                source,
+            );
+        }
+        symbols[name] = {
+            always,
+            ...(when && when.length > 0 && { when }),
+            ...(forward && forward.length > 0 && { forward }),
+            full,
+            ...(opaque !== undefined && { opaque }),
+        };
+    }
+    return symbols;
+};
+
 /** Validates and normalizes an unknown JSON value into a `UsageManifest`. */
 export const parseUsageManifest = (
     value: unknown,
@@ -177,6 +471,10 @@ export const parseUsageManifest = (
                 source,
             );
         }
+        const symbols =
+            entry["symbols"] === undefined
+                ? undefined
+                : parseSymbols(entry["symbols"], subpath, source);
         exports[subpath] = {
             components: [...new Set(components)].sort(),
             ...(variants && Object.keys(variants).length > 0 && { variants }),
@@ -189,6 +487,7 @@ export const parseUsageManifest = (
                 packages.length > 0 && {
                     packages: [...new Set(packages)].sort(),
                 }),
+            ...(symbols && Object.keys(symbols).length > 0 && { symbols }),
         };
     }
 
@@ -225,6 +524,49 @@ const sortVariantUsage = (
     return next;
 };
 
+const sortFragment = (
+    fragment: UsageManifestFragment,
+): UsageManifestFragment => {
+    const sortedVariants = sortVariantUsage(fragment.variants);
+    return {
+        components: [...fragment.components].sort(),
+        ...(sortedVariants && { variants: sortedVariants }),
+        ...(fragment.packages &&
+            fragment.packages.length > 0 && {
+                packages: [...fragment.packages].sort(),
+            }),
+    };
+};
+
+const sortSymbols = (
+    symbols: Readonly<Record<string, UsageManifestSymbol>> | undefined,
+): Readonly<Record<string, UsageManifestSymbol>> | undefined => {
+    if (!symbols || Object.keys(symbols).length === 0) return undefined;
+    const sorted: Record<string, UsageManifestSymbol> = {};
+    for (const name of Object.keys(symbols).sort()) {
+        const symbol = symbols[name]!;
+        sorted[name] = {
+            always: sortFragment(symbol.always),
+            ...(symbol.when &&
+                symbol.when.length > 0 && {
+                    when: symbol.when.map((rule) => ({
+                        when: rule.when,
+                        use: sortFragment(rule.use),
+                        ...(rule.forward &&
+                            rule.forward.length > 0 && {
+                                forward: rule.forward,
+                            }),
+                    })),
+                }),
+            ...(symbol.forward &&
+                symbol.forward.length > 0 && { forward: symbol.forward }),
+            full: sortFragment(symbol.full),
+            ...(symbol.opaque !== undefined && { opaque: symbol.opaque }),
+        };
+    }
+    return sorted;
+};
+
 /** Serializes a `UsageManifest` deterministically with sorted keys and a trailing newline. */
 export const formatUsageManifest = (manifest: UsageManifest): string => {
     const normalized = parseUsageManifest(manifest);
@@ -234,6 +576,7 @@ export const formatUsageManifest = (manifest: UsageManifest): string => {
         const sortedVariants = sortVariantUsage(entry.variants);
         const sortedDefaults =
             entry.defaults === "*" ? "*" : sortVariantUsage(entry.defaults);
+        const sortedSymbols = sortSymbols(entry.symbols);
         sortedExports[subpath] = {
             components: [...entry.components].sort(),
             ...(sortedVariants && { variants: sortedVariants }),
@@ -243,6 +586,7 @@ export const formatUsageManifest = (manifest: UsageManifest): string => {
                 entry.packages.length > 0 && {
                     packages: [...entry.packages].sort(),
                 }),
+            ...(sortedSymbols && { symbols: sortedSymbols }),
         };
     }
     return `${JSON.stringify(

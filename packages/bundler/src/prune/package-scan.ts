@@ -14,6 +14,7 @@ import type {
 
 import { createManifestResolver } from "./manifest";
 import { scanUsage } from "./scan";
+import { scanSubpathSymbols } from "./symbol-scan";
 
 const RUNTIME_THEME = /runtime-theme|themeScope\b|defineRuntimeTheme\b/;
 const DYNAMIC_CUSTOM_PROPERTY =
@@ -386,6 +387,14 @@ export const scanPackageUsage = (
                 ? mergeUsage(scanned.usage, { components: subpathKeep })
                 : scanned.usage;
 
+        const absEntries = include.map((entryPath) => resolve(root, entryPath));
+        const symbols = scanSubpathSymbols(
+            absEntries,
+            (specifier, importer) =>
+                resolver.isPureformPackage(specifier, importer),
+            subpathKeep,
+        );
+
         exports[subpath] = {
             components: merged.components,
             ...(merged.variants &&
@@ -397,6 +406,7 @@ export const scanPackageUsage = (
             }),
             ...(tokens && { tokens }),
             ...(packages.size > 0 && { packages: [...packages].sort() }),
+            ...(symbols && { symbols }),
         };
     }
 

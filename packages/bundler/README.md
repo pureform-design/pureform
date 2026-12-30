@@ -263,8 +263,14 @@ dynamically.
 built on Pureform can emit a static `pureform.usage.json` manifest via `pureformScanner()` (from
 `@pureform/bundler/vite`, `/rollup`, or `/rolldown`, or `pureformScanner.vite()` / `.rollup()` /
 `.rolldown()` from `@pureform/bundler`) or `pureform scan` (`@pureform/cli`) and export it as
-`"./pureform.usage.json"` in `package.json`. When a consumer app imports a library subpath, `findUsage` resolves its manifest, merges its components, variants,
-and token usage (including transitive `packages`), and keeps `prune: true` working across package
+`"./pureform.usage.json"` in `package.json`. Each export subpath records its full conservative union
+(`components`, `variants`, `defaults`, `tokens`, `packages`) alongside optional per-symbol
+`symbols` summaries (`always`, prop-gated `when` rules, prop-to-variant `forward` mappings, and
+conservative `full` fallback). When a consumer app imports a library component, `findUsage` evaluates
+each JSX call site's props against `symbols` (falling back safely to `full` on spreads, dynamic
+references, or opaque symbols) and also evaluates conditional sub-entries on built-in Pureform
+components (such as `Table`'s `checkbox` on `selectionMode`, `Dialog`'s `button` on `trigger`, or
+`BottomSheet`'s `scrim` on `modal !== false`), keeping `prune: true` precise across package
 boundaries. Extra manifests or `Usage` objects can also be supplied directly via `prune.usage`.
 
 ```ts

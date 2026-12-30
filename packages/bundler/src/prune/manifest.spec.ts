@@ -662,4 +662,133 @@ describe("consumer manifest resolution", () => {
         expect(dynRes.usage?.components).toEqual(["card"]);
         expect(dynRes.usage?.variants).toEqual({});
     });
+
+    it("prunes library components and forwarded variants per JSX call site using per-symbol manifests", () => {
+        const libRoot = makeApp({
+            "package.json": {
+                name: "@example/ui",
+                type: "module",
+                exports: { ".": "./src/index.ts" },
+            },
+            "src/index.ts": `
+                export { ActionCard } from "./action-card";
+                export { UnusedModal } from "./unused-modal";
+            `,
+            "src/action-card.tsx": `
+                import { Card } from "@pureform/react-web/card";
+                import { Button } from "@pureform/react-web/button";
+                import { Dialog } from "@pureform/react-web/dialog";
+                import { Tooltip } from "@pureform/react-web/tooltip";
+
+                export function ActionCard({
+                    variant,
+                    onAction,
+                    actionVariant,
+                    confirmAction,
+                    hint,
+                }: any) {
+                    return (
+                        <Card variant={variant}>
+                            {onAction && <Button variant={actionVariant}>Go</Button>}
+                            {confirmAction && <Dialog open>Sure?</Dialog>}
+                            {hint && <Tooltip content={hint} />}
+                        </Card>
+                    );
+                }
+            `,
+            "src/unused-modal.tsx": `
+                import { BottomSheet } from "@pureform/react-web/bottom-sheet";
+                export const UnusedModal = () => <BottomSheet>Hi</BottomSheet>;
+            `,
+        });
+
+        const libManifest = scanPackageUsage({ root: libRoot }).manifest;
+
+        const appRoot = makeApp({
+            "node_modules/@example/ui/package.json": {
+                name: "@example/ui",
+                type: "module",
+                exports: {
+                    ".": "./dist/index.js",
+                    "./pureform.usage.json": "./dist/pureform.usage.json",
+                },
+            },
+            "node_modules/@example/ui/dist/pureform.usage.json": libManifest,
+            "src/minimal.tsx": `
+                import { ActionCard } from "@example/ui";
+                export const App = () => <ActionCard variant="outlined" />;
+            `,
+            "src/with-action.tsx": `
+                import { ActionCard } from "@example/ui";
+                export const App = () => (
+                    <ActionCard variant="filled" onAction={() => {}} actionVariant="tonal" />
+                );
+            `,
+            "src/with-confirm.tsx": `
+                import * as UI from "@example/ui";
+                export const App = () => <UI.ActionCard confirmAction />;
+            `,
+            "src/with-spread.tsx": `
+                import { ActionCard } from "@example/ui";
+                export const App = (props: any) => <ActionCard {...props} />;
+            `,
+            "src/value-ref.tsx": `
+                import { ActionCard } from "@example/ui";
+                export const list = [ActionCard];
+            `,
+        });
+
+        const minimal = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/minimal.tsx"],
+        });
+        expect(minimal.usage?.components).toEqual(["card", "ripple"]);
+        expect(minimal.usage?.variants?.card?.variant).toEqual(["outlined"]);
+
+        const withAction = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/with-action.tsx"],
+        });
+        expect(withAction.usage?.components).toEqual([
+            "button",
+            "card",
+            "ripple",
+        ]);
+        expect(withAction.usage?.variants?.card?.variant).toEqual(["filled"]);
+        expect(withAction.usage?.variants?.button?.variant).toEqual(["tonal"]);
+
+        const withConfirm = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/with-confirm.tsx"],
+        });
+        expect(withConfirm.usage?.components).toEqual([
+            "card",
+            "dialog",
+            "ripple",
+            "scrim",
+        ]);
+
+        const withSpread = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/with-spread.tsx"],
+        });
+        expect(withSpread.usage?.components).toEqual([
+            "button",
+            "card",
+            "dialog",
+            "ripple",
+            "scrim",
+            "tooltip",
+        ]);
+        expect(withSpread.usage?.variants?.card?.variant).toBeUndefined();
+        expect(withSpread.usage?.variants?.button?.variant).toBeUndefined();
+
+        const valueRef = findUsage(appRoot, join(appRoot, ".pureform"), {
+            include: ["src/value-ref.tsx"],
+        });
+        expect(valueRef.usage?.components).toEqual([
+            "button",
+            "card",
+            "dialog",
+            "ripple",
+            "scrim",
+            "tooltip",
+        ]);
+    });
 });

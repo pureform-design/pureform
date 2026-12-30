@@ -1,0 +1,126 @@
+// Shared static prop-predicate evaluation for both built-in `COMPONENT_USAGE` conditional rules
+// and library `pureform.usage.json` per-symbol `when` rules.
+
+import type { UsagePropPredicate } from "@pureform/binding-core/usage";
+
+export const ALL = "all" as const;
+export type StaticValues = Set<string> | typeof ALL;
+
+export interface JsxCallSite {
+    /** Compound member part name when rendered as `<Comp.Part />`, or `undefined` for `<Comp />`. */
+    readonly part?: string;
+    /** Whether the JSX opening element has any `{...spread}` attribute. */
+    readonly hasSpread: boolean;
+    /** Static values collected per JSX prop name. Empty set means statically `undefined`/`null`. */
+    readonly props: ReadonlyMap<string, StaticValues>;
+    /** Prop names whose static value is provably boolean `false` on every branch. */
+    readonly exactFalse?: ReadonlySet<string>;
+    /** Prop names whose static value is provably JS-falsy (`false`, `0`, `""`, `null`, `undefined`) on every branch. */
+    readonly exactFalsy?: ReadonlySet<string>;
+}
+
+type AstNode = Record<string, unknown>;
+
+const unwrapAst = (node: AstNode): AstNode => {
+    let cur = node;
+    while (
+        cur.type === "TSAsExpression" ||
+        cur.type === "TSSatisfiesExpression" ||
+        cur.type === "TSNonNullExpression" ||
+        cur.type === "ParenthesizedExpression"
+    ) {
+        cur = cur.expression as AstNode;
+    }
+    return cur;
+};
+
+/** Returns true only if every static branch of `node` evaluates to boolean `false`. */
+export const isDefinitelyFalse = (node: AstNode): boolean => {
+    const inner = unwrapAst(node);
+    switch (inner.type) {
+        case "Literal":
+            return inner.value === false;
+        case "JSXExpressionContainer":
+            return (inner.expression as AstNode).type === "JSXEmptyExpression"
+                ? false
+                : isDefinitelyFalse(inner.expression as AstNode);
+        case "ConditionalExpression":
+            return (
+                isDefinitelyFalse(inner.consequent as AstNode) &&
+                isDefinitelyFalse(inner.alternate as AstNode)
+            );
+        default:
+            return false;
+    }
+};
+
+/** Returns true only if every static branch of `node` evaluates to a JS-falsy primitive. */
+export const isDefinitelyFalsy = (node: AstNode): boolean => {
+    const inner = unwrapAst(node);
+    switch (inner.type) {
+        case "Literal":
+            return (
+                inner.value === false ||
+                inner.value === 0 ||
+                inner.value === null ||
+                inner.value === ""
+            );
+        case "Identifier":
+            return inner.name === "undefined";
+        case "TemplateLiteral":
+            return (
+                (inner.expressions as AstNode[]).length === 0 &&
+                ((inner.quasis as AstNode[])[0]!.value as { cooked: string })
+                    .cooked === ""
+            );
+        case "JSXExpressionContainer":
+            return (inner.expression as AstNode).type === "JSXEmptyExpression"
+                ? true
+                : isDefinitelyFalsy(inner.expression as AstNode);
+        case "ConditionalExpression":
+            return (
+                isDefinitelyFalsy(inner.consequent as AstNode) &&
+                isDefinitelyFalsy(inner.alternate as AstNode)
+            );
+        default:
+            return false;
+    }
+};
+
+/** Evaluates a static `UsagePropPredicate` against a JSX call site.
+ *  Always errs on the conservative side (`true`) for spreads and non-static expressions. */
+export const evaluatePropPredicate = (
+    predicate: UsagePropPredicate,
+    site: JsxCallSite,
+): boolean => {
+    if (predicate.kind === "part") {
+        return site.part === predicate.part;
+    }
+    if (site.hasSpread) return true;
+    const val = site.props.get(predicate.prop);
+    switch (predicate.kind) {
+        case "present": {
+            if (val === undefined) return false;
+            if (val === ALL) return true;
+            return val.size > 0;
+        }
+        case "truthy": {
+            if (val === undefined) return false;
+            if (site.exactFalsy?.has(predicate.prop)) return false;
+            if (val === ALL) return true;
+            return val.size > 0;
+        }
+        case "notFalse": {
+            // Default-on props (such as `modal`) only apply on the root or ready-made element,
+            // never on sibling compound parts like `<BottomSheet.Content />`.
+            if (site.part !== undefined && site.part !== "Root") return false;
+            if (site.exactFalse?.has(predicate.prop)) return false;
+            return true;
+        }
+        case "equals": {
+            if (val === undefined) return false;
+            if (val === ALL) return true;
+            return [...val].some((v) => predicate.values.includes(v));
+        }
+    }
+};

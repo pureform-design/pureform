@@ -19,11 +19,26 @@ import {
 } from "@pureform/binding-core/usage";
 import type { ComponentUsage } from "@pureform/binding-core/usage";
 import { resolveRelative } from "@pureform/generate";
-import type { Usage, VariantUsage } from "@pureform/generate";
+import type {
+    Usage,
+    UsageManifestEntry,
+    UsageManifestFragment,
+    UsageManifestPropForward,
+    UsageManifestSymbol,
+    VariantUsage,
+} from "@pureform/generate";
 import { parseSync } from "oxc-parser";
 
 import { REGISTRY_ID, toPosix } from "../options";
 import { createManifestResolver, parsePackageSpecifier } from "./manifest";
+import type { ManifestResolver } from "./manifest";
+import {
+    ALL,
+    evaluatePropPredicate,
+    isDefinitelyFalse,
+    isDefinitelyFalsy,
+} from "./predicates";
+import type { JsxCallSite, StaticValues } from "./predicates";
 
 /** What the scan reads. */
 export interface ScanOptions {
@@ -86,8 +101,7 @@ const BINDING = new RegExp(
 
 type Node = { readonly type: string; readonly [key: string]: unknown };
 
-const ALL = "all" as const;
-type Values = Set<string> | typeof ALL;
+type Values = StaticValues;
 
 const union = (a: Values, b: Values): Values =>
     a === ALL || b === ALL ? ALL : new Set([...a, ...b]);
@@ -167,6 +181,56 @@ class Collector {
                 listed.set(group, values.includes("*") ? ALL : new Set(values));
             }
             this.use(entry, listed, rest);
+        }
+    }
+
+    /** Merges a per-symbol manifest fragment (with optional call-site prop forwarding). */
+    mergeFragment(
+        fragment: UsageManifestFragment,
+        forwards?: readonly UsageManifestPropForward[],
+        props?: ReadonlyMap<string, Values>,
+    ): void {
+        for (const entry of fragment.components) {
+            const entryVariants = fragment.variants?.[entry];
+            const entryForwards =
+                forwards && props
+                    ? forwards.filter((fwd) => fwd.component === entry)
+                    : [];
+            if (!entryVariants && entryForwards.length === 0) {
+                this.use(entry, new Map(), ALL);
+                continue;
+            }
+            const rawRest = entryVariants?.["*"];
+            const rest: Values =
+                rawRest === undefined || rawRest.includes("*")
+                    ? ALL
+                    : new Set(rawRest);
+            const listed = new Map<string, Values>();
+            if (entryVariants) {
+                for (const [group, values] of Object.entries(entryVariants)) {
+                    if (group === "*") continue;
+                    listed.set(
+                        group,
+                        values.includes("*") ? ALL : new Set(values),
+                    );
+                }
+            }
+            for (const fwd of entryForwards) {
+                const val = props!.get(fwd.prop) ?? new Set<string>();
+                const existing = listed.get(fwd.group);
+                listed.set(fwd.group, existing ? union(existing, val) : val);
+            }
+            this.use(entry, listed, rest);
+        }
+        if (forwards && props) {
+            for (const fwd of forwards) {
+                if (fragment.components.includes(fwd.component)) continue;
+                this.add(
+                    fwd.component,
+                    fwd.group,
+                    props.get(fwd.prop) ?? new Set<string>(),
+                );
+            }
         }
     }
 
@@ -287,11 +351,19 @@ const staticValues = (input: Node | null | undefined): Values => {
                       ),
                   ])
                 : ALL;
-        case "ConditionalExpression":
-            return union(
-                staticValues(node.consequent as Node),
-                staticValues(node.alternate as Node),
-            );
+        case "ConditionalExpression": {
+            const a = staticValues(node.consequent as Node);
+            const b = staticValues(node.alternate as Node);
+            if (a === ALL || b === ALL) return ALL;
+            // Preserve `null`/`undefined` alongside `false` so `notFalse` predicates do not prune.
+            if (
+                (a.size === 0 && b.has("false")) ||
+                (b.size === 0 && a.has("false"))
+            ) {
+                return ALL;
+            }
+            return union(a, b);
+        }
         case "JSXExpressionContainer":
             return (node.expression as Node).type === "JSXEmptyExpression"
                 ? new Set()
@@ -383,6 +455,22 @@ interface Bindings {
     readonly registries: Set<string>; // locals holding the registry
     readonly tokenVars: Set<string>; // locals bound to `tokenVar` from `@pureform/styling-web`
     readonly tokenVarNamespaces: Set<string>;
+    readonly externalSymbols: Map<
+        string,
+        {
+            readonly specifier: string;
+            readonly manifestPath: string;
+            readonly symbol: UsageManifestSymbol;
+        }
+    >;
+    readonly externalNamespaces: Map<
+        string,
+        {
+            readonly specifier: string;
+            readonly manifestPath: string;
+            readonly entry: UsageManifestEntry;
+        }
+    >;
 }
 
 /** Reads one file's usage into the collector; returns the relative imports to follow. */
@@ -392,6 +480,7 @@ const scanFile = (
     options: ScanOptions,
     collector: Collector,
     externalImports: ExternalImport[],
+    resolver?: ManifestResolver,
 ): string[] => {
     const shown = toPosix(relative(options.root, file));
     const parsed = parseSync(file, source, { sourceType: "module" });
@@ -412,6 +501,22 @@ const scanFile = (
         registries: new Set(),
         tokenVars: new Set(),
         tokenVarNamespaces: new Set(),
+        externalSymbols: new Map(),
+        externalNamespaces: new Map(),
+    };
+
+    const applyFragment = (
+        manifestPath: string,
+        fragment: UsageManifestFragment,
+        forwards?: readonly UsageManifestPropForward[],
+        props?: ReadonlyMap<string, Values>,
+    ) => {
+        collector.mergeFragment(fragment, forwards, props);
+        if (resolver) {
+            for (const dep of fragment.packages ?? []) {
+                resolver.resolve(dep, manifestPath);
+            }
+        }
     };
 
     // The ripple a component draws for its indication's layer, which the usage adds at the end
@@ -443,9 +548,16 @@ const scanFile = (
         const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
             subpath
         ];
-        for (const entry of Object.keys(usage?.entries ?? {})) {
+        if (!usage) return;
+        for (const entry of Object.keys(usage.entries)) {
             if (indicationEntry(subpath, entry)) continue;
             collector.use(entry, new Map(), ALL);
+        }
+        for (const rule of usage.conditional ?? []) {
+            for (const entry of Object.keys(rule.entries)) {
+                if (indicationEntry(subpath, entry)) continue;
+                collector.use(entry, new Map(), ALL);
+            }
         }
     };
     const wholeEntry = (entry: string) => collector.use(entry, new Map(), ALL);
@@ -609,6 +721,51 @@ const scanFile = (
         }
         if (parsePackageSpecifier(specifier)) {
             externalImports.push({ specifier, importer: file });
+            if (resolver) {
+                if (
+                    !reexport &&
+                    node.type === "ImportDeclaration" &&
+                    specifiers.length > 0
+                ) {
+                    const resolved = resolver.lookupEntry(specifier, file);
+                    if (resolved) {
+                        for (const item of specifiers) {
+                            const local = (item.local as Node).name as string;
+                            if (item.type === "ImportNamespaceSpecifier") {
+                                bindings.externalNamespaces.set(local, {
+                                    specifier,
+                                    manifestPath: resolved.manifestPath,
+                                    entry: resolved.entry,
+                                });
+                            } else {
+                                const imported =
+                                    item.type === "ImportDefaultSpecifier"
+                                        ? "default"
+                                        : ((item.imported as Node)
+                                              .name as string);
+                                const sym = resolved.entry.symbols?.[imported];
+                                if (sym) {
+                                    bindings.externalSymbols.set(local, {
+                                        specifier,
+                                        manifestPath: resolved.manifestPath,
+                                        symbol: sym,
+                                    });
+                                    if (sym.opaque) {
+                                        applyFragment(
+                                            resolved.manifestPath,
+                                            sym.full,
+                                        );
+                                    }
+                                } else {
+                                    resolver.resolve(specifier, file);
+                                }
+                            }
+                        }
+                        return;
+                    }
+                }
+                resolver.resolve(specifier, file);
+            }
         }
     };
 
@@ -622,7 +779,9 @@ const scanFile = (
         }
     }
 
-    const componentOfTag = (name: Node): string | undefined => {
+    const componentTagInfo = (
+        name: Node,
+    ): { readonly subpath: string; readonly part?: string } | undefined => {
         let root = name;
         const path: string[] = [];
         while (root.type === "JSXMemberExpression") {
@@ -631,12 +790,21 @@ const scanFile = (
         }
         if (root.type !== "JSXIdentifier") return undefined;
         const local = root.name as string;
-        return (
+        const subpath =
             bindings.components.get(local) ??
             (path.length > 0
                 ? bindings.componentNamespaces.get(local)
-                : undefined)
-        );
+                : undefined);
+        if (!subpath) return undefined;
+        // For namespace imports (`import * as T from "..."; <T.Table.SelectionCell />`), the
+        // first member is the component export name and the last member (when nested) is the part.
+        const isNamespace = !bindings.components.has(local);
+        const part = isNamespace
+            ? path.length > 1
+                ? path.at(-1)
+                : undefined
+            : path.at(-1);
+        return { subpath, ...(part !== undefined && { part }) };
     };
 
     const hookOf = (callee: Node): string | undefined => {
@@ -752,30 +920,161 @@ const scanFile = (
             if (!layerless) collector.layerless = false;
             return;
         }
-        const subpath = componentOfTag(name);
-        if (!subpath) return;
-        const entries = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
+        const tag = componentTagInfo(name);
+        if (!tag) {
+            // Check per-symbol external library component call sites.
+            let root = name;
+            const path: string[] = [];
+            while (root.type === "JSXMemberExpression") {
+                path.unshift((root.property as Node).name as string);
+                root = root.object as Node;
+            }
+            if (root.type !== "JSXIdentifier") return;
+            const local = root.name as string;
+            const boundSym = bindings.externalSymbols.get(local);
+            let specifier: string;
+            let manifestPath: string;
+            let sym: UsageManifestSymbol | undefined;
+            let extPart: string | undefined;
+            if (boundSym) {
+                specifier = boundSym.specifier;
+                manifestPath = boundSym.manifestPath;
+                sym = boundSym.symbol;
+                extPart = path.at(-1);
+            } else if (path.length > 0) {
+                const boundNs = bindings.externalNamespaces.get(local);
+                if (!boundNs) return;
+                specifier = boundNs.specifier;
+                manifestPath = boundNs.manifestPath;
+                sym = boundNs.entry.symbols?.[path[0]!];
+                if (!sym) {
+                    resolver?.resolve(specifier, file);
+                    return;
+                }
+                extPart = path.length > 1 ? path.at(-1) : undefined;
+            } else {
+                return;
+            }
+
+            // Member expressions on external symbols (e.g. `<Card.Action />`) may target
+            // compound sub-components attached outside the function body; fall back to
+            // the subpath union unless the manifest explicitly models that part.
+            if (
+                extPart !== undefined &&
+                !sym.when?.some(
+                    (rule) =>
+                        rule.when.kind === "part" && rule.when.part === extPart,
+                )
+            ) {
+                resolver?.resolve(specifier, file);
+                return;
+            }
+
+            let hasSpread = false;
+            const props = new Map<string, Values>();
+            const exactFalse = new Set<string>();
+            const exactFalsy = new Set<string>();
+            for (const attribute of opening.attributes as Node[]) {
+                if (attribute.type === "JSXSpreadAttribute") {
+                    hasSpread = true;
+                    continue;
+                }
+                const prop = (attribute.name as Node).name as string;
+                const attrVal = attribute.value as Node | null;
+                if (attrVal === null) {
+                    props.set(prop, new Set(["true"]));
+                } else {
+                    props.set(prop, staticValues(attrVal));
+                    if (isDefinitelyFalse(attrVal)) exactFalse.add(prop);
+                    if (isDefinitelyFalsy(attrVal)) exactFalsy.add(prop);
+                }
+            }
+            if (hasSpread || sym.opaque) {
+                applyFragment(manifestPath, sym.full);
+                return;
+            }
+            applyFragment(manifestPath, sym.always, sym.forward, props);
+            if (sym.when && sym.when.length > 0) {
+                const site: JsxCallSite = {
+                    ...(extPart !== undefined && { part: extPart }),
+                    hasSpread: false,
+                    props,
+                    exactFalse,
+                    exactFalsy,
+                };
+                for (const rule of sym.when) {
+                    if (evaluatePropPredicate(rule.when, site)) {
+                        applyFragment(
+                            manifestPath,
+                            rule.use,
+                            rule.forward,
+                            props,
+                        );
+                    }
+                }
+            }
+            return;
+        }
+        const { subpath, part } = tag;
+        const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
             subpath
-        ]!.entries;
+        ]!;
+        let hasSpread = false;
+        const props = new Map<string, Values>();
+        const exactFalse = new Set<string>();
+        const exactFalsy = new Set<string>();
         for (const attribute of opening.attributes as Node[]) {
             if (attribute.type === "JSXSpreadAttribute") {
+                hasSpread = true;
                 wholeModule(subpath);
                 continue;
             }
             const prop = (attribute.name as Node).name as string;
-            if (
-                prop === INDICATION.prop &&
-                !isLayerless(attribute.value as Node | null)
-            ) {
+            const attrVal = attribute.value as Node | null;
+            if (prop === INDICATION.prop && !isLayerless(attrVal)) {
                 collector.layerless = false;
             }
             const values =
-                attribute.value === null
-                    ? new Set(["true"])
-                    : staticValues(attribute.value as Node);
-            for (const [entry, groups] of Object.entries(entries)) {
+                attrVal === null ? new Set(["true"]) : staticValues(attrVal);
+            props.set(prop, values);
+            if (attrVal !== null) {
+                if (isDefinitelyFalse(attrVal)) exactFalse.add(prop);
+                if (isDefinitelyFalsy(attrVal)) exactFalsy.add(prop);
+            }
+            for (const [entry, groups] of Object.entries(usage.entries)) {
                 for (const [group, from] of Object.entries(groups)) {
                     if (from === prop) collector.add(entry, group, values);
+                }
+            }
+        }
+        if (!hasSpread && usage.conditional && usage.conditional.length > 0) {
+            const site: JsxCallSite = {
+                ...(part !== undefined && { part }),
+                hasSpread,
+                props,
+                exactFalse,
+                exactFalsy,
+            };
+            for (const rule of usage.conditional) {
+                if (!evaluatePropPredicate(rule.when, site)) continue;
+                for (const [entry, groups] of Object.entries(rule.entries)) {
+                    if (indicationEntry(subpath, entry)) continue;
+                    collector.use(
+                        entry,
+                        new Map(
+                            Object.keys(groups).map((group) => [
+                                group,
+                                new Set(),
+                            ]),
+                        ),
+                        ALL,
+                    );
+                    for (const [group, from] of Object.entries(groups)) {
+                        const values = props.get(from);
+                        if (values !== undefined) {
+                            collector.add(entry, group, values);
+                        }
+                    }
                 }
             }
         }
@@ -894,6 +1193,14 @@ const scanFile = (
             bindings.components.get(name) ??
             bindings.componentNamespaces.get(name);
         if (subpath) wholeModule(subpath);
+        const boundSym = bindings.externalSymbols.get(name);
+        if (boundSym) {
+            applyFragment(boundSym.manifestPath, boundSym.symbol.full);
+        }
+        const boundNs = bindings.externalNamespaces.get(name);
+        if (boundNs) {
+            resolver?.resolve(boundNs.specifier, file);
+        }
     };
 
     const walk = (value: unknown, parentKey?: string, parent?: Node): void => {
@@ -1020,6 +1327,10 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
     }
     const collector = new Collector();
     const externalImports: ExternalImport[] = [];
+    const resolver =
+        options.resolveExternal !== false
+            ? createManifestResolver()
+            : undefined;
     const seen = new Set<string>();
     while (queue.length > 0) {
         const file = queue.shift()!;
@@ -1037,6 +1348,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             options,
             collector,
             externalImports,
+            resolver,
         )) {
             if (
                 !seen.has(next) &&
@@ -1070,11 +1382,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
     let manifestRuntimeTheme = false;
     let manifestDynamic = collector.dynamicTokens;
 
-    if (options.resolveExternal !== false && externalImports.length > 0) {
-        const resolver = createManifestResolver();
-        for (const imp of externalImports) {
-            resolver.resolve(imp.specifier, imp.importer);
-        }
+    if (resolver) {
         const resolved = resolver.result();
         for (const externalUsage of resolved.usages) {
             collector.merge(externalUsage);

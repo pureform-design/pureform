@@ -359,6 +359,232 @@ describe("scanUsage", () => {
     });
 });
 
+describe("conditional built-in component usage", () => {
+    it("gates table checkbox on selectionMode or SelectionCell while keeping ripple", () => {
+        const plain = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => <Table columns={[]} data={[]} />;
+            `,
+        });
+        expect(plain.usage?.components).toEqual(["dataTable", "ripple"]);
+
+        const none = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => <Table columns={[]} data={[]} selectionMode="none" />;
+            `,
+        });
+        expect(none.usage?.components).toEqual(["dataTable", "ripple"]);
+
+        const multi = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => <Table columns={[]} data={[]} selectionMode="multiple" />;
+            `,
+        });
+        expect(multi.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+
+        const compound = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/react-web/table";
+                export const App = () => <Table.Root><Table.SelectionCell /></Table.Root>;
+            `,
+        });
+        expect(compound.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+    });
+
+    it("gates app-bar searchBar on searchBarProps", () => {
+        const plain = scan({
+            "src/app.tsx": `
+                import { AppBar } from "@pureform/solid-web/app-bar";
+                export const App = () => <AppBar title="Home" />;
+            `,
+        });
+        expect(plain.usage?.components).toEqual(["appBar"]);
+
+        const withSearch = scan({
+            "src/app.tsx": `
+                import { AppBar } from "@pureform/react-native/app-bar";
+                export const App = () => <AppBar title="Home" searchBarProps={{ placeholder: "Search" }} />;
+            `,
+        });
+        expect(withSearch.usage?.components).toEqual(["appBar", "searchBar"]);
+    });
+
+    it("gates bottom-sheet scrim on modal !== false on root without sibling parts falsely triggering it", () => {
+        const nonModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => (
+                    <BottomSheet.Root modal={false}>
+                        <BottomSheet.Content>Body</BottomSheet.Content>
+                    </BottomSheet.Root>
+                );
+            `,
+        });
+        expect(nonModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+        ]);
+
+        const defaultModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => <BottomSheet>Body</BottomSheet>;
+            `,
+        });
+        expect(defaultModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+            "scrim",
+        ]);
+
+        const withBackdropAndTrigger = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/react-web/bottom-sheet";
+                export const App = () => (
+                    <BottomSheet.Root modal={false} trigger={<span />}>
+                        <BottomSheet.Backdrop />
+                    </BottomSheet.Root>
+                );
+            `,
+        });
+        expect(withBackdropAndTrigger.usage?.components).toEqual([
+            "bottomSheet",
+            "button",
+            "dragHandle",
+            "ripple",
+            "scrim",
+        ]);
+
+        const ternaryUndefinedModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = (props: { inline: boolean }) => (
+                    <BottomSheet modal={props.inline ? false : undefined}>Body</BottomSheet>
+                );
+            `,
+        });
+        expect(ternaryUndefinedModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+            "scrim",
+        ]);
+
+        // String literal `"false"` is truthy and !== false, so it must NOT prune scrim.
+        const stringFalseModal = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => (
+                    <BottomSheet modal={"false" as any}>Body</BottomSheet>
+                );
+            `,
+        });
+        expect(stringFalseModal.usage?.components).toEqual([
+            "bottomSheet",
+            "dragHandle",
+            "scrim",
+        ]);
+    });
+
+    it("gates tabs transitions and dialog trigger across web and react-native", () => {
+        const tabsPlain = scan({
+            "src/app.tsx": `
+                import { Tabs } from "@pureform/react-native/tabs";
+                export const App = () => <Tabs items={[]} />;
+            `,
+        });
+        expect(tabsPlain.usage?.components).toEqual([
+            "badge",
+            "ripple",
+            "tabs",
+        ]);
+
+        const tabsWithTransition = scan({
+            "src/app.tsx": `
+                import { Tabs } from "@pureform/solid-web/tabs";
+                export const App = () => <Tabs items={[]} transition="sharedAxis" />;
+            `,
+        });
+        expect(tabsWithTransition.usage?.components).toEqual([
+            "badge",
+            "horizontalSharedAxis",
+            "ripple",
+            "tabs",
+        ]);
+
+        const dialogPlain = scan({
+            "src/app.tsx": `
+                import { Dialog } from "@pureform/solid-web/dialog";
+                export const App = () => <Dialog open title="Hi">Body</Dialog>;
+            `,
+        });
+        expect(dialogPlain.usage?.components).toEqual(["dialog", "scrim"]);
+
+        const dialogWithTrigger = scan({
+            "src/app.tsx": `
+                import { Dialog } from "@pureform/solid-web/dialog";
+                export const App = () => <Dialog trigger="Open" title="Hi">Body</Dialog>;
+            `,
+        });
+        expect(dialogWithTrigger.usage?.components).toEqual([
+            "button",
+            "dialog",
+            "ripple",
+            "scrim",
+        ]);
+    });
+
+    it("widens to all conditional entries on spread, dynamic prop, or non-JSX value reference", () => {
+        const spread = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = (props: any) => <Table {...props} />;
+            `,
+        });
+        expect(spread.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+
+        const dynamicProp = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = (props: { mode: "none" | "multiple" }) => (
+                    <Table selectionMode={props.mode} />
+                );
+            `,
+        });
+        expect(dynamicProp.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+
+        const valueRef = scan({
+            "src/app.tsx": `
+                import { Table } from "@pureform/solid-web/table";
+                export const App = () => [Table];
+            `,
+        });
+        expect(valueRef.usage?.components).toEqual([
+            "checkbox",
+            "dataTable",
+            "ripple",
+        ]);
+    });
+});
+
 describe("scanTokenUse", () => {
     const use = (files: Record<string, string>) => {
         const root = app(files);
