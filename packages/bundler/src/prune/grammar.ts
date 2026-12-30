@@ -480,17 +480,27 @@ const hasWriteToBoundParam = (
             }
             return false;
         }
-        if (
-            n.type === "ArrayPattern" ||
-            n.type === "ObjectPattern" ||
-            n.type === "AssignmentPattern" ||
-            n.type === "RestElement"
-        ) {
-            const assigned = new Set<string>();
-            collectPatternIdNames(n, assigned);
-            for (const id of assigned) {
-                if (watched.has(id) && !isShadowed(id)) return true;
+        if (n.type === "AssignmentPattern") {
+            return isWatchedTarget(n.left);
+        }
+        if (n.type === "RestElement") {
+            return isWatchedTarget(n.argument);
+        }
+        if (n.type === "ArrayPattern") {
+            for (const el of (n.elements as unknown[]) ?? []) {
+                if (isWatchedTarget(el)) return true;
             }
+            return false;
+        }
+        if (n.type === "ObjectPattern") {
+            for (const prop of (n.properties as AstNode[]) ?? []) {
+                if (prop.type === "RestElement") {
+                    if (isWatchedTarget(prop.argument)) return true;
+                } else if (prop.type === "Property") {
+                    if (isWatchedTarget(prop.value)) return true;
+                }
+            }
+            return false;
         }
         return false;
     };
@@ -828,8 +838,7 @@ export const resolveWrapperSignature = (input: {
             }
         }
         if (explicitRule.optionsArg !== undefined) {
-            optionsArg = explicitRule.optionsArg;
-            optionsArgConflict = false;
+            setOptionsArg(explicitRule.optionsArg);
         }
         if (explicitRule.defaultSelection !== undefined) {
             defaultSelection = explicitRule.defaultSelection;

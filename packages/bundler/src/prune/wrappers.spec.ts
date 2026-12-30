@@ -1491,4 +1491,60 @@ describe("Soundness regressions from review", () => {
             ]),
         );
     });
+
+    it("preserves optionsArg conflict even when an explicit grammar rule sets optionsArg", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(
+                    { componentName }: { componentName: string },
+                    { selection }: { selection?: () => Record<string, unknown> },
+                ) {
+                    return useClasses(componentName, selection);
+                }
+
+                export function App() {
+                    return useW({ componentName: "button" }, { selection: () => ({ size: "lg" }) });
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+            grammar: {
+                wrappers: [{ name: "useW", optionsArg: 0 }],
+            },
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("marks wrapper opaque when a destructuring assignment writes to a bound member expression", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                /** @pureform-component opts.componentName */
+                function useW(opts: { componentName: string }) {
+                    ({ value: opts.componentName } = { value: "button" });
+                    return useClasses(opts.componentName);
+                }
+
+                export function App() {
+                    return useW({ componentName: "card" });
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
 });
