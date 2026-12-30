@@ -4,7 +4,7 @@
 // (`Content`) with its drag handle and body; and the ready-made BottomSheet over them. Everything
 // renders in place, inside Root: while a modal sheet is open, Zag keeps focus inside it, hides the
 // rest of the page from assistive technology, and stops the page scrolling. A standard sheet
-// (`modal={false}`) leaves the page usable. Touch and pen vertical drags anywhere on the surface
+// (`modal={false}`) leaves the page usable. Touch vertical drags anywhere on the surface
 // (or any primary pointer on the drag handle) move the sheet, and a press on the drag handle
 // closes it; a sheet taller than half the screen rests partly open (unless
 // `partiallyExpandable={false}`) and moves between partly and fully open instead. The body is
@@ -145,7 +145,7 @@ const SheetDragContext = createContext<SheetDragContextValue>({
     toggle: () => false,
 });
 
-/** The sheet's surface. It stays while its exit animation runs. Touch and pen vertical drags
+/** The sheet's surface. It stays while its exit animation runs. Touch vertical drags
  *  anywhere on the surface (and any primary pointer on the drag handle) move the sheet, and it
  *  settles back, moves between partly and fully open, or closes once let go (asking `onClose`
  *  first), as Compose's bottom sheet. */

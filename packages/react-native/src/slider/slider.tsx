@@ -411,11 +411,16 @@ function SliderImpl(props: SliderProps): ReactNode {
                 "onMoveShouldSetResponder",
                 () => !props.disabled,
             )}
-            onResponderTerminationRequest={slot.on(
-                "root",
-                "onResponderTerminationRequest",
-                () => false,
-            )}
+            onResponderTerminationRequest={(event: GestureResponderEvent) => {
+                (
+                    slot.props("root") as {
+                        onResponderTerminationRequest?: (
+                            event: GestureResponderEvent,
+                        ) => boolean;
+                    }
+                ).onResponderTerminationRequest?.(event);
+                return false;
+            }}
             onResponderGrant={slot.on(
                 "root",
                 "onResponderGrant",

@@ -344,6 +344,7 @@ function BottomSheetImpl(
             },
             onPanResponderReject: () => {
                 dragging.current = false;
+                latestSettle(0);
             },
         };
         return {

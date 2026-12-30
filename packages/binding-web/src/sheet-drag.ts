@@ -3,9 +3,9 @@
 // it goes (`sheetRelease`): back to where it rests, between partly and fully open on a sheet that
 // can rest partly open, or away. Leaving, it goes from where the drag let go of it; settling, it
 // starts at the drag's speed (`settleTransition`). On the drag handle, any primary pointer drags
-// the sheet; elsewhere on the surface, touch and pen drags that start mostly vertical move the
+// the sheet; elsewhere on the surface, touch drags that start mostly vertical move the
 // sheet once any scrollable ancestor is at its top (or upward from partly open to expand), while
-// native scrolling, horizontal gestures, sliders, and mouse text selection work as ever. An app
+// native scrolling, horizontal gestures, sliders, and mouse/pen input work as ever. An app
 // asked whether to close (`onClose`) may answer later: the sheet holds where it was let go until
 // then. Whether the app kept it open is decided once the binding has rendered the close (it calls
 // back), as on React Native, not a frame later. The press that ends a real drag doesn't also count
@@ -139,10 +139,10 @@ export interface SheetDrag {
 }
 
 /** Lets `element` (the sheet's surface, or its drag handle) drag `sheet`, calling `dismiss` when
- *  a drag should close it. When attached to the surface itself (`element === sheet()`), touch and
- *  pen vertical drags anywhere on the surface move the sheet once scrollable descendants are at
+ *  a drag should close it. When attached to the surface itself (`element === sheet()`), touch
+ *  vertical drags anywhere on the surface move the sheet once scrollable descendants are at
  *  their top (or upward from partly open to expand), while pointers starting on `options.handle`
- *  also accept mouse drags. `dismiss` closes the sheet and, once the binding has rendered that,
+ *  also accept mouse and pen drags. `dismiss` closes the sheet and, once the binding has rendered that,
  *  calls `kept` if the sheet is still open (the app kept it), which settles it back. Given
  *  `onClose`, it asks first, through `asker` (the overlay's, so a later question from another way
  *  of closing makes this one moot): the sheet holds where it was let go until the answer, then

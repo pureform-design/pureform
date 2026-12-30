@@ -18,6 +18,7 @@ import { Menu } from "./menu";
 import { Popover } from "./popover";
 import { RichTooltip } from "./rich-tooltip";
 import { SideSheet } from "./side-sheet";
+import { Slider } from "./slider";
 import { useSnackbar } from "./snackbar";
 import type { Snackbars } from "./snackbar";
 import { presetRegistry } from "./testing/registry";
@@ -51,6 +52,7 @@ beforeAll(async () => {
         "fullscreenDialog",
         "bottomSheet",
         "sideSheet",
+        "slider",
         "dragHandle",
         "scrim",
         "ripple",
@@ -1743,6 +1745,69 @@ describe("the sheets", () => {
         expect(box(root).top).toBe(start);
         await releaseCustom();
         expect(asked).toEqual([]);
+    });
+
+    it("preserves a child vertical Slider's termination veto even when root slotProps overrides it", async () => {
+        const asked: boolean[] = [];
+        const userTermination = vi.fn(() => true);
+        await render(
+            <BottomSheet
+                modal={false}
+                open
+                partiallyExpandable={false}
+                onOpenChange={(details) => asked.push(details.open)}
+            >
+                <Slider
+                    testId="sheet-slider"
+                    orientation="vertical"
+                    defaultValue={[50]}
+                    slotProps={{
+                        root: {
+                            onResponderTerminationRequest: userTermination,
+                        },
+                    }}
+                    style={{ root: { height: 160 } }}
+                />
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const slider = byTestId("sheet-slider-root");
+        await laidOut(root);
+        const start = box(root).top;
+        const releaseSlider = await dragDown(slider, [20, 80, 140]);
+        expect(box(root).top).toBe(start);
+        await releaseSlider();
+        expect(asked).toEqual([]);
+        expect(userTermination).toHaveBeenCalled();
+    });
+
+    it("settles back when a child rejects responder capture during a sheet settle", async () => {
+        await render(
+            <BottomSheet modal={false} open partiallyExpandable={false}>
+                <View
+                    testID="veto-child"
+                    onStartShouldSetResponder={() => true}
+                    onMoveShouldSetResponder={() => true}
+                    onResponderTerminationRequest={() => false}
+                    style={{ height: 200 }}
+                />
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        const child = byTestId("veto-child");
+        await laidOut(root);
+        const start = box(root).top;
+        // Start a small drag on the handle and release so the sheet begins settling back.
+        const releaseHandle = await dragDown(handle, [10, 30]);
+        await releaseHandle();
+        // Immediately drag down on a child that vetoes responder termination; the sheet must still
+        // finish settling back to its resting position.
+        const releaseChild = await dragDown(child, [20, 100]);
+        await releaseChild();
+        await until(() => Math.abs(box(root).top - start) < 1);
     });
 
     it("rests a tall bottom sheet partly open by default, and moves it between partly and fully open", async () => {
