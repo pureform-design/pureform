@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { PanResponder, ScrollView, View } from "react-native";
+import type { PanResponderCallbacks } from "react-native";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -1729,17 +1730,16 @@ describe("the sheets", () => {
                 partiallyExpandable={false}
                 onOpenChange={(details) => asked.push(details.open)}
             >
-                <View
-                    testID="custom-scroller"
-                    onMoveShouldSetResponder={() => true}
-                    onResponderTerminationRequest={() => false}
-                    style={{ height: 200 }}
-                />
+                <ScrollView testID="custom-scroller" style={{ height: 200 }}>
+                    <View style={{ height: 600 }} />
+                </ScrollView>
             </BottomSheet>,
         );
         const root = sheet("bottom-sheet")!;
         const custom = byTestId("custom-scroller");
         await laidOut(root);
+        custom.scrollTop = 120;
+        custom.dispatchEvent(new Event("scroll"));
         const start = box(root).top;
         const releaseCustom = await dragDown(custom, [20, 100, 200]);
         expect(box(root).top).toBe(start);
@@ -1781,34 +1781,87 @@ describe("the sheets", () => {
         expect(userTermination).toHaveBeenCalled();
     });
 
-    it("settles back when a child rejects responder capture during a sheet settle", async () => {
-        await render(
-            <BottomSheet modal={false} open partiallyExpandable={false}>
-                <View
-                    testID="veto-child"
-                    onStartShouldSetResponder={() => true}
-                    onMoveShouldSetResponder={() => true}
-                    onResponderTerminationRequest={() => false}
-                    style={{ height: 200 }}
-                />
-            </BottomSheet>,
-        );
-        const root = sheet("bottom-sheet")!;
-        const handle = document.querySelector<HTMLElement>(
-            '[data-testid="pf-bottom-sheet-drag-handle"]',
-        )!;
-        const child = byTestId("veto-child");
-        await laidOut(root);
-        const start = box(root).top;
-        // Start a small drag on the handle and release so the sheet begins settling back.
-        const releaseHandle = await dragDown(handle, [10, 30]);
-        await releaseHandle();
-        // Immediately drag down on a child that vetoes responder termination; the sheet must still
-        // finish settling back to its resting position.
-        const releaseChild = await dragDown(child, [20, 100]);
-        await releaseChild();
-        await until(() => Math.abs(box(root).top - start) < 1);
-        expect(Math.abs(box(root).top - start)).toBeLessThan(1);
+    it("settles back and preserves pending onClose when native grant is followed by responder reject", async () => {
+        const configs: PanResponderCallbacks[] = [];
+        const origCreate = PanResponder.create.bind(PanResponder);
+        const spy = vi
+            .spyOn(PanResponder, "create")
+            .mockImplementation((config) => {
+                configs.push(config);
+                return origCreate(config);
+            });
+        let resolveClose!: (ok: boolean) => void;
+        const asked: boolean[] = [];
+        try {
+            await mount(
+                <PureformProvider
+                    registry={registry}
+                    engine={animated}
+                    motion="full"
+                >
+                    <View style={{ width: 600, height: 400 }}>
+                        <BottomSheet
+                            modal={false}
+                            open
+                            partiallyExpandable={false}
+                            onClose={() =>
+                                new Promise<boolean>((resolve) => {
+                                    resolveClose = resolve;
+                                })
+                            }
+                            onOpenChange={(details) => asked.push(details.open)}
+                        >
+                            <View style={{ height: 200 }} />
+                        </BottomSheet>
+                    </View>
+                </PureformProvider>,
+            );
+            const surfaceConfig = configs.find(
+                (c) =>
+                    typeof c.onMoveShouldSetPanResponderCapture === "function",
+            )!;
+            const root = sheet("bottom-sheet")!;
+            const handle = document.querySelector<HTMLElement>(
+                '[data-testid="pf-bottom-sheet-drag-handle"]',
+            )!;
+            await laidOut(root);
+            // Wait for the opening animation to settle under motion="full".
+            await settle(500);
+            const start = box(root).top;
+            const dummyEvent = {} as never;
+            const dummyGesture = { dy: 0, vy: 0 } as never;
+            // Displace the sheet by 40px and release with zero velocity so a spring settle starts,
+            // then immediately interrupt it with native Fabric's grant-then-reject ordering.
+            surfaceConfig.onPanResponderGrant?.(dummyEvent, dummyGesture);
+            surfaceConfig.onPanResponderMove?.(dummyEvent, {
+                dy: 40,
+                vy: 0,
+            } as never);
+            await settle(20);
+            expect(box(root).top).toBeGreaterThan(start + 30);
+            surfaceConfig.onPanResponderRelease?.(dummyEvent, {
+                dy: 40,
+                vy: 0,
+            } as never);
+            surfaceConfig.onPanResponderGrant?.(dummyEvent, dummyGesture);
+            // Confirm the interrupted settle leaves the sheet displaced until reject recovers it.
+            await settle(100);
+            expect(box(root).top).toBeGreaterThan(start + 20);
+            surfaceConfig.onPanResponderReject?.(dummyEvent, dummyGesture);
+            await until(() => Math.abs(box(root).top - start) < 1);
+            expect(Math.abs(box(root).top - start)).toBeLessThan(1);
+
+            // Start a pending onClose via handle press, then simulate a rejected surface capture:
+            // the pending close answer must still be honored when resolved.
+            await interact(() => userEvent.click(handle));
+            surfaceConfig.onPanResponderGrant?.(dummyEvent, dummyGesture);
+            surfaceConfig.onPanResponderReject?.(dummyEvent, dummyGesture);
+            resolveClose(true);
+            await until(() => asked.length === 1);
+            expect(asked).toEqual([false]);
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it("keeps the recorded scroll offset across re-renders and when reopened mid-exit", async () => {

@@ -312,21 +312,29 @@ function BottomSheetImpl(
     // from partly open) goes where `sheetRelease` says: on to the next place its way once 56px
     // past where it rested or on a flick, else back. Closing leaves from where the drag left it.
     const from = useRef(0);
+    const moved = useRef(false);
     const { handlePan, surfacePan } = useMemo(() => {
         const callbacks = {
             onPanResponderGrant: () => {
-                asker.cancel();
                 stopSettle.current();
                 dragging.current = true;
+                moved.current = false;
                 from.current = latestRestOffset();
             },
-            onPanResponderMove: (_: unknown, gesture: { dy: number }) =>
-                drag.setValue(Math.max(0, from.current + gesture.dy)),
+            onPanResponderMove: (_: unknown, gesture: { dy: number }) => {
+                if (!moved.current) {
+                    moved.current = true;
+                    asker.cancel();
+                }
+                drag.setValue(Math.max(0, from.current + gesture.dy));
+            },
             onPanResponderRelease: (
                 _: unknown,
                 gesture: { dy: number; vy: number },
             ) => {
+                if (!moved.current) asker.cancel();
                 dragging.current = false;
+                moved.current = false;
                 const to = sheetRelease({
                     offset: Math.max(0, from.current + gesture.dy),
                     velocity: gesture.vy,
@@ -341,10 +349,12 @@ function BottomSheetImpl(
             },
             onPanResponderTerminate: (_: unknown, gesture: { vy: number }) => {
                 dragging.current = false;
+                moved.current = false;
                 latestSettle(gesture.vy);
             },
             onPanResponderReject: () => {
                 dragging.current = false;
+                moved.current = false;
                 latestSettle(0);
             },
         };
@@ -359,6 +369,8 @@ function BottomSheetImpl(
             // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             surfacePan: PanResponder.create({
                 onMoveShouldSetPanResponderCapture: (_, gesture) => {
+                    // A drag in progress (such as `handlePan`) keeps its responder.
+                    if (dragging.current) return false;
                     if (
                         Math.abs(gesture.dy) <= 8 ||
                         Math.abs(gesture.dy) <= Math.abs(gesture.dx)
@@ -367,19 +379,9 @@ function BottomSheetImpl(
                     // Dragging up only expands a partly open sheet; otherwise let ScrollView scroll.
                     if (gesture.dy < 0) return latestRestOffset() > 0;
                     // Capture downward drags only when the built-in ScrollView is at its top;
-                    // custom scroll containers (`scrollable={false}`) decide in bubble phase.
+                    // when `scrollable={false}`, the sheet cannot know a custom scroll container's
+                    // offset, so downward drags stay with the child and the drag handle still drags.
                     return latestScrollable.current && scrollY.current <= 0;
-                },
-                onMoveShouldSetPanResponder: (_, gesture) => {
-                    if (
-                        Math.abs(gesture.dy) <= 8 ||
-                        Math.abs(gesture.dy) <= Math.abs(gesture.dx)
-                    )
-                        return false;
-                    if (gesture.dy < 0) return latestRestOffset() > 0;
-                    // When `scrollable={false}`, non-scrollable areas still drag in bubble phase
-                    // while custom child scroll containers keep their own downward drags.
-                    return !latestScrollable.current;
                 },
                 ...callbacks,
             }),

@@ -350,6 +350,13 @@ export const dragToDismiss = (
         const onHandle = isHandleTarget(event.target, surface);
         if (onHandle) {
             asker.cancel();
+            // Capture on the handle at pointerdown so fast moves off the surface aren't lost,
+            // while avoiding surface-level capture that could retarget a handle click.
+            try {
+                (options.handle?.() ?? element).setPointerCapture?.(
+                    event.pointerId,
+                );
+            } catch {}
         } else {
             // Only touch drags the sheet body: mouse selects text, and pen lacks `touchmove`
             // cancellation so native vertical panning would cancel the gesture mid-drag.
@@ -383,11 +390,7 @@ export const dragToDismiss = (
             if (start.onHandle) {
                 speed.add(event.clientY, event.timeStamp);
                 if (Math.abs(dy) <= HANDLE_SLOP) return;
-                asker.cancel();
                 start.dragging = true;
-                try {
-                    element.setPointerCapture?.(event.pointerId);
-                } catch {}
             } else {
                 speed.add(event.clientY, event.timeStamp);
                 if (Math.max(Math.abs(dx), Math.abs(dy)) < SURFACE_SLOP) return;
