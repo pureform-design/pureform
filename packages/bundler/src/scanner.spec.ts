@@ -1298,7 +1298,8 @@ describe("pureformScanner Vite plugin", () => {
                 exports: { ".": "./index.js" },
                 pureform: { usage: "./pureform.usage.json" },
             }),
-            "node_modules/tab-lib/pureform.usage.json": JSON.stringify(manifest),
+            "node_modules/tab-lib/pureform.usage.json":
+                JSON.stringify(manifest),
             "src/app.tsx": `
                 import { TabPanel } from "tab-lib";
                 export const App = () => <TabPanel>\thello</TabPanel>;
