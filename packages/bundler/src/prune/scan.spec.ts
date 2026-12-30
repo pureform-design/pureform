@@ -930,7 +930,7 @@ describe("conditional built-in component usage", () => {
             "text",
         ]);
 
-        const whitespaceRoot = app({
+        const inlineSpacesRoot = app({
             "node_modules/@acme/ui/package.json": pkg,
             "node_modules/@acme/ui/index.js": "export {};",
             "node_modules/@acme/ui/pureform.usage.json": manifest,
@@ -939,12 +939,37 @@ describe("conditional built-in component usage", () => {
                 export const App = () => <Panel>   </Panel>;
             `,
         });
-        const whitespaceOnly = findUsage(
-            whitespaceRoot,
-            join(whitespaceRoot, ".pureform"),
+        const inlineSpaces = findUsage(
+            inlineSpacesRoot,
+            join(inlineSpacesRoot, ".pureform"),
             {},
         );
-        expect([...whitespaceOnly.usage!.components].sort()).toEqual(["text"]);
+        expect([...inlineSpaces.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
+
+        const multilineWhitespaceRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": manifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => (
+                    <Panel>
+                        
+                    </Panel>
+                );
+            `,
+        });
+        const multilineWhitespace = findUsage(
+            multilineWhitespaceRoot,
+            join(multilineWhitespaceRoot, ".pureform"),
+            {},
+        );
+        expect([...multilineWhitespace.usage!.components].sort()).toEqual([
+            "text",
+        ]);
     });
 
     it("resets exactFalse and exactFalsy when duplicate JSX attributes override earlier ones", () => {

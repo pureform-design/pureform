@@ -963,6 +963,12 @@ const collectPropsContext = (
         const p = pattern as Node;
         if (p.type === "Identifier") {
             unsafeNames.add(p.name as string);
+        } else if (p.type === "MemberExpression") {
+            let target = unwrap(p.object as Node);
+            while (target.type === "MemberExpression") {
+                target = unwrap(target.object as Node);
+            }
+            collectPatternIds(target);
         } else if (p.type === "AssignmentPattern") {
             collectPatternIds(p.left);
         } else if (p.type === "RestElement") {
@@ -1543,7 +1549,11 @@ const analyzeBody = (
                 const jsxChildren = ((n.children as Node[]) ?? []).filter(
                     (child) => {
                         if (child.type === "JSXText") {
-                            return (child.value as string).trim() !== "";
+                            const value = child.value as string;
+                            return (
+                                value !== "" &&
+                                !(value.trim() === "" && /[\r\n]/.test(value))
+                            );
                         }
                         if (child.type === "JSXExpressionContainer") {
                             return (
@@ -1898,13 +1908,14 @@ export const scanSubpathSymbols = (
         return result;
     };
 
-    const entryEffects = createBucket();
+    const hasModuleEffects = (bucket: BucketState): boolean =>
+        bucket.components.size > 0 || bucket.packages.size > 0;
+
     for (const entry of entryFiles) {
         const entryMod = parseModule(entry, cache, isPureformPackage);
         if (!entryMod) return undefined;
         const eff = getModuleEffects(entryMod);
-        if (!eff) return undefined;
-        mergeBuckets(entryEffects, eff);
+        if (!eff || hasModuleEffects(eff)) return undefined;
     }
 
     const allExports = new Map<string, ResolvedExport>();
@@ -1930,7 +1941,7 @@ export const scanSubpathSymbols = (
         const fn = unwrapComponentFn(target.node, mod.bindings);
         if (!fn) continue;
         const targetEffects = getModuleEffects(mod);
-        if (!targetEffects) continue;
+        if (!targetEffects || hasModuleEffects(targetEffects)) continue;
         // Skip exports that have compound sub-components mutated onto them (`Comp.Part = ...`).
         let isMutated = mod.bindings.mutatedLocals.has(name);
         if (!isMutated) {
@@ -1945,9 +1956,6 @@ export const scanSubpathSymbols = (
             }
         }
         if (isMutated) continue;
-        const combinedEffects = createBucket();
-        mergeBuckets(combinedEffects, entryEffects);
-        mergeBuckets(combinedEffects, targetEffects);
         const analyzed = analyzeComponent(
             mod,
             fn,
@@ -1955,7 +1963,6 @@ export const scanSubpathSymbols = (
             isPureformPackage,
             keep,
             new Set([`${target.file}\0${name}`]),
-            combinedEffects,
         );
         if (analyzed) {
             symbols[name] = analyzed.symbol;

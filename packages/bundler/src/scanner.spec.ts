@@ -655,14 +655,14 @@ describe("pureformScanner Vite plugin", () => {
                     return <div className={cls.root} />;
                 }
 
-                // 3b. Non-JSX local helper call and JSX constant are folded
+                // 3b. Non-JSX local helper calls are folded
                 const renderIcon = () => <Icon />;
-                const DEFAULT_TEXT = <Text />;
+                const renderText = () => <Text />;
                 export function WithLocalRefs(props: { label?: any }) {
                     return (
                         <div>
                             {renderIcon()}
-                            {props.label ?? DEFAULT_TEXT}
+                            {props.label ?? renderText()}
                         </div>
                     );
                 }
@@ -965,7 +965,7 @@ describe("pureformScanner Vite plugin", () => {
     });
 
     it("handles module-level effects, React wrapper verification, unrestricted variants, member-write mutations, param defaults, duplicate attrs, and multi-entry collisions", () => {
-        // 1. Module-level JSX render is merged into exported symbols; side-effect import omits module symbols
+        // 1. Module-level JSX render and side-effect imports omit module symbols so even unused named imports preserve module-level usage at import time
         const modEffectsRoot = makeDir({
             "src/index.tsx": `
                 import { Icon } from "@pureform/solid-web/icon";
@@ -991,14 +991,44 @@ describe("pureformScanner Vite plugin", () => {
             },
         });
         expect(
-            modEffects.manifest.exports["."]?.symbols?.["Plain"]?.always
-                .components,
-        ).toEqual(["icon", "text"]);
+            modEffects.manifest.exports["."]?.symbols?.["Plain"],
+        ).toBeUndefined();
+        expect(modEffects.manifest.exports["."]?.components).toEqual([
+            "icon",
+            "text",
+        ]);
         expect(
             modEffects.manifest.exports["./side"]?.symbols?.["AlsoPlain"],
         ).toBeUndefined();
 
-        // 2. React wrapper verification, unrestricted variants, member-write mutation, param defaults, duplicate attrs
+        // Consumer importing Plain without rendering it still preserves module-level `icon`
+        const consumerRoot = makeDir({
+            "node_modules/@acme/effects/package.json": {
+                name: "@acme/effects",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            },
+            "node_modules/@acme/effects/index.js": "export {};",
+            "node_modules/@acme/effects/pureform.usage.json":
+                modEffects.manifest,
+            "src/app.tsx": `
+                import { Plain } from "@acme/effects";
+                export const unused = Plain;
+            `,
+        });
+        const consumerUsage = findUsage(
+            consumerRoot,
+            join(consumerRoot, ".pureform"),
+            {},
+        );
+        expect([...consumerUsage.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
+
+        // 2. React wrapper verification, unrestricted variants, member-write mutations (direct & destructuring), param defaults, duplicate attrs
         const coreRoot = makeDir({
             "src/index.tsx": `
                 import { memo as reactMemo } from "react";
@@ -1013,6 +1043,11 @@ describe("pureformScanner Vite plugin", () => {
 
                 export function MutatedProp(props: { show?: boolean }) {
                     props.show = true;
+                    return <>{props.show && <Checkbox />}</>;
+                }
+
+                export function DestructuredMutatedProp(props: { show?: boolean }) {
+                    ({ show: props.show } = { show: true });
                     return <>{props.show && <Checkbox />}</>;
                 }
 
@@ -1044,6 +1079,10 @@ describe("pureformScanner Vite plugin", () => {
             "checkbox",
         );
         expect(coreSymbols?.["MutatedProp"]?.when).toBeUndefined();
+        expect(
+            coreSymbols?.["DestructuredMutatedProp"]?.always.components,
+        ).toContain("checkbox");
+        expect(coreSymbols?.["DestructuredMutatedProp"]?.when).toBeUndefined();
         expect(coreSymbols?.["ParamDefault"]?.always.components).toEqual([
             "button",
             "icon",

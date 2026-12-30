@@ -1230,7 +1230,11 @@ const scanFile = (
         if (!children || children.length === 0) return;
         const effective = children.filter((child) => {
             if (child.type === "JSXText") {
-                return (child.value as string).trim() !== "";
+                const value = child.value as string;
+                return (
+                    value !== "" &&
+                    !(value.trim() === "" && /[\r\n]/.test(value))
+                );
             }
             if (child.type === "JSXExpressionContainer") {
                 return (child.expression as Node).type !== "JSXEmptyExpression";
