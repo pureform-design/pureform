@@ -1021,15 +1021,52 @@ const collectPropsContext = (
             }
         }
     };
-    const scanUnsafe = (node: unknown) => {
+    const isWrapperType = (t: string | undefined): boolean =>
+        t === "TSAsExpression" ||
+        t === "TSSatisfiesExpression" ||
+        t === "TSNonNullExpression" ||
+        t === "ParenthesizedExpression";
+
+    const scanUnsafe = (
+        node: unknown,
+        outerParent: Node | null = null,
+        outerKey = "",
+    ) => {
         if (!node || typeof node !== "object") return;
         if (Array.isArray(node)) {
-            for (const item of node) scanUnsafe(item);
+            for (const item of node) scanUnsafe(item, outerParent, outerKey);
             return;
         }
         const n = node as Node;
         const type = n.type as string | undefined;
         if (!type || (type.startsWith("TS") && !type.endsWith("Expression"))) {
+            return;
+        }
+        if (type === "Identifier") {
+            const name = n.name as string;
+            if (propsAliases.has(name)) {
+                const isNonRefKey =
+                    (outerParent?.type === "MemberExpression" &&
+                        outerKey === "property" &&
+                        !outerParent.computed) ||
+                    (outerParent?.type === "Property" &&
+                        outerKey === "key" &&
+                        !outerParent.computed &&
+                        !outerParent.shorthand) ||
+                    (outerParent?.type === "MethodDefinition" &&
+                        outerKey === "key" &&
+                        !outerParent.computed);
+                const isSafePropsRead =
+                    (outerParent?.type === "MemberExpression" &&
+                        outerKey === "object") ||
+                    (outerParent?.type === "JSXSpreadAttribute" &&
+                        outerKey === "argument") ||
+                    (outerParent?.type === "SpreadElement" &&
+                        outerKey === "argument");
+                if (!isNonRefKey && !isSafePropsRead) {
+                    unsafeNames.add(name);
+                }
+            }
             return;
         }
         if (
@@ -1044,31 +1081,27 @@ const collectPropsContext = (
         } else if (type === "CatchClause") {
             if (n.param) collectPatternIds(n.param);
         } else if (type === "VariableDeclarator") {
-            if (!recognizedDeclarators.has(n)) {
-                collectPatternIds(n.id);
-                if (n.init) {
-                    const init = unwrap(n.init as Node);
-                    if (
-                        init.type === "Identifier" &&
-                        propsAliases.has(init.name as string)
-                    ) {
-                        unsafeNames.add(init.name as string);
+            if (recognizedDeclarators.has(n)) {
+                scanParamDefaults(n.id);
+                if (
+                    n.init &&
+                    recognizedSplitPropsCalls.has(unwrap(n.init as Node))
+                ) {
+                    const call = unwrap(n.init as Node);
+                    const args = (call.arguments as Node[]) ?? [];
+                    for (let i = 1; i < args.length; i++) {
+                        scanUnsafe(args[i], call, "arguments");
                     }
                 }
+                return;
             }
+            collectPatternIds(n.id);
         } else if (type === "AssignmentExpression") {
             let target = unwrap(n.left as Node);
             while (target.type === "MemberExpression") {
                 target = unwrap(target.object as Node);
             }
             collectPatternIds(target);
-            const rhs = unwrap(n.right as Node);
-            if (
-                rhs.type === "Identifier" &&
-                propsAliases.has(rhs.name as string)
-            ) {
-                unsafeNames.add(rhs.name as string);
-            }
         } else if (type === "UpdateExpression") {
             let target = unwrap(n.argument as Node);
             while (target.type === "MemberExpression") {
@@ -1081,23 +1114,14 @@ const collectPropsContext = (
                 target = unwrap(target.object as Node);
             }
             collectPatternIds(target);
-        } else if (
-            (type === "CallExpression" || type === "NewExpression") &&
-            !recognizedSplitPropsCalls.has(n)
-        ) {
-            for (const arg of (n.arguments as Node[]) ?? []) {
-                const unwrappedArg = unwrap(arg);
-                if (
-                    unwrappedArg.type === "Identifier" &&
-                    propsAliases.has(unwrappedArg.name as string)
-                ) {
-                    unsafeNames.add(unwrappedArg.name as string);
-                }
-            }
         }
         for (const [k, v] of Object.entries(n)) {
             if (k === "type" || k === "start" || k === "end") continue;
-            scanUnsafe(v);
+            if (isWrapperType(type) && k === "expression") {
+                scanUnsafe(v, outerParent, outerKey);
+            } else {
+                scanUnsafe(v, n, k);
+            }
         }
     };
     const scanParamDefaults = (pattern: unknown) => {

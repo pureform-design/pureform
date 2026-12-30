@@ -1127,6 +1127,11 @@ describe("pureformScanner Vite plugin", () => {
                     return <>{props.show && <Checkbox />}</>;
                 }
 
+                export function ConditionalEscapeMutatedProp(props: { show?: boolean }) {
+                    Object.assign(true ? props : {}, { show: true });
+                    return <>{props.show && <Checkbox />}</>;
+                }
+
                 export function ParamInitWriteProp({
                     show,
                     init = ((show = true), 1),
@@ -1170,6 +1175,12 @@ describe("pureformScanner Vite plugin", () => {
             coreSymbols?.["ObjectAssignMutatedProp"]?.always.components,
         ).toContain("checkbox");
         expect(coreSymbols?.["ObjectAssignMutatedProp"]?.when).toBeUndefined();
+        expect(
+            coreSymbols?.["ConditionalEscapeMutatedProp"]?.always.components,
+        ).toContain("checkbox");
+        expect(
+            coreSymbols?.["ConditionalEscapeMutatedProp"]?.when,
+        ).toBeUndefined();
         expect(
             coreSymbols?.["ParamInitWriteProp"]?.always.components,
         ).toContain("checkbox");
