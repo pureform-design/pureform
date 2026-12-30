@@ -1668,6 +1668,55 @@ describe("the sheets", () => {
         expect(box(root).top).toBe(start);
     });
 
+    it("closes a bottom sheet when dragged down anywhere on its body, even without a drag handle", async () => {
+        await render(
+            <BottomSheet defaultOpen dragHandle={false}>
+                Share to
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const body = byTestId("pf-bottom-sheet-body");
+        await laidOut(root);
+        const start = box(root).top;
+        const release = await dragDown(body, [20, 100, 200, 300]);
+        expect(box(root).top).toBeGreaterThan(start + 100);
+        await release();
+        await until(() => sheet("bottom-sheet") === null);
+        expect(sheet("bottom-sheet")).toBeNull();
+    });
+
+    it("yields downward surface drag to a scrolled body while still dragging from the handle", async () => {
+        const asked: boolean[] = [];
+        await render(
+            <BottomSheet
+                modal={false}
+                open
+                partiallyExpandable={false}
+                onOpenChange={(details) => asked.push(details.open)}
+            >
+                <View style={{ height: 2000 }} />
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const body = byTestId("pf-bottom-sheet-body");
+        const scroller = body.firstElementChild as HTMLElement;
+        await laidOut(root);
+        const start = box(root).top;
+        scroller.scrollTop = 120;
+        scroller.dispatchEvent(new Event("scroll"));
+        const releaseBody = await dragDown(body, [20, 100, 200]);
+        expect(box(root).top).toBe(start);
+        await releaseBody();
+        expect(asked).toEqual([]);
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        const releaseHandle = await dragDown(handle, [20, 100, 200, 300]);
+        expect(box(root).top).toBeGreaterThan(start + 100);
+        await releaseHandle();
+        expect(asked).toEqual([false]);
+    });
+
     it("rests a tall bottom sheet partly open by default, and moves it between partly and fully open", async () => {
         const expanded: boolean[] = [];
         const tall = window.innerHeight;
