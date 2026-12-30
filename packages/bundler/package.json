@@ -66,6 +66,7 @@
         "@pureform/core": "workspace:^",
         "@pureform/generate": "workspace:^",
         "@pureform/styling": "workspace:^",
+        "comment-parser": "catalog:",
         "oxc-parser": "catalog:",
         "unplugin": "catalog:"
     },

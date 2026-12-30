@@ -12,6 +12,12 @@ export { scanUsage } from "./scan";
 export type { ExternalImport, ScanOptions, ScanResult, TokenUse } from "./scan";
 export { derivePackageEntries, scanPackageUsage } from "./package-scan";
 export type { PackageScanOptions, PackageScanResult } from "./package-scan";
+export type {
+    GrammarBinding,
+    GrammarSymbol,
+    ScannerGrammarOptions,
+    WrapperRule,
+} from "./grammar";
 
 /** What pruning found for a build. */
 export interface Pruning {
@@ -24,6 +30,7 @@ export interface Pruning {
 const scanOptions = (options: PruneOptions) => ({
     ...(options.include && { include: options.include }),
     ...(options.exclude && { exclude: options.exclude }),
+    ...(options.grammar && { grammar: options.grammar }),
 });
 
 /** Scans an app and applies the pruning options to what it found. */

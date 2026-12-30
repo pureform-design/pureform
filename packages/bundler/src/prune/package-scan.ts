@@ -12,6 +12,7 @@ import type {
     UsageManifestTokens,
 } from "@pureform/generate";
 
+import type { ScannerGrammarOptions } from "./grammar";
 import { createManifestResolver } from "./manifest";
 import { scanUsage } from "./scan";
 import { scanSubpathSymbols } from "./symbol-scan";
@@ -48,6 +49,8 @@ export interface PackageScanOptions {
     readonly keepTokens?: readonly string[];
     /** Extra custom property names (without leading `--`) to record in `tokens.vars`. */
     readonly vars?: readonly string[];
+    /** Scanner grammar rules and convention options for custom Pureform wrappers. */
+    readonly grammar?: ScannerGrammarOptions;
     /** Fail when any subpath scan bails out on dynamic registry usage. Default `true`. */
     readonly strict?: boolean;
 }
@@ -284,6 +287,7 @@ const collectEntryTokens = (
     let dynamic = false;
 
     if (scanTokens) {
+        for (const v of scannedTokens?.vars ?? []) vars.add(v);
         for (const k of scannedTokens?.keepTokens ?? []) keepTokens.add(k);
         if (scannedTokens?.runtimeTheme) runtimeTheme = true;
         if (scannedTokens?.dynamic) dynamic = true;
@@ -349,6 +353,7 @@ export const scanPackageUsage = (
             outDir: join(root, ".pureform"),
             include,
             ...(options.exclude && { exclude: options.exclude }),
+            ...(options.grammar && { grammar: options.grammar }),
             resolveExternal: false,
         });
 
@@ -393,6 +398,7 @@ export const scanPackageUsage = (
             (specifier, importer) =>
                 resolver.isPureformPackage(specifier, importer),
             subpathKeep,
+            options.grammar,
         );
 
         exports[subpath] = {
@@ -407,6 +413,10 @@ export const scanPackageUsage = (
             ...(tokens && { tokens }),
             ...(packages.size > 0 && { packages: [...packages].sort() }),
             ...(symbols && { symbols }),
+            ...(scanned.wrappers &&
+                Object.keys(scanned.wrappers).length > 0 && {
+                    wrappers: scanned.wrappers,
+                }),
         };
     }
 

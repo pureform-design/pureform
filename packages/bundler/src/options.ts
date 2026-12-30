@@ -15,6 +15,8 @@ import type {
     Usage,
 } from "@pureform/generate";
 
+import type { ScannerGrammarOptions } from "./prune/grammar";
+
 /** The id the generated index is served as. */
 export const REGISTRY_ID = "virtual:pureform/registry";
 
@@ -90,6 +92,8 @@ export interface PruneOptions {
     /** Extra usage manifests (paths relative to root) or inline `Usage` objects to merge into
      *  the scan result (e.g. for virtual or MDX-only components with no static import). */
     readonly usage?: readonly (string | Usage)[];
+    /** Convention-based and JSDoc-annotated wrapper scanning options. */
+    readonly grammar?: ScannerGrammarOptions;
 }
 
 /** The options `generateTargets` gets from the plugin's, for a root: `pruned` writes the

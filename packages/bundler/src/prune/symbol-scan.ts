@@ -21,6 +21,20 @@ import type {
 } from "@pureform/generate";
 import { parseSync } from "oxc-parser";
 
+import {
+    extractStaticStrings,
+    findLeadingJsdoc,
+    findMatchingWrapperRule,
+    parsePureformJsdoc,
+    resolveWrapperSignature,
+} from "./grammar";
+import type {
+    AstNode,
+    GrammarBinding,
+    ParsedJsdocTags,
+    ScannerGrammarOptions,
+    WrapperSignature,
+} from "./grammar";
 import { parsePackageSpecifier } from "./manifest";
 import {
     ALL,
@@ -35,6 +49,36 @@ import type { StaticValues } from "./predicates";
 type Node = Record<string, unknown>;
 
 const SCRIPT = /\.[cm]?[jt]sx?$/;
+
+const FACTORY_HOOKS = new Set([
+    "useClassFactory",
+    "useLazyClassFactory",
+    "useStyleFactory",
+]);
+
+const collectPatternNames = (pattern: unknown, out: Set<string>): void => {
+    if (!pattern || typeof pattern !== "object") return;
+    const p = pattern as Node;
+    if (p.type === "Identifier") {
+        out.add(p.name as string);
+    } else if (p.type === "AssignmentPattern") {
+        collectPatternNames(p.left, out);
+    } else if (p.type === "RestElement") {
+        collectPatternNames(p.argument, out);
+    } else if (p.type === "ArrayPattern") {
+        for (const el of (p.elements as unknown[]) ?? []) {
+            collectPatternNames(el, out);
+        }
+    } else if (p.type === "ObjectPattern") {
+        for (const prop of (p.properties as Node[]) ?? []) {
+            if (prop.type === "RestElement") {
+                collectPatternNames(prop.argument, out);
+            } else if (prop.type === "Property") {
+                collectPatternNames(prop.value, out);
+            }
+        }
+    }
+};
 
 const BINDING_SET = new Set<string>(BINDING_PACKAGES);
 const BINDING_PREFIXES = BINDING_PACKAGES.map((pkg) => `${pkg}/`);
@@ -163,6 +207,7 @@ interface ModuleBindings {
     readonly components: Map<string, string>;
     readonly componentNamespaces: Map<string, string>;
     readonly rootHooks: Set<string>;
+    readonly rootHookNames: Map<string, string>;
     readonly externalPackages: Map<string, string>;
     readonly externalNamespaces: Map<string, string>;
     readonly localImports: Map<
@@ -171,6 +216,8 @@ interface ModuleBindings {
     >;
     readonly localNamespaces: Map<string, string>;
     readonly localDecls: Map<string, Node>;
+    readonly declJsdoc: Map<string, ParsedJsdocTags>;
+    readonly touchesPureform: boolean;
     readonly mutatedLocals: Set<string>;
     readonly bailLocals: Set<string>;
     readonly solidShow: Set<string>;
@@ -209,15 +256,25 @@ const parseModule = (
         return null;
     }
     const program = parsed.program as unknown as Node;
+    const comments = (parsed.comments ?? []) as readonly {
+        readonly type: "Line" | "Block";
+        readonly value: string;
+        readonly start: number;
+        readonly end: number;
+    }[];
+    let touchesPureform = false;
     const bindings: ModuleBindings = {
         components: new Map(),
         componentNamespaces: new Map(),
         rootHooks: new Set(),
+        rootHookNames: new Map(),
         externalPackages: new Map(),
         externalNamespaces: new Map(),
         localImports: new Map(),
         localNamespaces: new Map(),
         localDecls: new Map(),
+        declJsdoc: new Map(),
+        touchesPureform: false,
         mutatedLocals: new Set(),
         bailLocals: new Set(),
         solidShow: new Set(),
@@ -254,13 +311,26 @@ const parseModule = (
                 continue;
             }
             if (BINDING_SET.has(specifier)) {
+                touchesPureform = true;
                 for (const item of specifiers) {
-                    bindings.rootHooks.add((item.local as Node).name as string);
+                    const local = (item.local as Node).name as string;
+                    bindings.rootHooks.add(local);
+                    if (item.type === "ImportSpecifier") {
+                        bindings.rootHookNames.set(
+                            local,
+                            (item.imported as Node).name as string,
+                        );
+                    }
                 }
+                continue;
+            }
+            if (specifier === "@pureform/styling-web") {
+                touchesPureform = true;
                 continue;
             }
             const subpath = bindingSubpath(specifier);
             if (subpath && subpath in COMPONENT_USAGE) {
+                touchesPureform = true;
                 for (const item of specifiers) {
                     const local = (item.local as Node).name as string;
                     if (item.type === "ImportNamespaceSpecifier") {
@@ -331,6 +401,7 @@ const parseModule = (
                 parsePackageSpecifier(specifier) &&
                 isPureformPackage(specifier, file)
             ) {
+                touchesPureform = true;
                 for (const item of specifiers) {
                     const local = (item.local as Node).name as string;
                     if (item.type === "ImportNamespaceSpecifier") {
@@ -371,8 +442,16 @@ const parseModule = (
                 ? (stmt.declaration as Node | null)
                 : stmt;
         if (!decl) continue;
+        const stmtJsdoc = (() => {
+            const start = stmt.start as number | undefined;
+            if (typeof start !== "number") return undefined;
+            const comment = findLeadingJsdoc(source, comments, start);
+            return parsePureformJsdoc(source, comment);
+        })();
         if (decl.type === "FunctionDeclaration" && decl.id) {
-            bindings.localDecls.set((decl.id as Node).name as string, decl);
+            const fnName = (decl.id as Node).name as string;
+            bindings.localDecls.set(fnName, decl);
+            if (stmtJsdoc) bindings.declJsdoc.set(fnName, stmtJsdoc);
         } else if (decl.type === "ClassDeclaration" && decl.id) {
             bindings.bailLocals.add((decl.id as Node).name as string);
         } else if (decl.type === "VariableDeclaration") {
@@ -402,10 +481,9 @@ const parseModule = (
             for (const item of decl.declarations as Node[]) {
                 const id = item.id as Node;
                 if (id.type === "Identifier" && item.init) {
-                    bindings.localDecls.set(
-                        id.name as string,
-                        item.init as Node,
-                    );
+                    const varName = id.name as string;
+                    bindings.localDecls.set(varName, item.init as Node);
+                    if (stmtJsdoc) bindings.declJsdoc.set(varName, stmtJsdoc);
                 } else {
                     collectBailIds(id);
                 }
@@ -465,7 +543,7 @@ const parseModule = (
     const mod: ParsedModule = {
         file,
         program,
-        bindings,
+        bindings: { ...bindings, touchesPureform },
         moduleEffectNodes,
         hasSideEffectImport,
         localDependencies: [...localDeps],
@@ -1196,6 +1274,150 @@ interface AnalyzedSymbol {
     readonly fullBucket: BucketState;
 }
 
+interface WrapperEntry {
+    readonly sig: WrapperSignature;
+    readonly file: string;
+    readonly fnNode: Node;
+}
+
+interface WrapperContext {
+    readonly byFile: ReadonlyMap<string, ReadonlyMap<string, WrapperEntry>>;
+    readonly resolveExport: (
+        file: string,
+        name: string,
+    ) => WrapperEntry | undefined;
+}
+
+const EMPTY_WRAPPER_CTX: WrapperContext = {
+    byFile: new Map(),
+    resolveExport: () => undefined,
+};
+
+const fnBodyTouchesPureform = (
+    fnNode: Node,
+    mod: ParsedModule,
+    knownWrappers: ReadonlySet<string>,
+): boolean => {
+    let found = false;
+    const visit = (node: unknown) => {
+        if (found || !node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+            for (const item of node) visit(item);
+            return;
+        }
+        const n = node as Node;
+        const type = n.type as string | undefined;
+        if (!type || (type.startsWith("TS") && !type.endsWith("Expression"))) {
+            return;
+        }
+        if (type === "Identifier" || type === "JSXIdentifier") {
+            const name = n.name as string;
+            if (
+                mod.bindings.components.has(name) ||
+                mod.bindings.componentNamespaces.has(name) ||
+                mod.bindings.rootHooks.has(name) ||
+                mod.bindings.externalPackages.has(name) ||
+                mod.bindings.externalNamespaces.has(name) ||
+                knownWrappers.has(name)
+            ) {
+                found = true;
+                return;
+            }
+        }
+        for (const [k, v] of Object.entries(n)) {
+            if (k === "type" || k === "typeAnnotation") continue;
+            if (v && typeof v === "object") visit(v);
+        }
+    };
+    visit(fnNode.body);
+    return found;
+};
+
+const resolveSymbolWrappers = (
+    visitedModules: ReadonlySet<string>,
+    cache: Map<string, ParsedModule | null>,
+    isPureformPackage: (specifier: string, importer: string) => boolean,
+    grammar?: ScannerGrammarOptions,
+): WrapperContext => {
+    const byFile = new Map<string, Map<string, WrapperEntry>>();
+    for (const file of visitedModules) {
+        byFile.set(file, new Map());
+    }
+
+    const resolveExport = (
+        file: string,
+        name: string,
+    ): WrapperEntry | undefined => {
+        const exports = resolveExports(file, cache, isPureformPackage);
+        const resolved = exports.get(name);
+        if (!resolved) return undefined;
+        const mod = cache.get(resolved.file);
+        if (!mod) return undefined;
+        const fileWrappers = byFile.get(resolved.file);
+        if (!fileWrappers) return undefined;
+        for (const [localName, declNode] of mod.bindings.localDecls) {
+            if (declNode === resolved.node) {
+                const entry = fileWrappers.get(localName);
+                if (entry) return entry;
+            }
+        }
+        return fileWrappers.get(name);
+    };
+
+    let changed = true;
+    let pass = 0;
+    while (changed && pass < 8) {
+        changed = false;
+        pass++;
+        for (const file of visitedModules) {
+            const mod = cache.get(file);
+            if (!mod) continue;
+            const fileWrappers = byFile.get(file)!;
+            const knownWrappers = new Set<string>(fileWrappers.keys());
+            for (const [localName, imp] of mod.bindings.localImports) {
+                if (resolveExport(imp.file, imp.imported)) {
+                    knownWrappers.add(localName);
+                }
+            }
+            for (const [localNs, targetFile] of mod.bindings.localNamespaces) {
+                const nsWrappers = byFile.get(targetFile);
+                if (nsWrappers && nsWrappers.size > 0) {
+                    knownWrappers.add(localNs);
+                }
+            }
+            for (const [name, declNode] of mod.bindings.localDecls) {
+                if (fileWrappers.has(name)) continue;
+                const fnNode = unwrapComponentFn(declNode, mod.bindings);
+                if (!fnNode) continue;
+                const jsdoc = mod.bindings.declJsdoc.get(name);
+                const explicitRule = findMatchingWrapperRule(
+                    grammar?.wrappers,
+                    name,
+                );
+                const touchesPureform = fnBodyTouchesPureform(
+                    fnNode,
+                    mod,
+                    knownWrappers,
+                );
+                const sig = resolveWrapperSignature({
+                    name,
+                    fnNode: fnNode as AstNode,
+                    jsdoc,
+                    explicitRule,
+                    touchesPureform,
+                    ...(grammar !== undefined && { options: grammar }),
+                });
+                if (sig) {
+                    fileWrappers.set(name, { sig, file, fnNode });
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    return { byFile, resolveExport };
+};
+
 const analyzeComponent = (
     mod: ParsedModule,
     fn: Node,
@@ -1204,6 +1426,7 @@ const analyzeComponent = (
     keep: readonly string[],
     activeStack: Set<string>,
     helperCache: Map<string, BucketState>,
+    wrapperCtx: WrapperContext = EMPTY_WRAPPER_CTX,
     moduleEffects?: BucketState,
 ): AnalyzedSymbol | undefined =>
     analyzeBody(
@@ -1216,6 +1439,7 @@ const analyzeComponent = (
         activeStack,
         helperCache,
         (fn.params as Node[]) ?? [],
+        wrapperCtx,
         moduleEffects,
     );
 
@@ -1229,8 +1453,10 @@ const analyzeBody = (
     activeStack: Set<string>,
     helperCache: Map<string, BucketState>,
     paramNodes: readonly Node[] = [],
+    wrapperCtx: WrapperContext = EMPTY_WRAPPER_CTX,
     moduleEffects?: BucketState,
     moduleLevel = false,
+    activeWrapperSig?: WrapperSignature,
 ): AnalyzedSymbol | undefined => {
     const always = createBucket();
     for (const comp of keep) {
@@ -1247,6 +1473,404 @@ const analyzeBody = (
     >();
     let opaque = false;
     let bail = false;
+
+    const shadowedStack: Set<string>[] = [];
+
+    const isShadowed = (name: string): boolean => {
+        for (let i = shadowedStack.length - 1; i >= 0; i--) {
+            if (shadowedStack[i]!.has(name)) return true;
+        }
+        return false;
+    };
+
+    const wrapperNarrowsVariants = (sig: WrapperSignature): boolean => {
+        if (sig.defaultSelection === "defaults") return true;
+        for (const b of Object.values(sig.params)) {
+            if (b === "selection" || typeof b !== "string") return true;
+        }
+        for (const b of Object.values(sig.props)) {
+            if (b === "selection" || typeof b !== "string") return true;
+        }
+        return false;
+    };
+
+    const boundParamKind = (
+        input: Node | undefined,
+    ): GrammarBinding | undefined => {
+        if (!input || !activeWrapperSig?.bodyBindings) return undefined;
+        const node = unwrap(input);
+        if (node.type === "Identifier") {
+            const idName = node.name as string;
+            if (isShadowed(idName)) return undefined;
+            return activeWrapperSig.bodyBindings.locals.get(idName);
+        }
+        if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.object as Node).type === "Identifier" &&
+            (node.property as Node).type === "Identifier"
+        ) {
+            const objName = (node.object as Node).name as string;
+            if (isShadowed(objName)) return undefined;
+            return activeWrapperSig.bodyBindings.memberProps
+                .get(objName)
+                ?.get((node.property as Node).name as string);
+        }
+        return undefined;
+    };
+
+    const isForwardedSelectionExpr = (input: Node | undefined): boolean => {
+        if (!input) return true;
+        if (boundParamKind(input) === "selection") return true;
+        let current = unwrap(input);
+        if (
+            current.type === "ArrowFunctionExpression" ||
+            current.type === "FunctionExpression"
+        ) {
+            const fnBody = current.body as Node;
+            if (fnBody.type === "BlockStatement") {
+                const stmts = fnBody.body as Node[];
+                if (
+                    stmts.length === 1 &&
+                    stmts[0]!.type === "ReturnStatement" &&
+                    stmts[0]!.argument
+                ) {
+                    current = unwrap(stmts[0]!.argument as Node);
+                } else {
+                    return false;
+                }
+            } else {
+                current = unwrap(fnBody);
+            }
+        }
+        if (boundParamKind(current) === "selection") return true;
+        if (current.type !== "ObjectExpression") return false;
+        for (const prop of current.properties as Node[]) {
+            if (prop.type !== "Property" || prop.computed) return false;
+            const keyNode = prop.key as Node;
+            const key =
+                keyNode.type === "Identifier"
+                    ? (keyNode.name as string)
+                    : keyNode.type === "Literal" &&
+                        typeof keyNode.value === "string"
+                      ? keyNode.value
+                      : undefined;
+            if (!key) return false;
+            const valBinding = boundParamKind(prop.value as Node);
+            if (
+                !valBinding ||
+                typeof valBinding === "string" ||
+                valBinding.group !== key
+            ) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const resolveWrapperIdent = (local: string): WrapperEntry | undefined => {
+        const localEntry = wrapperCtx.byFile.get(mod.file)?.get(local);
+        if (localEntry) return localEntry;
+        const imp = mod.bindings.localImports.get(local);
+        if (imp) return wrapperCtx.resolveExport(imp.file, imp.imported);
+        return undefined;
+    };
+
+    const resolveWrapperCallee = (callee: Node): WrapperEntry | undefined => {
+        const inner = unwrap(callee);
+        if (inner.type === "Identifier") {
+            return resolveWrapperIdent(inner.name as string);
+        }
+        if (
+            inner.type === "MemberExpression" &&
+            !inner.computed &&
+            (inner.object as Node).type === "Identifier" &&
+            (inner.property as Node).type === "Identifier"
+        ) {
+            const nsFile = mod.bindings.localNamespaces.get(
+                (inner.object as Node).name as string,
+            );
+            if (nsFile) {
+                return wrapperCtx.resolveExport(
+                    nsFile,
+                    (inner.property as Node).name as string,
+                );
+            }
+        }
+        return undefined;
+    };
+
+    const resolveWrapperJsx = (name: Node): WrapperEntry | undefined => {
+        if (name.type === "JSXIdentifier") {
+            return resolveWrapperIdent(name.name as string);
+        }
+        if (
+            name.type === "JSXMemberExpression" &&
+            (name.object as Node).type === "JSXIdentifier" &&
+            (name.property as Node).type === "JSXIdentifier"
+        ) {
+            const nsFile = mod.bindings.localNamespaces.get(
+                (name.object as Node).name as string,
+            );
+            if (nsFile) {
+                return wrapperCtx.resolveExport(
+                    nsFile,
+                    (name.property as Node).name as string,
+                );
+            }
+        }
+        return undefined;
+    };
+
+    const foldWrapperBody = (entry: WrapperEntry, target: BucketState) => {
+        const cacheKey = `wrapper:${entry.file}:${entry.sig.name}`;
+        if (activeStack.has(cacheKey)) return;
+        const cached = helperCache.get(cacheKey);
+        if (cached) {
+            mergeBuckets(target, cached);
+            return;
+        }
+        const wrapperMod = cache.get(entry.file);
+        if (!wrapperMod) {
+            bail = true;
+            return;
+        }
+        activeStack.add(cacheKey);
+        try {
+            const child = analyzeBody(
+                wrapperMod,
+                entry.fnNode.body as Node,
+                EMPTY_PROPS_CTX,
+                cache,
+                isPureformPackage,
+                [],
+                activeStack,
+                helperCache,
+                (entry.fnNode.params as Node[]) ?? [],
+                wrapperCtx,
+                undefined,
+                false,
+                entry.sig,
+            );
+            if (!child) {
+                bail = true;
+                return;
+            }
+            helperCache.set(cacheKey, child.fullBucket);
+            mergeBuckets(target, child.fullBucket);
+        } finally {
+            activeStack.delete(cacheKey);
+        }
+    };
+
+    const unwrapSelectionObject = (
+        expr: Node | undefined,
+    ): Node | undefined => {
+        if (!expr) return undefined;
+        let current = unwrap(expr);
+        if (
+            current.type === "ArrowFunctionExpression" ||
+            current.type === "FunctionExpression"
+        ) {
+            const body = current.body as Node;
+            if (body.type === "BlockStatement") {
+                const stmts = body.body as Node[];
+                if (
+                    stmts.length === 1 &&
+                    stmts[0]!.type === "ReturnStatement" &&
+                    stmts[0]!.argument
+                ) {
+                    current = unwrap(stmts[0]!.argument as Node);
+                } else {
+                    return undefined;
+                }
+            } else {
+                current = unwrap(body);
+            }
+        }
+        return current.type === "ObjectExpression" ? current : undefined;
+    };
+
+    const applyWrapperBindings = (
+        sig: WrapperSignature,
+        entries: readonly {
+            readonly binding: GrammarBinding;
+            readonly expr: Node | undefined;
+        }[],
+        bucket: BucketState,
+    ) => {
+        if (sig.errors && sig.errors.length > 0) {
+            bail = true;
+            return;
+        }
+        if (sig.opaque) {
+            bail = true;
+            return;
+        }
+        for (const comp of sig.keep) {
+            bucket.components.add(comp);
+            bucket.unrestricted.add(comp);
+        }
+        if (sig.safe) return;
+        const components: string[] = [];
+        const variantBindings: Array<{
+            readonly group: string;
+            readonly component?: string;
+            readonly expr: Node | undefined;
+        }> = [];
+        let selectionExpr: Node | undefined;
+        let hasSelectionBinding = false;
+
+        for (const { binding, expr } of entries) {
+            if (typeof binding !== "string") {
+                variantBindings.push({
+                    group: binding.group,
+                    ...(binding.component !== undefined && {
+                        component: binding.component,
+                    }),
+                    expr,
+                });
+                continue;
+            }
+            if (!expr) {
+                if (binding === "component" || binding === "anatomy") {
+                    bail = true;
+                    return;
+                }
+                continue;
+            }
+            switch (binding) {
+                case "component": {
+                    if (boundParamKind(expr) === "component") break;
+                    const names = extractStaticStrings(expr as AstNode);
+                    if (!names) {
+                        bail = true;
+                        return;
+                    }
+                    components.push(...names);
+                    break;
+                }
+                case "selection":
+                    if (boundParamKind(expr) === "selection") break;
+                    hasSelectionBinding = true;
+                    selectionExpr = expr;
+                    break;
+                case "anatomy":
+                    if (boundParamKind(expr) === "anatomy") break;
+                    bail = true;
+                    return;
+                case "registry":
+                    if (boundParamKind(expr) === "registry") break;
+                    bail = true;
+                    return;
+                case "token":
+                case "defaults":
+                case "indication":
+                    break;
+            }
+        }
+
+        for (const vb of variantBindings) {
+            const targets =
+                vb.component !== undefined ? [vb.component] : components;
+            for (const comp of targets) {
+                bucket.components.add(comp);
+                if (bucket.unrestricted.has(comp)) continue;
+                let entryMap = bucket.variants.get(comp);
+                if (!entryMap) {
+                    entryMap = new Map();
+                    bucket.variants.set(comp, entryMap);
+                }
+                if (!vb.expr) {
+                    const existing = entryMap.get(vb.group);
+                    if (!existing) entryMap.set(vb.group, new Set());
+                } else {
+                    const fwd = propNameOf(vb.expr, propsCtx);
+                    if (fwd !== undefined) {
+                        const fwdKey = `${fwd}\0${comp}\0${vb.group}`;
+                        bucket.forwards.set(fwdKey, {
+                            prop: fwd,
+                            component: comp,
+                            group: vb.group,
+                        });
+                    } else {
+                        const vals = staticValues(vb.expr);
+                        const existing = entryMap.get(vb.group);
+                        entryMap.set(
+                            vb.group,
+                            existing ? unionValues(existing, vals) : vals,
+                        );
+                    }
+                }
+            }
+        }
+
+        if (components.length === 0) return;
+
+        const selObj = hasSelectionBinding
+            ? unwrapSelectionObject(selectionExpr)
+            : undefined;
+        const selProps = new Map<string, StaticValues>();
+        const selForwarded = new Map<string, string>();
+        let selValid = selObj !== undefined;
+        if (selObj) {
+            for (const prop of selObj.properties as Node[]) {
+                if (prop.type !== "Property" || prop.computed) {
+                    selValid = false;
+                    break;
+                }
+                const keyNode = prop.key as Node;
+                const keyName =
+                    keyNode.type === "Identifier"
+                        ? (keyNode.name as string)
+                        : keyNode.type === "Literal" &&
+                            typeof keyNode.value === "string"
+                          ? keyNode.value
+                          : undefined;
+                if (!keyName) {
+                    selValid = false;
+                    break;
+                }
+                const val = prop.value as Node;
+                const fwd = propNameOf(val, propsCtx);
+                if (fwd !== undefined) {
+                    selForwarded.set(keyName, fwd);
+                } else {
+                    selProps.set(keyName, staticValues(val));
+                }
+            }
+        }
+
+        for (const comp of components) {
+            bucket.components.add(comp);
+            if (!selValid) {
+                bucket.unrestricted.add(comp);
+                bucket.variants.delete(comp);
+                continue;
+            }
+            if (bucket.unrestricted.has(comp)) continue;
+            let entryMap = bucket.variants.get(comp);
+            if (!entryMap) {
+                entryMap = new Map();
+                bucket.variants.set(comp, entryMap);
+            }
+            for (const [group, wrapperProp] of selForwarded) {
+                const fwdKey = `${wrapperProp}\0${comp}\0${group}`;
+                bucket.forwards.set(fwdKey, {
+                    prop: wrapperProp,
+                    component: comp,
+                    group,
+                });
+            }
+            for (const [group, values] of selProps) {
+                const existing = entryMap.get(group);
+                entryMap.set(
+                    group,
+                    existing ? unionValues(existing, values) : values,
+                );
+            }
+        }
+    };
 
     const getBucket = (
         pred: UsageManifestPredicate | undefined,
@@ -1417,6 +2041,7 @@ const analyzeBody = (
                     [],
                     activeStack,
                     helperCache,
+                    wrapperCtx,
                 );
                 if (!child) {
                     bail = true;
@@ -1452,6 +2077,8 @@ const analyzeBody = (
                     [],
                     activeStack,
                     helperCache,
+                    [],
+                    wrapperCtx,
                 );
                 if (!child) {
                     bail = true;
@@ -1512,6 +2139,220 @@ const analyzeBody = (
             return;
         }
 
+        if (type === "BlockStatement") {
+            const frame = new Set<string>();
+            for (const stmt of (n.body as Node[]) ?? []) {
+                if (stmt.type === "VariableDeclaration") {
+                    for (const d of stmt.declarations as Node[]) {
+                        collectPatternNames(d.id, frame);
+                    }
+                } else if (
+                    (stmt.type === "FunctionDeclaration" ||
+                        stmt.type === "ClassDeclaration") &&
+                    stmt.id
+                ) {
+                    frame.add((stmt.id as Node).name as string);
+                }
+            }
+            shadowedStack.push(frame);
+            try {
+                for (const stmt of (n.body as Node[]) ?? []) {
+                    walk(stmt, activePred, n, "body");
+                }
+            } finally {
+                shadowedStack.pop();
+            }
+            return;
+        }
+
+        if (
+            type === "FunctionDeclaration" ||
+            type === "FunctionExpression" ||
+            type === "ArrowFunctionExpression"
+        ) {
+            const frame = new Set<string>();
+            for (const param of (n.params as Node[]) ?? []) {
+                collectPatternNames(param, frame);
+            }
+            if (n.id && (n.id as Node).type === "Identifier") {
+                frame.add((n.id as Node).name as string);
+            }
+            shadowedStack.push(frame);
+            try {
+                for (const [k, v] of Object.entries(n)) {
+                    if (k === "type" || k === "typeAnnotation") continue;
+                    if (v && typeof v === "object") {
+                        walk(v, activePred, n, k);
+                    }
+                }
+            } finally {
+                shadowedStack.pop();
+            }
+            return;
+        }
+
+        if (type === "CallExpression") {
+            if (activeWrapperSig) {
+                const callee = unwrap(n.callee as Node);
+                const args = (n.arguments as Node[]) ?? [];
+                if (
+                    callee.type === "Identifier" &&
+                    mod.bindings.rootHooks.has(callee.name as string)
+                ) {
+                    const localName = callee.name as string;
+                    const importedName =
+                        mod.bindings.rootHookNames.get(localName) ?? localName;
+                    const target = args[0] ? unwrap(args[0]) : undefined;
+                    const kind = boundParamKind(target);
+                    if (kind === "component" || kind === "anatomy") {
+                        if (wrapperNarrowsVariants(activeWrapperSig)) {
+                            if (FACTORY_HOOKS.has(importedName)) {
+                                bail = true;
+                                return;
+                            }
+                            if (
+                                kind === "component" &&
+                                args[1] &&
+                                !isForwardedSelectionExpr(args[1])
+                            ) {
+                                bail = true;
+                                return;
+                            }
+                            if (kind === "anatomy" && args[1]) {
+                                const optionsArg = unwrap(args[1]);
+                                const isNullish =
+                                    (optionsArg.type === "Literal" &&
+                                        optionsArg.value === null) ||
+                                    (optionsArg.type === "Identifier" &&
+                                        optionsArg.name === "undefined");
+                                if (!isNullish) {
+                                    if (
+                                        optionsArg.type !== "ObjectExpression"
+                                    ) {
+                                        bail = true;
+                                        return;
+                                    }
+                                    const props =
+                                        optionsArg.properties as Node[];
+                                    if (
+                                        props.some(
+                                            (p) =>
+                                                p.type === "SpreadElement" ||
+                                                p.computed,
+                                        )
+                                    ) {
+                                        bail = true;
+                                        return;
+                                    }
+                                    const selProp = props.find((p) => {
+                                        if (p.type !== "Property") return false;
+                                        const k = p.key as Node;
+                                        return (
+                                            (k.type === "Identifier" &&
+                                                k.name === "selection") ||
+                                            (k.type === "Literal" &&
+                                                k.value === "selection")
+                                        );
+                                    });
+                                    if (
+                                        selProp &&
+                                        !isForwardedSelectionExpr(
+                                            selProp.value as Node,
+                                        )
+                                    ) {
+                                        bail = true;
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                        for (let i = 1; i < args.length; i++) {
+                            walk(args[i], activePred, n, "arguments");
+                        }
+                        return;
+                    }
+                    if (
+                        target?.type === "Literal" &&
+                        typeof target.value === "string"
+                    ) {
+                        const b = getBucket(activePred);
+                        b.components.add(target.value);
+                        b.unrestricted.add(target.value);
+                        for (let i = 1; i < args.length; i++) {
+                            walk(args[i], activePred, n, "arguments");
+                        }
+                        return;
+                    }
+                }
+            }
+            const wrapperEntry = resolveWrapperCallee(n.callee as Node);
+            if (wrapperEntry) {
+                const wrapperSig = wrapperEntry.sig;
+                const args = (n.arguments as Node[]) ?? [];
+                if (args.some((arg) => arg.type === "SpreadElement")) {
+                    bail = true;
+                    return;
+                }
+                const entries: {
+                    readonly binding: GrammarBinding;
+                    readonly expr: Node | undefined;
+                }[] = [];
+                for (const [idxStr, binding] of Object.entries(
+                    wrapperSig.params,
+                )) {
+                    entries.push({ binding, expr: args[Number(idxStr)] });
+                }
+                const propEntries = Object.entries(wrapperSig.props);
+                if (propEntries.length > 0) {
+                    const optIdx = wrapperSig.optionsArg ?? 0;
+                    const optArg = args[optIdx];
+                    const optObj = optArg ? unwrap(optArg) : undefined;
+                    const isNullish =
+                        !optObj ||
+                        (optObj.type === "Literal" && optObj.value === null) ||
+                        (optObj.type === "Identifier" &&
+                            optObj.name === "undefined");
+                    if (!isNullish && optObj.type !== "ObjectExpression") {
+                        bail = true;
+                        return;
+                    }
+                    const propMap = new Map<string, Node>();
+                    if (optObj && optObj.type === "ObjectExpression") {
+                        for (const prop of optObj.properties as Node[]) {
+                            if (prop.type === "SpreadElement") {
+                                bail = true;
+                                return;
+                            }
+                            if (prop.type !== "Property" || prop.computed) {
+                                continue;
+                            }
+                            const keyNode = prop.key as Node;
+                            const keyName =
+                                keyNode.type === "Identifier"
+                                    ? (keyNode.name as string)
+                                    : keyNode.type === "Literal" &&
+                                        typeof keyNode.value === "string"
+                                      ? keyNode.value
+                                      : undefined;
+                            if (keyName) {
+                                propMap.set(keyName, prop.value as Node);
+                            }
+                        }
+                    }
+                    for (const [key, binding] of propEntries) {
+                        entries.push({ binding, expr: propMap.get(key) });
+                    }
+                }
+                const targetBucket = getBucket(activePred);
+                applyWrapperBindings(wrapperSig, entries, targetBucket);
+                foldWrapperBody(wrapperEntry, targetBucket);
+                for (const arg of args) {
+                    walk(arg, activePred, n, "arguments");
+                }
+                return;
+            }
+        }
+
         if (type === "LogicalExpression" && n.operator === "&&") {
             walk(n.left, activePred, n, "left");
             const extracted = !activePred
@@ -1543,6 +2384,48 @@ const analyzeBody = (
 
         if (type === "JSXElement") {
             const opening = n.openingElement as Node;
+            const wrapperEntry = resolveWrapperJsx(opening.name as Node);
+            if (wrapperEntry) {
+                const wrapperSig = wrapperEntry.sig;
+                const propMap = new Map<string, Node | undefined>();
+                for (const attr of opening.attributes as Node[]) {
+                    if (attr.type === "JSXSpreadAttribute") {
+                        bail = true;
+                        return;
+                    }
+                    if (attr.type !== "JSXAttribute") continue;
+                    const propName = (attr.name as Node).name as string;
+                    const attrVal = attr.value as Node | null;
+                    if (attrVal === null) {
+                        propMap.set(propName, { type: "Literal", value: true });
+                    } else if (attrVal.type === "JSXExpressionContainer") {
+                        propMap.set(propName, attrVal.expression as Node);
+                        walk(
+                            attrVal.expression,
+                            activePred,
+                            attrVal,
+                            "expression",
+                        );
+                    } else {
+                        propMap.set(propName, attrVal);
+                        walk(attrVal, activePred, attr, "value");
+                    }
+                }
+                const entries: {
+                    readonly binding: GrammarBinding;
+                    readonly expr: Node | undefined;
+                }[] = [];
+                for (const [key, binding] of Object.entries(wrapperSig.props)) {
+                    entries.push({ binding, expr: propMap.get(key) });
+                }
+                const targetBucket = getBucket(activePred);
+                applyWrapperBindings(wrapperSig, entries, targetBucket);
+                foldWrapperBody(wrapperEntry, targetBucket);
+                for (const child of (n.children as Node[]) ?? []) {
+                    walk(child, activePred, n, "children");
+                }
+                return;
+            }
             const info = tagInfo(opening.name as Node);
 
             // Solid <Show when={cond} fallback={fb}>children</Show>
@@ -1882,7 +2765,10 @@ const analyzeBody = (
                 parent?.type === "ImportDefaultSpecifier" ||
                 parent?.type === "ImportNamespaceSpecifier";
             if (!isPropKey) {
-                if (mod.bindings.rootHooks.has(name)) {
+                if (
+                    mod.bindings.rootHooks.has(name) ||
+                    resolveWrapperIdent(name) !== undefined
+                ) {
                     bail = true;
                     return;
                 }
@@ -2034,10 +2920,12 @@ export const scanSubpathSymbols = (
     entryFiles: readonly string[],
     isPureformPackage: (specifier: string, importer: string) => boolean,
     keep: readonly string[] = [],
+    grammar?: ScannerGrammarOptions,
 ): Readonly<Record<string, UsageManifestSymbol>> | undefined => {
     const cache = new Map<string, ParsedModule | null>();
     const helperCache = new Map<string, BucketState>();
     const moduleEffectCache = new Map<string, BucketState | null>();
+    let wrapperCtx: WrapperContext = EMPTY_WRAPPER_CTX;
     const getModuleEffects = (mod: ParsedModule): BucketState | null => {
         if (moduleEffectCache.has(mod.file)) {
             return moduleEffectCache.get(mod.file)!;
@@ -2061,6 +2949,7 @@ export const scanSubpathSymbols = (
             new Set(),
             helperCache,
             [],
+            wrapperCtx,
             undefined,
             true,
         );
@@ -2080,11 +2969,23 @@ export const scanSubpathSymbols = (
         visitedModules.add(current);
         const currentMod = parseModule(current, cache, isPureformPackage);
         if (!currentMod) return undefined;
-        const eff = getModuleEffects(currentMod);
-        if (!eff || hasModuleEffects(eff)) return undefined;
         for (const dep of currentMod.localDependencies) {
             if (!visitedModules.has(dep)) moduleStack.push(dep);
         }
+    }
+
+    wrapperCtx = resolveSymbolWrappers(
+        visitedModules,
+        cache,
+        isPureformPackage,
+        grammar,
+    );
+
+    for (const file of visitedModules) {
+        const currentMod = cache.get(file);
+        if (!currentMod) return undefined;
+        const eff = getModuleEffects(currentMod);
+        if (!eff || hasModuleEffects(eff)) return undefined;
     }
 
     const allExports = new Map<string, ResolvedExport>();
@@ -2109,6 +3010,18 @@ export const scanSubpathSymbols = (
         if (!mod) continue;
         const fn = unwrapComponentFn(target.node, mod.bindings);
         if (!fn) continue;
+        // Skip exported wrapper functions (already emitted under `exports[subpath].wrappers`).
+        let isWrapperExport = false;
+        const fileWrappers = wrapperCtx.byFile.get(target.file);
+        if (fileWrappers) {
+            for (const [localName, declNode] of mod.bindings.localDecls) {
+                if (declNode === target.node && fileWrappers.has(localName)) {
+                    isWrapperExport = true;
+                    break;
+                }
+            }
+        }
+        if (isWrapperExport) continue;
         const targetEffects = getModuleEffects(mod);
         if (!targetEffects || hasModuleEffects(targetEffects)) continue;
         // Skip exports that have compound sub-components mutated onto them (`Comp.Part = ...`).
@@ -2133,6 +3046,7 @@ export const scanSubpathSymbols = (
             keep,
             new Set([`${target.file}\0${name}`]),
             helperCache,
+            wrapperCtx,
         );
         if (analyzed) {
             symbols[name] = analyzed.symbol;

@@ -87,11 +87,14 @@ export type {
     UsageManifest,
     UsageManifestEntry,
     UsageManifestFragment,
+    UsageManifestGrammarBinding,
+    UsageManifestGrammarSymbol,
     UsageManifestPredicate,
     UsageManifestPropForward,
     UsageManifestSymbol,
     UsageManifestTokens,
     UsageManifestWhenRule,
+    UsageManifestWrapper,
 } from "./manifest";
 export {
     countTokens,

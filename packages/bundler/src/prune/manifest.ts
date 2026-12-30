@@ -404,7 +404,13 @@ export const createManifestResolver = (): ManifestResolver => {
         const manifest = loadManifest(manifestPath);
         if (!manifest) return undefined;
         const entry = manifest.exports[subpath];
-        if (!entry?.symbols || Object.keys(entry.symbols).length === 0) {
+        const hasSymbols =
+            entry?.symbols !== undefined &&
+            Object.keys(entry.symbols).length > 0;
+        const hasWrappers =
+            entry?.wrappers !== undefined &&
+            Object.keys(entry.wrappers).length > 0;
+        if (!entry || (!hasSymbols && !hasWrappers)) {
             return undefined;
         }
         recordEntryMeta(manifestPath, subpath, entry);
