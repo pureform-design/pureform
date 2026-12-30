@@ -1731,8 +1731,8 @@ describe("the sheets", () => {
             >
                 <View
                     testID="custom-scroller"
-                    onStartShouldSetResponder={() => true}
                     onMoveShouldSetResponder={() => true}
+                    onResponderTerminationRequest={() => false}
                     style={{ height: 200 }}
                 />
             </BottomSheet>,
