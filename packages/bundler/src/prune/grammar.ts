@@ -517,6 +517,24 @@ const hasWriteToBoundParam = (
                 found = true;
                 return;
             }
+        } else if (type === "ForOfStatement" || type === "ForInStatement") {
+            const left = n.left as AstNode | undefined;
+            if (left && left.type !== "VariableDeclaration") {
+                if (isWatchedTarget(left)) {
+                    found = true;
+                    return;
+                }
+            } else if (left && left.type === "VariableDeclaration") {
+                const scope = new Set<string>();
+                for (const decl of (left.declarations as AstNode[]) ?? []) {
+                    collectPatternIdNames(decl.id, scope);
+                }
+                walk(n.right);
+                shadowedStack.push(scope);
+                walk(n.body);
+                shadowedStack.pop();
+                return;
+            }
         } else if (type === "BlockStatement") {
             const frame = new Set<string>();
             for (const stmt of (n.body as AstNode[]) ?? []) {

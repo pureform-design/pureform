@@ -832,7 +832,7 @@ describe("Soundness regressions from review", () => {
 
         const entry = result.manifest.exports["."];
         expect(entry?.wrappers?.OuterBox?.keep).toEqual(["button", "ripple"]);
-        expect(entry?.wrappers?.HelperBox).toBeUndefined();
+        expect(entry?.wrappers?.HelperBox).toEqual({ opaque: true });
     });
 
     it("bails when re-exporting a sensitive registry hook via ExportSpecifier", () => {
@@ -995,7 +995,7 @@ describe("Soundness regressions from review", () => {
         expect(result.usage).toBeUndefined();
     });
 
-    it("omits exported wrapper metadata when a subpath has module-level Pureform effects", () => {
+    it("preserves both module-level effects and wrapper metadata when a subpath has module effects", () => {
         const root = makeFixture({
             "package.json": JSON.stringify({
                 name: "@acme/with-effects",
@@ -1018,7 +1018,46 @@ describe("Soundness regressions from review", () => {
             entries: { ".": "src/index.tsx" },
         });
         expect(scanned.manifest.exports["."]?.components).toContain("badge");
-        expect(scanned.manifest.exports["."]?.wrappers).toBeUndefined();
+        expect(scanned.manifest.exports["."]?.symbols).toBeUndefined();
+        expect(scanned.manifest.exports["."]?.wrappers?.useW).toEqual({
+            params: { 0: "component" },
+        });
+
+        // Consumer importing useW preserves both import-time module effects ("badge")
+        // and consumer-supplied wrapper arguments ("card").
+        const appRoot = makeFixture({
+            "package.json": JSON.stringify({
+                name: "consumer-app",
+                dependencies: { "@acme/with-effects": "1.0.0" },
+            }),
+            "node_modules/@acme/with-effects/package.json": JSON.stringify({
+                name: "@acme/with-effects",
+                version: "1.0.0",
+                exports: {
+                    ".": "./index.js",
+                    [`./${USAGE_MANIFEST_FILENAME}`]: `./${USAGE_MANIFEST_FILENAME}`,
+                },
+            }),
+            "node_modules/@acme/with-effects/index.js": `
+                export function useW(name) { return name; }
+            `,
+            [`node_modules/@acme/with-effects/${USAGE_MANIFEST_FILENAME}`]:
+                formatUsageManifest(scanned.manifest),
+            "src/App.tsx": `
+                import { useW } from "@acme/with-effects";
+                export function App() {
+                    return useW("card");
+                }
+            `,
+        });
+
+        const appResult = scanUsage({
+            root: appRoot,
+            outDir: join(appRoot, ".pureform"),
+            include: ["src"],
+            resolveExternal: true,
+        });
+        expect(appResult.usage?.components).toEqual(["badge", "card"]);
     });
 
     it("resolves exports of imported wrapper bindings (named and default)", () => {
@@ -1289,6 +1328,167 @@ describe("Soundness regressions from review", () => {
         });
         expect(scanned.manifest.exports["."]?.wrappers?.useW?.keep).toEqual(
             expect.arrayContaining(["button", "icon"]),
+        );
+    });
+
+    it("publishes opaque wrapper for incompatible exports across entry files so consumers bail", () => {
+        const root = makeFixture({
+            "package.json": JSON.stringify({
+                name: "@acme/conflict-entry",
+                exports: { ".": "./src/a.tsx" },
+            }),
+            "src/a.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                export function useW(componentName: string) {
+                    return useClasses(componentName);
+                }
+            `,
+            "src/b.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+                export function useW(label: string, componentName: string) {
+                    return [label, useClasses(componentName)];
+                }
+            `,
+        });
+
+        const scanned = scanPackageUsage({
+            root,
+            entries: { ".": ["src/a.tsx", "src/b.tsx"] },
+        });
+        expect(scanned.manifest.exports["."]?.wrappers?.useW).toEqual({
+            opaque: true,
+        });
+
+        const appRoot = makeFixture({
+            "package.json": JSON.stringify({
+                name: "consumer-app",
+                dependencies: { "@acme/conflict-entry": "1.0.0" },
+            }),
+            "node_modules/@acme/conflict-entry/package.json": JSON.stringify({
+                name: "@acme/conflict-entry",
+                version: "1.0.0",
+                exports: {
+                    ".": "./index.js",
+                    [`./${USAGE_MANIFEST_FILENAME}`]: `./${USAGE_MANIFEST_FILENAME}`,
+                },
+            }),
+            "node_modules/@acme/conflict-entry/index.js": `
+                export function useW(name) { return name; }
+            `,
+            [`node_modules/@acme/conflict-entry/${USAGE_MANIFEST_FILENAME}`]:
+                formatUsageManifest(scanned.manifest),
+            "src/App.tsx": `
+                import { useW } from "@acme/conflict-entry";
+                export function App() {
+                    return useW("card");
+                }
+            `,
+        });
+        const appResult = scanUsage({
+            root: appRoot,
+            outDir: join(appRoot, ".pureform"),
+            include: ["src"],
+            resolveExternal: true,
+        });
+        expect(appResult.usage).toBeUndefined();
+    });
+
+    it("marks wrapper opaque when a bound parameter is reassigned in a for...of loop", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(componentName: string) {
+                    for (componentName of ["button"]) {
+                        // reassigns bound param
+                    }
+                    return useClasses(componentName);
+                }
+
+                export function App() {
+                    return useW("card");
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage).toBeUndefined();
+    });
+
+    it("preserves dynamic selection fallback when merging static and dynamic selection bindings", () => {
+        const root = makeFixture({
+            "src/App.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(
+                    componentName: string,
+                    selection: () => Record<string, unknown>,
+                    pfSelection: () => Record<string, unknown>,
+                ) {
+                    return [useClasses(componentName, selection), useClasses(componentName, pfSelection)];
+                }
+
+                export function App(dyn: () => Record<string, unknown>) {
+                    return useW("button", () => ({ size: "lg" }), dyn);
+                }
+            `,
+        });
+
+        const result = scanUsage({
+            root,
+            outDir: join(root, ".pureform"),
+            include: ["src"],
+            resolveExternal: false,
+        });
+        expect(result.usage?.components).toEqual(["button"]);
+        // Dynamic second selection keeps all values for every group, including "size".
+        expect(result.usage?.variants?.button).toBeUndefined();
+    });
+
+    it("preserves all forwarded props when two selections forward different props to the same group", () => {
+        const root = makeFixture({
+            "package.json": JSON.stringify({
+                name: "@acme/multi-forward",
+                exports: { ".": "./src/index.tsx" },
+            }),
+            "src/index.tsx": `
+                import { useClasses } from "@pureform/solid-web";
+
+                function useW(
+                    componentName: string,
+                    selection: () => Record<string, unknown>,
+                    pfSelection: () => Record<string, unknown>,
+                ) {
+                    return [useClasses(componentName, selection), useClasses(componentName, pfSelection)];
+                }
+
+                export function DualButton(props: { size?: string; fallbackSize?: string }) {
+                    const classes = useW(
+                        "button",
+                        () => ({ size: props.size }),
+                        () => ({ size: props.fallbackSize }),
+                    );
+                    return <button class={String(classes)} />;
+                }
+            `,
+        });
+
+        const scanned = scanPackageUsage({
+            root,
+            entries: { ".": "src/index.tsx" },
+        });
+        const forwards =
+            scanned.manifest.exports["."]?.symbols?.DualButton?.forward ?? [];
+        expect(forwards).toEqual(
+            expect.arrayContaining([
+                { prop: "size", component: "button", group: "size" },
+                { prop: "fallbackSize", component: "button", group: "size" },
+            ]),
         );
     });
 });

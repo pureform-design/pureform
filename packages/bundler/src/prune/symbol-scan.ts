@@ -1829,7 +1829,7 @@ const analyzeBody = (
         if (components.length === 0) return;
 
         const selProps = new Map<string, StaticValues>();
-        const selForwarded = new Map<string, string>();
+        const selForwarded = new Map<string, Set<string>>();
         let selValid = hasSelectionBinding && selectionExprs.length > 0;
         if (selValid) {
             for (const se of selectionExprs) {
@@ -1858,7 +1858,12 @@ const analyzeBody = (
                     const val = prop.value as Node;
                     const fwd = propNameOf(val, propsCtx);
                     if (fwd !== undefined) {
-                        selForwarded.set(keyName, fwd);
+                        let propsSet = selForwarded.get(keyName);
+                        if (!propsSet) {
+                            propsSet = new Set();
+                            selForwarded.set(keyName, propsSet);
+                        }
+                        propsSet.add(fwd);
                     } else {
                         const vals = staticValues(val);
                         const existing = selProps.get(keyName);
@@ -1885,13 +1890,15 @@ const analyzeBody = (
                 entryMap = new Map();
                 bucket.variants.set(comp, entryMap);
             }
-            for (const [group, wrapperProp] of selForwarded) {
-                const fwdKey = `${wrapperProp}\0${comp}\0${group}`;
-                bucket.forwards.set(fwdKey, {
-                    prop: wrapperProp,
-                    component: comp,
-                    group,
-                });
+            for (const [group, wrapperProps] of selForwarded) {
+                for (const wrapperProp of wrapperProps) {
+                    const fwdKey = `${wrapperProp}\0${comp}\0${group}`;
+                    bucket.forwards.set(fwdKey, {
+                        prop: wrapperProp,
+                        component: comp,
+                        group,
+                    });
+                }
             }
             for (const [group, values] of selProps) {
                 const existing = entryMap.get(group);

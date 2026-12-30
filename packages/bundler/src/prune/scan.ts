@@ -938,6 +938,9 @@ const parseFilePhase1 = (
                 if (resolver) {
                     const resolved = resolver.lookupEntry(specifier, file);
                     if (resolved) {
+                        if (!resolved.entry.symbols) {
+                            resolver.resolve(specifier, file);
+                        }
                         for (const item of specifiers) {
                             const local = (item.local as Node).name as string;
                             if (explicitMatched.has(local)) continue;
@@ -2262,13 +2265,17 @@ const scanFilePhase2 = (
                         hasSelection = true;
                         selectionResult = nextSel;
                     } else {
-                        const mergedListed = new Map(selectionResult.listed);
-                        for (const [group, values] of nextSel.listed) {
-                            const existing = mergedListed.get(group);
-                            mergedListed.set(
-                                group,
-                                existing ? union(existing, values) : values,
-                            );
+                        const mergedListed = new Map<string, Values>();
+                        const allGroups = new Set([
+                            ...selectionResult.listed.keys(),
+                            ...nextSel.listed.keys(),
+                        ]);
+                        for (const group of allGroups) {
+                            const a =
+                                selectionResult.listed.get(group) ??
+                                selectionResult.rest;
+                            const b = nextSel.listed.get(group) ?? nextSel.rest;
+                            mergedListed.set(group, union(a, b));
                         }
                         selectionResult = {
                             listed: mergedListed,
@@ -3593,12 +3600,12 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         JSON.stringify(a.props) === JSON.stringify(b.props);
 
     const exportedSigByName = new Map<string, WrapperSignature>();
-    const conflictedExports = new Set<string>();
+    const opaqueExports = new Set<string>();
     for (const entryFile of entryFiles) {
         for (const [expName, sig] of wrappers.resolveAllExports(entryFile)) {
-            if (conflictedExports.has(expName)) continue;
+            if (opaqueExports.has(expName)) continue;
             if (wrapperHasExternalBody.has(sig)) {
-                conflictedExports.add(expName);
+                opaqueExports.add(expName);
                 exportedSigByName.delete(expName);
                 continue;
             }
@@ -3631,7 +3638,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
                         prev.dynamicTokens || mergedSig.dynamicTokens,
                 });
             } else {
-                conflictedExports.add(expName);
+                opaqueExports.add(expName);
                 exportedSigByName.delete(expName);
             }
         }
@@ -3640,6 +3647,9 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
     const exportedWrappers: Record<string, UsageManifestWrapper> = {};
     for (const [expName, sig] of exportedSigByName) {
         exportedWrappers[expName] = wrapperSignatureToManifest(sig);
+    }
+    for (const expName of opaqueExports) {
+        exportedWrappers[expName] = { opaque: true };
     }
 
     const files = [...seen];

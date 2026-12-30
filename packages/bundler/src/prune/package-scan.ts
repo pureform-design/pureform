@@ -413,8 +413,7 @@ export const scanPackageUsage = (
             ...(tokens && { tokens }),
             ...(packages.size > 0 && { packages: [...packages].sort() }),
             ...(symbolScan.symbols && { symbols: symbolScan.symbols }),
-            ...(!symbolScan.hasModuleEffects &&
-                scanned.wrappers &&
+            ...(scanned.wrappers &&
                 Object.keys(scanned.wrappers).length > 0 && {
                     wrappers: scanned.wrappers,
                 }),

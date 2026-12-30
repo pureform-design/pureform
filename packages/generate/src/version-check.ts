@@ -126,86 +126,114 @@ const readPackageDeps = (
 
 const resolveInstalledPkgDir = (
     fromDir: string,
-    stopAt: string,
     depName: string,
 ): string | null => {
     let dir = resolve(fromDir);
-    const limit = resolve(stopAt);
     for (;;) {
         const candidate = join(dir, "node_modules", depName);
         if (existsSync(join(candidate, "package.json"))) return candidate;
-        if (dir === limit) return null;
         const parent = dirname(dir);
         if (parent === dir) return null;
         dir = parent;
     }
 };
 
-/** Returns all package names declared directly by `dir/package.json` or transitively by
- *  any installed dependency reachable from `dir`. Returns `null` when `dir/package.json`
- *  cannot be read, signaling that callers should not filter symlinks in `dir`. */
-const readReachableDeps = (
-    dir: string,
+/** Returns the set of resolved installation realpaths reachable from `originDir/package.json`
+ *  through direct and transitive dependencies. Returns `null` when `originDir/package.json`
+ *  cannot be read. */
+const readReachableRealPaths = (
+    originDir: string,
     cache: Map<string, ReadonlySet<string> | null>,
 ): ReadonlySet<string> | null => {
-    if (cache.has(dir)) return cache.get(dir) ?? null;
-    const direct = readPackageDeps(dir, true);
+    if (cache.has(originDir)) return cache.get(originDir) ?? null;
+    const direct = readPackageDeps(originDir, true);
     if (direct === null) {
-        cache.set(dir, null);
+        cache.set(originDir, null);
         return null;
     }
-    const reachable = new Set<string>(direct);
-    const visitedDirs = new Set<string>();
-    const queue: Array<{ readonly pkgDir: string; readonly fromDir: string }> =
-        [];
+    const reachable = new Set<string>();
+    const queue: string[] = [];
     for (const dep of direct) {
-        const resolved = resolveInstalledPkgDir(dir, dir, dep);
-        if (resolved) queue.push({ pkgDir: resolved, fromDir: resolved });
+        const resolved = resolveInstalledPkgDir(originDir, dep);
+        if (resolved) queue.push(resolved);
     }
     while (queue.length > 0) {
-        const { pkgDir } = queue.pop()!;
+        const pkgDir = queue.pop()!;
         let real: string;
         try {
             real = realpathSync(pkgDir);
         } catch {
             continue;
         }
-        if (visitedDirs.has(real)) continue;
-        visitedDirs.add(real);
+        if (reachable.has(real)) continue;
+        reachable.add(real);
         const transitive = readPackageDeps(real, false);
         if (!transitive) continue;
         for (const dep of transitive) {
-            reachable.add(dep);
             const next =
-                resolveInstalledPkgDir(real, dirname(real), dep) ??
-                resolveInstalledPkgDir(dir, dir, dep);
-            if (next) queue.push({ pkgDir: next, fromDir: next });
+                resolveInstalledPkgDir(real, dep) ??
+                resolveInstalledPkgDir(originDir, dep);
+            if (next) queue.push(next);
         }
     }
-    cache.set(dir, reachable);
+    cache.set(originDir, reachable);
     return reachable;
+};
+
+const isReachableFromAncestors = (
+    startRoot: string,
+    stopAt: string,
+    targetReal: string,
+    cache: Map<string, ReadonlySet<string> | null>,
+): boolean => {
+    let hasAnyManifest = false;
+    let cur = startRoot;
+    for (;;) {
+        const reachable = readReachableRealPaths(cur, cache);
+        if (reachable !== null) {
+            hasAnyManifest = true;
+            if (reachable.has(targetReal)) return true;
+        }
+        if (cur === stopAt) break;
+        const parent = dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+    }
+    return !hasAnyManifest;
 };
 
 /** The installed packages among `names`, found as Node finds them from `root`: the nearest
  *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out.
  *  Orphaned symlinks into an isolated package store (`.bun/` or `.pnpm/`) that are not
- *  reachable from `dir/package.json` or its installed dependencies are skipped. */
+ *  reachable from `root` or its ancestors up to the symlink's directory are skipped. */
 export const findInstalled = (
     root: string,
     names: readonly string[] = CORE_PACKAGES,
 ): InstalledPackage[] => {
     const found: InstalledPackage[] = [];
+    const startRoot = resolve(root);
     const reachableCache = new Map<string, ReadonlySet<string> | null>();
     for (const name of names) {
-        let dir = resolve(root);
+        let dir = startRoot;
         for (;;) {
             const pkgDir = join(dir, "node_modules", name);
             const manifest = join(pkgDir, "package.json");
             if (existsSync(manifest)) {
-                const reachable = isIsolatedStoreSymlink(pkgDir)
-                    ? readReachableDeps(dir, reachableCache)
-                    : null;
-                if (reachable === null || reachable.has(name)) {
+                let admitted = true;
+                if (isIsolatedStoreSymlink(pkgDir)) {
+                    try {
+                        const targetReal = realpathSync(pkgDir);
+                        admitted = isReachableFromAncestors(
+                            startRoot,
+                            dir,
+                            targetReal,
+                            reachableCache,
+                        );
+                    } catch {
+                        admitted = false;
+                    }
+                }
+                if (admitted) {
                     const json = JSON.parse(readFileSync(manifest, "utf8")) as {
                         version?: string;
                         peerDependencies?: Record<string, string>;

@@ -220,6 +220,181 @@ describe("findInstalled", () => {
             ["@pureform/styling", "0.4.0"],
         ]);
     });
+
+    it("does not admit an orphaned public symlink when a dependency uses a different private installation", () => {
+        const root = tempRoot();
+        writeTree(root, {
+            "node_modules/.bun/@pureform+core@0.3.0/node_modules/@pureform/core/package.json":
+                { name: "@pureform/core", version: "0.3.0" },
+            "node_modules/.bun/@pureform+core@0.4.0/node_modules/@pureform/core/package.json":
+                { name: "@pureform/core", version: "0.4.0" },
+            "node_modules/.bun/@pureform+styling@0.4.0/node_modules/@pureform/styling/package.json":
+                { name: "@pureform/styling", version: "0.4.0" },
+            "node_modules/.bun/my-ui@1.0.0/node_modules/my-ui/package.json": {
+                name: "my-ui",
+                version: "1.0.0",
+                dependencies: { "@pureform/core": "0.4.0" },
+            },
+            "app/package.json": {
+                name: "app",
+                dependencies: {
+                    "@pureform/styling": "0.4.0",
+                    "my-ui": "1.0.0",
+                },
+            },
+        });
+        // Private sibling link for my-ui -> @pureform/core 0.4.0
+        const privateLink = join(
+            root,
+            "node_modules/.bun/my-ui@1.0.0/node_modules/@pureform/core",
+        );
+        mkdirSync(dirname(privateLink), { recursive: true });
+        symlinkSync(
+            join(
+                root,
+                "node_modules/.bun/@pureform+core@0.4.0/node_modules/@pureform/core",
+            ),
+            privateLink,
+            "dir",
+        );
+        // Orphaned public symlink in app/node_modules -> @pureform/core 0.3.0
+        for (const [pkgName, targetRel] of [
+            [
+                "@pureform/core",
+                "node_modules/.bun/@pureform+core@0.3.0/node_modules/@pureform/core",
+            ],
+            [
+                "@pureform/styling",
+                "node_modules/.bun/@pureform+styling@0.4.0/node_modules/@pureform/styling",
+            ],
+            ["my-ui", "node_modules/.bun/my-ui@1.0.0/node_modules/my-ui"],
+        ] as const) {
+            const linkPath = join(root, "app/node_modules", pkgName);
+            mkdirSync(dirname(linkPath), { recursive: true });
+            symlinkSync(join(root, targetRel), linkPath, "dir");
+        }
+
+        const found = findInstalled(`${root}/app`, [
+            "@pureform/core",
+            "@pureform/styling",
+        ]);
+        expect(found.map((entry) => [entry.name, entry.version])).toEqual([
+            ["@pureform/styling", "0.4.0"],
+        ]);
+    });
+
+    it("resolves scoped sibling dependencies inside an isolated store's node_modules", () => {
+        const root = tempRoot();
+        writeTree(root, {
+            "node_modules/.pnpm/@pureform+core@0.3.0/node_modules/@pureform/core/package.json":
+                { name: "@pureform/core", version: "0.3.0" },
+            "node_modules/.pnpm/@pureform+styling@0.4.0/node_modules/@pureform/styling/package.json":
+                { name: "@pureform/styling", version: "0.4.0" },
+            "node_modules/.pnpm/@acme+ui@1.0.0/node_modules/@acme/ui/package.json":
+                {
+                    name: "@acme/ui",
+                    version: "1.0.0",
+                    dependencies: { "@pureform/core": "0.3.0" },
+                },
+            "app/package.json": {
+                name: "app",
+                dependencies: {
+                    "@pureform/styling": "0.4.0",
+                    "@acme/ui": "1.0.0",
+                },
+            },
+        });
+        // Sibling link beside scoped @acme/ui inside .pnpm store
+        const siblingLink = join(
+            root,
+            "node_modules/.pnpm/@acme+ui@1.0.0/node_modules/@pureform/core",
+        );
+        mkdirSync(dirname(siblingLink), { recursive: true });
+        symlinkSync(
+            join(
+                root,
+                "node_modules/.pnpm/@pureform+core@0.3.0/node_modules/@pureform/core",
+            ),
+            siblingLink,
+            "dir",
+        );
+        // Hoisted public symlinks in app/node_modules pointing to the same real installations
+        for (const [pkgName, targetRel] of [
+            [
+                "@pureform/core",
+                "node_modules/.pnpm/@pureform+core@0.3.0/node_modules/@pureform/core",
+            ],
+            [
+                "@pureform/styling",
+                "node_modules/.pnpm/@pureform+styling@0.4.0/node_modules/@pureform/styling",
+            ],
+            [
+                "@acme/ui",
+                "node_modules/.pnpm/@acme+ui@1.0.0/node_modules/@acme/ui",
+            ],
+        ] as const) {
+            const linkPath = join(root, "app/node_modules", pkgName);
+            mkdirSync(dirname(linkPath), { recursive: true });
+            symlinkSync(join(root, targetRel), linkPath, "dir");
+        }
+
+        const found = findInstalled(`${root}/app`, [
+            "@pureform/core",
+            "@pureform/styling",
+        ]);
+        expect(found.map((entry) => [entry.name, entry.version])).toEqual([
+            ["@pureform/core", "0.3.0"],
+            ["@pureform/styling", "0.4.0"],
+        ]);
+    });
+
+    it("preserves app dependency context when isolated-store symlinks live in workspace root node_modules", () => {
+        const root = tempRoot();
+        writeTree(root, {
+            "package.json": { name: "monorepo", workspaces: ["apps/*"] },
+            "node_modules/.bun/@pureform+core@0.3.0/node_modules/@pureform/core/package.json":
+                { name: "@pureform/core", version: "0.3.0" },
+            "node_modules/.bun/@pureform+styling@0.4.0/node_modules/@pureform/styling/package.json":
+                { name: "@pureform/styling", version: "0.4.0" },
+            "node_modules/.bun/@pureform+theme@0.2.0/node_modules/@pureform/theme/package.json":
+                { name: "@pureform/theme", version: "0.2.0" },
+            "apps/web/package.json": {
+                name: "web",
+                dependencies: {
+                    "@pureform/core": "0.3.0",
+                    "@pureform/styling": "0.4.0",
+                },
+            },
+        });
+        for (const [pkgName, targetRel] of [
+            [
+                "@pureform/core",
+                "node_modules/.bun/@pureform+core@0.3.0/node_modules/@pureform/core",
+            ],
+            [
+                "@pureform/styling",
+                "node_modules/.bun/@pureform+styling@0.4.0/node_modules/@pureform/styling",
+            ],
+            [
+                "@pureform/theme",
+                "node_modules/.bun/@pureform+theme@0.2.0/node_modules/@pureform/theme",
+            ],
+        ] as const) {
+            const linkPath = join(root, "node_modules", pkgName);
+            mkdirSync(dirname(linkPath), { recursive: true });
+            symlinkSync(join(root, targetRel), linkPath, "dir");
+        }
+
+        const found = findInstalled(`${root}/apps/web`, [
+            "@pureform/core",
+            "@pureform/styling",
+            "@pureform/theme",
+        ]);
+        expect(found.map((entry) => [entry.name, entry.version])).toEqual([
+            ["@pureform/core", "0.3.0"],
+            ["@pureform/styling", "0.4.0"],
+        ]);
+    });
 });
 
 describe("checkTrain", () => {
