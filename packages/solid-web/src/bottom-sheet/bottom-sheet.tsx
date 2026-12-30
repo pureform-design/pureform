@@ -4,8 +4,9 @@
 // (`Content`) with its drag handle and body; and the ready-made BottomSheet over them. Everything
 // renders in place, inside Root: while a modal sheet is open, Zag keeps focus inside it, hides the
 // rest of the page from assistive technology, and stops the page scrolling. A standard sheet
-// (`modal={false}`) leaves the page usable. The drag handle closes the sheet on a press, and on a
-// drag down; a sheet taller than half the screen rests partly open (unless
+// (`modal={false}`) leaves the page usable. Touch vertical drags anywhere on the surface
+// (or any primary pointer on the drag handle) move the sheet, and a press on the drag handle
+// closes it; a sheet taller than half the screen rests partly open (unless
 // `partiallyExpandable={false}`) and moves between partly and fully open instead. The body is
 // in the tab order only while it overflows.
 
@@ -31,6 +32,7 @@ import type {
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    bottomSheetBodyLayout,
     bottomSheetPositionerLayout,
     closeTriggerProps,
     sheetContentLayout,
@@ -48,13 +50,16 @@ import { normalizeSolidProps } from "@pureform/fsm-solid-web";
 import { mergeWebProps } from "@pureform/fsm-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
+    createContext,
     createEffect,
     createSignal,
     merge,
     omit,
     onCleanup,
+    onSettled,
     Show,
     untrack,
+    useContext,
 } from "solid-js";
 
 import { dialogParts } from "../dialog-parts";
@@ -123,25 +128,35 @@ const Backdrop: (props: BottomSheetPartProps) => JSX.Element = chrome.Backdrop;
 const Positioner: (props: BottomSheetPartProps) => JSX.Element =
     chrome.Positioner;
 
-/** The sheet's surface. It stays while its exit animation runs. */
-const Content: (props: BottomSheetPartProps) => JSX.Element = chrome.Content;
+const Surface: (props: BottomSheetPartProps) => JSX.Element = chrome.Content;
 
-/** The drag handle at the top edge: a press closes the sheet, and so does a drag down (as
- *  Compose's: 56px past where it rested, or a flick). On a sheet that rests partly open (taller
- *  than half the screen, unless `partiallyExpandable={false}`), a drag or a press moves it
- *  between partly and fully open (`expanded`, `onExpandedChange`), and a drag down from partly
- *  open closes it. Without `aria-label`, it's named for what a press does. It renders the drag handle
- *  component; give `as` to render another. */
-function DragHandle(props: BottomSheetTriggerProps): JSX.Element {
+interface SheetDragContextValue {
+    readonly rest: () => {
+        readonly rest: SheetRest;
+        readonly movable: boolean;
+    };
+    readonly setHandle: (element: HTMLElement | undefined) => void;
+    readonly toggle: () => boolean;
+}
+
+const SheetDragContext = createContext<SheetDragContextValue>({
+    rest: () => ({ rest: "expanded", movable: false }),
+    setHandle: () => {},
+    toggle: () => false,
+});
+
+/** The sheet's surface. It stays while its exit animation runs. Touch vertical drags
+ *  anywhere on the surface (and any primary pointer on the drag handle) move the sheet, and it
+ *  settles back, moves between partly and fully open, or closes once let go (asking `onClose`
+ *  first), as Compose's bottom sheet. */
+function Content(props: BottomSheetPartProps): JSX.Element {
     const {
-        scope,
-        api,
         surface,
+        api,
         asker,
-        requestClose,
         onClose,
         props: root,
-    } = context.use("DragHandle");
+    } = context.use("Content");
     // Where it rests, and whether it can move between partly and fully open.
     const [rest, setRest] = createSignal<{
         readonly rest: SheetRest;
@@ -149,8 +164,8 @@ function DragHandle(props: BottomSheetTriggerProps): JSX.Element {
     }>({ rest: "expanded", movable: false });
     let lastRest: SheetRest = "expanded";
     let stop: SheetDrag | undefined;
+    let handleEl: HTMLElement | undefined;
     const state = usePureform();
-    onCleanup(() => stop?.());
     // A controlled `expanded`: the sheet rests where it says (it moves when the prop changes,
     // and goes back when a drag's change wasn't taken).
     createEffect(
@@ -161,10 +176,74 @@ function DragHandle(props: BottomSheetTriggerProps): JSX.Element {
             stop?.rest(lastRest);
         },
     );
+    onSettled(() => {
+        const element = surface();
+        if (!element) return;
+        stop = dragToDismiss(
+            element,
+            () => element,
+            (kept) => {
+                api().setOpen(false);
+                // Solid has rendered the close by now; a sheet still open was kept.
+                queueMicrotask(() => {
+                    if (api().open) kept();
+                });
+            },
+            () => onClose()?.() ?? true,
+            asker,
+            {
+                handle: () => handleEl,
+                partial: () => sheetPartiallyExpandable(root),
+                opening: () => sheetOpeningRest(root),
+                spring: untrack(() =>
+                    springRoleVar(state().registry, "spatialDefault"),
+                ),
+                onRest: (next, movable, byUser) => {
+                    // Only the user's drag or press reports, not an opening at another
+                    // rest (an uncontrolled sheet reopening partly open).
+                    if (byUser && next !== lastRest)
+                        root.onExpandedChange?.({
+                            expanded: next === "expanded",
+                        });
+                    lastRest = next;
+                    setRest({ rest: next, movable });
+                },
+            },
+        );
+        return () => {
+            stop?.();
+            stop = undefined;
+        };
+    });
+    const dragContext: SheetDragContextValue = {
+        rest,
+        setHandle: (element) => {
+            handleEl = element;
+        },
+        toggle: () => stop?.toggle() ?? false,
+    };
+    return (
+        <SheetDragContext value={dragContext}>
+            <Surface {...props} />
+        </SheetDragContext>
+    );
+}
+
+/** The drag handle at the top edge: a press closes the sheet, and so does a drag down (as
+ *  Compose's: 56px past where it rested, or a flick). On a sheet that rests partly open (taller
+ *  than half the screen, unless `partiallyExpandable={false}`), a drag or a press moves it
+ *  between partly and fully open (`expanded`, `onExpandedChange`), and a drag down from partly
+ *  open closes it. Without `aria-label`, it's named for what a press does. It renders the drag handle
+ *  component; give `as` to render another. */
+function DragHandle(props: BottomSheetTriggerProps): JSX.Element {
+    const { scope, api, requestClose, onClose } = context.use("DragHandle");
+    const drag = useContext(SheetDragContext);
+    onCleanup(() => drag.setHandle(undefined));
     const merged = merge(
         {
             get "aria-label"() {
-                return sheetDragHandleLabel(rest().rest, rest().movable);
+                const current = drag.rest();
+                return sheetDragHandleLabel(current.rest, current.movable);
             },
         },
         omit(props, "unstyled", "as"),
@@ -173,48 +252,31 @@ function DragHandle(props: BottomSheetTriggerProps): JSX.Element {
         element: "button",
         as: () => props.as ?? DragHandleComponent,
         ref: (element: HTMLElement) => {
-            stop?.();
-            stop = dragToDismiss(
-                element,
-                surface,
-                (kept) => {
-                    api().setOpen(false);
-                    // Solid has rendered the close by now; a sheet still open was kept.
-                    queueMicrotask(() => {
-                        if (api().open) kept();
-                    });
-                },
-                () => onClose()?.() ?? true,
-                asker,
+            drag.setHandle(element);
+        },
+        machine: () => {
+            const close = closeTriggerProps(
+                api().getCloseTriggerProps(),
+                onClose(),
+                requestClose,
+            );
+            const closeClick = (
+                close as {
+                    readonly onClick?: ((event: unknown) => void) | undefined;
+                }
+            ).onClick;
+            return mergeWebProps(
+                // A press toggles partly/fully open when movable, else asks `onClose` before closing.
                 {
-                    partial: () => sheetPartiallyExpandable(root),
-                    opening: () => sheetOpeningRest(root),
-                    spring: untrack(() =>
-                        springRoleVar(state().registry, "spatialDefault"),
-                    ),
-                    onRest: (next, movable, byUser) => {
-                        // Only the user's drag or press reports, not an opening at another
-                        // rest (an uncontrolled sheet reopening partly open).
-                        if (byUser && next !== lastRest)
-                            root.onExpandedChange?.({
-                                expanded: next === "expanded",
-                            });
-                        lastRest = next;
-                        setRest({ rest: next, movable });
+                    ...close,
+                    onClick: (event: unknown) => {
+                        if (drag.toggle()) return;
+                        closeClick?.(event);
                     },
                 },
+                normalizeSolidProps(sheetDragHandleLayout),
             );
         },
-        machine: () =>
-            mergeWebProps(
-                // A press asks `onClose` too, rather than closing immediately.
-                closeTriggerProps(
-                    api().getCloseTriggerProps(),
-                    onClose(),
-                    requestClose,
-                ),
-                normalizeSolidProps(sheetDragHandleLayout),
-            ),
         unstyled: () => props.unstyled,
         props: merged,
     });
@@ -240,7 +302,11 @@ function Body(props: BottomSheetPartProps): JSX.Element {
                 if (!gone) stop = focusableWhileOverflowing(element);
             });
         },
-        machine: () => api().getDescriptionProps(),
+        machine: () =>
+            mergeWebProps(
+                api().getDescriptionProps(),
+                normalizeSolidProps(bottomSheetBodyLayout),
+            ),
         unstyled: () => props.unstyled,
         props: rest,
     });

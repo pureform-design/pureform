@@ -99,9 +99,47 @@ describe("BottomSheet without a drag handle", () => {
             host.querySelector(`[data-testid="${ids.dragHandle}"]`),
         ).toBeNull();
         expect(getComputedStyle(body).paddingTop).toBe("24px");
+        expect(getComputedStyle(body).overscrollBehaviorY).toBe("contain");
         expect(body.getBoundingClientRect().top).toBe(
             content.getBoundingClientRect().top,
         );
+        host.remove();
+    });
+
+    it("closes when dragged down by touch on its body", async () => {
+        const host = document.createElement("div");
+        document.body.append(host);
+        mountCase(sheetCase, sheetCase.opened!["without a drag handle"], {
+            host,
+        });
+        await settlePlaced();
+        const content = host.querySelector<HTMLElement>(
+            `[data-testid="${ids.content}"]`,
+        )!;
+        const body = host.querySelector<HTMLElement>(
+            `[data-testid="${ids.body}"]`,
+        )!;
+        const rect = body.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + 16;
+        const at = (type: string, clientY: number) =>
+            body.dispatchEvent(
+                new PointerEvent(type, {
+                    clientX: x,
+                    clientY,
+                    pointerId: 3,
+                    pointerType: "touch",
+                    button: 0,
+                    bubbles: true,
+                }),
+            );
+        at("pointerdown", y);
+        at("pointermove", y + 20);
+        at("pointermove", y + 80);
+        expect(offset(content)).toBeGreaterThan(56);
+        at("pointerup", y + 80);
+        await harness.settle();
+        expect(content.getAttribute("data-state")).toBe("closed");
         host.remove();
     });
 });

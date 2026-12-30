@@ -152,6 +152,46 @@ describe("BottomSheet, ready-made", () => {
         expect(onOpenChange).toHaveBeenLastCalledWith({ open: false });
     });
 
+    it("closes when dragged down by touch anywhere on its body, even without a drag handle, while leaving mouse to select text", async () => {
+        const onOpenChange =
+            vi.fn<(details: ChangeDetails<"open", boolean>) => void>();
+        withRegistry(() => (
+            <BottomSheet
+                defaultOpen
+                dragHandle={false}
+                aria-label="Share"
+                body="Options"
+                onOpenChange={onOpenChange}
+            />
+        ));
+        await frames();
+        const body = byTestId(ids.body);
+        const at = (type: string, y: number, pointerType: string) =>
+            body.dispatchEvent(
+                new PointerEvent(type, {
+                    clientX: 100,
+                    clientY: y,
+                    pointerId: 1,
+                    pointerType,
+                    button: 0,
+                    bubbles: true,
+                }),
+            );
+        // Mouse on body does not drag the sheet.
+        at("pointerdown", 100, "mouse");
+        at("pointermove", 2000, "mouse");
+        at("pointerup", 2000, "mouse");
+        await frames();
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        // Touch on body drags down and closes the sheet.
+        at("pointerdown", 100, "touch");
+        at("pointermove", 2000, "touch");
+        at("pointerup", 2000, "touch");
+        await frames();
+        expect(onOpenChange).toHaveBeenLastCalledWith({ open: false });
+    });
+
     it("reopens partly open without reporting an expansion change", async () => {
         const onExpandedChange =
             vi.fn<(details: ChangeDetails<"expanded", boolean>) => void>();

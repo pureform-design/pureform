@@ -4,8 +4,9 @@
 // (`Content`) with its drag handle and body; and the ready-made BottomSheet over them. Everything
 // renders in place, inside Root: while a modal sheet is open, Zag keeps focus inside it, hides the
 // rest of the page from assistive technology, and stops the page scrolling. A standard sheet
-// (`modal={false}`) leaves the page usable. The drag handle closes the sheet on a press, and on a
-// drag down; a sheet taller than half the screen rests partly open (unless
+// (`modal={false}`) leaves the page usable. Touch vertical drags anywhere on the surface
+// (or any primary pointer on the drag handle) move the sheet, and a press on the drag handle
+// closes it; a sheet taller than half the screen rests partly open (unless
 // `partiallyExpandable={false}`) and moves between partly and fully open instead. The body is
 // in the tab order only while it overflows.
 
@@ -31,6 +32,7 @@ import type {
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    bottomSheetBodyLayout,
     bottomSheetPositionerLayout,
     closeTriggerProps,
     sheetContentLayout,
@@ -47,10 +49,13 @@ import type { SheetDrag } from "@pureform/binding-web";
 import { normalizeReactProps } from "@pureform/fsm-react-web";
 import { mergeWebProps } from "@pureform/fsm-web";
 import {
+    createContext,
     type ElementType,
     type ReactNode,
     useCallback,
+    useContext,
     useEffect,
+    useMemo,
     useRef,
     useState,
 } from "react";
@@ -120,48 +125,34 @@ const Backdrop: (props: BottomSheetPartProps) => ReactNode = chrome.Backdrop;
 const Positioner: (props: BottomSheetPartProps) => ReactNode =
     chrome.Positioner;
 
-/** The sheet's surface. It stays while its exit animation runs. */
-const Content: (props: BottomSheetPartProps) => ReactNode = chrome.Content;
+const Surface: (props: BottomSheetPartProps) => ReactNode = chrome.Content;
 
-/** The content, which describes the sheet. It scrolls natively when it's taller than the
- *  sheet, and is in the tab order only then, so a keyboard can scroll it. */
-function Body({ unstyled, ...props }: BottomSheetPartProps): ReactNode {
-    const { scope, api } = context.use("Body");
-    const ref = useCallback(
-        (element: HTMLElement | null) =>
-            element ? focusableWhileOverflowing(element) : undefined,
-        [],
-    );
-    return scope.render("body", {
-        element: "div",
-        ref,
-        machine: api.getDescriptionProps(),
-        unstyled,
-        props,
-    });
+interface SheetDragContextValue {
+    readonly rest: SheetRest;
+    readonly movable: boolean;
+    readonly setHandle: (element: HTMLElement | null) => void;
+    readonly toggle: () => boolean;
 }
 
-/** The drag handle at the top edge: a press closes the sheet, and so does a drag down (as
- *  Compose's: 56px past where it rested, or a flick). On a sheet that rests partly open (taller
- *  than half the screen, unless `partiallyExpandable={false}`), a drag or a press moves it
- *  between partly and fully open (`expanded`, `onExpandedChange`), and a drag down from partly
- *  open closes it. Without `aria-label`, it's named for what a press does. It renders the drag handle
- *  component; give `as` to render another. */
-function DragHandle({
-    unstyled,
-    as,
-    ...props
-}: BottomSheetTriggerProps): ReactNode {
+const SheetDragContext = createContext<SheetDragContextValue>({
+    rest: "expanded",
+    movable: false,
+    setHandle: () => {},
+    toggle: () => false,
+});
+
+/** The sheet's surface. It stays while its exit animation runs. Touch vertical drags
+ *  anywhere on the surface (and any primary pointer on the drag handle) move the sheet, and it
+ *  settles back, moves between partly and fully open, or closes once let go (asking `onClose`
+ *  first), as Compose's bottom sheet. */
+function Content(props: BottomSheetPartProps): ReactNode {
     const {
-        scope,
-        api,
-        latestApi,
         surface,
+        latestApi,
         asker,
-        requestClose,
         onClose,
         props: rootProps,
-    } = context.use("DragHandle");
+    } = context.use("Content");
     const latestRoot = useRef(rootProps);
     const spring = springRoleVar(
         useComponentState().registry,
@@ -169,6 +160,7 @@ function DragHandle({
     );
     // oxlint-disable-next-line react/refs -- the latest value for callbacks that run after render, not read while rendering
     latestRoot.current = rootProps;
+    const handleRef = useRef<HTMLElement | null>(null);
     // Where it rests, and whether it can move between partly and fully open.
     const [rest, setRest] = useState<{
         readonly rest: SheetRest;
@@ -190,56 +182,116 @@ function DragHandle({
     useEffect(() => {
         if (left && latestApi.current.open) left.kept();
     }, [left, latestApi]);
-    const ref = useCallback(
-        (element: HTMLElement | null) => {
-            if (!element) return undefined;
-            const stop = dragToDismiss(
-                element,
-                () => surface.current,
-                (kept) => {
-                    latestApi.current.setOpen(false);
-                    setLeft({ kept });
+    useEffect(() => {
+        const element = surface.current;
+        if (!element) return undefined;
+        const stop = dragToDismiss(
+            element,
+            () => element,
+            (kept) => {
+                latestApi.current.setOpen(false);
+                setLeft({ kept });
+            },
+            () => onClose()?.() ?? true,
+            asker,
+            {
+                handle: () => handleRef.current,
+                partial: () => sheetPartiallyExpandable(latestRoot.current),
+                opening: () => sheetOpeningRest(latestRoot.current),
+                spring,
+                onRest: (next, movable, byUser) => {
+                    // Only the user's drag or press reports, not an opening at another
+                    // rest (an uncontrolled sheet reopening partly open).
+                    if (byUser && lastRest.current !== next)
+                        latestRoot.current.onExpandedChange?.({
+                            expanded: next === "expanded",
+                        });
+                    lastRest.current = next;
+                    setRest({ rest: next, movable });
                 },
-                () => onClose()?.() ?? true,
-                asker,
-                {
-                    partial: () => sheetPartiallyExpandable(latestRoot.current),
-                    opening: () => sheetOpeningRest(latestRoot.current),
-                    spring,
-                    onRest: (next, movable, byUser) => {
-                        // Only the user's drag or press reports, not an opening at another
-                        // rest (an uncontrolled sheet reopening partly open).
-                        if (byUser && lastRest.current !== next)
-                            latestRoot.current.onExpandedChange?.({
-                                expanded: next === "expanded",
-                            });
-                        lastRest.current = next;
-                        setRest({ rest: next, movable });
-                    },
-                },
-            );
-            drag.current = stop;
-            return () => {
-                drag.current = undefined;
-                stop();
-            };
-        },
-        [surface, latestApi, asker, onClose, spring],
+            },
+        );
+        drag.current = stop;
+        return () => {
+            drag.current = undefined;
+            stop();
+        };
+    }, [surface, latestApi, asker, onClose, spring]);
+    const setHandle = useCallback((element: HTMLElement | null) => {
+        handleRef.current = element;
+    }, []);
+    const toggle = useCallback(() => drag.current?.toggle() ?? false, []);
+    const dragContext = useMemo(
+        () => ({ rest: rest.rest, movable: rest.movable, setHandle, toggle }),
+        [rest.rest, rest.movable, setHandle, toggle],
     );
-    const close = api.getCloseTriggerProps();
-    // oxlint-disable-next-line react/refs -- the callback reads the ref when it runs, after render
+    return (
+        <SheetDragContext.Provider value={dragContext}>
+            <Surface {...props} />
+        </SheetDragContext.Provider>
+    );
+}
+
+/** The content, which describes the sheet. It scrolls natively when it's taller than the
+ *  sheet, and is in the tab order only then, so a keyboard can scroll it. */
+function Body({ unstyled, ...props }: BottomSheetPartProps): ReactNode {
+    const { scope, api } = context.use("Body");
+    const ref = useCallback(
+        (element: HTMLElement | null) =>
+            element ? focusableWhileOverflowing(element) : undefined,
+        [],
+    );
+    return scope.render("body", {
+        element: "div",
+        ref,
+        machine: mergeWebProps(
+            api.getDescriptionProps(),
+            normalizeReactProps(bottomSheetBodyLayout),
+        ),
+        unstyled,
+        props,
+    });
+}
+
+/** The drag handle at the top edge: a press closes the sheet, and so does a drag down (as
+ *  Compose's: 56px past where it rested, or a flick). On a sheet that rests partly open (taller
+ *  than half the screen, unless `partiallyExpandable={false}`), a drag or a press moves it
+ *  between partly and fully open (`expanded`, `onExpandedChange`), and a drag down from partly
+ *  open closes it. Without `aria-label`, it's named for what a press does. It renders the drag handle
+ *  component; give `as` to render another. */
+function DragHandle({
+    unstyled,
+    as,
+    ...props
+}: BottomSheetTriggerProps): ReactNode {
+    const { scope, api, requestClose, onClose } = context.use("DragHandle");
+    const { rest, movable, setHandle, toggle } = useContext(SheetDragContext);
+    const close = closeTriggerProps(
+        api.getCloseTriggerProps(),
+        onClose(),
+        requestClose,
+    );
+    const closeClick = (
+        close as { readonly onClick?: ((event: unknown) => void) | undefined }
+    ).onClick;
     return scope.render("dragHandle", {
         element: "button",
         as: (as as ElementType | undefined) ?? DragHandleComponent,
-        ref,
-        // A press asks `onClose` too, rather than closing immediately.
+        ref: setHandle,
+        // A press toggles partly/fully open when movable, else asks `onClose` before closing.
         machine: mergeWebProps(
-            closeTriggerProps(close, onClose(), requestClose),
+            {
+                ...close,
+                onClick: (event: unknown) => {
+                    if (toggle()) return;
+                    closeClick?.(event);
+                },
+            },
             normalizeReactProps(sheetDragHandleLayout),
         ),
         unstyled,
         props: {
-            "aria-label": sheetDragHandleLabel(rest.rest, rest.movable),
+            "aria-label": sheetDragHandleLabel(rest, movable),
             ...props,
         },
     });

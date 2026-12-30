@@ -3,8 +3,9 @@
 // `modal={false}`, showing it is the app's, and given `open`, it enters and leaves in place; a
 // standard sheet (`modal={false}`) given a trigger or `defaultOpen` keeps its own open state. A
 // modal sheet opens in a `Modal` over a scrim, against the bottom edge: a press on the scrim, the
-// drag handle, Escape, or the back button closes it, and so does a drag down on the handle past
-// Compose's thresholds (`sheetRelease`: 56px past where it rested, or a flick). The sheet follows the drag down; a shorter
+// drag handle, Escape, or the back button closes it, and so does a drag down anywhere on the
+// sheet (once its body is at the top, or on the drag handle) past Compose's thresholds
+// (`sheetRelease`: 56px past where it rested, or a flick). The sheet follows the drag down; a shorter
 // drag lets it settle back on the theme's default spatial spring, carrying the release's velocity
 // (at once under reduced motion), as Compose's sheets do. Unless `partiallyExpandable={false}`, a
 // sheet taller than half the window opens with its top at half the window (or fully, as
@@ -41,7 +42,7 @@ import type {
 } from "@pureform/binding-core";
 import { settle } from "@pureform/rn-adapter/animated";
 import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
     Animated,
@@ -225,6 +226,13 @@ function BottomSheetImpl(
     // Each time it opens, it starts where it rests: partly open when it can, once it's laid out.
     const placing = useRef(false);
     const dragging = useRef(false);
+    const scrollY = useRef(0);
+    const scrollRef = useCallback((node: unknown) => {
+        if (!node) scrollY.current = 0;
+    }, []);
+    const latestScrollable = useRef(props.scrollable !== false);
+    // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
+    latestScrollable.current = props.scrollable !== false;
     const latestPlace = useStableCallback(() => {
         placing.current = false;
         latestSetRest(
@@ -300,54 +308,93 @@ function BottomSheetImpl(
         },
         [ownAsker],
     );
-    // Let go, the handle's drag goes where `sheetRelease` says: on to the next place its way
-    // once 56px past where it rested or on a flick, else back. Closing leaves from where the
-    // drag left it.
+    // Let go, a drag on the handle or anywhere on the surface (once scrolled to the top, or up
+    // from partly open) goes where `sheetRelease` says: on to the next place its way once 56px
+    // past where it rested or on a flick, else back. Closing leaves from where the drag left it.
     const from = useRef(0);
-    const pan = useMemo(
-        () =>
+    const moved = useRef(false);
+    const { handlePan, surfacePan } = useMemo(() => {
+        const callbacks = {
+            onPanResponderGrant: () => {
+                stopSettle.current();
+                dragging.current = true;
+                moved.current = false;
+                from.current = latestRestOffset();
+            },
+            onPanResponderMove: (_: unknown, gesture: { dy: number }) => {
+                if (!moved.current) {
+                    moved.current = true;
+                    asker.cancel();
+                }
+                drag.setValue(Math.max(0, from.current + gesture.dy));
+            },
+            onPanResponderRelease: (
+                _: unknown,
+                gesture: { dy: number; vy: number },
+            ) => {
+                if (!moved.current) asker.cancel();
+                dragging.current = false;
+                moved.current = false;
+                const to = sheetRelease({
+                    offset: Math.max(0, from.current + gesture.dy),
+                    velocity: gesture.vy,
+                    height: height.current,
+                    partial: latestPartial(),
+                });
+                if (to === "closed") latestDismiss(gesture.vy);
+                else {
+                    latestSetRest(to);
+                    latestSettle(gesture.vy);
+                }
+            },
+            onPanResponderTerminate: (_: unknown, gesture: { vy: number }) => {
+                dragging.current = false;
+                moved.current = false;
+                latestSettle(gesture.vy);
+            },
+            onPanResponderReject: () => {
+                dragging.current = false;
+                moved.current = false;
+                latestSettle(0);
+            },
+        };
+        return {
             // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
-            PanResponder.create({
+            handlePan: PanResponder.create({
                 onMoveShouldSetPanResponder: (_, gesture) =>
                     Math.abs(gesture.dy) > 4 &&
                     Math.abs(gesture.dy) > Math.abs(gesture.dx),
-                onPanResponderGrant: () => {
-                    asker.cancel();
-                    stopSettle.current();
-                    dragging.current = true;
-                    from.current = latestRestOffset();
-                },
-                onPanResponderMove: (_, gesture) =>
-                    drag.setValue(Math.max(0, from.current + gesture.dy)),
-                onPanResponderRelease: (_, gesture) => {
-                    dragging.current = false;
-                    const to = sheetRelease({
-                        offset: Math.max(0, from.current + gesture.dy),
-                        velocity: gesture.vy,
-                        height: height.current,
-                        partial: latestPartial(),
-                    });
-                    if (to === "closed") latestDismiss(gesture.vy);
-                    else {
-                        latestSetRest(to);
-                        latestSettle(gesture.vy);
-                    }
-                },
-                onPanResponderTerminate: (_, gesture) => {
-                    dragging.current = false;
-                    latestSettle(gesture.vy);
-                },
+                ...callbacks,
             }),
-        [
-            latestDismiss,
-            latestSettle,
-            latestSetRest,
-            latestRestOffset,
-            latestPartial,
-            drag,
-            asker,
-        ],
-    );
+            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
+            surfacePan: PanResponder.create({
+                onMoveShouldSetPanResponderCapture: (_, gesture) => {
+                    // A drag in progress (such as `handlePan`) keeps its responder.
+                    if (dragging.current) return false;
+                    if (
+                        Math.abs(gesture.dy) <= 8 ||
+                        Math.abs(gesture.dy) <= Math.abs(gesture.dx)
+                    )
+                        return false;
+                    // Dragging up only expands a partly open sheet; otherwise let ScrollView scroll.
+                    if (gesture.dy < 0) return latestRestOffset() > 0;
+                    // Capture downward drags only when the built-in ScrollView is at its top;
+                    // when `scrollable={false}`, the sheet cannot know a custom scroll container's
+                    // offset, so downward drags stay with the child and the drag handle still drags.
+                    return latestScrollable.current && scrollY.current <= 0;
+                },
+                ...callbacks,
+            }),
+        };
+    }, [
+        latestDismiss,
+        latestSettle,
+        latestSetRest,
+        latestRestOffset,
+        latestPartial,
+        drag,
+        asker,
+    ]);
     // A press on the handle of a sheet that can rest partly open moves it between partly and
     // fully open; otherwise it asks to close.
     const pressHandle = useStableCallback(() => {
@@ -370,7 +417,10 @@ function BottomSheetImpl(
     const [placed, own] = placement(s.root ?? {});
     const content = props.children ?? props.body;
     return (
-        <Animated.View style={[placed, { transform: [{ translateY: drag }] }]}>
+        <Animated.View
+            {...surfacePan.panHandlers}
+            style={[placed, { transform: [{ translateY: drag }] }]}
+        >
             <Root.View
                 {...slot.props("root")}
                 {...slot.with("root", presence.props)}
@@ -396,7 +446,7 @@ function BottomSheetImpl(
                     {props.dragHandle === false ? null : (
                         <v.dragHandle.View
                             {...slot.props("dragHandle")}
-                            {...slot.with("dragHandle", pan.panHandlers)}
+                            {...slot.with("dragHandle", handlePan.panHandlers)}
                             style={slot.style("dragHandle", s.dragHandle)}
                             testID={id("dragHandle")}
                         >
@@ -434,7 +484,14 @@ function BottomSheetImpl(
                                     bodyText(s.content),
                                 )
                             ) : (
-                                <ScrollView>
+                                <ScrollView
+                                    ref={scrollRef}
+                                    onScroll={(event) => {
+                                        scrollY.current =
+                                            event.nativeEvent.contentOffset.y;
+                                    }}
+                                    scrollEventThrottle={16}
+                                >
                                     {resolveText(
                                         content,
                                         v.content,

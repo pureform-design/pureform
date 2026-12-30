@@ -185,6 +185,12 @@ export const sideSheetBodyLayout = { style: { touchAction: "pan-y" } as const };
 export const sheetDragHandleLayout = {
     style: { touchAction: "none" } as const,
 };
+/** What a bottom sheet's body adds to Zag's props: keeps vertical overscroll contained to the
+ *  sheet so a downward touch drag at the top of the body moves the sheet rather than chaining to
+ *  the page or triggering pull-to-refresh. */
+export const bottomSheetBodyLayout = {
+    style: { overscrollBehaviorY: "contain" } as const,
+};
 
 /** Fixed viewport positioning for a snackbar given `placement`. Returns `undefined` when omitted
  *  so the app can position the snackbar itself. */

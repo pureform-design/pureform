@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { PanResponder, ScrollView, View } from "react-native";
+import type { PanResponderCallbacks } from "react-native";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -18,6 +19,7 @@ import { Menu } from "./menu";
 import { Popover } from "./popover";
 import { RichTooltip } from "./rich-tooltip";
 import { SideSheet } from "./side-sheet";
+import { Slider } from "./slider";
 import { useSnackbar } from "./snackbar";
 import type { Snackbars } from "./snackbar";
 import { presetRegistry } from "./testing/registry";
@@ -51,6 +53,7 @@ beforeAll(async () => {
         "fullscreenDialog",
         "bottomSheet",
         "sideSheet",
+        "slider",
         "dragHandle",
         "scrim",
         "ripple",
@@ -1666,6 +1669,252 @@ describe("the sheets", () => {
         expect(asked).toEqual([false]);
         await until(() => box(root).top === start);
         expect(box(root).top).toBe(start);
+    });
+
+    it("closes a bottom sheet when dragged down anywhere on its body, even without a drag handle", async () => {
+        await render(
+            <BottomSheet defaultOpen dragHandle={false}>
+                Share to
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const body = byTestId("pf-bottom-sheet-body");
+        await laidOut(root);
+        const start = box(root).top;
+        const release = await dragDown(body, [20, 100, 200, 300]);
+        expect(box(root).top).toBeGreaterThan(start + 100);
+        await release();
+        await until(() => sheet("bottom-sheet") === null);
+        expect(sheet("bottom-sheet")).toBeNull();
+    });
+
+    it("yields downward surface drag to a scrolled body while still dragging from the handle", async () => {
+        const asked: boolean[] = [];
+        await render(
+            <BottomSheet
+                modal={false}
+                open
+                partiallyExpandable={false}
+                onOpenChange={(details) => asked.push(details.open)}
+            >
+                <View style={{ height: 2000 }} />
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const body = byTestId("pf-bottom-sheet-body");
+        const scroller = body.firstElementChild as HTMLElement;
+        await laidOut(root);
+        const start = box(root).top;
+        scroller.scrollTop = 120;
+        scroller.dispatchEvent(new Event("scroll"));
+        const releaseBody = await dragDown(body, [20, 100, 200]);
+        expect(box(root).top).toBe(start);
+        await releaseBody();
+        expect(asked).toEqual([]);
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        const releaseHandle = await dragDown(handle, [20, 100, 200, 300]);
+        expect(box(root).top).toBeGreaterThan(start + 100);
+        await releaseHandle();
+        expect(asked).toEqual([false]);
+    });
+
+    it("lets a custom child ScrollView keep downward drags when scrollable={false}", async () => {
+        const asked: boolean[] = [];
+        await render(
+            <BottomSheet
+                modal={false}
+                open
+                scrollable={false}
+                partiallyExpandable={false}
+                onOpenChange={(details) => asked.push(details.open)}
+            >
+                <ScrollView testID="custom-scroller" style={{ height: 200 }}>
+                    <View style={{ height: 600 }} />
+                </ScrollView>
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const custom = byTestId("custom-scroller");
+        await laidOut(root);
+        custom.scrollTop = 120;
+        custom.dispatchEvent(new Event("scroll"));
+        const start = box(root).top;
+        const releaseCustom = await dragDown(custom, [20, 100, 200]);
+        expect(box(root).top).toBe(start);
+        await releaseCustom();
+        expect(asked).toEqual([]);
+    });
+
+    it("preserves a child vertical Slider's termination veto even when root slotProps overrides it", async () => {
+        const asked: boolean[] = [];
+        const userTermination = vi.fn<() => boolean>(() => true);
+        await render(
+            <BottomSheet
+                modal={false}
+                open
+                partiallyExpandable={false}
+                onOpenChange={(details) => asked.push(details.open)}
+            >
+                <Slider
+                    testId="sheet-slider"
+                    orientation="vertical"
+                    defaultValue={[50]}
+                    slotProps={{
+                        root: {
+                            onResponderTerminationRequest: userTermination,
+                        },
+                    }}
+                    style={{ root: { height: 160 } }}
+                />
+            </BottomSheet>,
+        );
+        const root = sheet("bottom-sheet")!;
+        const slider = byTestId("sheet-slider-root");
+        await laidOut(root);
+        const start = box(root).top;
+        const releaseSlider = await dragDown(slider, [20, 80, 140]);
+        expect(box(root).top).toBe(start);
+        await releaseSlider();
+        expect(asked).toEqual([]);
+        expect(userTermination).toHaveBeenCalled();
+    });
+
+    it("settles back and preserves pending onClose when native grant is followed by responder reject", async () => {
+        const configs: PanResponderCallbacks[] = [];
+        const origCreate = PanResponder.create.bind(PanResponder);
+        const spy = vi
+            .spyOn(PanResponder, "create")
+            .mockImplementation((config) => {
+                configs.push(config);
+                return origCreate(config);
+            });
+        let resolveClose!: (ok: boolean) => void;
+        const asked: boolean[] = [];
+        try {
+            await mount(
+                <PureformProvider
+                    registry={registry}
+                    engine={animated}
+                    motion="full"
+                >
+                    <View style={{ width: 600, height: 400 }}>
+                        <BottomSheet
+                            modal={false}
+                            open
+                            partiallyExpandable={false}
+                            onClose={() =>
+                                new Promise<boolean>((resolve) => {
+                                    resolveClose = resolve;
+                                })
+                            }
+                            onOpenChange={(details) => asked.push(details.open)}
+                        >
+                            <View style={{ height: 200 }} />
+                        </BottomSheet>
+                    </View>
+                </PureformProvider>,
+            );
+            const surfaceConfig = configs.find(
+                (c) =>
+                    typeof c.onMoveShouldSetPanResponderCapture === "function",
+            )!;
+            const root = sheet("bottom-sheet")!;
+            const handle = document.querySelector<HTMLElement>(
+                '[data-testid="pf-bottom-sheet-drag-handle"]',
+            )!;
+            await laidOut(root);
+            // Wait for the opening animation to settle under motion="full".
+            await settle(500);
+            const start = box(root).top;
+            const dummyEvent = {} as never;
+            const dummyGesture = { dy: 0, vy: 0 } as never;
+            // Displace the sheet by 40px and release with zero velocity so a spring settle starts,
+            // then immediately interrupt it with native Fabric's grant-then-reject ordering.
+            surfaceConfig.onPanResponderGrant?.(dummyEvent, dummyGesture);
+            surfaceConfig.onPanResponderMove?.(dummyEvent, {
+                dy: 40,
+                vy: 0,
+            } as never);
+            await settle(20);
+            expect(box(root).top).toBeGreaterThan(start + 30);
+            surfaceConfig.onPanResponderRelease?.(dummyEvent, {
+                dy: 40,
+                vy: 0,
+            } as never);
+            surfaceConfig.onPanResponderGrant?.(dummyEvent, dummyGesture);
+            // Confirm the interrupted settle leaves the sheet displaced until reject recovers it.
+            await settle(100);
+            expect(box(root).top).toBeGreaterThan(start + 20);
+            surfaceConfig.onPanResponderReject?.(dummyEvent, dummyGesture);
+            await until(() => Math.abs(box(root).top - start) < 1);
+            expect(Math.abs(box(root).top - start)).toBeLessThan(1);
+
+            // Start a pending onClose via handle press, then simulate a rejected surface capture:
+            // the pending close answer must still be honored when resolved.
+            await interact(() => userEvent.click(handle));
+            surfaceConfig.onPanResponderGrant?.(dummyEvent, dummyGesture);
+            surfaceConfig.onPanResponderReject?.(dummyEvent, dummyGesture);
+            resolveClose(true);
+            await until(() => asked.length === 1);
+            expect(asked).toEqual([false]);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it("keeps the recorded scroll offset across re-renders and when reopened mid-exit", async () => {
+        const asked: boolean[] = [];
+        let setSheetOpen!: (open: boolean) => void;
+        let bumpRender!: () => void;
+        function Harness() {
+            const [open, setOpen] = useState(true);
+            const [tick, setTick] = useState(0);
+            setSheetOpen = setOpen;
+            bumpRender = () => setTick((n) => n + 1);
+            return (
+                <BottomSheet
+                    modal={false}
+                    open={open}
+                    partiallyExpandable={false}
+                    onOpenChange={(details) => {
+                        asked.push(details.open);
+                        setOpen(details.open);
+                    }}
+                >
+                    <View
+                        testID="scrolled-content"
+                        style={{ height: 600 }}
+                        aria-label={`tick-${tick}`}
+                    />
+                </BottomSheet>
+            );
+        }
+        await render(<Harness />);
+        const root = sheet("bottom-sheet")!;
+        const body = byTestId("pf-bottom-sheet-body");
+        const scroller = body.firstElementChild as HTMLElement;
+        await laidOut(root);
+        scroller.scrollTop = 120;
+        scroller.dispatchEvent(new Event("scroll"));
+        // Re-render while scrolled, then close and reopen before exit finishes.
+        bumpRender();
+        await until(
+            () =>
+                document
+                    .querySelector('[data-testid="scrolled-content"]')
+                    ?.getAttribute("aria-label") === "tick-1",
+        );
+        setSheetOpen(false);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        setSheetOpen(true);
+        await settle();
+        const start = box(root).top;
+        const releaseBody = await dragDown(body, [20, 100, 200]);
+        expect(box(root).top).toBe(start);
+        await releaseBody();
+        expect(asked).toEqual([]);
     });
 
     it("rests a tall bottom sheet partly open by default, and moves it between partly and fully open", async () => {
