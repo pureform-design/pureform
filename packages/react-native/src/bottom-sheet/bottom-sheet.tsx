@@ -42,7 +42,7 @@ import type {
 } from "@pureform/binding-core";
 import { settle } from "@pureform/rn-adapter/animated";
 import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
     Animated,
@@ -227,7 +227,9 @@ function BottomSheetImpl(
     const placing = useRef(false);
     const dragging = useRef(false);
     const scrollY = useRef(0);
-    const scrollerRef = useRef<unknown>(null);
+    const scrollRef = useCallback((node: unknown) => {
+        if (!node) scrollY.current = 0;
+    }, []);
     const latestScrollable = useRef(props.scrollable !== false);
     // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
     latestScrollable.current = props.scrollable !== false;
@@ -480,12 +482,7 @@ function BottomSheetImpl(
                                 )
                             ) : (
                                 <ScrollView
-                                    ref={(node) => {
-                                        if (node !== scrollerRef.current) {
-                                            scrollerRef.current = node;
-                                            scrollY.current = 0;
-                                        }
-                                    }}
+                                    ref={scrollRef}
                                     onScroll={(event) => {
                                         scrollY.current =
                                             event.nativeEvent.contentOffset.y;

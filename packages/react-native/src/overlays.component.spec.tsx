@@ -1810,6 +1810,59 @@ describe("the sheets", () => {
         await until(() => Math.abs(box(root).top - start) < 1);
     });
 
+    it("keeps the recorded scroll offset across re-renders and when reopened mid-exit", async () => {
+        const asked: boolean[] = [];
+        let setSheetOpen!: (open: boolean) => void;
+        let bumpRender!: () => void;
+        function Harness() {
+            const [open, setOpen] = useState(true);
+            const [tick, setTick] = useState(0);
+            setSheetOpen = setOpen;
+            bumpRender = () => setTick((n) => n + 1);
+            return (
+                <BottomSheet
+                    modal={false}
+                    open={open}
+                    partiallyExpandable={false}
+                    onOpenChange={(details) => {
+                        asked.push(details.open);
+                        setOpen(details.open);
+                    }}
+                >
+                    <View
+                        testID="scrolled-content"
+                        style={{ height: 600 }}
+                        aria-label={`tick-${tick}`}
+                    />
+                </BottomSheet>
+            );
+        }
+        await render(<Harness />);
+        const root = sheet("bottom-sheet")!;
+        const body = byTestId("pf-bottom-sheet-body");
+        const scroller = body.firstElementChild as HTMLElement;
+        await laidOut(root);
+        scroller.scrollTop = 120;
+        scroller.dispatchEvent(new Event("scroll"));
+        // Re-render while scrolled, then close and reopen before exit finishes.
+        bumpRender();
+        await until(
+            () =>
+                document
+                    .querySelector('[data-testid="scrolled-content"]')
+                    ?.getAttribute("aria-label") === "tick-1",
+        );
+        setSheetOpen(false);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        setSheetOpen(true);
+        await settle();
+        const start = box(root).top;
+        const releaseBody = await dragDown(body, [20, 100, 200]);
+        expect(box(root).top).toBe(start);
+        await releaseBody();
+        expect(asked).toEqual([]);
+    });
+
     it("rests a tall bottom sheet partly open by default, and moves it between partly and fully open", async () => {
         const expanded: boolean[] = [];
         const tall = window.innerHeight;
