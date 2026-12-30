@@ -25,11 +25,29 @@ import type {
     UsageManifestFragment,
     UsageManifestPropForward,
     UsageManifestSymbol,
+    UsageManifestWrapper,
     VariantUsage,
 } from "@pureform/generate";
 import { parseSync } from "oxc-parser";
 
 import { REGISTRY_ID, toPosix } from "../options";
+import {
+    extractStaticStrings,
+    findLeadingJsdoc,
+    findMatchingWrapperRule,
+    manifestToWrapperSignature,
+    parsePureformJsdoc,
+    resolveWrapperSignature,
+    ruleToWrapperSignature,
+    wrapperSignatureToManifest,
+} from "./grammar";
+import type {
+    GrammarBinding,
+    ParsedJsdocTags,
+    ScannerGrammarOptions,
+    SourceComment,
+    WrapperSignature,
+} from "./grammar";
 import { createManifestResolver, parsePackageSpecifier } from "./manifest";
 import type { ManifestResolver } from "./manifest";
 import {
@@ -62,6 +80,8 @@ export interface ScanOptions {
     /** Additional provider defaults (such as from explicit `prune.usage` manifests) applied before
      *  finalizing variants. */
     readonly extraDefaults?: readonly (VariantUsage | "*")[];
+    /** Convention-based and JSDoc-annotated wrapper scanning options. */
+    readonly grammar?: ScannerGrammarOptions;
 }
 
 /** A bare non-`@pureform/*` import seen during scanning. */
@@ -84,6 +104,8 @@ export interface ScanResult {
     /** Provider variant defaults declared by scanned files (`"*"` when dynamic defaults keep all
      *  variants), preserved in emitted package manifests for transitive/consumer components. */
     readonly providerDefaults?: VariantUsage | "*";
+    /** Exported wrapper signatures discovered on scanned entry files, for `pureform.usage.json`. */
+    readonly wrappers?: Readonly<Record<string, UsageManifestWrapper>>;
 }
 
 const SCRIPT = /\.(?:[cm]?[jt]sx?)$/;
@@ -128,6 +150,8 @@ class Collector {
     layerless = true;
     /** Dotted token refs passed to static `tokenVar("...")` calls. */
     readonly keepTokens = new Set<string>();
+    /** Custom property names (without leading `--`) passed to `token`-bound wrappers. */
+    readonly vars = new Set<string>();
     /** Whether a `tokenVar(...)` call passed a non-static token path. */
     dynamicTokens = false;
 
@@ -446,6 +470,18 @@ const anatomyShowsIndication = (exported: string): boolean =>
             | undefined
     )?.indication?.length ?? 0) > 0;
 
+/** Non-lookup `Registry` / `WebRegistry` members that never access component entries. */
+export const REGISTRY_SAFE_MEMBERS = new Set([
+    "names",
+    "has",
+    "vars",
+    "themeAttribute",
+    "themeAttributes",
+    "cssIcons",
+    "version",
+    "icons",
+]);
+
 // A file's bindings: what each local name imported from the bindings, the anatomy, or the generated
 // registry is.
 interface Bindings {
@@ -457,7 +493,18 @@ interface Bindings {
     readonly anatomyNamespaces: Set<string>;
     readonly registries: Set<string>; // imported locals holding the registry
     readonly tokenVars: Set<string>; // locals bound to `tokenVar` from `@pureform/styling-web`
+    readonly hasCssIcons: Set<string>; // locals bound to `hasCssIcon` from `@pureform/styling-web`
     readonly tokenVarNamespaces: Set<string>;
+    readonly localImports: Map<
+        string,
+        { readonly file: string; readonly imported: string }
+    >;
+    readonly localNamespaces: Map<string, string>;
+    readonly externalWrappers: Map<string, WrapperSignature>;
+    readonly externalWrapperNamespaces: Map<
+        string,
+        ReadonlyMap<string, WrapperSignature>
+    >;
     readonly externalSymbols: Map<
         string,
         {
@@ -474,26 +521,109 @@ interface Bindings {
             readonly entry: UsageManifestEntry;
         }
     >;
+    readonly externalImportIds: Set<string>;
 }
 
-/** Reads one file's usage into the collector; returns the relative imports to follow. */
-const scanFile = (
+interface TopLevelFn {
+    readonly name: string;
+    readonly idNode?: Node;
+    readonly fnNode: Node;
+    readonly exportedNames: string[];
+    readonly jsdoc: ParsedJsdocTags | undefined;
+}
+
+interface ReexportEdge {
+    readonly file: string;
+    readonly local?: string;
+    readonly exported?: string;
+    readonly all?: boolean;
+}
+
+interface ParsedFile {
+    readonly file: string;
+    readonly shown: string;
+    readonly body: Node[];
+    readonly bindings: Bindings;
+    readonly follow: string[];
+    readonly topLevelFns: TopLevelFn[];
+    readonly reexports: ReexportEdge[];
+}
+
+const isFunctionNode = (node: Node | null | undefined): node is Node =>
+    node !== null &&
+    node !== undefined &&
+    (node.type === "FunctionDeclaration" ||
+        node.type === "FunctionExpression" ||
+        node.type === "ArrowFunctionExpression");
+
+const bodyTouchesPureform = (
+    fnNode: Node,
+    bindings: Bindings,
+    knownWrappers: ReadonlySet<string>,
+): boolean => {
+    let found = false;
+    const visit = (value: unknown): void => {
+        if (found) return;
+        if (Array.isArray(value)) {
+            for (const item of value) visit(item);
+            return;
+        }
+        if (!value || typeof value !== "object") return;
+        const node = value as Node;
+        if (typeof node.type !== "string" || isTypeNode(node)) return;
+        if (node.type === "Identifier" || node.type === "JSXIdentifier") {
+            const name = node.name as string;
+            if (
+                bindings.components.has(name) ||
+                bindings.componentNamespaces.has(name) ||
+                bindings.hooks.has(name) ||
+                bindings.rootNamespaces.has(name) ||
+                bindings.anatomies.has(name) ||
+                bindings.anatomyNamespaces.has(name) ||
+                bindings.registries.has(name) ||
+                bindings.tokenVars.has(name) ||
+                bindings.hasCssIcons.has(name) ||
+                bindings.tokenVarNamespaces.has(name) ||
+                knownWrappers.has(name)
+            ) {
+                found = true;
+                return;
+            }
+        }
+        for (const [key, child] of Object.entries(node)) {
+            if (
+                key === "type" ||
+                key === "typeAnnotation" ||
+                key === "params"
+            ) {
+                continue;
+            }
+            if (child && typeof child === "object") visit(child);
+        }
+    };
+    visit(fnNode.body);
+    return found;
+};
+
+/** Phase 1: parse one file, collect imports/exports/re-exports and top-level function declarations. */
+const parseFilePhase1 = (
     file: string,
     source: string,
     options: ScanOptions,
     collector: Collector,
     externalImports: ExternalImport[],
     resolver?: ManifestResolver,
-): string[] => {
+): ParsedFile | undefined => {
     const shown = toPosix(relative(options.root, file));
     const parsed = parseSync(file, source, { sourceType: "module" });
     if (parsed.errors.length > 0) {
         collector.bails.push(
             `${shown} doesn't parse (${parsed.errors[0]!.message})`,
         );
-        return [];
+        return undefined;
     }
     const follow: string[] = [];
+    const reexports: ReexportEdge[] = [];
     const bindings: Bindings = {
         components: new Map(),
         componentNamespaces: new Map(),
@@ -503,18 +633,22 @@ const scanFile = (
         anatomyNamespaces: new Set(),
         registries: new Set(),
         tokenVars: new Set(),
+        hasCssIcons: new Set(),
         tokenVarNamespaces: new Set(),
+        localImports: new Map(),
+        localNamespaces: new Map(),
+        externalWrappers: new Map(),
+        externalWrapperNamespaces: new Map(),
         externalSymbols: new Map(),
         externalNamespaces: new Map(),
+        externalImportIds: new Set(),
     };
 
     const applyFragment = (
         manifestPath: string,
         fragment: UsageManifestFragment,
-        forwards?: readonly UsageManifestPropForward[],
-        props?: ReadonlyMap<string, Values>,
     ) => {
-        collector.mergeFragment(fragment, forwards, props);
+        collector.mergeFragment(fragment);
         if (resolver) {
             for (const dep of fragment.packages ?? []) {
                 resolver.resolve(dep, manifestPath);
@@ -522,8 +656,6 @@ const scanFile = (
         }
     };
 
-    // The ripple a component draws for its indication's layer, which the usage adds at the end
-    // unless every indication has no layer; the ripple component's own subpath draws it always.
     const indicationEntry = (subpath: string, entry: string): boolean => {
         if (entry !== INDICATION.entry || subpath === INDICATION.entry) {
             return false;
@@ -546,7 +678,6 @@ const scanFile = (
             );
         }
     };
-    // A component referenced other than as a JSX tag: rendered with props the scan can't see.
     const wholeModule = (subpath: string) => {
         const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
             subpath
@@ -575,17 +706,15 @@ const scanFile = (
         return toPosix(relative(options.outDir, target));
     };
 
-    // Imports and re-exports.
     const fromSource = (node: Node, reexport: boolean) => {
-        const source = node.source as Node | null;
-        if (!source || typeof source.value !== "string") return;
-        const specifier = source.value;
+        const sourceNode = node.source as Node | null;
+        if (!sourceNode || typeof sourceNode.value !== "string") return;
+        const specifier = sourceNode.value;
         if (node.importKind === "type" || node.exportKind === "type") return;
         const all = (node.specifiers as Node[] | undefined) ?? [];
         const specifiers = all.filter(
             (item) => item.importKind !== "type" && item.exportKind !== "type",
         );
-        // `import { type A } from "…"` imports nothing at run time.
         if (all.length > 0 && specifiers.length === 0) return;
         const binding = BINDING.exec(specifier);
         if (binding) {
@@ -674,11 +803,13 @@ const scanFile = (
                 const local = (item.local as Node).name as string;
                 if (item.type === "ImportNamespaceSpecifier") {
                     bindings.tokenVarNamespaces.add(local);
-                } else if (
-                    item.type === "ImportSpecifier" &&
-                    (item.imported as Node).name === "tokenVar"
-                ) {
-                    bindings.tokenVars.add(local);
+                } else if (item.type === "ImportSpecifier") {
+                    const imported = (item.imported as Node).name as string;
+                    if (imported === "tokenVar") {
+                        bindings.tokenVars.add(local);
+                    } else if (imported === "hasCssIcon") {
+                        bindings.hasCssIcons.add(local);
+                    }
                 }
             }
             return;
@@ -733,33 +864,136 @@ const scanFile = (
         }
         if (specifier.startsWith(".") || isAbsolute(specifier)) {
             const target = resolveRelative(file, specifier);
-            if (target && SCRIPT.test(target)) follow.push(target);
+            if (target && SCRIPT.test(target)) {
+                follow.push(target);
+                if (reexport) {
+                    if (node.type === "ExportAllDeclaration") {
+                        reexports.push({ file: target, all: true });
+                    } else {
+                        for (const item of specifiers) {
+                            reexports.push({
+                                file: target,
+                                local: (item.local as Node).name as string,
+                                exported: (item.exported as Node)
+                                    .name as string,
+                            });
+                        }
+                    }
+                } else {
+                    for (const item of specifiers) {
+                        const local = (item.local as Node).name as string;
+                        if (item.type === "ImportNamespaceSpecifier") {
+                            bindings.localNamespaces.set(local, target);
+                        } else if (item.type === "ImportDefaultSpecifier") {
+                            bindings.localImports.set(local, {
+                                file: target,
+                                imported: "default",
+                            });
+                        } else if (item.type === "ImportSpecifier") {
+                            bindings.localImports.set(local, {
+                                file: target,
+                                imported: (item.imported as Node)
+                                    .name as string,
+                            });
+                        }
+                    }
+                }
+            }
             return;
         }
         if (parsePackageSpecifier(specifier)) {
             externalImports.push({ specifier, importer: file });
-            if (resolver) {
-                if (
-                    !reexport &&
-                    node.type === "ImportDeclaration" &&
-                    specifiers.length > 0
-                ) {
+            if (
+                !reexport &&
+                node.type === "ImportDeclaration" &&
+                specifiers.length > 0
+            ) {
+                // Check explicit `grammar.wrappers` rules targeting this external package.
+                const explicitMatched = new Set<string>();
+                for (const item of specifiers) {
+                    const local = (item.local as Node).name as string;
+                    if (item.type === "ImportNamespaceSpecifier") {
+                        bindings.externalImportIds.add(local);
+                        continue;
+                    }
+                    const imported =
+                        item.type === "ImportDefaultSpecifier"
+                            ? "default"
+                            : ((item.imported as Node).name as string);
+                    const rule = findMatchingWrapperRule(
+                        options.grammar?.wrappers,
+                        imported,
+                        specifier,
+                    );
+                    if (rule) {
+                        bindings.externalWrappers.set(
+                            local,
+                            ruleToWrapperSignature(rule),
+                        );
+                        explicitMatched.add(local);
+                    } else {
+                        bindings.externalImportIds.add(local);
+                    }
+                }
+                if (resolver) {
                     const resolved = resolver.lookupEntry(specifier, file);
                     if (resolved) {
+                        if (!resolved.entry.symbols) {
+                            resolver.resolve(specifier, file);
+                        }
                         for (const item of specifiers) {
                             const local = (item.local as Node).name as string;
+                            if (explicitMatched.has(local)) continue;
                             if (item.type === "ImportNamespaceSpecifier") {
                                 bindings.externalNamespaces.set(local, {
                                     specifier,
                                     manifestPath: resolved.manifestPath,
                                     entry: resolved.entry,
                                 });
+                                if (resolved.entry.wrappers) {
+                                    const nsMap = new Map<
+                                        string,
+                                        WrapperSignature
+                                    >();
+                                    for (const [wName, wDef] of Object.entries(
+                                        resolved.entry.wrappers,
+                                    )) {
+                                        nsMap.set(
+                                            wName,
+                                            manifestToWrapperSignature(
+                                                wName,
+                                                wDef,
+                                            ),
+                                        );
+                                    }
+                                    bindings.externalWrapperNamespaces.set(
+                                        local,
+                                        nsMap,
+                                    );
+                                }
                             } else {
                                 const imported =
                                     item.type === "ImportDefaultSpecifier"
                                         ? "default"
                                         : ((item.imported as Node)
                                               .name as string);
+                                const manifestWrappers =
+                                    resolved.entry.wrappers;
+                                const manifestWrapper =
+                                    manifestWrappers &&
+                                    Object.hasOwn(manifestWrappers, imported)
+                                        ? manifestWrappers[imported]
+                                        : undefined;
+                                if (manifestWrapper) {
+                                    bindings.externalWrappers.set(
+                                        local,
+                                        manifestToWrapperSignature(
+                                            imported,
+                                            manifestWrapper,
+                                        ),
+                                    );
+                                    continue;
+                                }
                                 const symbols = resolved.entry.symbols;
                                 const sym =
                                     symbols && Object.hasOwn(symbols, imported)
@@ -785,20 +1019,489 @@ const scanFile = (
                         return;
                     }
                 }
-                resolver.resolve(specifier, file);
+                if (explicitMatched.size === specifiers.length) return;
+            }
+            if (resolver) resolver.resolve(specifier, file);
+        }
+    };
+
+    const body = parsed.program.body as unknown as Node[];
+    const comments = parsed.comments as unknown as readonly SourceComment[];
+    const topLevelFns: TopLevelFn[] = [];
+    const fnByLocalName = new Map<string, TopLevelFn>();
+
+    const registerFn = (
+        name: string,
+        fnNode: Node,
+        stmtStart: number | undefined,
+        exportedNames: string[],
+        idNode?: Node,
+    ) => {
+        const leading = findLeadingJsdoc(source, comments, stmtStart);
+        const jsdoc = parsePureformJsdoc(source, leading);
+        const entry: TopLevelFn = {
+            name,
+            ...(idNode && { idNode }),
+            fnNode,
+            exportedNames,
+            jsdoc,
+        };
+        topLevelFns.push(entry);
+        fnByLocalName.set(name, entry);
+    };
+
+    for (const stmt of body) {
+        if (
+            stmt.type === "ImportDeclaration" ||
+            stmt.type === "ExportAllDeclaration" ||
+            (stmt.type === "ExportNamedDeclaration" && stmt.source)
+        ) {
+            fromSource(stmt, stmt.type !== "ImportDeclaration");
+            continue;
+        }
+        const stmtStart = stmt.start as number | undefined;
+        if (stmt.type === "ExportNamedDeclaration" && stmt.declaration) {
+            const decl = stmt.declaration as Node;
+            if (decl.type === "FunctionDeclaration" && decl.id) {
+                const id = decl.id as Node;
+                const name = id.name as string;
+                registerFn(name, decl, stmtStart, [name], id);
+            } else if (decl.type === "VariableDeclaration") {
+                for (const d of decl.declarations as Node[]) {
+                    const id = d.id as Node;
+                    const init = d.init ? unwrap(d.init as Node) : undefined;
+                    if (id.type === "Identifier" && isFunctionNode(init)) {
+                        const name = id.name as string;
+                        registerFn(name, init, stmtStart, [name], id);
+                    }
+                }
+            }
+        } else if (stmt.type === "ExportDefaultDeclaration") {
+            const decl = stmt.declaration as Node;
+            if (decl.type === "FunctionDeclaration") {
+                const id = decl.id as Node | null;
+                const name = id ? (id.name as string) : "default";
+                registerFn(name, decl, stmtStart, ["default"], id ?? undefined);
+            } else {
+                const unwrapped = unwrap(decl);
+                if (isFunctionNode(unwrapped)) {
+                    registerFn("default", unwrapped, stmtStart, ["default"]);
+                }
+            }
+        } else if (stmt.type === "FunctionDeclaration" && stmt.id) {
+            const id = stmt.id as Node;
+            registerFn(id.name as string, stmt, stmtStart, [], id);
+        } else if (stmt.type === "VariableDeclaration") {
+            for (const d of stmt.declarations as Node[]) {
+                const id = d.id as Node;
+                const init = d.init ? unwrap(d.init as Node) : undefined;
+                if (id.type === "Identifier" && isFunctionNode(init)) {
+                    registerFn(id.name as string, init, stmtStart, [], id);
+                }
+            }
+        }
+    }
+
+    // Handle local `export { foo as bar }` and `export default foo` statements.
+    for (const stmt of body) {
+        if (
+            stmt.type === "ExportNamedDeclaration" &&
+            !stmt.source &&
+            !stmt.declaration
+        ) {
+            for (const spec of (stmt.specifiers as Node[]) ?? []) {
+                if (spec.exportKind === "type") continue;
+                const local = (spec.local as Node).name as string;
+                const exported = (spec.exported as Node).name as string;
+                const fn = fnByLocalName.get(local);
+                if (fn) {
+                    if (!fn.exportedNames.includes(exported)) {
+                        fn.exportedNames.push(exported);
+                    }
+                } else {
+                    const localImp = bindings.localImports.get(local);
+                    if (localImp) {
+                        reexports.push({
+                            file: localImp.file,
+                            local: localImp.imported,
+                            exported,
+                        });
+                    }
+                }
+            }
+        } else if (stmt.type === "ExportDefaultDeclaration") {
+            const decl = stmt.declaration as Node;
+            if (decl.type === "Identifier") {
+                const local = decl.name as string;
+                const fn = fnByLocalName.get(local);
+                if (fn) {
+                    if (!fn.exportedNames.includes("default")) {
+                        fn.exportedNames.push("default");
+                    }
+                } else {
+                    const localImp = bindings.localImports.get(local);
+                    if (localImp) {
+                        reexports.push({
+                            file: localImp.file,
+                            local: localImp.imported,
+                            exported: "default",
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    // Queue literal relative dynamic imports during Phase 1 so lazy-loaded local files
+    // are discovered before wrapper resolution.
+    const collectDynamicImports = (node: unknown): void => {
+        if (!node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+            for (const item of node) collectDynamicImports(item);
+            return;
+        }
+        const n = node as Node;
+        const type = n.type as string | undefined;
+        if (!type) return;
+        if (type.startsWith("TS") && !type.endsWith("Expression")) return;
+        if (type === "ImportExpression") {
+            const src = n.source as Node | undefined;
+            if (src?.type === "Literal" && typeof src.value === "string") {
+                const spec = src.value;
+                if (spec.startsWith(".") || isAbsolute(spec)) {
+                    const target = resolveRelative(file, spec);
+                    if (target && SCRIPT.test(target)) follow.push(target);
+                }
+            }
+        }
+        for (const [k, v] of Object.entries(n)) {
+            if (k === "type" || k === "typeAnnotation") continue;
+            if (v && typeof v === "object") collectDynamicImports(v);
+        }
+    };
+    collectDynamicImports(body);
+
+    return {
+        file,
+        shown,
+        body,
+        bindings,
+        follow,
+        topLevelFns,
+        reexports,
+    };
+};
+
+interface ResolvedWrappers {
+    readonly local: Map<string, Map<string, WrapperSignature>>;
+    readonly exported: Map<string, Map<string, WrapperSignature>>;
+    readonly byNode: Map<string, WeakMap<Node, WrapperSignature>>;
+    readonly declIds: Map<string, WeakSet<Node>>;
+    resolveExport(
+        file: string,
+        exportName: string,
+        visited?: Set<string>,
+    ): WrapperSignature | undefined;
+    resolveAllExports(
+        file: string,
+        visited?: Set<string>,
+    ): Map<string, WrapperSignature>;
+}
+
+const resolveAllWrappers = (
+    parsedFiles: ReadonlyMap<string, ParsedFile>,
+    options: ScanOptions,
+    collector: Collector,
+): ResolvedWrappers => {
+    const local = new Map<string, Map<string, WrapperSignature>>();
+    const exported = new Map<string, Map<string, WrapperSignature>>();
+    const byNode = new Map<string, WeakMap<Node, WrapperSignature>>();
+    const declIds = new Map<string, WeakSet<Node>>();
+
+    for (const file of parsedFiles.keys()) {
+        local.set(file, new Map());
+        exported.set(file, new Map());
+        byNode.set(file, new WeakMap());
+        declIds.set(file, new WeakSet());
+    }
+
+    const resolveExport = (
+        file: string,
+        exportName: string,
+        visited = new Set<string>(),
+    ): WrapperSignature | undefined => {
+        const visitKey = `${file}\0${exportName}`;
+        if (visited.has(visitKey)) return undefined;
+        visited.add(visitKey);
+        const direct = exported.get(file)?.get(exportName);
+        if (direct) return direct;
+        const pf = parsedFiles.get(file);
+        if (!pf) return undefined;
+        for (const edge of pf.reexports) {
+            if (edge.all && exportName !== "default") {
+                const found = resolveExport(edge.file, exportName, visited);
+                if (found) return found;
+            } else if (edge.exported === exportName && edge.local) {
+                const found = resolveExport(edge.file, edge.local, visited);
+                if (found) return found;
+            }
+        }
+        return undefined;
+    };
+
+    const resolveAllExports = (
+        file: string,
+        visited = new Set<string>(),
+    ): Map<string, WrapperSignature> => {
+        const out = new Map<string, WrapperSignature>();
+        if (visited.has(file)) return out;
+        visited.add(file);
+        const direct = exported.get(file);
+        if (direct) {
+            for (const [k, v] of direct) out.set(k, v);
+        }
+        const pf = parsedFiles.get(file);
+        if (!pf) return out;
+        for (const edge of pf.reexports) {
+            if (edge.all) {
+                for (const [k, v] of resolveAllExports(edge.file, visited)) {
+                    if (k !== "default" && !out.has(k)) out.set(k, v);
+                }
+            } else if (edge.exported && edge.local) {
+                const found = resolveExport(edge.file, edge.local);
+                if (found && !out.has(edge.exported)) {
+                    out.set(edge.exported, found);
+                }
+            }
+        }
+        return out;
+    };
+
+    // Fixed-point across files so wrapper chains (e.g. useDocsSlots -> lookupStaticEntry) resolve.
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const [file, pf] of parsedFiles) {
+            const fileLocal = local.get(file)!;
+            const fileExported = exported.get(file)!;
+            const fileByNode = byNode.get(file)!;
+            const fileDeclIds = declIds.get(file)!;
+
+            const knownNames = new Set<string>([
+                ...fileLocal.keys(),
+                ...pf.bindings.externalWrappers.keys(),
+                ...pf.bindings.externalWrapperNamespaces.keys(),
+            ]);
+            for (const [localName, imp] of pf.bindings.localImports) {
+                if (resolveExport(imp.file, imp.imported)) {
+                    knownNames.add(localName);
+                }
+            }
+            for (const [localNs, targetFile] of pf.bindings.localNamespaces) {
+                if (resolveAllExports(targetFile).size > 0) {
+                    knownNames.add(localNs);
+                }
+            }
+
+            for (const fn of pf.topLevelFns) {
+                if (fileLocal.has(fn.name)) continue;
+                const explicitRule = findMatchingWrapperRule(
+                    options.grammar?.wrappers,
+                    fn.name,
+                );
+                const touchesPureform = bodyTouchesPureform(
+                    fn.fnNode,
+                    pf.bindings,
+                    knownNames,
+                );
+                const sig = resolveWrapperSignature({
+                    name: fn.name,
+                    fnNode: fn.fnNode,
+                    jsdoc: fn.jsdoc,
+                    explicitRule,
+                    touchesPureform,
+                    ...(options.grammar !== undefined && {
+                        options: options.grammar,
+                    }),
+                });
+                if (!sig) continue;
+                fileLocal.set(fn.name, sig);
+                fileByNode.set(fn.fnNode, sig);
+                if (fn.idNode) fileDeclIds.add(fn.idNode);
+                for (const expName of fn.exportedNames) {
+                    fileExported.set(expName, sig);
+                }
+                changed = true;
+            }
+        }
+    }
+
+    // Report any invalid JSDoc diagnostics as bailouts.
+    for (const [file, fileLocal] of local) {
+        const shown = parsedFiles.get(file)!.shown;
+        for (const sig of fileLocal.values()) {
+            for (const err of sig.errors ?? []) {
+                collector.bails.push(`${shown}: ${err}`);
+            }
+        }
+    }
+
+    return {
+        local,
+        exported,
+        byNode,
+        declIds,
+        resolveExport,
+        resolveAllExports,
+    };
+};
+
+/** Phase 2: walk one parsed file's AST with wrapper awareness and collect usage. */
+const scanFilePhase2 = (
+    parsedFile: ParsedFile,
+    options: ScanOptions,
+    collector: Collector,
+    resolver: ManifestResolver | undefined,
+    activeWrappers: ReadonlyMap<string, WrapperSignature>,
+    activeWrapperNamespaces: ReadonlyMap<
+        string,
+        ReadonlyMap<string, WrapperSignature>
+    >,
+    localWrappersByNode: WeakMap<Node, WrapperSignature>,
+    wrapperDeclIds: WeakSet<Node>,
+    wrapperBodyComponents: Map<WrapperSignature, Set<string>>,
+    wrapperHasExternalBody: Set<WrapperSignature>,
+    wrapperCalls: Map<WrapperSignature, Set<WrapperSignature>>,
+): void => {
+    const { file, shown, body, bindings } = parsedFile;
+    const nonWrapperLocalDecls = new Set<string>();
+
+    interface WrapperFrame {
+        readonly sig: WrapperSignature;
+        readonly scopeDepth: number;
+        readonly selfName?: string;
+    }
+    const wrapperStack: WrapperFrame[] = [];
+
+    const recordBodyComponent = (entry: string) => {
+        for (const frame of wrapperStack) {
+            let set = wrapperBodyComponents.get(frame.sig);
+            if (!set) {
+                set = new Set();
+                wrapperBodyComponents.set(frame.sig, set);
+            }
+            set.add(entry);
+        }
+    };
+
+    const recordBodyExternal = () => {
+        for (const frame of wrapperStack) {
+            wrapperHasExternalBody.add(frame.sig);
+        }
+    };
+
+    const recordWrapperCall = (calleeSig: WrapperSignature) => {
+        for (const frame of wrapperStack) {
+            let set = wrapperCalls.get(frame.sig);
+            if (!set) {
+                set = new Set();
+                wrapperCalls.set(frame.sig, set);
+            }
+            set.add(calleeSig);
+        }
+    };
+
+    const applyFragment = (
+        manifestPath: string,
+        fragment: UsageManifestFragment,
+        forwards?: readonly UsageManifestPropForward[],
+        props?: ReadonlyMap<string, Values>,
+    ) => {
+        recordBodyExternal();
+        collector.mergeFragment(fragment, forwards, props);
+        if (resolver) {
+            for (const dep of fragment.packages ?? []) {
+                resolver.resolve(dep, manifestPath);
             }
         }
     };
 
-    for (const node of parsed.program.body as unknown as Node[]) {
-        if (
-            node.type === "ImportDeclaration" ||
-            node.type === "ExportAllDeclaration" ||
-            (node.type === "ExportNamedDeclaration" && node.source)
-        ) {
-            fromSource(node, node.type !== "ImportDeclaration");
+    const indicationEntry = (subpath: string, entry: string): boolean => {
+        if (entry !== INDICATION.entry || subpath === INDICATION.entry) {
+            return false;
         }
-    }
+        collector.indicated = true;
+        recordBodyComponent(INDICATION.entry);
+        return true;
+    };
+
+    const wholeModule = (subpath: string) => {
+        const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
+            subpath
+        ];
+        if (!usage) return;
+        for (const entry of Object.keys(usage.entries)) {
+            if (indicationEntry(subpath, entry)) continue;
+            recordBodyComponent(entry);
+            collector.use(entry, new Map(), ALL);
+        }
+        for (const rule of usage.conditional ?? []) {
+            for (const entry of Object.keys(rule.entries)) {
+                if (indicationEntry(subpath, entry)) continue;
+                recordBodyComponent(entry);
+                collector.use(entry, new Map(), ALL);
+            }
+        }
+    };
+    const wholeEntry = (entry: string) => {
+        recordBodyComponent(entry);
+        collector.use(entry, new Map(), ALL);
+    };
+
+    const inOutDir = (specifier: string): string | undefined => {
+        if (specifier === REGISTRY_ID) return "";
+        if (!specifier.startsWith(".") && !isAbsolute(specifier))
+            return undefined;
+        const target = resolve(file, "..", specifier.split("?")[0]!);
+        if (target === options.outDir) return "";
+        if (!target.startsWith(options.outDir + sep)) return undefined;
+        return toPosix(relative(options.outDir, target));
+    };
+
+    const handleDynamicImport = (node: Node) => {
+        const source = unwrap(node.source as Node);
+        if (source.type !== "Literal" || typeof source.value !== "string") {
+            return;
+        }
+        const specifier = source.value;
+        const binding = BINDING.exec(specifier);
+        if (binding) {
+            const subpath = binding[2];
+            if (subpath === undefined) {
+                collector.bails.push(
+                    `${shown} imports ${specifier} dynamically, whose registry hooks the scan can't follow`,
+                );
+            } else if (!subpath.startsWith("internal/")) {
+                if (!(subpath in COMPONENT_USAGE)) {
+                    collector.bails.push(
+                        `${shown} imports ${specifier}, which pruning doesn't know`,
+                    );
+                } else {
+                    wholeModule(subpath);
+                }
+            }
+            return;
+        }
+        if (inOutDir(specifier) !== undefined) {
+            collector.bails.push(
+                `${shown} imports the generated registry dynamically, which the scan can't follow`,
+            );
+            return;
+        }
+        if (parsePackageSpecifier(specifier) && resolver) {
+            resolver.resolve(specifier, file);
+        }
+    };
 
     const componentTagInfo = (
         name: Node,
@@ -855,11 +1558,16 @@ const scanFile = (
         );
     };
 
-    // Whether an indication, as written, has no layer: `noIndication`, `materialIndication({
-    // ripple: false })`, or `defineIndication({ … })` (or an object) without `layer: true`.
-    const isLayerless = (value: Node | null): boolean => {
-        if (value?.type !== "JSXExpressionContainer") return false;
-        const node = unwrap(value.expression as Node);
+    // Whether an indication expression, as written, has no layer: `noIndication`,
+    // `materialIndication({ ripple: false })`, or `defineIndication({ … })` (or an object)
+    // without `layer: true`.
+    const isLayerlessExpr = (input: Node | null | undefined): boolean => {
+        if (!input) return false;
+        const node = unwrap(
+            input.type === "JSXExpressionContainer"
+                ? (input.expression as Node)
+                : input,
+        );
         if (node.type === "Identifier") {
             return bindings.hooks.get(node.name as string) === INDICATION.none;
         }
@@ -877,11 +1585,11 @@ const scanFile = (
         if (node.type !== "CallExpression") return false;
         const hook = hookOf(node.callee as Node);
         const arg = (node.arguments as Node[])[0];
-        const options = arg ? unwrap(arg) : undefined;
-        if (hook === INDICATION.define) return objectLayerless(options);
+        const opts = arg ? unwrap(arg) : undefined;
+        if (hook === INDICATION.define) return objectLayerless(opts);
         if (hook !== INDICATION.material) return false;
-        if (options?.type !== "ObjectExpression") return false;
-        return (options.properties as Node[]).some((property) => {
+        if (opts?.type !== "ObjectExpression") return false;
+        return (opts.properties as Node[]).some((property) => {
             if (property.type !== "Property") return false;
             if (propertyName(property) !== "ripple") return false;
             const ripple = unwrap(property.value as Node);
@@ -889,17 +1597,17 @@ const scanFile = (
         });
     };
 
-    const providerDefaults = (attribute: Node) => {
-        if (attribute.type !== "JSXAttribute") {
-            collector.allVariants = true;
-            return;
-        }
-        if ((attribute.name as Node).name !== PROVIDER.defaults) return;
-        const value = attribute.value as Node | null;
-        const object =
-            value?.type === "JSXExpressionContainer"
-                ? unwrap(value.expression as Node)
-                : undefined;
+    const isLayerless = (value: Node | null): boolean =>
+        value?.type === "JSXExpressionContainer" && isLayerlessExpr(value);
+
+    const applyDefaultsExpr = (input: Node | null | undefined) => {
+        const object = input
+            ? unwrap(
+                  input.type === "JSXExpressionContainer"
+                      ? (input.expression as Node)
+                      : input,
+              )
+            : undefined;
         if (object?.type !== "ObjectExpression") {
             collector.allVariants = true;
             return;
@@ -924,9 +1632,104 @@ const scanFile = (
         }
     };
 
+    const providerDefaults = (attribute: Node) => {
+        if (attribute.type !== "JSXAttribute") {
+            collector.allVariants = true;
+            return;
+        }
+        if ((attribute.name as Node).name !== PROVIDER.defaults) return;
+        const value = attribute.value as Node | null;
+        if (value?.type === "JSXExpressionContainer") {
+            const expr = value.expression as Node;
+            if (boundParamKind(expr) === "defaults") return;
+        }
+        applyDefaultsExpr(value);
+    };
+
     const safeNodes = new WeakSet<Node>();
     const exportedDeclarators = new WeakSet<Node>();
     const trackedDeclarators = new WeakSet<Node>();
+
+    const wrapperNarrowsVariants = (sig: WrapperSignature): boolean => {
+        if (sig.defaultSelection === "defaults") return true;
+        for (const b of Object.values(sig.params)) {
+            if (b === "selection" || typeof b !== "string") return true;
+        }
+        for (const b of Object.values(sig.props)) {
+            if (b === "selection" || typeof b !== "string") return true;
+        }
+        return false;
+    };
+
+    const isShadowedBelow = (name: string, depth: number): boolean => {
+        for (let i = scopeStack.length - 1; i > depth; i--) {
+            const frame = scopeStack[i]!;
+            if (
+                frame.shadowed.has(name) ||
+                frame.registries.has(name) ||
+                frame.pureformStates.has(name)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const boundParamKind = (
+        input: Node | null | undefined,
+    ): GrammarBinding | undefined => {
+        if (!input || wrapperStack.length === 0) return undefined;
+        const current = wrapperStack.at(-1)!;
+        const bodyBindings = current.sig.bodyBindings;
+        if (!bodyBindings) return undefined;
+        const node = unwrap(
+            input.type === "JSXExpressionContainer"
+                ? (input.expression as Node)
+                : input,
+        );
+        if (node.type === "Identifier") {
+            const idName = node.name as string;
+            if (isShadowedBelow(idName, current.scopeDepth)) return undefined;
+            return bodyBindings.locals.get(idName);
+        }
+        if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.object as Node).type === "Identifier" &&
+            (node.property as Node).type === "Identifier"
+        ) {
+            const objName = (node.object as Node).name as string;
+            if (isShadowedBelow(objName, current.scopeDepth)) return undefined;
+            return bodyBindings.memberProps
+                .get(objName)
+                ?.get((node.property as Node).name as string);
+        }
+        return undefined;
+    };
+
+    const markParamBindingIds = (pattern: unknown): void => {
+        if (!pattern || typeof pattern !== "object") return;
+        const p = pattern as Node;
+        if (p.type === "Identifier") {
+            safeNodes.add(p);
+        } else if (p.type === "AssignmentPattern") {
+            markParamBindingIds(p.left);
+        } else if (p.type === "RestElement") {
+            markParamBindingIds(p.argument);
+        } else if (p.type === "ArrayPattern") {
+            for (const el of (p.elements as unknown[]) ?? []) {
+                markParamBindingIds(el);
+            }
+        } else if (p.type === "ObjectPattern") {
+            for (const prop of (p.properties as Node[]) ?? []) {
+                if (prop.type === "RestElement") {
+                    markParamBindingIds(prop.argument);
+                } else if (prop.type === "Property") {
+                    markParamBindingIds(prop.value);
+                }
+            }
+        }
+    };
 
     interface ScopeFrame {
         readonly registries: Set<string>;
@@ -940,6 +1743,20 @@ const scanFile = (
             shadowed: new Set(),
         },
     ];
+
+    const isShadowed = (name: string): boolean => {
+        for (let i = scopeStack.length - 1; i >= 1; i--) {
+            const frame = scopeStack[i]!;
+            if (
+                frame.shadowed.has(name) ||
+                frame.registries.has(name) ||
+                frame.pureformStates.has(name)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    };
 
     const isLocalRegistry = (name: string): boolean => {
         for (let i = scopeStack.length - 1; i >= 0; i--) {
@@ -1068,6 +1885,7 @@ const scanFile = (
 
     const isRegistryExpr = (input: Node): boolean => {
         const node = unwrap(input);
+        if (boundParamKind(node) === "registry") return true;
         if (
             node.type === "Identifier" &&
             isLocalRegistry(node.name as string)
@@ -1207,6 +2025,15 @@ const scanFile = (
 
     const markSafeRegistryExpr = (input: Node): void => {
         const node = markUnwrapChain(input);
+        if (boundParamKind(node) === "registry") {
+            if (
+                node.type === "MemberExpression" &&
+                (node.object as Node).type === "Identifier"
+            ) {
+                safeNodes.add(node.object as Node);
+            }
+            return;
+        }
         if (node.type === "CallExpression") {
             if (hookOf(node.callee as Node) === "useRegistry") {
                 markSafeHookCallee(node.callee as Node);
@@ -1221,6 +2048,405 @@ const scanFile = (
         ) {
             markSafeStateExpr(node.object as Node);
         }
+    };
+
+    const resolveAnatomyExpr = (
+        input: Node | undefined,
+    ): { readonly entry: string; readonly exported: string } | undefined => {
+        const target = input ? unwrap(input) : undefined;
+        let exported: string | undefined;
+        if (target?.type === "Identifier") {
+            exported = bindings.anatomies.get(target.name as string);
+        } else if (
+            target?.type === "MemberExpression" &&
+            !target.computed &&
+            (target.object as Node).type === "Identifier" &&
+            bindings.anatomyNamespaces.has(
+                (target.object as Node).name as string,
+            )
+        ) {
+            exported = (target.property as Node).name as string;
+        }
+        const entry = exported ? anatomyName(exported) : undefined;
+        return entry && exported ? { entry, exported } : undefined;
+    };
+
+    const resolveWrapperCallee = (
+        callee: Node,
+    ):
+        | { readonly sig: WrapperSignature; readonly safeTarget: Node }
+        | undefined => {
+        const node = unwrap(callee);
+        if (node.type === "Identifier") {
+            const name = node.name as string;
+            if (!isShadowed(name)) {
+                const sig = activeWrappers.get(name);
+                return sig ? { sig, safeTarget: node } : undefined;
+            }
+            for (let i = wrapperStack.length - 1; i >= 0; i--) {
+                const entry = wrapperStack[i]!;
+                if (
+                    entry.selfName === name &&
+                    !isShadowedBelow(name, entry.scopeDepth)
+                ) {
+                    return { sig: entry.sig, safeTarget: node };
+                }
+            }
+            return undefined;
+        }
+        if (
+            node.type === "MemberExpression" &&
+            !node.computed &&
+            (node.object as Node).type === "Identifier" &&
+            (node.property as Node).type === "Identifier"
+        ) {
+            const nsName = (node.object as Node).name as string;
+            if (isShadowed(nsName)) return undefined;
+            const ns = activeWrapperNamespaces.get(nsName);
+            const sig = ns?.get((node.property as Node).name as string);
+            return sig ? { sig, safeTarget: node.object as Node } : undefined;
+        }
+        return undefined;
+    };
+
+    const resolveWrapperJsx = (name: Node): WrapperSignature | undefined => {
+        if (name.type === "JSXIdentifier") {
+            const local = name.name as string;
+            if (!isShadowed(local)) return activeWrappers.get(local);
+            for (let i = wrapperStack.length - 1; i >= 0; i--) {
+                const entry = wrapperStack[i]!;
+                if (
+                    entry.selfName === local &&
+                    !isShadowedBelow(local, entry.scopeDepth)
+                ) {
+                    return entry.sig;
+                }
+            }
+            return undefined;
+        }
+        if (
+            name.type === "JSXMemberExpression" &&
+            (name.object as Node).type === "JSXIdentifier" &&
+            (name.property as Node).type === "JSXIdentifier"
+        ) {
+            const nsName = (name.object as Node).name as string;
+            if (isShadowed(nsName)) return undefined;
+            return activeWrapperNamespaces
+                .get(nsName)
+                ?.get((name.property as Node).name as string);
+        }
+        return undefined;
+    };
+
+    const applyWrapperBindings = (
+        sig: WrapperSignature,
+        boundArgs: ReadonlyArray<{
+            readonly binding: GrammarBinding;
+            readonly expr: Node | undefined;
+            readonly jsxBooleanShorthand?: boolean;
+        }>,
+    ) => {
+        recordWrapperCall(sig);
+        if (sig.opaque) {
+            collector.bails.push(
+                `${shown} calls opaque wrapper ${sig.name}, which the scan can't follow`,
+            );
+            return;
+        }
+        for (const comp of sig.keep) wholeEntry(comp);
+        for (const tok of sig.keepTokens) collector.keepTokens.add(tok);
+        if (sig.dynamicTokens) collector.dynamicTokens = true;
+
+        const targetComponents: string[] = [];
+        let deferredComponentOrAnatomy = false;
+        let hasNonForwardedSelectionOrVariant = false;
+        let hasSelection = false;
+        let selectionResult: { listed: Map<string, Values>; rest: Values } = {
+            listed: new Map(),
+            rest: new Set(),
+        };
+        const pairedVariants = new Map<string, Values>();
+
+        for (const { binding, expr, jsxBooleanShorthand } of boundArgs) {
+            if (typeof binding === "object" && binding.kind === "variant") {
+                if (expr && boundParamKind(expr)) continue;
+                const values: Values = jsxBooleanShorthand
+                    ? new Set(["true"])
+                    : expr
+                      ? staticValues(expr)
+                      : new Set();
+                if (binding.component) {
+                    recordBodyComponent(binding.component);
+                    if (collector.entries.has(binding.component)) {
+                        collector.add(binding.component, binding.group, values);
+                    } else {
+                        collector.use(
+                            binding.component,
+                            new Map([[binding.group, values]]),
+                            ALL,
+                        );
+                    }
+                } else {
+                    if (expr || jsxBooleanShorthand) {
+                        hasNonForwardedSelectionOrVariant = true;
+                    }
+                    const existing = pairedVariants.get(binding.group);
+                    pairedVariants.set(
+                        binding.group,
+                        existing ? union(existing, values) : values,
+                    );
+                }
+                continue;
+            }
+            switch (binding) {
+                case "registry": {
+                    if (!expr || !isRegistryExpr(expr)) {
+                        collector.bails.push(
+                            `${shown} passes a non-registry expression to ${sig.name}'s registry parameter`,
+                        );
+                    } else {
+                        markSafeRegistryExpr(expr);
+                    }
+                    break;
+                }
+                case "component": {
+                    if (expr && boundParamKind(expr) === "component") {
+                        deferredComponentOrAnatomy = true;
+                        break;
+                    }
+                    const names = extractStaticStrings(expr);
+                    if (!names || names.length === 0) {
+                        collector.bails.push(
+                            `${shown} calls ${sig.name} with a component name the scan can't read`,
+                        );
+                    } else {
+                        targetComponents.push(...names);
+                    }
+                    break;
+                }
+                case "anatomy": {
+                    if (expr && boundParamKind(expr) === "anatomy") {
+                        deferredComponentOrAnatomy = true;
+                        break;
+                    }
+                    const resolved = resolveAnatomyExpr(expr);
+                    if (!resolved) {
+                        collector.bails.push(
+                            `${shown} calls ${sig.name} with an anatomy the scan can't name`,
+                        );
+                    } else {
+                        if (anatomyShowsIndication(resolved.exported)) {
+                            collector.indicated = true;
+                            recordBodyComponent(INDICATION.entry);
+                        }
+                        targetComponents.push(resolved.entry);
+                    }
+                    break;
+                }
+                case "selection": {
+                    if (expr && boundParamKind(expr) === "selection") break;
+                    const unwrapped = expr ? unwrap(expr) : undefined;
+                    const isNullish =
+                        !unwrapped ||
+                        (unwrapped.type === "Literal" &&
+                            unwrapped.value === null) ||
+                        (unwrapped.type === "Identifier" &&
+                            unwrapped.name === "undefined");
+                    if (!isNullish) {
+                        hasNonForwardedSelectionOrVariant = true;
+                    }
+                    const nextSel = isNullish
+                        ? {
+                              listed: new Map<string, Values>(),
+                              rest: new Set<string>(),
+                          }
+                        : selectionOf(unwrapped);
+                    if (!hasSelection) {
+                        hasSelection = true;
+                        selectionResult = nextSel;
+                    } else {
+                        const mergedListed = new Map<string, Values>();
+                        const allGroups = new Set([
+                            ...selectionResult.listed.keys(),
+                            ...nextSel.listed.keys(),
+                        ]);
+                        for (const group of allGroups) {
+                            const a =
+                                selectionResult.listed.get(group) ??
+                                selectionResult.rest;
+                            const b = nextSel.listed.get(group) ?? nextSel.rest;
+                            mergedListed.set(group, union(a, b));
+                        }
+                        selectionResult = {
+                            listed: mergedListed,
+                            rest: union(selectionResult.rest, nextSel.rest),
+                        };
+                    }
+                    break;
+                }
+                case "indication": {
+                    if (!expr) break;
+                    if (boundParamKind(expr) === "indication") break;
+                    collector.indicated = true;
+                    recordBodyComponent(INDICATION.entry);
+                    if (!isLayerlessExpr(expr)) collector.layerless = false;
+                    break;
+                }
+                case "defaults": {
+                    if (!expr) break;
+                    if (boundParamKind(expr) === "defaults") break;
+                    applyDefaultsExpr(expr);
+                    break;
+                }
+                case "token": {
+                    if (expr && boundParamKind(expr) === "token") break;
+                    const tokens = extractStaticStrings(expr);
+                    if (!tokens) {
+                        collector.dynamicTokens = true;
+                    } else {
+                        for (const tok of tokens) {
+                            if (tok.startsWith("--")) {
+                                collector.vars.add(tok.slice(2));
+                            } else {
+                                collector.keepTokens.add(tok);
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (deferredComponentOrAnatomy && hasNonForwardedSelectionOrVariant) {
+            collector.bails.push(
+                `${shown} passes a fixed selection to ${sig.name} for a forwarded component, which the scan can't follow`,
+            );
+            return;
+        }
+
+        for (const comp of targetComponents) {
+            recordBodyComponent(comp);
+            if (hasSelection) {
+                const mergedListed = new Map(selectionResult.listed);
+                for (const [group, values] of pairedVariants) {
+                    const existing = mergedListed.get(group);
+                    mergedListed.set(
+                        group,
+                        existing ? union(existing, values) : values,
+                    );
+                }
+                collector.use(comp, mergedListed, selectionResult.rest);
+            } else if (sig.defaultSelection === "defaults") {
+                collector.use(comp, new Map(pairedVariants), new Set());
+            } else if (pairedVariants.size > 0) {
+                collector.use(comp, new Map(pairedVariants), ALL);
+            } else {
+                wholeEntry(comp);
+            }
+        }
+    };
+
+    const applyWrapperCall = (sig: WrapperSignature, args: Node[]) => {
+        if (args.some((arg) => arg.type === "SpreadElement")) {
+            collector.bails.push(
+                `${shown} spreads arguments into wrapper ${sig.name}, which the scan can't follow`,
+            );
+            return;
+        }
+        const boundArgs: Array<{
+            binding: GrammarBinding;
+            expr: Node | undefined;
+        }> = [];
+        for (const [idxStr, binding] of Object.entries(sig.params)) {
+            boundArgs.push({ binding, expr: args[Number(idxStr)] });
+        }
+        const propEntries = Object.entries(sig.props);
+        if (propEntries.length > 0) {
+            const optIdx = sig.optionsArg ?? 0;
+            const optArg = args[optIdx] ? unwrap(args[optIdx]!) : undefined;
+            const isNullish =
+                !optArg ||
+                (optArg.type === "Literal" && optArg.value === null) ||
+                (optArg.type === "Identifier" && optArg.name === "undefined");
+            if (optArg && optArg.type === "ObjectExpression") {
+                const propMap = new Map<string, Node>();
+                let hasDynamicProp = false;
+                for (const prop of optArg.properties as Node[]) {
+                    if (prop.type !== "Property") {
+                        hasDynamicProp = true;
+                        continue;
+                    }
+                    const key = propertyName(prop);
+                    if (key === undefined) {
+                        hasDynamicProp = true;
+                    } else {
+                        propMap.set(key, prop.value as Node);
+                    }
+                }
+                if (hasDynamicProp) {
+                    collector.bails.push(
+                        `${shown} passes dynamic options into wrapper ${sig.name}, which the scan can't follow`,
+                    );
+                    return;
+                }
+                for (const [key, binding] of propEntries) {
+                    boundArgs.push({ binding, expr: propMap.get(key) });
+                }
+            } else if (!isNullish) {
+                for (const [, binding] of propEntries) {
+                    boundArgs.push({ binding, expr: optArg });
+                }
+            } else {
+                for (const [, binding] of propEntries) {
+                    boundArgs.push({ binding, expr: undefined });
+                }
+            }
+        }
+        applyWrapperBindings(sig, boundArgs);
+    };
+
+    const applyWrapperJsx = (sig: WrapperSignature, opening: Node) => {
+        const propMap = new Map<
+            string,
+            { expr: Node | undefined; shorthand: boolean }
+        >();
+        for (const attr of opening.attributes as Node[]) {
+            if (attr.type === "JSXSpreadAttribute") {
+                collector.bails.push(
+                    `${shown} spreads props into wrapper <${sig.name}>, which the scan can't follow`,
+                );
+                return;
+            }
+            const propName = (attr.name as Node).name as string;
+            const val = attr.value as Node | null;
+            if (val === null) {
+                propMap.set(propName, { expr: undefined, shorthand: true });
+            } else if (val.type === "JSXExpressionContainer") {
+                const expr = val.expression as Node;
+                propMap.set(propName, {
+                    expr: expr.type === "JSXEmptyExpression" ? undefined : expr,
+                    shorthand: false,
+                });
+            } else {
+                propMap.set(propName, { expr: val, shorthand: false });
+            }
+        }
+        const boundArgs: Array<{
+            binding: GrammarBinding;
+            expr: Node | undefined;
+            jsxBooleanShorthand?: boolean;
+        }> = [];
+        for (const [key, binding] of Object.entries(sig.props)) {
+            const entry = propMap.get(key);
+            boundArgs.push({
+                binding,
+                expr: entry?.expr,
+                ...(entry?.shorthand !== undefined && {
+                    jsxBooleanShorthand: entry.shorthand,
+                }),
+            });
+        }
+        applyWrapperBindings(sig, boundArgs);
     };
 
     const applyJsxChildren = (
@@ -1271,7 +2497,10 @@ const scanFile = (
                 if (attribute.type === "JSXAttribute") {
                     const attrName = (attribute.name as Node).name;
                     if (attrName === INDICATION.prop) {
-                        layerless = isLayerless(attribute.value as Node | null);
+                        const val = attribute.value as Node | null;
+                        layerless =
+                            boundParamKind(val) === "indication" ||
+                            isLayerless(val);
                     } else if (
                         attrName === "registry" &&
                         (attribute.value as Node | null)?.type ===
@@ -1288,6 +2517,11 @@ const scanFile = (
             if (!layerless) collector.layerless = false;
             return;
         }
+        const wrapperSig = resolveWrapperJsx(name);
+        if (wrapperSig) {
+            applyWrapperJsx(wrapperSig, opening);
+            return;
+        }
         const tag = componentTagInfo(name);
         if (!tag) {
             // Check per-symbol external library component call sites.
@@ -1299,6 +2533,17 @@ const scanFile = (
             }
             if (root.type !== "JSXIdentifier") return;
             const local = root.name as string;
+            if (wrapperStack.length > 0 && !isShadowed(local)) {
+                if (
+                    bindings.externalImportIds.has(local) ||
+                    (!activeWrappers.has(local) &&
+                        (bindings.localImports.has(local) ||
+                            bindings.localNamespaces.has(local) ||
+                            nonWrapperLocalDecls.has(local)))
+                ) {
+                    recordBodyExternal();
+                }
+            }
             const boundSym = bindings.externalSymbols.get(local);
             let specifier: string;
             let manifestPath: string;
@@ -1394,6 +2639,11 @@ const scanFile = (
         const usage = (COMPONENT_USAGE as Record<string, ComponentUsage>)[
             subpath
         ]!;
+        for (const entry of Object.keys(usage.entries)) {
+            if (!indicationEntry(subpath, entry)) {
+                recordBodyComponent(entry);
+            }
+        }
         let hasSpread = false;
         const props = new Map<string, Values>();
         const exactFalse = new Set<string>();
@@ -1408,7 +2658,11 @@ const scanFile = (
             const attrVal = attribute.value as Node | null;
             exactFalse.delete(prop);
             exactFalsy.delete(prop);
-            if (prop === INDICATION.prop && !isLayerless(attrVal)) {
+            if (
+                prop === INDICATION.prop &&
+                boundParamKind(attrVal) !== "indication" &&
+                !isLayerless(attrVal)
+            ) {
                 collector.layerless = false;
             }
             const values =
@@ -1437,6 +2691,7 @@ const scanFile = (
                 if (!evaluatePropPredicate(rule.when, site)) continue;
                 for (const [entry, groups] of Object.entries(rule.entries)) {
                     if (indicationEntry(subpath, entry)) continue;
+                    recordBodyComponent(entry);
                     collector.use(
                         entry,
                         new Map(
@@ -1458,13 +2713,85 @@ const scanFile = (
         }
     };
 
+    const isForwardedSelectionExpr = (input: Node | undefined): boolean => {
+        if (!input) return true;
+        if (boundParamKind(input) === "selection") return true;
+        let current = unwrap(input);
+        if (
+            current.type === "ArrowFunctionExpression" ||
+            current.type === "FunctionExpression"
+        ) {
+            const fnBody = current.body as Node;
+            if (fnBody.type === "BlockStatement") {
+                const stmts = fnBody.body as Node[];
+                if (
+                    stmts.length === 1 &&
+                    stmts[0]!.type === "ReturnStatement" &&
+                    stmts[0]!.argument
+                ) {
+                    current = unwrap(stmts[0]!.argument as Node);
+                } else {
+                    return false;
+                }
+            } else {
+                current = unwrap(fnBody);
+            }
+        }
+        if (boundParamKind(current) === "selection") return true;
+        if (current.type !== "ObjectExpression") return false;
+        for (const prop of current.properties as Node[]) {
+            if (prop.type !== "Property" || prop.computed) return false;
+            const key = propertyName(prop);
+            if (!key) return false;
+            const valBinding = boundParamKind(prop.value as Node);
+            if (
+                !valBinding ||
+                typeof valBinding === "string" ||
+                valBinding.group !== key
+            ) {
+                return false;
+            }
+        }
+        return true;
+    };
+
     const call = (node: Node) => {
         const args = node.arguments as Node[];
+        const wrapperHit = resolveWrapperCallee(node.callee as Node);
+        if (wrapperHit) {
+            safeNodes.add(wrapperHit.safeTarget);
+            applyWrapperCall(wrapperHit.sig, args);
+            return;
+        }
         const hook = hookOf(node.callee as Node);
         if (hook) markSafeHookCallee(node.callee as Node);
-        if (hook === INDICATION.hook) collector.indicated = true;
+        if (hook === INDICATION.hook) {
+            collector.indicated = true;
+            recordBodyComponent(INDICATION.entry);
+        }
         if (hook && hook in REGISTRY_HOOKS) {
             const name = args[0] ? unwrap(args[0]) : undefined;
+            if (name && boundParamKind(name) === "component") {
+                const top = wrapperStack.at(-1)!;
+                const isFactory =
+                    REGISTRY_HOOKS[hook as keyof typeof REGISTRY_HOOKS] ===
+                    "factory";
+                if (isFactory && wrapperNarrowsVariants(top.sig)) {
+                    collector.bails.push(
+                        `${shown} calls ${hook} inside narrowing wrapper ${top.sig.name}`,
+                    );
+                } else if (
+                    !isFactory &&
+                    args[1] &&
+                    !isForwardedSelectionExpr(args[1]) &&
+                    wrapperNarrowsVariants(top.sig)
+                ) {
+                    collector.bails.push(
+                        `${shown} passes a non-forwarded selection to ${hook} inside wrapper ${top.sig.name}`,
+                    );
+                }
+                return;
+            }
             if (name?.type !== "Literal" || typeof name.value !== "string") {
                 collector.bails.push(
                     `${shown} calls ${hook} with a component name the scan can't read`,
@@ -1476,33 +2803,68 @@ const scanFile = (
                 "factory"
             ) {
                 wholeEntry(name.value);
+            } else if (args[1] && boundParamKind(args[1]) === "selection") {
+                wholeEntry(name.value);
             } else {
                 const { listed, rest } = selectionOf(args[1]);
+                recordBodyComponent(name.value);
                 collector.use(name.value, listed, rest);
             }
             return;
         }
         if (hook === ANATOMY_HOOK) {
             const target = args[0] ? unwrap(args[0]) : undefined;
-            let exported: string | undefined;
-            if (target?.type === "Identifier") {
-                exported = bindings.anatomies.get(target.name as string);
-            } else if (
-                target?.type === "MemberExpression" &&
-                !target.computed &&
-                (target.object as Node).type === "Identifier" &&
-                bindings.anatomyNamespaces.has(
-                    (target.object as Node).name as string,
-                )
-            ) {
-                exported = (target.property as Node).name as string;
+            if (target && boundParamKind(target) === "anatomy") {
+                const top = wrapperStack.at(-1)!;
+                const optionsArg = args[1] ? unwrap(args[1]) : undefined;
+                const isNullish =
+                    !optionsArg ||
+                    (optionsArg.type === "Literal" &&
+                        optionsArg.value === null) ||
+                    (optionsArg.type === "Identifier" &&
+                        optionsArg.name === "undefined");
+                if (!isNullish && wrapperNarrowsVariants(top.sig)) {
+                    if (optionsArg.type !== "ObjectExpression") {
+                        collector.bails.push(
+                            `${shown} passes non-object options to ${hook} inside wrapper ${top.sig.name}`,
+                        );
+                        return;
+                    }
+                    const props = optionsArg.properties as Node[];
+                    if (
+                        props.some(
+                            (p) => p.type === "SpreadElement" || p.computed,
+                        )
+                    ) {
+                        collector.bails.push(
+                            `${shown} spreads or computes options for ${hook} inside wrapper ${top.sig.name}`,
+                        );
+                        return;
+                    }
+                    const selection = props.find(
+                        (property) =>
+                            property.type === "Property" &&
+                            propertyName(property) === "selection",
+                    );
+                    const selectionVal = selection?.value as Node | undefined;
+                    if (
+                        selectionVal &&
+                        !isForwardedSelectionExpr(selectionVal)
+                    ) {
+                        collector.bails.push(
+                            `${shown} passes a non-forwarded selection to ${hook} inside wrapper ${top.sig.name}`,
+                        );
+                    }
+                }
+                return;
             }
-            const entry = exported ? anatomyName(exported) : undefined;
+            const resolved = resolveAnatomyExpr(target);
             // Its surfaces hold the ripple's layer.
-            if (exported && anatomyShowsIndication(exported)) {
+            if (resolved && anatomyShowsIndication(resolved.exported)) {
                 collector.indicated = true;
+                recordBodyComponent(INDICATION.entry);
             }
-            if (!entry) {
+            if (!resolved) {
                 collector.bails.push(
                     `${shown} calls ${hook} with an anatomy the scan can't name`,
                 );
@@ -1517,10 +2879,21 @@ const scanFile = (
                               propertyName(property) === "selection",
                       )
                     : undefined;
-            const { listed, rest } = selection
-                ? selectionOf(selection.value as Node)
-                : { listed: new Map<string, Values>(), rest: ALL as Values };
-            collector.use(entry, listed, rest);
+            const selectionVal = selection?.value as Node | undefined;
+            const { listed, rest } =
+                selectionVal && boundParamKind(selectionVal) === "selection"
+                    ? {
+                          listed: new Map<string, Values>(),
+                          rest: ALL as Values,
+                      }
+                    : selectionVal
+                      ? selectionOf(selectionVal)
+                      : {
+                            listed: new Map<string, Values>(),
+                            rest: ALL as Values,
+                        };
+            recordBodyComponent(resolved.entry);
+            collector.use(resolved.entry, listed, rest);
             return;
         }
         // registry.entry("name"), registry.preload("name")
@@ -1537,6 +2910,9 @@ const scanFile = (
                 (callee.property as Node).name === "tokenVar");
         if (isTokenVarCall) {
             const pathArg = args[0] ? unwrap(args[0]) : undefined;
+            if (pathArg && boundParamKind(pathArg) === "token") {
+                return;
+            }
             if (
                 pathArg?.type === "Literal" &&
                 typeof pathArg.value === "string"
@@ -1544,6 +2920,22 @@ const scanFile = (
                 collector.keepTokens.add(pathArg.value);
             } else {
                 collector.dynamicTokens = true;
+            }
+            return;
+        }
+        const isHasCssIconCall =
+            (callee.type === "Identifier" &&
+                bindings.hasCssIcons.has(callee.name as string)) ||
+            (callee.type === "MemberExpression" &&
+                !callee.computed &&
+                (callee.object as Node).type === "Identifier" &&
+                bindings.tokenVarNamespaces.has(
+                    (callee.object as Node).name as string,
+                ) &&
+                (callee.property as Node).name === "hasCssIcon");
+        if (isHasCssIconCall) {
+            if (args[0] && isRegistryExpr(args[0])) {
+                markSafeRegistryExpr(args[0]);
             }
             return;
         }
@@ -1555,7 +2947,23 @@ const scanFile = (
             const method = (callee.property as Node).name as string;
             if (method === "entry" || method === "preload") {
                 markSafeRegistryExpr(callee.object as Node);
+                const safeWrapper = wrapperStack.find((w) => w.sig.safe);
+                if (safeWrapper) {
+                    collector.bails.push(
+                        `${shown} marks ${safeWrapper.sig.name} as @pureform-safe, but its body calls registry.${method}(...)`,
+                    );
+                    return;
+                }
                 const name = args[0] ? unwrap(args[0]) : undefined;
+                if (name && boundParamKind(name) === "component") {
+                    const top = wrapperStack.at(-1)!;
+                    if (wrapperNarrowsVariants(top.sig)) {
+                        collector.bails.push(
+                            `${shown} calls registry.${method} inside narrowing wrapper ${top.sig.name}`,
+                        );
+                    }
+                    return;
+                }
                 if (
                     name?.type === "Literal" &&
                     typeof name.value === "string"
@@ -1583,7 +2991,20 @@ const scanFile = (
         }
         const boundNs = bindings.externalNamespaces.get(name);
         if (boundNs) {
+            recordBodyExternal();
             resolver?.resolve(boundNs.specifier, file);
+        }
+        if (wrapperStack.length > 0 && !isShadowed(name)) {
+            if (
+                bindings.externalImportIds.has(name) ||
+                (!activeWrappers.has(name) &&
+                    !activeWrapperNamespaces.has(name) &&
+                    (bindings.localImports.has(name) ||
+                        bindings.localNamespaces.has(name) ||
+                        nonWrapperLocalDecls.has(name)))
+            ) {
+                recordBodyExternal();
+            }
         }
     };
 
@@ -1603,10 +3024,7 @@ const scanFile = (
                 if (node.source) return;
                 break;
             case "ImportExpression": {
-                const source = unwrap(node.source as Node);
-                if (source.type === "Literal") {
-                    fromSource({ ...node, source, specifiers: [] }, true);
-                }
+                handleDynamicImport(node);
                 break;
             }
             case "JSXElement": {
@@ -1643,7 +3061,7 @@ const scanFile = (
                     const prop = (node.property as Node).name as string;
                     if (
                         isRegistryExpr(node.object as Node) &&
-                        (prop === "names" || prop === "has")
+                        REGISTRY_SAFE_MEMBERS.has(prop)
                     ) {
                         markSafeRegistryExpr(node.object as Node);
                     } else if (
@@ -1692,11 +3110,12 @@ const scanFile = (
                             (prop) =>
                                 prop.type === "Property" &&
                                 !prop.computed &&
-                                (propertyName(prop) === "names" ||
-                                    propertyName(prop) === "has"),
+                                REGISTRY_SAFE_MEMBERS.has(
+                                    propertyName(prop) ?? "",
+                                ),
                         )
                     ) {
-                        // Safe non-lookup metadata destructuring (`{ names } = registry`).
+                        // Safe non-lookup metadata destructuring (`{ vars, names } = registry`).
                     } else {
                         collector.bails.push(
                             `${shown} passes or reads the registry in a way the scan can't follow`,
@@ -1821,11 +3240,24 @@ const scanFile = (
                 };
                 for (const param of (node.params as Node[]) ?? []) {
                     collectPatternIds(param, frame.shadowed);
+                    markParamBindingIds(param);
                 }
                 if (node.id && (node.id as Node).type === "Identifier") {
                     frame.shadowed.add((node.id as Node).name as string);
                 }
+                const wrapperSig = localWrappersByNode.get(node);
                 scopeStack.push(frame);
+                if (wrapperSig) {
+                    const selfName =
+                        node.id && (node.id as Node).type === "Identifier"
+                            ? ((node.id as Node).name as string)
+                            : undefined;
+                    wrapperStack.push({
+                        sig: wrapperSig,
+                        scopeDepth: scopeStack.length - 1,
+                        ...(selfName !== undefined && { selfName }),
+                    });
+                }
                 try {
                     for (const [key, child] of Object.entries(node)) {
                         if (key === "type" || key === "typeAnnotation")
@@ -1835,6 +3267,7 @@ const scanFile = (
                         }
                     }
                 } finally {
+                    if (wrapperSig) wrapperStack.pop();
                     scopeStack.pop();
                 }
                 return;
@@ -1859,7 +3292,31 @@ const scanFile = (
                     const name = node.name as string;
                     reference(name);
                     if (!safeNodes.has(node)) {
-                        if (isLocalRegistry(name)) {
+                        const isParamDecl =
+                            parent &&
+                            (parent.type === "FunctionDeclaration" ||
+                                parent.type === "FunctionExpression" ||
+                                parent.type === "ArrowFunctionExpression") &&
+                            (parentKey === "params" || parentKey === "id");
+                        const isPatternBinding =
+                            parent &&
+                            ((parent.type === "AssignmentPattern" &&
+                                parentKey === "left") ||
+                                parent.type === "RestElement" ||
+                                parent.type === "ObjectPattern" ||
+                                parent.type === "ArrayPattern" ||
+                                (parent.type === "Property" &&
+                                    parentKey === "value" &&
+                                    wrapperDeclIds.has(node)));
+                        if (
+                            !isParamDecl &&
+                            !isPatternBinding &&
+                            boundParamKind(node) === "registry"
+                        ) {
+                            collector.bails.push(
+                                `${shown} passes or reads the registry in a way the scan can't follow`,
+                            );
+                        } else if (isLocalRegistry(name)) {
                             collector.bails.push(
                                 `${shown} passes or reads the registry in a way the scan can't follow`,
                             );
@@ -1874,6 +3331,25 @@ const scanFile = (
                             collector.bails.push(
                                 `${shown} passes or reads a registry hook in a way the scan can't follow`,
                             );
+                        } else if (
+                            !wrapperDeclIds.has(node) &&
+                            !isShadowed(name) &&
+                            !(
+                                parent &&
+                                parent.type === "ExportDefaultDeclaration" &&
+                                parentKey === "declaration"
+                            ) &&
+                            !(
+                                parent &&
+                                parent.type === "ExportSpecifier" &&
+                                parentKey === "local"
+                            ) &&
+                            (activeWrappers.has(name) ||
+                                activeWrapperNamespaces.has(name))
+                        ) {
+                            collector.bails.push(
+                                `${shown} passes or references wrapper ${name} in a way the scan can't follow`,
+                            );
                         }
                     }
                 }
@@ -1886,12 +3362,49 @@ const scanFile = (
             if (child && typeof child === "object") walk(child, key, node);
         }
     };
-    registerBlockDecls(
-        parsed.program.body as unknown as Node[],
-        scopeStack[0]!,
-    );
-    walk(parsed.program.body);
-    return follow;
+    registerBlockDecls(body, scopeStack[0]!);
+    const collectNonWrapperDecl = (decl: Node) => {
+        if (
+            (decl.type === "FunctionDeclaration" ||
+                decl.type === "ClassDeclaration") &&
+            decl.id
+        ) {
+            if (!localWrappersByNode.has(decl)) {
+                nonWrapperLocalDecls.add((decl.id as Node).name as string);
+            }
+        } else if (decl.type === "VariableDeclaration") {
+            for (const d of decl.declarations as Node[]) {
+                const init = d.init ? unwrap(d.init as Node) : undefined;
+                if (
+                    init &&
+                    (init.type === "Literal" ||
+                        (init.type === "TemplateLiteral" &&
+                            (init.expressions as Node[]).length === 0))
+                ) {
+                    continue;
+                }
+                if (init && localWrappersByNode.has(init)) continue;
+                collectPatternIds(d.id as Node, nonWrapperLocalDecls);
+            }
+        }
+    };
+    for (const stmt of body) {
+        if (
+            stmt.type === "ExportNamedDeclaration" &&
+            !stmt.source &&
+            stmt.declaration
+        ) {
+            collectNonWrapperDecl(stmt.declaration as Node);
+        } else if (
+            stmt.type === "ExportDefaultDeclaration" &&
+            stmt.declaration
+        ) {
+            collectNonWrapperDecl(stmt.declaration as Node);
+        } else {
+            collectNonWrapperDecl(stmt);
+        }
+    }
+    walk(body);
 };
 
 const listScripts = (
@@ -1942,8 +3455,13 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             (folder) => path === folder || path.startsWith(folder + sep),
         );
     const queue: string[] = [];
+    const entryFiles: string[] = [];
     for (const start of options.include ?? ["."]) {
+        const before = queue.length;
         listScripts(resolve(root, start), skip, queue);
+        for (let i = before; i < queue.length; i++) {
+            entryFiles.push(queue[i]!);
+        }
     }
     const collector = new Collector();
     const externalImports: ExternalImport[] = [];
@@ -1952,6 +3470,9 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             ? createManifestResolver()
             : undefined;
     const seen = new Set<string>();
+    const parsedFiles = new Map<string, ParsedFile>();
+
+    // Phase 1: parse all reachable files and collect declarations/imports/re-exports.
     while (queue.length > 0) {
         const file = queue.shift()!;
         if (seen.has(file)) continue;
@@ -1962,14 +3483,17 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
         } catch {
             continue;
         }
-        for (const next of scanFile(
+        const parsedFile = parseFilePhase1(
             file,
             source,
             options,
             collector,
             externalImports,
             resolver,
-        )) {
+        );
+        if (!parsedFile) continue;
+        parsedFiles.set(file, parsedFile);
+        for (const next of parsedFile.follow) {
             if (
                 !seen.has(next) &&
                 !next.split(sep).includes("node_modules") &&
@@ -1979,6 +3503,153 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             }
         }
     }
+
+    // Resolve wrapper signatures across all parsed files (fixed-point).
+    const wrappers = resolveAllWrappers(parsedFiles, options, collector);
+
+    // Phase 2: walk every file's AST with active wrapper signatures and body exemptions.
+    const wrapperBodyComponents = new Map<WrapperSignature, Set<string>>();
+    const wrapperHasExternalBody = new Set<WrapperSignature>();
+    const wrapperCalls = new Map<WrapperSignature, Set<WrapperSignature>>();
+    for (const [file, parsedFile] of parsedFiles) {
+        const activeWrappers = new Map<string, WrapperSignature>();
+        const activeWrapperNamespaces = new Map<
+            string,
+            ReadonlyMap<string, WrapperSignature>
+        >();
+
+        for (const [localName, sig] of wrappers.local.get(file) ?? []) {
+            activeWrappers.set(localName, sig);
+        }
+        for (const [localName, imp] of parsedFile.bindings.localImports) {
+            const sig = wrappers.resolveExport(imp.file, imp.imported);
+            if (sig) activeWrappers.set(localName, sig);
+        }
+        for (const [localNs, targetFile] of parsedFile.bindings
+            .localNamespaces) {
+            const nsExports = wrappers.resolveAllExports(targetFile);
+            if (nsExports.size > 0) {
+                activeWrapperNamespaces.set(localNs, nsExports);
+            }
+        }
+        for (const [localName, sig] of parsedFile.bindings.externalWrappers) {
+            activeWrappers.set(localName, sig);
+        }
+        for (const [localNs, nsMap] of parsedFile.bindings
+            .externalWrapperNamespaces) {
+            activeWrapperNamespaces.set(localNs, nsMap);
+        }
+
+        scanFilePhase2(
+            parsedFile,
+            options,
+            collector,
+            resolver,
+            activeWrappers,
+            activeWrapperNamespaces,
+            wrappers.byNode.get(file)!,
+            wrappers.declIds.get(file)!,
+            wrapperBodyComponents,
+            wrapperHasExternalBody,
+            wrapperCalls,
+        );
+    }
+
+    // Close wrapper body components and external-body flags over chained wrapper calls.
+    let propagated = true;
+    while (propagated) {
+        propagated = false;
+        for (const [caller, callees] of wrapperCalls) {
+            for (const callee of callees) {
+                if (
+                    wrapperHasExternalBody.has(callee) &&
+                    !wrapperHasExternalBody.has(caller)
+                ) {
+                    wrapperHasExternalBody.add(caller);
+                    propagated = true;
+                }
+                const calleeComps = wrapperBodyComponents.get(callee);
+                if (calleeComps && calleeComps.size > 0) {
+                    let callerComps = wrapperBodyComponents.get(caller);
+                    if (!callerComps) {
+                        callerComps = new Set();
+                        wrapperBodyComponents.set(caller, callerComps);
+                    }
+                    for (const comp of calleeComps) {
+                        if (!callerComps.has(comp)) {
+                            callerComps.add(comp);
+                            propagated = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    const sameWrapperBindings = (
+        a: WrapperSignature,
+        b: WrapperSignature,
+    ): boolean =>
+        a.optionsArg === b.optionsArg &&
+        a.defaultSelection === b.defaultSelection &&
+        a.safe === b.safe &&
+        a.opaque === b.opaque &&
+        JSON.stringify(a.params) === JSON.stringify(b.params) &&
+        JSON.stringify(a.props) === JSON.stringify(b.props);
+
+    const exportedSigByName = new Map<string, WrapperSignature>();
+    const opaqueExports = new Set<string>();
+    for (const entryFile of entryFiles) {
+        for (const [expName, sig] of wrappers.resolveAllExports(entryFile)) {
+            if (opaqueExports.has(expName)) continue;
+            if (wrapperHasExternalBody.has(sig)) {
+                opaqueExports.add(expName);
+                exportedSigByName.delete(expName);
+                continue;
+            }
+            const bodyComps = wrapperBodyComponents.get(sig);
+            const mergedSig: WrapperSignature =
+                bodyComps && bodyComps.size > 0
+                    ? {
+                          ...sig,
+                          keep: [
+                              ...new Set([...sig.keep, ...bodyComps]),
+                          ].sort(),
+                      }
+                    : sig;
+            const prev = exportedSigByName.get(expName);
+            if (!prev) {
+                exportedSigByName.set(expName, mergedSig);
+            } else if (sameWrapperBindings(prev, mergedSig)) {
+                exportedSigByName.set(expName, {
+                    ...prev,
+                    keep: [
+                        ...new Set([...prev.keep, ...mergedSig.keep]),
+                    ].sort(),
+                    keepTokens: [
+                        ...new Set([
+                            ...prev.keepTokens,
+                            ...mergedSig.keepTokens,
+                        ]),
+                    ].sort(),
+                    dynamicTokens:
+                        prev.dynamicTokens || mergedSig.dynamicTokens,
+                });
+            } else {
+                opaqueExports.add(expName);
+                exportedSigByName.delete(expName);
+            }
+        }
+    }
+
+    const exportedWrappers: Record<string, UsageManifestWrapper> = {};
+    for (const [expName, sig] of exportedSigByName) {
+        exportedWrappers[expName] = wrapperSignatureToManifest(sig);
+    }
+    for (const expName of opaqueExports) {
+        exportedWrappers[expName] = { opaque: true };
+    }
+
     const files = [...seen];
     if (collector.bails.length > 0) {
         return {
@@ -1987,7 +3658,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             files,
             externalImports,
             manifestTokens: {
-                vars: [],
+                vars: [...collector.vars].sort(),
                 keepTokens: [...collector.keepTokens].sort(),
                 runtimeTheme: false,
                 dynamic: collector.dynamicTokens,
@@ -1997,7 +3668,7 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
     }
 
     const warnings: string[] = [];
-    const manifestVars = new Set<string>();
+    const manifestVars = new Set<string>(collector.vars);
     const manifestKeepTokens = new Set<string>(collector.keepTokens);
     let manifestRuntimeTheme = false;
     let manifestDynamic = collector.dynamicTokens;
@@ -2040,6 +3711,9 @@ export const scanUsage = (options: ScanOptions): ScanResult => {
             unreadable: undefined,
         },
         ...(providerDefaults && { providerDefaults }),
+        ...(Object.keys(exportedWrappers).length > 0 && {
+            wrappers: exportedWrappers,
+        }),
     };
 };
 

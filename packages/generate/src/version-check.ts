@@ -2,7 +2,7 @@
 // every installed binding's peer range must include it. A mismatch is what breaks builds, so
 // `generate` fails with the packages and the versions to install.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { compareVersions, isVersion, satisfies } from "./semver";
@@ -77,31 +77,177 @@ export interface InstalledPackage {
     readonly peerDependencies?: Readonly<Record<string, string>>;
 }
 
+const ISOLATED_STORE_SEGMENT = /(?:^|[\\/])\.(?:bun|pnpm)(?:[\\/]|$)/;
+
+const isIsolatedStoreSymlink = (pkgDir: string): boolean => {
+    try {
+        if (!lstatSync(pkgDir).isSymbolicLink()) return false;
+        return ISOLATED_STORE_SEGMENT.test(realpathSync(pkgDir));
+    } catch {
+        return false;
+    }
+};
+
+const readPackageDeps = (
+    pkgDir: string,
+    includeDev: boolean,
+): readonly string[] | null => {
+    const pkgPath = join(pkgDir, "package.json");
+    if (!existsSync(pkgPath)) return null;
+    try {
+        const json = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+            dependencies?: Record<string, string>;
+            devDependencies?: Record<string, string>;
+            optionalDependencies?: Record<string, string>;
+            peerDependencies?: Record<string, string>;
+        };
+        const sections = includeDev
+            ? [
+                  json.dependencies,
+                  json.devDependencies,
+                  json.optionalDependencies,
+                  json.peerDependencies,
+              ]
+            : [
+                  json.dependencies,
+                  json.optionalDependencies,
+                  json.peerDependencies,
+              ];
+        const deps: string[] = [];
+        for (const section of sections) {
+            if (!section || typeof section !== "object") continue;
+            for (const dep of Object.keys(section)) deps.push(dep);
+        }
+        return deps;
+    } catch {
+        return null;
+    }
+};
+
+const resolveInstalledPkgDir = (
+    fromDir: string,
+    depName: string,
+): string | null => {
+    let dir = resolve(fromDir);
+    for (;;) {
+        const candidate = join(dir, "node_modules", depName);
+        if (existsSync(join(candidate, "package.json"))) return candidate;
+        const parent = dirname(dir);
+        if (parent === dir) return null;
+        dir = parent;
+    }
+};
+
+/** Returns the set of resolved installation realpaths reachable from `originDir/package.json`
+ *  through direct and transitive dependencies. Returns `null` when `originDir/package.json`
+ *  cannot be read. */
+const readReachableRealPaths = (
+    originDir: string,
+    cache: Map<string, ReadonlySet<string> | null>,
+): ReadonlySet<string> | null => {
+    if (cache.has(originDir)) return cache.get(originDir) ?? null;
+    const direct = readPackageDeps(originDir, true);
+    if (direct === null) {
+        cache.set(originDir, null);
+        return null;
+    }
+    const reachable = new Set<string>();
+    const queue: string[] = [];
+    for (const dep of direct) {
+        const resolved = resolveInstalledPkgDir(originDir, dep);
+        if (resolved) queue.push(resolved);
+    }
+    while (queue.length > 0) {
+        const pkgDir = queue.pop()!;
+        let real: string;
+        try {
+            real = realpathSync(pkgDir);
+        } catch {
+            continue;
+        }
+        if (reachable.has(real)) continue;
+        reachable.add(real);
+        const transitive = readPackageDeps(real, false);
+        if (!transitive) continue;
+        for (const dep of transitive) {
+            const next =
+                resolveInstalledPkgDir(real, dep) ??
+                resolveInstalledPkgDir(originDir, dep);
+            if (next) queue.push(next);
+        }
+    }
+    cache.set(originDir, reachable);
+    return reachable;
+};
+
+const isReachableFromAncestors = (
+    startRoot: string,
+    stopAt: string,
+    targetReal: string,
+    cache: Map<string, ReadonlySet<string> | null>,
+): boolean => {
+    let hasAnyManifest = false;
+    let cur = startRoot;
+    for (;;) {
+        const reachable = readReachableRealPaths(cur, cache);
+        if (reachable !== null) {
+            hasAnyManifest = true;
+            if (reachable.has(targetReal)) return true;
+        }
+        if (cur === stopAt) break;
+        const parent = dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+    }
+    return !hasAnyManifest;
+};
+
 /** The installed packages among `names`, found as Node finds them from `root`: the nearest
- *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out. */
+ *  `node_modules/<name>` from `root` up. Packages that aren't installed are left out.
+ *  Orphaned symlinks into an isolated package store (`.bun/` or `.pnpm/`) that are not
+ *  reachable from `root` or its ancestors up to the symlink's directory are skipped. */
 export const findInstalled = (
     root: string,
     names: readonly string[] = CORE_PACKAGES,
 ): InstalledPackage[] => {
     const found: InstalledPackage[] = [];
+    const startRoot = resolve(root);
+    const reachableCache = new Map<string, ReadonlySet<string> | null>();
     for (const name of names) {
-        let dir = resolve(root);
+        let dir = startRoot;
         for (;;) {
-            const manifest = join(dir, "node_modules", name, "package.json");
+            const pkgDir = join(dir, "node_modules", name);
+            const manifest = join(pkgDir, "package.json");
             if (existsSync(manifest)) {
-                const json = JSON.parse(readFileSync(manifest, "utf8")) as {
-                    version?: string;
-                    peerDependencies?: Record<string, string>;
-                };
-                found.push({
-                    name,
-                    version: json.version ?? "",
-                    dir: dirname(manifest),
-                    ...(json.peerDependencies
-                        ? { peerDependencies: json.peerDependencies }
-                        : {}),
-                });
-                break;
+                let admitted = true;
+                if (isIsolatedStoreSymlink(pkgDir)) {
+                    try {
+                        const targetReal = realpathSync(pkgDir);
+                        admitted = isReachableFromAncestors(
+                            startRoot,
+                            dir,
+                            targetReal,
+                            reachableCache,
+                        );
+                    } catch {
+                        admitted = false;
+                    }
+                }
+                if (admitted) {
+                    const json = JSON.parse(readFileSync(manifest, "utf8")) as {
+                        version?: string;
+                        peerDependencies?: Record<string, string>;
+                    };
+                    found.push({
+                        name,
+                        version: json.version ?? "",
+                        dir: dirname(manifest),
+                        ...(json.peerDependencies
+                            ? { peerDependencies: json.peerDependencies }
+                            : {}),
+                    });
+                    break;
+                }
             }
             const parent = dirname(dir);
             if (parent === dir) break;

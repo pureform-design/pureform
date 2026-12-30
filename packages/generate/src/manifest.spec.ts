@@ -261,4 +261,110 @@ describe("formatUsageManifest & manifestEntryToUsage", () => {
             }),
         ).toThrow(/kind/);
     });
+
+    it("parses, validates, and deterministically formats exported wrappers", () => {
+        const formatted = formatUsageManifest({
+            schemaVersion: USAGE_MANIFEST_VERSION,
+            exports: {
+                ".": {
+                    components: ["card"],
+                    wrappers: {
+                        useDocsSlots: {
+                            params: { 0: "component", 1: "selection" },
+                            defaultSelection: "defaults",
+                            keep: ["text", "card", "text"],
+                            keepTokens: ["radii.*", "colors.primary"],
+                        },
+                        DocsBox: {
+                            props: {
+                                size: { kind: "variant", group: "size" },
+                                entry: "component",
+                                tone: {
+                                    kind: "variant",
+                                    group: "variant",
+                                    component: "button",
+                                },
+                            },
+                            optionsArg: 0,
+                        },
+                        useMdxTokens: {
+                            safe: true,
+                            dynamicTokens: false,
+                        },
+                    },
+                },
+            },
+        });
+
+        const parsed = parseUsageManifest(JSON.parse(formatted));
+        expect(Object.keys(parsed.exports["."]!.wrappers!)).toEqual([
+            "DocsBox",
+            "useDocsSlots",
+            "useMdxTokens",
+        ]);
+        expect(parsed.exports["."]!.wrappers!["useDocsSlots"]).toEqual({
+            params: { 0: "component", 1: "selection" },
+            defaultSelection: "defaults",
+            keep: ["card", "text"],
+            keepTokens: ["colors.primary", "radii.*"],
+        });
+        expect(parsed.exports["."]!.wrappers!["DocsBox"]).toEqual({
+            props: {
+                entry: "component",
+                size: { kind: "variant", group: "size" },
+                tone: {
+                    kind: "variant",
+                    group: "variant",
+                    component: "button",
+                },
+            },
+            optionsArg: 0,
+        });
+        expect(parsed.exports["."]!.wrappers!["useMdxTokens"]).toEqual({
+            safe: true,
+            dynamicTokens: false,
+        });
+
+        expect(() =>
+            parseUsageManifest({
+                schemaVersion: USAGE_MANIFEST_VERSION,
+                exports: {
+                    ".": {
+                        components: [],
+                        wrappers: {
+                            Bad: { params: { 0: "invalid-symbol" } },
+                        },
+                    },
+                },
+            }),
+        ).toThrow(/grammar symbol/);
+
+        expect(() =>
+            parseUsageManifest({
+                schemaVersion: USAGE_MANIFEST_VERSION,
+                exports: {
+                    ".": {
+                        components: [],
+                        wrappers: {
+                            Bad: { params: { "-1": "component" } },
+                        },
+                    },
+                },
+            }),
+        ).toThrow(/non-negative integer/);
+
+        expect(() =>
+            parseUsageManifest({
+                schemaVersion: USAGE_MANIFEST_VERSION,
+                exports: {
+                    ".": {
+                        components: [],
+                        wrappers: {
+                            Bad: { defaultSelection: "weird" },
+                        },
+                    },
+                },
+            }),
+        ).toThrow(/defaultSelection/);
+    });
 });

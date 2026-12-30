@@ -239,9 +239,25 @@ generated registry, the bundler's `outDir`, and test and story files are skipped
 - `useComponent(anatomy, { selection })` with an anatomy from `@pureform/anatomy`;
 - `registry.entry("name")` and `.preload("name")` on the generated `registry`, `useRegistry()`, or
   `usePureform().registry` (including Solid's `state().registry` / `reg()` accessors), and imports
-  of `.pureform/web/<name>`: the entry with every value;
+  of `.pureform/web/<name>`: the entry with every value. Reading non-lookup `Registry`/`WebRegistry`
+  metadata (`names`, `has`, `vars`, `themeAttribute`, `themeAttributes`, `cssIcons`, `version`,
+  `icons`) or calling `hasCssIcon(registry, ...)` from `@pureform/styling-web` does not bail;
 - `<PureformProvider defaults={{ button: { variant: "text" } }}>`: those values (any other
-  `defaults` keeps every value of every component).
+  `defaults` keeps every value of every component);
+- custom Pureform wrappers (hooks, helpers, or JSX components) resolved via:
+    1. **Explicit rules** (`prune.grammar.wrappers` or `pureformScanner({ grammar: { wrappers } })`),
+    2. **JSDoc annotations** (`@pureform-component`, `@pureform-selection`, `@pureform-anatomy`,
+       `@pureform-variant`, `@pureform-indication`, `@pureform-defaults`, `@pureform-token`,
+       `@pureform-registry`, `@pureform-keep`, `@pureform-tokens`, `@pureform-safe`,
+       `@pureform-opaque`, `@pureform-ignore`),
+    3. **Parameter/prop naming conventions** (`pfComponent`/`componentName`/`registryEntry`,
+       `pfSelection`/`variantSelection`/`selection`, `pfAnatomy`/`componentAnatomy`/`anatomy`,
+       `pfIndication`/`indication`, `pfDefaults`/`providerDefaults`, `pfToken`/`tokenPath`,
+       `pfRegistry`/`registry`) in files that touch Pureform, and
+    4. **Exported `wrappers`** in external packages' `pureform.usage.json` manifests.
+       Passing a wrapper as a first-class value, calling it with spreads (`...args` / `{...props}`),
+       passing a dynamic argument, or calling `registry.entry`/`preload` inside a `@pureform-safe`
+       wrapper bails out conservatively.
 
 Groups a component sets itself (a FAB's `extended`, a text field's icons, a card's
 `interactive`) keep every value. Defaults are always kept.

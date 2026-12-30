@@ -72,6 +72,47 @@ export interface UsageManifestSymbol {
     readonly opaque?: boolean;
 }
 
+/** Grammar symbols that a wrapper parameter or JSX prop can bind to. */
+export type UsageManifestGrammarSymbol =
+    | "component"
+    | "selection"
+    | "anatomy"
+    | "indication"
+    | "defaults"
+    | "token"
+    | "registry";
+
+/** A grammar binding for a wrapper parameter or JSX prop. */
+export type UsageManifestGrammarBinding =
+    | UsageManifestGrammarSymbol
+    | {
+          readonly kind: "variant";
+          readonly group: string;
+          readonly component?: string;
+      };
+
+/** Serialized signature for an exported Pureform wrapper helper or component. */
+export interface UsageManifestWrapper {
+    /** Positional parameter bindings (0-based argument index). */
+    readonly params?: Readonly<Record<number, UsageManifestGrammarBinding>>;
+    /** JSX prop or options-object property bindings. */
+    readonly props?: Readonly<Record<string, UsageManifestGrammarBinding>>;
+    /** Positional argument index whose object literal holds `props` bindings. */
+    readonly optionsArg?: number;
+    /** Default variant selection when `component` is passed without `selection`/`variant`. */
+    readonly defaultSelection?: "all" | "defaults";
+    /** Components unconditionally kept whenever this wrapper is called. */
+    readonly keep?: readonly string[];
+    /** Token paths/globs kept whenever this wrapper is called. */
+    readonly keepTokens?: readonly string[];
+    /** Whether calling this wrapper accesses tokens dynamically. */
+    readonly dynamicTokens?: boolean;
+    /** Marks a wrapper that accesses registry metadata without looking up entries. */
+    readonly safe?: boolean;
+    /** Marks a wrapper as opaque so calling it bails out. */
+    readonly opaque?: boolean;
+}
+
 /** Usage metadata for a single package export subpath (e.g. `"."`, `"./docs"`). */
 export interface UsageManifestEntry {
     /** Component registry entry names rendered or referenced by this subpath. */
@@ -88,6 +129,8 @@ export interface UsageManifestEntry {
     readonly packages?: readonly string[];
     /** Optional per-exported-symbol usage summaries for prop-aware consumer pruning. */
     readonly symbols?: Readonly<Record<string, UsageManifestSymbol>>;
+    /** Optional exported wrapper signatures so consumer apps can scan call sites statically. */
+    readonly wrappers?: Readonly<Record<string, UsageManifestWrapper>>;
 }
 
 /** Versioned package usage manifest emitted as `pureform.usage.json`. */
@@ -421,6 +464,202 @@ const parseSymbols = (
     return symbols;
 };
 
+const GRAMMAR_SYMBOLS = new Set<string>([
+    "component",
+    "selection",
+    "anatomy",
+    "indication",
+    "defaults",
+    "token",
+    "registry",
+]);
+
+const NON_NEG_INT_KEY = /^(?:0|[1-9]\d*)$/;
+
+const parseGrammarBinding = (
+    value: unknown,
+    subpath: string,
+    field: string,
+    source?: string,
+): UsageManifestGrammarBinding => {
+    if (typeof value === "string") {
+        if (GRAMMAR_SYMBOLS.has(value)) {
+            return value as UsageManifestGrammarSymbol;
+        }
+        fail(
+            `exports["${subpath}"].${field} must be a valid grammar symbol`,
+            source,
+        );
+    }
+    if (isRecord(value) && value["kind"] === "variant") {
+        const group = value["group"];
+        const component = value["component"];
+        if (!isNonEmptyString(group)) {
+            fail(
+                `exports["${subpath}"].${field}.group must be a non-empty string`,
+                source,
+            );
+        }
+        if (component !== undefined && !isNonEmptyString(component)) {
+            fail(
+                `exports["${subpath}"].${field}.component must be a non-empty string`,
+                source,
+            );
+        }
+        return {
+            kind: "variant",
+            group,
+            ...(component !== undefined && { component }),
+        };
+    }
+    fail(
+        `exports["${subpath}"].${field} must be a grammar symbol or { kind: "variant", group }`,
+        source,
+    );
+};
+
+const parseWrappers = (
+    value: unknown,
+    subpath: string,
+    source?: string,
+): Readonly<Record<string, UsageManifestWrapper>> => {
+    if (!isRecord(value)) {
+        fail(`exports["${subpath}"].wrappers must be an object`, source);
+    }
+    const wrappers: Record<string, UsageManifestWrapper> = {};
+    for (const name of Object.keys(value).sort()) {
+        const raw = value[name];
+        const base = `wrappers["${name}"]`;
+        if (!isRecord(raw)) {
+            fail(`exports["${subpath}"].${base} must be an object`, source);
+        }
+        let params: Record<number, UsageManifestGrammarBinding> | undefined;
+        if (raw["params"] !== undefined) {
+            if (!isRecord(raw["params"])) {
+                fail(
+                    `exports["${subpath}"].${base}.params must be an object`,
+                    source,
+                );
+            }
+            params = {};
+            const keys = Object.keys(raw["params"]).sort(
+                (a, b) => Number(a) - Number(b),
+            );
+            for (const key of keys) {
+                if (!NON_NEG_INT_KEY.test(key)) {
+                    fail(
+                        `exports["${subpath}"].${base}.params["${key}"] must be a non-negative integer index`,
+                        source,
+                    );
+                }
+                params[Number(key)] = parseGrammarBinding(
+                    raw["params"][key],
+                    subpath,
+                    `${base}.params["${key}"]`,
+                    source,
+                );
+            }
+        }
+        let props: Record<string, UsageManifestGrammarBinding> | undefined;
+        if (raw["props"] !== undefined) {
+            if (!isRecord(raw["props"])) {
+                fail(
+                    `exports["${subpath}"].${base}.props must be an object`,
+                    source,
+                );
+            }
+            props = {};
+            for (const key of Object.keys(raw["props"]).sort()) {
+                if (!isNonEmptyString(key)) {
+                    fail(
+                        `exports["${subpath}"].${base}.props key must be a non-empty string`,
+                        source,
+                    );
+                }
+                props[key] = parseGrammarBinding(
+                    raw["props"][key],
+                    subpath,
+                    `${base}.props["${key}"]`,
+                    source,
+                );
+            }
+        }
+        const optionsArg = raw["optionsArg"];
+        if (
+            optionsArg !== undefined &&
+            (typeof optionsArg !== "number" ||
+                !Number.isInteger(optionsArg) ||
+                optionsArg < 0)
+        ) {
+            fail(
+                `exports["${subpath}"].${base}.optionsArg must be a non-negative integer`,
+                source,
+            );
+        }
+        const defaultSelection = raw["defaultSelection"];
+        if (
+            defaultSelection !== undefined &&
+            defaultSelection !== "all" &&
+            defaultSelection !== "defaults"
+        ) {
+            fail(
+                `exports["${subpath}"].${base}.defaultSelection must be "all" or "defaults"`,
+                source,
+            );
+        }
+        const keep = raw["keep"];
+        if (keep !== undefined && !isStringArray(keep)) {
+            fail(
+                `exports["${subpath}"].${base}.keep must be a string array`,
+                source,
+            );
+        }
+        const keepTokens = raw["keepTokens"];
+        if (keepTokens !== undefined && !isStringArray(keepTokens)) {
+            fail(
+                `exports["${subpath}"].${base}.keepTokens must be a string array`,
+                source,
+            );
+        }
+        const dynamicTokens = raw["dynamicTokens"];
+        if (dynamicTokens !== undefined && typeof dynamicTokens !== "boolean") {
+            fail(
+                `exports["${subpath}"].${base}.dynamicTokens must be a boolean`,
+                source,
+            );
+        }
+        const safe = raw["safe"];
+        if (safe !== undefined && typeof safe !== "boolean") {
+            fail(
+                `exports["${subpath}"].${base}.safe must be a boolean`,
+                source,
+            );
+        }
+        const opaque = raw["opaque"];
+        if (opaque !== undefined && typeof opaque !== "boolean") {
+            fail(
+                `exports["${subpath}"].${base}.opaque must be a boolean`,
+                source,
+            );
+        }
+        wrappers[name] = {
+            ...(params && Object.keys(params).length > 0 && { params }),
+            ...(props && Object.keys(props).length > 0 && { props }),
+            ...(optionsArg !== undefined && { optionsArg }),
+            ...(defaultSelection !== undefined && { defaultSelection }),
+            ...(keep && keep.length > 0 && { keep: [...new Set(keep)].sort() }),
+            ...(keepTokens &&
+                keepTokens.length > 0 && {
+                    keepTokens: [...new Set(keepTokens)].sort(),
+                }),
+            ...(dynamicTokens !== undefined && { dynamicTokens }),
+            ...(safe !== undefined && { safe }),
+            ...(opaque !== undefined && { opaque }),
+        };
+    }
+    return wrappers;
+};
+
 /** Validates and normalizes an unknown JSON value into a `UsageManifest`. */
 export const parseUsageManifest = (
     value: unknown,
@@ -475,6 +714,10 @@ export const parseUsageManifest = (
             entry["symbols"] === undefined
                 ? undefined
                 : parseSymbols(entry["symbols"], subpath, source);
+        const wrappers =
+            entry["wrappers"] === undefined
+                ? undefined
+                : parseWrappers(entry["wrappers"], subpath, source);
         exports[subpath] = {
             components: [...new Set(components)].sort(),
             ...(variants && Object.keys(variants).length > 0 && { variants }),
@@ -488,6 +731,7 @@ export const parseUsageManifest = (
                     packages: [...new Set(packages)].sort(),
                 }),
             ...(symbols && Object.keys(symbols).length > 0 && { symbols }),
+            ...(wrappers && Object.keys(wrappers).length > 0 && { wrappers }),
         };
     }
 
@@ -567,6 +811,56 @@ const sortSymbols = (
     return sorted;
 };
 
+const sortWrappers = (
+    wrappers: Readonly<Record<string, UsageManifestWrapper>> | undefined,
+): Readonly<Record<string, UsageManifestWrapper>> | undefined => {
+    if (!wrappers || Object.keys(wrappers).length === 0) return undefined;
+    const sorted: Record<string, UsageManifestWrapper> = {};
+    for (const name of Object.keys(wrappers).sort()) {
+        const wrapper = wrappers[name]!;
+        let params: Record<number, UsageManifestGrammarBinding> | undefined;
+        if (wrapper.params && Object.keys(wrapper.params).length > 0) {
+            params = {};
+            for (const key of Object.keys(wrapper.params).sort(
+                (a, b) => Number(a) - Number(b),
+            )) {
+                params[Number(key)] = wrapper.params[Number(key)]!;
+            }
+        }
+        let props: Record<string, UsageManifestGrammarBinding> | undefined;
+        if (wrapper.props && Object.keys(wrapper.props).length > 0) {
+            props = {};
+            for (const key of Object.keys(wrapper.props).sort()) {
+                props[key] = wrapper.props[key]!;
+            }
+        }
+        sorted[name] = {
+            ...(params && { params }),
+            ...(props && { props }),
+            ...(wrapper.optionsArg !== undefined && {
+                optionsArg: wrapper.optionsArg,
+            }),
+            ...(wrapper.defaultSelection !== undefined && {
+                defaultSelection: wrapper.defaultSelection,
+            }),
+            ...(wrapper.keep &&
+                wrapper.keep.length > 0 && {
+                    keep: [...wrapper.keep].sort(),
+                }),
+            ...(wrapper.keepTokens &&
+                wrapper.keepTokens.length > 0 && {
+                    keepTokens: [...wrapper.keepTokens].sort(),
+                }),
+            ...(wrapper.dynamicTokens !== undefined && {
+                dynamicTokens: wrapper.dynamicTokens,
+            }),
+            ...(wrapper.safe !== undefined && { safe: wrapper.safe }),
+            ...(wrapper.opaque !== undefined && { opaque: wrapper.opaque }),
+        };
+    }
+    return sorted;
+};
+
 /** Serializes a `UsageManifest` deterministically with sorted keys and a trailing newline. */
 export const formatUsageManifest = (manifest: UsageManifest): string => {
     const normalized = parseUsageManifest(manifest);
@@ -577,6 +871,7 @@ export const formatUsageManifest = (manifest: UsageManifest): string => {
         const sortedDefaults =
             entry.defaults === "*" ? "*" : sortVariantUsage(entry.defaults);
         const sortedSymbols = sortSymbols(entry.symbols);
+        const sortedWrappers = sortWrappers(entry.wrappers);
         sortedExports[subpath] = {
             components: [...entry.components].sort(),
             ...(sortedVariants && { variants: sortedVariants }),
@@ -587,6 +882,7 @@ export const formatUsageManifest = (manifest: UsageManifest): string => {
                     packages: [...entry.packages].sort(),
                 }),
             ...(sortedSymbols && { symbols: sortedSymbols }),
+            ...(sortedWrappers && { wrappers: sortedWrappers }),
         };
     }
     return `${JSON.stringify(

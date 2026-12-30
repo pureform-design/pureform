@@ -18,12 +18,16 @@ export {
 } from "./prune";
 export type {
     ExternalImport,
+    GrammarBinding,
+    GrammarSymbol,
     PackageScanOptions,
     PackageScanResult,
     Pruning,
+    ScannerGrammarOptions,
     ScanOptions,
     ScanResult,
     TokenUse,
+    WrapperRule,
 } from "./prune";
 export { pureform, unpluginFactory } from "./plugin";
 export { pureformScanner, scannerUnpluginFactory } from "./scanner";
