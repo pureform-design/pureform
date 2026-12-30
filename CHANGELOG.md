@@ -1,3 +1,8 @@
+## [v0.1.0-rc.16] - 2026-12-30
+
+#### Features
+- (**bundler**) add prop-aware fine-grained usage scanning (#139) - (9bcbb27) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.15] - 2026-12-29
 
 #### Bug Fixes
