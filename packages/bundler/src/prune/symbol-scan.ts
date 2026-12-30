@@ -115,23 +115,34 @@ const staticValues = (input: Node | null | undefined): StaticValues => {
     }
 };
 
-/** Unwraps `React.memo(...)`, `memo(...)`, `React.forwardRef(...)`, `forwardRef(...)`, and TS casts. */
+/** Unwraps verified React `memo(...)`/`forwardRef(...)` wrappers and TS casts. */
 const unwrapComponentFn = (
     input: Node | null | undefined,
+    bindings?: ModuleBindings,
 ): Node | undefined => {
     if (!input) return undefined;
     let current = unwrap(input);
     while (current.type === "CallExpression") {
         const callee = unwrap(current.callee as Node);
-        const name =
-            callee.type === "Identifier"
-                ? (callee.name as string)
-                : callee.type === "MemberExpression" &&
-                    !callee.computed &&
-                    (callee.property as Node).type === "Identifier"
-                  ? ((callee.property as Node).name as string)
-                  : undefined;
-        if (name !== "memo" && name !== "forwardRef") return undefined;
+        let isReactWrapper = false;
+        if (callee.type === "Identifier") {
+            const name = callee.name as string;
+            isReactWrapper = bindings
+                ? bindings.reactWrappers.has(name)
+                : name === "memo" || name === "forwardRef";
+        } else if (
+            callee.type === "MemberExpression" &&
+            !callee.computed &&
+            (callee.object as Node).type === "Identifier" &&
+            (callee.property as Node).type === "Identifier"
+        ) {
+            const obj = (callee.object as Node).name as string;
+            const prop = (callee.property as Node).name as string;
+            isReactWrapper =
+                (prop === "memo" || prop === "forwardRef") &&
+                (bindings ? bindings.reactNamespaces.has(obj) : true);
+        }
+        if (!isReactWrapper) return undefined;
         const firstArg = (current.arguments as Node[])[0];
         if (!firstArg) return undefined;
         current = unwrap(firstArg);
@@ -164,12 +175,16 @@ interface ModuleBindings {
     readonly solidSwitch: Set<string>;
     readonly solidMatch: Set<string>;
     readonly splitPropsFns: Set<string>;
+    readonly reactWrappers: Set<string>;
+    readonly reactNamespaces: Set<string>;
 }
 
 interface ParsedModule {
     readonly file: string;
     readonly program: Node;
     readonly bindings: ModuleBindings;
+    readonly moduleEffectNodes: readonly Node[];
+    readonly hasSideEffectImport: boolean;
 }
 
 const parseModule = (
@@ -206,7 +221,11 @@ const parseModule = (
         solidSwitch: new Set(),
         solidMatch: new Set(),
         splitPropsFns: new Set(),
+        reactWrappers: new Set(),
+        reactNamespaces: new Set(),
     };
+    const moduleEffectNodes: Node[] = [];
+    let hasSideEffectImport = false;
 
     for (const stmt of program.body as Node[]) {
         if (stmt.type === "ImportDeclaration") {
@@ -215,6 +234,21 @@ const parseModule = (
             const specifiers = ((stmt.specifiers as Node[]) ?? []).filter(
                 (item) => item.importKind !== "type",
             );
+            if (specifiers.length === 0) {
+                if (
+                    BINDING_SET.has(specifier) ||
+                    bindingSubpath(specifier) !== undefined ||
+                    isPureformPackage(specifier, file)
+                ) {
+                    hasSideEffectImport = true;
+                } else if (specifier.startsWith(".") || isAbsolute(specifier)) {
+                    const target = resolveRelative(file, specifier);
+                    if (target && SCRIPT.test(target)) {
+                        hasSideEffectImport = true;
+                    }
+                }
+                continue;
+            }
             if (BINDING_SET.has(specifier)) {
                 for (const item of specifiers) {
                     bindings.rootHooks.add((item.local as Node).name as string);
@@ -229,6 +263,23 @@ const parseModule = (
                         bindings.componentNamespaces.set(local, subpath);
                     } else {
                         bindings.components.set(local, subpath);
+                    }
+                }
+                continue;
+            }
+            if (specifier === "react") {
+                for (const item of specifiers) {
+                    const local = (item.local as Node).name as string;
+                    if (
+                        item.type === "ImportDefaultSpecifier" ||
+                        item.type === "ImportNamespaceSpecifier"
+                    ) {
+                        bindings.reactNamespaces.add(local);
+                    } else if (item.type === "ImportSpecifier") {
+                        const imported = (item.imported as Node).name as string;
+                        if (imported === "memo" || imported === "forwardRef") {
+                            bindings.reactWrappers.add(local);
+                        }
                     }
                 }
                 continue;
@@ -330,8 +381,15 @@ const parseModule = (
                 } else {
                     collectBailIds(id);
                 }
+                if (
+                    item.init &&
+                    !unwrapComponentFn(item.init as Node, bindings)
+                ) {
+                    moduleEffectNodes.push(item.init as Node);
+                }
             }
         } else if (decl.type === "ExpressionStatement") {
+            moduleEffectNodes.push(decl);
             const expr = unwrap(decl.expression as Node);
             // Detect compound component mutations: `Comp.Part = ...` or `Object.assign(Comp, ...)`
             if (expr.type === "AssignmentExpression") {
@@ -362,10 +420,27 @@ const parseModule = (
                     }
                 }
             }
+        } else if (
+            stmt.type === "ExportDefaultDeclaration" &&
+            !unwrapComponentFn(decl, bindings)
+        ) {
+            moduleEffectNodes.push(decl);
+        } else if (
+            stmt.type !== "ExportAllDeclaration" &&
+            stmt.type !== "ExportNamedDeclaration" &&
+            !(decl.type as string).startsWith("TS")
+        ) {
+            moduleEffectNodes.push(decl);
         }
     }
 
-    const mod: ParsedModule = { file, program, bindings };
+    const mod: ParsedModule = {
+        file,
+        program,
+        bindings,
+        moduleEffectNodes,
+        hasSideEffectImport,
+    };
     cache.set(file, mod);
     return mod;
 };
@@ -499,6 +574,7 @@ const resolveExports = (
 
 interface BucketState {
     readonly components: Set<string>;
+    readonly unrestricted: Set<string>;
     readonly variants: Map<string, Map<string, StaticValues>>;
     readonly packages: Set<string>;
     readonly forwards: Map<string, UsageManifestPropForward>;
@@ -506,6 +582,7 @@ interface BucketState {
 
 const createBucket = (): BucketState => ({
     components: new Set(),
+    unrestricted: new Set(),
     variants: new Map(),
     packages: new Set(),
     forwards: new Map(),
@@ -521,7 +598,12 @@ const addComponentEntry = (
 ) => {
     bucket.components.add(entry);
     const groupKeys = Object.keys(groups);
-    if (groupKeys.length === 0) return;
+    if (groupKeys.length === 0) {
+        bucket.unrestricted.add(entry);
+        bucket.variants.delete(entry);
+        return;
+    }
+    if (bucket.unrestricted.has(entry)) return;
 
     let entryMap = bucket.variants.get(entry);
     if (!entryMap) {
@@ -561,6 +643,7 @@ const addFullModule = (bucket: BucketState, subpath: string) => {
         for (const [entry, groups] of Object.entries(entries)) {
             bucket.components.add(entry);
             if (Object.keys(groups).length > 0) {
+                if (bucket.unrestricted.has(entry)) continue;
                 let entryMap = bucket.variants.get(entry);
                 if (!entryMap) {
                     entryMap = new Map();
@@ -569,6 +652,9 @@ const addFullModule = (bucket: BucketState, subpath: string) => {
                 for (const group of Object.keys(groups)) {
                     entryMap.set(group, ALL);
                 }
+            } else {
+                bucket.unrestricted.add(entry);
+                bucket.variants.delete(entry);
             }
         }
     };
@@ -590,6 +676,7 @@ const bucketToFragment = (
     }
     const variants: Record<string, Record<string, readonly string[]>> = {};
     for (const [entry, groups] of bucket.variants) {
+        if (bucket.unrestricted.has(entry)) continue;
         const groupOut: Record<string, readonly string[]> = {};
         for (const [group, values] of groups) {
             if (forwardedKeys.has(`${entry}\0${group}`)) continue;
@@ -610,9 +697,14 @@ const bucketToFragment = (
 
 const mergeBuckets = (target: BucketState, source: BucketState) => {
     for (const comp of source.components) target.components.add(comp);
+    for (const comp of source.unrestricted) {
+        target.unrestricted.add(comp);
+        target.variants.delete(comp);
+    }
     for (const pkg of source.packages) target.packages.add(pkg);
     for (const [key, fwd] of source.forwards) target.forwards.set(key, fwd);
     for (const [entry, groups] of source.variants) {
+        if (target.unrestricted.has(entry)) continue;
         let targetEntry = target.variants.get(entry);
         if (!targetEntry) {
             targetEntry = new Map();
@@ -646,6 +738,7 @@ const sortedForwards = (
 ): readonly UsageManifestPropForward[] =>
     [...bucket.forwards.entries()]
         .filter(([, fwd]) => {
+            if (bucket.unrestricted.has(fwd.component)) return false;
             const values = bucket.variants.get(fwd.component)?.get(fwd.group);
             return values !== ALL;
         })
@@ -915,9 +1008,23 @@ const collectPropsContext = (
                 collectPatternIds(n.id);
             }
         } else if (type === "AssignmentExpression") {
-            collectPatternIds(n.left);
+            let target = unwrap(n.left as Node);
+            while (target.type === "MemberExpression") {
+                target = unwrap(target.object as Node);
+            }
+            collectPatternIds(target);
         } else if (type === "UpdateExpression") {
-            collectPatternIds(n.argument);
+            let target = unwrap(n.argument as Node);
+            while (target.type === "MemberExpression") {
+                target = unwrap(target.object as Node);
+            }
+            collectPatternIds(target);
+        } else if (type === "UnaryExpression" && n.operator === "delete") {
+            let target = unwrap(n.argument as Node);
+            while (target.type === "MemberExpression") {
+                target = unwrap(target.object as Node);
+            }
+            collectPatternIds(target);
         }
         for (const [k, v] of Object.entries(n)) {
             if (k === "type" || k === "start" || k === "end") continue;
@@ -950,6 +1057,7 @@ const analyzeComponent = (
     isPureformPackage: (specifier: string, importer: string) => boolean,
     keep: readonly string[],
     activeStack: Set<string>,
+    moduleEffects?: BucketState,
 ): AnalyzedSymbol | undefined =>
     analyzeBody(
         mod,
@@ -959,6 +1067,8 @@ const analyzeComponent = (
         isPureformPackage,
         keep,
         activeStack,
+        (fn.params as Node[]) ?? [],
+        moduleEffects,
     );
 
 const analyzeBody = (
@@ -969,9 +1079,16 @@ const analyzeBody = (
     isPureformPackage: (specifier: string, importer: string) => boolean,
     keep: readonly string[],
     activeStack: Set<string>,
+    paramNodes: readonly Node[] = [],
+    moduleEffects?: BucketState,
+    moduleLevel = false,
 ): AnalyzedSymbol | undefined => {
     const always = createBucket();
-    for (const comp of keep) always.components.add(comp);
+    for (const comp of keep) {
+        always.components.add(comp);
+        always.unrestricted.add(comp);
+    }
+    if (moduleEffects) mergeBuckets(always, moduleEffects);
     const whenBuckets = new Map<
         string,
         {
@@ -1135,7 +1252,7 @@ const analyzeBody = (
                     return;
                 }
             }
-            const targetFn = unwrapComponentFn(declNode);
+            const targetFn = unwrapComponentFn(declNode, implMod.bindings);
             if (targetFn) {
                 const child = analyzeComponent(
                     implMod,
@@ -1200,6 +1317,28 @@ const analyzeBody = (
 
         // Skip type annotations.
         if (type.startsWith("TS") && !type.endsWith("Expression")) return;
+
+        if (moduleLevel) {
+            if (
+                type === "FunctionDeclaration" ||
+                type === "FunctionExpression" ||
+                type === "ArrowFunctionExpression" ||
+                type === "ClassDeclaration" ||
+                type === "ClassExpression"
+            ) {
+                return;
+            }
+            if (type === "AssignmentExpression") {
+                const left = unwrap(n.left as Node);
+                if (
+                    left.type === "Identifier" ||
+                    (left.type === "MemberExpression" && !left.computed)
+                ) {
+                    walk(n.right, activePred, n, "right");
+                    return;
+                }
+            }
+        }
 
         // Dynamic `import(...)` inside a component body cannot be resolved per-symbol;
         // bail so the consumer safely falls back to the subpath-level manifest.
@@ -1375,6 +1514,9 @@ const analyzeBody = (
                     }
                     const propName = (attr.name as Node).name as string;
                     const attrVal = attr.value as Node | null;
+                    forwardedProps.delete(propName);
+                    exactFalse.delete(propName);
+                    exactFalsy.delete(propName);
                     if (attrVal === null) {
                         props.set(propName, new Set(["true"]));
                     } else {
@@ -1395,6 +1537,52 @@ const analyzeBody = (
                         if (isDefinitelyFalsy(attrVal)) {
                             exactFalsy.add(propName);
                         }
+                    }
+                }
+
+                const jsxChildren = ((n.children as Node[]) ?? []).filter(
+                    (child) => {
+                        if (child.type === "JSXText") {
+                            return (child.value as string).trim() !== "";
+                        }
+                        if (child.type === "JSXExpressionContainer") {
+                            return (
+                                (child.expression as Node).type !==
+                                "JSXEmptyExpression"
+                            );
+                        }
+                        return true;
+                    },
+                );
+                if (jsxChildren.length > 0) {
+                    forwardedProps.delete("children");
+                    exactFalse.delete("children");
+                    exactFalsy.delete("children");
+                    if (jsxChildren.length === 1) {
+                        const only = jsxChildren[0]!;
+                        if (only.type === "JSXExpressionContainer") {
+                            const expr = only.expression as Node;
+                            const wrapperProp = propNameOf(expr, propsCtx);
+                            if (wrapperProp !== undefined) {
+                                forwardedProps.set("children", wrapperProp);
+                            }
+                            props.set("children", staticValues(only));
+                            if (isDefinitelyFalse(only)) {
+                                exactFalse.add("children");
+                            }
+                            if (isDefinitelyFalsy(only)) {
+                                exactFalsy.add("children");
+                            }
+                        } else if (only.type === "JSXText") {
+                            props.set(
+                                "children",
+                                new Set([only.value as string]),
+                            );
+                        } else {
+                            props.set("children", ALL);
+                        }
+                    } else {
+                        props.set("children", ALL);
                     }
                 }
 
@@ -1582,6 +1770,34 @@ const analyzeBody = (
         }
     };
 
+    const walkParamDefaults = (pattern: unknown) => {
+        if (!pattern || typeof pattern !== "object") return;
+        const p = pattern as Node;
+        if (p.type === "AssignmentPattern") {
+            walkParamDefaults(p.left);
+            walk(p.right, undefined, p, "right");
+        } else if (p.type === "ObjectPattern") {
+            for (const prop of (p.properties as Node[]) ?? []) {
+                if (prop.type === "Property") {
+                    if (prop.computed) {
+                        walk(prop.key, undefined, prop, "key");
+                    }
+                    walkParamDefaults(prop.value);
+                } else if (prop.type === "RestElement") {
+                    walkParamDefaults(prop.argument);
+                }
+            }
+        } else if (p.type === "ArrayPattern") {
+            for (const el of (p.elements as unknown[]) ?? []) {
+                walkParamDefaults(el);
+            }
+        } else if (p.type === "RestElement") {
+            walkParamDefaults(p.argument);
+        }
+    };
+    for (const param of paramNodes) {
+        walkParamDefaults(param);
+    }
     walk(bodyNode, undefined, null, "body");
     if (bail) return undefined;
 
@@ -1651,22 +1867,70 @@ export const scanSubpathSymbols = (
     keep: readonly string[] = [],
 ): Readonly<Record<string, UsageManifestSymbol>> | undefined => {
     const cache = new Map<string, ParsedModule | null>();
+    const moduleEffectCache = new Map<string, BucketState | null>();
+    const getModuleEffects = (mod: ParsedModule): BucketState | null => {
+        if (moduleEffectCache.has(mod.file)) {
+            return moduleEffectCache.get(mod.file)!;
+        }
+        if (mod.hasSideEffectImport) {
+            moduleEffectCache.set(mod.file, null);
+            return null;
+        }
+        if (mod.moduleEffectNodes.length === 0) {
+            const empty = createBucket();
+            moduleEffectCache.set(mod.file, empty);
+            return empty;
+        }
+        const analyzed = analyzeBody(
+            mod,
+            { type: "BlockStatement", body: mod.moduleEffectNodes },
+            EMPTY_PROPS_CTX,
+            cache,
+            isPureformPackage,
+            [],
+            new Set(),
+            [],
+            undefined,
+            true,
+        );
+        const result = analyzed ? analyzed.fullBucket : null;
+        moduleEffectCache.set(mod.file, result);
+        return result;
+    };
+
+    const entryEffects = createBucket();
+    for (const entry of entryFiles) {
+        const entryMod = parseModule(entry, cache, isPureformPackage);
+        if (!entryMod) return undefined;
+        const eff = getModuleEffects(entryMod);
+        if (!eff) return undefined;
+        mergeBuckets(entryEffects, eff);
+    }
+
     const allExports = new Map<string, ResolvedExport>();
+    const collided = new Set<string>();
 
     for (const entry of entryFiles) {
         const resolved = resolveExports(entry, cache, isPureformPackage);
         for (const [name, target] of resolved) {
-            allExports.set(name, target);
+            if (allExports.has(name)) {
+                collided.add(name);
+            } else {
+                allExports.set(name, target);
+            }
         }
     }
 
     const symbols: Record<string, UsageManifestSymbol> = {};
     for (const name of [...allExports.keys()].sort()) {
+        if (collided.has(name)) continue;
         const target = allExports.get(name)!;
-        const fn = unwrapComponentFn(target.node);
-        if (!fn) continue;
         const mod = parseModule(target.file, cache, isPureformPackage);
         if (!mod) continue;
+        const fn = unwrapComponentFn(target.node, mod.bindings);
+        if (!fn) continue;
+        const targetEffects = getModuleEffects(mod);
+        if (!targetEffects) continue;
         // Skip exports that have compound sub-components mutated onto them (`Comp.Part = ...`).
         let isMutated = mod.bindings.mutatedLocals.has(name);
         if (!isMutated) {
@@ -1681,6 +1945,9 @@ export const scanSubpathSymbols = (
             }
         }
         if (isMutated) continue;
+        const combinedEffects = createBucket();
+        mergeBuckets(combinedEffects, entryEffects);
+        mergeBuckets(combinedEffects, targetEffects);
         const analyzed = analyzeComponent(
             mod,
             fn,
@@ -1688,6 +1955,7 @@ export const scanSubpathSymbols = (
             isPureformPackage,
             keep,
             new Set([`${target.file}\0${name}`]),
+            combinedEffects,
         );
         if (analyzed) {
             symbols[name] = analyzed.symbol;

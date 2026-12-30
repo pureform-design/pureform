@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { findUsage } from "./index";
 import { scanTokenUse, scanUsage } from "./scan";
 
 const app = (files: Record<string, string>): string => {
@@ -840,6 +841,167 @@ describe("conditional built-in component usage", () => {
         const result = scan({ "src/app.tsx": source });
         expect(result.usage).toBeUndefined();
         expect(result.warnings.join("\n")).toContain(message);
+    });
+
+    it("guards Object.prototype names on external symbol lookups", () => {
+        const root = app({
+            "node_modules/@acme/ui/package.json": JSON.stringify({
+                name: "@acme/ui",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            }),
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": JSON.stringify({
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["badge", "text"],
+                        symbols: {
+                            Card: {
+                                always: { components: ["text"] },
+                                full: { components: ["text"] },
+                            },
+                        },
+                    },
+                },
+            }),
+            "src/app.tsx": `
+                import { toString } from "@acme/ui";
+                import * as UI from "@acme/ui";
+                export const App = () => (
+                    <>
+                        <toString />
+                        <UI.constructor />
+                    </>
+                );
+            `,
+        });
+        const result = findUsage(root, join(root, ".pureform"), {});
+        expect([...result.usage!.components].sort()).toEqual(["badge", "text"]);
+    });
+
+    it("treats nested JSX children as call-site children prop for external symbols", () => {
+        const manifest = JSON.stringify({
+            schemaVersion: 1,
+            exports: {
+                ".": {
+                    components: ["icon", "text"],
+                    symbols: {
+                        Panel: {
+                            always: { components: ["text"] },
+                            when: [
+                                {
+                                    when: { kind: "truthy", prop: "children" },
+                                    use: { components: ["icon"] },
+                                },
+                            ],
+                            full: { components: ["icon", "text"] },
+                        },
+                    },
+                },
+            },
+        });
+        const pkg = JSON.stringify({
+            name: "@acme/ui",
+            exports: {
+                ".": "./index.js",
+                "./pureform.usage.json": "./pureform.usage.json",
+            },
+        });
+
+        const withTextRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": manifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => <Panel children={false}>hello</Panel>;
+            `,
+        });
+        const withTextChild = findUsage(
+            withTextRoot,
+            join(withTextRoot, ".pureform"),
+            {},
+        );
+        expect([...withTextChild.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
+
+        const whitespaceRoot = app({
+            "node_modules/@acme/ui/package.json": pkg,
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": manifest,
+            "src/app.tsx": `
+                import { Panel } from "@acme/ui";
+                export const App = () => <Panel>   </Panel>;
+            `,
+        });
+        const whitespaceOnly = findUsage(
+            whitespaceRoot,
+            join(whitespaceRoot, ".pureform"),
+            {},
+        );
+        expect([...whitespaceOnly.usage!.components].sort()).toEqual(["text"]);
+    });
+
+    it("resets exactFalse and exactFalsy when duplicate JSX attributes override earlier ones", () => {
+        const builtin = scan({
+            "src/app.tsx": `
+                import { BottomSheet } from "@pureform/solid-web/bottom-sheet";
+                export const App = () => <BottomSheet modal={false} modal />;
+            `,
+        });
+        expect(builtin.usage!.components).toContain("scrim");
+
+        const externalRoot = app({
+            "node_modules/@acme/ui/package.json": JSON.stringify({
+                name: "@acme/ui",
+                exports: {
+                    ".": "./index.js",
+                    "./pureform.usage.json": "./pureform.usage.json",
+                },
+            }),
+            "node_modules/@acme/ui/index.js": "export {};",
+            "node_modules/@acme/ui/pureform.usage.json": JSON.stringify({
+                schemaVersion: 1,
+                exports: {
+                    ".": {
+                        components: ["icon", "text"],
+                        symbols: {
+                            Notice: {
+                                always: { components: ["text"] },
+                                when: [
+                                    {
+                                        when: {
+                                            kind: "notFalse",
+                                            prop: "confirm",
+                                        },
+                                        use: { components: ["icon"] },
+                                    },
+                                ],
+                                full: { components: ["icon", "text"] },
+                            },
+                        },
+                    },
+                },
+            }),
+            "src/app.tsx": `
+                import { Notice } from "@acme/ui";
+                export const App = () => <Notice confirm={false} confirm />;
+            `,
+        });
+        const external = findUsage(
+            externalRoot,
+            join(externalRoot, ".pureform"),
+            {},
+        );
+        expect([...external.usage!.components].sort()).toEqual([
+            "icon",
+            "text",
+        ]);
     });
 });
 

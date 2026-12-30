@@ -963,4 +963,135 @@ describe("pureformScanner Vite plugin", () => {
             }),
         ).toThrow(/passes or reads the registry/);
     });
+
+    it("handles module-level effects, React wrapper verification, unrestricted variants, member-write mutations, param defaults, duplicate attrs, and multi-entry collisions", () => {
+        // 1. Module-level JSX render is merged into exported symbols; side-effect import omits module symbols
+        const modEffectsRoot = makeDir({
+            "src/index.tsx": `
+                import { Icon } from "@pureform/solid-web/icon";
+                import { Text } from "@pureform/solid-web/text";
+                const topLevelEl = <Icon />;
+                export const Plain = () => <Text />;
+            `,
+            "src/side.tsx": `
+                import { Badge } from "@pureform/solid-web/badge";
+                export const x = <Badge />;
+            `,
+            "src/with-side-effect.tsx": `
+                import "./side";
+                import { Text } from "@pureform/solid-web/text";
+                export const AlsoPlain = () => <Text />;
+            `,
+        });
+        const modEffects = scanPackageUsage({
+            root: modEffectsRoot,
+            entries: {
+                ".": "src/index.tsx",
+                "./side": "src/with-side-effect.tsx",
+            },
+        });
+        expect(
+            modEffects.manifest.exports["."]?.symbols?.["Plain"]?.always
+                .components,
+        ).toEqual(["icon", "text"]);
+        expect(
+            modEffects.manifest.exports["./side"]?.symbols?.["AlsoPlain"],
+        ).toBeUndefined();
+
+        // 2. React wrapper verification, unrestricted variants, member-write mutation, param defaults, duplicate attrs
+        const coreRoot = makeDir({
+            "src/index.tsx": `
+                import { memo as reactMemo } from "react";
+                import { Button } from "@pureform/solid-web/button";
+                import { Checkbox } from "@pureform/solid-web/checkbox";
+                import { Icon } from "@pureform/solid-web/icon";
+                import { Text } from "@pureform/solid-web/text";
+
+                function memo(fn: any) { return fn; }
+                export const LocalMemo = memo(() => <Text />);
+                export const RealReactMemo = reactMemo(() => <Text />);
+
+                export function MutatedProp(props: { show?: boolean }) {
+                    props.show = true;
+                    return <>{props.show && <Checkbox />}</>;
+                }
+
+                export function ParamDefault({ icon = <Icon /> }: { icon?: any }) {
+                    return <Text>{icon}</Text>;
+                }
+
+                export function DupAttr(props: { v?: "filled" | "outlined" }) {
+                    return <Button variant={props.v} variant="outlined" />;
+                }
+
+                export function NarrowButton() {
+                    return <Button variant="filled" />;
+                }
+            `,
+        });
+        const core = scanPackageUsage({
+            root: coreRoot,
+            entries: { ".": "src/index.tsx" },
+            keep: ["button"],
+        });
+        const coreSymbols = core.manifest.exports["."]?.symbols;
+        expect(coreSymbols?.["LocalMemo"]).toBeUndefined();
+        expect(coreSymbols?.["RealReactMemo"]?.always.components).toEqual([
+            "button",
+            "text",
+        ]);
+        expect(coreSymbols?.["MutatedProp"]?.always.components).toContain(
+            "checkbox",
+        );
+        expect(coreSymbols?.["MutatedProp"]?.when).toBeUndefined();
+        expect(coreSymbols?.["ParamDefault"]?.always.components).toEqual([
+            "button",
+            "icon",
+            "text",
+        ]);
+        expect(coreSymbols?.["DupAttr"]?.forward).toBeUndefined();
+        // Because `keep: ["button"]` marks `button` unrestricted, neither DupAttr nor NarrowButton narrows `button` variants
+        expect(
+            coreSymbols?.["NarrowButton"]?.always.variants?.["button"],
+        ).toBeUndefined();
+
+        // Also check DupAttr without `keep` narrows to "outlined" and drops the overridden forward
+        const dupOnly = scanPackageUsage({
+            root: coreRoot,
+            entries: { ".": "src/index.tsx" },
+        });
+        expect(
+            dupOnly.manifest.exports["."]?.symbols?.["DupAttr"]?.forward,
+        ).toBeUndefined();
+        expect(
+            dupOnly.manifest.exports["."]?.symbols?.["DupAttr"]?.always
+                .variants?.["button"]?.["variant"],
+        ).toEqual(["outlined"]);
+
+        // 3. Multi-entry export name collision omits colliding export
+        const collisionRoot = makeDir({
+            "src/a.tsx": `
+                import { Text } from "@pureform/solid-web/text";
+                export const Shared = () => <Text />;
+                export const OnlyA = () => <Text />;
+            `,
+            "src/b.tsx": `
+                import { Icon } from "@pureform/solid-web/icon";
+                export const Shared = () => <Icon />;
+                export const OnlyB = () => <Icon />;
+            `,
+        });
+        const collision = scanPackageUsage({
+            root: collisionRoot,
+            entries: { ".": ["src/a.tsx", "src/b.tsx"] },
+        });
+        const collisionSymbols = collision.manifest.exports["."]?.symbols;
+        expect(collisionSymbols?.["Shared"]).toBeUndefined();
+        expect(collisionSymbols?.["OnlyA"]?.always.components).toEqual([
+            "text",
+        ]);
+        expect(collisionSymbols?.["OnlyB"]?.always.components).toEqual([
+            "icon",
+        ]);
+    });
 });

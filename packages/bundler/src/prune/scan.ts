@@ -758,7 +758,11 @@ const scanFile = (
                                         ? "default"
                                         : ((item.imported as Node)
                                               .name as string);
-                                const sym = resolved.entry.symbols?.[imported];
+                                const symbols = resolved.entry.symbols;
+                                const sym =
+                                    symbols && Object.hasOwn(symbols, imported)
+                                        ? symbols[imported]
+                                        : undefined;
                                 if (sym) {
                                     bindings.externalSymbols.set(local, {
                                         specifier,
@@ -1217,7 +1221,42 @@ const scanFile = (
         }
     };
 
-    const element = (opening: Node) => {
+    const applyJsxChildren = (
+        children: readonly Node[] | undefined,
+        props: Map<string, Values>,
+        exactFalse: Set<string>,
+        exactFalsy: Set<string>,
+    ) => {
+        if (!children || children.length === 0) return;
+        const effective = children.filter((child) => {
+            if (child.type === "JSXText") {
+                return (child.value as string).trim() !== "";
+            }
+            if (child.type === "JSXExpressionContainer") {
+                return (child.expression as Node).type !== "JSXEmptyExpression";
+            }
+            return true;
+        });
+        if (effective.length === 0) return;
+        exactFalse.delete("children");
+        exactFalsy.delete("children");
+        if (effective.length === 1) {
+            const only = effective[0]!;
+            if (only.type === "JSXExpressionContainer") {
+                props.set("children", staticValues(only));
+                if (isDefinitelyFalse(only)) exactFalse.add("children");
+                if (isDefinitelyFalsy(only)) exactFalsy.add("children");
+                return;
+            }
+            if (only.type === "JSXText") {
+                props.set("children", new Set([only.value as string]));
+                return;
+            }
+        }
+        props.set("children", ALL);
+    };
+
+    const element = (opening: Node, children?: readonly Node[]) => {
         const name = opening.name as Node;
         if (isProvider(name)) {
             collector.providers++;
@@ -1270,7 +1309,11 @@ const scanFile = (
                 if (!boundNs) return;
                 specifier = boundNs.specifier;
                 manifestPath = boundNs.manifestPath;
-                sym = boundNs.entry.symbols?.[path[0]!];
+                const nsSymbols = boundNs.entry.symbols;
+                sym =
+                    nsSymbols && Object.hasOwn(nsSymbols, path[0]!)
+                        ? nsSymbols[path[0]!]
+                        : undefined;
                 if (!sym) {
                     resolver?.resolve(specifier, file);
                     return;
@@ -1305,6 +1348,8 @@ const scanFile = (
                 }
                 const prop = (attribute.name as Node).name as string;
                 const attrVal = attribute.value as Node | null;
+                exactFalse.delete(prop);
+                exactFalsy.delete(prop);
                 if (attrVal === null) {
                     props.set(prop, new Set(["true"]));
                 } else {
@@ -1313,6 +1358,7 @@ const scanFile = (
                     if (isDefinitelyFalsy(attrVal)) exactFalsy.add(prop);
                 }
             }
+            applyJsxChildren(children, props, exactFalse, exactFalsy);
             if (hasSpread || sym.opaque) {
                 applyFragment(manifestPath, sym.full);
                 return;
@@ -1355,6 +1401,8 @@ const scanFile = (
             }
             const prop = (attribute.name as Node).name as string;
             const attrVal = attribute.value as Node | null;
+            exactFalse.delete(prop);
+            exactFalsy.delete(prop);
             if (prop === INDICATION.prop && !isLayerless(attrVal)) {
                 collector.layerless = false;
             }
@@ -1371,6 +1419,7 @@ const scanFile = (
                 }
             }
         }
+        applyJsxChildren(children, props, exactFalse, exactFalsy);
         if (!hasSpread && usage.conditional && usage.conditional.length > 0) {
             const site: JsxCallSite = {
                 ...(part !== undefined && { part }),
@@ -1554,6 +1603,13 @@ const scanFile = (
                     fromSource({ ...node, source, specifiers: [] }, true);
                 }
                 break;
+            }
+            case "JSXElement": {
+                const opening = node.openingElement as Node;
+                element(opening, node.children as Node[]);
+                walk(opening.attributes, "attributes", opening);
+                walk(node.children, "children", node);
+                return;
             }
             case "JSXOpeningElement":
                 element(node);
