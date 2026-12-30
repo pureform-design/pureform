@@ -313,7 +313,6 @@ function BottomSheetImpl(
     // past where it rested or on a flick, else back. Closing leaves from where the drag left it.
     const from = useRef(0);
     const { handlePan, surfacePan } = useMemo(() => {
-        // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
         const callbacks = {
             onPanResponderGrant: () => {
                 asker.cancel();
@@ -350,12 +349,14 @@ function BottomSheetImpl(
             },
         };
         return {
+            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             handlePan: PanResponder.create({
                 onMoveShouldSetPanResponder: (_, gesture) =>
                     Math.abs(gesture.dy) > 4 &&
                     Math.abs(gesture.dy) > Math.abs(gesture.dx),
                 ...callbacks,
             }),
+            // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             surfacePan: PanResponder.create({
                 onMoveShouldSetPanResponderCapture: (_, gesture) => {
                     if (

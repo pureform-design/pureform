@@ -1749,7 +1749,7 @@ describe("the sheets", () => {
 
     it("preserves a child vertical Slider's termination veto even when root slotProps overrides it", async () => {
         const asked: boolean[] = [];
-        const userTermination = vi.fn(() => true);
+        const userTermination = vi.fn<() => boolean>(() => true);
         await render(
             <BottomSheet
                 modal={false}
@@ -1808,6 +1808,7 @@ describe("the sheets", () => {
         const releaseChild = await dragDown(child, [20, 100]);
         await releaseChild();
         await until(() => Math.abs(box(root).top - start) < 1);
+        expect(Math.abs(box(root).top - start)).toBeLessThan(1);
     });
 
     it("keeps the recorded scroll offset across re-renders and when reopened mid-exit", async () => {
