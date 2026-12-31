@@ -6,6 +6,14 @@ import {
 import { machine as dialogMachine } from "@pureform/machines/dialog";
 import { machine as popoverMachine } from "@pureform/machines/popover";
 import {
+    collection as createSelectCollection,
+    machine as selectMachine,
+} from "@pureform/machines/select";
+import {
+    collection as createSelectionListCollection,
+    machine as selectionListMachine,
+} from "@pureform/machines/selection-list";
+import {
     createStore as createToastStore,
     groupMachine as toastGroupMachine,
 } from "@pureform/machines/toast";
@@ -16,6 +24,8 @@ import { connectComboboxWeb } from "./combobox";
 import { connectDialogWeb } from "./dialog";
 import { registerOverlayLayer } from "./overlay-dom";
 import { connectPopoverWeb } from "./popover";
+import { connectSelectWeb } from "./select";
+import { connectSelectionListWeb } from "./selection-list";
 import { connectToastGroupWeb } from "./toast";
 import { connectTooltipWeb } from "./tooltip";
 
@@ -515,5 +525,98 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it("select retries scroll when highlighted option mounts and uses client scrollport", () => {
+        const items = Array.from({ length: 10 }, (_, i) => ({
+            value: `opt-${i}`,
+            label: `Option ${i}`,
+        }));
+        const col = createSelectCollection({
+            items,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+        });
+        const service = createService(selectMachine, {
+            props: {
+                id: "select-scroll-retry",
+                collection: col,
+                defaultOpen: true,
+                defaultHighlightedValue: "opt-8",
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const content = document.createElement("div");
+        content.style.height = "60px";
+        content.style.overflow = "auto";
+        content.style.border = "10px solid transparent";
+        document.body.appendChild(content);
+
+        // Attach content before options mount
+        const api = connectSelectWeb(service, (p) => p);
+        (api.getContentProps()["ref"] as (el: HTMLElement | null) => void)(
+            content,
+        );
+        expect(content.scrollTop).toBe(0);
+
+        // Now mount options and invoke item ref for highlighted opt-8
+        for (const item of items) {
+            const props = api.getItemProps({ item });
+            const el = document.createElement("div");
+            el.id = props["id"] as string;
+            el.style.height = "30px";
+            content.appendChild(el);
+            (props["ref"] as (el: HTMLElement | null) => void)(el);
+        }
+        expect(content.scrollTop).toBeGreaterThan(0);
+    });
+
+    it("selection-list consumes pending scroll on item mount and clears stale pending target", () => {
+        const items = Array.from({ length: 10 }, (_, i) => ({
+            value: `item-${i}`,
+            label: `Item ${i}`,
+        }));
+        const col = createSelectionListCollection({
+            items,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+        });
+        const service = createService(selectionListMachine, {
+            props: {
+                id: "list-scroll-retry",
+                collection: col,
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const content = document.createElement("div");
+        content.style.height = "60px";
+        content.style.overflow = "auto";
+        content.style.border = "10px solid transparent";
+        document.body.appendChild(content);
+
+        const firstApi = connectSelectionListWeb(service, (p) => p);
+        (firstApi.getContentProps()["ref"] as (el: HTMLElement | null) => void)(
+            content,
+        );
+
+        // Highlight item-8 before it mounts -> records pendingScrollHighlight
+        service.send({ type: "HIGHLIGHT.SET", value: "item-8" });
+        const secondApi = connectSelectionListWeb(service, (p) => p);
+        expect(content.scrollTop).toBe(0);
+
+        // Mount all items and call item refs -> item-8 scrolls into view
+        for (const item of items) {
+            const props = secondApi.getItemProps({ item });
+            const el = document.createElement("div");
+            el.id = props["id"] as string;
+            el.style.height = "30px";
+            content.appendChild(el);
+            (props["ref"] as (el: HTMLElement | null) => void)(el);
+        }
+        expect(content.scrollTop).toBeGreaterThan(0);
     });
 });

@@ -285,10 +285,19 @@ function scrollSelectItemWithinContainer(
     if (!item || !container.contains(item)) return false;
     const containerRect = container.getBoundingClientRect();
     const itemRect = item.getBoundingClientRect();
-    if (itemRect.top < containerRect.top) {
-        container.scrollTop -= containerRect.top - itemRect.top;
-    } else if (itemRect.bottom > containerRect.bottom) {
-        container.scrollTop += itemRect.bottom - containerRect.bottom;
+    const visibleTop = containerRect.top + container.clientTop;
+    const visibleBottom = visibleTop + container.clientHeight;
+    const visibleLeft = containerRect.left + container.clientLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    if (itemRect.top < visibleTop) {
+        container.scrollTop -= visibleTop - itemRect.top;
+    } else if (itemRect.bottom > visibleBottom) {
+        container.scrollTop += itemRect.bottom - visibleBottom;
+    }
+    if (itemRect.left < visibleLeft) {
+        container.scrollLeft -= visibleLeft - itemRect.left;
+    } else if (itemRect.right > visibleRight) {
+        container.scrollLeft += itemRect.right - visibleRight;
     }
     return true;
 }
@@ -748,6 +757,26 @@ export function connectSelectWeb<T = unknown>(
                 "data-state": state.selected ? "checked" : "unchecked",
                 "data-highlighted": dataAttr(state.highlighted),
                 "data-disabled": dataAttr(state.disabled),
+                ref(el: HTMLElement | null) {
+                    if (
+                        el !== null &&
+                        !service.prop("scrollToIndexFn") &&
+                        service.state.hasTag("open") &&
+                        service.context.get("highlightedValue") ===
+                            state.value &&
+                        selectLastScrolledHighlight.get(service.refs) !==
+                            state.value &&
+                        scrollSelectItemWithinContainer(
+                            ctrl.contentEl,
+                            itemId(state.value),
+                        )
+                    ) {
+                        selectLastScrolledHighlight.set(
+                            service.refs,
+                            state.value,
+                        );
+                    }
+                },
                 onPointerMove() {
                     if (state.disabled) return;
                     service.send({

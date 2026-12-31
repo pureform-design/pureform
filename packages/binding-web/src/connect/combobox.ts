@@ -394,15 +394,19 @@ function scrollItemWithinContainer(
     if (!item || !container.contains(item)) return false;
     const containerRect = container.getBoundingClientRect();
     const itemRect = item.getBoundingClientRect();
-    if (itemRect.top < containerRect.top) {
-        container.scrollTop -= containerRect.top - itemRect.top;
-    } else if (itemRect.bottom > containerRect.bottom) {
-        container.scrollTop += itemRect.bottom - containerRect.bottom;
+    const visibleTop = containerRect.top + container.clientTop;
+    const visibleBottom = visibleTop + container.clientHeight;
+    const visibleLeft = containerRect.left + container.clientLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    if (itemRect.top < visibleTop) {
+        container.scrollTop -= visibleTop - itemRect.top;
+    } else if (itemRect.bottom > visibleBottom) {
+        container.scrollTop += itemRect.bottom - visibleBottom;
     }
-    if (itemRect.left < containerRect.left) {
-        container.scrollLeft -= containerRect.left - itemRect.left;
-    } else if (itemRect.right > containerRect.right) {
-        container.scrollLeft += itemRect.right - containerRect.right;
+    if (itemRect.left < visibleLeft) {
+        container.scrollLeft -= visibleLeft - itemRect.left;
+    } else if (itemRect.right > visibleRight) {
+        container.scrollLeft += itemRect.right - visibleRight;
     }
     return true;
 }

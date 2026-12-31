@@ -1,3 +1,4 @@
+import { createService } from "@pureform/fsm-core";
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,6 +9,7 @@ interface Node {
     readonly label: string;
     readonly disabled?: boolean;
     readonly children?: Node[];
+    readonly childrenCount?: number;
 }
 
 const ITEMS: Node[] = [
@@ -921,6 +923,144 @@ describe("tree-view machine", () => {
             svc2.stop();
 
             svc.stop();
+        });
+
+        it("cancels renaming when collection replacement removes the renaming node", () => {
+            let currentCollection = collection<Node>({
+                rootNode: {
+                    value: "root",
+                    label: "root",
+                    children: [
+                        { value: "a", label: "a" },
+                        { value: "b", label: "b" },
+                    ],
+                },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+            const svc = createService(machine, {
+                getProps: () => ({
+                    id: "cancel-rename-on-remove",
+                    collection: currentCollection,
+                    canRename: () => true,
+                }),
+            });
+            svc.start();
+            connect(svc).startRenaming("a");
+            expect(connect(svc).renamingValue).toBe("a");
+            expect(svc.state.matches("renaming")).toBe(true);
+
+            // Replace collection without node "a"
+            currentCollection = collection<Node>({
+                rootNode: {
+                    value: "root",
+                    label: "root",
+                    children: [{ value: "b", label: "b" }],
+                },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+            svc.flushWatch();
+
+            expect(connect(svc).renamingValue).toBeNull();
+            expect(svc.state.matches("idle")).toBe(true);
+            // Tree responds normally to subsequent interactions
+            svc.send({ type: "NODE.CLICK", value: "b", isBranch: false });
+            expect(connect(svc).selectedValue).toEqual(["b"]);
+            svc.stop();
+        });
+
+        it("loads expanded descendants newly revealed when their parent finishes loading", async () => {
+            const calls: string[] = [];
+            const loadChildren = vi.fn(async ({ value }: { value: string }) => {
+                calls.push(value);
+                if (value === "remote") {
+                    return [
+                        {
+                            value: "nested",
+                            label: "nested",
+                            childrenCount: 1,
+                        },
+                    ];
+                }
+                if (value === "nested") {
+                    return [{ value: "nested/leaf", label: "leaf.ts" }];
+                }
+                return [];
+            });
+            const root: Node = {
+                value: "root",
+                label: "root",
+                children: [
+                    { value: "remote", label: "remote", childrenCount: 1 },
+                ],
+            };
+            const svc = createService(machine, {
+                props: {
+                    id: "nested-expanded-load",
+                    collection: collection<Node>({
+                        rootNode: root,
+                        nodeToValue: (n) => n.value,
+                        nodeToString: (n) => n.label,
+                        nodeToChildren: (n) => n.children,
+                        nodeToChildrenCount: (n) => n.childrenCount,
+                    }),
+                    defaultExpandedValue: ["remote", "nested"],
+                    loadChildren,
+                },
+            });
+            svc.start();
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(calls).toEqual(["remote", "nested"]);
+            const visible = connect(svc)
+                .getVisibleNodes()
+                .map((n) => n.value);
+            expect(visible).toContain("nested/leaf");
+            svc.stop();
+        });
+
+        it("preserves __proto__ loading status entry cleanly on stop", () => {
+            const loadChildren = vi.fn(() => new Promise<Node[]>(() => {}));
+            const root: Node = {
+                value: "root",
+                label: "root",
+                children: [
+                    { value: "__proto__", label: "proto", childrenCount: 1 },
+                ],
+            };
+            const svc = createService(machine, {
+                props: {
+                    id: "proto-stop-cleanup",
+                    collection: collection<Node>({
+                        rootNode: root,
+                        nodeToValue: (n) => n.value,
+                        nodeToString: (n) => n.label,
+                        nodeToChildren: (n) => n.children,
+                        nodeToChildrenCount: (n) => n.childrenCount,
+                    }),
+                    defaultExpandedValue: ["__proto__"],
+                    loadChildren,
+                },
+            });
+            svc.start();
+            expect(svc.context.get("loadingStatus")["__proto__"]).toBe(
+                "loading",
+            );
+            svc.stop();
+            const statusAfterStop = svc.context.get("loadingStatus");
+            expect(
+                Object.prototype.hasOwnProperty.call(
+                    statusAfterStop,
+                    "__proto__",
+                ),
+            ).toBe(true);
+            expect(statusAfterStop["__proto__"]).toBe("idle");
         });
     });
 });

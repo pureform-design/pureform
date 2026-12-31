@@ -350,6 +350,16 @@ export const machine = createMachine<TreeViewSchema>({
                 }
                 refs.set("lastExpanded", []);
                 reconcileExpandedLoads({ context, prop, refs, send });
+                const renamingValue = context.get("renamingValue");
+                if (renamingValue !== null) {
+                    const effectiveCollection = getEffectiveCollection(
+                        prop("collection"),
+                        context.get("loadedChildren"),
+                    );
+                    if (!effectiveCollection.findNode(renamingValue)) {
+                        send({ type: "NODE.CANCEL_RENAME" });
+                    }
+                }
             },
         );
         track(
@@ -506,7 +516,8 @@ export const machine = createMachine<TreeViewSchema>({
                     }
                     const prevStatus = context.get("loadingStatus");
                     let hasLoading = false;
-                    const nextStatus: Record<string, LoadingStatus> = {};
+                    const nextStatus: Record<string, LoadingStatus> =
+                        Object.create(null);
                     for (const [k, v] of Object.entries(prevStatus)) {
                         if (v === "loading") {
                             nextStatus[k] = "idle";
@@ -1252,7 +1263,7 @@ export const machine = createMachine<TreeViewSchema>({
                 prop("onFocusChange")?.({ focusedValue: target });
             },
 
-            handleLoadComplete({ context, prop, event }) {
+            handleLoadComplete({ context, prop, refs, event, send }) {
                 if (event.type !== "LOAD_CHILDREN.COMPLETE") return;
                 context.set(
                     "loadingValues",
@@ -1260,20 +1271,60 @@ export const machine = createMachine<TreeViewSchema>({
                         .get("loadingValues")
                         .filter((v) => v !== event.value),
                 );
-                context.set("loadingStatus", {
-                    ...context.get("loadingStatus"),
-                    [event.value]: "loaded",
-                });
-                context.set("loadedChildren", {
-                    ...context.get("loadedChildren"),
-                    [event.value]: event.children,
-                });
+                const nextStatus: Record<string, LoadingStatus> = Object.assign(
+                    Object.create(null),
+                    context.get("loadingStatus"),
+                );
+                nextStatus[event.value] = "loaded";
+                context.set("loadingStatus", nextStatus);
+                const nextLoadedChildren: Record<string, any[]> = Object.assign(
+                    Object.create(null),
+                    context.get("loadedChildren"),
+                );
+                nextLoadedChildren[event.value] = event.children;
+                context.set("loadedChildren", nextLoadedChildren);
                 prop("onLoadChildrenComplete")?.({
                     value: event.value,
                     indexPath: event.indexPath,
                     node: event.node,
                     children: event.children,
                 });
+
+                const effectiveCollection = getEffectiveCollection(
+                    prop("collection"),
+                    nextLoadedChildren,
+                );
+                const expandedSet = new Set(context.get("expandedValue"));
+                const controllers = refs.get("abortControllers");
+                const descendants = effectiveCollection.getDescendantValues(
+                    event.value,
+                    { includeDisabled: false },
+                );
+                for (const descValue of descendants) {
+                    if (!expandedSet.has(descValue)) continue;
+                    if (
+                        Object.prototype.hasOwnProperty.call(
+                            nextLoadedChildren,
+                            descValue,
+                        )
+                    ) {
+                        continue;
+                    }
+                    if (controllers.has(descValue)) continue;
+                    const status = Object.prototype.hasOwnProperty.call(
+                        nextStatus,
+                        descValue,
+                    )
+                        ? nextStatus[descValue]
+                        : "idle";
+                    if (status === "error") continue;
+                    maybeLoadChildrenForNode(descValue, {
+                        context,
+                        prop,
+                        refs,
+                        send,
+                    });
+                }
             },
 
             handleLoadError({ context, prop, event }) {

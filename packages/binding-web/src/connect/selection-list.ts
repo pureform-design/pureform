@@ -83,15 +83,19 @@ function scrollSelectionListItemIntoView(
     if (!item || !container.contains(item)) return false;
     const containerRect = container.getBoundingClientRect();
     const itemRect = item.getBoundingClientRect();
-    if (itemRect.top < containerRect.top) {
-        container.scrollTop -= containerRect.top - itemRect.top;
-    } else if (itemRect.bottom > containerRect.bottom) {
-        container.scrollTop += itemRect.bottom - containerRect.bottom;
+    const visibleTop = containerRect.top + container.clientTop;
+    const visibleBottom = visibleTop + container.clientHeight;
+    const visibleLeft = containerRect.left + container.clientLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    if (itemRect.top < visibleTop) {
+        container.scrollTop -= visibleTop - itemRect.top;
+    } else if (itemRect.bottom > visibleBottom) {
+        container.scrollTop += itemRect.bottom - visibleBottom;
     }
-    if (itemRect.left < containerRect.left) {
-        container.scrollLeft -= containerRect.left - itemRect.left;
-    } else if (itemRect.right > containerRect.right) {
-        container.scrollLeft += itemRect.right - containerRect.right;
+    if (itemRect.left < visibleLeft) {
+        container.scrollLeft -= visibleLeft - itemRect.left;
+    } else if (itemRect.right > visibleRight) {
+        container.scrollLeft += itemRect.right - visibleRight;
     }
     return true;
 }
@@ -184,6 +188,13 @@ export function connectSelectionListWeb<T = unknown>(
     const activeHighlight =
         api.focused && !api.disabled ? api.highlightedValue : null;
     syncHighlightHover(tracker, activeHighlight, getSource);
+
+    if (
+        tracker.pendingScrollHighlight &&
+        tracker.pendingScrollHighlight.value !== api.highlightedValue
+    ) {
+        tracker.pendingScrollHighlight = null;
+    }
 
     if (api.highlightedValue === null) {
         tracker.lastScrolledHighlight = null;
@@ -405,6 +416,27 @@ export function connectSelectionListWeb<T = unknown>(
                 "data-highlighted": state.highlighted ? "" : undefined,
                 "data-selected": state.selected ? "" : undefined,
                 "data-disabled": state.disabled ? "" : undefined,
+                ref(el: HTMLElement | null) {
+                    if (
+                        el !== null &&
+                        !service.prop("scrollToIndexFn") &&
+                        service.context.get("highlightedValue") ===
+                            state.value &&
+                        tracker.lastScrolledHighlight !== state.value &&
+                        scrollSelectionListItemIntoView(
+                            tracker.contentEl,
+                            api.ids.item(state.value),
+                        )
+                    ) {
+                        tracker.lastScrolledHighlight = state.value;
+                        if (
+                            tracker.pendingScrollHighlight?.value ===
+                            state.value
+                        ) {
+                            tracker.pendingScrollHighlight = null;
+                        }
+                    }
+                },
                 onPointerMove() {
                     if (state.disabled) return;
                     const shouldHighlight =

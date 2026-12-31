@@ -261,12 +261,32 @@ describe("connectTreeViewWeb", () => {
         expect(onRenameComplete).toHaveBeenCalledTimes(2);
         connectTreeViewWeb(t.service, normalize).cancelRenaming();
 
-        // Checkbox is keyboard focusable and toggles on Space/Enter
+        // Checkbox is keyboard focusable, syncs focus/blur, and toggles on Space/Enter
         const cbProps = connectTreeViewWeb(
             t.service,
             normalize,
         ).getNodeCheckboxProps(readmeProps);
         expect(cbProps["tabIndex"]).toBe(0);
+        const cbFocusStop = vi.fn();
+        (cbProps["onFocus"] as (e: unknown) => void)({
+            stopPropagation: cbFocusStop,
+        });
+        expect(cbFocusStop).toHaveBeenCalledTimes(1);
+        expect(connectTreeViewWeb(t.service, normalize).focusedValue).toBe(
+            "readme",
+        );
+
+        const cbBlurStop = vi.fn();
+        (cbProps["onBlur"] as (e: unknown) => void)({
+            stopPropagation: cbBlurStop,
+            relatedTarget: null,
+            currentTarget: { closest: () => null },
+        });
+        expect(cbBlurStop).toHaveBeenCalledTimes(1);
+        expect(
+            connectTreeViewWeb(t.service, normalize).focusedValue,
+        ).toBeNull();
+
         const cbPrevent = vi.fn();
         const cbStop = vi.fn();
         (cbProps["onKeyDown"] as (e: unknown) => void)({

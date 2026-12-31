@@ -657,6 +657,25 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-disabled": dataAttr(state.disabled),
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
+                onFocus(event: FocusEvent) {
+                    event.stopPropagation();
+                    if (!state.disabled) {
+                        service.send({
+                            type: "NODE.FOCUS",
+                            value: state.value,
+                        });
+                    }
+                },
+                onBlur(event: FocusEvent) {
+                    event.stopPropagation();
+                    const related = event.relatedTarget as Element | null;
+                    const treeEl = (event.currentTarget as Element).closest(
+                        "[role='tree']",
+                    );
+                    if (!related || !treeEl?.contains(related)) {
+                        service.send({ type: "NODE.BLUR" });
+                    }
+                },
                 onClick(event: MouseEvent) {
                     if (state.disabled) return;
                     event.stopPropagation();
