@@ -193,7 +193,7 @@ describe("navigation", () => {
         expect(active).toContain(".navigationBar__item:is(");
         expect(active).toContain("aria-current");
         expect(active).toContain("secondaryContainer");
-        expect(active).toContain('"insetInlineStart":{"base":"50%"');
+        expect(active).toContain('"scale":{"base":"0 1"');
     });
 
     it("keeps the pill's own state layer for destinations that aren't current", () => {
@@ -499,4 +499,24 @@ describe("fullscreenDialog", () => {
         });
         expect(fullscreenDialog.recipe.compoundVariants ?? []).toEqual([]);
     });
+
+    it.each([
+        ["navigationRail", navigationRail],
+        ["navigationBar", navigationBar],
+    ] as const)(
+        "%s defaults to secondary and draws primary distinctly from secondary",
+        (name, spec) => {
+            const recipe = compilePreset(configWith(spec)).theme!.slotRecipes![
+                name
+            ]!;
+            expect(
+                (recipe.defaultVariants as Record<string, string> | undefined)
+                    ?.color,
+            ).toBe("secondary");
+            expect(recipe.variants?.color?.secondary).toEqual({});
+            const primary = JSON.stringify(recipe.variants?.color?.primary);
+            expect(primary).toContain("primaryContainer");
+            expect(primary).toContain("onPrimaryContainer");
+        },
+    );
 });

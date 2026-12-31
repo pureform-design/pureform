@@ -110,6 +110,13 @@ export const ICON_FILL = "iconFill";
 /** A slot's clip shape, which selection returns beside its style for an SVG to draw. */
 export const SHAPE = "clipPath";
 
+/** Individual CSS transform properties (`translate`, `rotate`, `scale`), folded into React
+ *  Native's `transform` array in CSS spec order (`translate` -> `rotate` -> `scale` ->
+ *  `transform`) during settlement and keyframe lowering. */
+export const TRANSLATE = "individualTranslate";
+export const ROTATE = "individualRotate";
+export const SCALE = "individualScale";
+
 /** A point of a shape: its coordinates, which may mix pixels and percentages of the box. */
 export type ShapePoint = [x: Value, y: Value];
 

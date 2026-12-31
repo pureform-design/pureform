@@ -42,6 +42,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     markMenuGroupEdges,
+    playContainerTransform,
     presentProps,
     SEARCH_VIEW_ROOT_STYLE,
     followTriggerWidth,
@@ -84,6 +85,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import {
     createIconSlot,
@@ -100,7 +102,7 @@ import type {
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
-import { useDirection } from "../provider";
+import { useDirection, usePureform } from "../provider";
 import { SearchBar } from "../search-bar";
 import { Separator } from "../separator";
 
@@ -140,6 +142,7 @@ interface SearchViewContextValue {
     readonly presence: Presence;
     readonly sources: ItemInteractionSources;
     readonly setPositioner: (element: HTMLElement) => void;
+    readonly setSurface: (element: HTMLElement) => void;
     readonly label: Accessor<string>;
     readonly disabled: Accessor<boolean | undefined>;
     readonly setInput: (element: HTMLInputElement) => void;
@@ -280,12 +283,15 @@ function Root(props: SearchViewRootProps): JSX.Element {
     };
     let positioner: HTMLElement | undefined;
     let trigger: HTMLElement | undefined;
+    let surface: HTMLElement | undefined;
+    const state = usePureform();
     const presence = usePresence(
         () => viewApi().open,
-        (surface) =>
-            positioner ? stackPositioner(positioner, surface) : undefined,
+        (surfaceEl) =>
+            positioner ? stackPositioner(positioner, surfaceEl) : undefined,
     );
-    // A dropped view is as wide as the bar, which may stop short of Root.
+    // A dropped view is as wide as the bar, which may stop short of Root. Size and position it
+    // before measuring the container transform so `dx`/`sx` reflect the final resting bounds.
     createEffect(
         () =>
             (props.variant === "docked" || props.variant === "contained") &&
@@ -293,6 +299,29 @@ function Root(props: SearchViewRootProps): JSX.Element {
         (follow) => {
             if (!follow || !trigger || !positioner) return;
             return followTriggerWidth(trigger, positioner);
+        },
+    );
+    const reducedMotion = useReducedMotion();
+    // Morph the surface from the search bar trigger on open using M3 Expressive springs.
+    createEffect(
+        () => [viewApi().open, reducedMotion(), state().registry] as const,
+        ([open, reduced, registry]) => {
+            if (!open || reduced || !trigger || !surface) return;
+            const rect = trigger.getBoundingClientRect();
+            const animation = playContainerTransform({
+                from: {
+                    x: rect.left,
+                    y: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                },
+                target: surface,
+                registry,
+                role: "spatialDefault",
+                fade: false,
+                reducedMotion: reduced,
+            });
+            return () => animation.cancel();
         },
     );
     const scope = useComponent(searchViewOverlayAnatomy, {
@@ -330,6 +359,9 @@ function Root(props: SearchViewRootProps): JSX.Element {
                 },
                 setTrigger: (element) => {
                     trigger = element;
+                },
+                setSurface: (element) => {
+                    surface = element;
                 },
                 label: () => searchViewLabel(props),
                 disabled: () => props.disabled,
@@ -411,11 +443,14 @@ function Positioner(props: SearchViewPartProps): JSX.Element {
 
 /** The view's surface, a modal dialog. It stays while its exit animation runs. */
 function Surface(props: SearchViewPartProps): JSX.Element {
-    const { scope, view, presence } = context.use("Surface");
+    const { scope, view, presence, setSurface } = context.use("Surface");
     const rest = omit(props, "unstyled");
     return scope.render("surface", {
         element: "div",
-        ref: presence.ref,
+        ref: (element) => {
+            setSurface(element);
+            presence.ref(element);
+        },
         machine: () =>
             presentProps(view().getContentProps(), presence.present()),
         unstyled: () => props.unstyled,

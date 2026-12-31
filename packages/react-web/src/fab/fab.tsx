@@ -17,16 +17,25 @@ import type {
     IconOnlyName,
 } from "@pureform/binding-core";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { fabMachineProps } from "@pureform/binding-web";
-import type { ElementType, ReactNode } from "react";
+import { createFlipTracker, fabMachineProps } from "@pureform/binding-web";
+import {
+    type ElementType,
+    type ReactNode,
+    useCallback,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react";
 
 import { isDev } from "../env";
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePressable } from "../pressable";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
+import { useComponentState } from "../provider";
 
 type Anatomy = typeof fabAnatomy;
 
@@ -63,6 +72,35 @@ function Root(props: FabRootProps): ReactNode {
         { interactionSource: props.interactionSource },
         fabMachineProps(props),
     );
+    const [flip] = useState(() =>
+        createFlipTracker({ role: "spatialDefault" }),
+    );
+    const elementRef = useRef<HTMLElement | null>(null);
+    const attachRoot = useCallback(
+        (node: HTMLElement | null) => {
+            elementRef.current = node;
+            rootRef(node);
+            if (node) flip.capture(node);
+        },
+        [rootRef, flip],
+    );
+    const { registry } = useComponentState();
+    const reducedMotion = useReducedMotion();
+    const prevExtended = useRef(props.extended);
+    useLayoutEffect(() => {
+        if (reducedMotion) {
+            flip.reset();
+            const node = elementRef.current;
+            if (node) flip.capture(node);
+            prevExtended.current = props.extended;
+            return;
+        }
+        if (prevExtended.current === props.extended) return;
+        prevExtended.current = props.extended;
+        const node = elementRef.current;
+        if (node) flip.play(node, { registry, reducedMotion });
+    }, [props.extended, flip, registry, reducedMotion]);
+    useLayoutEffect(() => () => flip.reset(), [flip]);
     const scope = useComponent(fabAnatomy, {
         selection: fabSelection(props),
         testId: props.testId,
@@ -76,7 +114,7 @@ function Root(props: FabRootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
-                ref: rootRef,
+                ref: attachRoot,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

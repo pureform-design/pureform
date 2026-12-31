@@ -45,7 +45,6 @@ import type { MaterialDensity } from "@pureform/theme";
 import { rowGroupColors, rowParts, rowTokens } from "./list";
 import { overlayMotion, POPUP_MOTION } from "./overlay";
 import {
-    DEFAULT_GROUP,
     colorVariant,
     defaultDensities,
     defaultGroups,
@@ -96,7 +95,7 @@ export const createMenu = <
     densities: Densities<D> = defaultDensities(),
 ) =>
     variantsOf<{
-        selectedColor: G | typeof DEFAULT_GROUP;
+        selectedColor: G | "secondary";
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -220,15 +219,19 @@ export const createMenu = <
                             paddingBlockEnd: densePadding(spacing("2"), offset),
                         },
                     })),
-                    selectedColor: colorVariant(groups, (g) => {
-                        const c = rowGroupColors(ref, "item", g, CHOSEN);
-                        return {
-                            item: c.interactive,
-                            itemLeading: c.leading,
-                            itemTrailing: c.trailing,
-                            itemSupportingText: c.supportingText,
-                        };
-                    }),
+                    selectedColor: colorVariant(
+                        groups,
+                        (g) => {
+                            const c = rowGroupColors(ref, "item", g, CHOSEN);
+                            return {
+                                item: c.interactive,
+                                itemLeading: c.leading,
+                                itemTrailing: c.trailing,
+                                itemSupportingText: c.supportingText,
+                            };
+                        },
+                        "secondary",
+                    ),
                     // Material's vibrant menu: the surface and its parts in the tertiary
                     // container's colors, a chosen item in the tertiary's.
                     vibrant: {
@@ -293,7 +296,7 @@ export const createMenu = <
                     },
                 },
                 defaultVariants: {
-                    selectedColor: DEFAULT_GROUP,
+                    selectedColor: "secondary",
                     density: "inherit",
                     vibrant: "false",
                     grouped: "false",

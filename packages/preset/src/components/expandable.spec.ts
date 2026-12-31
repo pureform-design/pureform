@@ -127,7 +127,7 @@ describe("tree", () => {
         expect(tree.recipe.compoundVariants ?? []).toHaveLength(0);
         expect(tree.recipe.defaultVariants).toEqual({
             density: "inherit",
-            selectedColor: "primary",
+            selectedColor: "secondary",
         });
     });
 

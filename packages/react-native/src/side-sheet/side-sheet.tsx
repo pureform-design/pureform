@@ -129,6 +129,8 @@ export interface SideSheetProps
         | undefined;
     /** Whether Escape and the back button close it. Default true. */
     readonly closeOnEscape?: boolean | undefined;
+    /** Whether a press on the scrim closes a modal sheet. Default true. */
+    readonly closeOnInteractOutside?: boolean | undefined;
     /** Its name, when it has no headline. */
     readonly "aria-label"?: string | undefined;
     readonly testId?: TestIdOverride<Key | "backdrop"> | undefined;
@@ -395,6 +397,7 @@ function ModalSideSheet(props: SideSheetProps): ReactNode {
         defaultOpen: _defaultOpen,
         onOpenChange: _onOpenChange,
         closeOnEscape: _closeOnEscape,
+        closeOnInteractOutside = true,
         onClose,
         ...surface
     } = props;
@@ -437,7 +440,7 @@ function ModalSideSheet(props: SideSheetProps): ReactNode {
                     scrimSlot={scrimSlots(props)}
                     open={open}
                     presence={presence}
-                    onPressOutside={close}
+                    onPressOutside={closeOnInteractOutside ? close : undefined}
                     positionerStyle={
                         side === "start"
                             ? styles.positionerStart

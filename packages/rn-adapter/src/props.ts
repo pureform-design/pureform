@@ -82,6 +82,7 @@ const SAME: readonly RnStyleKey[] = [
     "textTransform",
     "top",
     "transform",
+    "transformOrigin",
     "userSelect",
     "width",
     "zIndex",
@@ -183,7 +184,7 @@ export const rnKeyword = (property: string, keyword: string): string | null => {
             return keyword.replace("Reverse", "-reverse");
         case "textAlign":
             return keyword === "start"
-                ? "left"
+                ? "auto"
                 : keyword === "end"
                   ? "right"
                   : keyword;

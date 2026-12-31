@@ -8,15 +8,19 @@
 import { dropShadows } from "./geometry";
 import type { ComponentStyles } from "./lower";
 import { compositeOver, formatColor, parseColor } from "./rgba";
+import { composeIndividualTransforms } from "./transform";
 import {
     ANIMATION,
     DROP_SHADOW,
     ICON_FILL,
+    PROVIDED,
+    ROTATE,
+    SCALE,
     SHAPE,
     TINT,
-    PROVIDED,
     TOKEN,
     TRANSITION,
+    TRANSLATE,
     isPercentOffset,
 } from "./values";
 import type {
@@ -223,6 +227,9 @@ const settle = (style: Style, svg: boolean): Style => {
     ) {
         style.zIndex = 1;
     }
+    // Compose individual CSS transform properties (`translate`, `rotate`, `scale`) into
+    // React Native's `transform` array in CSS spec order before `transform`.
+    composeIndividualTransforms(style);
     return style;
 };
 
@@ -380,7 +387,287 @@ export const selectWithTransitions = (
             animation !== null &&
             !Array.isArray(animation)
         ) {
-            animations[slot] = animation as unknown as Animation;
+            const anim = animation as unknown as Animation;
+            const hasFrameTransform = anim.frames.some(
+                (frame) =>
+                    frame.style[TRANSLATE] !== undefined ||
+                    frame.style[ROTATE] !== undefined ||
+                    frame.style[SCALE] !== undefined ||
+                    frame.style.transform !== undefined,
+            );
+            const isTwoAxisScale = (value: unknown): boolean =>
+                typeof value === "string" &&
+                value !== "none" &&
+                /\s/.test(value.trim());
+            const expandTwoAxisScale = (value: Value): Value => {
+                if (typeof value === "number") return `${value} ${value}`;
+                if (typeof value === "string") {
+                    const trimmed = value.trim();
+                    if (trimmed && trimmed !== "none" && !/\s/.test(trimmed))
+                        return `${trimmed} ${trimmed}`;
+                }
+                return value;
+            };
+            const rotateAxisOf = (value: unknown): string | undefined => {
+                if (typeof value !== "string" || value === "none")
+                    return undefined;
+                const parts = value.trim().split(/\s+/).filter(Boolean);
+                if (parts.length === 2) {
+                    const axis = parts[0]!.toLowerCase();
+                    if (axis === "x" || axis === "y" || axis === "z")
+                        return axis;
+                }
+                return "";
+            };
+            const normalizeZAxis = (
+                value: Value,
+                targetAxis: string,
+            ): Value => {
+                if (typeof value !== "string" || value === "none") return value;
+                const parts = value.trim().split(/\s+/).filter(Boolean);
+                if (
+                    targetAxis === "" &&
+                    parts.length === 2 &&
+                    parts[0]!.toLowerCase() === "z"
+                ) {
+                    return parts[1]!;
+                }
+                if (targetAxis === "z" && parts.length === 1) {
+                    return `z ${parts[0]!}`;
+                }
+                return value;
+            };
+            const isActiveIndividual = (value: unknown): boolean =>
+                value !== undefined && value !== "none";
+            const twoAxisScale =
+                isTwoAxisScale(style[SCALE]) ||
+                anim.frames.some((f) => isTwoAxisScale(f.style[SCALE]));
+            const identityScale: Value = twoAxisScale ? "1 1" : "1";
+            // Keep base and keyframe transform arrays aligned at every index whenever frames
+            // contain transforms (even when the base has none), replacing `none` with identity
+            // ops of the same shape so `channels` and `useKeyframes` never drop or misalign ops.
+            const needTranslate =
+                hasFrameTransform &&
+                (isActiveIndividual(style[TRANSLATE]) ||
+                    anim.frames.some((f) =>
+                        isActiveIndividual(f.style[TRANSLATE]),
+                    ));
+            const needRotate =
+                hasFrameTransform &&
+                (isActiveIndividual(style[ROTATE]) ||
+                    anim.frames.some((f) =>
+                        isActiveIndividual(f.style[ROTATE]),
+                    ));
+            const needScale =
+                hasFrameTransform &&
+                (isActiveIndividual(style[SCALE]) ||
+                    anim.frames.some((f) =>
+                        isActiveIndividual(f.style[SCALE]),
+                    ));
+            const frameRotateAxis = anim.frames
+                .map((f) => rotateAxisOf(f.style[ROTATE]))
+                .find((axis) => axis !== undefined);
+            const rawBaseRotateAxis = rotateAxisOf(style[ROTATE]);
+            // Treat 2D `rotate: <angle>` and 3D `rotate: z <angle>` as the same Z axis.
+            const equivalentZAxis =
+                (rawBaseRotateAxis === "z" && frameRotateAxis === "") ||
+                (rawBaseRotateAxis === "" && frameRotateAxis === "z");
+            if (equivalentZAxis && style[ROTATE] !== undefined) {
+                style[ROTATE] = normalizeZAxis(style[ROTATE], frameRotateAxis!);
+            }
+            const baseRotateAxis = rotateAxisOf(style[ROTATE]);
+            const rotateAxis = frameRotateAxis ?? baseRotateAxis ?? "";
+            const rotateAxisMismatch =
+                frameRotateAxis !== undefined &&
+                baseRotateAxis !== undefined &&
+                frameRotateAxis !== baseRotateAxis;
+            const identityRotate: Value = rotateAxis
+                ? `${rotateAxis} 0deg`
+                : "0deg";
+            const baseIdentityRotate: Value = baseRotateAxis
+                ? `${baseRotateAxis} 0deg`
+                : "0deg";
+            // When base and frames rotate on different axes AND an endpoint/frame omits `rotate`,
+            // represent both axes as two aligned transform ops (`[baseAxis, frameAxis]`) so
+            // implicit endpoints preserve the base orientation while animating smoothly to the
+            // frame's target axis.
+            const hasImplicitRotate =
+                rotateAxisMismatch &&
+                (anim.frames[0]?.offset !== 0 ||
+                    anim.frames.at(-1)?.offset !== 1 ||
+                    anim.frames.some((f) => f.style[ROTATE] === undefined));
+            const dualRotate = rotateAxisMismatch && hasImplicitRotate;
+            const baseRotateValue = style[ROTATE];
+            if (hasFrameTransform) {
+                if (
+                    needTranslate &&
+                    (style[TRANSLATE] === undefined ||
+                        style[TRANSLATE] === "none")
+                ) {
+                    style[TRANSLATE] = "0px 0px";
+                }
+                if (
+                    needRotate &&
+                    (style[ROTATE] === undefined || style[ROTATE] === "none")
+                ) {
+                    style[ROTATE] = identityRotate;
+                }
+                if (needScale) {
+                    if (style[SCALE] === undefined || style[SCALE] === "none") {
+                        style[SCALE] = identityScale;
+                    } else if (twoAxisScale) {
+                        style[SCALE] = expandTwoAxisScale(style[SCALE]);
+                    }
+                }
+            }
+            const rawFrames = [...anim.frames];
+            if (dualRotate) {
+                if (rawFrames[0]?.offset !== 0) {
+                    rawFrames.unshift({ offset: 0, style: {} });
+                }
+                if (rawFrames.at(-1)?.offset !== 1) {
+                    rawFrames.push({ offset: 1, style: {} });
+                }
+            }
+            const rotateIndexOffset = needTranslate ? 2 : 0;
+            const opForRotate = (value: Value): Record<string, Value> => {
+                const probe: Record<string, Value> = { [ROTATE]: value };
+                composeIndividualTransforms(probe);
+                const list = probe.transform as
+                    | readonly Record<string, Value>[]
+                    | undefined;
+                return list?.[0] ?? { rotate: "0deg" };
+            };
+            const baseRotateOp =
+                dualRotate && baseRotateValue !== undefined
+                    ? opForRotate(baseRotateValue)
+                    : undefined;
+            const baseIdentityOp = dualRotate
+                ? opForRotate(baseIdentityRotate)
+                : undefined;
+            const frameIdentityOp = dualRotate
+                ? opForRotate(identityRotate)
+                : undefined;
+            animations[slot] = {
+                ...anim,
+                frames: rawFrames.map((frame) => {
+                    const frameStyle = {
+                        ...frame.style,
+                    } as Record<string, Value>;
+                    const rawFrameRotate = frameStyle[ROTATE];
+                    if (hasFrameTransform) {
+                        if (needTranslate) {
+                            if (frameStyle[TRANSLATE] === "none") {
+                                frameStyle[TRANSLATE] = "0px 0px";
+                            } else if (
+                                frameStyle[TRANSLATE] === undefined &&
+                                style[TRANSLATE] !== undefined
+                            ) {
+                                frameStyle[TRANSLATE] = style[TRANSLATE];
+                            }
+                        }
+                        if (needRotate) {
+                            if (dualRotate) {
+                                delete frameStyle[ROTATE];
+                            } else if (frameStyle[ROTATE] === "none") {
+                                frameStyle[ROTATE] = identityRotate;
+                            } else if (
+                                frameStyle[ROTATE] === undefined &&
+                                style[ROTATE] !== undefined
+                            ) {
+                                frameStyle[ROTATE] = rotateAxisMismatch
+                                    ? identityRotate
+                                    : style[ROTATE];
+                            } else if (
+                                equivalentZAxis &&
+                                frameStyle[ROTATE] !== undefined
+                            ) {
+                                frameStyle[ROTATE] = normalizeZAxis(
+                                    frameStyle[ROTATE],
+                                    frameRotateAxis!,
+                                );
+                            }
+                        }
+                        if (needScale) {
+                            if (frameStyle[SCALE] === "none") {
+                                frameStyle[SCALE] = identityScale;
+                            } else if (
+                                frameStyle[SCALE] === undefined &&
+                                style[SCALE] !== undefined
+                            ) {
+                                frameStyle[SCALE] = style[SCALE];
+                            }
+                        }
+                        if (
+                            frameStyle.transform === undefined &&
+                            style.transform !== undefined
+                        ) {
+                            frameStyle.transform = style.transform;
+                        }
+                    }
+                    if (twoAxisScale && frameStyle[SCALE] !== undefined) {
+                        frameStyle[SCALE] = expandTwoAxisScale(
+                            frameStyle[SCALE],
+                        );
+                    }
+                    composeIndividualTransforms(frameStyle);
+                    if (
+                        dualRotate &&
+                        baseRotateOp &&
+                        baseIdentityOp &&
+                        frameIdentityOp
+                    ) {
+                        const ops = [
+                            ...((frameStyle.transform as
+                                | readonly Record<string, Value>[]
+                                | undefined) ?? []),
+                        ];
+                        let pair: [
+                            Record<string, Value>,
+                            Record<string, Value>,
+                        ];
+                        if (rawFrameRotate === undefined) {
+                            pair = [baseRotateOp, frameIdentityOp];
+                        } else if (rawFrameRotate === "none") {
+                            pair = [baseIdentityOp, frameIdentityOp];
+                        } else if (
+                            rotateAxisOf(rawFrameRotate) === baseRotateAxis
+                        ) {
+                            pair = [
+                                opForRotate(rawFrameRotate),
+                                frameIdentityOp,
+                            ];
+                        } else {
+                            pair = [
+                                baseIdentityOp,
+                                opForRotate(rawFrameRotate),
+                            ];
+                        }
+                        ops.splice(rotateIndexOffset, 0, ...pair);
+                        frameStyle.transform = ops as unknown as Value;
+                    }
+                    return {
+                        ...frame,
+                        style: frameStyle as Animation["frames"][number]["style"],
+                    };
+                }),
+            };
+            if (dualRotate && baseRotateOp && frameIdentityOp) {
+                delete style[ROTATE];
+                composeIndividualTransforms(style);
+                const baseOps = [
+                    ...((style.transform as
+                        | readonly Record<string, Value>[]
+                        | undefined) ?? []),
+                ];
+                baseOps.splice(
+                    rotateIndexOffset,
+                    0,
+                    baseRotateOp,
+                    frameIdentityOp,
+                );
+                style.transform = baseOps as unknown as Value;
+            }
         }
         transitions[slot] = Array.isArray(own)
             ? (own as unknown as Transition[])

@@ -174,6 +174,24 @@ tree.supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
 tree.indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
+tree[selectedColor=primary].node: bg transparent | color rgba(28, 27, 30, 1) | outline none
+    hovered: bg rgba(28, 27, 30, 0.08)
+    focused: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+    pressed: bg rgba(28, 27, 30, 0.1)
+    dragged: bg rgba(28, 27, 30, 0.16)
+    hovered-selected: bg rgba(221, 208, 246, 1) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(28, 27, 30, 0.1)
+    focused-checked: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+tree[selectedColor=primary].leading: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+tree[selectedColor=primary].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+tree[selectedColor=primary].text: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+tree[selectedColor=primary].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+tree[selectedColor=primary].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
 tree[selectedColor=tertiary].node: bg transparent | color rgba(28, 27, 30, 1) | outline none
     hovered: bg rgba(28, 27, 30, 0.08)
     focused: bg rgba(28, 27, 30, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
@@ -310,6 +328,22 @@ chip[variant=elevated].trailingIcon: bg none | color rgba(103, 80, 164, 1) | out
     hovered-selected: color rgba(74, 68, 88, 1)
 chip[variant=elevated].touchTarget: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
+chip[selectedColor=primary].root: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(73, 69, 78, 0.08)
+    focused: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+    pressed: bg rgba(73, 69, 78, 0.1)
+    dragged: bg rgba(73, 69, 78, 0.16)
+    hovered-selected: bg rgba(221, 208, 246, 1) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(73, 69, 78, 0.1)
+    focused-checked: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+chip[selectedColor=primary].icon: bg none | color rgba(103, 80, 164, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+chip[selectedColor=primary].label: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+chip[selectedColor=primary].trailingIcon: bg none | color rgba(103, 80, 164, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+chip[selectedColor=primary].touchTarget: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
 chip[selectedColor=tertiary].root: bg transparent | color rgba(73, 69, 78, 1) | outline none
     hovered: bg rgba(73, 69, 78, 0.08)
     focused: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
@@ -414,6 +448,30 @@ inputChip.remove: bg transparent | color rgba(73, 69, 78, 1) | outline none
     focused-checked: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
 inputChip.touchTarget: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
+inputChip[selectedColor=primary].root: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(73, 69, 78, 0.08)
+    focused: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+    pressed: bg rgba(73, 69, 78, 0.1)
+    dragged: bg rgba(73, 69, 78, 0.16)
+    hovered-selected: bg rgba(221, 208, 246, 1) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(73, 69, 78, 0.1)
+    focused-checked: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+inputChip[selectedColor=primary].avatar: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+inputChip[selectedColor=primary].icon: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+inputChip[selectedColor=primary].label: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+inputChip[selectedColor=primary].remove: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(73, 69, 78, 0.08)
+    focused: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+    pressed: bg rgba(73, 69, 78, 0.1)
+    dragged: bg rgba(73, 69, 78, 0.16)
+    hovered-selected: bg rgba(73, 69, 78, 0.08) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(73, 69, 78, 0.1)
+    focused-checked: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+inputChip[selectedColor=primary].touchTarget: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
 inputChip[selectedColor=tertiary].root: bg transparent | color rgba(73, 69, 78, 1) | outline none
     hovered: bg rgba(73, 69, 78, 0.08)
     focused: bg rgba(73, 69, 78, 0.1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
@@ -1711,6 +1769,22 @@ listItem[actionColor=error].trailing: bg none | color rgba(73, 69, 78, 1) | outl
     hovered-selected: color rgba(74, 68, 88, 1)
 listItem[actionColor=error].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
+listItem[selectedColor=primary].root: bg rgba(253, 248, 253, 1) | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: bg rgba(233, 221, 255, 1) | color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].leading: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].content: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].overline: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].headline: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].supportingText: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].trailing: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+listItem[selectedColor=primary].indicator: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
 listItem[selectedColor=tertiary].root: bg rgba(253, 248, 253, 1) | color rgba(28, 27, 30, 1) | outline none
     hovered-selected: bg rgba(255, 217, 227, 1) | color rgba(99, 59, 72, 1)
 listItem[selectedColor=tertiary].leading: bg none | color rgba(73, 69, 78, 1) | outline none
@@ -2659,6 +2733,34 @@ menu.itemTrailing: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
     pressed-checked: color rgba(74, 68, 88, 1)
     focused-checked: color rgba(74, 68, 88, 1)
+menu[selectedColor=primary].item: bg rgba(242, 236, 241, 1) | color rgba(28, 27, 30, 1) | outline none
+    hovered: bg rgba(225, 219, 224, 1)
+    focused: bg rgba(221, 215, 220, 1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+    pressed: bg rgba(221, 215, 220, 1)
+    dragged: bg rgba(208, 203, 207, 1)
+    hovered-selected: bg rgba(221, 208, 246, 1) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(218, 204, 243, 1) | color rgba(79, 55, 138, 1)
+    focused-checked: bg rgba(218, 204, 243, 1) | color rgba(79, 55, 138, 1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
+menu[selectedColor=primary].itemLeading: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+    pressed-checked: color rgba(79, 55, 138, 1)
+    focused-checked: color rgba(79, 55, 138, 1)
+menu[selectedColor=primary].itemContent: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+    pressed-checked: color rgba(79, 55, 138, 1)
+    focused-checked: color rgba(79, 55, 138, 1)
+menu[selectedColor=primary].itemLabel: bg none | color rgba(28, 27, 30, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+    pressed-checked: color rgba(79, 55, 138, 1)
+    focused-checked: color rgba(79, 55, 138, 1)
+menu[selectedColor=primary].itemSupportingText: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+    pressed-checked: color rgba(79, 55, 138, 1)
+    focused-checked: color rgba(79, 55, 138, 1)
+menu[selectedColor=primary].itemTrailing: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+    pressed-checked: color rgba(79, 55, 138, 1)
+    focused-checked: color rgba(79, 55, 138, 1)
 menu[selectedColor=tertiary].item: bg rgba(242, 236, 241, 1) | color rgba(28, 27, 30, 1) | outline none
     hovered: bg rgba(225, 219, 224, 1)
     focused: bg rgba(221, 215, 220, 1) | outline solid 3 rgba(98, 91, 112, 1) offset 2
@@ -3005,6 +3107,28 @@ navigationBar.icon: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
 navigationBar.label: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(98, 91, 112, 1)
+navigationBar[color=primary].item: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    focused: outline solid 3 rgba(98, 91, 112, 1) offset 2
+    hovered-selected: color rgba(103, 80, 164, 1)
+    focused-checked: outline solid 3 rgba(98, 91, 112, 1) offset 2
+navigationBar[color=primary].indicator: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(28, 27, 30, 0.08)
+    focused: bg rgba(28, 27, 30, 0.1)
+    pressed: bg rgba(28, 27, 30, 0.1)
+    hovered-selected: bg rgba(28, 27, 30, 0.08) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(28, 27, 30, 0.1)
+    focused-checked: bg rgba(28, 27, 30, 0.1)
+navigationBar[color=primary].activeIndicator: bg rgba(233, 221, 255, 1) | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(217, 205, 237, 1)
+    focused: bg rgba(213, 202, 233, 1)
+    pressed: bg rgba(213, 202, 233, 1)
+    hovered-selected: bg rgba(217, 205, 237, 1) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(213, 202, 233, 1)
+    focused-checked: bg rgba(213, 202, 233, 1)
+navigationBar[color=primary].icon: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+navigationBar[color=primary].label: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(103, 80, 164, 1)
 navigationBar[color=tertiary].item: bg transparent | color rgba(73, 69, 78, 1) | outline none
     focused: outline solid 3 rgba(98, 91, 112, 1) offset 2
     hovered-selected: color rgba(125, 82, 96, 1)
@@ -3159,6 +3283,28 @@ navigationRail.icon: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(74, 68, 88, 1)
 navigationRail.label: bg none | color rgba(73, 69, 78, 1) | outline none
     hovered-selected: color rgba(98, 91, 112, 1)
+navigationRail[color=primary].item: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    focused: outline solid 3 rgba(98, 91, 112, 1) offset 2
+    hovered-selected: color rgba(103, 80, 164, 1)
+    focused-checked: outline solid 3 rgba(98, 91, 112, 1) offset 2
+navigationRail[color=primary].indicator: bg transparent | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(28, 27, 30, 0.08)
+    focused: bg rgba(28, 27, 30, 0.1)
+    pressed: bg rgba(28, 27, 30, 0.1)
+    hovered-selected: bg rgba(28, 27, 30, 0.08) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(28, 27, 30, 0.1)
+    focused-checked: bg rgba(28, 27, 30, 0.1)
+navigationRail[color=primary].activeIndicator: bg rgba(233, 221, 255, 1) | color rgba(73, 69, 78, 1) | outline none
+    hovered: bg rgba(217, 205, 237, 1)
+    focused: bg rgba(213, 202, 233, 1)
+    pressed: bg rgba(213, 202, 233, 1)
+    hovered-selected: bg rgba(217, 205, 237, 1) | color rgba(79, 55, 138, 1)
+    pressed-checked: bg rgba(213, 202, 233, 1)
+    focused-checked: bg rgba(213, 202, 233, 1)
+navigationRail[color=primary].icon: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(79, 55, 138, 1)
+navigationRail[color=primary].label: bg none | color rgba(73, 69, 78, 1) | outline none
+    hovered-selected: color rgba(103, 80, 164, 1)
 navigationRail[color=tertiary].item: bg transparent | color rgba(73, 69, 78, 1) | outline none
     focused: outline solid 3 rgba(98, 91, 112, 1) offset 2
     hovered-selected: color rgba(125, 82, 96, 1)

@@ -2652,3 +2652,38 @@ describe("inline roots in flow", () => {
         }
     });
 });
+
+describe("Fab container fill", () => {
+    it("fills the root box for both icon-only and extended FABs", async () => {
+        await render(
+            <View style={{ width: 400, gap: 16 }}>
+                <Fab
+                    aria-label="Add"
+                    icon={<Glyph glyph="+" />}
+                    testId="fab-icon"
+                />
+                <Fab
+                    icon={<Glyph glyph="+" />}
+                    label="Compose"
+                    testId="fab-ext"
+                />
+            </View>,
+        );
+        for (const id of ["fab-icon", "fab-ext"]) {
+            const root = byTestId(`${id}-root`).getBoundingClientRect();
+            const container = byTestId(
+                `${id}-container`,
+            ).getBoundingClientRect();
+            expect(root.width, `${id} root width`).toBeGreaterThan(0);
+            expect(root.height, `${id} root height`).toBeGreaterThan(0);
+            expect(container.width, `${id} container width`).toBeCloseTo(
+                root.width,
+                0,
+            );
+            expect(container.height, `${id} container height`).toBeCloseTo(
+                root.height,
+                0,
+            );
+        }
+    });
+});

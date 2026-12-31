@@ -1549,6 +1549,117 @@ describe("the sheets", () => {
         expect(asked).toEqual([true, false, true, false]);
     });
 
+    it("clamps a tall modal bottom sheet to the viewport and scrolls its body when scrollable", async () => {
+        const longBody = "Send it to a friend, or copy the link. ".repeat(180);
+        await render(
+            <BottomSheet
+                defaultOpen
+                partiallyExpandable={false}
+                aria-label="Share"
+                body={longBody}
+            />,
+        );
+        await settle(600);
+        const content = sheet("bottom-sheet")!;
+        const rect = content.getBoundingClientRect();
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.top).toBeLessThanOrEqual(1);
+        expect(rect.height).toBeLessThanOrEqual(window.innerHeight + 1);
+        const body = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-body"]',
+        )!;
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        expect(handle.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+            48,
+        );
+        expect(handle.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            body.getBoundingClientRect().top + 1,
+        );
+        const scroller = [...body.querySelectorAll<HTMLElement>("*")].find(
+            (el) => el.scrollHeight > el.clientHeight,
+        );
+        expect(scroller).toBeDefined();
+    });
+
+    it("keeps a modal bottom sheet open on scrim press when closeOnInteractOutside is false", async () => {
+        await render(
+            <BottomSheet
+                defaultOpen
+                closeOnInteractOutside={false}
+                aria-label="Share"
+                body="Short"
+            />,
+        );
+        await settle(600);
+        const scrim = document.elementFromPoint(4, 4) as HTMLElement;
+        expect(sheet("bottom-sheet")!.contains(scrim)).toBe(false);
+        await interact(() =>
+            userEvent.click(scrim, { position: { x: 4, y: 4 } }),
+        );
+        await settle(150);
+        expect(sheet("bottom-sheet")).not.toBeNull();
+    });
+
+    it("omits the scroll container when scrollable is false while staying within the viewport", async () => {
+        const longBody = "Send it to a friend, or copy the link. ".repeat(180);
+        await render(
+            <BottomSheet
+                defaultOpen
+                partiallyExpandable={false}
+                scrollable={false}
+                aria-label="Share"
+                body={longBody}
+            />,
+        );
+        await settle(600);
+        const content = sheet("bottom-sheet")!;
+        expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+        const body = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-body"]',
+        )!;
+        expect(
+            [...body.querySelectorAll<HTMLElement>("*")].find((el) => {
+                const oy = getComputedStyle(el).overflowY;
+                return oy === "auto" || oy === "scroll";
+            }),
+        ).toBeUndefined();
+    });
+
+    it("restricts dragging to the handle when contentDraggable is false", async () => {
+        const asked: boolean[] = [];
+        await render(
+            <BottomSheet
+                defaultOpen
+                contentDraggable={false}
+                aria-label="Share"
+                onOpenChange={(details) => asked.push(details.open)}
+                body="Share to"
+            />,
+        );
+        await settle(600);
+        const root = sheet("bottom-sheet")!;
+        const body = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-body"]',
+        )!;
+        const start = root.getBoundingClientRect().top;
+        const releaseBody = await dragDown(body, [20, 100, 200]);
+        expect(root.getBoundingClientRect().top).toBe(start);
+        await releaseBody();
+        expect(asked).toEqual([]);
+
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        const releaseHandle = await dragDown(handle, [20, 100, 200, 300]);
+        expect(root.getBoundingClientRect().top).toBeGreaterThan(start + 100);
+        await releaseHandle();
+        await until(() => sheet("bottom-sheet") === null);
+        expect(sheet("bottom-sheet")).toBeNull();
+        expect(asked).toEqual([false]);
+    });
+
     it("asks onClose before Escape, the scrim, or the drag handle's press closes a modal bottom sheet", async () => {
         const asked: boolean[] = [];
         let answer = false;

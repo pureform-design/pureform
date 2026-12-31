@@ -24,6 +24,10 @@ import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
     bottomSheetSelection,
     closeAsker,
+    SHEET_HANDLE_SLOP,
+    SHEET_SURFACE_SLOP,
+    sheetCanDragSurface,
+    sheetContentDraggable,
     sheetDragHandleLabel,
     sheetModal,
     sheetOpeningRest,
@@ -47,6 +51,7 @@ import type { ReactNode } from "react";
 import {
     Animated,
     PanResponder,
+    Platform,
     ScrollView,
     StyleSheet,
     useWindowDimensions,
@@ -63,6 +68,7 @@ import {
     useStableCallback,
     withEngine,
 } from "../parts";
+import { usePortalHost } from "../portal-host";
 import { themeSpring, useOverlayPresence } from "../presence";
 import { SurfaceTokens } from "../provided-tokens";
 import { useEngine, usePureform } from "../provider";
@@ -136,6 +142,8 @@ export interface BottomSheetProps
         | undefined;
     /** Whether Escape and the back button close it. Default true. */
     readonly closeOnEscape?: boolean | undefined;
+    /** Whether a press on the scrim closes a modal sheet. Default true. */
+    readonly closeOnInteractOutside?: boolean | undefined;
     /** Its name, for assistive technology. */
     readonly "aria-label"?: string | undefined;
     readonly testId?: TestIdOverride<Key | "backdrop"> | undefined;
@@ -227,12 +235,56 @@ function BottomSheetImpl(
     const placing = useRef(false);
     const dragging = useRef(false);
     const scrollY = useRef(0);
+    const stopScrollFocus = useRef<() => void>(() => {});
     const scrollRef = useCallback((node: unknown) => {
-        if (!node) scrollY.current = 0;
+        stopScrollFocus.current();
+        stopScrollFocus.current = () => {};
+        if (!node) {
+            scrollY.current = 0;
+            return;
+        }
+        if (Platform.OS !== "web" || typeof ResizeObserver === "undefined")
+            return;
+        const element =
+            typeof (node as { getScrollableNode?: () => unknown })
+                .getScrollableNode === "function"
+                ? (
+                      node as { getScrollableNode: () => unknown }
+                  ).getScrollableNode()
+                : node;
+        if (!(element instanceof HTMLElement)) return;
+        let set = false;
+        const update = () => {
+            const overflows =
+                element.scrollHeight > element.clientHeight + 1 ||
+                element.scrollWidth > element.clientWidth + 1;
+            if (overflows === set) return;
+            set = overflows;
+            if (overflows) element.setAttribute("tabindex", "0");
+            else element.removeAttribute("tabindex");
+        };
+        const sizes = new ResizeObserver(update);
+        const observe = () => {
+            sizes.disconnect();
+            sizes.observe(element);
+            for (const child of element.children) sizes.observe(child);
+            update();
+        };
+        const children = new MutationObserver(observe);
+        children.observe(element, { childList: true });
+        observe();
+        stopScrollFocus.current = () => {
+            sizes.disconnect();
+            children.disconnect();
+            if (set) element.removeAttribute("tabindex");
+        };
     }, []);
     const latestScrollable = useRef(props.scrollable !== false);
     // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
     latestScrollable.current = props.scrollable !== false;
+    const latestContentDraggable = useRef(sheetContentDraggable(props));
+    // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
+    latestContentDraggable.current = sheetContentDraggable(props);
     const latestPlace = useStableCallback(() => {
         placing.current = false;
         latestSetRest(
@@ -362,7 +414,7 @@ function BottomSheetImpl(
             // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             handlePan: PanResponder.create({
                 onMoveShouldSetPanResponder: (_, gesture) =>
-                    Math.abs(gesture.dy) > 4 &&
+                    Math.abs(gesture.dy) > SHEET_HANDLE_SLOP &&
                     Math.abs(gesture.dy) > Math.abs(gesture.dx),
                 ...callbacks,
             }),
@@ -370,18 +422,21 @@ function BottomSheetImpl(
             surfacePan: PanResponder.create({
                 onMoveShouldSetPanResponderCapture: (_, gesture) => {
                     // A drag in progress (such as `handlePan`) keeps its responder.
-                    if (dragging.current) return false;
+                    if (dragging.current || !latestContentDraggable.current)
+                        return false;
                     if (
-                        Math.abs(gesture.dy) <= 8 ||
+                        Math.abs(gesture.dy) <= SHEET_SURFACE_SLOP ||
                         Math.abs(gesture.dy) <= Math.abs(gesture.dx)
                     )
                         return false;
-                    // Dragging up only expands a partly open sheet; otherwise let ScrollView scroll.
-                    if (gesture.dy < 0) return latestRestOffset() > 0;
                     // Capture downward drags only when the built-in ScrollView is at its top;
                     // when `scrollable={false}`, the sheet cannot know a custom scroll container's
                     // offset, so downward drags stay with the child and the drag handle still drags.
-                    return latestScrollable.current && scrollY.current <= 0;
+                    return sheetCanDragSurface(
+                        gesture.dy,
+                        latestRestOffset(),
+                        latestScrollable.current && scrollY.current <= 0,
+                    );
                 },
                 ...callbacks,
             }),
@@ -486,6 +541,7 @@ function BottomSheetImpl(
                             ) : (
                                 <ScrollView
                                     ref={scrollRef}
+                                    style={styles.scroll}
                                     onScroll={(event) => {
                                         scrollY.current =
                                             event.nativeEvent.contentOffset.y;
@@ -512,12 +568,15 @@ const Surface = withEngine(BottomSheetImpl, "BottomSheet");
 function ModalBottomSheet(props: BottomSheetProps): ReactNode {
     const nativeSlots = useNativeSlotReader("bottomSheet");
     const scrimSlots = useNativeScrimSlots("bottomSheet");
+    const host = usePortalHost();
+    const topInset = host?.insets.top ?? 0;
     const {
         trigger,
         open: _open,
         defaultOpen: _defaultOpen,
         onOpenChange: _onOpenChange,
         closeOnEscape: _closeOnEscape,
+        closeOnInteractOutside = true,
         ...surface
     } = props;
     const { open, presence, close, closeNow, asker, show } = useModalOverlay(
@@ -550,8 +609,12 @@ function ModalBottomSheet(props: BottomSheetProps): ReactNode {
                     scrimSlot={scrimSlots(props)}
                     open={open}
                     presence={presence}
-                    onPressOutside={close}
-                    positionerStyle={styles.positioner}
+                    onPressOutside={closeOnInteractOutside ? close : undefined}
+                    positionerStyle={[
+                        styles.positioner,
+                        topInset > 0 ? { paddingTop: topInset } : undefined,
+                    ]}
+                    surfaceStyle={styles.surface}
                 >
                     <Surface
                         {...surface}
@@ -641,7 +704,7 @@ const PLACEMENT = new Set([
 const placement = (
     style: Record<string, unknown>,
 ): [placed: Record<string, unknown>, own: Record<string, unknown>] => {
-    const placed: Record<string, unknown> = {};
+    const placed: Record<string, unknown> = { flexShrink: 1 };
     // The surface fills the drag's view, and shrinks with it.
     const own: Record<string, unknown> = {
         flexGrow: 1,
@@ -660,8 +723,8 @@ const placement = (
     return [placed, own];
 };
 
-// Against the bottom edge, leaving room at the top, as the web's positioner does
-// (`bottomSheetPositionerLayout`).
+// Against the bottom edge, bounded by the available viewport height (minus any top safe-area
+// inset), as the web's positioner does (`bottomSheetPositionerLayout`).
 const styles = StyleSheet.create({
     positioner: {
         position: "absolute",
@@ -671,7 +734,16 @@ const styles = StyleSheet.create({
         left: 0,
         flexDirection: "column",
         justifyContent: "flex-end",
-        paddingTop: 72,
+    },
+    surface: {
+        width: "100%",
+        maxHeight: "100%",
+        flexShrink: 1,
+        minHeight: 0,
+    },
+    scroll: {
+        flexGrow: 1,
+        flexShrink: 1,
     },
 });
 

@@ -113,15 +113,17 @@ export const bottomSheetPositionerLayout = (
               display: "flex",
               flexDirection: "column",
               justifyContent: "flex-end",
-              paddingTop: "72px",
+              paddingTop: "env(safe-area-inset-top, 0px)",
           } as const)
         : ({
               ...fixed,
               insetInline: "0",
+              top: "0",
               bottom: "0",
               display: "flex",
               flexDirection: "column",
-              maxHeight: "100%",
+              justifyContent: "flex-end",
+              paddingTop: "env(safe-area-inset-top, 0px)",
               pointerEvents: "none",
           } as const),
 });

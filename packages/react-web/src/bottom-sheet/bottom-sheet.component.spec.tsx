@@ -61,6 +61,41 @@ describe("BottomSheet, ready-made", () => {
         expect(positioner.style.justifyContent).toBe("flex-end");
     });
 
+    it("expands a tall sheet up to the top of the viewport without overflowing it", async () => {
+        withRegistry(
+            <BottomSheet
+                defaultOpen
+                partiallyExpandable={false}
+                aria-label="Share"
+                style={{
+                    content: {
+                        display: "flex",
+                        flexDirection: "column",
+                        maxHeight: "100%",
+                        minHeight: 0,
+                    },
+                    body: {
+                        flexGrow: 1,
+                        minHeight: 0,
+                        overflow: "auto",
+                    },
+                }}
+                body={
+                    <div style={{ height: `${window.innerHeight * 2}px` }}>
+                        Tall content
+                    </div>
+                }
+            />,
+        );
+        await frames();
+        const positioner = byTestId(ids.positioner);
+        expect(getComputedStyle(positioner).paddingTop).toBe("0px");
+        const rect = byTestId(ids.content).getBoundingClientRect();
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.top).toBeLessThanOrEqual(1);
+        expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
+    });
+
     it("traps focus while open, closes from its drag handle, and gives focus back", async () => {
         const onOpenChange =
             vi.fn<(details: ChangeDetails<"open", boolean>) => void>();

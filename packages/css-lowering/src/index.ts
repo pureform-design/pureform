@@ -65,3 +65,4 @@ export type { SpringVars } from "./spring";
 export type { ThemeVarsOptions } from "./runtime";
 export { compileStyleMap } from "./style-map";
 export { compileTemplate, substituteArgs } from "./utilities";
+export { inferWillChange } from "./will-change";

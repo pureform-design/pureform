@@ -131,7 +131,7 @@ export const useKeyframes = () => {
             });
             if (channel.step) {
                 const [index, name] = channel.step;
-                transform[index] = { ...transform[index], [name]: value };
+                transform[index] = { [name]: value };
             } else {
                 animated[channel.property] = value;
             }

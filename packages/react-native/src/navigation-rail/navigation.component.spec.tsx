@@ -8,6 +8,7 @@ import { userEvent } from "vitest/browser";
 import { NavigationRail } from ".";
 import { PureformProvider } from "..";
 import { NavigationBar } from "../navigation-bar";
+import { Tabs } from "../tabs";
 import { presetRegistry } from "../testing/registry";
 import type { TestRegistry } from "../testing/registry";
 import {
@@ -24,6 +25,7 @@ beforeAll(async () => {
     registry = await presetRegistry([
         "navigationBar",
         "navigationRail",
+        "tabs",
         "scrim",
         "ripple",
     ]);
@@ -119,5 +121,19 @@ describe("NavigationBar and NavigationRail on React Native", () => {
         expect(midWidth).toBeLessThan(220);
         for (let i = 0; i < 60; i += 1) await stepClock(32);
         expect(getComputedStyle(byTestId("rail-root")).width).toBe("220px");
+    });
+
+    it("disables every tab when Tabs has disabled={true}", async () => {
+        await render(
+            <Tabs items={DESTINATIONS} defaultValue="mail" disabled />,
+        );
+        const tabs = all(testIds.tabs.tab);
+        expect(tabs).toHaveLength(2);
+        for (const tab of tabs) {
+            expect(tab.getAttribute("aria-disabled")).toBe("true");
+        }
+        await userEvent.click(tabs[1]!, { force: true });
+        expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+        expect(tabs[1]!.getAttribute("aria-selected")).toBe("false");
     });
 });

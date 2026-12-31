@@ -43,9 +43,16 @@ import { useMachine } from "@pureform/fsm-react-native";
 import * as combobox from "@pureform/machines/combobox";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+    Animated,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    View,
+} from "react-native";
 
 import { overDefaults } from "../defaults";
+import { useContainerTransform } from "../flip";
 import { IconButton } from "../icon-button/icon-button";
 import type { IconButtonProps } from "../icon-button/icon-button";
 import { useIcon } from "../icons";
@@ -229,6 +236,15 @@ export function SearchView(props: SearchViewProps): ReactNode {
     const variant = props.variant ?? "fullScreen";
     const anchored = variant === "docked" || variant === "contained";
     const trigger = useRef<Measurable>(null);
+    const [triggerRect, setTriggerRect] = useState<{
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    } | null>(null);
+    const container = useContainerTransform(triggerRect, open, {
+        role: "spatialDefault",
+    });
     const [place, setPlace] = useState<{
         left: number;
         top: number;
@@ -236,9 +252,10 @@ export function SearchView(props: SearchViewProps): ReactNode {
     }>();
     const show = useStableCallback(() => {
         if (open || props.disabled) return;
-        if (anchored && trigger.current)
-            trigger.current.measureInWindow((left, top, width) => {
-                setPlace({ left, top, width });
+        if (trigger.current)
+            trigger.current.measureInWindow((left, top, width, height) => {
+                setTriggerRect({ x: left, y: top, width, height });
+                if (anchored) setPlace({ left, top, width });
                 setOpen(true);
             });
         else setOpen(true);
@@ -391,141 +408,152 @@ export function SearchView(props: SearchViewProps): ReactNode {
                             ...presence.style,
                         }}
                     >
-                        <v.root.View
-                            {...slot.props("root")}
-                            role="dialog"
-                            aria-label={label}
-                            style={slot.style("root", {
-                                ...s.root,
-                                ...(anchored ? {} : { flex: 1 }),
-                            })}
-                            testID={id("root")}
+                        <Animated.View
+                            ref={container.ref as never}
+                            collapsable={false}
+                            style={[
+                                anchored ? undefined : { flex: 1 },
+                                container.animatedStyle,
+                            ]}
                         >
-                            <v.header.View
-                                {...slot.props("header")}
-                                style={slot.style("header", s.header)}
-                                testID={id("header")}
+                            <v.root.View
+                                {...slot.props("root")}
+                                role="dialog"
+                                aria-label={label}
+                                style={slot.style("root", {
+                                    ...s.root,
+                                    ...(anchored ? {} : { flex: 1 }),
+                                })}
+                                testID={id("root")}
                             >
-                                <v.leading.View
-                                    {...slot.props("leading")}
-                                    style={slot.style("leading", s.leading)}
-                                    testID={id("leading")}
+                                <v.header.View
+                                    {...slot.props("header")}
+                                    style={slot.style("header", s.header)}
+                                    testID={id("header")}
                                 >
-                                    <IconButton
-                                        {...props.backButtonProps}
-                                        aria-label={props.backLabel ?? "Back"}
-                                        icon={
-                                            props.leading ?? (
-                                                <SearchViewIcon role="back" />
-                                            )
-                                        }
-                                        onPress={close}
-                                    />
-                                </v.leading.View>
-                                <v.input.TextInput
-                                    {...slot.props("input")}
-                                    autoFocus
-                                    value={query}
-                                    onChangeText={slot.on(
-                                        "input",
-                                        "onChangeText",
-                                        setQuery,
-                                    )}
-                                    onSubmitEditing={slot.on(
-                                        "input",
-                                        "onSubmitEditing",
-                                        () => {
-                                            props.onSubmit?.({
-                                                inputValue: query,
-                                            });
-                                            if (props.closeOnSelect ?? true)
-                                                close();
-                                        },
-                                    )}
-                                    editable={!props.disabled}
-                                    placeholder={props.placeholder ?? ""}
-                                    role="combobox"
-                                    aria-label={label}
-                                    aria-expanded
-                                    aria-controls={listId}
-                                    style={slot.style("input", s.input)}
-                                    testID={id("input")}
-                                />
-                                {isPresent(props.trailing) ? (
-                                    <v.trailing.View
-                                        {...slot.props("trailing")}
-                                        style={slot.style(
-                                            "trailing",
-                                            s.trailing,
-                                        )}
-                                        testID={id("trailing")}
-                                    >
-                                        {props.trailing}
-                                    </v.trailing.View>
-                                ) : query !== "" ? (
-                                    <v.trailing.View
-                                        {...slot.props("trailing")}
-                                        style={slot.style(
-                                            "trailing",
-                                            s.trailing,
-                                        )}
-                                        testID={id("trailing")}
+                                    <v.leading.View
+                                        {...slot.props("leading")}
+                                        style={slot.style("leading", s.leading)}
+                                        testID={id("leading")}
                                     >
                                         <IconButton
-                                            {...props.clearButtonProps}
+                                            {...props.backButtonProps}
                                             aria-label={
-                                                props.clearLabel ?? "Clear"
+                                                props.backLabel ?? "Back"
                                             }
                                             icon={
-                                                <SearchViewIcon role="clear" />
+                                                props.leading ?? (
+                                                    <SearchViewIcon role="back" />
+                                                )
                                             }
-                                            onPress={() => setQuery("")}
+                                            onPress={close}
                                         />
-                                    </v.trailing.View>
-                                ) : null}
-                            </v.header.View>
-                            <v.divider.View
-                                {...slot.props("divider")}
-                                style={slot.style("divider", s.divider)}
-                                testID={id("divider")}
-                            />
-                            <v.content.View
-                                {...slot.props("content")}
-                                nativeID={listId}
-                                style={slot.style("content", s.content)}
-                                testID={id("content")}
-                            >
-                                {(() => {
-                                    const content =
-                                        props.children ??
-                                        (matches.length > 0 ? (
-                                            <MenuItems
-                                                {...searchViewMenuSelection()}
-                                                items={menuEntries}
-                                                {...(props.indication ===
-                                                undefined
-                                                    ? {}
-                                                    : {
-                                                          indication:
-                                                              props.indication,
-                                                      })}
-                                                onSelect={(details) =>
-                                                    select(details.value)
+                                    </v.leading.View>
+                                    <v.input.TextInput
+                                        {...slot.props("input")}
+                                        autoFocus
+                                        value={query}
+                                        onChangeText={slot.on(
+                                            "input",
+                                            "onChangeText",
+                                            setQuery,
+                                        )}
+                                        onSubmitEditing={slot.on(
+                                            "input",
+                                            "onSubmitEditing",
+                                            () => {
+                                                props.onSubmit?.({
+                                                    inputValue: query,
+                                                });
+                                                if (props.closeOnSelect ?? true)
+                                                    close();
+                                            },
+                                        )}
+                                        editable={!props.disabled}
+                                        placeholder={props.placeholder ?? ""}
+                                        role="combobox"
+                                        aria-label={label}
+                                        aria-expanded
+                                        aria-controls={listId}
+                                        style={slot.style("input", s.input)}
+                                        testID={id("input")}
+                                    />
+                                    {isPresent(props.trailing) ? (
+                                        <v.trailing.View
+                                            {...slot.props("trailing")}
+                                            style={slot.style(
+                                                "trailing",
+                                                s.trailing,
+                                            )}
+                                            testID={id("trailing")}
+                                        >
+                                            {props.trailing}
+                                        </v.trailing.View>
+                                    ) : query !== "" ? (
+                                        <v.trailing.View
+                                            {...slot.props("trailing")}
+                                            style={slot.style(
+                                                "trailing",
+                                                s.trailing,
+                                            )}
+                                            testID={id("trailing")}
+                                        >
+                                            <IconButton
+                                                {...props.clearButtonProps}
+                                                aria-label={
+                                                    props.clearLabel ?? "Clear"
                                                 }
+                                                icon={
+                                                    <SearchViewIcon role="clear" />
+                                                }
+                                                onPress={() => setQuery("")}
                                             />
-                                        ) : isPresent(props.empty) ? (
-                                            props.empty
-                                        ) : null);
-                                    return props.scrollable === false ? (
-                                        content
-                                    ) : (
-                                        <ScrollView keyboardShouldPersistTaps="handled">
-                                            {content}
-                                        </ScrollView>
-                                    );
-                                })()}
-                            </v.content.View>
-                        </v.root.View>
+                                        </v.trailing.View>
+                                    ) : null}
+                                </v.header.View>
+                                <v.divider.View
+                                    {...slot.props("divider")}
+                                    style={slot.style("divider", s.divider)}
+                                    testID={id("divider")}
+                                />
+                                <v.content.View
+                                    {...slot.props("content")}
+                                    nativeID={listId}
+                                    style={slot.style("content", s.content)}
+                                    testID={id("content")}
+                                >
+                                    {(() => {
+                                        const content =
+                                            props.children ??
+                                            (matches.length > 0 ? (
+                                                <MenuItems
+                                                    {...searchViewMenuSelection()}
+                                                    items={menuEntries}
+                                                    {...(props.indication ===
+                                                    undefined
+                                                        ? {}
+                                                        : {
+                                                              indication:
+                                                                  props.indication,
+                                                          })}
+                                                    onSelect={(details) =>
+                                                        select(details.value)
+                                                    }
+                                                />
+                                            ) : isPresent(props.empty) ? (
+                                                props.empty
+                                            ) : null);
+                                        return props.scrollable === false ? (
+                                            content
+                                        ) : (
+                                            <ScrollView keyboardShouldPersistTaps="handled">
+                                                {content}
+                                            </ScrollView>
+                                        );
+                                    })()}
+                                </v.content.View>
+                            </v.root.View>
+                        </Animated.View>
                     </engine.View>
                 </View>
             </ModalWindow>

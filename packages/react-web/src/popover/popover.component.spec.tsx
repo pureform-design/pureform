@@ -68,6 +68,22 @@ describe("Popover, ready-made", () => {
         expect(caret.querySelector("[data-part=arrow-tip]")).not.toBeNull();
     });
 
+    it("centers the caret on the popover's facing edge without overlapping the trigger", async () => {
+        withRegistry(
+            <Popover trigger="Filters" body="Pick some." caret defaultOpen />,
+        );
+        await frames();
+        const triggerRect = byTestId(ids.trigger).getBoundingClientRect();
+        const contentRect = byTestId(ids.content).getBoundingClientRect();
+        const tip = byTestId(ids.caret).querySelector<HTMLElement>(
+            "[data-part=arrow-tip]",
+        )!;
+        const tipRect = tip.getBoundingClientRect();
+        const tipCenterY = (tipRect.top + tipRect.bottom) / 2;
+        expect(Math.abs(tipCenterY - contentRect.top)).toBeLessThanOrEqual(1);
+        expect(tipRect.top).toBeGreaterThanOrEqual(triggerRect.bottom);
+    });
+
     it("opens from a press, and closes with Escape, giving focus back to its trigger", async () => {
         const onOpenChange =
             vi.fn<(details: ChangeDetails<"open", boolean>) => void>();

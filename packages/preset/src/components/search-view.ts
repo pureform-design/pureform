@@ -48,7 +48,7 @@ import {
     zIndex,
 } from "@pureform/theme";
 
-import { DIALOG_MOTION, motionAnimation, overlayMotion } from "./overlay";
+import { DIALOG_MOTION, overlayMotion, timedAnimation } from "./overlay";
 import { SEARCH_BAR_MAX_WIDTH } from "./search-bar";
 import {
     componentTokens,
@@ -105,10 +105,11 @@ export const SEARCH_VIEW_KEYFRAMES: Record<string, Record<string, StyleMap>> = {
 };
 
 // An icon traveling outward from the bar's middle: from the end side for the leading icon,
-// from the start side for the trailing one. Reduced motion keeps them still.
+// from the start side for the trailing one, on M3 Expressive's default spatial spring.
+// Reduced motion keeps them still.
 const travel = (side: "leading" | "trailing"): StyleMap => {
     const run = (name: string) =>
-        motionAnimation(name, "medium2", "emphasizedDecelerate");
+        timedAnimation(name, { spring: "spatialDefault" });
     const [ltr, rtl] =
         side === "leading"
             ? ["searchViewFromEnd", "searchViewFromStart"]

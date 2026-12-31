@@ -18,16 +18,26 @@ import type {
     IconOnlyName,
 } from "@pureform/binding-core";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { fabMachineProps } from "@pureform/binding-web";
+import { createFlipTracker, fabMachineProps } from "@pureform/binding-web";
 import { isDev } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Accessor, createMemo, omit, Show, untrack } from "solid-js";
+import {
+    type Accessor,
+    createEffect,
+    createMemo,
+    omit,
+    onCleanup,
+    Show,
+    untrack,
+} from "solid-js";
 
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePressable } from "../pressable";
 import type { PartProps } from "../props";
+import { usePureform } from "../provider";
 
 type Anatomy = typeof fabAnatomy;
 
@@ -62,6 +72,32 @@ function Root(props: FabRootProps): JSX.Element {
     const { api, source, rootRef } = usePressable("Fab", props, () =>
         fabMachineProps(props),
     );
+    const state = usePureform();
+    const reducedMotion = useReducedMotion();
+    const flip = createFlipTracker({ role: "spatialDefault" });
+    let rootEl: HTMLElement | undefined;
+    let initialized = false;
+    createEffect(reducedMotion, (reduced) => {
+        if (!reduced) return;
+        flip.reset();
+        if (rootEl) flip.capture(rootEl);
+    });
+    createEffect(
+        () => props.extended,
+        () => {
+            if (!initialized) {
+                initialized = true;
+                if (rootEl) flip.capture(rootEl);
+                return;
+            }
+            if (rootEl)
+                flip.play(rootEl, {
+                    registry: untrack(() => state().registry),
+                    reducedMotion: untrack(reducedMotion),
+                });
+        },
+    );
+    onCleanup(() => flip.reset());
     const scope = useComponent(fabAnatomy, {
         selection: () => fabSelection(props),
         testId: () => props.testId,
@@ -75,7 +111,11 @@ function Root(props: FabRootProps): JSX.Element {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
-                ref: rootRef,
+                ref: (el) => {
+                    rootEl = el;
+                    rootRef(el);
+                    flip.capture(el);
+                },
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

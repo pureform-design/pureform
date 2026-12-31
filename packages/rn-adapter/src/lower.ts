@@ -35,12 +35,15 @@ import {
     ANIMATION,
     DROP_SHADOW,
     ICON_FILL,
+    ROTATE,
+    SCALE,
     SHAPE,
     SPRING_FIELDS,
     TINT,
     PROVIDED,
     TOKEN,
     TRANSITION,
+    TRANSLATE,
 } from "./values";
 import type { Value } from "./values";
 
@@ -441,7 +444,15 @@ const keyframes = (name: string, ctx: Ctx): Value => {
             for (const [property, node] of Object.entries(map)) {
                 // A frame's clip shape is what an SVG engine morphs the slot's drawing through.
                 const rn =
-                    property === "clipPath" ? SHAPE : rnProperty(property);
+                    property === "clipPath"
+                        ? SHAPE
+                        : property === "translate"
+                          ? TRANSLATE
+                          : property === "rotate"
+                            ? ROTATE
+                            : property === "scale"
+                              ? SCALE
+                              : rnProperty(property);
                 if (!rn || node === undefined) continue;
                 try {
                     style[rn] = lowerNode(node as ValueNode, {
@@ -470,6 +481,12 @@ const hasPercent = (value: Value): boolean =>
 export const lowerNode = (node: ValueNode, ctx: Ctx): Cased => {
     switch (node.type) {
         case "literal":
+            if (
+                ctx.property === "transformOrigin" &&
+                node.value.includes("var(")
+            ) {
+                throw new Unsupported("CSS var() in transformOrigin");
+            }
             return plain(node.value);
         case "numeric":
             return plain(lowerNumeric(node.value, node.unit, ctx));
@@ -713,7 +730,11 @@ export const lowerNode = (node: ValueNode, ctx: Ctx): Cased => {
                         ? `${TOKEN}${part.property.path.join(".")}`
                         : part.property === "clipPath"
                           ? SHAPE
-                          : rnProperty(part.property);
+                          : part.property === "translate" ||
+                              part.property === "rotate" ||
+                              part.property === "scale"
+                            ? "transform"
+                            : rnProperty(part.property);
                 return property ? [{ part, property }] : [];
             });
             const fields = parts.map(({ part }) => timingNodes(part, ctx));
@@ -855,7 +876,13 @@ const lowerStyle = (
                         ? SHAPE
                         : property === "fontVariationSettings"
                           ? ICON_FILL
-                          : rnProperty(property);
+                          : property === "translate"
+                            ? TRANSLATE
+                            : property === "rotate"
+                              ? ROTATE
+                              : property === "scale"
+                                ? SCALE
+                                : rnProperty(property);
         if (rn === null) continue;
         if (rn === undefined) {
             diagnostics.add(
@@ -874,6 +901,10 @@ const lowerStyle = (
                     rn !== SHAPE &&
                     rn !== TRANSITION &&
                     rn !== ANIMATION &&
+                    rn !== TRANSLATE &&
+                    rn !== ROTATE &&
+                    rn !== SCALE &&
+                    rn !== "transformOrigin" &&
                     !PERCENT_OK.has(rn) &&
                     hasPercent(entry.value)
                 ) {

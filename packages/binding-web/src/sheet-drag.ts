@@ -16,6 +16,9 @@
 import type { CloseQuestion } from "@pureform/binding-core";
 import {
     closeAsker,
+    SHEET_HANDLE_SLOP,
+    SHEET_SURFACE_SLOP,
+    sheetCanDragSurface,
     sheetPartialOffset,
     sheetRelease,
 } from "@pureform/binding-core";
@@ -30,9 +33,9 @@ export {
     SHEET_VELOCITY_THRESHOLD,
 } from "@pureform/binding-core";
 
-// Moves shorter than this are a press, not a drag.
-const HANDLE_SLOP = 4;
-const SURFACE_SLOP = 8;
+// Moves shorter than these are a press, not a drag.
+const HANDLE_SLOP = SHEET_HANDLE_SLOP;
+const SURFACE_SLOP = SHEET_SURFACE_SLOP;
 
 const hasScrolledAncestor = (
     target: EventTarget | null,
@@ -126,6 +129,9 @@ export interface SheetDragOptions {
      *  itself. Pointers starting inside the handle also accept mouse drags and use the tighter
      *  handle slop. */
     readonly handle?: (() => HTMLElement | null | undefined) | undefined;
+    /** Whether touch drags on the sheet's content (outside `handle`) move the sheet.
+     *  @default true */
+    readonly surface?: (() => boolean) | undefined;
 }
 
 /** What stops `dragToDismiss`, moves the sheet to rest partly or fully open as a controlled
@@ -249,11 +255,12 @@ export const dragToDismiss = (
         from: number,
         target: EventTarget | null,
         surface: HTMLElement | null | undefined,
-    ) => {
-        if (dy < 0) return from > 0;
-        if (dy > 0) return !(surface && hasScrolledAncestor(target, surface));
-        return false;
-    };
+    ) =>
+        sheetCanDragSurface(
+            dy,
+            from,
+            !(surface && hasScrolledAncestor(target, surface)),
+        );
 
     // Each time it opens, it starts where it rests: partly open when it can, at once, so it
     // rises from its edge to there.
@@ -358,6 +365,7 @@ export const dragToDismiss = (
                 );
             } catch {}
         } else {
+            if (options.surface?.() === false) return;
             // Only touch drags the sheet body: mouse selects text, and pen lacks `touchmove`
             // cancellation so native vertical panning would cancel the gesture mid-drag.
             if (event.pointerType !== "touch") return;

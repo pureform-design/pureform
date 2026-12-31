@@ -8,3 +8,25 @@ export type {
     MotionClock,
     MotionTimeline,
 } from "@pureform/animate-core";
+export { flipDriverConfig, measureRect } from "./flip";
+export type {
+    MeasurableNode,
+    RnFlipOptions,
+    RnFlipPlan,
+    RnFlipTransform,
+    RnSpringConfig,
+} from "./flip";
+export {
+    IDENTITY_FLIP,
+    computeFlip,
+    counterScale,
+    flipTransformAt,
+} from "@pureform/animate-core";
+export type {
+    CounterScale,
+    FlipAnchor,
+    FlipDelta,
+    FlipOptions,
+    FlipTransformState,
+    Rect,
+} from "@pureform/animate-core";

@@ -16,6 +16,17 @@ import type { IconStyle as PortableIconStyle } from "@pureform/binding-core";
 import { REDUCED_MOTION_QUERY } from "@pureform/web-contracts";
 
 export { resolveWebSlotCustomization } from "./slot-props";
+export {
+    createFlipTracker,
+    playContainerTransform,
+    resolveThemeSpring,
+} from "./flip";
+export type {
+    FlipTracker,
+    FlipTrackerOptions,
+    SpringRoleName,
+    WebContainerTransformOptions,
+} from "./flip";
 export { cssIconStyle } from "./icons";
 export { pressableItemProps } from "./connect/pressable";
 export * from "./components";

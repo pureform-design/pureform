@@ -38,6 +38,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     markMenuGroupEdges,
+    playContainerTransform,
     presentProps,
     SEARCH_VIEW_ROOT_STYLE,
     followTriggerWidth,
@@ -80,6 +81,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type {
@@ -92,7 +94,7 @@ import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
-import { useDirection } from "../provider";
+import { useComponentState, useDirection } from "../provider";
 import { SearchBar } from "../search-bar";
 import { Separator } from "../separator";
 
@@ -125,6 +127,7 @@ interface SearchViewContextValue {
     readonly sources: ItemInteractionSources;
     readonly positioner: RefObject<HTMLElement | null>;
     readonly trigger: RefObject<HTMLElement | null>;
+    readonly setSurface: (element: HTMLElement | null) => void;
     readonly label: string;
     readonly disabled: boolean | undefined;
     readonly setInput: (element: HTMLElement | null) => void;
@@ -278,12 +281,18 @@ function Root(props: SearchViewRootProps): ReactNode {
     };
     const positioner = useRef<HTMLElement | null>(null);
     const triggerRef = useRef<HTMLElement | null>(null);
+    const surfaceRef = useRef<HTMLElement | null>(null);
+    const setSurface = useCallback((element: HTMLElement | null) => {
+        surfaceRef.current = element;
+    }, []);
+    const { registry } = useComponentState();
     const presence = usePresence(viewApi.open, (surface) =>
         positioner.current
             ? stackPositioner(positioner.current, surface)
             : undefined,
     );
-    // A dropped view is as wide as the bar, which may stop short of Root.
+    // A dropped view is as wide as the bar, which may stop short of Root. Size and position it
+    // before measuring the container transform so `dx`/`sx` reflect the final resting bounds.
     const dropped = props.variant === "docked" || props.variant === "contained";
     useLayoutEffect(() => {
         if (!dropped || !presence.present) return;
@@ -293,6 +302,29 @@ function Root(props: SearchViewRootProps): ReactNode {
             ? followTriggerWidth(trigger, placed)
             : undefined;
     }, [dropped, presence.present]);
+    const reducedMotion = useReducedMotion();
+    // Morph the surface from the search bar trigger on open using M3 Expressive springs.
+    useLayoutEffect(() => {
+        if (!viewApi.open || reducedMotion) return;
+        const from = triggerRef.current;
+        const target = surfaceRef.current;
+        if (!from || !target) return;
+        const rect = from.getBoundingClientRect();
+        const animation = playContainerTransform({
+            from: {
+                x: rect.left,
+                y: rect.top,
+                width: rect.width,
+                height: rect.height,
+            },
+            target,
+            registry,
+            role: "spatialDefault",
+            fade: false,
+            reducedMotion,
+        });
+        return () => animation.cancel();
+    }, [viewApi.open, registry, reducedMotion]);
     const scope = useComponent(searchViewOverlayAnatomy, {
         selection: searchViewSelection(props),
         testId: props.testId as TestIdOverride<PartName<Anatomy>> | undefined,
@@ -333,6 +365,7 @@ function Root(props: SearchViewRootProps): ReactNode {
                 sources,
                 positioner,
                 trigger: triggerRef,
+                setSurface,
                 label: searchViewLabel(props),
                 disabled: props.disabled,
                 setInput,
@@ -417,10 +450,17 @@ function Positioner({ unstyled, ...props }: SearchViewPartProps): ReactNode {
 
 /** The view's surface, a modal dialog. It stays while its exit animation runs. */
 function Surface({ unstyled, ...props }: SearchViewPartProps): ReactNode {
-    const { scope, view, presence } = context.use("Surface");
+    const { scope, view, presence, setSurface } = context.use("Surface");
+    const attachSurface = useCallback(
+        (node: HTMLElement | null) => {
+            setSurface(node);
+            presence.ref(node);
+        },
+        [presence, setSurface],
+    );
     return scope.render("surface", {
         element: "div",
-        ref: presence.ref,
+        ref: attachSurface,
         machine: presentProps(view.getContentProps(), presence.present),
         unstyled,
         props,

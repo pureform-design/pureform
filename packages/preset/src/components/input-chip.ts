@@ -35,7 +35,6 @@ import type { MaterialDensity } from "@pureform/theme";
 import { INDICATION_TOKENS, stateLayer } from "../state-layer";
 import { chipShape } from "./chip";
 import {
-    DEFAULT_GROUP,
     colorVariant,
     componentTokens,
     cornerMorphTokens,
@@ -139,7 +138,7 @@ export const createInputChip = <
     densities: Densities<D> = defaultDensities(),
 ) =>
     variantsOf<{
-        selectedColor: G | typeof DEFAULT_GROUP;
+        selectedColor: G | "secondary";
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -210,14 +209,18 @@ export const createInputChip = <
                     ...cornerMorphVariants("square"),
                     // A group points the selected colors, which the root and the icons read, at
                     // its container roles.
-                    selectedColor: colorVariant(groups, (g) => ({
-                        root: {
-                            tokens: {
-                                selectedContainer: g.container,
-                                selectedContent: g.onContainer,
+                    selectedColor: colorVariant(
+                        groups,
+                        (g) => ({
+                            root: {
+                                tokens: {
+                                    selectedContainer: g.container,
+                                    selectedContent: g.onContainer,
+                                },
                             },
-                        },
-                    })),
+                        }),
+                        "secondary",
+                    ),
                     density: densityVariant(densities, (offset) => ({
                         root: {
                             height: add(ref("height"), offset),
@@ -233,7 +236,7 @@ export const createInputChip = <
                 defaultVariants: {
                     corner: "square",
                     toggle: "false",
-                    selectedColor: DEFAULT_GROUP,
+                    selectedColor: "secondary",
                     density: "inherit",
                 },
             }),

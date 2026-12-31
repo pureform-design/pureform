@@ -63,10 +63,15 @@ import {
     Animated,
     Platform,
     Pressable,
+    StyleSheet,
     useWindowDimensions,
     View,
 } from "react-native";
-import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
+import type {
+    GestureResponderEvent,
+    LayoutChangeEvent,
+    ViewStyle,
+} from "react-native";
 
 import { Button } from "../button/button";
 import { iconParts } from "../icon-style";
@@ -482,21 +487,41 @@ const springing = (
 // moves, the rows lay out at their own width (in a view as wide as the window), which it measures.
 function DrillSize(props: {
     readonly level: string;
+    readonly minWidth?: ViewStyle["minWidth"];
+    readonly maxWidth?: ViewStyle["maxWidth"];
     readonly children: ReactNode;
 }): ReactNode {
     const spring = useSpatialSpring();
     const { width: windowWidth } = useWindowDimensions();
     // oxlint-disable-next-line react/refs -- an Animated value held in a ref for the component's life; it is never reassigned
     const size = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+    const innerRef = useRef<ComponentRef<typeof View>>(null);
     const natural = useRef({ width: 0, height: 0 });
     const pending = useRef(false);
+    const generation = useRef(0);
     const [moving, setMoving] = useState(false);
     const first = useRef(true);
+    const commitSize = (width: number, height: number) => {
+        if (!pending.current) return;
+        pending.current = false;
+        const prev = natural.current;
+        natural.current = { width, height };
+        if (!spring || (width === prev.width && height === prev.height)) {
+            setMoving(false);
+            return;
+        }
+        springing(size, { x: width, y: height }, spring).start(
+            ({ finished }) => {
+                if (finished) setMoving(false);
+            },
+        );
+    };
     useLayoutEffect(() => {
         if (first.current) {
             first.current = false;
             return;
         }
+        generation.current += 1;
         if (!spring || natural.current.height <= 0) return;
         size.stopAnimation();
         size.setValue({ x: natural.current.width, y: natural.current.height });
@@ -504,6 +529,42 @@ function DrillSize(props: {
         setMoving(true);
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs once per level or opening; the spring and Animated values are read as it runs
     }, [props.level]);
+    // If the new level has the exact same frame as the previous level, `onLayout` does not fire;
+    // measure after the frame commits so `moving` still clears and never leaves the wrapper clipped.
+    useEffect(() => {
+        if (!moving) return;
+        let cancelled = false;
+        const gen = generation.current;
+        const frame = requestAnimationFrame(() => {
+            if (cancelled || !pending.current || generation.current !== gen)
+                return;
+            const node = innerRef.current;
+            if (node && typeof node.measure === "function") {
+                node.measure((_, __, width, height) => {
+                    if (
+                        cancelled ||
+                        !pending.current ||
+                        generation.current !== gen
+                    )
+                        return;
+                    if (width > 0 || height > 0) {
+                        commitSize(width, height);
+                    } else {
+                        pending.current = false;
+                        setMoving(false);
+                    }
+                });
+            } else {
+                pending.current = false;
+                setMoving(false);
+            }
+        });
+        return () => {
+            cancelled = true;
+            cancelAnimationFrame(frame);
+        };
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs whenever a drill transition enters `moving`
+    }, [moving, props.level]);
     useEffect(() => () => size.stopAnimation(), [size]);
     return (
         <Animated.View
@@ -529,7 +590,16 @@ function DrillSize(props: {
                 }
             >
                 <View
+                    ref={innerRef}
                     collapsable={false}
+                    style={
+                        moving
+                            ? {
+                                  minWidth: props.minWidth,
+                                  maxWidth: props.maxWidth,
+                              }
+                            : undefined
+                    }
                     onLayout={(event: LayoutChangeEvent) => {
                         const { width, height } = event.nativeEvent.layout;
                         // At rest, the size it moves from next; moving, the new level's own.
@@ -537,14 +607,7 @@ function DrillSize(props: {
                             if (!moving) natural.current = { width, height };
                             return;
                         }
-                        if (!spring) return;
-                        pending.current = false;
-                        natural.current = { width, height };
-                        springing(size, { x: width, y: height }, spring).start(
-                            ({ finished }) => {
-                                if (finished) setMoving(false);
-                            },
-                        );
+                        commitSize(width, height);
                     }}
                 >
                     {props.children}
@@ -968,11 +1031,30 @@ function MenuImpl(
     );
     // A menu that may drill springs its height from level to level.
     const drills = (rows: ReactNode) =>
-        props.bare || props.submenu === "cascade" ? (
-            rows
-        ) : (
-            <DrillSize level={path.join("\u0000")}>{rows}</DrillSize>
-        );
+        props.bare || props.submenu === "cascade"
+            ? rows
+            : (() => {
+                  const effectiveRoot = StyleSheet.flatten(
+                      slot.style("root", props.bare ? undefined : s.root),
+                  );
+                  return (
+                      <DrillSize
+                          level={path.join("\u0000")}
+                          minWidth={
+                              typeof effectiveRoot?.minWidth === "number"
+                                  ? effectiveRoot.minWidth
+                                  : undefined
+                          }
+                          maxWidth={
+                              typeof effectiveRoot?.maxWidth === "number"
+                                  ? effectiveRoot.maxWidth
+                                  : undefined
+                          }
+                      >
+                          {rows}
+                      </DrillSize>
+                  );
+              })();
     const backNode = submenu
         ? item(
               {
