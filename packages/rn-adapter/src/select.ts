@@ -400,6 +400,20 @@ export const selectWithTransitions = (
                     frame.style[SCALE] !== undefined ||
                     frame.style.transform !== undefined,
             );
+            const isTwoAxisScale = (value: unknown): boolean =>
+                typeof value === "string" && /\s/.test(value.trim());
+            const expandTwoAxisScale = (value: Value): Value => {
+                if (typeof value === "number") return `${value} ${value}`;
+                if (typeof value === "string") {
+                    const trimmed = value.trim();
+                    if (trimmed && !/\s/.test(trimmed))
+                        return `${trimmed} ${trimmed}`;
+                }
+                return value;
+            };
+            const twoAxisScale =
+                isTwoAxisScale(style[SCALE]) ||
+                anim.frames.some((f) => isTwoAxisScale(f.style[SCALE]));
             // Keep base and keyframe transform arrays aligned at every index so `useKeyframes`
             // never merges two different transform properties into one RN transform object.
             if (hasBaseTransform && hasFrameTransform) {
@@ -418,12 +432,12 @@ export const selectWithTransitions = (
                 if (needRotate && style[ROTATE] === undefined) {
                     style[ROTATE] = "0deg";
                 }
-                if (needScale && style[SCALE] === undefined) {
-                    const twoAxisScale = anim.frames.some((f) => {
-                        const s = f.style[SCALE];
-                        return typeof s === "string" && /\s/.test(s.trim());
-                    });
-                    style[SCALE] = twoAxisScale ? "1 1" : "1";
+                if (needScale) {
+                    if (style[SCALE] === undefined) {
+                        style[SCALE] = twoAxisScale ? "1 1" : "1";
+                    } else if (twoAxisScale) {
+                        style[SCALE] = expandTwoAxisScale(style[SCALE]);
+                    }
                 }
             }
             animations[slot] = {
@@ -457,6 +471,11 @@ export const selectWithTransitions = (
                         ) {
                             frameStyle.transform = style.transform;
                         }
+                    }
+                    if (twoAxisScale && frameStyle[SCALE] !== undefined) {
+                        frameStyle[SCALE] = expandTwoAxisScale(
+                            frameStyle[SCALE],
+                        );
                     }
                     composeIndividualTransforms(frameStyle);
                     return {

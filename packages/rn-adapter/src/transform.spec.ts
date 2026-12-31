@@ -261,4 +261,49 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
             },
         ]);
     });
+
+    it("expands 1-axis base/frame scale to scaleX/scaleY when any stop uses 2-axis scale", () => {
+        const config = configWith(
+            {
+                scale: unitless(1),
+                animation: animation({
+                    name: "stretchX",
+                    duration: numeric(200, "ms"),
+                }),
+            },
+            {
+                keyframes: {
+                    stretchX: {
+                        from: { scale: literal("0.8 1") },
+                        to: { scale: unitless(1) },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        expect(selected.styles[""]?.transform).toEqual([
+            { scaleX: 1 },
+            { scaleY: 1 },
+        ]);
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    transform: [{ scaleX: 0.8 }, { scaleY: 1 }],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    transform: [{ scaleX: 1 }, { scaleY: 1 }],
+                },
+            },
+        ]);
+    });
 });
