@@ -571,4 +571,65 @@ describe("createSplitterRegistry (S21)", () => {
         expect(sizes[2]).toBeLessThanOrEqual(40);
         service.stop();
     });
+
+    it("reconciles controlled size collapse transitions only when parent accepts the update", () => {
+        const onCollapse = vi.fn();
+        const onExpand = vi.fn();
+        const onResize = vi.fn();
+        const panels = [
+            { id: "a", collapsible: true, collapsedSize: 0, minSize: 20 },
+            { id: "b", minSize: 20 },
+        ];
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-ctrl-collapse",
+                panels,
+                size: [0, 100],
+                onResize,
+                onCollapse,
+                onExpand,
+            },
+        });
+        service.start();
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(true);
+
+        // Proposing an expansion via setSize when parent rejects it must not emit onExpand
+        splitter.createApi(service).setSize([40, 60]);
+        expect(onResize).toHaveBeenCalledWith({
+            size: [40, 60],
+            resizeTriggerId: null,
+        });
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(true);
+        expect(onExpand).not.toHaveBeenCalled();
+
+        // When parent accepts the new controlled size, isPanelCollapsed updates and onExpand fires
+        service.updateProps({
+            id: "sp-ctrl-collapse",
+            panels,
+            size: [40, 60],
+            onResize,
+            onCollapse,
+            onExpand,
+        });
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(false);
+        expect(onExpand).toHaveBeenCalledTimes(1);
+        expect(onExpand).toHaveBeenLastCalledWith({
+            id: "a",
+            index: 0,
+            size: 40,
+        });
+
+        // Collapsing via controlled prop update emits onCollapse
+        service.updateProps({
+            id: "sp-ctrl-collapse",
+            panels,
+            size: [0, 100],
+            onResize,
+            onCollapse,
+            onExpand,
+        });
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(true);
+        expect(onCollapse).toHaveBeenCalledTimes(1);
+        service.stop();
+    });
 });

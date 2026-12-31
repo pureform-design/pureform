@@ -312,4 +312,50 @@ describe("connectSplitterWeb", () => {
         expect(registry.getActiveTriggers()).toHaveLength(0);
         vService.stop();
     });
+
+    it("preserves machine panel order in splitterRelease with mixed explicit and omitted orders", async () => {
+        const { splitterRelease } = await import("../splitter-release");
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-mixed-order",
+                panels: [
+                    { id: "a", order: 2, minSize: 10 },
+                    { id: "b", order: 3, minSize: 10 },
+                    {
+                        id: "c",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                ],
+                defaultSize: [40, 0, 60],
+            },
+        });
+        service.start();
+        const ordered = service.computed("orderedPanels");
+        expect(ordered.map((p) => p.id)).toEqual(["a", "c", "b"]);
+
+        const root = document.createElement("div");
+        root.getBoundingClientRect = () =>
+            ({ width: 1000, height: 100 }) as DOMRect;
+        for (const panel of ordered) {
+            const el = document.createElement("div");
+            el.setAttribute("data-part", "panel");
+            el.dataset.id = panel.id;
+            root.appendChild(el);
+        }
+        document.body.appendChild(root);
+
+        // Panel c is collapsed at index 1; releasing trigger "a:c" must preserve c's collapsed size
+        const released = splitterRelease({
+            root,
+            horizontal: true,
+            trigger: "a:c",
+            sizes: [40, 0, 60],
+            panels: ordered,
+            velocity: 0,
+        });
+        expect(released).toBeUndefined();
+        service.stop();
+    });
 });

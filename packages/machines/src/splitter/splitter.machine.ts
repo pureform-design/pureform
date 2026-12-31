@@ -277,11 +277,15 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
             defaultValue: false,
         }));
         const ordered = sortPanels(prop("panels"));
-        const initSizes = splitterInitialSizes(
-            ordered,
-            prop("defaultSize"),
-            room.get(),
-        );
+        const controlledInit = prop("size");
+        const initSizes =
+            controlledInit !== undefined
+                ? resolveSizes(ordered, controlledInit, room.get())
+                : splitterInitialSizes(
+                      ordered,
+                      prop("defaultSize"),
+                      room.get(),
+                  );
         return {
             size: bindable<number[]>(() => {
                 const panels = sortPanels(prop("panels"));
@@ -334,8 +338,15 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
     },
 
     refs({ prop }) {
+        const ordered = sortPanels(prop("panels"));
+        const controlledInit = prop("size");
+        const initSizes =
+            controlledInit !== undefined
+                ? resolveSizes(ordered, controlledInit, 0)
+                : splitterInitialSizes(ordered, prop("defaultSize"), 0);
         return {
-            panelIds: sortPanels(prop("panels")).map((p) => p.id),
+            panelIds: ordered.map((p) => p.id),
+            lastAcceptedSizes: [...initSizes],
             onDispose: null,
         };
     },
@@ -386,30 +397,24 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 const panels = sortPanels(prop("panels"));
                 const room = context.get("room");
                 const accepted = context.get("size");
-                const prevCollapsed = context.get("collapsedPanels");
-                const nextCollapsed = createCollapsedMap(prevCollapsed);
-                const limits = splitterLimits(panels, room);
-                for (let i = 0; i < panels.length; i++) {
-                    const panel = panels[i]!;
-                    if (!panel.collapsible) {
-                        delete nextCollapsed[panel.id];
-                        continue;
-                    }
-                    const cPct = collapsedPercent(panel, room);
-                    const cur = accepted[i] ?? 0;
-                    if (cur <= cPct + EPSILON) {
-                        if (!hasOwn(nextCollapsed, panel.id)) {
-                            nextCollapsed[panel.id] = Math.max(
-                                limits[i]!.min,
-                                cPct,
-                                10,
-                            );
-                        }
-                    } else {
-                        delete nextCollapsed[panel.id];
-                    }
+                const prevAccepted = refs.get("lastAcceptedSizes");
+                if (sizesEqual(prevAccepted, accepted)) return;
+                const { collapsedMap, collapseEvents, expandEvents } =
+                    reconcileCollapsedPanels(
+                        panels,
+                        prevAccepted,
+                        accepted,
+                        room,
+                        context.get("collapsedPanels"),
+                    );
+                refs.set("lastAcceptedSizes", [...accepted]);
+                context.set("collapsedPanels", collapsedMap);
+                for (const details of collapseEvents) {
+                    prop("onCollapse")?.(details);
                 }
-                context.set("collapsedPanels", nextCollapsed);
+                for (const details of expandEvents) {
+                    prop("onExpand")?.(details);
+                }
             },
         );
     },
@@ -635,7 +640,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 prop("onResizeStart")?.();
             },
 
-            moveDrag({ context, event, prop }) {
+            moveDrag({ context, event, prop, refs }) {
                 if (event.type !== "POINTER.MOVE") return;
                 const id = context.get("activeResizeId");
                 if (id === null) return;
@@ -731,6 +736,12 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 }
 
                 const currentSizes = context.get("size");
+                if (prop("size") !== undefined) {
+                    if (sizesEqual(currentSizes, next)) return;
+                    context.set("userResized", true);
+                    prop("onResize")?.({ size: next, resizeTriggerId: id });
+                    return;
+                }
                 const { collapsedMap, collapseEvents, expandEvents } =
                     reconcileCollapsedPanels(
                         panels,
@@ -748,6 +759,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 ) {
                     return;
                 }
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("collapsedPanels", collapsedMap);
                 context.set("userResized", true);
                 context.set("size", next);
@@ -777,7 +789,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 context.set("focusedId", null);
             },
 
-            keyboardMove({ context, event, prop }) {
+            keyboardMove({ context, event, prop, refs }) {
                 if (event.type !== "KEYBOARD.MOVE") return;
                 const panels = sortPanels(prop("panels"));
                 const room =
@@ -797,6 +809,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                             event.room,
                         );
                         if (!sizesEqual(context.get("size"), resolved)) {
+                            refs.set("lastAcceptedSizes", [...resolved]);
                             context.set("size", resolved);
                         }
                     }
@@ -812,6 +825,14 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     limits,
                 );
                 if (sizesEqual(current, next)) return;
+                if (prop("size") !== undefined) {
+                    context.set("userResized", true);
+                    prop("onResize")?.({
+                        size: next,
+                        resizeTriggerId: event.id,
+                    });
+                    return;
+                }
                 const { collapsedMap, collapseEvents, expandEvents } =
                     reconcileCollapsedPanels(
                         panels,
@@ -820,6 +841,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         room,
                         context.get("collapsedPanels"),
                     );
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("collapsedPanels", collapsedMap);
                 context.set("userResized", true);
                 context.set("size", next);
@@ -832,11 +854,19 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 }
             },
 
-            setSize({ context, event, prop }) {
+            setSize({ context, event, prop, refs }) {
                 if (event.type !== "SIZE.SET") return;
                 const current = context.get("size");
                 const next = [...event.size];
                 if (sizesEqual(current, next)) return;
+                if (prop("size") !== undefined) {
+                    context.set("userResized", true);
+                    prop("onResize")?.({
+                        size: next,
+                        resizeTriggerId: context.get("activeResizeId"),
+                    });
+                    return;
+                }
                 const panels = sortPanels(prop("panels"));
                 const room = context.get("room");
                 const { collapsedMap, collapseEvents, expandEvents } =
@@ -847,6 +877,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         room,
                         context.get("collapsedPanels"),
                     );
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("collapsedPanels", collapsedMap);
                 context.set("userResized", true);
                 context.set("size", next);
@@ -906,7 +937,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 }
             },
 
-            collapsePanel({ context, event, prop }) {
+            collapsePanel({ context, event, prop, refs }) {
                 if (event.type !== "PANEL.COLLAPSE") return;
                 const panels = sortPanels(prop("panels"));
                 const index = panels.findIndex((p) => p.id === event.id);
@@ -953,10 +984,17 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     return;
                 }
 
+                if (prop("size") !== undefined) {
+                    context.set("userResized", true);
+                    prop("onResize")?.({ size: next, resizeTriggerId: null });
+                    return;
+                }
+
                 const minPct = splitterPercent(panel.minSize, room, 0);
                 const nextCollapsed = createCollapsedMap(collapsedMap);
                 nextCollapsed[event.id] =
                     curSize > cPct ? curSize : Math.max(minPct, 10);
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("collapsedPanels", nextCollapsed);
                 context.set("userResized", true);
                 context.set("size", next);
@@ -964,7 +1002,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 prop("onCollapse")?.({ id: event.id, index, size: cPct });
             },
 
-            expandPanel({ context, event, prop }) {
+            expandPanel({ context, event, prop, refs }) {
                 if (event.type !== "PANEL.EXPAND") return;
                 const panels = sortPanels(prop("panels"));
                 const index = panels.findIndex((p) => p.id === event.id);
@@ -1013,8 +1051,15 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 next[index] = expandedSize;
                 next[siblingIndex] = siblingSize - actualDelta;
 
+                if (prop("size") !== undefined) {
+                    context.set("userResized", true);
+                    prop("onResize")?.({ size: next, resizeTriggerId: null });
+                    return;
+                }
+
                 const nextCollapsed = createCollapsedMap(collapsedMap);
                 delete nextCollapsed[event.id];
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("collapsedPanels", nextCollapsed);
                 context.set("userResized", true);
                 context.set("size", next);
@@ -1026,7 +1071,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 });
             },
 
-            resizePanel({ context, event, prop }) {
+            resizePanel({ context, event, prop, refs }) {
                 if (event.type !== "PANEL.RESIZE") return;
                 const panels = sortPanels(prop("panels"));
                 const index = panels.findIndex((p) => p.id === event.id);
@@ -1101,6 +1146,12 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
 
                 if (sizesEqual(current, next)) return;
 
+                if (prop("size") !== undefined) {
+                    context.set("userResized", true);
+                    prop("onResize")?.({ size: next, resizeTriggerId: null });
+                    return;
+                }
+
                 const { collapsedMap, collapseEvents, expandEvents } =
                     reconcileCollapsedPanels(
                         panels,
@@ -1110,6 +1161,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         context.get("collapsedPanels"),
                     );
 
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("collapsedPanels", collapsedMap);
                 context.set("userResized", true);
                 context.set("size", next);
@@ -1122,7 +1174,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 }
             },
 
-            resetSizes({ context, prop }) {
+            resetSizes({ context, prop, refs }) {
                 const panels = sortPanels(prop("panels"));
                 const room = context.get("room");
                 const next = splitterInitialSizes(
@@ -1130,6 +1182,17 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     prop("defaultSize"),
                     room,
                 );
+                if (prop("size") !== undefined) {
+                    context.set("userResized", false);
+                    if (!sizesEqual(context.get("size"), next)) {
+                        prop("onResize")?.({
+                            size: next,
+                            resizeTriggerId: null,
+                        });
+                    }
+                    return;
+                }
+                refs.set("lastAcceptedSizes", [...next]);
                 context.set("userResized", false);
                 context.set(
                     "collapsedPanels",
