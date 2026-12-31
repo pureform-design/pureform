@@ -174,4 +174,69 @@ describe("binding-web flip helpers", () => {
         expect(retarget?.delta.dy).toBeCloseTo(0);
         expect(retarget?.delta.sx).toBeCloseTo(140 / 80);
     });
+
+    it("does not double-count viewport scroll via document.scrollingElement", () => {
+        const style: Record<string, string> = {};
+        const mockWindow = { scrollX: 0, scrollY: 0 };
+        const htmlEl = {
+            scrollLeft: 0,
+            scrollTop: 0,
+            parentElement: null,
+        };
+        const bodyEl = {
+            scrollLeft: 0,
+            scrollTop: 0,
+            parentElement: htmlEl,
+        };
+        const mockDoc = {
+            defaultView: mockWindow,
+            scrollingElement: htmlEl,
+            documentElement: htmlEl,
+        };
+        let layout = { left: 0, top: 300, width: 80, height: 56 };
+        let activeScaleX = 1;
+        const animate = vi.fn<() => Animation>(
+            () =>
+                ({
+                    finished: new Promise<void>(() => {}),
+                    cancel: () => {
+                        activeScaleX = 1;
+                        style.transform = "none";
+                    },
+                }) as unknown as Animation,
+        );
+        const el = {
+            style,
+            parentElement: bodyEl,
+            ownerDocument: mockDoc,
+            getBoundingClientRect: () => ({
+                left: layout.left - mockWindow.scrollX,
+                top: layout.top - mockWindow.scrollY,
+                width: layout.width * activeScaleX,
+                height: layout.height,
+            }),
+            animate,
+        } as unknown as HTMLElement;
+
+        const tracker = createFlipTracker({
+            role: "spatialDefault",
+            anchor: "top-left",
+        });
+
+        tracker.capture(el);
+        layout = { left: 0, top: 300, width: 200, height: 56 };
+        tracker.play(el);
+
+        // Scroll viewport by 100px (reflected on both window.scrollY and document.scrollingElement.scrollTop)
+        mockWindow.scrollY = 100;
+        htmlEl.scrollTop = 100;
+        activeScaleX = 0.7;
+        style.transform = "matrix(0.7, 0, 0, 1, 0, 0)";
+        layout = { left: 0, top: 300, width: 80, height: 56 };
+
+        const retarget = tracker.play(el);
+
+        expect(retarget?.delta.dy).toBeCloseTo(0);
+        expect(retarget?.delta.sx).toBeCloseTo(140 / 80);
+    });
 });

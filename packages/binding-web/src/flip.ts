@@ -143,13 +143,22 @@ const readScrollOffset = (
         element instanceof Element &&
         typeof getComputedStyle === "function" &&
         getComputedStyle(element).position === "fixed";
-    let x = fixed || typeof window === "undefined" ? 0 : window.scrollX;
-    let y = fixed || typeof window === "undefined" ? 0 : window.scrollY;
+    const doc =
+        element.ownerDocument ??
+        (typeof document !== "undefined" ? document : null);
+    const win =
+        doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
+    let x = fixed || !win ? 0 : win.scrollX;
+    let y = fixed || !win ? 0 : win.scrollY;
     if (!fixed) {
+        const scrollingElement = doc?.scrollingElement ?? null;
+        const documentElement = doc?.documentElement ?? null;
         let node = element.parentElement;
         while (node) {
-            x += node.scrollLeft;
-            y += node.scrollTop;
+            if (node !== scrollingElement && node !== documentElement) {
+                x += node.scrollLeft;
+                y += node.scrollTop;
+            }
             node = node.parentElement;
         }
     }
