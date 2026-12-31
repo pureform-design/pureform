@@ -6,6 +6,7 @@ export function connect(service: TooltipService): TooltipApi {
     return {
         open,
         currentPlacement: service.context.get("currentPlacement"),
+        triggerValue: service.context.get("triggerValue"),
         setOpen(next: boolean) {
             if (next) {
                 if (service.state.hasTag("open")) return;
@@ -13,6 +14,17 @@ export function connect(service: TooltipService): TooltipApi {
             } else {
                 if (service.state.get() === "closed") return;
                 service.send({ type: "CLOSE" });
+            }
+        },
+        setTriggerValue(value: string | null) {
+            service.send({ type: "TRIGGER_VALUE.SET", value });
+        },
+        reposition(options) {
+            if (options?.placement) {
+                service.send({
+                    type: "POSITIONING.SET",
+                    placement: options.placement,
+                });
             }
         },
         openTooltip() {

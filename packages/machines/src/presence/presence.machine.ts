@@ -22,6 +22,9 @@ export const machine: PresenceMachine = createMachine<PresenceSchema>({
             present: bindable<boolean>(() => ({
                 defaultValue: prop("present"),
             })),
+            initial: bindable<boolean>(() => ({
+                defaultValue: false,
+            })),
         };
     },
 
@@ -33,6 +36,9 @@ export const machine: PresenceMachine = createMachine<PresenceSchema>({
                 const prev = context.get("present");
                 if (next === prev) return;
                 context.set("present", next);
+                if (!context.get("initial")) {
+                    context.set("initial", true);
+                }
                 send({ type: "PRESENT.CHANGED", present: next });
             },
         );
@@ -56,6 +62,9 @@ export const machine: PresenceMachine = createMachine<PresenceSchema>({
                         target: "unmountSuspended",
                     },
                 ],
+                "ENTER.COMPLETE": {
+                    actions: ["invokeOnEnterComplete"],
+                },
                 UNMOUNT: {
                     target: "unmounted",
                     actions: ["invokeOnExitComplete"],
@@ -101,6 +110,9 @@ export const machine: PresenceMachine = createMachine<PresenceSchema>({
             },
         },
         actions: {
+            invokeOnEnterComplete({ prop }) {
+                prop("onEnterComplete")?.();
+            },
             invokeOnExitComplete({ prop }) {
                 prop("onExitComplete")?.();
             },

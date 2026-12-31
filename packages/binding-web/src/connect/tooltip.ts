@@ -5,6 +5,7 @@ import type {
     TooltipApi,
     TooltipPositioningOptions,
     TooltipService,
+    TooltipTriggerProps,
 } from "@pureform/machines/tooltip";
 import { connect as createTooltipApi } from "@pureform/machines/tooltip";
 
@@ -17,7 +18,9 @@ import {
 
 export interface TooltipWebApi extends TooltipApi {
     readonly reposition: (options?: Partial<TooltipPositioningOptions>) => void;
-    readonly getTriggerProps: () => Record<string, unknown>;
+    readonly getTriggerProps: (
+        props?: TooltipTriggerProps,
+    ) => Record<string, unknown>;
     readonly getPositionerProps: () => Record<string, unknown>;
     readonly getContentProps: () => Record<string, unknown>;
     readonly getArrowProps: () => Record<string, unknown>;
@@ -27,13 +30,15 @@ export interface TooltipWebApi extends TooltipApi {
 interface TooltipController {
     service: TooltipService;
     triggerEl: HTMLElement | null;
+    triggerEls: Map<string, HTMLElement>;
     positionerEl: HTMLElement | null;
     contentEl: HTMLElement | null;
     arrowEl: HTMLElement | null;
     pointerDown: boolean;
     activeCleanup: (() => void) | null;
     positionCleanup: (() => void) | null;
-    readonly setTriggerEl: (el: HTMLElement | null) => void;
+    readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
+    readonly getActiveTriggerEl: () => HTMLElement | null;
     readonly setPositionerEl: (el: HTMLElement | null) => void;
     readonly setContentEl: (el: HTMLElement | null) => void;
     readonly setArrowEl: (el: HTMLElement | null) => void;
@@ -61,6 +66,7 @@ function getController(service: TooltipService): TooltipController {
         return JSON.stringify([
             pos.placement ?? "top",
             svc.prop("dir"),
+            svc.context.get("triggerValue"),
             pos.strategy,
             pos.gutter ?? 8,
             pos.offset,
@@ -89,7 +95,7 @@ function getController(service: TooltipService): TooltipController {
         lastPositioningKey = positioningKeyFor(svc, overrides);
         ctrl!.positionCleanup = trackFloatingPosition(
             {
-                getAnchor: () => ctrl!.triggerEl,
+                getAnchor: () => ctrl!.getActiveTriggerEl(),
                 getPositioner: () => ctrl!.positionerEl,
                 getContent: () => ctrl!.contentEl,
                 getArrow: () => ctrl!.arrowEl,
@@ -117,16 +123,34 @@ function getController(service: TooltipService): TooltipController {
     ctrl = {
         service,
         triggerEl: null,
+        triggerEls: new Map(),
         positionerEl: null,
         contentEl: null,
         arrowEl: null,
         pointerDown: false,
         activeCleanup: null,
         positionCleanup: null,
-        setTriggerEl(el) {
+        setTriggerEl(el, value) {
+            if (value !== undefined) {
+                if (el) {
+                    ctrl!.triggerEls.set(value, el);
+                } else {
+                    ctrl!.triggerEls.delete(value);
+                }
+                ctrl!.sync();
+                return;
+            }
             if (ctrl!.triggerEl === el) return;
             ctrl!.triggerEl = el;
             ctrl!.sync();
+        },
+        getActiveTriggerEl() {
+            const tv = ctrl!.service.context.get("triggerValue");
+            if (tv !== null) {
+                const byValue = ctrl!.triggerEls.get(tv);
+                if (byValue) return byValue;
+            }
+            return ctrl!.triggerEl;
         },
         setPositionerEl(el) {
             if (ctrl!.positionerEl === el) return;
@@ -155,7 +179,8 @@ function getController(service: TooltipService): TooltipController {
             const isOpen = state === "open" || state === "closing";
             const isActive = state === "opening" || isOpen;
 
-            if (!isOpen || !ctrl!.positionerEl || !ctrl!.triggerEl) {
+            const activeTrigger = ctrl!.getActiveTriggerEl();
+            if (!isOpen || !ctrl!.positionerEl || !activeTrigger) {
                 ctrl!.positionCleanup?.();
                 ctrl!.positionCleanup = null;
                 lastPositioningKey = null;
@@ -166,7 +191,7 @@ function getController(service: TooltipService): TooltipController {
                 }
             }
 
-            if (!isActive || (!ctrl!.triggerEl && !ctrl!.contentEl)) {
+            if (!isActive || (!activeTrigger && !ctrl!.contentEl)) {
                 ctrl!.activeCleanup?.();
                 ctrl!.activeCleanup = null;
                 return;
@@ -175,14 +200,17 @@ function getController(service: TooltipService): TooltipController {
             if (ctrl!.activeCleanup) return;
 
             const doc =
-                ctrl!.triggerEl?.ownerDocument ??
+                activeTrigger?.ownerDocument ??
                 ctrl!.contentEl?.ownerDocument ??
                 (typeof document !== "undefined" ? document : null);
             if (!doc) return;
 
             const unregisterLayer = registerOverlayLayer(doc, {
                 getContent: () => ctrl!.contentEl,
-                getExcludeElements: () => [ctrl!.triggerEl],
+                getExcludeElements: () => [
+                    ctrl!.triggerEl,
+                    ...ctrl!.triggerEls.values(),
+                ],
                 closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                 closeOnInteractOutside: () => false,
                 onDismiss: () => {
@@ -221,7 +249,17 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
     const id = service.prop("id");
     const ids = service.prop("ids");
 
-    const triggerId = ids?.trigger ?? `tooltip:${id}:trigger`;
+    const resolveTriggerId = (value?: string) => {
+        if (typeof ids?.trigger === "function") {
+            return ids.trigger(value ?? "");
+        }
+        if (value !== undefined) {
+            return ids?.trigger
+                ? `${ids.trigger}:${value}`
+                : `tooltip:${id}:trigger:${value}`;
+        }
+        return ids?.trigger ?? `tooltip:${id}:trigger`;
+    };
     const positionerId = ids?.positioner ?? `tooltip:${id}:positioner`;
     const contentId = ids?.content ?? `tooltip:${id}:content`;
     const arrowId = ids?.arrow ?? `tooltip:${id}:arrow`;
@@ -232,21 +270,33 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
     return {
         ...api,
 
+        setTriggerValue(value: string | null) {
+            api.setTriggerValue(value);
+            ctrl.sync();
+        },
+
         reposition(options) {
             ctrl.reposition(options);
         },
 
-        getTriggerProps() {
+        getTriggerProps(props?: TooltipTriggerProps) {
+            const value = props?.value;
+            const current =
+                value === undefined
+                    ? api.open
+                    : api.open && api.triggerValue === value;
             return {
-                id: triggerId,
-                "aria-describedby": api.open ? contentId : undefined,
-                "data-state": dataState,
+                id: resolveTriggerId(value),
+                "aria-describedby": current ? contentId : undefined,
+                "data-state": current ? "open" : "closed",
+                "data-current": current ? "" : undefined,
+                "data-value": value,
                 "data-scope": "tooltip",
                 "data-part": "trigger",
                 onPointerMove(event: PointerEvent) {
                     if (event.pointerType === "touch") return;
                     if (service.prop("disabled")) return;
-                    service.send({ type: "POINTER_ENTER" });
+                    service.send({ type: "POINTER_ENTER", value });
                     ctrl.sync();
                 },
                 onPointerLeave(event: PointerEvent) {
@@ -270,7 +320,7 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
                 onFocus() {
                     if (ctrl.pointerDown) return;
                     if (service.prop("disabled")) return;
-                    service.send({ type: "FOCUS" });
+                    service.send({ type: "FOCUS", value });
                     ctrl.sync();
                 },
                 onBlur() {
@@ -278,7 +328,7 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
                     service.send({ type: "BLUR" });
                     ctrl.sync();
                 },
-                ref: ctrl.setTriggerEl,
+                ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),
             };
         },
 
@@ -305,6 +355,7 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
             return {
                 id: contentId,
                 role: "tooltip",
+                "aria-label": service.prop("aria-label"),
                 hidden: !api.open,
                 "data-state": dataState,
                 "data-placement": placement,

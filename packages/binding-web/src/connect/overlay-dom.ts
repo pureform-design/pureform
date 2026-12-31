@@ -1,8 +1,20 @@
 // Shared, zero-Zag DOM overlay helpers for dialog, popover, and tooltip connectors.
 
 import type { PartRegistry } from "@pureform/fsm-core";
-import { createWebDismissLayer } from "@pureform/fsm-web";
+import {
+    createWebDismissLayer,
+    isInsideDismissableBranch,
+    isNodeInDismissableBranch,
+    isTopDismissLayer,
+    registerDismissableBranch,
+} from "@pureform/fsm-web";
 import type { PopoverPositioningOptions } from "@pureform/machines/popover";
+
+export {
+    isInsideDismissableBranch,
+    isNodeInDismissableBranch,
+    registerDismissableBranch,
+};
 
 export type OverlayPlacement = NonNullable<
     PopoverPositioningOptions["placement"]
@@ -157,20 +169,148 @@ export function hideBackgroundElements(keepVisible: Element): () => void {
 export interface OverlayLayerConfig {
     readonly getContent: () => Element | null;
     readonly getExcludeElements?: () => readonly (Element | null)[];
+    readonly getPersistentElements?:
+        | (() => readonly (() => unknown)[] | undefined)
+        | undefined;
     readonly closeOnEscape: () => boolean;
     readonly closeOnInteractOutside: () => boolean;
     readonly blockOutsidePointer?: () => boolean;
-    readonly onEscapeKeyDown?: (event: OverlayDismissEvent) => void;
+    readonly onEscapeKeyDown?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
+    readonly onPointerDownOutside?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
     readonly onInteractOutside?: (event: OverlayDismissEvent) => void;
-    readonly onDismiss: () => void;
+    readonly onRequestDismiss?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
+    readonly onDismiss: (
+        reason?: "escape" | "pointer-outside" | "focus-outside",
+    ) => void;
 }
 
-const EXCLUDE_PART_NAMES = [
-    "exclude:0",
-    "exclude:1",
-    "exclude:2",
-    "exclude:3",
-] as const;
+const overlayLayerStacks = new WeakMap<Document, OverlayLayerConfig[]>();
+interface PointerDismissGuard {
+    inPress: boolean;
+    timer: ReturnType<typeof setTimeout> | null;
+    cleanupListeners: (() => void) | null;
+}
+
+const docPointerDismissGuards = new WeakMap<Document, PointerDismissGuard>();
+
+function clearPointerDismissGuard(doc: Document): void {
+    const guard = docPointerDismissGuards.get(doc);
+    if (!guard) return;
+    if (guard.timer !== null) clearTimeout(guard.timer);
+    guard.cleanupListeners?.();
+    docPointerDismissGuards.delete(doc);
+}
+
+function beginPointerDismissGuard(doc: Document): void {
+    clearPointerDismissGuard(doc);
+    const guard: PointerDismissGuard = {
+        inPress: true,
+        timer: null,
+        cleanupListeners: null,
+    };
+
+    const scheduleClear = () => {
+        guard.inPress = false;
+        guard.cleanupListeners?.();
+        guard.cleanupListeners = null;
+        if (guard.timer !== null) clearTimeout(guard.timer);
+        guard.timer = setTimeout(() => {
+            if (docPointerDismissGuards.get(doc) === guard) {
+                docPointerDismissGuards.delete(doc);
+            }
+        }, 0);
+    };
+
+    const onKeyDown = () => {
+        clearPointerDismissGuard(doc);
+    };
+
+    const endEvents = [
+        "pointerup",
+        "pointercancel",
+        "touchend",
+        "touchcancel",
+    ] as const;
+    for (const type of endEvents) {
+        doc.addEventListener(type, scheduleClear, true);
+    }
+    doc.addEventListener("keydown", onKeyDown, true);
+
+    guard.cleanupListeners = () => {
+        for (const type of endEvents) {
+            doc.removeEventListener(type, scheduleClear, true);
+        }
+        doc.removeEventListener("keydown", onKeyDown, true);
+    };
+
+    // Safety fallback if a synthetic pointerdown never dispatches pointerup.
+    guard.timer = setTimeout(() => {
+        if (docPointerDismissGuards.get(doc) === guard) {
+            clearPointerDismissGuard(doc);
+        }
+    }, 500);
+
+    docPointerDismissGuards.set(doc, guard);
+}
+
+function isElementInDocument(value: unknown, doc: Document): value is Element {
+    if (!value || typeof value !== "object") return false;
+    const docElemCtor = doc.defaultView?.Element;
+    if (docElemCtor && value instanceof docElemCtor) return true;
+    if (typeof Element !== "undefined" && value instanceof Element) return true;
+    const ownerElemCtor = (value as { ownerDocument?: Document }).ownerDocument
+        ?.defaultView?.Element;
+    return Boolean(ownerElemCtor && value instanceof ownerElemCtor);
+}
+
+export function isTargetInPersistentElements(
+    doc: Document,
+    target: Node | null,
+    persistentFns: readonly (() => unknown)[] | undefined,
+): boolean {
+    if (!target || !persistentFns || persistentFns.length === 0) return false;
+    for (const fn of persistentFns) {
+        try {
+            const el = fn();
+            if (isElementInDocument(el, doc) && el.contains(target)) {
+                return true;
+            }
+        } catch {
+            // ignore faulty persistent element getter
+        }
+    }
+    return false;
+}
+
+function getAllExcludedElements(
+    doc: Document,
+    config: OverlayLayerConfig,
+): readonly (Element | null)[] {
+    const base = config.getExcludeElements?.() ?? [];
+    const persistentFns = config.getPersistentElements?.();
+    if (!persistentFns || persistentFns.length === 0) return base;
+    const out: (Element | null)[] = [...base];
+    for (const fn of persistentFns) {
+        try {
+            const el = fn();
+            if (isElementInDocument(el, doc)) {
+                out.push(el);
+            }
+        } catch {
+            // ignore faulty persistent element getter
+        }
+    }
+    return out;
+}
 
 function eventHitsElement(el: Element | null, event: Event): boolean {
     if (!el) return false;
@@ -179,16 +319,24 @@ function eventHitsElement(el: Element | null, event: Event): boolean {
     return event.target instanceof Node ? el.contains(event.target) : false;
 }
 
-function isInsideConfig(config: OverlayLayerConfig, event: Event): boolean {
+function isInsideConfig(
+    doc: Document,
+    config: OverlayLayerConfig,
+    event: Event,
+): boolean {
+    if (isInsideDismissableBranch(doc, event)) return true;
     if (eventHitsElement(config.getContent(), event)) return true;
-    const excludes = config.getExcludeElements?.() ?? [];
+    const excludes = getAllExcludedElements(doc, config);
     for (const el of excludes) {
         if (eventHitsElement(el, event)) return true;
     }
     return false;
 }
 
-function createDynamicPartRegistry(config: OverlayLayerConfig): PartRegistry {
+function createDynamicPartRegistry(
+    doc: Document,
+    config: OverlayLayerConfig,
+): PartRegistry {
     return {
         bind() {},
         unbind() {},
@@ -198,8 +346,8 @@ function createDynamicPartRegistry(config: OverlayLayerConfig): PartRegistry {
             }
             if (part.startsWith("exclude:")) {
                 const idx = Number(part.slice(8));
-                const excludes = config.getExcludeElements?.();
-                return (excludes?.[idx] as E | null | undefined) ?? null;
+                const excludes = getAllExcludedElements(doc, config);
+                return (excludes[idx] as E | null | undefined) ?? null;
             }
             return null;
         },
@@ -217,32 +365,82 @@ export function registerOverlayLayer(
     config: OverlayLayerConfig,
 ): () => void {
     let active = true;
-    const parts = createDynamicPartRegistry(config);
+    let stack = overlayLayerStacks.get(doc);
+    if (!stack) {
+        stack = [];
+        overlayLayerStacks.set(doc, stack);
+    }
+    stack.push(config);
+
+    const parts = createDynamicPartRegistry(doc, config);
     const dismiss = createWebDismissLayer(parts, () => doc);
+
+    const isTopLayer = () => {
+        const current = overlayLayerStacks.get(doc);
+        return (
+            current !== undefined &&
+            current[current.length - 1] === config &&
+            isTopDismissLayer(doc, parts)
+        );
+    };
+
     const unregister = dismiss.register({
         part: "content",
-        excludeParts: EXCLUDE_PART_NAMES,
         closeOnEscape: true,
+        shouldCloseOnEscape: () =>
+            config.closeOnEscape() || config.onEscapeKeyDown !== undefined,
         closeOnInteractOutside: true,
+        isInside: (event) => isInsideConfig(doc, config, event),
         onEscape() {
             const dismissEvent = createOverlayDismissEvent();
             config.onEscapeKeyDown?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
             if (!config.closeOnEscape()) return;
-            config.onDismiss();
+            config.onRequestDismiss?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
+            config.onDismiss("escape");
         },
         onInteractOutside() {
+            beginPointerDismissGuard(doc);
             const dismissEvent = createOverlayDismissEvent();
+            config.onPointerDownOutside?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
             config.onInteractOutside?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
             if (!config.closeOnInteractOutside()) return;
-            config.onDismiss();
+            config.onRequestDismiss?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
+            config.onDismiss("pointer-outside");
         },
     });
 
+    const onFocusIn = (event: FocusEvent) => {
+        if (!active || docPointerDismissGuards.has(doc) || !isTopLayer()) {
+            return;
+        }
+        const content = config.getContent();
+        if (!content || !content.isConnected) return;
+        if (isInsideConfig(doc, config, event)) return;
+        const dismissEvent = createOverlayDismissEvent();
+        config.onFocusOutside?.(dismissEvent);
+        if (dismissEvent.defaultPrevented) return;
+        config.onInteractOutside?.(dismissEvent);
+        if (dismissEvent.defaultPrevented) return;
+        if (!config.closeOnInteractOutside()) return;
+        config.onRequestDismiss?.(dismissEvent);
+        if (dismissEvent.defaultPrevented) return;
+        config.onDismiss("focus-outside");
+    };
+    const trackFocusOutside =
+        config.onFocusOutside !== undefined ||
+        config.onRequestDismiss !== undefined;
+    if (trackFocusOutside) {
+        doc.addEventListener("focusin", onFocusIn, true);
+    }
+
     const blockPointer = (event: Event) => {
         if (!active || !config.blockOutsidePointer?.()) return;
-        if (isInsideConfig(config, event)) return;
+        if (isInsideConfig(doc, config, event)) return;
         event.preventDefault();
         event.stopPropagation();
     };
@@ -262,7 +460,16 @@ export function registerOverlayLayer(
 
     return () => {
         active = false;
+        const current = overlayLayerStacks.get(doc);
+        if (current) {
+            const idx = current.lastIndexOf(config);
+            if (idx !== -1) current.splice(idx, 1);
+            if (current.length === 0) overlayLayerStacks.delete(doc);
+        }
         unregister();
+        if (trackFocusOutside) {
+            doc.removeEventListener("focusin", onFocusIn, true);
+        }
         if (config.blockOutsidePointer) {
             for (const type of blockedEvents) {
                 doc.removeEventListener(type, blockPointer, true);
@@ -373,6 +580,7 @@ export function manageOverlayFocus(
 ): () => void {
     const doc = container.ownerDocument;
     const previouslyFocused = getDeepActiveElement(doc) as HTMLElement | null;
+    const initialFallback = options.fallbackRestoreEl?.() ?? null;
     const trapEntry: FocusTrapEntry | null = options.trap
         ? { container, doc }
         : null;
@@ -481,7 +689,12 @@ export function manageOverlayFocus(
             return;
         }
         const fallback = options.fallbackRestoreEl?.();
-        if (
+        const switchedTrigger = Boolean(
+            fallback && fallback !== initialFallback,
+        );
+        if (switchedTrigger && canRestoreTo(fallback)) {
+            fallback.focus({ preventScroll: true });
+        } else if (
             previouslyFocused &&
             previouslyFocused !== doc.body &&
             canRestoreTo(previouslyFocused)

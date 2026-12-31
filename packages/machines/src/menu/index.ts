@@ -1,17 +1,21 @@
 export { createApi, createApi as connect } from "./menu.api";
 export { machine } from "./menu.machine";
 export type {
+    MenuAnchorPointChangeDetails as AnchorPointChangeDetails,
     MenuApi as Api,
     MenuContext,
     MenuContextTriggerProps as ContextTriggerProps,
+    MenuDismissEvent as DismissEvent,
     MenuElementIds as ElementIds,
     MenuEvent,
     MenuHighlightChangeDetails as HighlightChangeDetails,
     MenuItemGroupLabelProps as ItemGroupLabelProps,
     MenuItemGroupProps as ItemGroupProps,
+    MenuItemListenerProps as ItemListenerProps,
     MenuItemProps as ItemProps,
     MenuItemState as ItemState,
     MenuMachine as Machine,
+    MenuNavigateDetails as NavigateDetails,
     MenuOpenChangeDetails as OpenChangeDetails,
     MenuOptionItemProps as OptionItemProps,
     MenuOptionItemState as OptionItemState,
@@ -20,7 +24,11 @@ export type {
     MenuProps as Props,
     MenuSchema as Schema,
     MenuSelectDetails as SelectDetails,
+    MenuSelectDetails as SelectionDetails,
+    MenuSelectionModifiers as SelectionModifiers,
     MenuService as Service,
+    MenuTriggerProps as TriggerProps,
+    MenuTriggerValueChangeDetails as TriggerValueChangeDetails,
 } from "./menu.types";
 
 /** Whether a key press asks for the context menu: the context menu key, or Shift+F10. */

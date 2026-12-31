@@ -12,6 +12,7 @@ import type {
 } from "@pureform/machines/toast";
 
 import type { WebNormalizeProps } from "./button";
+import { registerDismissableBranch } from "./overlay-dom";
 
 type Direction = "ltr" | "rtl";
 
@@ -79,11 +80,117 @@ function groupPlacementStyle(
     return style;
 }
 
+interface ToastGroupController<T = unknown> {
+    service: ToastGroupService<T>;
+    element: HTMLElement | null;
+    lastFocusedEl: HTMLElement | null;
+    cleanup: (() => void) | null;
+    readonly groupRef: (el: HTMLElement | null) => void;
+    moveFocusOnDismiss: () => void;
+}
+
+const groupControllers = new WeakMap<object, ToastGroupController<unknown>>();
+
+function matchesHotkey(
+    event: KeyboardEvent,
+    hotkey: readonly string[],
+): boolean {
+    if (hotkey.length === 0) return false;
+    return hotkey.every((key) => {
+        if (key === "altKey") return event.altKey;
+        if (key === "ctrlKey") return event.ctrlKey;
+        if (key === "metaKey") return event.metaKey;
+        if (key === "shiftKey") return event.shiftKey;
+        return event.code === key || event.key === key;
+    });
+}
+
+function getGroupController<T>(
+    service: ToastGroupService<T>,
+): ToastGroupController<unknown> {
+    const key = (service as { readonly refs?: object }).refs ?? service;
+    const existing = groupControllers.get(key);
+    if (existing) {
+        existing.service = service as ToastGroupService<unknown>;
+        return existing;
+    }
+
+    const entry: ToastGroupController<unknown> = {
+        service: service as ToastGroupService<unknown>,
+        element: null,
+        lastFocusedEl: null,
+        cleanup: null,
+        moveFocusOnDismiss() {
+            const el = entry.element;
+            if (!el) return;
+            const doc = el.ownerDocument;
+            if (doc.activeElement && el.contains(doc.activeElement)) {
+                const remaining = entry.service
+                    .prop("store")
+                    .getVisibleToasts()
+                    .filter((t) => !t.dismissing);
+                if (
+                    remaining.length === 0 &&
+                    entry.lastFocusedEl?.isConnected
+                ) {
+                    entry.lastFocusedEl.focus();
+                    entry.lastFocusedEl = null;
+                }
+            }
+        },
+        groupRef(el: HTMLElement | null) {
+            if (entry.element === el) return;
+            entry.cleanup?.();
+            entry.cleanup = null;
+            entry.element = el;
+            if (!el) return;
+
+            const doc = el.ownerDocument;
+            const unregisterBranch = registerDismissableBranch(el);
+
+            const onKeyDown = (event: KeyboardEvent) => {
+                if (event.defaultPrevented) return;
+                const hotkey = entry.service.prop("hotkey");
+                if (!matchesHotkey(event, hotkey)) return;
+                const hasVisibleToast = entry.service.context
+                    .get("toasts")
+                    .some((t) => !t.dismissing);
+                if (!hasVisibleToast) return;
+                event.preventDefault();
+                if (
+                    doc.activeElement instanceof HTMLElement &&
+                    !el.contains(doc.activeElement)
+                ) {
+                    entry.lastFocusedEl = doc.activeElement;
+                }
+                el.focus();
+            };
+
+            const unsubscribeStore = entry.service
+                .prop("store")
+                .subscribe(() => {
+                    entry.moveFocusOnDismiss();
+                });
+
+            doc.addEventListener("keydown", onKeyDown);
+            entry.cleanup = () => {
+                unregisterBranch();
+                unsubscribeStore();
+                doc.removeEventListener("keydown", onKeyDown);
+            };
+        },
+    };
+
+    groupControllers.set(key, entry);
+    return entry;
+}
+
 export function connectToastGroupWeb<T = unknown>(
     service: ToastGroupService<T>,
     normalize: WebNormalizeProps = (props) => props,
 ): ToastGroupWebApi<T> {
     const api = createToastGroupApi(service);
+    const groupCtrl = getGroupController(service);
 
     return {
         ...api,
@@ -93,6 +200,7 @@ export function connectToastGroupWeb<T = unknown>(
                 ? `Notifications ${props.label}`
                 : "Notifications";
             return normalize({
+                ref: groupCtrl.groupRef,
                 id: `toast-group:${service.prop("id")}`,
                 role: "region",
                 tabIndex: -1,
@@ -128,6 +236,7 @@ export function connectToastGroupWeb<T = unknown>(
                         if (front && front.closable) {
                             event.preventDefault();
                             service.send({ type: "DISMISS", id: front.id });
+                            groupCtrl.moveFocusOnDismiss();
                         }
                     }
                 },
@@ -325,13 +434,20 @@ export function connectToastWeb<T = unknown>(
         },
 
         getCloseTriggerProps() {
+            const closeLabel =
+                service.prop("translations")?.closeTriggerLabel ??
+                service.prop("parent").prop("translations")?.closeTriggerLabel;
             return normalize({
                 id: api.ids.closeTrigger,
                 type: "button",
+                "aria-label": closeLabel,
                 "data-scope": "toast",
                 "data-part": "close-trigger",
                 onClick() {
                     api.dismiss();
+                    getGroupController(
+                        service.prop("parent"),
+                    ).moveFocusOnDismiss();
                 },
             });
         },

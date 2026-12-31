@@ -37,7 +37,8 @@ describe("RichTooltip, ready-made", () => {
         await settle();
         const content = byTestId(ids.content);
         expect(content.className).toBe("richTooltip");
-        expect(content.getAttribute("role")).toBe("tooltip");
+        expect(content.getAttribute("role")).toBeNull();
+        expect(content.tabIndex).toBe(-1);
         expect(byTestId(ids.subhead).textContent).toBe("Drafts");
         expect(byTestId(ids.supportingText).textContent).toBe(
             "Drafts stay here.",
@@ -59,7 +60,7 @@ describe("RichTooltip, ready-made", () => {
         expect(caret.querySelector("[data-part=arrow-tip]")).not.toBeNull();
     });
 
-    it("opens on hover after its delay and describes the trigger", async () => {
+    it("opens on hover after its delay without aria-describedby", async () => {
         const openDelay = 100;
         let openedAt = 0;
         const onOpenChange = vi.fn<
@@ -99,9 +100,7 @@ describe("RichTooltip, ready-made", () => {
         // A timer never fires early, however loaded the machine; the margin covers the clock's
         // coarsening.
         expect(openedAt - hoveredAt).toBeGreaterThanOrEqual(openDelay - 1);
-        expect(trigger.getAttribute("aria-describedby")).toBe(
-            byTestId(ids.content).id,
-        );
+        expect(trigger.getAttribute("aria-describedby")).toBeNull();
         await userEvent.unhover(trigger);
         await until(() => expect(byTestId(ids.positioner).hidden).toBe(true));
         expect(onOpenChange).toHaveBeenLastCalledWith({ open: false });

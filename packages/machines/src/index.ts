@@ -39,6 +39,7 @@ export * as timePicker from "./time-picker";
 export * as toast from "./toast";
 export * as popover from "./popover";
 export * as tooltip from "./tooltip";
+export * as hoverCard from "./hover-card";
 export * as treeView from "./tree-view";
 
 export type { InteractionProps, ItemInteractionProps } from "./interaction";

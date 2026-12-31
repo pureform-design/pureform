@@ -4,7 +4,7 @@ export type Direction = "ltr" | "rtl";
 export type DialogRole = "dialog" | "alertdialog";
 
 export interface DialogElementIds {
-    readonly trigger?: string | undefined;
+    readonly trigger?: string | ((value: string) => string) | undefined;
     readonly backdrop?: string | undefined;
     readonly positioner?: string | undefined;
     readonly content?: string | undefined;
@@ -15,6 +15,14 @@ export interface DialogElementIds {
 
 export interface DialogOpenChangeDetails {
     readonly open: boolean;
+}
+
+export interface DialogTriggerValueChangeDetails {
+    readonly value: string | null;
+}
+
+export interface DialogTriggerProps {
+    readonly value?: string | undefined;
 }
 
 export interface DialogDismissEvent {
@@ -31,6 +39,11 @@ export type DialogProps = {
     readonly onOpenChange?:
         | ((details: DialogOpenChangeDetails) => void)
         | undefined;
+    readonly triggerValue?: string | null | undefined;
+    readonly defaultTriggerValue?: string | null | undefined;
+    readonly onTriggerValueChange?:
+        | ((details: DialogTriggerValueChangeDetails) => void)
+        | undefined;
     readonly modal?: boolean | undefined;
     readonly role?: DialogRole | undefined;
     readonly trapFocus?: boolean | undefined;
@@ -41,9 +54,17 @@ export type DialogProps = {
     readonly onEscapeKeyDown?:
         | ((event: DialogDismissEvent) => void)
         | undefined;
+    readonly onPointerDownOutside?:
+        | ((event: DialogDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?: ((event: DialogDismissEvent) => void) | undefined;
     readonly onInteractOutside?:
         | ((event: DialogDismissEvent) => void)
         | undefined;
+    readonly onRequestDismiss?:
+        | ((event: DialogDismissEvent) => void)
+        | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
     readonly initialFocusEl?: (() => unknown) | undefined;
     readonly finalFocusEl?: (() => unknown) | undefined;
     readonly "aria-label"?: string | undefined;
@@ -65,9 +86,13 @@ export type ResolvedDialogProps = DialogProps & {
 export type DialogState = "open" | "closed";
 
 export type DialogEvent =
-    | { readonly type: "OPEN" }
+    | { readonly type: "OPEN"; readonly value?: string | null | undefined }
     | { readonly type: "CLOSE"; readonly restoreFocus?: boolean | undefined }
-    | { readonly type: "TOGGLE" }
+    | { readonly type: "TOGGLE"; readonly value?: string | null | undefined }
+    | {
+          readonly type: "TRIGGER_VALUE.SET";
+          readonly value: string | null;
+      }
     | { readonly type: "CONTROLLED.OPEN" }
     | { readonly type: "CONTROLLED.CLOSE" };
 
@@ -75,10 +100,16 @@ export interface DialogSchema extends MachineSchema {
     readonly props: ResolvedDialogProps;
     readonly state: DialogState;
     readonly tag: "open";
-    readonly context: Record<string, never>;
+    readonly context: {
+        triggerValue: string | null;
+    };
     readonly event: DialogEvent;
-    readonly action: "invokeOnOpen" | "invokeOnClose" | "toggleVisibility";
-    readonly guard: "isOpenControlled";
+    readonly action:
+        | "invokeOnOpen"
+        | "invokeOnClose"
+        | "toggleVisibility"
+        | "setTriggerValue";
+    readonly guard: "isOpenControlled" | "isDifferentTriggerValue";
 }
 
 export type DialogMachine = Machine<DialogSchema>;
@@ -88,7 +119,9 @@ export interface DialogApi {
     readonly open: boolean;
     readonly modal: boolean;
     readonly role: DialogRole;
+    readonly triggerValue: string | null;
     readonly setOpen: (open: boolean) => void;
+    readonly setTriggerValue: (value: string | null) => void;
     readonly openDialog: () => void;
     readonly closeDialog: () => void;
 }

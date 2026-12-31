@@ -71,7 +71,23 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             currentPlacement: bindable<Placement>(() => ({
                 defaultValue: prop("positioning").placement ?? "bottom",
             })),
+            triggerValue: bindable<string | null>(() => ({
+                defaultValue: prop("defaultTriggerValue") ?? null,
+                value: prop("triggerValue"),
+                onChange(value) {
+                    prop("onTriggerValueChange")?.({ value });
+                },
+            })),
         };
+    },
+
+    on: {
+        "TRIGGER_VALUE.SET": {
+            actions: ["setTriggerValue"],
+        },
+        "POSITIONING.SET": {
+            actions: ["setCurrentPlacement"],
+        },
     },
 
     watch({ track, action, prop }) {
@@ -99,24 +115,24 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
                     {
                         guard: ({ prop }) =>
                             !prop("disabled") && prop("open") !== undefined,
-                        actions: ["invokeOnOpen"],
+                        actions: ["setTriggerValue", "invokeOnOpen"],
                     },
                     {
                         guard: "isNotDisabled",
                         target: "open",
-                        actions: ["invokeOnOpen"],
+                        actions: ["setTriggerValue", "invokeOnOpen"],
                     },
                 ],
                 FOCUS: [
                     {
                         guard: ({ prop }) =>
                             !prop("disabled") && prop("open") !== undefined,
-                        actions: ["invokeOnOpen"],
+                        actions: ["setTriggerValue", "invokeOnOpen"],
                     },
                     {
                         guard: "isNotDisabled",
                         target: "open",
-                        actions: ["invokeOnOpen"],
+                        actions: ["setTriggerValue", "invokeOnOpen"],
                     },
                 ],
                 POINTER_ENTER: [
@@ -127,7 +143,7 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
                                 (store.activeId !== null &&
                                     store.activeId !== prop("id"))) &&
                             prop("open") !== undefined,
-                        actions: ["invokeOnOpen"],
+                        actions: ["setTriggerValue", "invokeOnOpen"],
                     },
                     {
                         guard: ({ prop }) =>
@@ -136,11 +152,12 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
                                 (store.activeId !== null &&
                                     store.activeId !== prop("id"))),
                         target: "open",
-                        actions: ["invokeOnOpen"],
+                        actions: ["setTriggerValue", "invokeOnOpen"],
                     },
                     {
                         guard: "isNotDisabled",
                         target: "opening",
+                        actions: ["setTriggerValue"],
                     },
                 ],
                 "CONTROLLED.OPEN": {
@@ -157,13 +174,28 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
                     { target: "open", actions: ["invokeOnOpen"] },
                 ],
                 OPEN: [
-                    { guard: "isOpenControlled", actions: ["invokeOnOpen"] },
-                    { target: "open", actions: ["invokeOnOpen"] },
+                    {
+                        guard: "isOpenControlled",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
+                    {
+                        target: "open",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
                 ],
                 FOCUS: [
-                    { guard: "isOpenControlled", actions: ["invokeOnOpen"] },
-                    { target: "open", actions: ["invokeOnOpen"] },
+                    {
+                        guard: "isOpenControlled",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
+                    {
+                        target: "open",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
                 ],
+                POINTER_ENTER: {
+                    actions: ["setTriggerValue"],
+                },
                 POINTER_LEAVE: { target: "closed" },
                 BLUR: { target: "closed" },
                 CLICK: { guard: "closeOnClick", target: "closed" },
@@ -183,6 +215,8 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             entry: ["setGlobalActive"],
             effects: ["subscribeGlobalStore"],
             on: {
+                POINTER_ENTER: { actions: ["setTriggerValue"] },
+                FOCUS: { actions: ["setTriggerValue"] },
                 POINTER_LEAVE: [
                     {
                         guard: ({ prop }) =>
@@ -278,12 +312,19 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             tags: ["open"],
             effects: ["waitForCloseDelay", "subscribeGlobalStore"],
             on: {
-                POINTER_ENTER: { target: "open" },
+                POINTER_ENTER: {
+                    target: "open",
+                    actions: ["setTriggerValue"],
+                },
+                FOCUS: {
+                    target: "open",
+                    actions: ["setTriggerValue"],
+                },
                 "CONTENT.POINTER_ENTER": {
                     guard: "isInteractive",
                     target: "open",
                 },
-                OPEN: { target: "open" },
+                OPEN: { target: "open", actions: ["setTriggerValue"] },
                 "TIMER.CLOSE": [
                     { guard: "isOpenControlled", actions: ["invokeOnClose"] },
                     { target: "closed", actions: ["invokeOnClose"] },
@@ -418,6 +459,16 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             setCurrentPlacement({ context, event }) {
                 if (event.type === "POSITIONING.SET") {
                     context.set("currentPlacement", event.placement);
+                }
+            },
+            setTriggerValue({ context, event }) {
+                if (
+                    event.type === "TRIGGER_VALUE.SET" ||
+                    event.type === "POINTER_ENTER" ||
+                    event.type === "FOCUS" ||
+                    (event.type === "OPEN" && event.value !== undefined)
+                ) {
+                    context.set("triggerValue", event.value ?? null);
                 }
             },
             toggleVisibility({ prop, state, send }) {

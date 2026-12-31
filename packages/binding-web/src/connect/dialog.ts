@@ -1,7 +1,11 @@
 // Web connector for `@pureform/machines/dialog`.
 // Wires DOM events, LIFO dismiss layer, focus trap, scroll lock, and background aria-hidden.
 
-import type { DialogApi, DialogService } from "@pureform/machines/dialog";
+import type {
+    DialogApi,
+    DialogService,
+    DialogTriggerProps,
+} from "@pureform/machines/dialog";
 import { connect as createDialogApi } from "@pureform/machines/dialog";
 
 import {
@@ -12,7 +16,9 @@ import {
 } from "./overlay-dom";
 
 export interface DialogWebApi extends DialogApi {
-    readonly getTriggerProps: () => Record<string, unknown>;
+    readonly getTriggerProps: (
+        props?: DialogTriggerProps,
+    ) => Record<string, unknown>;
     readonly getBackdropProps: () => Record<string, unknown>;
     readonly getPositionerProps: () => Record<string, unknown>;
     readonly getContentProps: () => Record<string, unknown>;
@@ -24,12 +30,14 @@ export interface DialogWebApi extends DialogApi {
 interface DialogController {
     service: DialogService;
     triggerEl: HTMLElement | null;
+    triggerEls: Map<string, HTMLElement>;
     contentEl: HTMLElement | null;
     titleEl: HTMLElement | null;
     descriptionEl: HTMLElement | null;
     activeCleanup: (() => void) | null;
     connectRetryScheduled: boolean;
-    readonly setTriggerEl: (el: HTMLElement | null) => void;
+    readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
+    readonly getActiveTriggerEl: () => HTMLElement | null;
     readonly setContentEl: (el: HTMLElement | null) => void;
     readonly setTitleEl: (el: HTMLElement | null) => void;
     readonly setDescriptionEl: (el: HTMLElement | null) => void;
@@ -70,13 +78,30 @@ function getController(service: DialogService): DialogController {
     ctrl = {
         service,
         triggerEl: null,
+        triggerEls: new Map(),
         contentEl: null,
         titleEl: null,
         descriptionEl: null,
         activeCleanup: null,
         connectRetryScheduled: false,
-        setTriggerEl(el) {
-            ctrl!.triggerEl = el;
+        setTriggerEl(el, value) {
+            if (value !== undefined) {
+                if (el) {
+                    ctrl!.triggerEls.set(value, el);
+                } else {
+                    ctrl!.triggerEls.delete(value);
+                }
+            } else {
+                ctrl!.triggerEl = el;
+            }
+        },
+        getActiveTriggerEl() {
+            const tv = ctrl!.service.context.get("triggerValue");
+            if (tv !== null) {
+                const byValue = ctrl!.triggerEls.get(tv);
+                if (byValue) return byValue;
+            }
+            return ctrl!.triggerEl;
         },
         setContentEl(el) {
             if (ctrl!.contentEl === el) return;
@@ -129,14 +154,26 @@ function getController(service: DialogService): DialogController {
             cleanups.push(
                 registerOverlayLayer(doc, {
                     getContent: () => ctrl!.contentEl,
-                    getExcludeElements: () => [ctrl!.triggerEl],
+                    getExcludeElements: () => [
+                        ctrl!.triggerEl,
+                        ...ctrl!.triggerEls.values(),
+                    ],
+                    getPersistentElements: () =>
+                        ctrl!.service.prop("persistentElements"),
                     closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside"),
-                    onEscapeKeyDown: (event) =>
-                        ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    get onEscapeKeyDown() {
+                        return ctrl!.service.prop("onEscapeKeyDown");
+                    },
+                    onPointerDownOutside: (event) =>
+                        ctrl!.service.prop("onPointerDownOutside")?.(event),
+                    onFocusOutside: (event) =>
+                        ctrl!.service.prop("onFocusOutside")?.(event),
                     onInteractOutside: (event) =>
                         ctrl!.service.prop("onInteractOutside")?.(event),
+                    onRequestDismiss: (event) =>
+                        ctrl!.service.prop("onRequestDismiss")?.(event),
                     onDismiss: () => {
                         ctrl!.service.send({ type: "CLOSE" });
                         ctrl!.sync();
@@ -162,7 +199,7 @@ function getController(service: DialogService): DialogController {
                     finalFocusEl: svc.prop("finalFocusEl"),
                     shouldRestoreFocus: () =>
                         ctrl!.service.prop("restoreFocus"),
-                    fallbackRestoreEl: () => ctrl!.triggerEl,
+                    fallbackRestoreEl: () => ctrl!.getActiveTriggerEl(),
                 }),
             );
 
@@ -185,7 +222,17 @@ export function connectDialogWeb(service: DialogService): DialogWebApi {
     const id = service.prop("id");
     const ids = service.prop("ids");
 
-    const triggerId = ids?.trigger ?? `dialog:${id}:trigger`;
+    const resolveTriggerId = (value?: string) => {
+        if (typeof ids?.trigger === "function") {
+            return ids.trigger(value ?? "");
+        }
+        if (value !== undefined) {
+            return ids?.trigger
+                ? `${ids.trigger}:${value}`
+                : `dialog:${id}:trigger:${value}`;
+        }
+        return ids?.trigger ?? `dialog:${id}:trigger`;
+    };
     const backdropId = ids?.backdrop ?? `dialog:${id}:backdrop`;
     const positionerId = ids?.positioner ?? `dialog:${id}:positioner`;
     const contentId = ids?.content ?? `dialog:${id}:content`;
@@ -200,21 +247,28 @@ export function connectDialogWeb(service: DialogService): DialogWebApi {
     return {
         ...api,
 
-        getTriggerProps() {
+        getTriggerProps(props?: DialogTriggerProps) {
+            const value = props?.value;
+            const current =
+                value === undefined
+                    ? api.open
+                    : api.open && api.triggerValue === value;
             return {
-                id: triggerId,
+                id: resolveTriggerId(value),
                 type: "button",
                 "aria-haspopup": "dialog",
-                "aria-expanded": api.open ? "true" : "false",
+                "aria-expanded": current ? "true" : "false",
                 "aria-controls": contentId,
-                "data-state": dataState,
+                "data-state": current ? "open" : "closed",
+                "data-current": current ? "" : undefined,
+                "data-value": value,
                 "data-scope": "dialog",
                 "data-part": "trigger",
                 onClick() {
-                    service.send({ type: "TOGGLE" });
+                    service.send({ type: "TOGGLE", value: value ?? null });
                     ctrl.sync();
                 },
-                ref: ctrl.setTriggerEl,
+                ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),
             };
         },
 

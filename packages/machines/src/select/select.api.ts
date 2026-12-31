@@ -68,8 +68,16 @@ export function createSelectApi<T = unknown>(
             service.send({ type: "VALUE.SELECT", value: itemValue });
         },
 
-        clearValue() {
-            service.send({ type: "VALUE.CLEAR" });
+        selectAll() {
+            service.send({ type: "VALUE.SELECT_ALL" });
+        },
+
+        clearValue(itemValue?: string) {
+            service.send({ type: "VALUE.CLEAR", value: itemValue });
+        },
+
+        reposition(options) {
+            service.send({ type: "POSITIONING.SET", options });
         },
 
         setHighlightedValue(next: string | null) {

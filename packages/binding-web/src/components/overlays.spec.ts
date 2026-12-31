@@ -139,10 +139,12 @@ describe("overlays", () => {
         expect(isInteractiveTooltip({ interactive: true })).toBe(true);
         expect(tooltipMachineProps({}).interactive).toBe(false);
         expect(isInteractiveRichTooltip({})).toBe(true);
-        expect(richTooltipMachineProps({}).interactive).toBe(true);
-        expect(
-            richTooltipMachineProps({ interactive: false }).interactive,
-        ).toBe(false);
+        expect(richTooltipMachineProps({})).toMatchObject({
+            openDelay: 400,
+            closeDelay: 150,
+            closeOnInteractOutside: true,
+            positioning: { placement: "bottom" },
+        });
         expect(tooltipMachineProps({}).positioning).toEqual({
             placement: "bottom",
         });

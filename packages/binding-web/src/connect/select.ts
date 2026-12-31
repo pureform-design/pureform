@@ -8,15 +8,23 @@ import type {
 import * as select from "@pureform/machines/select";
 
 import type { WebNormalizeProps } from "./button";
+import {
+    registerOverlayLayer,
+    trackFloatingPosition,
+    type OverlayPlacement,
+} from "./overlay-dom";
 
 export interface SelectWebApi<T = unknown> extends select.Api<T> {
     getRootProps(): Record<string, unknown>;
     getLabelProps(): Record<string, unknown>;
     getControlProps(): Record<string, unknown>;
     getTriggerProps(): Record<string, unknown>;
+    getClearTriggerProps(): Record<string, unknown>;
+    getValueTextProps(): Record<string, unknown>;
     getIndicatorProps(): Record<string, unknown>;
     getPositionerProps(): Record<string, unknown>;
     getContentProps(): Record<string, unknown>;
+    getListProps(): Record<string, unknown>;
     getHiddenSelectProps(): Record<string, unknown>;
     getItemGroupProps(props: {
         readonly id: string;
@@ -25,7 +33,7 @@ export interface SelectWebApi<T = unknown> extends select.Api<T> {
     getItemGroupLabelProps(props: {
         readonly htmlFor: string;
     }): Record<string, unknown>;
-    getItemProps(props: { readonly item: T }): Record<string, unknown>;
+    getItemProps(props: select.ItemProps<T>): Record<string, unknown>;
     getItemTextProps(props: { readonly item: T }): Record<string, unknown>;
     getItemIndicatorProps(props: { readonly item: T }): Record<string, unknown>;
 }
@@ -73,22 +81,196 @@ function isPrintableKey(event: {
     );
 }
 
+interface SelectDomController {
+    service: select.Service<unknown>;
+    controlEl: HTMLElement | null;
+    triggerEl: HTMLElement | null;
+    positionerEl: HTMLElement | null;
+    contentEl: HTMLElement | null;
+    stopLayer: (() => void) | null;
+    stopPositioning: (() => void) | null;
+    setControlEl: (el: HTMLElement | null) => void;
+    setTriggerEl: (el: HTMLElement | null) => void;
+    setPositionerEl: (el: HTMLElement | null) => void;
+    setContentEl: (el: HTMLElement | null) => void;
+    reposition: (overrides?: Partial<select.PositioningOptions>) => void;
+    sync: () => void;
+}
+
+const selectControllers = new WeakMap<object, SelectDomController>();
+
+function getSelectController<T>(
+    service: select.Service<T>,
+): SelectDomController {
+    const key = service.refs as object;
+    let ctrl = selectControllers.get(key);
+    if (!ctrl) {
+        const teardown = () => {
+            ctrl!.stopLayer?.();
+            ctrl!.stopLayer = null;
+            ctrl!.stopPositioning?.();
+            ctrl!.stopPositioning = null;
+        };
+
+        const startPositioning = (
+            overrides?: Partial<select.PositioningOptions>,
+        ) => {
+            const srv = ctrl!.service;
+            if (srv.host.position) return;
+            ctrl!.stopPositioning?.();
+            ctrl!.stopPositioning = null;
+            if (!srv.state.hasTag("open")) return;
+            if (!ctrl!.triggerEl || !ctrl!.positionerEl) return;
+            const positioning = {
+                ...srv.prop("positioning"),
+                ...overrides,
+            };
+            ctrl!.stopPositioning = trackFloatingPosition(
+                {
+                    getAnchor: () => ctrl!.triggerEl,
+                    getPositioner: () => ctrl!.positionerEl,
+                    getContent: () => ctrl!.contentEl,
+                    onPlacementChange(placement: OverlayPlacement) {
+                        if (srv.context.get("currentPlacement") !== placement) {
+                            srv.context.set("currentPlacement", placement);
+                        }
+                    },
+                },
+                {
+                    placement: positioning.placement ?? "bottom-start",
+                    dir: srv.prop("dir"),
+                    gutter: positioning.gutter ?? positioning.offset ?? 4,
+                    strategy: positioning.strategy ?? "fixed",
+                    sameWidth: positioning.sameWidth ?? true,
+                    flip: positioning.flip,
+                    shift: positioning.shift,
+                },
+            );
+        };
+
+        const sync = () => {
+            const srv = ctrl!.service;
+            if (!srv.state.hasTag("open")) {
+                teardown();
+                return;
+            }
+            if (
+                !srv.host.position &&
+                ctrl!.triggerEl &&
+                ctrl!.positionerEl &&
+                !ctrl!.stopPositioning
+            ) {
+                startPositioning();
+            }
+            if (!srv.host.dismissLayer && ctrl!.contentEl && !ctrl!.stopLayer) {
+                const doc = ctrl!.contentEl.ownerDocument;
+                let restoreFocus = false;
+                ctrl!.stopLayer = registerOverlayLayer(doc, {
+                    getContent: () => ctrl!.contentEl,
+                    getExcludeElements: () =>
+                        [ctrl!.triggerEl, ctrl!.controlEl].filter(
+                            (e): e is HTMLElement => e !== null,
+                        ),
+                    getPersistentElements: () => srv.prop("persistentElements"),
+                    closeOnEscape: () => true,
+                    closeOnInteractOutside: () => true,
+                    blockOutsidePointer: () => false,
+                    onEscapeKeyDown() {
+                        restoreFocus = true;
+                    },
+                    onPointerDownOutside(event) {
+                        restoreFocus = false;
+                        srv.prop("onPointerDownOutside")?.(event);
+                    },
+                    onFocusOutside(event) {
+                        restoreFocus = false;
+                        srv.prop("onFocusOutside")?.(event);
+                    },
+                    onInteractOutside(event) {
+                        restoreFocus = false;
+                        srv.prop("onInteractOutside")?.(event);
+                    },
+                    onRequestDismiss(event) {
+                        srv.prop("onRequestDismiss")?.(event);
+                    },
+                    onDismiss() {
+                        srv.send({ type: "CLOSE", restoreFocus });
+                        ctrl!.sync();
+                    },
+                });
+            }
+        };
+
+        ctrl = {
+            service: service as select.Service<unknown>,
+            controlEl: null,
+            triggerEl: null,
+            positionerEl: null,
+            contentEl: null,
+            stopLayer: null,
+            stopPositioning: null,
+            setControlEl(el) {
+                if (ctrl!.controlEl === el) return;
+                ctrl!.controlEl = el;
+                sync();
+            },
+            setTriggerEl(el) {
+                if (ctrl!.triggerEl === el) return;
+                ctrl!.triggerEl = el;
+                if (ctrl!.stopPositioning) {
+                    ctrl!.stopPositioning();
+                    ctrl!.stopPositioning = null;
+                }
+                sync();
+            },
+            setPositionerEl(el) {
+                if (ctrl!.positionerEl === el) return;
+                ctrl!.positionerEl = el;
+                if (ctrl!.stopPositioning) {
+                    ctrl!.stopPositioning();
+                    ctrl!.stopPositioning = null;
+                }
+                sync();
+            },
+            setContentEl(el) {
+                if (ctrl!.contentEl === el) return;
+                ctrl!.contentEl = el;
+                if (ctrl!.stopLayer) {
+                    ctrl!.stopLayer();
+                    ctrl!.stopLayer = null;
+                }
+                sync();
+            },
+            reposition: startPositioning,
+            sync,
+        };
+        selectControllers.set(key, ctrl);
+    }
+    ctrl.service = service as select.Service<unknown>;
+    ctrl.sync();
+    return ctrl;
+}
+
 /** Connects a running select service to web DOM/ARIA prop getters. */
 export function connectSelectWeb<T = unknown>(
     service: select.Service<T>,
     normalize: WebNormalizeProps,
 ): SelectWebApi<T> {
     const api = select.createApi(service);
+    const ctrl = getSelectController(service);
     const id = service.prop("id");
     const dir = service.prop("dir");
     const ids = service.prop("ids");
+    const translations = service.prop("translations");
 
     const rootId = ids?.root ?? `select:${id}`;
     const controlId = ids?.control ?? `select:${id}:control`;
     const labelId = ids?.label ?? `select:${id}:label`;
     const triggerId = ids?.trigger ?? `select:${id}:trigger`;
+    const clearTriggerId = ids?.clearTrigger ?? `select:${id}:clear-trigger`;
     const positionerId = ids?.positioner ?? `select:${id}:positioner`;
     const contentId = ids?.content ?? `select:${id}:content`;
+    const listId = ids?.list ?? `select:${id}:list`;
     const hiddenSelectId = ids?.hiddenSelect ?? `select:${id}:select`;
     const itemId = (value: string) =>
         ids?.item?.(value) ?? `select:${id}:option:${value}`;
@@ -102,6 +284,11 @@ export function connectSelectWeb<T = unknown>(
 
     return {
         ...api,
+
+        reposition(options) {
+            api.reposition(options);
+            ctrl.reposition(options);
+        },
 
         getRootProps() {
             return normalize({
@@ -146,6 +333,7 @@ export function connectSelectWeb<T = unknown>(
                 "data-disabled": dataAttr(api.disabled),
                 "data-invalid": dataAttr(api.invalid),
                 "data-readonly": dataAttr(api.readOnly),
+                ref: ctrl.setControlEl,
             });
         },
 
@@ -172,6 +360,7 @@ export function connectSelectWeb<T = unknown>(
                 "data-readonly": dataAttr(api.readOnly),
                 "data-focus": dataAttr(api.focused),
                 "data-placement": api.currentPlacement,
+                ref: ctrl.setTriggerEl,
                 onClick() {
                     service.send({ type: "TRIGGER.CLICK" });
                 },
@@ -244,6 +433,40 @@ export function connectSelectWeb<T = unknown>(
             });
         },
 
+        getClearTriggerProps() {
+            return normalize({
+                id: clearTriggerId,
+                type: "button",
+                dir,
+                hidden: !api.hasSelectedItems,
+                disabled: api.disabled,
+                "aria-label": translations?.clearTriggerLabel ?? "Clear value",
+                "data-scope": "select",
+                "data-part": "clear-trigger",
+                "data-invalid": dataAttr(api.invalid),
+                onClick(event: {
+                    defaultPrevented?: boolean;
+                    stopPropagation?: () => void;
+                }) {
+                    if (event.defaultPrevented || api.disabled || api.readOnly)
+                        return;
+                    event.stopPropagation?.();
+                    api.clearValue();
+                },
+            });
+        },
+
+        getValueTextProps() {
+            return normalize({
+                dir,
+                "data-scope": "select",
+                "data-part": "value-text",
+                "data-disabled": dataAttr(api.disabled),
+                "data-invalid": dataAttr(api.invalid),
+                "data-focus": dataAttr(api.focused),
+            });
+        },
+
         getIndicatorProps() {
             return normalize({
                 dir,
@@ -264,6 +487,7 @@ export function connectSelectWeb<T = unknown>(
                 "data-scope": "select",
                 "data-part": "positioner",
                 style: api.positionStyle,
+                ref: ctrl.setPositionerEl,
             });
         },
 
@@ -288,6 +512,7 @@ export function connectSelectWeb<T = unknown>(
                     api.highlightedValue !== null
                         ? itemId(api.highlightedValue)
                         : undefined,
+                ref: ctrl.setContentEl,
                 onPointerLeave() {
                     service.send({ type: "ITEM.POINTER_LEAVE" });
                 },
@@ -346,6 +571,25 @@ export function connectSelectWeb<T = unknown>(
                             break;
                     }
                 },
+            });
+        },
+
+        getListProps() {
+            return normalize({
+                id: listId,
+                role: "listbox",
+                dir,
+                tabIndex: 0,
+                "aria-labelledby": labelId,
+                "aria-multiselectable": api.multiple || undefined,
+                "aria-activedescendant":
+                    api.highlightedValue !== null
+                        ? itemId(api.highlightedValue)
+                        : undefined,
+                "data-scope": "select",
+                "data-part": "list",
+                "data-state": api.open ? "open" : "closed",
+                "data-empty": dataAttr(api.empty),
             });
         },
 
@@ -423,7 +667,7 @@ export function connectSelectWeb<T = unknown>(
             });
         },
 
-        getItemProps({ item }) {
+        getItemProps({ item, persistFocus }) {
             const state = api.getItemState({ item });
             return normalize({
                 id: itemId(state.value),
@@ -455,7 +699,9 @@ export function connectSelectWeb<T = unknown>(
                     if (state.disabled || api.readOnly) return;
                     if (event.button !== undefined && event.button !== 0)
                         return;
-                    event.preventDefault();
+                    if (persistFocus !== false) {
+                        event.preventDefault();
+                    }
                     service.send({
                         type: "ITEM.PRESS.START",
                         value: state.value,

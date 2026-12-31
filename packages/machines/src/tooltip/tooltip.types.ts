@@ -18,7 +18,7 @@ export interface TooltipPositioningOptions {
 }
 
 export interface TooltipElementIds {
-    readonly trigger?: string | undefined;
+    readonly trigger?: string | ((value: string) => string) | undefined;
     readonly positioner?: string | undefined;
     readonly content?: string | undefined;
     readonly arrow?: string | undefined;
@@ -27,6 +27,14 @@ export interface TooltipElementIds {
 
 export interface TooltipOpenChangeDetails {
     readonly open: boolean;
+}
+
+export interface TooltipTriggerValueChangeDetails {
+    readonly value: string | null;
+}
+
+export interface TooltipTriggerProps {
+    readonly value?: string | undefined;
 }
 
 export type TooltipProps = {
@@ -38,6 +46,11 @@ export type TooltipProps = {
     readonly onOpenChange?:
         | ((details: TooltipOpenChangeDetails) => void)
         | undefined;
+    readonly triggerValue?: string | null | undefined;
+    readonly defaultTriggerValue?: string | null | undefined;
+    readonly onTriggerValueChange?:
+        | ((details: TooltipTriggerValueChangeDetails) => void)
+        | undefined;
     readonly openDelay?: number | undefined;
     readonly closeDelay?: number | undefined;
     readonly disabled?: boolean | undefined;
@@ -47,6 +60,7 @@ export type TooltipProps = {
     readonly closeOnPointerDown?: boolean | undefined;
     readonly closeOnScroll?: boolean | undefined;
     readonly positioning?: TooltipPositioningOptions | undefined;
+    readonly "aria-label"?: string | undefined;
 };
 
 export type ResolvedTooltipProps = TooltipProps & {
@@ -67,13 +81,16 @@ export type ResolvedTooltipProps = TooltipProps & {
 export type TooltipState = "closed" | "opening" | "open" | "closing";
 
 export type TooltipEvent =
-    | { readonly type: "OPEN" }
+    | { readonly type: "OPEN"; readonly value?: string | null | undefined }
     | { readonly type: "CLOSE" }
-    | { readonly type: "POINTER_ENTER" }
+    | {
+          readonly type: "POINTER_ENTER";
+          readonly value?: string | null | undefined;
+      }
     | { readonly type: "POINTER_LEAVE" }
     | { readonly type: "CONTENT.POINTER_ENTER" }
     | { readonly type: "CONTENT.POINTER_LEAVE" }
-    | { readonly type: "FOCUS" }
+    | { readonly type: "FOCUS"; readonly value?: string | null | undefined }
     | { readonly type: "BLUR" }
     | { readonly type: "CLICK" }
     | { readonly type: "POINTER_DOWN" }
@@ -83,6 +100,10 @@ export type TooltipEvent =
     | { readonly type: "TIMER.CLOSE" }
     | { readonly type: "CONTROLLED.OPEN" }
     | { readonly type: "CONTROLLED.CLOSE" }
+    | {
+          readonly type: "TRIGGER_VALUE.SET";
+          readonly value: string | null;
+      }
     | {
           readonly type: "POSITIONING.SET";
           readonly placement: Placement;
@@ -94,6 +115,7 @@ export interface TooltipSchema extends MachineSchema {
     readonly tag: "open";
     readonly context: {
         currentPlacement: Placement;
+        triggerValue: string | null;
     };
     readonly host: {
         readonly timer?: Timer;
@@ -106,7 +128,8 @@ export interface TooltipSchema extends MachineSchema {
         | "closeIfDisabled"
         | "setGlobalActive"
         | "clearGlobalActive"
-        | "setCurrentPlacement";
+        | "setCurrentPlacement"
+        | "setTriggerValue";
     readonly guard:
         | "isOpenControlled"
         | "isNotDisabled"
@@ -129,7 +152,10 @@ export type TooltipService = Service<TooltipSchema>;
 export interface TooltipApi {
     readonly open: boolean;
     readonly currentPlacement: Placement;
+    readonly triggerValue: string | null;
     readonly setOpen: (open: boolean) => void;
+    readonly setTriggerValue: (value: string | null) => void;
+    readonly reposition: (options?: Partial<TooltipPositioningOptions>) => void;
     readonly openTooltip: () => void;
     readonly closeTooltip: () => void;
 }

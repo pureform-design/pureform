@@ -74,6 +74,17 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
             })),
             anchorPoint: bindable<MenuPoint | null>(() => ({
                 defaultValue: null,
+                value: prop("anchorPoint"),
+                onChange(point) {
+                    prop("onAnchorPointChange")?.({ point });
+                },
+            })),
+            triggerValue: bindable<string | null>(() => ({
+                defaultValue: prop("defaultTriggerValue") ?? null,
+                value: prop("triggerValue"),
+                onChange(value) {
+                    prop("onTriggerValueChange")?.({ value });
+                },
             })),
             currentPlacement: bindable<Placement>(() => ({
                 defaultValue: prop("positioning").placement ?? "bottom-start",
@@ -98,6 +109,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
             parent: null,
             children: new Set<MenuService>(),
             hoveredItemValue: null,
+            itemListeners: new Map<string, Set<() => void>>(),
         };
     },
 
@@ -120,6 +132,11 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
 
     exit: ["clearHighlight"],
 
+    on: {
+        "TRIGGER_VALUE.SET": { actions: ["setTriggerValue"] },
+        "POSITIONING.SET": { actions: ["setCurrentPlacement"] },
+    },
+
     states: {
         closed: {
             on: {
@@ -127,6 +144,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     {
                         guard: "isOpenControlled",
                         actions: [
+                            "setTriggerValue",
                             "clearSkipRestoreFocus",
                             "clearAnchorPoint",
                             "setOpenHighlight",
@@ -136,6 +154,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     {
                         target: "open",
                         actions: [
+                            "setTriggerValue",
                             "clearSkipRestoreFocus",
                             "clearAnchorPoint",
                             "setOpenHighlight",
@@ -147,6 +166,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     {
                         guard: "isOpenControlled",
                         actions: [
+                            "setTriggerValue",
                             "clearSkipRestoreFocus",
                             "clearAnchorPoint",
                             "invokeOnOpen",
@@ -155,6 +175,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     {
                         target: "open",
                         actions: [
+                            "setTriggerValue",
                             "clearSkipRestoreFocus",
                             "clearAnchorPoint",
                             "invokeOnOpen",
@@ -165,6 +186,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     {
                         guard: "isOpenControlled",
                         actions: [
+                            "setTriggerValue",
                             "clearSkipRestoreFocus",
                             "setAnchorPoint",
                             "invokeOnOpen",
@@ -173,6 +195,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     {
                         target: "open",
                         actions: [
+                            "setTriggerValue",
                             "clearSkipRestoreFocus",
                             "setAnchorPoint",
                             "invokeOnOpen",
@@ -193,6 +216,14 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
             tags: ["open"],
             exit: ["clearHighlight", "closeChildren"],
             on: {
+                OPEN: {
+                    guard: "isDifferentTriggerValue",
+                    actions: [
+                        "setTriggerValue",
+                        "clearAnchorPoint",
+                        "setOpenHighlight",
+                    ],
+                },
                 CLOSE: [
                     {
                         guard: "isOpenControlled",
@@ -205,6 +236,10 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                 ],
                 TOGGLE: [
                     {
+                        guard: "isDifferentTriggerValue",
+                        actions: ["setTriggerValue", "clearAnchorPoint"],
+                    },
+                    {
                         guard: "isOpenControlled",
                         actions: ["clearSkipRestoreFocus", "invokeOnClose"],
                     },
@@ -214,7 +249,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     },
                 ],
                 CONTEXT_MENU: {
-                    actions: ["setAnchorPoint"],
+                    actions: ["setTriggerValue", "setAnchorPoint"],
                 },
                 "CONTROLLED.CLOSE": {
                     target: "closed",
@@ -234,6 +269,15 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
         guards: {
             isOpenControlled({ prop }) {
                 return prop("open") !== undefined;
+            },
+            isDifferentTriggerValue({ context, event }) {
+                if (
+                    (event.type !== "TOGGLE" && event.type !== "OPEN") ||
+                    event.value === undefined
+                ) {
+                    return false;
+                }
+                return context.get("triggerValue") !== event.value;
             },
         },
         actions: {
@@ -274,6 +318,18 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                     context.set("highlightedValue", event.value);
                 }
             },
+            setTriggerValue({ context, event }) {
+                if (event.type === "TRIGGER_VALUE.SET") {
+                    context.set("triggerValue", event.value);
+                } else if (
+                    (event.type === "OPEN" ||
+                        event.type === "TOGGLE" ||
+                        event.type === "CONTEXT_MENU") &&
+                    event.value !== undefined
+                ) {
+                    context.set("triggerValue", event.value ?? null);
+                }
+            },
             setAnchorPoint({ context, event }) {
                 if (event.type === "CONTEXT_MENU") {
                     context.set("anchorPoint", event.point);
@@ -294,7 +350,20 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                 } else if (event.optionType === "radio") {
                     event.onCheckedChange?.(true);
                 }
-                prop("onSelect")?.({ value: event.value });
+                const id = prop("id");
+                const ids = prop("ids");
+                const resolvedItemId =
+                    ids?.item?.(event.value) ?? `menu:${id}:${event.value}`;
+                const listenersMap = refs.get("itemListeners");
+                const byResolvedId = listenersMap.get(resolvedItemId);
+                if (byResolvedId) {
+                    for (const fn of [...byResolvedId]) fn();
+                }
+                prop("onSelect")?.(
+                    event.modifiers !== undefined
+                        ? { value: event.value, modifiers: event.modifiers }
+                        : { value: event.value },
+                );
                 const shouldClose =
                     event.closeOnSelect ?? prop("closeOnSelect");
                 if (shouldClose) {

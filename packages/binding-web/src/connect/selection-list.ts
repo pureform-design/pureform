@@ -20,8 +20,22 @@ export interface SelectionListWebOptions {
 }
 
 export interface SelectionListWebApi<T = unknown> extends SelectionListApi<T> {
+    getRootProps(): Record<string, unknown>;
+    getLabelProps(): Record<string, unknown>;
+    getValueTextProps(): Record<string, unknown>;
     getContentProps(): Record<string, unknown>;
     getItemProps(props: SelectionListItemProps<T>): Record<string, unknown>;
+    getItemTextProps(props: SelectionListItemProps<T>): Record<string, unknown>;
+    getItemIndicatorProps(
+        props: SelectionListItemProps<T>,
+    ): Record<string, unknown>;
+    getItemGroupProps(props: {
+        readonly id: string;
+        readonly labelled?: boolean | undefined;
+    }): Record<string, unknown>;
+    getItemGroupLabelProps(props: {
+        readonly htmlFor: string;
+    }): Record<string, unknown>;
 }
 
 interface HighlightTracker {
@@ -152,6 +166,36 @@ export function connectSelectionListWeb<T = unknown>(
 
     return {
         ...api,
+
+        getRootProps() {
+            return normalize({
+                id: api.ids.root,
+                dir: api.dir,
+                "data-scope": "listbox",
+                "data-part": "root",
+                "data-orientation": api.orientation,
+                "data-disabled": api.disabled ? "" : undefined,
+            });
+        },
+
+        getLabelProps() {
+            return normalize({
+                id: api.ids.label,
+                dir: api.dir,
+                "data-scope": "listbox",
+                "data-part": "label",
+                "data-disabled": api.disabled ? "" : undefined,
+            });
+        },
+
+        getValueTextProps() {
+            return normalize({
+                dir: api.dir,
+                "data-scope": "listbox",
+                "data-part": "value-text",
+                "data-disabled": api.disabled ? "" : undefined,
+            });
+        },
 
         getContentProps() {
             const horizontal = api.orientation === "horizontal";
@@ -292,6 +336,21 @@ export function connectSelectionListWeb<T = unknown>(
                 "data-highlighted": state.highlighted ? "" : undefined,
                 "data-selected": state.selected ? "" : undefined,
                 "data-disabled": state.disabled ? "" : undefined,
+                onPointerMove() {
+                    if (state.disabled) return;
+                    const shouldHighlight =
+                        props.highlightOnHover ??
+                        service.prop("highlightOnHover");
+                    if (
+                        shouldHighlight &&
+                        api.highlightedValue !== state.value
+                    ) {
+                        service.send({
+                            type: "HIGHLIGHT.SET",
+                            value: state.value,
+                        });
+                    }
+                },
                 onPointerDown(event: PointerEvent) {
                     if (state.disabled) return;
                     if (event.button !== 0 && event.pointerType === "mouse") {
@@ -355,6 +414,57 @@ export function connectSelectionListWeb<T = unknown>(
                         shiftKey: event.shiftKey,
                     });
                 },
+            });
+        },
+
+        getItemTextProps(props: SelectionListItemProps<T>) {
+            const state = api.getItemState(props);
+            return normalize({
+                dir: api.dir,
+                "data-scope": "listbox",
+                "data-part": "item-text",
+                "data-state": state.selected ? "checked" : "unchecked",
+                "data-selected": state.selected ? "" : undefined,
+                "data-disabled": state.disabled ? "" : undefined,
+                "data-highlighted": state.highlighted ? "" : undefined,
+            });
+        },
+
+        getItemIndicatorProps(props: SelectionListItemProps<T>) {
+            const state = api.getItemState(props);
+            return normalize({
+                dir: api.dir,
+                "aria-hidden": true,
+                hidden: !state.selected,
+                "data-scope": "listbox",
+                "data-part": "item-indicator",
+                "data-state": state.selected ? "checked" : "unchecked",
+                "data-selected": state.selected ? "" : undefined,
+            });
+        },
+
+        getItemGroupProps({ id: groupId, labelled }) {
+            return normalize({
+                id: api.ids.itemGroup(groupId),
+                role: "group",
+                dir: api.dir,
+                "aria-labelledby":
+                    labelled === false
+                        ? undefined
+                        : api.ids.itemGroupLabel(groupId),
+                "data-scope": "listbox",
+                "data-part": "item-group",
+                "data-disabled": api.disabled ? "" : undefined,
+            });
+        },
+
+        getItemGroupLabelProps({ htmlFor }) {
+            return normalize({
+                id: api.ids.itemGroupLabel(htmlFor),
+                role: "presentation",
+                dir: api.dir,
+                "data-scope": "listbox",
+                "data-part": "item-group-label",
             });
         },
     };

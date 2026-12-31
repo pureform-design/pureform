@@ -14,6 +14,7 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
             id: props.id ?? "",
             store: props.store!,
             dir: props.dir ?? "ltr",
+            hotkey: props.hotkey ?? ["altKey", "KeyT"],
         };
     },
 
@@ -94,6 +95,10 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
                     target: "expanded",
                     actions: ["setFocusInside", "setExpanded", "pauseAll"],
                 },
+                EXPAND: {
+                    target: "expanded",
+                    actions: ["setExpanded", "pauseAll"],
+                },
             },
         },
         expanded: {
@@ -103,6 +108,15 @@ export const groupMachine: ToastGroupMachine = createMachine<ToastGroupSchema>({
                 },
                 "GROUP.FOCUS": {
                     actions: ["setFocusInside"],
+                },
+                COLLAPSE: {
+                    target: "idle",
+                    actions: [
+                        "clearPointerInside",
+                        "clearFocusInside",
+                        "clearExpanded",
+                        "resumeAll",
+                    ],
                 },
                 "GROUP.POINTER_LEAVE": [
                     {

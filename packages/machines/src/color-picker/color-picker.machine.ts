@@ -1,4 +1,5 @@
 import { createMachine } from "@pureform/fsm-core";
+import type { Placement } from "@pureform/fsm-host";
 
 import { Color, parse } from "./color-picker.color";
 import type { ColorFormat, ColorPickerSchema } from "./color-picker.types";
@@ -22,13 +23,24 @@ const isSameColorValue = (a: Color, b: Color): boolean => {
 
 export const machine = createMachine<ColorPickerSchema>({
     props({ props }) {
+        const inline =
+            props.inline ??
+            (props.open === undefined && props.defaultOpen === undefined);
         return {
             id: "",
             dir: "ltr",
-            inline: false,
             defaultFormat: "hsba",
             defaultValue: DEFAULT_COLOR,
+            closeOnSelect: false,
+            openAutoFocus: true,
+            closeOnEscape: true,
+            closeOnInteractOutside: true,
             ...props,
+            inline,
+            positioning: {
+                placement: "bottom-start",
+                ...props.positioning,
+            },
         };
     },
 
@@ -55,11 +67,26 @@ export const machine = createMachine<ColorPickerSchema>({
             fieldsetDisabled: bindable<boolean>(() => ({
                 defaultValue: false,
             })),
+            currentPlacement: bindable<Placement>(() => ({
+                defaultValue: prop("positioning")?.placement ?? "bottom-start",
+            })),
         };
     },
 
-    initialState() {
-        return "idle";
+    initialState({ prop }) {
+        if (prop("inline")) return "open";
+        return (prop("open") ?? prop("defaultOpen") ?? false)
+            ? "open"
+            : "closed";
+    },
+
+    watch({ track, action, prop }) {
+        track(
+            () => [prop("open"), prop("inline")],
+            () => {
+                action(["toggleVisibility"]);
+            },
+        );
     },
 
     on: {
@@ -75,11 +102,96 @@ export const machine = createMachine<ColorPickerSchema>({
         "VALUE.SET": {
             actions: ["setValue"],
         },
+        "POSITIONING.SET": {
+            actions: ["setCurrentPlacement"],
+        },
     },
 
     states: {
-        idle: {
+        closed: {
             on: {
+                OPEN: [
+                    {
+                        guard: "isOpenControlled",
+                        actions: ["invokeOnOpen"],
+                    },
+                    {
+                        target: "open",
+                        actions: ["invokeOnOpen"],
+                    },
+                ],
+                TOGGLE: [
+                    {
+                        guard: "isOpenControlled",
+                        actions: ["invokeOnOpen"],
+                    },
+                    {
+                        target: "open",
+                        actions: ["invokeOnOpen"],
+                    },
+                ],
+                "CONTROLLED.OPEN": {
+                    target: "open",
+                },
+                "SWATCH.SELECT": {
+                    guard: "isInteractive",
+                    actions: ["selectSwatch"],
+                },
+                "AREA.SET": {
+                    guard: "isInteractive",
+                    actions: ["applyAreaValue", "notifyValueChangeEnd"],
+                },
+                "CHANNEL.SET": {
+                    guard: "isInteractive",
+                    actions: ["applyChannelValue"],
+                },
+            },
+        },
+
+        open: {
+            tags: ["open"],
+            on: {
+                CLOSE: [
+                    {
+                        guard: "isPopoverOpenControlled",
+                        actions: ["invokeOnClose"],
+                    },
+                    {
+                        guard: "isNotInline",
+                        target: "closed",
+                        actions: ["invokeOnClose"],
+                    },
+                ],
+                TOGGLE: [
+                    {
+                        guard: "isPopoverOpenControlled",
+                        actions: ["invokeOnClose"],
+                    },
+                    {
+                        guard: "isNotInline",
+                        target: "closed",
+                        actions: ["invokeOnClose"],
+                    },
+                ],
+                "CONTROLLED.CLOSE": {
+                    guard: "isNotInline",
+                    target: "closed",
+                },
+                "SWATCH.SELECT": [
+                    {
+                        guard: "shouldCloseOnSelectControlled",
+                        actions: ["selectSwatch", "invokeOnClose"],
+                    },
+                    {
+                        guard: "shouldCloseOnSelect",
+                        target: "closed",
+                        actions: ["selectSwatch", "invokeOnClose"],
+                    },
+                    {
+                        guard: "isInteractive",
+                        actions: ["selectSwatch"],
+                    },
+                ],
                 "AREA.SET": [
                     {
                         guard: "isInteractiveDragging",
@@ -99,14 +211,31 @@ export const machine = createMachine<ColorPickerSchema>({
                     },
                     {
                         guard: "isInteractive",
-                        actions: ["applyChannelValue", "notifyValueChangeEnd"],
+                        actions: ["applyChannelValue"],
                     },
                 ],
             },
         },
 
         dragging: {
+            tags: ["open"],
             on: {
+                CLOSE: [
+                    {
+                        guard: "isPopoverOpenControlled",
+                        actions: ["invokeOnClose"],
+                    },
+                    {
+                        guard: "isNotInline",
+                        target: "closed",
+                        actions: ["notifyValueChangeEnd", "invokeOnClose"],
+                    },
+                ],
+                "CONTROLLED.CLOSE": {
+                    guard: "isNotInline",
+                    target: "closed",
+                    actions: ["notifyValueChangeEnd"],
+                },
                 "AREA.SET": {
                     guard: "isInteractive",
                     actions: ["applyAreaValue"],
@@ -116,11 +245,11 @@ export const machine = createMachine<ColorPickerSchema>({
                     actions: ["applyChannelValue"],
                 },
                 "AREA.DRAG_END": {
-                    target: "idle",
+                    target: "open",
                     actions: ["notifyValueChangeEnd"],
                 },
                 "CHANNEL.DRAG_END": {
-                    target: "idle",
+                    target: "open",
                     actions: ["notifyValueChangeEnd"],
                 },
             },
@@ -130,6 +259,38 @@ export const machine = createMachine<ColorPickerSchema>({
     implementations: {
         effects: {},
         guards: {
+            isNotInline({ prop }) {
+                return !prop("inline");
+            },
+            isOpenControlled({ prop }) {
+                return prop("open") !== undefined;
+            },
+            isPopoverOpenControlled({ prop }) {
+                return !prop("inline") && prop("open") !== undefined;
+            },
+            shouldCloseOnSelect({ prop, context }) {
+                const interactive =
+                    !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
+                    !prop("readOnly");
+                return (
+                    interactive &&
+                    !prop("inline") &&
+                    Boolean(prop("closeOnSelect"))
+                );
+            },
+            shouldCloseOnSelectControlled({ prop, context }) {
+                const interactive =
+                    !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
+                    !prop("readOnly");
+                return (
+                    interactive &&
+                    !prop("inline") &&
+                    Boolean(prop("closeOnSelect")) &&
+                    prop("open") !== undefined
+                );
+            },
             isInteractive({ prop, context }) {
                 return (
                     !prop("disabled") &&
@@ -155,6 +316,36 @@ export const machine = createMachine<ColorPickerSchema>({
         },
 
         actions: {
+            invokeOnOpen({ prop }) {
+                prop("onOpenChange")?.({ open: true });
+            },
+
+            invokeOnClose({ prop }) {
+                prop("onOpenChange")?.({ open: false });
+            },
+
+            toggleVisibility({ prop, state, send }) {
+                if (prop("inline")) {
+                    if (!state.hasTag("open")) {
+                        send({ type: "CONTROLLED.OPEN" });
+                    }
+                    return;
+                }
+                const controlled = prop("open");
+                if (controlled === undefined) return;
+                const isOpen = state.hasTag("open");
+                if (controlled && !isOpen) {
+                    send({ type: "CONTROLLED.OPEN" });
+                } else if (!controlled && isOpen) {
+                    send({ type: "CONTROLLED.CLOSE" });
+                }
+            },
+
+            setCurrentPlacement({ context, event }) {
+                if (event.type !== "POSITIONING.SET") return;
+                context.set("currentPlacement", event.placement);
+            },
+
             setFieldsetDisabled({ context, event }) {
                 if (event.type !== "FIELDSET.DISABLED_CHANGE") return;
                 context.set("fieldsetDisabled", event.disabled);
@@ -183,8 +374,17 @@ export const machine = createMachine<ColorPickerSchema>({
                     context.get("format"),
                 );
                 const prev = context.get("value");
-                if (isSameColorValue(prev, next)) return;
-                refs.set("pendingValue", null);
+                if (isSameColorValue(prev, next)) {
+                    if (event.settle && refs.get("pendingValue") !== null) {
+                        refs.set("pendingValue", null);
+                        prop("onValueChangeEnd")?.({
+                            value: prev,
+                            valueAsString: prev.toString("css"),
+                        });
+                    }
+                    return;
+                }
+                refs.set("pendingValue", event.settle ? null : next);
                 context.set("value", next);
                 const details = {
                     value: next,
@@ -194,6 +394,23 @@ export const machine = createMachine<ColorPickerSchema>({
                 if (event.settle) {
                     prop("onValueChangeEnd")?.(details);
                 }
+            },
+
+            selectSwatch({ context, refs, prop, event }) {
+                if (event.type !== "SWATCH.SELECT") return;
+                const next = toColor(event.value).toFormat(
+                    context.get("format"),
+                );
+                const prev = context.get("value");
+                if (isSameColorValue(prev, next)) return;
+                refs.set("pendingValue", null);
+                context.set("value", next);
+                const details = {
+                    value: next,
+                    valueAsString: next.toString("css"),
+                };
+                prop("onValueChange")?.(details);
+                prop("onValueChangeEnd")?.(details);
             },
 
             applyAreaValue({ context, refs, prop, event }) {
@@ -218,19 +435,38 @@ export const machine = createMachine<ColorPickerSchema>({
                 });
             },
 
-            applyChannelValue({ context, refs, prop, event }) {
+            applyChannelValue({ context, refs, prop, state, event }) {
                 if (event.type !== "CHANNEL.SET") return;
-                const current = context.get("value").toFormat("hsba");
+                const prev = context.get("value");
+                const current = prev.toFormat(context.get("format"));
                 const next = current.withChannelValue(
                     event.channel,
                     event.value,
                 );
-                refs.set("pendingValue", next);
+                const shouldSettle =
+                    !state.matches("dragging") &&
+                    !event.dragging &&
+                    event.settle !== false;
+                if (isSameColorValue(prev, next)) {
+                    if (shouldSettle && refs.get("pendingValue") !== null) {
+                        refs.set("pendingValue", null);
+                        prop("onValueChangeEnd")?.({
+                            value: prev,
+                            valueAsString: prev.toString("css"),
+                        });
+                    }
+                    return;
+                }
+                refs.set("pendingValue", shouldSettle ? null : next);
                 context.set("value", next);
-                prop("onValueChange")?.({
+                const details = {
                     value: next,
                     valueAsString: next.toString("css"),
-                });
+                };
+                prop("onValueChange")?.(details);
+                if (shouldSettle) {
+                    prop("onValueChangeEnd")?.(details);
+                }
             },
 
             notifyValueChangeEnd({ context, refs, prop }) {

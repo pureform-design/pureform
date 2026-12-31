@@ -19,7 +19,7 @@ export interface PopoverPositioningOptions {
 
 export interface PopoverElementIds {
     readonly anchor?: string | undefined;
-    readonly trigger?: string | undefined;
+    readonly trigger?: string | ((value: string) => string) | undefined;
     readonly positioner?: string | undefined;
     readonly content?: string | undefined;
     readonly title?: string | undefined;
@@ -29,8 +29,20 @@ export interface PopoverElementIds {
     readonly arrowTip?: string | undefined;
 }
 
+export interface PopoverTranslations {
+    readonly closeTriggerLabel?: string | undefined;
+}
+
 export interface PopoverOpenChangeDetails {
     readonly open: boolean;
+}
+
+export interface PopoverTriggerValueChangeDetails {
+    readonly value: string | null;
+}
+
+export interface PopoverTriggerProps {
+    readonly value?: string | undefined;
 }
 
 export interface PopoverDismissEvent {
@@ -47,6 +59,11 @@ export type PopoverProps = {
     readonly onOpenChange?:
         | ((details: PopoverOpenChangeDetails) => void)
         | undefined;
+    readonly triggerValue?: string | null | undefined;
+    readonly defaultTriggerValue?: string | null | undefined;
+    readonly onTriggerValueChange?:
+        | ((details: PopoverTriggerValueChangeDetails) => void)
+        | undefined;
     readonly modal?: boolean | undefined;
     readonly portalled?: boolean | undefined;
     readonly autoFocus?: boolean | undefined;
@@ -54,14 +71,25 @@ export type PopoverProps = {
     readonly closeOnEscape?: boolean | undefined;
     readonly closeOnInteractOutside?: boolean | undefined;
     readonly positioning?: PopoverPositioningOptions | undefined;
+    readonly translations?: PopoverTranslations | undefined;
     readonly initialFocusEl?: (() => unknown) | undefined;
     readonly finalFocusEl?: (() => unknown) | undefined;
     readonly onEscapeKeyDown?:
         | ((event: PopoverDismissEvent) => void)
         | undefined;
+    readonly onPointerDownOutside?:
+        | ((event: PopoverDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?:
+        | ((event: PopoverDismissEvent) => void)
+        | undefined;
     readonly onInteractOutside?:
         | ((event: PopoverDismissEvent) => void)
         | undefined;
+    readonly onRequestDismiss?:
+        | ((event: PopoverDismissEvent) => void)
+        | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
 };
 
 export type ResolvedPopoverProps = PopoverProps & {
@@ -80,9 +108,13 @@ export type ResolvedPopoverProps = PopoverProps & {
 export type PopoverState = "open" | "closed";
 
 export type PopoverEvent =
-    | { readonly type: "OPEN" }
+    | { readonly type: "OPEN"; readonly value?: string | null | undefined }
     | { readonly type: "CLOSE"; readonly restoreFocus?: boolean | undefined }
-    | { readonly type: "TOGGLE" }
+    | { readonly type: "TOGGLE"; readonly value?: string | null | undefined }
+    | {
+          readonly type: "TRIGGER_VALUE.SET";
+          readonly value: string | null;
+      }
     | { readonly type: "CONTROLLED.OPEN" }
     | { readonly type: "CONTROLLED.CLOSE" }
     | {
@@ -97,6 +129,7 @@ export interface PopoverSchema extends MachineSchema {
     readonly context: {
         currentPlacement: Placement;
         skipRestoreFocus: boolean;
+        triggerValue: string | null;
     };
     readonly event: PopoverEvent;
     readonly action:
@@ -105,8 +138,9 @@ export interface PopoverSchema extends MachineSchema {
         | "toggleVisibility"
         | "setSkipRestoreFocus"
         | "clearSkipRestoreFocus"
-        | "setCurrentPlacement";
-    readonly guard: "isOpenControlled";
+        | "setCurrentPlacement"
+        | "setTriggerValue";
+    readonly guard: "isOpenControlled" | "isDifferentTriggerValue";
 }
 
 export type PopoverMachine = Machine<PopoverSchema>;
@@ -117,6 +151,9 @@ export interface PopoverApi {
     readonly modal: boolean;
     readonly portalled: boolean;
     readonly currentPlacement: Placement;
+    readonly triggerValue: string | null;
     readonly setOpen: (open: boolean) => void;
+    readonly setTriggerValue: (value: string | null) => void;
+    readonly reposition: (options?: Partial<PopoverPositioningOptions>) => void;
     readonly close: (options?: { restoreFocus?: boolean }) => void;
 }

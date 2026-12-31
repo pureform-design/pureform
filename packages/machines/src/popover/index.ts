@@ -12,5 +12,8 @@ export type {
     PopoverSchema,
     PopoverService,
     PopoverState,
+    PopoverTranslations,
+    PopoverTriggerProps,
+    PopoverTriggerValueChangeDetails,
     ResolvedPopoverProps,
 } from "./popover.types";

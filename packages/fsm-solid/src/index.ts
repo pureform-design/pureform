@@ -152,10 +152,12 @@ export function useBaseMachine<T extends MachineSchema>(
     const service = untrack(() =>
         createService(machine, {
             props: readUserProps(),
-            getProps: () =>
-                inPropsMemo
-                    ? (latestProps as SchemaProps<T>)
-                    : readNow(propsMemo),
+            getProps: () => {
+                if (inPropsMemo) return latestProps as SchemaProps<T>;
+                if (getObserver()) return propsMemo();
+                const value = untrack(propsMemo);
+                return (latestProps ?? value) as SchemaProps<T>;
+            },
             host,
             parts,
             createBindable: (config) => createSolidBindable(config, syncProps),
@@ -171,10 +173,12 @@ export function useBaseMachine<T extends MachineSchema>(
             return service.event;
         },
         send: (event) =>
-            untrack(() => {
-                syncProps();
-                baseSend(event);
-            }),
+            runWithOwner(null, () =>
+                untrack(() => {
+                    syncProps();
+                    baseSend(event);
+                }),
+            ),
         updateProps: (next, opts) => untrack(() => baseUpdateProps(next, opts)),
     };
 

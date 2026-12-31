@@ -57,6 +57,7 @@ export function createStore<T = unknown>(
     let storePaused = false;
     const pauseOwners = new Set<symbol>();
     const heights = new Map<string, number>();
+    const dismissedIds = new Set<string>();
     const promiseOwners = new Map<string, symbol>();
     const listeners = new Set<() => void>();
 
@@ -81,6 +82,7 @@ export function createStore<T = unknown>(
             update(id, options);
             return id;
         }
+        dismissedIds.delete(id);
         const type: ToastType = options.type ?? "info";
         const record: ToastRecord<T> = {
             ...options,
@@ -126,17 +128,32 @@ export function createStore<T = unknown>(
         };
     };
 
-    const update = (id: string, options: ToastOptions<T>): void => {
+    const update = (
+        id: string,
+        optionsOrFn:
+            | ToastOptions<T>
+            | ((prev: ToastRecord<T>) => ToastOptions<T>),
+    ): void => {
         const idx = toasts.findIndex((t) => t.id === id);
         if (idx !== -1) {
-            const next = applyUpdate(toasts[idx]!, id, options);
+            const prev = toasts[idx]!;
+            const options =
+                typeof optionsOrFn === "function"
+                    ? optionsOrFn(prev)
+                    : optionsOrFn;
+            const next = applyUpdate(prev, id, options);
             toasts = toasts.map((item, i) => (i === idx ? next : item));
             notify();
             return;
         }
         const qIdx = queue.findIndex((t) => t.id === id);
         if (qIdx !== -1) {
-            const next = applyUpdate(queue[qIdx]!, id, options);
+            const prev = queue[qIdx]!;
+            const options =
+                typeof optionsOrFn === "function"
+                    ? optionsOrFn(prev)
+                    : optionsOrFn;
+            const next = applyUpdate(prev, id, options);
             queue = queue.map((item, i) => (i === qIdx ? next : item));
             notify();
         }
@@ -163,6 +180,7 @@ export function createStore<T = unknown>(
             if (id !== undefined && item.id !== id) return item;
             if (item.dismissing) return item;
             changed = true;
+            dismissedIds.add(item.id);
             dismissingRecords.push(item);
             return { ...item, dismissing: true };
         });
@@ -172,6 +190,7 @@ export function createStore<T = unknown>(
                 queue = [];
                 changed = true;
                 for (const item of droppedRecords) {
+                    dismissedIds.add(item.id);
                     promiseOwners.delete(item.id);
                 }
             }
@@ -179,6 +198,7 @@ export function createStore<T = unknown>(
             const queued = queue.find((t) => t.id === id);
             if (queued) {
                 queue = queue.filter((t) => t.id !== id);
+                dismissedIds.add(id);
                 promiseOwners.delete(id);
                 droppedRecords.push(queued);
                 changed = true;
@@ -299,13 +319,22 @@ export function createStore<T = unknown>(
 
         const settleError = (err: unknown) => {
             if (promiseOwners.get(id) !== owner) return;
+            if (options.error === undefined) {
+                promiseOwners.delete(id);
+                dismiss(id);
+                return;
+            }
             const resolved =
                 typeof options.error === "function"
                     ? options.error(err)
                     : options.error;
             if (promiseOwners.get(id) === owner) {
                 promiseOwners.delete(id);
-                update(id, { ...shared, ...resolved, type: "error" });
+                update(id, {
+                    ...shared,
+                    ...resolved,
+                    type: resolved.type ?? "error",
+                });
             }
         };
 
@@ -316,18 +345,31 @@ export function createStore<T = unknown>(
                     if (promiseOwners.get(id) === owner) {
                         if (isFailedHttpResponse(data)) {
                             settleError(data);
+                        } else if (
+                            options.success === undefined &&
+                            options.warning === undefined
+                        ) {
+                            promiseOwners.delete(id);
+                            dismiss(id);
                         } else {
                             try {
+                                const branch =
+                                    options.success ?? options.warning;
+                                const defaultBranchType: ToastType =
+                                    options.success !== undefined
+                                        ? "success"
+                                        : "warning";
                                 const resolved =
-                                    typeof options.success === "function"
-                                        ? options.success(data)
-                                        : options.success;
+                                    typeof branch === "function"
+                                        ? branch(data)
+                                        : branch!;
                                 if (promiseOwners.get(id) === owner) {
                                     promiseOwners.delete(id);
                                     update(id, {
                                         ...shared,
                                         ...resolved,
-                                        type: "success",
+                                        type:
+                                            resolved.type ?? defaultBranchType,
                                     });
                                 }
                             } catch (formatterErr) {
@@ -357,6 +399,7 @@ export function createStore<T = unknown>(
         getVisibleToasts: () => toasts,
         getCount: () => toasts.length,
         isVisible: (id: string) => toasts.some((t) => t.id === id),
+        isDismissed: (id: string) => dismissedIds.has(id),
         subscribe(listener: () => void) {
             listeners.add(listener);
             return () => {

@@ -25,6 +25,11 @@ export function createApi<T = unknown>(
 
     return {
         open,
+        focused: service.context.get("focused"),
+        loading: service.prop("loading"),
+        multiple: service.prop("multiple"),
+        hasSelectedItems: value.length > 0,
+        collection,
         value,
         valueAsString: collection.stringifyMany(value).join(", "),
         selectedItems,
@@ -45,6 +50,7 @@ export function createApi<T = unknown>(
         clearTriggerId: ids?.clearTrigger ?? `combobox:${id}:clear-trigger`,
         positionerId: ids?.positioner ?? `combobox:${id}:popper`,
         contentId: ids?.content ?? `combobox:${id}:content`,
+        listId: ids?.list ?? `combobox:${id}:list`,
         itemId: (val: string) =>
             ids?.item?.(val) ?? `combobox:${id}:option:${val}`,
         itemGroupId: (groupId: string) =>
@@ -69,8 +75,16 @@ export function createApi<T = unknown>(
             service.send({ type: "ITEM.SELECT", value: itemValue });
         },
 
-        clearValue() {
-            service.send({ type: "CLEAR" });
+        clearValue(itemValue) {
+            service.send({ type: "CLEAR", value: itemValue });
+        },
+
+        syncSelectedItems() {
+            service.send({ type: "SELECTED_ITEMS.SYNC" });
+        },
+
+        reposition(options) {
+            service.send({ type: "POSITIONING.SET", options });
         },
 
         setInputValue(nextInput, reason) {

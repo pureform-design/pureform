@@ -20,6 +20,7 @@ export default createConfig({
                     menu: "src/menu.ts",
                     dialog: "src/dialog.ts",
                     tooltip: "src/tooltip.ts",
+                    "hover-card": "src/hover-card/index.ts",
                     popover: "src/popover.ts",
                     presence: "src/presence.ts",
                     tabs: "src/tabs.ts",

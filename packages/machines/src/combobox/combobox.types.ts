@@ -21,6 +21,46 @@ export type OpenChangeReason =
 
 export type SelectionBehavior = "replace" | "clear" | "preserve";
 
+export type InputBehavior = "autohighlight" | "autocomplete" | "none";
+
+export interface ComboboxDismissEvent {
+    preventDefault(): void;
+    readonly defaultPrevented: boolean;
+}
+
+export type ComboboxInteractOutsideHandlers = {
+    readonly onPointerDownOutside?:
+        | ((event: ComboboxDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?:
+        | ((event: ComboboxDismissEvent) => void)
+        | undefined;
+    readonly onInteractOutside?:
+        | ((event: ComboboxDismissEvent) => void)
+        | undefined;
+    readonly onRequestDismiss?:
+        | ((event: ComboboxDismissEvent) => void)
+        | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
+};
+
+export interface ComboboxTranslations {
+    readonly triggerLabel?: string | undefined;
+    readonly clearTriggerLabel?: string | undefined;
+    readonly countAnnouncement?: ((count: number) => string) | undefined;
+    readonly noResultsAnnouncement?: string | undefined;
+}
+
+export interface ComboboxNavigateDetails {
+    readonly value: string;
+    readonly node: unknown;
+    readonly href: string;
+}
+
+export interface ComboboxTriggerProps {
+    readonly focusable?: boolean | undefined;
+}
+
 export interface ComboboxOpenChangeDetails {
     readonly open: boolean;
     readonly reason?: OpenChangeReason | undefined;
@@ -82,7 +122,7 @@ export interface ComboboxItemState {
     readonly highlighted: boolean;
 }
 
-export type ComboboxProps<T = unknown> = {
+export type ComboboxProps<T = unknown> = ComboboxInteractOutsideHandlers & {
     readonly id?: string | undefined;
     readonly dir?: "ltr" | "rtl" | undefined;
     readonly ids?: ComboboxElementIds | undefined;
@@ -115,8 +155,20 @@ export type ComboboxProps<T = unknown> = {
     readonly loopFocus?: boolean | undefined;
     readonly allowCustomValue?: boolean | undefined;
     readonly selectionBehavior?: SelectionBehavior | undefined;
+    readonly inputBehavior?: InputBehavior | undefined;
+    readonly autoFocus?: boolean | undefined;
     readonly openOnClick?: boolean | undefined;
-    readonly openOnChange?: boolean | undefined;
+    readonly openOnKeyPress?: boolean | undefined;
+    readonly alwaysSubmitOnEnter?: boolean | undefined;
+    readonly openOnChange?:
+        | boolean
+        | ((details: { readonly inputValue: string }) => boolean)
+        | undefined;
+    readonly loading?: boolean | undefined;
+    readonly navigate?:
+        | ((details: ComboboxNavigateDetails) => void)
+        | undefined;
+    readonly translations?: ComboboxTranslations | undefined;
     readonly disableLayer?: boolean | undefined;
     readonly disabled?: boolean | undefined;
     readonly invalid?: boolean | undefined;
@@ -142,8 +194,15 @@ export type ResolvedComboboxProps<T = unknown> = ComboboxProps<T> & {
     readonly loopFocus: boolean;
     readonly allowCustomValue: boolean;
     readonly selectionBehavior: SelectionBehavior;
+    readonly inputBehavior: InputBehavior;
+    readonly autoFocus: boolean;
     readonly openOnClick: boolean;
-    readonly openOnChange: boolean;
+    readonly openOnKeyPress: boolean;
+    readonly alwaysSubmitOnEnter: boolean;
+    readonly openOnChange:
+        | boolean
+        | ((details: { readonly inputValue: string }) => boolean);
+    readonly loading: boolean;
     readonly disableLayer: boolean;
     readonly disabled: boolean;
     readonly invalid: boolean;
@@ -181,9 +240,15 @@ export type ComboboxEvent =
     | { readonly type: "HIGHLIGHT.FIRST" }
     | { readonly type: "HIGHLIGHT.LAST" }
     | { readonly type: "HIGHLIGHT.SET"; readonly value: string | null }
+    | { readonly type: "INPUT.FOCUS" }
     | { readonly type: "INPUT.BLUR" }
-    | { readonly type: "CLEAR" }
-    | { readonly type: "PLACEMENT.SET"; readonly placement: Placement };
+    | { readonly type: "CLEAR"; readonly value?: string | undefined }
+    | { readonly type: "SELECTED_ITEMS.SYNC" }
+    | { readonly type: "PLACEMENT.SET"; readonly placement: Placement }
+    | {
+          readonly type: "POSITIONING.SET";
+          readonly options?: Partial<ComboboxPositioningOptions> | undefined;
+      };
 
 export type ComboboxContext = {
     value: string[];
@@ -191,6 +256,7 @@ export type ComboboxContext = {
     highlightedValue: string | null;
     currentPlacement: Placement;
     inputReason: InputValueChangeReason;
+    focused: boolean;
 };
 
 export type ComboboxRefs = {
@@ -222,10 +288,13 @@ export interface ComboboxSchema<T = unknown> extends MachineSchema {
         | "setInputValueDirect"
         | "setValueDirect"
         | "selectItem"
+        | "setFocused"
         | "handleBlur"
         | "invokeOnBlurClose"
         | "clearValue"
+        | "syncSelectedItems"
         | "setCurrentPlacement"
+        | "setPositioning"
         | "toggleVisibility"
         | "syncValueToInput"
         | "syncCollectionValueToInput"
@@ -242,6 +311,11 @@ export type ComboboxService<T = unknown> = Service<ComboboxSchema<T>>;
 
 export interface ComboboxApi<T = unknown> {
     readonly open: boolean;
+    readonly focused: boolean;
+    readonly loading: boolean;
+    readonly multiple: boolean;
+    readonly hasSelectedItems: boolean;
+    readonly collection: ListCollection<T>;
     readonly value: string[];
     readonly valueAsString: string;
     readonly selectedItems: T[];
@@ -262,13 +336,16 @@ export interface ComboboxApi<T = unknown> {
     readonly clearTriggerId: string;
     readonly positionerId: string;
     readonly contentId: string;
+    readonly listId: string;
     readonly itemId: (value: string) => string;
     readonly itemGroupId: (id: string) => string;
     readonly itemGroupLabelId: (id: string) => string;
     setOpen(open: boolean, reason?: OpenChangeReason): void;
     setValue(value: string[]): void;
     selectValue(value: string): void;
-    clearValue(): void;
+    clearValue(value?: string): void;
+    syncSelectedItems(): void;
+    reposition(options?: Partial<ComboboxPositioningOptions>): void;
     setInputValue(value: string, reason?: InputValueChangeReason): void;
     setHighlightedValue(value: string | null): void;
     getItemState(props: ComboboxItemProps<T>): ComboboxItemState;

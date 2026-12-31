@@ -415,9 +415,22 @@ export const tooltipMachineProps = (
         content: props.ids?.content,
     },
 });
-/** Zag's tooltip props from Root's, interactive unless told otherwise. */
-export const richTooltipMachineProps = (props: TooltipBehaviorProps) =>
-    tooltipMachineProps(props, true);
+/** Hover-card machine props for RichTooltip, preserving M3's 400ms/150ms delays and bottom
+ *  placement while using hover-card's interactive dismissable layer. */
+export const richTooltipMachineProps = (props: TooltipBehaviorProps) => ({
+    openDelay: props.openDelay ?? 400,
+    closeDelay: props.closeDelay ?? 150,
+    disabled: props.disabled,
+    closeOnEscape: props.closeOnEscape,
+    closeOnClick: props.closeOnClick ?? true,
+    closeOnInteractOutside: true,
+    positioning: { placement: "bottom" as const, ...props.positioning },
+    ids: {
+        trigger: props.ids?.trigger,
+        positioner: props.ids?.positioner,
+        content: props.ids?.content,
+    },
+});
 /** Zag's radio group props from Root's, besides `id`, `dir`, and the controllable `value` (the
  *  binding's `useControllable`). `fieldsetDisabled` is the binding's `useFieldsetDisabled`. */
 export const radioGroupMachineProps = (

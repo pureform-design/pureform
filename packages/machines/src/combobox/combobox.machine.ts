@@ -81,8 +81,13 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
             loopFocus: props.loopFocus ?? true,
             allowCustomValue: Boolean(props.allowCustomValue),
             selectionBehavior: props.selectionBehavior ?? "replace",
+            inputBehavior: props.inputBehavior ?? "none",
+            autoFocus: Boolean(props.autoFocus),
             openOnClick: Boolean(props.openOnClick),
+            openOnKeyPress: props.openOnKeyPress ?? true,
+            alwaysSubmitOnEnter: Boolean(props.alwaysSubmitOnEnter),
             openOnChange: props.openOnChange ?? true,
+            loading: Boolean(props.loading),
             disableLayer: Boolean(props.disableLayer),
             disabled: Boolean(props.disabled),
             invalid: Boolean(props.invalid),
@@ -145,6 +150,9 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                     pendingReason = next;
                 },
             })),
+            focused: bindable<boolean>(() => ({
+                defaultValue: false,
+            })),
         };
     },
 
@@ -206,8 +214,11 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
 
     on: {
         "PLACEMENT.SET": { actions: ["setCurrentPlacement"] },
+        "POSITIONING.SET": { actions: ["setPositioning"] },
+        "INPUT.FOCUS": { actions: ["setFocused"] },
         "INPUT_VALUE.SET": { actions: ["setInputValueDirect"] },
         "VALUE.SET": { actions: ["setValueDirect"] },
+        "SELECTED_ITEMS.SYNC": { actions: ["syncSelectedItems"] },
         CLEAR: {
             guard: "isInteractive",
             actions: ["clearValue"],
@@ -358,13 +369,29 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
 
             reconcileHighlight(params) {
                 const { prop, context, state } = params;
+                const collection = prop("collection");
                 const current = context.get("highlightedValue");
-                if (current === null) return;
-                const item = prop("collection").find(current);
-                if (item == null || prop("collection").getItemDisabled(item)) {
-                    context.set("highlightedValue", null);
-                    const accepted = context.get("highlightedValue");
-                    if (state.hasTag("open")) syncHover(accepted, params);
+                if (current !== null) {
+                    const item = collection.find(current);
+                    if (item == null || collection.getItemDisabled(item)) {
+                        context.set("highlightedValue", null);
+                        const accepted = context.get("highlightedValue");
+                        if (state.hasTag("open")) syncHover(accepted, params);
+                    }
+                }
+                const behavior = prop("inputBehavior");
+                if (
+                    (behavior === "autohighlight" ||
+                        behavior === "autocomplete") &&
+                    state.hasTag("open") &&
+                    context.get("inputValue").length > 0 &&
+                    context.get("highlightedValue") === null
+                ) {
+                    const first = collection.firstValue;
+                    if (first !== null) {
+                        context.set("highlightedValue", first);
+                        syncHover(first, params);
+                    }
                 }
             },
 
@@ -403,6 +430,13 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 if (state.hasTag("open")) {
                     syncHover(context.get("highlightedValue"), params);
                 }
+                if (
+                    prop("inputBehavior") === "autocomplete" &&
+                    target !== null
+                ) {
+                    const label = collection.stringify(target);
+                    if (label) setInputWithReason(label, "script", params);
+                }
             },
 
             highlightPrev(params) {
@@ -421,23 +455,43 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 if (state.hasTag("open")) {
                     syncHover(context.get("highlightedValue"), params);
                 }
+                if (
+                    prop("inputBehavior") === "autocomplete" &&
+                    target !== null
+                ) {
+                    const label = collection.stringify(target);
+                    if (label) setInputWithReason(label, "script", params);
+                }
             },
 
             highlightFirst(params) {
                 const { prop, context, state } = params;
-                const first = prop("collection").firstValue;
+                const collection = prop("collection");
+                const first = collection.firstValue;
                 context.set("highlightedValue", first);
                 if (state.hasTag("open")) {
                     syncHover(context.get("highlightedValue"), params);
+                }
+                if (
+                    prop("inputBehavior") === "autocomplete" &&
+                    first !== null
+                ) {
+                    const label = collection.stringify(first);
+                    if (label) setInputWithReason(label, "script", params);
                 }
             },
 
             highlightLast(params) {
                 const { prop, context, state } = params;
-                const last = prop("collection").lastValue;
+                const collection = prop("collection");
+                const last = collection.lastValue;
                 context.set("highlightedValue", last);
                 if (state.hasTag("open")) {
                     syncHover(context.get("highlightedValue"), params);
+                }
+                if (prop("inputBehavior") === "autocomplete" && last !== null) {
+                    const label = collection.stringify(last);
+                    if (label) setInputWithReason(label, "script", params);
                 }
             },
 
@@ -445,13 +499,26 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 const { event, prop, context, refs, state, send } = params;
                 if (event.type !== "INPUT.CHANGE") return;
                 refs.set("userTypedSinceValueChange", true);
-                if (context.get("highlightedValue") !== null) {
-                    context.set("highlightedValue", null);
+                const behavior = prop("inputBehavior");
+                const shouldAutoHighlight =
+                    (behavior === "autohighlight" ||
+                        behavior === "autocomplete") &&
+                    event.value.length > 0;
+                const nextHighlight = shouldAutoHighlight
+                    ? prop("collection").firstValue
+                    : null;
+                if (context.get("highlightedValue") !== nextHighlight) {
+                    context.set("highlightedValue", nextHighlight);
                 }
-                syncHover(null, params);
+                syncHover(state.hasTag("open") ? nextHighlight : null, params);
                 setInputWithReason(event.value, "input-change", params);
+                const openOnChange = prop("openOnChange");
+                const shouldOpen =
+                    typeof openOnChange === "function"
+                        ? openOnChange({ inputValue: event.value })
+                        : Boolean(openOnChange);
                 if (
-                    prop("openOnChange") &&
+                    shouldOpen &&
                     !state.hasTag("open") &&
                     !prop("disableLayer")
                 ) {
@@ -580,8 +647,13 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                 setInputWithReason(label, "item-select", params);
             },
 
+            setFocused({ context }) {
+                context.set("focused", true);
+            },
+
             handleBlur(params) {
                 const { prop, context, refs } = params;
+                context.set("focused", false);
                 if (prop("allowCustomValue")) return;
                 const current = context.get("value");
                 const resolved = labelForValues(current, params);
@@ -598,16 +670,50 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
             },
 
             clearValue(params) {
-                const { context, refs } = params;
+                const { event, prop, context, refs } = params;
+                if (event.type === "CLEAR" && event.value !== undefined) {
+                    const next = context
+                        .get("value")
+                        .filter((v) => v !== event.value);
+                    refs.set("lastSelectedValueKey", next.join("\u0000"));
+                    const label = labelForValues(next, params);
+                    refs.set("lastSelectedLabel", label);
+                    context.set("value", next);
+                    if (prop("selectionBehavior") !== "preserve") {
+                        setInputWithReason(label, "clear-trigger", params);
+                    }
+                    return;
+                }
                 refs.set("lastSelectedValueKey", "");
                 refs.set("lastSelectedLabel", "");
                 context.set("value", []);
                 setInputWithReason("", "clear-trigger", params);
             },
 
+            syncSelectedItems(params) {
+                const { prop, context, refs } = params;
+                const current = context.get("value");
+                const label = labelForValues(current, params);
+                refs.set("lastSelectedValueKey", current.join("\u0000"));
+                refs.set("lastSelectedLabel", label);
+                refs.set("userTypedSinceValueChange", false);
+                if (prop("selectionBehavior") !== "clear") {
+                    setInputWithReason(label, "script", params);
+                }
+            },
+
             setCurrentPlacement({ context, event }) {
                 if (event.type === "PLACEMENT.SET") {
                     context.set("currentPlacement", event.placement);
+                }
+            },
+
+            setPositioning({ context, event }) {
+                if (
+                    event.type === "POSITIONING.SET" &&
+                    event.options?.placement !== undefined
+                ) {
+                    context.set("currentPlacement", event.options.placement);
                 }
             },
 

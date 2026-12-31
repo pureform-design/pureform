@@ -93,4 +93,22 @@ describe("presence machine", () => {
         expect(onExitComplete).toHaveBeenCalledTimes(1);
         t.stop();
     });
+
+    it("sets skipAnimation true on initial mount and false after present changes, and fires onEnterComplete", () => {
+        const onEnterComplete = vi.fn();
+        const t = start({
+            present: true,
+            onEnterComplete,
+        });
+        expect(t.api().skipAnimation).toBe(true);
+
+        t.updateProps({ present: false, onEnterComplete });
+        expect(t.api().skipAnimation).toBe(false);
+
+        t.updateProps({ present: true, onEnterComplete });
+        expect(t.api().skipAnimation).toBe(false);
+        t.send({ type: "ENTER.COMPLETE" });
+        expect(onEnterComplete).toHaveBeenCalledTimes(1);
+        t.stop();
+    });
 });

@@ -10,6 +10,7 @@ export type {
 export { machine } from "./color-picker.machine";
 export type {
     AreaProps,
+    ChannelInputProps,
     ChannelProps,
     ColorPickerApi as Api,
     ColorPickerContext as Context,
@@ -20,8 +21,13 @@ export type {
     ColorPickerSchema as Schema,
     ColorPickerService as Service,
     ColorPickerState as State,
+    DismissEvent,
     ElementIds,
+    ExtendedColorChannel,
     FormatChangeDetails,
+    InteractOutsideHandlers,
+    OpenChangeDetails,
+    PositioningOptions,
     SwatchProps,
     SwatchTriggerProps,
     SwatchTriggerState,

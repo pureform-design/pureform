@@ -66,7 +66,7 @@ describe("select machine (headless)", () => {
         expect(harness.state).toBe("open");
         expect(select.createApi(harness.service).open).toBe(true);
         expect(select.createApi(harness.service).highlightedValue).toBeNull();
-        expect(onOpenChange).toHaveBeenCalledWith({ open: true });
+        expect(onOpenChange).toHaveBeenCalledWith({ open: true, value: [] });
 
         harness.send({ type: "ITEM.CLICK", value: "banana" });
         const api = select.createApi(harness.service);
@@ -407,6 +407,89 @@ describe("select machine (headless)", () => {
         expect(style.position).toBe("absolute");
         expect(style.left).toBe("12px");
         expect(style.top).toBe("34px");
+        harness.stop();
+    });
+
+    it("supports deselectable single-select, onSelect, selectAll, single-item clearValue, reposition, and OpenChangeDetails.value", () => {
+        const onSelect = vi.fn();
+        const onOpenChange = vi.fn();
+        const harness = setup({
+            id: "select-parity",
+            deselectable: true,
+            closeOnSelect: false,
+            onSelect,
+            onOpenChange,
+        });
+
+        harness.send({ type: "TRIGGER.CLICK" });
+        expect(onOpenChange).toHaveBeenLastCalledWith({
+            open: true,
+            value: [],
+        });
+
+        harness.send({ type: "ITEM.CLICK", value: "apple" });
+        expect(select.createApi(harness.service).value).toEqual(["apple"]);
+        expect(onSelect).toHaveBeenCalledWith({
+            value: "apple",
+            item: FRUITS[0],
+        });
+
+        // Clicking selected item again deselects when deselectable: true
+        onSelect.mockClear();
+        harness.send({ type: "ITEM.CLICK", value: "apple" });
+        expect(select.createApi(harness.service).value).toEqual([]);
+        expect(onSelect).not.toHaveBeenCalled();
+
+        // selectAll selects all enabled items (skipping disabled cherry)
+        select.createApi(harness.service).selectAll();
+        expect(select.createApi(harness.service).value).toEqual([
+            "apple",
+            "banana",
+            "date",
+        ]);
+
+        // Single-item clearValue removes only that value
+        select.createApi(harness.service).clearValue("banana");
+        expect(select.createApi(harness.service).value).toEqual([
+            "apple",
+            "date",
+        ]);
+
+        // clearValue() with no args clears all
+        select.createApi(harness.service).clearValue();
+        expect(select.createApi(harness.service).value).toEqual([]);
+
+        // reposition updates placement
+        select.createApi(harness.service).reposition({ placement: "top-end" });
+        expect(select.createApi(harness.service).currentPlacement).toBe(
+            "top-end",
+        );
+
+        select.createApi(harness.service).setValue(["date"]);
+        harness.send({ type: "CLOSE", restoreFocus: false });
+        expect(onOpenChange).toHaveBeenLastCalledWith({
+            open: false,
+            value: ["date"],
+        });
+        harness.stop();
+    });
+
+    it("respects InteractOutsideHandlers preventDefault on dismiss", () => {
+        const onPointerDownOutside = vi.fn((e) => e.preventDefault());
+        const onInteractOutside = vi.fn();
+        const harness = setup({
+            id: "select-outside",
+            onPointerDownOutside,
+            onInteractOutside,
+        });
+
+        harness.send({ type: "TRIGGER.CLICK" });
+        expect(select.createApi(harness.service).open).toBe(true);
+
+        harness.host.dismissLayer.triggerInteractOutside();
+        expect(onPointerDownOutside).toHaveBeenCalledTimes(1);
+        expect(onInteractOutside).not.toHaveBeenCalled();
+        expect(select.createApi(harness.service).open).toBe(true);
         harness.stop();
     });
 });

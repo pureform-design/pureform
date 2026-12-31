@@ -119,6 +119,18 @@ function endAllItemInteractions(
     syncItemHover(null, params);
 }
 
+function createDismissEvent() {
+    let prevented = false;
+    return {
+        get defaultPrevented() {
+            return prevented;
+        },
+        preventDefault() {
+            prevented = true;
+        },
+    };
+}
+
 function toggleOrSelect(
     value: string,
     params: Pick<Params<SelectSchema>, "prop" | "context">,
@@ -128,12 +140,19 @@ function toggleOrSelect(
     if (item === null || collection.getItemDisabled(item)) return false;
     const current = params.context.get("value");
     if (params.prop("multiple")) {
-        const next = current.includes(value)
+        const alreadySelected = current.includes(value);
+        const next = alreadySelected
             ? current.filter((entry) => entry !== value)
             : [...current, value];
         params.context.set("value", next);
+        if (!alreadySelected) {
+            params.prop("onSelect")?.({ value, item });
+        }
+    } else if (params.prop("deselectable") && current.includes(value)) {
+        params.context.set("value", []);
     } else {
         params.context.set("value", [value]);
+        params.prop("onSelect")?.({ value, item });
     }
     return true;
 }
@@ -172,7 +191,10 @@ function requestOpen(
             ? initialHighlight
             : (params.context.get("value")[0] ?? null);
     params.context.set("highlightedValue", highlight);
-    params.prop("onOpenChange")?.({ open: true });
+    params.prop("onOpenChange")?.({
+        open: true,
+        value: params.context.get("value"),
+    });
 }
 
 function requestClose(
@@ -185,7 +207,10 @@ function requestClose(
     if (params.prop("open") !== undefined) {
         params.refs.set("pendingRestoreFocus", restoreFocus);
     }
-    params.prop("onOpenChange")?.({ open: false });
+    params.prop("onOpenChange")?.({
+        open: false,
+        value: params.context.get("value"),
+    });
     if (restoreFocus && params.prop("open") === undefined) {
         params.host.focus?.focus("trigger");
     }
@@ -232,6 +257,7 @@ export const machine = createMachine<SelectSchema>({
             collection: raw.collection ?? EMPTY_COLLECTION,
             defaultValue: raw.defaultValue ?? [],
             multiple,
+            deselectable: Boolean(raw.deselectable),
             closeOnSelect: raw.closeOnSelect ?? !multiple,
             loopFocus: raw.loopFocus ?? false,
         };
@@ -411,9 +437,37 @@ export const machine = createMachine<SelectSchema>({
             ],
         },
 
+        "VALUE.SELECT_ALL": {
+            actions: [
+                ({ prop, context }) => {
+                    const collection = prop("collection");
+                    const all: string[] = [];
+                    for (const item of collection.items) {
+                        if (!collection.getItemDisabled(item)) {
+                            const val = collection.getItemValue(item);
+                            if (val !== null) all.push(val);
+                        }
+                    }
+                    context.set("value", all);
+                },
+            ],
+        },
+
         "VALUE.CLEAR": {
             actions: [
-                ({ context }) => {
+                ({ event, context }) => {
+                    if (
+                        event.type === "VALUE.CLEAR" &&
+                        event.value !== undefined
+                    ) {
+                        context.set(
+                            "value",
+                            context
+                                .get("value")
+                                .filter((entry) => entry !== event.value),
+                        );
+                        return;
+                    }
                     context.set("value", []);
                 },
             ],
@@ -424,6 +478,48 @@ export const machine = createMachine<SelectSchema>({
                 ({ event, context }) => {
                     if (event.type !== "HIGHLIGHTED_VALUE.SET") return;
                     context.set("highlightedValue", event.value);
+                },
+            ],
+        },
+
+        "POSITIONING.SET": {
+            actions: [
+                ({ event, prop, context, host }) => {
+                    if (event.type !== "POSITIONING.SET") return;
+                    const overrides = event.options;
+                    if (overrides?.placement !== undefined) {
+                        context.set("currentPlacement", overrides.placement);
+                    }
+                    if (!host.position) return;
+                    const positioning = {
+                        ...prop("positioning"),
+                        ...overrides,
+                    };
+                    const sameWidth = positioning.sameWidth ?? true;
+                    const strategy = positioning.strategy ?? "fixed";
+                    const stop = host.position.track({
+                        anchorPart: "trigger",
+                        floatingPart: "positioner",
+                        placement: positioning.placement ?? "bottom-start",
+                        strategy,
+                        offset: positioning.offset ?? positioning.gutter,
+                        sameWidth,
+                        flip: positioning.flip,
+                        shift: positioning.shift,
+                        onUpdate(result) {
+                            context.set("currentPlacement", result.placement);
+                            context.set("positionStyle", {
+                                position: strategy,
+                                left: `${result.x}px`,
+                                top: `${result.y}px`,
+                                ...(sameWidth &&
+                                result.anchorWidth !== undefined
+                                    ? { minWidth: `${result.anchorWidth}px` }
+                                    : {}),
+                            });
+                        },
+                    });
+                    stop?.();
                 },
             ],
         },
@@ -1054,14 +1150,24 @@ export const machine = createMachine<SelectSchema>({
                 };
             },
 
-            trackDismissLayer({ host, send }) {
+            trackDismissLayer({ prop, host, send }) {
                 return host.dismissLayer?.register({
                     part: "content",
                     excludeParts: ["trigger", "control"],
                     onEscape() {
+                        const event = createDismissEvent();
+                        prop("onRequestDismiss")?.(event);
+                        if (event.defaultPrevented) return;
                         send({ type: "CLOSE", restoreFocus: true });
                     },
                     onInteractOutside() {
+                        const event = createDismissEvent();
+                        prop("onPointerDownOutside")?.(event);
+                        if (event.defaultPrevented) return;
+                        prop("onInteractOutside")?.(event);
+                        if (event.defaultPrevented) return;
+                        prop("onRequestDismiss")?.(event);
+                        if (event.defaultPrevented) return;
                         send({ type: "CLOSE", restoreFocus: false });
                     },
                 });
