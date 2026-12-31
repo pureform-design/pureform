@@ -13,11 +13,14 @@ import {
     ANIMATION,
     DROP_SHADOW,
     ICON_FILL,
+    PROVIDED,
+    ROTATE,
+    SCALE,
     SHAPE,
     TINT,
-    PROVIDED,
     TOKEN,
     TRANSITION,
+    TRANSLATE,
     isPercentOffset,
 } from "./values";
 import type {
@@ -385,12 +388,81 @@ export const selectWithTransitions = (
             !Array.isArray(animation)
         ) {
             const anim = animation as unknown as Animation;
+            const hasBaseTransform =
+                style[TRANSLATE] !== undefined ||
+                style[ROTATE] !== undefined ||
+                style[SCALE] !== undefined ||
+                style.transform !== undefined;
+            const hasFrameTransform = anim.frames.some(
+                (frame) =>
+                    frame.style[TRANSLATE] !== undefined ||
+                    frame.style[ROTATE] !== undefined ||
+                    frame.style[SCALE] !== undefined ||
+                    frame.style.transform !== undefined,
+            );
+            // Keep base and keyframe transform arrays aligned at every index so `useKeyframes`
+            // never merges two different transform properties into one RN transform object.
+            if (hasBaseTransform && hasFrameTransform) {
+                const needTranslate =
+                    style[TRANSLATE] !== undefined ||
+                    anim.frames.some((f) => f.style[TRANSLATE] !== undefined);
+                const needRotate =
+                    style[ROTATE] !== undefined ||
+                    anim.frames.some((f) => f.style[ROTATE] !== undefined);
+                const needScale =
+                    style[SCALE] !== undefined ||
+                    anim.frames.some((f) => f.style[SCALE] !== undefined);
+                if (needTranslate && style[TRANSLATE] === undefined) {
+                    style[TRANSLATE] = "0px 0px";
+                }
+                if (needRotate && style[ROTATE] === undefined) {
+                    style[ROTATE] = "0deg";
+                }
+                if (needScale && style[SCALE] === undefined) {
+                    const twoAxisScale = anim.frames.some((f) => {
+                        const s = f.style[SCALE];
+                        return typeof s === "string" && /\s/.test(s.trim());
+                    });
+                    style[SCALE] = twoAxisScale ? "1 1" : "1";
+                }
+            }
             animations[slot] = {
                 ...anim,
                 frames: anim.frames.map((frame) => {
-                    const frameStyle = { ...frame.style };
+                    const frameStyle = {
+                        ...frame.style,
+                    } as Record<string, Value>;
+                    if (hasBaseTransform && hasFrameTransform) {
+                        if (
+                            frameStyle[TRANSLATE] === undefined &&
+                            style[TRANSLATE] !== undefined
+                        ) {
+                            frameStyle[TRANSLATE] = style[TRANSLATE];
+                        }
+                        if (
+                            frameStyle[ROTATE] === undefined &&
+                            style[ROTATE] !== undefined
+                        ) {
+                            frameStyle[ROTATE] = style[ROTATE];
+                        }
+                        if (
+                            frameStyle[SCALE] === undefined &&
+                            style[SCALE] !== undefined
+                        ) {
+                            frameStyle[SCALE] = style[SCALE];
+                        }
+                        if (
+                            frameStyle.transform === undefined &&
+                            style.transform !== undefined
+                        ) {
+                            frameStyle.transform = style.transform;
+                        }
+                    }
                     composeIndividualTransforms(frameStyle);
-                    return { ...frame, style: frameStyle };
+                    return {
+                        ...frame,
+                        style: frameStyle as Animation["frames"][number]["style"],
+                    };
                 }),
             };
         }

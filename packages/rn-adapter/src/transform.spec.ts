@@ -207,4 +207,58 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
             },
         ]);
     });
+
+    it("preserves base translate and aligns transform indices when keyframes animate only scale", () => {
+        const config = configWith(
+            {
+                translate: px(12),
+                animation: animation({
+                    name: "pulseScale",
+                    duration: numeric(200, "ms"),
+                }),
+            },
+            {
+                keyframes: {
+                    pulseScale: {
+                        from: { scale: unitless(0.8) },
+                        to: { scale: unitless(1) },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        expect(selected.styles[""]?.transform).toEqual([
+            { translateX: 12 },
+            { translateY: 0 },
+            { scale: 1 },
+        ]);
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    transform: [
+                        { translateX: 12 },
+                        { translateY: 0 },
+                        { scale: 0.8 },
+                    ],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    transform: [
+                        { translateX: 12 },
+                        { translateY: 0 },
+                        { scale: 1 },
+                    ],
+                },
+            },
+        ]);
+    });
 });

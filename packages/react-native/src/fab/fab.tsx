@@ -105,7 +105,7 @@ function FabImpl(props: FabProps): ReactNode {
             <Animated.View
                 ref={flip.ref as never}
                 collapsable={false}
-                style={flip.animatedStyle}
+                style={[{ flexGrow: 1, height: "100%" }, flip.animatedStyle]}
             >
                 <v.container.View
                     {...slot.props("container")}
