@@ -24,6 +24,8 @@ export type {
     RenameStartDetails,
     SelectionChangeDetails,
     SelectionMode,
+    TreeViewAbortController,
+    TreeViewAbortSignal,
     TreeViewApi as Api,
     TreeViewContext as Context,
     TreeViewEvent as Event,

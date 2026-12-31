@@ -61,11 +61,23 @@ export type CheckedChangeDetails = {
     readonly checkedValue: string[];
 };
 
+export type TreeViewAbortSignal = {
+    readonly aborted: boolean;
+    readonly reason?: unknown;
+    addEventListener(type: "abort", listener: () => void): void;
+    removeEventListener(type: "abort", listener: () => void): void;
+};
+
+export type TreeViewAbortController = {
+    readonly signal: TreeViewAbortSignal;
+    abort(reason?: unknown): void;
+};
+
 export type LoadChildrenDetails<T = any> = {
     readonly value: string;
     readonly indexPath: number[];
     readonly node: T;
-    readonly signal: AbortSignal;
+    readonly signal: TreeViewAbortSignal;
 };
 
 export type LoadChildrenCompleteDetails<T = any> = {
@@ -177,7 +189,7 @@ export type TreeViewRefs = {
     anchorValue: string | null;
     typeaheadBuffer: string;
     typeaheadTimer: ReturnType<typeof setTimeout> | null;
-    abortControllers: Map<string, AbortController>;
+    abortControllers: Map<string, TreeViewAbortController>;
     stopped: boolean;
     onStop: (() => void) | null;
 };

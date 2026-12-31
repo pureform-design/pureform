@@ -4,12 +4,53 @@ import { TreeCollection } from "./tree-view.collection";
 import type {
     CheckedState,
     LoadingStatus,
+    TreeViewAbortController,
     TreeViewContext,
     TreeViewEvent,
     TreeViewProps,
     TreeViewRefs,
     TreeViewSchema,
 } from "./tree-view.types";
+
+function createAbortController(): TreeViewAbortController {
+    const NativeAbortController = (
+        globalThis as {
+            AbortController?: new () => TreeViewAbortController;
+        }
+    ).AbortController;
+    if (typeof NativeAbortController === "function") {
+        return new NativeAbortController();
+    }
+    let aborted = false;
+    let reason: unknown;
+    const listeners = new Set<() => void>();
+    const signal: TreeViewAbortController["signal"] = {
+        get aborted() {
+            return aborted;
+        },
+        get reason() {
+            return reason;
+        },
+        addEventListener(_type, listener) {
+            listeners.add(listener);
+        },
+        removeEventListener(_type, listener) {
+            listeners.delete(listener);
+        },
+    };
+    return {
+        signal,
+        abort(nextReason?: unknown) {
+            if (aborted) return;
+            aborted = true;
+            reason = nextReason;
+            for (const listener of [...listeners]) {
+                listener();
+            }
+            listeners.clear();
+        },
+    };
+}
 
 const sameArray = (a: readonly string[], b: readonly string[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
@@ -155,7 +196,7 @@ function maybeLoadChildrenForNode(
         controllers.delete(value);
     }
 
-    const controller = new AbortController();
+    const controller = createAbortController();
     controllers.set(value, controller);
 
     const prevLoading = context.get("loadingValues");
@@ -262,7 +303,7 @@ export const machine = createMachine<TreeViewSchema>({
             anchorValue: null,
             typeaheadBuffer: "",
             typeaheadTimer: null,
-            abortControllers: new Map<string, AbortController>(),
+            abortControllers: new Map<string, TreeViewAbortController>(),
             stopped: false,
             onStop: null,
         };

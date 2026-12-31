@@ -1,7 +1,12 @@
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
-import { collection, connect, machine } from ".";
+import {
+    collection,
+    connect,
+    machine,
+    type TreeViewAbortSignal,
+} from ".";
 
 interface Node {
     readonly value: string;
@@ -337,7 +342,7 @@ describe("tree-view machine", () => {
 
         it("loads children on expand, updates loading state, and resolves children into collection", async () => {
             const def = deferred<Node[]>();
-            let receivedSignal: AbortSignal | undefined;
+            let receivedSignal: TreeViewAbortSignal | undefined;
             const loadChildren = vi.fn((details) => {
                 receivedSignal = details.signal;
                 return def.promise;
@@ -408,7 +413,7 @@ describe("tree-view machine", () => {
 
         it("aborts in-flight loadChildren on collapse and ignores stale resolution", async () => {
             const def = deferred<Node[]>();
-            let signal!: AbortSignal;
+            let signal!: TreeViewAbortSignal;
             const loadChildren = vi.fn((details) => {
                 signal = details.signal;
                 return def.promise;
@@ -448,7 +453,7 @@ describe("tree-view machine", () => {
         it("aborts in-flight loadChildren on re-trigger and ignores stale first promise", async () => {
             const first = deferred<Node[]>();
             const second = deferred<Node[]>();
-            const signals: AbortSignal[] = [];
+            const signals: TreeViewAbortSignal[] = [];
             const loadChildren = vi
                 .fn()
                 .mockImplementationOnce((details) => {
@@ -495,7 +500,7 @@ describe("tree-view machine", () => {
 
         it("aborts in-flight loadChildren on service stop/unmount and ignores stale rejection", async () => {
             const def = deferred<Node[]>();
-            let signal!: AbortSignal;
+            let signal!: TreeViewAbortSignal;
             const loadChildren = vi.fn((details) => {
                 signal = details.signal;
                 return def.promise;
