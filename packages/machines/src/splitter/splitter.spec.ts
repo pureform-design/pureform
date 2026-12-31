@@ -632,4 +632,53 @@ describe("createSplitterRegistry (S21)", () => {
         expect(onCollapse).toHaveBeenCalledTimes(1);
         service.stop();
     });
+
+    it("synchronizes controlled pixel-size baseline on setRoom so collapse emits onCollapse and preserves restore size", () => {
+        const onCollapse = vi.fn();
+        const onResize = vi.fn();
+        const panels = [
+            { id: "a", collapsible: true, collapsedSize: 0, minSize: 20 },
+            { id: "b", minSize: 20 },
+        ];
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-ctrl-px",
+                panels,
+                size: ["300px", "700px"],
+                onResize,
+                onCollapse,
+            },
+        });
+        service.start();
+
+        // Measure room so pixel sizes resolve to [30, 70]
+        splitter.createApi(service).setRoom(1000);
+        expect(splitter.createApi(service).size).toEqual([30, 70]);
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(false);
+
+        // Parent accepts collapse to [0, 100] -> emits onCollapse and saves 30% restore size
+        service.updateProps({
+            id: "sp-ctrl-px",
+            panels,
+            size: [0, 100],
+            onResize,
+            onCollapse,
+        });
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(true);
+        expect(onCollapse).toHaveBeenCalledTimes(1);
+        expect(onCollapse).toHaveBeenLastCalledWith({
+            id: "a",
+            index: 0,
+            size: 0,
+        });
+
+        // Expanding proposes restoring to the saved 30% size
+        onResize.mockClear();
+        splitter.createApi(service).expandPanel("a");
+        expect(onResize).toHaveBeenCalledWith({
+            size: [30, 70],
+            resizeTriggerId: null,
+        });
+        service.stop();
+    });
 });
