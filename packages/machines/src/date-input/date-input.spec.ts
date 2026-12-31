@@ -576,4 +576,79 @@ describe("date-input machine", () => {
         ).toBeUndefined();
         t2.service.stop();
     });
+
+    it("preserves milliseconds in format, steps across DST spring-forward gaps, and preserves date-only time drafts", () => {
+        const msMachine = createTestMachine(machine, {
+            id: "di-ms",
+            locale: "en-US",
+            granularity: "second",
+        });
+        expect(
+            connect(msMachine.service).format(
+                new CalendarDateTime(2026, 8, 17, 14, 30, 45, 123),
+                { second: "numeric", fractionalSecondDigits: 3 },
+            ),
+        ).toContain("45.123");
+        msMachine.service.stop();
+
+        const gapUp = createTestMachine(machine, {
+            id: "di-dst-up",
+            locale: "en-US",
+            granularity: "minute",
+            hourCycle: 24,
+            defaultValue: [
+                parseZonedDateTime(
+                    "2026-03-08T01:30:00-08:00[America/Los_Angeles]",
+                ),
+            ],
+        });
+        gapUp.service.send({
+            type: "SEGMENT.STEP",
+            index: 0,
+            segmentType: "hour",
+            delta: 1,
+        });
+        expect(connect(gapUp.service).valueAsString[0]).toBe(
+            "2026-03-08T03:30:00-07:00[America/Los_Angeles]",
+        );
+        gapUp.service.send({
+            type: "SEGMENT.STEP",
+            index: 0,
+            segmentType: "hour",
+            delta: -1,
+        });
+        expect(connect(gapUp.service).valueAsString[0]).toBe(
+            "2026-03-08T01:30:00-08:00[America/Los_Angeles]",
+        );
+        gapUp.service.stop();
+
+        const draftMachine = createTestMachine(machine, {
+            id: "di-date-only-draft",
+            locale: "en-US",
+            granularity: "minute",
+            hourCycle: 24,
+            defaultValue: [new CalendarDate(2026, 8, 17)],
+        });
+        draftMachine.service.send({
+            type: "SEGMENT.STEP",
+            index: 0,
+            segmentType: "hour",
+            delta: 1,
+        });
+        expect(
+            connect(draftMachine.service)
+                .getSegments()
+                .find((s) => s.type === "hour")?.isPlaceholder,
+        ).toBe(false);
+        draftMachine.service.send({
+            type: "SEGMENT.STEP",
+            index: 0,
+            segmentType: "minute",
+            delta: 1,
+        });
+        expect(connect(draftMachine.service).valueAsString[0]).toMatch(
+            /^2026-08-17T\d{2}:\d{2}:00$/,
+        );
+        draftMachine.service.stop();
+    });
 });

@@ -29,7 +29,7 @@ const toUtcJsDate = (date: DateValue): Date => {
     const d = new Date(0);
     d.setUTCFullYear(date.year, date.month - 1, date.day);
     if (hasTime(date)) {
-        d.setUTCHours(date.hour, date.minute, date.second, 0);
+        d.setUTCHours(date.hour, date.minute, date.second, date.millisecond);
     } else {
         d.setUTCHours(0, 0, 0, 0);
     }

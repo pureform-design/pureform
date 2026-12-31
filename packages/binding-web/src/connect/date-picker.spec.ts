@@ -125,4 +125,63 @@ describe("connectDatePickerWeb", () => {
         expect(input1["data-index"]).toBe(1);
         t.service.stop();
     });
+
+    it("syncs reordered range inputs and rejects multi-date presets in single mode", () => {
+        const rangeMachine = createTestMachine(datePicker.machine, {
+            id: "web-dp-range-sync",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "range",
+            defaultValue: [
+                datePicker.parse("2026-08-10"),
+                datePicker.parse("2026-08-20"),
+            ],
+        });
+
+        const input0 = document.createElement("input");
+        const input1 = document.createElement("input");
+        const api0 = connectDatePickerWeb(rangeMachine.service, normalize);
+        const p0 = api0.getInputProps({ index: 0 });
+        const p1 = api0.getInputProps({ index: 1 });
+        (p0.ref as (el: unknown) => void)(input0);
+        (p1.ref as (el: unknown) => void)(input1);
+        input0.value = "08/10/2026";
+        input1.value = "08/05/2026";
+
+        (p1.onBlur as (e: Event) => void)({
+            currentTarget: input1,
+        } as unknown as Event);
+
+        expect(
+            connectDatePickerWeb(rangeMachine.service, normalize).value.map(
+                datePicker.toISO,
+            ),
+        ).toEqual(["2026-08-05", "2026-08-10"]);
+        expect(input0.value).toBe("08/05/2026");
+        expect(input1.value).toBe("08/10/2026");
+        rangeMachine.service.stop();
+
+        const singleMachine = createTestMachine(datePicker.machine, {
+            id: "web-dp-single-preset",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "single",
+        });
+        const singleApi = connectDatePickerWeb(
+            singleMachine.service,
+            normalize,
+        );
+        (
+            singleApi.getPresetTriggerProps({
+                value: [
+                    datePicker.parse("2026-08-10"),
+                    datePicker.parse("2026-08-15"),
+                ],
+            }).onClick as () => void
+        )();
+        expect(
+            connectDatePickerWeb(singleMachine.service, normalize).value,
+        ).toEqual([]);
+        singleMachine.service.stop();
+    });
 });

@@ -544,4 +544,61 @@ describe("date-picker machine", () => {
         ]);
         yearMultiple.service.stop();
     });
+
+    it("handles date-only max in setTime, terminal maxSelectedDates cell states, and same-day multiple input deduplication", () => {
+        const timeOnMax = createTestMachine(machine, {
+            id: "dp-date-only-max",
+            locale: "en-US",
+            inline: true,
+            defaultValue: [parse("2026-08-17")],
+            max: parse("2026-08-17"),
+        });
+        connect(timeOnMax.service).setTime({ hour: 15, minute: 30 });
+        expect(connect(timeOnMax.service).value).toEqual([
+            new CalendarDateTime(2026, 8, 17, 15, 30),
+        ]);
+        timeOnMax.service.stop();
+
+        const cappedMonth = createTestMachine(machine, {
+            id: "dp-capped-month",
+            locale: "en-US",
+            inline: true,
+            minView: "month",
+            view: "month",
+            selectionMode: "multiple",
+            maxSelectedDates: 1,
+            defaultFocusedValue: parse("2026-08-01"),
+            defaultValue: [parse("2026-08-01")],
+        });
+        const monthApi = connect(cappedMonth.service);
+        expect(monthApi.getMonthTableCellState({ value: 8 }).disabled).toBe(
+            false,
+        );
+        expect(monthApi.getMonthTableCellState({ value: 9 }).disabled).toBe(
+            true,
+        );
+        expect(monthApi.getMonthTableCellState({ value: 9 }).selectable).toBe(
+            false,
+        );
+        cappedMonth.service.stop();
+
+        const dedupeMultiple = createTestMachine(machine, {
+            id: "dp-dedupe-multiple",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "multiple",
+            defaultValue: [parse("2026-08-10"), parse("2026-08-17")],
+            parse: () => new CalendarDateTime(2026, 8, 17, 15, 0),
+        });
+        dedupeMultiple.service.send({
+            type: "INPUT.CHANGE",
+            value: "08/17/2026 15:00",
+            index: 0,
+        });
+        dedupeMultiple.service.send({ type: "INPUT.COMMIT", index: 0 });
+        expect(connect(dedupeMultiple.service).value).toEqual([
+            new CalendarDateTime(2026, 8, 17, 15, 0),
+        ]);
+        dedupeMultiple.service.stop();
+    });
 });

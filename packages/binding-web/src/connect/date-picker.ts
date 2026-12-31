@@ -73,6 +73,8 @@ interface DatePickerDomController {
     service: datePicker.Service;
     controlEl: HTMLElement | null;
     inputEl: HTMLInputElement | null;
+    inputEls: Map<number, HTMLInputElement>;
+    inputRefCallbacks: Map<number, (node: unknown) => void>;
     triggerEl: HTMLElement | null;
     positionerEl: HTMLElement | null;
     contentEl: HTMLElement | null;
@@ -83,6 +85,7 @@ interface DatePickerDomController {
     sync(): void;
     setControlEl: (node: unknown) => void;
     setInputEl: (node: unknown) => void;
+    getInputRef: (index: number) => (node: unknown) => void;
     setTriggerEl: (node: unknown) => void;
     setPositionerEl: (node: unknown) => void;
     setContentEl: (node: unknown) => void;
@@ -117,6 +120,8 @@ function getController(service: datePicker.Service): DatePickerDomController {
         service,
         controlEl: null,
         inputEl: null,
+        inputEls: new Map(),
+        inputRefCallbacks: new Map(),
         triggerEl: null,
         positionerEl: null,
         contentEl: null,
@@ -133,6 +138,28 @@ function getController(service: datePicker.Service): DatePickerDomController {
             if (ctrl!.controlEl === el) return;
             ctrl!.controlEl = el;
             ctrl!.sync();
+        },
+        getInputRef(index: number) {
+            let cb = ctrl!.inputRefCallbacks.get(index);
+            if (!cb) {
+                cb = (node: unknown) => {
+                    const el =
+                        typeof HTMLInputElement !== "undefined" &&
+                        node instanceof HTMLInputElement
+                            ? node
+                            : null;
+                    if (el) {
+                        ctrl!.inputEls.set(index, el);
+                    } else {
+                        ctrl!.inputEls.delete(index);
+                    }
+                    if (index === 0) {
+                        ctrl!.setInputEl(el);
+                    }
+                };
+                ctrl!.inputRefCallbacks.set(index, cb);
+            }
+            return cb;
         },
         setInputEl(node: unknown) {
             const el =
@@ -373,28 +400,45 @@ export function connectDatePickerWeb(
                 fixOnBlur?: boolean,
             ) => {
                 if (api.disabled || api.readOnly) return;
+                const prevValues = [...service.context.get("value")];
                 service.send({
                     type: "INPUT.CHANGE",
                     value: target.value,
                     index,
                 });
                 service.send({ type: "INPUT.COMMIT", index, fixOnBlur });
+                const nextValues = service.context.get("value");
                 const nextText = service.refs.get("preservedInvalidInput")
                     ? index === 0
                         ? service.context.get("inputValue")
                         : (service.context.get("inputValues")[index] ?? "")
                     : (() => {
-                          const committed = service.context.get("value")[index];
+                          const committed = nextValues[index];
                           return committed ? api.format(committed) : "";
                       })();
                 if (target.value !== nextText) {
                     target.value = nextText;
                 }
+                for (const [otherIndex, otherEl] of ctrl.inputEls) {
+                    if (otherIndex === index) continue;
+                    const prevVal = prevValues[otherIndex];
+                    const nextVal = nextValues[otherIndex];
+                    const endpointChanged =
+                        prevVal === undefined
+                            ? nextVal !== undefined
+                            : nextVal === undefined ||
+                              prevVal.compare(nextVal) !== 0;
+                    if (!endpointChanged) continue;
+                    const formatted = nextVal ? api.format(nextVal) : "";
+                    if (otherEl.value !== formatted) {
+                        otherEl.value = formatted;
+                    }
+                }
             };
             return normalize({
                 ...parts.input.attrs,
                 id: inputId,
-                ref: index === 0 ? ctrl.setInputEl : undefined,
+                ref: ctrl.getInputRef(index),
                 dir: api.dir,
                 type: "text",
                 autoComplete: "off",
@@ -515,6 +559,9 @@ export function connectDatePickerWeb(
                     const selectionMode =
                         service.prop("selectionMode") ?? "single";
                     const maxSelectedDates = service.prop("maxSelectedDates");
+                    if (selectionMode === "single" && resolved.length > 1) {
+                        return;
+                    }
                     if (
                         selectionMode === "multiple" &&
                         maxSelectedDates !== undefined &&
@@ -524,8 +571,7 @@ export function connectDatePickerWeb(
                     }
                     const invalidPreset = resolved.some(
                         (d) =>
-                            (min !== undefined && d.compare(min) < 0) ||
-                            (max !== undefined && d.compare(max) > 0) ||
+                            datePicker.isDateOutOfBounds(d, min, max) ||
                             Boolean(isDateUnavailable?.(d)),
                     );
                     if (invalidPreset) return;

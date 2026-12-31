@@ -292,22 +292,28 @@ export function connect(service: DatePickerService): DatePickerApi {
             );
             const monthStart = cellDate;
             const monthEnd = cellDate.add({ months: 1 }).subtract({ days: 1 });
-            const outOfBounds =
-                (prop("minView") ?? "day") === "month"
-                    ? isDateOutOfBounds(cellDate, min, max)
-                    : Boolean(min && monthEnd.compare(min) < 0) ||
-                      Boolean(max && monthStart.compare(max) > 0);
+            const isTerminal = (prop("minView") ?? "day") === "month";
+            const outOfBounds = isTerminal
+                ? isDateOutOfBounds(cellDate, min, max)
+                : Boolean(min && monthEnd.compare(min) < 0) ||
+                  Boolean(max && monthStart.compare(max) > 0);
             const unavailable =
-                (prop("minView") ?? "day") === "month" &&
-                Boolean(isDateUnavailable?.(cellDate));
+                isTerminal && Boolean(isDateUnavailable?.(cellDate));
+            const selected = value.some(
+                (v) => v.year === focusedValue.year && v.month === props.value,
+            );
+            const atMaxSelected =
+                isTerminal &&
+                selectionMode === "multiple" &&
+                maxSelectedDates !== undefined &&
+                value.length >= maxSelectedDates &&
+                !selected;
             const cellDisabled =
                 disabled ||
                 Boolean(props.disabled) ||
                 outOfBounds ||
-                unavailable;
-            const selected = value.some(
-                (v) => v.year === focusedValue.year && v.month === props.value,
-            );
+                unavailable ||
+                atMaxSelected;
             const focused = focusedValue.month === props.value;
             const valueText = formatDateForLocale(cellDate, locale, {
                 month: "long",
@@ -332,20 +338,26 @@ export function connect(service: DatePickerService): DatePickerApi {
             );
             const yearStart = new CalendarDate(props.value, 1, 1);
             const yearEnd = new CalendarDate(props.value, 12, 31);
-            const outOfBounds =
-                (prop("minView") ?? "day") === "year"
-                    ? isDateOutOfBounds(yearStart, min, max)
-                    : Boolean(min && yearEnd.compare(min) < 0) ||
-                      Boolean(max && yearStart.compare(max) > 0);
+            const isTerminal = (prop("minView") ?? "day") === "year";
+            const outOfBounds = isTerminal
+                ? isDateOutOfBounds(yearStart, min, max)
+                : Boolean(min && yearEnd.compare(min) < 0) ||
+                  Boolean(max && yearStart.compare(max) > 0);
             const unavailable =
-                (prop("minView") ?? "day") === "year" &&
-                Boolean(isDateUnavailable?.(yearStart));
+                isTerminal && Boolean(isDateUnavailable?.(yearStart));
+            const selected = value.some((v) => v.year === props.value);
+            const atMaxSelected =
+                isTerminal &&
+                selectionMode === "multiple" &&
+                maxSelectedDates !== undefined &&
+                value.length >= maxSelectedDates &&
+                !selected;
             const cellDisabled =
                 disabled ||
                 Boolean(props.disabled) ||
                 outOfBounds ||
-                unavailable;
-            const selected = value.some((v) => v.year === props.value);
+                unavailable ||
+                atMaxSelected;
             const focused = focusedValue.year === props.value;
 
             return {

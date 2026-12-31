@@ -219,23 +219,40 @@ const buildDate = (
             hasZone(referenceValue) &&
             referenceValue.timeZone === tz
         ) {
-            if (
-                referenceValue.year === dt.year &&
-                referenceValue.month === dt.month &&
-                referenceValue.day === dt.day &&
-                referenceValue.hour === dt.hour &&
-                referenceValue.minute === dt.minute &&
-                referenceValue.second === dt.second
-            ) {
+            const sameWallTime = (
+                a: {
+                    readonly year: number;
+                    readonly month: number;
+                    readonly day: number;
+                    readonly hour: number;
+                    readonly minute: number;
+                    readonly second: number;
+                },
+                b: CalendarDateTime,
+            ) =>
+                a.year === b.year &&
+                a.month === b.month &&
+                a.day === b.day &&
+                a.hour === b.hour &&
+                a.minute === b.minute &&
+                a.second === b.second;
+
+            if (sameWallTime(referenceValue, dt)) {
                 return referenceValue;
             }
             const earlier = toZoned(dt, tz, "earlier");
-            if (earlier.offset === referenceValue.offset) {
+            const later = toZoned(dt, tz, "later");
+            const earlierMatches = sameWallTime(earlier, dt);
+            const laterMatches = sameWallTime(later, dt);
+            if (earlierMatches && earlier.offset === referenceValue.offset) {
                 return earlier;
             }
-            const later = toZoned(dt, tz, "later");
-            if (later.offset === referenceValue.offset) {
+            if (laterMatches && later.offset === referenceValue.offset) {
                 return later;
+            }
+            if (!earlierMatches && !laterMatches) {
+                if (later.offset === referenceValue.offset) return earlier;
+                if (earlier.offset === referenceValue.offset) return later;
             }
         }
         return toZoned(dt, tz);
@@ -317,6 +334,18 @@ export interface ComputeSegmentsOptions {
     readonly translations?: IntlTranslations | undefined;
 }
 
+const resolveCurrentFields = (
+    existing: DateValue | undefined,
+    partial: PartialDateFields | undefined,
+    granularity: DateInputGranularity,
+): PartialDateFields => {
+    if (existing === undefined) return partial ?? {};
+    if (granularity !== "day" && !hasTime(existing) && partial) {
+        return { ...toFields(existing), ...partial };
+    }
+    return toFields(existing);
+};
+
 export function computeSegments(
     locale: string,
     date: DateValue | undefined,
@@ -328,8 +357,12 @@ export function computeSegments(
     },
     options?: ComputeSegmentsOptions,
 ): readonly DateSegment[] {
-    const fields: PartialDateFields = date ? toFields(date) : (partial ?? {});
     const granularity = options?.granularity ?? "day";
+    const fields: PartialDateFields = resolveCurrentFields(
+        date,
+        partial,
+        granularity,
+    );
     const forceLeadingZeros = options?.shouldForceLeadingZeros !== false;
     const hourCycle = resolveHourCycle(locale, options?.hourCycle);
     const tz =
@@ -866,10 +899,11 @@ export const machine = createMachine<DateInputSchema>({
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
                 const existing = values[event.index];
-                const currentFields: PartialDateFields =
-                    existing !== undefined
-                        ? toFields(existing)
-                        : (partials[event.index] ?? {});
+                const currentFields = resolveCurrentFields(
+                    existing,
+                    partials[event.index],
+                    granularity,
+                );
 
                 let nextHour = currentFields.hour;
                 if (nextHour !== undefined) {
@@ -932,10 +966,11 @@ export const machine = createMachine<DateInputSchema>({
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
                 const existing = values[event.index];
-                const currentFields: PartialDateFields =
-                    existing !== undefined
-                        ? toFields(existing)
-                        : (partials[event.index] ?? {});
+                const currentFields = resolveCurrentFields(
+                    existing,
+                    partials[event.index],
+                    granularity,
+                );
 
                 const { min, max, maxDigits } = segmentBounds(
                     event.segmentType,
@@ -1034,10 +1069,11 @@ export const machine = createMachine<DateInputSchema>({
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
                 const existing = values[event.index];
-                const currentFields: PartialDateFields =
-                    existing !== undefined
-                        ? toFields(existing)
-                        : (partials[event.index] ?? {});
+                const currentFields = resolveCurrentFields(
+                    existing,
+                    partials[event.index],
+                    granularity,
+                );
 
                 let nextFields: PartialDateFields;
 
@@ -1192,10 +1228,11 @@ export const machine = createMachine<DateInputSchema>({
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
                 const existing = values[event.index];
-                const currentFields: PartialDateFields =
-                    existing !== undefined
-                        ? toFields(existing)
-                        : (partials[event.index] ?? {});
+                const currentFields = resolveCurrentFields(
+                    existing,
+                    partials[event.index],
+                    granularity,
+                );
 
                 let nextFields: PartialDateFields;
                 if (event.segmentType === "dayPeriod") {
@@ -1276,12 +1313,14 @@ export const machine = createMachine<DateInputSchema>({
             clearSegment({ context, refs, prop, event }) {
                 if (event.type !== "SEGMENT.CLEAR") return;
                 context.set("digitBuffer", "");
+                const granularity = prop("granularity") ?? "day";
                 const values = [...context.get("value")];
                 const partials = [...context.get("partials")];
-                const currentFields: PartialDateFields =
-                    values[event.index] !== undefined
-                        ? toFields(values[event.index])
-                        : (partials[event.index] ?? {});
+                const currentFields = resolveCurrentFields(
+                    values[event.index],
+                    partials[event.index],
+                    granularity,
+                );
                 const nextFields: PartialDateFields = {
                     ...currentFields,
                     [event.segmentType]: undefined,

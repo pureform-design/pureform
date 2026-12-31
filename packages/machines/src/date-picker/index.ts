@@ -10,6 +10,7 @@ export {
     formatDateForLocale,
     formatVisibleRangeText,
     getISOWeekNumber,
+    isDateOutOfBounds,
     machine,
     parse,
     parseLocaleDateInput,

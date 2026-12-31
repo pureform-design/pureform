@@ -256,8 +256,24 @@ export function isDateOutOfBounds(
     min?: DateValue,
     max?: DateValue,
 ): boolean {
-    if (min && date.compare(min) < 0) return true;
-    if (max && date.compare(max) > 0) return true;
+    if (min) {
+        const cmp =
+            "hour" in min
+                ? date.compare(min)
+                : new CalendarDate(date.year, date.month, date.day).compare(
+                      min,
+                  );
+        if (cmp < 0) return true;
+    }
+    if (max) {
+        const cmp =
+            "hour" in max
+                ? date.compare(max)
+                : new CalendarDate(date.year, date.month, date.day).compare(
+                      max,
+                  );
+        if (cmp > 0) return true;
+    }
     return false;
 }
 
@@ -1175,17 +1191,16 @@ export const machine = createMachine<DatePickerSchema>({
                     next = [parsed];
                 } else if (mode === "multiple") {
                     const copy = [...prev];
-                    if (index < copy.length) {
-                        copy[index] = parsed;
-                    } else {
-                        copy.push(parsed);
-                    }
-                    const seen = new Set<string>();
-                    next = copy.filter((d) => {
-                        const k = d.toString();
-                        if (seen.has(k)) return false;
-                        seen.add(k);
-                        return true;
+                    const targetIdx = index < copy.length ? index : copy.length;
+                    copy[targetIdx] = parsed;
+                    next = copy.filter((d, i) => {
+                        if (i !== targetIdx && isSameDay(d, parsed)) {
+                            return false;
+                        }
+                        return (
+                            i === targetIdx ||
+                            copy.findIndex((other) => isSameDay(other, d)) === i
+                        );
                     });
                     const maxSelected = prop("maxSelectedDates");
                     if (
