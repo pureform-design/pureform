@@ -225,15 +225,24 @@ const preservePixelSizes = (
     }
     if (panels.length === 1) return [100];
     const limits = splitterLimits(panels, nextRoom);
+    const wasCollapsed = panels.map(
+        (panel, i) =>
+            Boolean(panel.collapsible) &&
+            (current[i] ?? 0) <= collapsedPercent(panel, prevRoom) + EPSILON,
+    );
     const next = new Array<number>(panels.length).fill(0);
     let allocated = 0;
     for (let i = 0; i < panels.length - 1; i++) {
         const panel = panels[i]!;
+        if (wasCollapsed[i]) {
+            const cPct = collapsedPercent(panel, nextRoom);
+            next[i] = cPct;
+            allocated += cPct;
+            continue;
+        }
         const px = ((current[i] ?? 0) / 100) * prevRoom;
         const rawPct = (px / nextRoom) * 100;
-        const minBound = panel.collapsible
-            ? Math.min(limits[i]!.min, collapsedPercent(panel, nextRoom))
-            : limits[i]!.min;
+        const minBound = limits[i]!.min;
         const maxBound = limits[i]!.max;
         const clamped = Math.min(maxBound, Math.max(minBound, rawPct));
         next[i] = clamped;
@@ -241,21 +250,19 @@ const preservePixelSizes = (
     }
     const lastIdx = panels.length - 1;
     const lastPanel = panels[lastIdx]!;
-    const lastMin = lastPanel.collapsible
-        ? Math.min(limits[lastIdx]!.min, collapsedPercent(lastPanel, nextRoom))
-        : limits[lastIdx]!.min;
-    const lastMax = limits[lastIdx]!.max;
-    const remaining = 100 - allocated;
-    const lastClamped = Math.min(lastMax, Math.max(lastMin, remaining));
+    const lastClamped = wasCollapsed[lastIdx]
+        ? collapsedPercent(lastPanel, nextRoom)
+        : Math.min(
+              limits[lastIdx]!.max,
+              Math.max(limits[lastIdx]!.min, 100 - allocated),
+          );
     next[lastIdx] = lastClamped;
     let diff = 100 - (allocated + lastClamped);
     if (Math.abs(diff) > 1e-6 && lastIdx > 0) {
-        // Distribute overflow/underflow across all eligible panels within their bounds.
+        // Distribute overflow/underflow across non-collapsed panels within their bounds.
         for (let i = lastIdx - 1; i >= 0 && Math.abs(diff) > 1e-6; i--) {
-            const panel = panels[i]!;
-            const minBound = panel.collapsible
-                ? Math.min(limits[i]!.min, collapsedPercent(panel, nextRoom))
-                : limits[i]!.min;
+            if (wasCollapsed[i]) continue;
+            const minBound = limits[i]!.min;
             const maxBound = limits[i]!.max;
             const currentVal = next[i]!;
             const clampedVal = Math.min(
@@ -264,6 +271,23 @@ const preservePixelSizes = (
             );
             diff -= clampedVal - currentVal;
             next[i] = clampedVal;
+        }
+    }
+    if (Math.abs(diff) > 1e-4) {
+        return [...current];
+    }
+    for (let i = 0; i < panels.length; i++) {
+        const panel = panels[i]!;
+        if (
+            !isCollapsibleSizeValid(
+                panel,
+                next[i]!,
+                limits[i]!.min,
+                limits[i]!.max,
+                collapsedPercent(panel, nextRoom),
+            )
+        ) {
+            return [...current];
         }
     }
     return next;
@@ -1168,12 +1192,24 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 let remaining = freed;
                 const giveTo = (targetIdx: number) => {
                     if (remaining <= 1e-6) return;
+                    const targetPanel = panels[targetIdx]!;
                     const targetSize = next[targetIdx] ?? 0;
-                    const capacity = Math.max(
-                        0,
-                        limits[targetIdx]!.max - targetSize,
+                    const targetLimit = limits[targetIdx]!;
+                    const targetCollapsedPct = collapsedPercent(
+                        targetPanel,
+                        room,
                     );
+                    const targetWasCollapsed =
+                        targetPanel.collapsible &&
+                        targetSize <= targetCollapsedPct + EPSILON;
+                    const capacity = Math.max(0, targetLimit.max - targetSize);
                     const give = Math.min(remaining, capacity);
+                    if (
+                        targetWasCollapsed &&
+                        targetSize + give < targetLimit.min - EPSILON
+                    ) {
+                        return;
+                    }
                     next[targetIdx] = targetSize + give;
                     remaining -= give;
                 };
@@ -1415,6 +1451,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
             resetSizes({ context, prop, refs }) {
                 const panels = sortPanels(prop("panels"));
                 const room = context.get("room");
+                const current = context.get("size");
                 const next = splitterInitialSizes(
                     panels,
                     prop("defaultSize"),
@@ -1422,7 +1459,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 );
                 if (prop("size") !== undefined) {
                     context.set("userResized", false);
-                    if (!sizesEqual(context.get("size"), next)) {
+                    if (!sizesEqual(current, next)) {
                         prop("onResize")?.({
                             size: next,
                             resizeTriggerId: null,
@@ -1430,6 +1467,14 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     }
                     return;
                 }
+                const { collapseEvents, expandEvents } =
+                    reconcileCollapsedPanels(
+                        panels,
+                        current,
+                        next,
+                        room,
+                        context.get("collapsedPanels"),
+                    );
                 refs.set(
                     "lastAcceptedPanelIds",
                     panels.map((p) => p.id),
@@ -1440,9 +1485,15 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     "collapsedPanels",
                     initialCollapsedMap(panels, next, room),
                 );
-                if (sizesEqual(context.get("size"), next)) return;
+                if (sizesEqual(current, next)) return;
                 context.set("size", next);
                 prop("onResize")?.({ size: next, resizeTriggerId: null });
+                for (const details of collapseEvents) {
+                    prop("onCollapse")?.(details);
+                }
+                for (const details of expandEvents) {
+                    prop("onExpand")?.(details);
+                }
             },
         },
     },

@@ -867,4 +867,98 @@ describe("createSplitterRegistry (S21)", () => {
 
         expect(events).toEqual(["h.start", "v.end", "h.end"]);
     });
+
+    it("keeps preserve-pixel-size results outside the collapsed-to-minimum gap", () => {
+        const onResize = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-px-gap",
+                resizeBehavior: "preserve-pixel-size",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "b", minSize: 0 },
+                ],
+                size: [20, 80],
+                onResize,
+            },
+        });
+        service.start();
+        splitter.createApi(service).setRoom(1000);
+        splitter.createApi(service).setRoom(2000);
+        // Panel a stays at minSize (20) rather than entering the (0, 20) gap
+        expect(onResize).not.toHaveBeenCalled();
+        service.stop();
+    });
+
+    it("skips collapsed recipients that would remain below minSize during collapsePanel", () => {
+        const onCollapse = vi.fn();
+        const onExpand = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-collapse-recipient-min",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 10,
+                    },
+                    {
+                        id: "b",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "c", minSize: 0, maxSize: 100 },
+                ],
+                defaultSize: [10, 0, 90],
+                onCollapse,
+                onExpand,
+            },
+        });
+        service.start();
+        splitter.createApi(service).collapsePanel("a");
+        // b stays collapsed (10 < b.minSize 20) and c absorbs the freed 10%
+        expect(splitter.createApi(service).size).toEqual([0, 0, 100]);
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(true);
+        expect(splitter.createApi(service).isPanelCollapsed("b")).toBe(true);
+        expect(onCollapse).toHaveBeenCalledWith({ id: "a", index: 0, size: 0 });
+        expect(onExpand).not.toHaveBeenCalled();
+        service.stop();
+    });
+
+    it("emits expand transition callbacks after onResize when resetSizes restores a collapsed panel", () => {
+        const calls: string[] = [];
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-reset-callbacks",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "b", minSize: 20 },
+                ],
+                defaultSize: [30, 70],
+                onResize: () => calls.push("resize"),
+                onCollapse: (d) => calls.push(`collapse:${d.id}:${d.size}`),
+                onExpand: (d) => calls.push(`expand:${d.id}:${d.size}`),
+            },
+        });
+        service.start();
+        splitter.createApi(service).collapsePanel("a");
+        calls.length = 0;
+
+        splitter.createApi(service).resetSizes();
+        expect(splitter.createApi(service).size).toEqual([30, 70]);
+        expect(calls).toEqual(["resize", "expand:a:30"]);
+        service.stop();
+    });
 });
