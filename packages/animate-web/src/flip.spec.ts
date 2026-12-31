@@ -127,4 +127,28 @@ describe("animate-web flip", () => {
         expect(innerFrames[0]?.transform).toBe("scale(2, 2)");
         expect(innerFrames[1]?.transform).toBe("scale(1, 1)");
     });
+
+    it("honors prefers-reduced-motion media query when reducedMotion is omitted", () => {
+        const mock = mockElement({ left: 0, top: 0, width: 200, height: 100 });
+        Object.defineProperty(mock.el, "ownerDocument", {
+            value: {
+                defaultView: {
+                    matchMedia: (query: string) => ({
+                        matches: query === "(prefers-reduced-motion: reduce)",
+                    }),
+                },
+            },
+        });
+
+        const handle = runFlip(
+            mock.el,
+            { x: 0, y: 0, width: 50, height: 50 },
+            { spring: SPATIAL_FAST, fade: true },
+        );
+
+        expect(handle.delta.isIdentity).toBe(true);
+        const [frames] = mock.animate.mock.calls[0] as unknown as [Keyframe[]];
+        expect(frames[0]).not.toHaveProperty("transform");
+        expect(frames[0]?.opacity).toBe(0);
+    });
 });

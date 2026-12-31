@@ -83,8 +83,17 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
         return rect;
     }, []);
 
+    const activeAnim = useRef<Animated.CompositeAnimation | null>(null);
+
     useEffect(() => {
         let cancelled = false;
+        activeAnim.current?.stop();
+        activeAnim.current = null;
+        tx.setValue(0);
+        ty.setValue(0);
+        sx.setValue(1);
+        sy.setValue(1);
+
         const from = lastRect.current;
         void measureRect(ref.current).then((to) => {
             if (cancelled || !to) return;
@@ -109,15 +118,21 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
             sx.setValue(plan.delta.sx);
             sy.setValue(plan.delta.sy);
 
-            Animated.parallel([
+            const anim = Animated.parallel([
                 Animated.spring(tx, { toValue: 0, ...plan.spring }),
                 Animated.spring(ty, { toValue: 0, ...plan.spring }),
                 Animated.spring(sx, { toValue: 1, ...plan.spring }),
                 Animated.spring(sy, { toValue: 1, ...plan.spring }),
-            ]).start();
+            ]);
+            activeAnim.current = anim;
+            anim.start(() => {
+                if (activeAnim.current === anim) activeAnim.current = null;
+            });
         });
         return () => {
             cancelled = true;
+            activeAnim.current?.stop();
+            activeAnim.current = null;
         };
     }, [
         key,
@@ -176,7 +191,23 @@ export function useContainerTransform<
     }));
     const { tx, ty, sx, sy, invSx, invSy, opacity } = values;
 
+    const activeAnim = useRef<Animated.CompositeAnimation | null>(null);
+
     useEffect(() => {
+        const resetTransforms = () => {
+            tx.setValue(0);
+            ty.setValue(0);
+            sx.setValue(1);
+            sy.setValue(1);
+            invSx.setValue(1);
+            invSy.setValue(1);
+        };
+
+        activeAnim.current?.stop();
+        activeAnim.current = null;
+        resetTransforms();
+        opacity.setValue(1);
+
         if (!open || !fromRect) return;
         let cancelled = false;
         void measureRect(ref.current).then((to) => {
@@ -193,12 +224,18 @@ export function useContainerTransform<
                 reducedMotion,
             });
             if (plan.reducedMotion) {
+                resetTransforms();
                 opacity.setValue(0);
-                Animated.timing(opacity, {
+                const fadeAnim = Animated.timing(opacity, {
                     toValue: 1,
                     duration: 150,
                     useNativeDriver: true,
-                }).start();
+                });
+                activeAnim.current = fadeAnim;
+                fadeAnim.start(() => {
+                    if (activeAnim.current === fadeAnim)
+                        activeAnim.current = null;
+                });
                 return;
             }
             if (plan.delta.isIdentity) return;
@@ -211,7 +248,7 @@ export function useContainerTransform<
             invSy.setValue(plan.counter.sy);
             opacity.setValue(0);
 
-            Animated.parallel([
+            const anim = Animated.parallel([
                 Animated.spring(tx, { toValue: 0, ...plan.spring }),
                 Animated.spring(ty, { toValue: 0, ...plan.spring }),
                 Animated.spring(sx, { toValue: 1, ...plan.spring }),
@@ -223,10 +260,16 @@ export function useContainerTransform<
                     duration: Math.min(180, plan.duration),
                     useNativeDriver: true,
                 }),
-            ]).start();
+            ]);
+            activeAnim.current = anim;
+            anim.start(() => {
+                if (activeAnim.current === anim) activeAnim.current = null;
+            });
         });
         return () => {
             cancelled = true;
+            activeAnim.current?.stop();
+            activeAnim.current = null;
         };
     }, [
         fromRect,

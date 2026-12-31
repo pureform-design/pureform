@@ -86,6 +86,11 @@ const runAnimation = (
     };
 };
 
+const prefersReducedMotion = (element: Element): boolean =>
+    element.ownerDocument?.defaultView?.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+    )?.matches ?? false;
+
 /** Play a GPU-composited FLIP animation on `element` from its previous `from` rect to its current
  *  layout rect. If another FLIP is already running on `element`, it is cancelled cleanly. */
 export const runFlip = (
@@ -99,7 +104,10 @@ export const runFlip = (
         activeFlip.delete(element);
     }
 
-    if (options.reducedMotion) {
+    const reducedMotion =
+        options.reducedMotion ?? prefersReducedMotion(element);
+
+    if (reducedMotion) {
         if (!options.fade) return settledHandle(IDENTITY_FLIP);
         const duration = Math.max(
             1,
@@ -156,11 +164,14 @@ export const runFlip = (
 export const runContainerTransform = (
     options: ContainerTransformOptions,
 ): FlipHandle => {
+    const reducedMotion =
+        options.reducedMotion ?? prefersReducedMotion(options.target);
     const outer = runFlip(options.target, options.from, {
         ...options,
+        reducedMotion,
         fade: options.fade ?? true,
     });
-    if (!options.content || outer.delta.isIdentity || options.reducedMotion) {
+    if (!options.content || outer.delta.isIdentity || reducedMotion) {
         return outer;
     }
 

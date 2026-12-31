@@ -93,7 +93,7 @@ import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
-import { useDirection } from "../provider";
+import { useComponentState, useDirection } from "../provider";
 import { SearchBar } from "../search-bar";
 import { Separator } from "../separator";
 
@@ -284,11 +284,23 @@ function Root(props: SearchViewRootProps): ReactNode {
     const setSurface = useCallback((element: HTMLElement | null) => {
         surfaceRef.current = element;
     }, []);
+    const { registry } = useComponentState();
     const presence = usePresence(viewApi.open, (surface) =>
         positioner.current
             ? stackPositioner(positioner.current, surface)
             : undefined,
     );
+    // A dropped view is as wide as the bar, which may stop short of Root. Size and position it
+    // before measuring the container transform so `dx`/`sx` reflect the final resting bounds.
+    const dropped = props.variant === "docked" || props.variant === "contained";
+    useLayoutEffect(() => {
+        if (!dropped || !presence.present) return;
+        const trigger = triggerRef.current;
+        const placed = positioner.current;
+        return trigger && placed
+            ? followTriggerWidth(trigger, placed)
+            : undefined;
+    }, [dropped, presence.present]);
     // Morph the surface from the search bar trigger on open using M3 Expressive springs.
     useLayoutEffect(() => {
         if (!viewApi.open) return;
@@ -304,20 +316,11 @@ function Root(props: SearchViewRootProps): ReactNode {
                 height: rect.height,
             },
             target,
+            registry,
             role: "spatialDefault",
         });
         return () => animation.cancel();
-    }, [viewApi.open]);
-    // A dropped view is as wide as the bar, which may stop short of Root.
-    const dropped = props.variant === "docked" || props.variant === "contained";
-    useLayoutEffect(() => {
-        if (!dropped || !presence.present) return;
-        const trigger = triggerRef.current;
-        const placed = positioner.current;
-        return trigger && placed
-            ? followTriggerWidth(trigger, placed)
-            : undefined;
-    }, [dropped, presence.present]);
+    }, [viewApi.open, registry]);
     const scope = useComponent(searchViewOverlayAnatomy, {
         selection: searchViewSelection(props),
         testId: props.testId as TestIdOverride<PartName<Anatomy>> | undefined,

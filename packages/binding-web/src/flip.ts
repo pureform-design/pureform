@@ -72,6 +72,7 @@ export const createFlipTracker = (
 ): FlipTracker => {
     let lastRect: Rect | null = null;
     let active: FlipHandle | null = null;
+    let running = false;
 
     return {
         capture(element) {
@@ -84,16 +85,17 @@ export const createFlipTracker = (
         },
         play(element, overrides) {
             if (!element || !lastRect) return null;
-            const from = lastRect;
-            lastRect = measureRect(element);
+            const from = running ? measureRect(element) : lastRect;
             active?.cancel();
+            running = false;
+            lastRect = measureRect(element);
             const opts = { ...defaults, ...overrides };
             const spring = resolveThemeSpring(
                 element,
                 opts.registry,
                 opts.role ?? "spatialDefault",
             );
-            active = runFlip(element, from, {
+            const handle = runFlip(element, from, {
                 spring,
                 ...(opts.anchor === undefined ? {} : { anchor: opts.anchor }),
                 ...(opts.reducedMotion === undefined
@@ -101,11 +103,17 @@ export const createFlipTracker = (
                     : { reducedMotion: opts.reducedMotion }),
                 ...(opts.fade === undefined ? {} : { fade: opts.fade }),
             });
-            return active;
+            active = handle;
+            running = !handle.delta.isIdentity;
+            void handle.finished.then(() => {
+                if (active === handle) running = false;
+            });
+            return handle;
         },
         reset() {
             active?.cancel();
             active = null;
+            running = false;
             lastRect = null;
         },
     };

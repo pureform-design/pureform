@@ -66,4 +66,43 @@ describe("binding-web flip helpers", () => {
         expect(target.animate).toHaveBeenCalledTimes(1);
         expect(content.animate).toHaveBeenCalledTimes(1);
     });
+
+    it("retargets mid-flight FLIP from current visual rect and stores resting rect after cancel", () => {
+        let current = { left: 0, top: 0, width: 80, height: 56 };
+        let cancelled = false;
+        const cancel = vi.fn<() => void>(() => {
+            cancelled = true;
+            // Restoring un-transformed resting layout rect on cancel
+            current = { left: 0, top: 0, width: 80, height: 56 };
+        });
+        const animate = vi.fn<() => Animation>(
+            () =>
+                ({
+                    finished: new Promise<void>(() => {}),
+                    cancel,
+                }) as unknown as Animation,
+        );
+        const el = {
+            getBoundingClientRect: () => current,
+            animate,
+        } as unknown as HTMLElement;
+
+        const tracker = createFlipTracker({
+            role: "spatialDefault",
+            anchor: "top-left",
+        });
+
+        tracker.capture(el);
+        // Expand to 200px
+        current = { left: 0, top: 0, width: 200, height: 56 };
+        tracker.play(el);
+
+        // Mid-flight visual rect is 140px while collapsing back to 80px
+        current = { left: 0, top: 0, width: 140, height: 56 };
+        const retarget = tracker.play(el);
+
+        expect(cancelled).toBe(true);
+        // Should animate from the mid-flight visual rect (140px) to the resting rect (80px)
+        expect(retarget?.delta.sx).toBeCloseTo(140 / 80);
+    });
 });

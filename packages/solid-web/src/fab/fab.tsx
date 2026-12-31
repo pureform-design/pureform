@@ -36,6 +36,7 @@ import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePressable } from "../pressable";
 import type { PartProps } from "../props";
+import { usePureform } from "../provider";
 
 type Anatomy = typeof fabAnatomy;
 
@@ -70,6 +71,7 @@ function Root(props: FabRootProps): JSX.Element {
     const { api, source, rootRef } = usePressable("Fab", props, () =>
         fabMachineProps(props),
     );
+    const state = usePureform();
     const flip = createFlipTracker({ role: "spatialDefault" });
     let rootEl: HTMLElement | undefined;
     let initialized = false;
@@ -78,9 +80,10 @@ function Root(props: FabRootProps): JSX.Element {
         () => {
             if (!initialized) {
                 initialized = true;
+                if (rootEl) flip.capture(rootEl);
                 return;
             }
-            if (rootEl) flip.play(rootEl);
+            if (rootEl) flip.play(rootEl, { registry: state().registry });
         },
     );
     onCleanup(() => flip.reset());

@@ -34,6 +34,7 @@ import type { ComponentScope, SlotKeyedProps } from "../parts";
 import { usePressable } from "../pressable";
 import { omitProps } from "../props";
 import type { PartProps } from "../props";
+import { useComponentState } from "../provider";
 
 type Anatomy = typeof fabAnatomy;
 
@@ -82,13 +83,14 @@ function Root(props: FabRootProps): ReactNode {
         },
         [rootRef, flip],
     );
+    const { registry } = useComponentState();
     const prevExtended = useRef(props.extended);
     useLayoutEffect(() => {
         if (prevExtended.current === props.extended) return;
         prevExtended.current = props.extended;
         const node = elementRef.current;
-        if (node) flip.play(node);
-    }, [props.extended, flip]);
+        if (node) flip.play(node, { registry });
+    }, [props.extended, flip, registry]);
     useLayoutEffect(() => () => flip.reset(), [flip]);
     const scope = useComponent(fabAnatomy, {
         selection: fabSelection(props),

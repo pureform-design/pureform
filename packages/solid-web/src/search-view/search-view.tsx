@@ -101,7 +101,7 @@ import type {
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
-import { useDirection } from "../provider";
+import { useDirection, usePureform } from "../provider";
 import { SearchBar } from "../search-bar";
 import { Separator } from "../separator";
 
@@ -283,10 +283,22 @@ function Root(props: SearchViewRootProps): JSX.Element {
     let positioner: HTMLElement | undefined;
     let trigger: HTMLElement | undefined;
     let surface: HTMLElement | undefined;
+    const state = usePureform();
     const presence = usePresence(
         () => viewApi().open,
         (surfaceEl) =>
             positioner ? stackPositioner(positioner, surfaceEl) : undefined,
+    );
+    // A dropped view is as wide as the bar, which may stop short of Root. Size and position it
+    // before measuring the container transform so `dx`/`sx` reflect the final resting bounds.
+    createEffect(
+        () =>
+            (props.variant === "docked" || props.variant === "contained") &&
+            presence.present(),
+        (follow) => {
+            if (!follow || !trigger || !positioner) return;
+            return followTriggerWidth(trigger, positioner);
+        },
     );
     // Morph the surface from the search bar trigger on open using M3 Expressive springs.
     createEffect(
@@ -302,19 +314,10 @@ function Root(props: SearchViewRootProps): JSX.Element {
                     height: rect.height,
                 },
                 target: surface,
+                registry: state().registry,
                 role: "spatialDefault",
             });
             return () => animation.cancel();
-        },
-    );
-    // A dropped view is as wide as the bar, which may stop short of Root.
-    createEffect(
-        () =>
-            (props.variant === "docked" || props.variant === "contained") &&
-            presence.present(),
-        (follow) => {
-            if (!follow || !trigger || !positioner) return;
-            return followTriggerWidth(trigger, positioner);
         },
     );
     const scope = useComponent(searchViewOverlayAnatomy, {
