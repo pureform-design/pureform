@@ -108,9 +108,9 @@ export type ResolvedPopoverProps = PopoverProps & {
 export type PopoverState = "open" | "closed";
 
 export type PopoverEvent =
-    | { readonly type: "OPEN"; readonly value?: string | undefined }
+    | { readonly type: "OPEN"; readonly value?: string | null | undefined }
     | { readonly type: "CLOSE"; readonly restoreFocus?: boolean | undefined }
-    | { readonly type: "TOGGLE"; readonly value?: string | undefined }
+    | { readonly type: "TOGGLE"; readonly value?: string | null | undefined }
     | {
           readonly type: "TRIGGER_VALUE.SET";
           readonly value: string | null;

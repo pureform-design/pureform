@@ -140,6 +140,16 @@ function cleanupDocIfEmpty(doc: Document) {
     }
 }
 
+export function isTopDismissLayer(doc: Document, parts: PartRegistry): boolean {
+    for (let i = layerStack.length - 1; i >= 0; i--) {
+        const entry = layerStack[i]!;
+        if (entry.doc === doc) {
+            return entry.parts === parts;
+        }
+    }
+    return false;
+}
+
 export function createWebDismissLayer(
     parts: PartRegistry,
     getDocument: () => Document | null = () =>

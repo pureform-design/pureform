@@ -80,7 +80,8 @@ function groupPlacementStyle(
     return style;
 }
 
-interface ToastGroupController {
+interface ToastGroupController<T = unknown> {
+    service: ToastGroupService<T>;
     element: HTMLElement | null;
     lastFocusedEl: HTMLElement | null;
     cleanup: (() => void) | null;
@@ -88,7 +89,7 @@ interface ToastGroupController {
     moveFocusOnDismiss: () => void;
 }
 
-const groupControllers = new WeakMap<object, ToastGroupController>();
+const groupControllers = new WeakMap<object, ToastGroupController<unknown>>();
 
 function matchesHotkey(
     event: KeyboardEvent,
@@ -106,12 +107,16 @@ function matchesHotkey(
 
 function getGroupController<T>(
     service: ToastGroupService<T>,
-): ToastGroupController {
+): ToastGroupController<unknown> {
     const key = (service as { readonly refs?: object }).refs ?? service;
-    let ctrl = groupControllers.get(key);
-    if (ctrl) return ctrl;
+    const existing = groupControllers.get(key);
+    if (existing) {
+        existing.service = service as ToastGroupService<unknown>;
+        return existing;
+    }
 
-    const entry: ToastGroupController = {
+    const entry: ToastGroupController<unknown> = {
+        service: service as ToastGroupService<unknown>,
         element: null,
         lastFocusedEl: null,
         cleanup: null,
@@ -120,7 +125,7 @@ function getGroupController<T>(
             if (!el) return;
             const doc = el.ownerDocument;
             if (doc.activeElement && el.contains(doc.activeElement)) {
-                const remaining = service.context
+                const remaining = entry.service.context
                     .get("toasts")
                     .filter((t) => !t.dismissing);
                 if (
@@ -143,8 +148,13 @@ function getGroupController<T>(
             const unregisterBranch = registerDismissableBranch(el);
 
             const onKeyDown = (event: KeyboardEvent) => {
-                const hotkey = service.prop("hotkey");
+                if (event.defaultPrevented) return;
+                const hotkey = entry.service.prop("hotkey");
                 if (!matchesHotkey(event, hotkey)) return;
+                const hasVisibleToast = entry.service.context
+                    .get("toasts")
+                    .some((t) => !t.dismissing);
+                if (!hasVisibleToast) return;
                 event.preventDefault();
                 if (
                     doc.activeElement instanceof HTMLElement &&
@@ -155,9 +165,16 @@ function getGroupController<T>(
                 el.focus();
             };
 
+            const unsubscribeStore = entry.service
+                .prop("store")
+                .subscribe(() => {
+                    entry.moveFocusOnDismiss();
+                });
+
             doc.addEventListener("keydown", onKeyDown);
             entry.cleanup = () => {
                 unregisterBranch();
+                unsubscribeStore();
                 doc.removeEventListener("keydown", onKeyDown);
             };
         },

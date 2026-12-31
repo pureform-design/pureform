@@ -130,6 +130,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
     };
 
     let lastPositioningKey: string | null = null;
+    let positioningOverrides: Partial<PositioningOptions> | undefined;
 
     const startPositioning = (overrides?: Partial<PositioningOptions>) => {
         const svc = ctrl!.service;
@@ -137,11 +138,12 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
         ctrl!.positionCleanup = null;
         lastPositioningKey = null;
         if (svc.prop("inline") || !svc.state.hasTag("open")) return;
+        const effective = overrides ?? positioningOverrides;
         const pos = {
             ...svc.prop("positioning"),
-            ...overrides,
+            ...effective,
         };
-        lastPositioningKey = positioningKeyFor(svc, overrides);
+        lastPositioningKey = positioningKeyFor(svc, effective);
         ctrl!.positionCleanup = trackFloatingPosition(
             {
                 getAnchor: () => ctrl!.triggerEl,
@@ -249,6 +251,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
             ctrl!.sync();
         },
         reposition(overrides) {
+            positioningOverrides = overrides;
             startPositioning(overrides);
         },
         sync() {
@@ -258,6 +261,11 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
             const content = ctrl!.contentEl;
 
             if (inline || !isOpen || !content) {
+                if (!inline && !isOpen) {
+                    ctrl!.cleanupDrag?.();
+                    ctrl!.cleanupDrag = null;
+                    positioningOverrides = undefined;
+                }
                 ctrl!.positionCleanup?.();
                 ctrl!.positionCleanup = null;
                 ctrl!.activeCleanup?.();
@@ -283,9 +291,9 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
             }
 
             if (ctrl!.positionerEl) {
-                const nextKey = positioningKeyFor(svc);
+                const nextKey = positioningKeyFor(svc, positioningOverrides);
                 if (!ctrl!.positionCleanup || nextKey !== lastPositioningKey) {
-                    startPositioning();
+                    startPositioning(positioningOverrides);
                 }
             }
 
@@ -459,6 +467,15 @@ export function connectColorPickerWeb(
         if (channel === "css") {
             try {
                 const parsed = colorPicker.parse(trimmed);
+                const rgba = parsed.toFormat("rgba");
+                if (
+                    !Number.isFinite(rgba.getChannelValue("red")) ||
+                    !Number.isFinite(rgba.getChannelValue("green")) ||
+                    !Number.isFinite(rgba.getChannelValue("blue")) ||
+                    !Number.isFinite(rgba.getChannelValue("alpha"))
+                ) {
+                    return false;
+                }
                 service.send({
                     type: "VALUE.SET",
                     value: parsed,
@@ -886,7 +903,9 @@ export function connectColorPickerWeb(
 
         getChannelSliderThumbProps(props: ChannelProps) {
             const { channel, orientation = "horizontal" } = props;
-            const range = hsba.getChannelRange(channel);
+            const range = api.value
+                .toFormat(api.format)
+                .getChannelRange(channel);
             const current = api.getChannelValue(channel);
             const frac =
                 (current - range.minValue) / (range.maxValue - range.minValue);

@@ -82,6 +82,7 @@ function getController(service: HoverCardService): HoverCardController {
     };
 
     let lastPositioningKey: string | null = null;
+    let positioningOverrides: Partial<HoverCardPositioningOptions> | undefined;
 
     const startPositioning = (
         overrides?: Partial<HoverCardPositioningOptions>,
@@ -92,11 +93,12 @@ function getController(service: HoverCardService): HoverCardController {
         lastPositioningKey = null;
         const state = svc.state.get();
         if (state !== "open" && state !== "closing") return;
+        const effective = overrides ?? positioningOverrides;
         const pos = {
             ...svc.prop("positioning"),
-            ...overrides,
+            ...effective,
         };
-        lastPositioningKey = positioningKeyFor(svc, overrides);
+        lastPositioningKey = positioningKeyFor(svc, effective);
         ctrl!.positionCleanup = trackFloatingPosition(
             {
                 getAnchor: () => ctrl!.getActiveTriggerEl(),
@@ -184,26 +186,31 @@ function getController(service: HoverCardService): HoverCardController {
             return false;
         },
         reposition(overrides) {
+            positioningOverrides = overrides;
             startPositioning(overrides);
         },
         sync() {
             const svc = ctrl!.service;
             const state = svc.state.get();
             const isOpen = state === "open" || state === "closing";
+            const hasDismissLayer = state === "opening" || isOpen;
 
             const activeTrigger = ctrl!.getActiveTriggerEl();
             if (!isOpen || !ctrl!.positionerEl || !activeTrigger) {
+                if (!isOpen) {
+                    positioningOverrides = undefined;
+                }
                 ctrl!.positionCleanup?.();
                 ctrl!.positionCleanup = null;
                 lastPositioningKey = null;
             } else {
-                const nextKey = positioningKeyFor(svc);
+                const nextKey = positioningKeyFor(svc, positioningOverrides);
                 if (!ctrl!.positionCleanup || nextKey !== lastPositioningKey) {
-                    startPositioning();
+                    startPositioning(positioningOverrides);
                 }
             }
 
-            if (!isOpen || (!activeTrigger && !ctrl!.contentEl)) {
+            if (!hasDismissLayer || (!activeTrigger && !ctrl!.contentEl)) {
                 ctrl!.activeCleanup?.();
                 ctrl!.activeCleanup = null;
                 return;
@@ -238,8 +245,10 @@ function getController(service: HoverCardService): HoverCardController {
                     ctrl!.service.prop("onInteractOutside")?.(event),
                 onRequestDismiss: (event) =>
                     ctrl!.service.prop("onRequestDismiss")?.(event),
-                onDismiss: () => {
-                    ctrl!.service.send({ type: "CLOSE" });
+                onDismiss: (reason) => {
+                    ctrl!.service.send({
+                        type: reason === "escape" ? "ESCAPE" : "CLOSE",
+                    });
                     ctrl!.sync();
                 },
             });
@@ -315,15 +324,40 @@ export function connectHoverCardWeb(
                 onPointerUp() {
                     ctrl.pointerDown = false;
                 },
+                onClick() {
+                    if (
+                        service.prop("closeOnClick") &&
+                        service.state.hasTag("open")
+                    ) {
+                        service.send({ type: "CLOSE" });
+                        ctrl.sync();
+                    }
+                },
                 onFocus() {
                     if (ctrl.pointerDown) return;
                     if (service.prop("disabled")) return;
-                    service.send({ type: "FOCUS", value });
+                    service.send({ type: "FOCUS", value: value ?? null });
                     ctrl.sync();
                 },
                 onBlur(event: FocusEvent) {
                     ctrl.pointerDown = false;
                     if (ctrl.isInside(event?.relatedTarget ?? null)) return;
+                    if (!service.prop("closeOnInteractOutside")) return;
+                    let prevented = false;
+                    const dismissEvent = {
+                        get defaultPrevented() {
+                            return prevented;
+                        },
+                        preventDefault() {
+                            prevented = true;
+                        },
+                    };
+                    service.prop("onFocusOutside")?.(dismissEvent);
+                    if (prevented) return;
+                    service.prop("onInteractOutside")?.(dismissEvent);
+                    if (prevented) return;
+                    service.prop("onRequestDismiss")?.(dismissEvent);
+                    if (prevented) return;
                     service.send({ type: "BLUR" });
                     ctrl.sync();
                 },
@@ -373,6 +407,22 @@ export function connectHoverCardWeb(
                 },
                 onBlur(event: FocusEvent) {
                     if (ctrl.isInside(event?.relatedTarget ?? null)) return;
+                    if (!service.prop("closeOnInteractOutside")) return;
+                    let prevented = false;
+                    const dismissEvent = {
+                        get defaultPrevented() {
+                            return prevented;
+                        },
+                        preventDefault() {
+                            prevented = true;
+                        },
+                    };
+                    service.prop("onFocusOutside")?.(dismissEvent);
+                    if (prevented) return;
+                    service.prop("onInteractOutside")?.(dismissEvent);
+                    if (prevented) return;
+                    service.prop("onRequestDismiss")?.(dismissEvent);
+                    if (prevented) return;
                     service.send({ type: "BLUR" });
                     ctrl.sync();
                 },
@@ -396,6 +446,7 @@ export function connectHoverCardWeb(
 
         getArrowTipProps() {
             return {
+                id: ids?.arrowTip ?? `hover-card:${id}:arrow-tip`,
                 "data-scope": "hover-card",
                 "data-part": "arrow-tip",
                 style: getArrowTipStyle(),

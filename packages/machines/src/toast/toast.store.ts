@@ -78,11 +78,11 @@ export function createStore<T = unknown>(
     const create = (options: ToastOptions<T>): string => {
         const id = options.id ?? `toast:${++nextToastId}`;
         promiseOwners.delete(id);
-        dismissedIds.delete(id);
         if (toasts.some((t) => t.id === id) || queue.some((t) => t.id === id)) {
             update(id, options);
             return id;
         }
+        dismissedIds.delete(id);
         const type: ToastType = options.type ?? "info";
         const record: ToastRecord<T> = {
             ...options,

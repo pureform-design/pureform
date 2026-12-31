@@ -464,10 +464,9 @@ export const machine: TooltipMachine = createMachine<TooltipSchema>({
             setTriggerValue({ context, event }) {
                 if (
                     event.type === "TRIGGER_VALUE.SET" ||
-                    ((event.type === "OPEN" ||
-                        event.type === "POINTER_ENTER" ||
-                        event.type === "FOCUS") &&
-                        event.value !== undefined)
+                    event.type === "POINTER_ENTER" ||
+                    event.type === "FOCUS" ||
+                    (event.type === "OPEN" && event.value !== undefined)
                 ) {
                     context.set("triggerValue", event.value ?? null);
                 }

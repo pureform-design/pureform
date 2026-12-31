@@ -54,6 +54,9 @@ const PORTALLED_TABBABLE_SELECTOR = [
 
 function getTabbableElements(root: ParentNode): HTMLElement[] {
     const out: HTMLElement[] = [];
+    const doc =
+        root instanceof Document ? root : (root.ownerDocument ?? undefined);
+    const win = doc?.defaultView;
     for (const el of root.querySelectorAll<HTMLElement>(
         PORTALLED_TABBABLE_SELECTOR,
     )) {
@@ -61,14 +64,34 @@ function getTabbableElements(root: ParentNode): HTMLElement[] {
             el.hidden ||
             el.hasAttribute("inert") ||
             el.tabIndex < 0 ||
-            el.closest("fieldset:disabled")
+            el.closest("[hidden], [inert], fieldset:disabled")
         ) {
             continue;
+        }
+        if (win) {
+            const style = win.getComputedStyle(el);
+            if (
+                style.display === "none" ||
+                style.visibility === "hidden" ||
+                style.visibility === "collapse"
+            ) {
+                continue;
+            }
         }
         out.push(el);
     }
     return out;
 }
+
+interface PortalledTabProxyEntry {
+    readonly getTrigger: () => HTMLElement | null;
+    readonly getContent: () => HTMLElement | null;
+}
+
+const portalledTabProxyStacks = new WeakMap<
+    Document,
+    PortalledTabProxyEntry[]
+>();
 
 function attachPortalledTabProxy(
     doc: Document,
@@ -76,8 +99,32 @@ function attachPortalledTabProxy(
     getContent: () => HTMLElement | null,
     onCloseWithoutRestore: () => void,
 ): () => void {
+    const entry: PortalledTabProxyEntry = { getTrigger, getContent };
+    let stack = portalledTabProxyStacks.get(doc);
+    if (!stack) {
+        stack = [];
+        portalledTabProxyStacks.set(doc, stack);
+    }
+    stack.push(entry);
+
+    const isInnermostOwner = (active: HTMLElement | null): boolean => {
+        if (!active) return false;
+        const current = portalledTabProxyStacks.get(doc);
+        if (!current) return true;
+        for (let i = current.length - 1; i >= 0; i--) {
+            const candidate = current[i]!;
+            const t = candidate.getTrigger();
+            const c = candidate.getContent();
+            if (active === t || (c !== null && c.contains(active))) {
+                return candidate === entry;
+            }
+        }
+        return false;
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
         if (
+            event.defaultPrevented ||
             event.key !== "Tab" ||
             event.altKey ||
             event.ctrlKey ||
@@ -89,6 +136,7 @@ function attachPortalledTabProxy(
         const content = getContent();
         if (!trigger || !content) return;
         const active = doc.activeElement as HTMLElement | null;
+        if (!isInnermostOwner(active)) return;
 
         if (active === trigger && !event.shiftKey) {
             const inside = getTabbableElements(content);
@@ -130,6 +178,12 @@ function attachPortalledTabProxy(
     doc.addEventListener("keydown", onKeyDown, true);
     return () => {
         doc.removeEventListener("keydown", onKeyDown, true);
+        const current = portalledTabProxyStacks.get(doc);
+        if (current) {
+            const idx = current.indexOf(entry);
+            if (idx !== -1) current.splice(idx, 1);
+            if (current.length === 0) portalledTabProxyStacks.delete(doc);
+        }
     };
 }
 
@@ -391,8 +445,16 @@ function getController(service: PopoverService): PopoverController {
                         ctrl!.service.prop("onInteractOutside")?.(event),
                     onRequestDismiss: (event) =>
                         ctrl!.service.prop("onRequestDismiss")?.(event),
-                    onDismiss: () => {
-                        ctrl!.service.send({ type: "CLOSE" });
+                    onDismiss: (reason) => {
+                        if (reason === "focus-outside") {
+                            ctrl!.skipRestoreFocusOnce = true;
+                            ctrl!.service.send({
+                                type: "CLOSE",
+                                restoreFocus: false,
+                            });
+                        } else {
+                            ctrl!.service.send({ type: "CLOSE" });
+                        }
                         ctrl!.sync();
                     },
                 }),
@@ -486,6 +548,11 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
     return {
         ...api,
 
+        setTriggerValue(value: string | null) {
+            api.setTriggerValue(value);
+            ctrl.sync();
+        },
+
         setOpen(nextOpen: boolean, options?: PopoverCloseOptions) {
             if (nextOpen) {
                 ctrl.skipRestoreFocusOnce = false;
@@ -542,7 +609,7 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
                 "data-scope": "popover",
                 "data-part": "trigger",
                 onClick() {
-                    service.send({ type: "TOGGLE", value });
+                    service.send({ type: "TOGGLE", value: value ?? null });
                     ctrl.sync();
                 },
                 ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),

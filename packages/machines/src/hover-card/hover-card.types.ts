@@ -60,6 +60,7 @@ export type HoverCardProps = {
     readonly closeDelay?: number | undefined;
     readonly disabled?: boolean | undefined;
     readonly closeOnEscape?: boolean | undefined;
+    readonly closeOnClick?: boolean | undefined;
     readonly closeOnInteractOutside?: boolean | undefined;
     readonly positioning?: HoverCardPositioningOptions | undefined;
     readonly onEscapeKeyDown?:
@@ -96,13 +97,16 @@ export type ResolvedHoverCardProps = HoverCardProps & {
 export type HoverCardState = "closed" | "opening" | "open" | "closing";
 
 export type HoverCardEvent =
-    | { readonly type: "OPEN"; readonly value?: string | undefined }
+    | { readonly type: "OPEN"; readonly value?: string | null | undefined }
     | { readonly type: "CLOSE" }
-    | { readonly type: "POINTER_ENTER"; readonly value?: string | undefined }
+    | {
+          readonly type: "POINTER_ENTER";
+          readonly value?: string | null | undefined;
+      }
     | { readonly type: "POINTER_LEAVE" }
     | { readonly type: "CONTENT.POINTER_ENTER" }
     | { readonly type: "CONTENT.POINTER_LEAVE" }
-    | { readonly type: "FOCUS"; readonly value?: string | undefined }
+    | { readonly type: "FOCUS"; readonly value?: string | null | undefined }
     | { readonly type: "CONTENT.FOCUS" }
     | { readonly type: "BLUR" }
     | { readonly type: "ESCAPE" }

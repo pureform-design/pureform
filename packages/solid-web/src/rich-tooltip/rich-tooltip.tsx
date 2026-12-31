@@ -139,7 +139,16 @@ function Trigger(props: RichTooltipTriggerProps): JSX.Element {
         element: "button",
         ref: longPress,
         as: () => props.as,
-        machine: () => api().getTriggerProps(),
+        machine: () => {
+            const currentApi = api();
+            const triggerProps = currentApi.getTriggerProps();
+            return !interactive() && currentApi.open
+                ? {
+                      ...triggerProps,
+                      "aria-describedby": currentApi.getContentProps().id,
+                  }
+                : triggerProps;
+        },
         unstyled: () => props.unstyled,
         props: rest,
     });

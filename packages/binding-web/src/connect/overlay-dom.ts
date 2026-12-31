@@ -4,6 +4,7 @@ import type { PartRegistry } from "@pureform/fsm-core";
 import {
     createWebDismissLayer,
     isInsideDismissableBranch,
+    isTopDismissLayer,
     registerDismissableBranch,
 } from "@pureform/fsm-web";
 import type { PopoverPositioningOptions } from "@pureform/machines/popover";
@@ -180,10 +181,16 @@ export interface OverlayLayerConfig {
     readonly onRequestDismiss?:
         | ((event: OverlayDismissEvent) => void)
         | undefined;
-    readonly onDismiss: () => void;
+    readonly onDismiss: (
+        reason?: "escape" | "pointer-outside" | "focus-outside",
+    ) => void;
 }
 
 const overlayLayerStacks = new WeakMap<Document, OverlayLayerConfig[]>();
+const docPointerDismissTimers = new WeakMap<
+    Document,
+    ReturnType<typeof setTimeout>
+>();
 
 function getAllExcludedElements(
     config: OverlayLayerConfig,
@@ -262,15 +269,17 @@ export function registerOverlayLayer(
     }
     stack.push(config);
 
-    const isTopLayer = () => {
-        const current = overlayLayerStacks.get(doc);
-        return current !== undefined && current[current.length - 1] === config;
-    };
-
     const parts = createDynamicPartRegistry(config);
     const dismiss = createWebDismissLayer(parts, () => doc);
-    let pointerDismissHandled = false;
-    let pointerDismissTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const isTopLayer = () => {
+        const current = overlayLayerStacks.get(doc);
+        return (
+            current !== undefined &&
+            current[current.length - 1] === config &&
+            isTopDismissLayer(doc, parts)
+        );
+    };
 
     const unregister = dismiss.register({
         part: "content",
@@ -286,17 +295,19 @@ export function registerOverlayLayer(
             if (!config.closeOnEscape()) return;
             config.onRequestDismiss?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
-            config.onDismiss();
+            config.onDismiss("escape");
         },
         onInteractOutside() {
-            pointerDismissHandled = true;
-            if (pointerDismissTimer !== null) {
-                clearTimeout(pointerDismissTimer);
+            const prevTimer = docPointerDismissTimers.get(doc);
+            if (prevTimer !== undefined) {
+                clearTimeout(prevTimer);
             }
-            pointerDismissTimer = setTimeout(() => {
-                pointerDismissHandled = false;
-                pointerDismissTimer = null;
+            const timer = setTimeout(() => {
+                if (docPointerDismissTimers.get(doc) === timer) {
+                    docPointerDismissTimers.delete(doc);
+                }
             }, 0);
+            docPointerDismissTimers.set(doc, timer);
             const dismissEvent = createOverlayDismissEvent();
             config.onPointerDownOutside?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
@@ -305,12 +316,16 @@ export function registerOverlayLayer(
             if (!config.closeOnInteractOutside()) return;
             config.onRequestDismiss?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
-            config.onDismiss();
+            config.onDismiss("pointer-outside");
         },
     });
 
     const onFocusIn = (event: FocusEvent) => {
-        if (!active || pointerDismissHandled || !isTopLayer()) return;
+        if (!active || docPointerDismissTimers.has(doc) || !isTopLayer()) {
+            return;
+        }
+        const content = config.getContent();
+        if (!content || !content.isConnected) return;
         if (isInsideConfig(doc, config, event)) return;
         const dismissEvent = createOverlayDismissEvent();
         config.onFocusOutside?.(dismissEvent);
@@ -320,7 +335,7 @@ export function registerOverlayLayer(
         if (!config.closeOnInteractOutside()) return;
         config.onRequestDismiss?.(dismissEvent);
         if (dismissEvent.defaultPrevented) return;
-        config.onDismiss();
+        config.onDismiss("focus-outside");
     };
     const trackFocusOutside =
         config.onFocusOutside !== undefined ||
@@ -351,10 +366,6 @@ export function registerOverlayLayer(
 
     return () => {
         active = false;
-        if (pointerDismissTimer !== null) {
-            clearTimeout(pointerDismissTimer);
-            pointerDismissTimer = null;
-        }
         const current = overlayLayerStacks.get(doc);
         if (current) {
             const idx = current.lastIndexOf(config);
@@ -583,7 +594,13 @@ export function manageOverlayFocus(
             return;
         }
         const fallback = options.fallbackRestoreEl?.();
-        if (
+        const switchedTrigger =
+            Boolean(
+                fallback && previouslyFocused && fallback !== previouslyFocused,
+            ) && previouslyFocused?.getAttribute("data-part") === "trigger";
+        if (switchedTrigger && canRestoreTo(fallback)) {
+            fallback.focus({ preventScroll: true });
+        } else if (
             previouslyFocused &&
             previouslyFocused !== doc.body &&
             canRestoreTo(previouslyFocused)

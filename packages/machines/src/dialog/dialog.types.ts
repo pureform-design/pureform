@@ -86,9 +86,9 @@ export type ResolvedDialogProps = DialogProps & {
 export type DialogState = "open" | "closed";
 
 export type DialogEvent =
-    | { readonly type: "OPEN"; readonly value?: string | undefined }
+    | { readonly type: "OPEN"; readonly value?: string | null | undefined }
     | { readonly type: "CLOSE"; readonly restoreFocus?: boolean | undefined }
-    | { readonly type: "TOGGLE"; readonly value?: string | undefined }
+    | { readonly type: "TOGGLE"; readonly value?: string | null | undefined }
     | {
           readonly type: "TRIGGER_VALUE.SET";
           readonly value: string | null;

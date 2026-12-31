@@ -327,7 +327,7 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                         event.type === "CONTEXT_MENU") &&
                     event.value !== undefined
                 ) {
-                    context.set("triggerValue", event.value);
+                    context.set("triggerValue", event.value ?? null);
                 }
             },
             setAnchorPoint({ context, event }) {
@@ -358,12 +358,6 @@ export const machine: MenuMachine = createMachine<MenuSchema>({
                 const byResolvedId = listenersMap.get(resolvedItemId);
                 if (byResolvedId) {
                     for (const fn of [...byResolvedId]) fn();
-                }
-                if (event.value !== resolvedItemId) {
-                    const byValue = listenersMap.get(event.value);
-                    if (byValue) {
-                        for (const fn of [...byValue]) fn();
-                    }
                 }
                 prop("onSelect")?.(
                     event.modifiers !== undefined

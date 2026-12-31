@@ -270,6 +270,11 @@ export function connectTooltipWeb(service: TooltipService): TooltipWebApi {
     return {
         ...api,
 
+        setTriggerValue(value: string | null) {
+            api.setTriggerValue(value);
+            ctrl.sync();
+        },
+
         reposition(options) {
             ctrl.reposition(options);
         },

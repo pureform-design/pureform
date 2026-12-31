@@ -422,6 +422,7 @@ export const richTooltipMachineProps = (props: TooltipBehaviorProps) => ({
     closeDelay: props.closeDelay ?? 150,
     disabled: props.disabled,
     closeOnEscape: props.closeOnEscape,
+    closeOnClick: props.closeOnClick ?? true,
     closeOnInteractOutside: true,
     positioning: { placement: "bottom" as const, ...props.positioning },
     ids: {

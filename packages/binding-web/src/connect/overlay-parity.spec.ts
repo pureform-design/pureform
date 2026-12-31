@@ -133,9 +133,11 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         document.body.appendChild(toastRegion);
 
         const groupApi = connectToastGroupWeb(toastSvc);
-        (groupApi.getGroupProps().ref as (el: HTMLElement | null) => void)(
-            toastRegion,
-        );
+        const setToastGroupRef = groupApi.getGroupProps().ref as (
+            el: HTMLElement | null,
+        ) => void;
+        setToastGroupRef(toastRegion);
+        cleanups.push(() => setToastGroupRef(null));
 
         // Clicking inside toast region must NOT close the open popover
         toastBtn.dispatchEvent(
@@ -143,7 +145,7 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         );
         expect(connectPopoverWeb(service).open).toBe(true);
 
-        // Hotkey Alt+T focuses toast region
+        // Hotkey Alt+T skips empty toast regions, then focuses once a toast is visible
         const opener = document.createElement("button");
         document.body.appendChild(opener);
         opener.focus();
@@ -154,7 +156,20 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
                 bubbles: true,
             }),
         );
+        expect(document.activeElement).toBe(opener);
+
+        const toastId = store.create({ title: "Saved" });
+        document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                altKey: true,
+                code: "KeyT",
+                bubbles: true,
+            }),
+        );
         expect(document.activeElement).toBe(toastRegion);
+
+        store.dismiss(toastId);
+        expect(document.activeElement).toBe(opener);
     });
 
     it("supports tooltip aria-label, core reposition, and multi-trigger", () => {

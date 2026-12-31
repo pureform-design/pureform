@@ -121,12 +121,20 @@ function Trigger({
 }): ReactNode {
     const { scope, api, interactive } = context.use("Trigger");
     const longPress = useTooltipLongPress(api.setOpen, interactive);
+    const triggerProps = api.getTriggerProps();
+    const machine =
+        !interactive && api.open
+            ? {
+                  ...triggerProps,
+                  "aria-describedby": api.getContentProps().id,
+              }
+            : triggerProps;
     return scope.render("trigger", {
         element: "button",
         ref: longPress,
         as: as as ElementType | undefined,
         render,
-        machine: api.getTriggerProps(),
+        machine,
         unstyled,
         props,
     });

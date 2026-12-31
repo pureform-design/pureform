@@ -183,13 +183,13 @@ export type MenuEvent =
     | {
           readonly type: "OPEN";
           readonly highlight?: "first" | "last" | null | undefined;
-          readonly value?: string | undefined;
+          readonly value?: string | null | undefined;
       }
     | {
           readonly type: "CLOSE";
           readonly restoreFocus?: boolean | undefined;
       }
-    | { readonly type: "TOGGLE"; readonly value?: string | undefined }
+    | { readonly type: "TOGGLE"; readonly value?: string | null | undefined }
     | {
           readonly type: "TRIGGER_VALUE.SET";
           readonly value: string | null;
@@ -197,7 +197,7 @@ export type MenuEvent =
     | {
           readonly type: "CONTEXT_MENU";
           readonly point: MenuPoint;
-          readonly value?: string | undefined;
+          readonly value?: string | null | undefined;
       }
     | { readonly type: "CONTROLLED.OPEN" }
     | {

@@ -312,6 +312,10 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                                       )
                                     : [event.value];
                             context.set("value", range);
+                            prop("onSelect")?.({
+                                value: event.value,
+                                item: collection.find(event.value),
+                            });
                             return;
                         }
                         if (event.ctrlKey || event.metaKey) {

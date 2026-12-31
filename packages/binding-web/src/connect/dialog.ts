@@ -264,7 +264,7 @@ export function connectDialogWeb(service: DialogService): DialogWebApi {
                 "data-scope": "dialog",
                 "data-part": "trigger",
                 onClick() {
-                    service.send({ type: "TOGGLE", value });
+                    service.send({ type: "TOGGLE", value: value ?? null });
                     ctrl.sync();
                 },
                 ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),

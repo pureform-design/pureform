@@ -132,6 +132,10 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
             ].join("|");
         };
 
+        let positioningOverrides:
+            | Partial<combobox.ComboboxPositioningOptions>
+            | undefined;
+
         const startPositioning = (
             overrides?: Partial<combobox.ComboboxPositioningOptions>,
         ) => {
@@ -140,8 +144,9 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
             ctrl!.stopPositioning = null;
             if (!srv.state.hasTag("open") || srv.prop("disableLayer")) return;
             if (!ctrl!.controlEl || !ctrl!.positionerEl) return;
-            const positioning = { ...srv.prop("positioning"), ...overrides };
-            lastPositioningKey = positioningKeyFor(srv, overrides);
+            const effective = overrides ?? positioningOverrides;
+            const positioning = { ...srv.prop("positioning"), ...effective };
+            lastPositioningKey = positioningKeyFor(srv, effective);
             ctrl!.stopPositioning = trackFloatingPosition(
                 {
                     getAnchor: () => ctrl!.controlEl,
@@ -213,6 +218,7 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
             const disableLayer = srv.prop("disableLayer");
 
             if (!open) {
+                positioningOverrides = undefined;
                 teardown();
                 return;
             }
@@ -228,13 +234,13 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
             }
 
             if (ctrl!.controlEl && ctrl!.positionerEl) {
-                const nextKey = positioningKeyFor(srv);
+                const nextKey = positioningKeyFor(srv, positioningOverrides);
                 if (ctrl!.stopPositioning && nextKey !== lastPositioningKey) {
                     ctrl!.stopPositioning();
                     ctrl!.stopPositioning = null;
                 }
                 if (!ctrl!.stopPositioning) {
-                    startPositioning();
+                    startPositioning(positioningOverrides);
                 }
             }
 
@@ -344,7 +350,10 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 }
                 sync();
             },
-            reposition: startPositioning,
+            reposition(overrides) {
+                positioningOverrides = overrides;
+                startPositioning(overrides);
+            },
             sync,
         };
         controllers.set(key, ctrl);

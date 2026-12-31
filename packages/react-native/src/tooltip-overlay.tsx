@@ -340,7 +340,11 @@ function HoverCardOverlay<S extends object>(
     return (
         <TooltipOverlayBody
             {...props}
-            machine={{ open: api.open, setOpen, describeTrigger: false }}
+            machine={{
+                open: api.open,
+                setOpen,
+                describeTrigger: props.interactive === false,
+            }}
         />
     );
 }

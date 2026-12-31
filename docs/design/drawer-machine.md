@@ -54,7 +54,7 @@ To avoid per-frame framework re-renders during drag:
 - **Continuous frame offsets bypass framework state:**
   - **Web (`connectDrawerWeb`):** Pointer drag writes `--drawer-translate` and `--drawer-swipe-progress` directly to `contentEl.style` (and mirrors `-offset` onto `positionerEl.style[marginProperty]` when `coplanar: true`). On `DRAG.END`, the FSM computes the target (`snapPoint` or `"closed"` / `"confirming-close"`) using `resolveSnapRelease({ offset, velocity, snapPoints, velocityThreshold, closeThreshold, snapToSequentialPoints })`, and the web connector runs `settleTransition` carrying the release velocity.
   - **React Native:** `PanResponder` drives `Animated.Value` directly at 60fps. On release, it dispatches `DRAG.END({ offset, velocity })` to the FSM; the FSM transitions to the target `snapPoint` or `closing`/`confirming-close`, and RN runs `Animated.spring` with the release velocity.
-- `api.getOpenPercentage()` computes `0..1` from the current active offset (or snap point offset when idle) divided by `contentSize`.
+- `api.getOpenPercentage()` computes `0..1` from the visible extent (`(contentSize - offset) / contentSize`, clamped to `0..1`) based on the current active offset (or snap point offset when idle).
 
 ### 4. Nested `DrawerStack`
 
@@ -85,7 +85,7 @@ To avoid per-frame framework re-renders during drag:
 - **Complexities:**
   - **Async `onClose`:** User drags a dirty-form sheet down to dismiss; `onClose` returns a pending Promise. FSM enters `confirming-close`, holding the sheet at its release offset. User starts dragging again before the Promise resolves → `DRAG.START` increments the ask token (invalidating the stale Promise) and resumes `dragging`. When the user releases again and `onClose` resolves `false`, FSM returns to `open` and springs back to the active `snapPoint`.
   - **Coplanar `SideSheet` (`side: "start"`, RTL):** User swipes right (outward in RTL). Web connector updates `content.style.translate` and `positioner.style.marginInlineStart` in lockstep; releasing below threshold springs both back together.
-  - **Scroll handoff:** User scrolls down inside a scrollable sheet body (`preventDragOnScroll: true`) → native scroll runs; only when `scrollTop === 0` and dragging downward does the drawer claim the gesture.
+  - **Scroll handoff:** User scrolls down inside a scrollable sheet body (`preventDragOnScroll: true`) → native scroll runs; the drawer claims the gesture when `scrollTop === 0` and dragging downward, or when dragging upward while the sheet is partially open (`sheetCanDragSurface` parity).
 - **Edge cases:**
   - Sheet content shorter than `0.5 * viewportHeight`: resolved snap point clamps to `0` offset so it opens directly at full content height without dead drag space.
   - `swipeArea` edge-swipe cancelled mid-gesture → returns cleanly to `closed` without firing `onOpenChange({ open: true })`.
@@ -115,11 +115,11 @@ To avoid per-frame framework re-renders during drag:
 2. **Web connector tests (`packages/binding-web/src/connect/drawer.spec.ts`):** Pointer drag + `--drawer-translate`, coplanar margin sync in LTR/RTL, `swipeArea`, `InteractOutsideHandlers`, scroll-boundary handoff.
 3. **Rollout:**
    - **Phase 1:** Ship `@pureform/machines/drawer` + `connectDrawerWeb` as a new additive machine (no existing component changes yet).
-   - **Phase 2:** Migrate `BottomSheet` and `SideSheet` (`solid-web`, `react-web`, `react-native`) onto `drawer` behind existing component props; verify all existing `bottom-sheet.component.spec.tsx` and `side-sheet.component.spec.tsx` suites pass unchanged, then retire `sheet-drag.ts` / `side-sheet-drag.ts`.
+   - **Phase 2:** Migrate `BottomSheet` and `SideSheet` (`solid-web`, `react-web`, `react-native`) onto `drawer` behind existing component props; verify all existing `bottom-sheet.component.spec.tsx` and `side-sheet.component.spec.tsx` suites pass unchanged, and retain deprecated compatibility wrappers for exported `sheet-drag.ts` / `side-sheet-drag.ts` helpers until the next breaking release.
 
 ---
 
 ## Open Questions
 
-1. **Threshold defaults for `BottomSheet` vs generic `drawer`:** Zag defaults to `swipeVelocityThreshold: 700` px/s and `closeThreshold: 0.25`, while Pureform's M3 `BottomSheet` uses Compose's `125` px/s + `56px` positional threshold. Proposal: keep Zag's defaults on generic `drawer`, and have `BottomSheet` pass its Compose thresholds via props.
+1. **Threshold defaults for `BottomSheet` vs generic `drawer`:** Zag defaults to `swipeVelocityThreshold: 700` px/s and `closeThreshold: 0.25`, while Pureform's M3 `BottomSheet` uses Compose's `125` px/s + `56px` positional threshold for both closing and adjacent snap-point transitions. Proposal: keep Zag's defaults on generic `drawer`, and expose a `snapThreshold` (absolute px) prop alongside `closeThreshold` so `BottomSheet` passes its Compose thresholds for snap transitions and closing.
 2. **Should `DrawerStack` land in Phase 1 or Phase 2?** Proposal: include the `DrawerStack` store in Phase 1 so the machine's `stack` contract is settled from day one, while M3 sheets leave `stack` unset by default.

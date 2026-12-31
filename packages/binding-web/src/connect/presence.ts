@@ -122,13 +122,24 @@ function attachEnterTracking(
             return;
         }
 
+        const activeEnterNames = (() => {
+            if (typeof node.getAnimations !== "function") return enterNames;
+            const running = node
+                .getAnimations()
+                .filter((a) => a.playState === "running")
+                .map((a) => (a as CSSAnimation).animationName)
+                .filter((n): n is string => typeof n === "string");
+            const matched = enterNames.filter((name) => running.includes(name));
+            return matched.length > 0 ? matched : enterNames;
+        })();
+
         const ended = new Set<string>();
         const onEnd = (event: AnimationEvent) => {
             const target = event.composedPath?.()[0] ?? event.target;
             if (target !== node || !service.prop("present")) return;
-            if (!enterNames.includes(event.animationName)) return;
+            if (!activeEnterNames.includes(event.animationName)) return;
             ended.add(event.animationName);
-            if (enterNames.every((name) => ended.has(name))) {
+            if (activeEnterNames.every((name) => ended.has(name))) {
                 listenerCleanup?.();
                 listenerCleanup = null;
                 service.send({ type: "ENTER.COMPLETE" });
@@ -170,6 +181,13 @@ function attachExitTracking(
         cancelRaf?.();
         cancelRaf = null;
         dispatchExitComplete(node);
+        if (
+            tracker.node !== node ||
+            service.state.get() !== "unmountSuspended" ||
+            service.prop("present")
+        ) {
+            return;
+        }
         service.send({ type: "UNMOUNT" });
     };
 
@@ -222,7 +240,12 @@ function attachExitTracking(
     };
 
     const onCancel = (event: AnimationEvent) => {
-        if (isExitingAnimation(event) && !hasRunningCssAnimation(node)) {
+        if (!isExitingAnimation(event)) return;
+        ended.add(event.animationName);
+        if (
+            exitNames.every((name) => ended.has(name)) ||
+            !hasRunningCssAnimation(node)
+        ) {
             finishExit();
         }
     };

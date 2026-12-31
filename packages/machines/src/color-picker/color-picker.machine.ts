@@ -210,8 +210,12 @@ export const machine = createMachine<ColorPickerSchema>({
                         actions: ["applyChannelValue"],
                     },
                     {
-                        guard: "isInteractive",
+                        guard: "isInteractiveSettling",
                         actions: ["applyChannelValue", "notifyValueChangeEnd"],
+                    },
+                    {
+                        guard: "isInteractive",
+                        actions: ["applyChannelValue"],
                     },
                 ],
             },
@@ -223,7 +227,7 @@ export const machine = createMachine<ColorPickerSchema>({
                 CLOSE: [
                     {
                         guard: "isPopoverOpenControlled",
-                        actions: ["notifyValueChangeEnd", "invokeOnClose"],
+                        actions: ["invokeOnClose"],
                     },
                     {
                         guard: "isNotInline",
@@ -297,6 +301,17 @@ export const machine = createMachine<ColorPickerSchema>({
                     !context.get("fieldsetDisabled") &&
                     !prop("readOnly")
                 );
+            },
+            isInteractiveSettling({ prop, context, event }) {
+                const interactive =
+                    !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
+                    !prop("readOnly");
+                if (!interactive) return false;
+                if (event.type === "CHANNEL.SET") {
+                    return event.settle !== false;
+                }
+                return true;
             },
             isInteractiveDragging({ prop, context, event }) {
                 const interactive =
@@ -374,8 +389,17 @@ export const machine = createMachine<ColorPickerSchema>({
                     context.get("format"),
                 );
                 const prev = context.get("value");
-                if (isSameColorValue(prev, next)) return;
-                refs.set("pendingValue", null);
+                if (isSameColorValue(prev, next)) {
+                    if (event.settle && refs.get("pendingValue") !== null) {
+                        refs.set("pendingValue", null);
+                        prop("onValueChangeEnd")?.({
+                            value: prev,
+                            valueAsString: prev.toString("css"),
+                        });
+                    }
+                    return;
+                }
+                refs.set("pendingValue", event.settle ? null : next);
                 context.set("value", next);
                 const details = {
                     value: next,

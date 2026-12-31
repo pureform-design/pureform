@@ -316,6 +316,7 @@ function getController(service: menu.Service): MenuController {
     };
 
     let lastPositioningKey: string | null = null;
+    let positioningOverrides: Partial<menu.PositioningOptions> | undefined;
 
     const startPositioning = (overrides?: Partial<menu.PositioningOptions>) => {
         const svc = ctrl!.service;
@@ -323,8 +324,9 @@ function getController(service: menu.Service): MenuController {
         ctrl!.positionCleanup = null;
         lastPositioningKey = null;
         if (!svc.state.hasTag("open")) return;
+        const effective = overrides ?? positioningOverrides;
         const point = svc.context.get("anchorPoint");
-        lastPositioningKey = positioningKeyFor(svc, overrides);
+        lastPositioningKey = positioningKeyFor(svc, effective);
         if (point && ctrl!.positionerEl) {
             const posEl = ctrl!.positionerEl;
             applyAnchorPointPosition(posEl, point);
@@ -336,7 +338,7 @@ function getController(service: menu.Service): MenuController {
         }
         const pos = {
             ...svc.prop("positioning"),
-            ...overrides,
+            ...effective,
         };
         ctrl!.positionCleanup = trackFloatingPosition(
             {
@@ -453,6 +455,7 @@ function getController(service: menu.Service): MenuController {
             if (el && ctrl!.service.state.hasTag("open")) ctrl!.reposition();
         },
         reposition(overrides) {
+            positioningOverrides = overrides;
             startPositioning(overrides);
         },
         sync() {
@@ -461,6 +464,9 @@ function getController(service: menu.Service): MenuController {
             const content = ctrl!.contentEl;
 
             if (!isOpen || !content) {
+                if (!isOpen) {
+                    positioningOverrides = undefined;
+                }
                 if (!isOpen && content) {
                     const parent = svc.refs.get("parent");
                     const active = content.ownerDocument.activeElement;
@@ -502,13 +508,11 @@ function getController(service: menu.Service): MenuController {
             }
 
             if (ctrl!.positionerEl) {
-                const nextKey = positioningKeyFor(svc);
+                const nextKey = positioningKeyFor(svc, positioningOverrides);
                 if (!ctrl!.positionCleanup || nextKey !== lastPositioningKey) {
-                    startPositioning();
+                    startPositioning(positioningOverrides);
                 }
             }
-
-            if (ctrl!.activeCleanup) return;
 
             const openHighlight = svc.context.get("openHighlight");
             if (openHighlight) {
@@ -523,7 +527,12 @@ function getController(service: menu.Service): MenuController {
                     svc.send({ type: "HIGHLIGHTED_VALUE.SET", value: val });
                 }
                 svc.context.set("openHighlight", null);
+                if (ctrl!.activeCleanup) {
+                    content.focus({ preventScroll: true });
+                }
             }
+
+            if (ctrl!.activeCleanup) return;
 
             const doc = content.ownerDocument;
             const cleanups: (() => void)[] = [];
@@ -746,7 +755,7 @@ export function connectMenuWeb(
                 ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),
                 onClick(event: MouseEvent) {
                     if (event.defaultPrevented) return;
-                    service.send({ type: "TOGGLE", value });
+                    service.send({ type: "TOGGLE", value: value ?? null });
                     ctrl.sync();
                 },
                 onKeyDown(event: KeyboardEvent) {
@@ -759,7 +768,7 @@ export function connectMenuWeb(
                             service.send({
                                 type: "OPEN",
                                 highlight: "first",
-                                value,
+                                value: value ?? null,
                             });
                         }
                         ctrl.sync();
@@ -768,7 +777,7 @@ export function connectMenuWeb(
                         service.send({
                             type: "OPEN",
                             highlight: "first",
-                            value,
+                            value: value ?? null,
                         });
                         ctrl.sync();
                     } else if (event.key === "ArrowUp") {
@@ -776,7 +785,7 @@ export function connectMenuWeb(
                         service.send({
                             type: "OPEN",
                             highlight: "last",
-                            value,
+                            value: value ?? null,
                         });
                         ctrl.sync();
                     }
@@ -806,7 +815,7 @@ export function connectMenuWeb(
                     service.send({
                         type: "CONTEXT_MENU",
                         point: { x: event.clientX, y: event.clientY },
-                        value,
+                        value: value ?? null,
                     });
                     ctrl.sync();
                 },
@@ -819,7 +828,7 @@ export function connectMenuWeb(
                         service.send({
                             type: "CONTEXT_MENU",
                             point,
-                            value,
+                            value: value ?? null,
                         });
                         ctrl.sync();
                     }, 500);
@@ -837,7 +846,7 @@ export function connectMenuWeb(
                         point: rect
                             ? { x: rect.left, y: rect.bottom }
                             : { x: 0, y: 0 },
-                        value,
+                        value: value ?? null,
                     });
                     ctrl.sync();
                     event.preventDefault();

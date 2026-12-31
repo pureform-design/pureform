@@ -66,6 +66,8 @@ export function connect(service: ColorPickerService): ColorPickerApi {
     const inline = Boolean(prop("inline"));
     const open = inline || state.hasTag("open");
     const value = context.get("value");
+    const format = context.get("format");
+    const formattedValue = value.toFormat(format);
     const disabled =
         Boolean(prop("disabled")) || context.get("fieldsetDisabled");
     const readOnly = Boolean(prop("readOnly"));
@@ -166,12 +168,12 @@ export function connect(service: ColorPickerService): ColorPickerApi {
             send({ type: "CHANNEL.SET", channel, value: next, settle: true });
         },
         getChannelValue(channel: ColorChannel) {
-            return value.getChannelValue(channel);
+            return formattedValue.getChannelValue(channel);
         },
         getChannelValueText(channel: ColorChannel, locale?: string) {
             return formatChannelValueText(
                 channel,
-                value.getChannelValue(channel),
+                formattedValue.getChannelValue(channel),
                 locale,
             );
         },

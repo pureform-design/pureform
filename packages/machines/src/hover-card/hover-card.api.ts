@@ -9,7 +9,7 @@ export function connect(service: HoverCardService): HoverCardApi {
         triggerValue: service.context.get("triggerValue"),
         setOpen(next: boolean) {
             if (next) {
-                if (service.state.hasTag("open")) return;
+                if (service.state.matches("open")) return;
                 service.send({ type: "OPEN" });
             } else {
                 if (service.state.get() === "closed") return;
