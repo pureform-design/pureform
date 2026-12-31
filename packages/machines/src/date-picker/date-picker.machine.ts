@@ -811,6 +811,14 @@ export const machine = createMachine<DatePickerSchema>({
                 } else {
                     prev[index] = updated;
                 }
+                const mode = prop("selectionMode") ?? "single";
+                if (mode === "range" && prev.length === 2) {
+                    const [first, second] = prev;
+                    if (first && second && first.compare(second) > 0) {
+                        prev[0] = second;
+                        prev[1] = first;
+                    }
+                }
                 context.set("value", prev);
                 context.set("focusedValue", updated);
                 syncInputValuesFromDates(
@@ -845,6 +853,12 @@ export const machine = createMachine<DatePickerSchema>({
                         event.month,
                         1,
                     );
+                    if (
+                        isDateOutOfBounds(selected, prop("min"), prop("max")) ||
+                        prop("isDateUnavailable")?.(selected)
+                    ) {
+                        return;
+                    }
                     context.set("value", [selected]);
                     syncInputValuesFromDates(
                         context,
@@ -891,6 +905,12 @@ export const machine = createMachine<DatePickerSchema>({
                     const timeZone = prop("timeZone") ?? getLocalTimeZone();
                     const customFormat = prop("format");
                     const selected = new CalendarDate(event.year, 1, 1);
+                    if (
+                        isDateOutOfBounds(selected, prop("min"), prop("max")) ||
+                        prop("isDateUnavailable")?.(selected)
+                    ) {
+                        return;
+                    }
                     context.set("value", [selected]);
                     syncInputValuesFromDates(
                         context,
@@ -1050,10 +1070,27 @@ export const machine = createMachine<DatePickerSchema>({
                 if (mode === "single") {
                     next = [parsed];
                 } else if (mode === "multiple") {
-                    next = [
-                        parsed,
-                        ...prev.slice(1).filter((d) => d.compare(parsed) !== 0),
-                    ];
+                    const copy = [...prev];
+                    if (index < copy.length) {
+                        copy[index] = parsed;
+                    } else {
+                        copy.push(parsed);
+                    }
+                    const seen = new Set<string>();
+                    next = copy.filter((d) => {
+                        const k = d.toString();
+                        if (seen.has(k)) return false;
+                        seen.add(k);
+                        return true;
+                    });
+                    const maxSelected = prop("maxSelectedDates");
+                    if (
+                        maxSelected !== undefined &&
+                        next.length > maxSelected
+                    ) {
+                        reject("range");
+                        return;
+                    }
                 } else {
                     if (index > 0 && prev.length === 0) {
                         next = [parsed];
@@ -1073,6 +1110,21 @@ export const machine = createMachine<DatePickerSchema>({
                 const unchanged =
                     next.length === prev.length &&
                     next.every((d, i) => prev[i] && d.compare(prev[i]) === 0);
+                context.set("focusedValue", parsed);
+                if (unchanged) {
+                    syncSingleInputValue(
+                        context,
+                        prop("onInputValueChange"),
+                        formatDateWithProp(
+                            parsed,
+                            locale,
+                            timeZone,
+                            customFormat,
+                        ),
+                        index,
+                    );
+                    return;
+                }
                 syncInputValuesFromDates(
                     context,
                     prop("onInputValueChange"),
@@ -1081,8 +1133,6 @@ export const machine = createMachine<DatePickerSchema>({
                     timeZone,
                     customFormat,
                 );
-                context.set("focusedValue", parsed);
-                if (unchanged) return;
                 context.set("value", next);
                 prop("onValueChange")?.({
                     value: next,

@@ -509,6 +509,26 @@ export function connectDatePickerWeb(
                         : api.getRangePresetValue(
                               props.value as datePicker.DateRangePreset,
                           );
+                    const min = service.prop("min");
+                    const max = service.prop("max");
+                    const isDateUnavailable = service.prop("isDateUnavailable");
+                    const selectionMode =
+                        service.prop("selectionMode") ?? "single";
+                    const maxSelectedDates = service.prop("maxSelectedDates");
+                    if (
+                        selectionMode === "multiple" &&
+                        maxSelectedDates !== undefined &&
+                        resolved.length > maxSelectedDates
+                    ) {
+                        return;
+                    }
+                    const invalidPreset = resolved.some(
+                        (d) =>
+                            (min !== undefined && d.compare(min) < 0) ||
+                            (max !== undefined && d.compare(max) > 0) ||
+                            Boolean(isDateUnavailable?.(d)),
+                    );
+                    if (invalidPreset) return;
                     api.setValue(resolved);
                     if (resolved[0]) {
                         api.setFocusedValue(resolved[0]);

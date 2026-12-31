@@ -24,6 +24,18 @@ import type {
     SegmentState,
 } from "./date-input.types";
 
+const toUtcJsDate = (date: DateValue): Date => {
+    if (hasZone(date)) return date.toDate();
+    const d = new Date(0);
+    d.setUTCFullYear(date.year, date.month - 1, date.day);
+    if (hasTime(date)) {
+        d.setUTCHours(date.hour, date.minute, date.second, 0);
+    } else {
+        d.setUTCHours(0, 0, 0, 0);
+    }
+    return d;
+};
+
 const applyPartialToPlaceholder = (
     placeholder: DateValue,
     partial: PartialDateFields | undefined,
@@ -33,13 +45,25 @@ const applyPartialToPlaceholder = (
     const month = partial.month ?? placeholder.month;
     const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const day = Math.min(partial.day ?? placeholder.day, maxDay);
-    if (hasTime(placeholder)) {
-        const hour = partial.hour ?? placeholder.hour;
-        const minute = partial.minute ?? placeholder.minute;
-        const second = partial.second ?? placeholder.second;
+    const tz =
+        partial.timeZone ??
+        (hasZone(placeholder) ? placeholder.timeZone : undefined);
+    const needsTime =
+        hasTime(placeholder) ||
+        tz !== undefined ||
+        partial.hour !== undefined ||
+        partial.minute !== undefined ||
+        partial.second !== undefined;
+    if (needsTime) {
+        const hour =
+            partial.hour ?? (hasTime(placeholder) ? placeholder.hour : 0);
+        const minute =
+            partial.minute ?? (hasTime(placeholder) ? placeholder.minute : 0);
+        const second =
+            partial.second ?? (hasTime(placeholder) ? placeholder.second : 0);
         const dt = new CalendarDateTime(year, month, day, hour, minute, second);
-        if (hasZone(placeholder)) {
-            return toZoned(dt, placeholder.timeZone);
+        if (tz) {
+            return toZoned(dt, tz);
         }
         return dt;
     }
@@ -83,7 +107,7 @@ export function connect(service: DateInputService): DateInputApi {
         hourCycle,
         hideTimeZone,
         shouldForceLeadingZeros,
-        timeZone: showTimeZone ? displayTz : "UTC",
+        timeZone: displayTz ?? "UTC",
         showTimeZone,
     });
 
@@ -152,43 +176,34 @@ export function connect(service: DateInputService): DateInputApi {
         labelId: ids?.label ?? `date-input:${id}:label`,
         controlId: ids?.control ?? `date-input:${id}:control`,
         format(date: DateValue, opts?: Intl.DateTimeFormatOptions): string {
+            const targetTz = hasZone(date) ? date.timeZone : "UTC";
+            const jsDate = toUtcJsDate(date);
             if (opts) {
                 const fmt = new Intl.DateTimeFormat(locale, {
                     calendar: "gregory",
-                    timeZone: hasZone(date) ? date.timeZone : "UTC",
+                    timeZone: targetTz,
                     ...opts,
                 });
-                const jsDate = hasZone(date)
-                    ? date.toDate()
-                    : hasTime(date)
-                      ? new Date(
-                            Date.UTC(
-                                date.year,
-                                date.month - 1,
-                                date.day,
-                                date.hour,
-                                date.minute,
-                                date.second,
-                            ),
-                        )
-                      : new Date(Date.UTC(date.year, date.month - 1, date.day));
                 return fmt.format(jsDate);
             }
-            const jsDate = hasZone(date)
-                ? date.toDate()
-                : hasTime(date)
-                  ? new Date(
-                        Date.UTC(
-                            date.year,
-                            date.month - 1,
-                            date.day,
-                            date.hour,
-                            date.minute,
-                            date.second,
-                        ),
-                    )
-                  : new Date(Date.UTC(date.year, date.month - 1, date.day));
-            return formatter.format(jsDate);
+            const dateShowTz = Boolean(
+                hasZone(date) && !hideTimeZone && granularity !== "day",
+            );
+            if (
+                targetTz === (displayTz ?? "UTC") &&
+                dateShowTz === showTimeZone
+            ) {
+                return formatter.format(jsDate);
+            }
+            return createDateFormatter({
+                locale,
+                granularity,
+                hourCycle,
+                hideTimeZone,
+                shouldForceLeadingZeros,
+                timeZone: targetTz,
+                showTimeZone: dateShowTz,
+            }).format(jsDate);
         },
         getSegments,
         getSegmentState(props: SegmentProps): SegmentState {

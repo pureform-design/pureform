@@ -133,6 +133,7 @@ const buildDate = (
     granularity: DateInputGranularity,
     referenceValue?: DateValue,
     placeholderValue?: DateValue,
+    hourCycle?: 12 | 24,
 ): DateValue | undefined => {
     if (
         fields.year === undefined ||
@@ -146,6 +147,13 @@ const buildDate = (
     const maxDay = daysInMonth(fields.year, fields.month);
     const day = Math.min(Math.max(1, fields.day), maxDay);
 
+    if (
+        granularity !== "day" &&
+        hourCycle === 12 &&
+        fields.dayPeriod === undefined
+    ) {
+        return undefined;
+    }
     if (granularity === "hour" && fields.hour === undefined) return undefined;
     if (
         granularity === "minute" &&
@@ -184,19 +192,52 @@ const buildDate = (
         return new CalendarDate(fields.year, fields.month, day);
     }
 
-    const hour = fields.hour ?? refTime?.hour ?? 0;
-    const minute = fields.minute ?? refTime?.minute ?? 0;
-    const second = fields.second ?? refTime?.second ?? 0;
+    const clampedHour = Math.min(
+        23,
+        Math.max(0, fields.hour ?? refTime?.hour ?? 0),
+    );
+    const clampedMinute = Math.min(
+        59,
+        Math.max(0, fields.minute ?? refTime?.minute ?? 0),
+    );
+    const clampedSecond = Math.min(
+        59,
+        Math.max(0, fields.second ?? refTime?.second ?? 0),
+    );
     const dt = new CalendarDateTime(
         fields.year,
         fields.month,
         day,
-        Math.min(23, Math.max(0, hour)),
-        Math.min(59, Math.max(0, minute)),
-        Math.min(59, Math.max(0, second)),
+        clampedHour,
+        clampedMinute,
+        clampedSecond,
     );
 
     if (tz) {
+        if (
+            referenceValue &&
+            hasZone(referenceValue) &&
+            referenceValue.timeZone === tz
+        ) {
+            if (
+                referenceValue.year === dt.year &&
+                referenceValue.month === dt.month &&
+                referenceValue.day === dt.day &&
+                referenceValue.hour === dt.hour &&
+                referenceValue.minute === dt.minute &&
+                referenceValue.second === dt.second
+            ) {
+                return referenceValue;
+            }
+            const earlier = toZoned(dt, tz, "earlier");
+            if (earlier.offset === referenceValue.offset) {
+                return earlier;
+            }
+            const later = toZoned(dt, tz, "later");
+            if (later.offset === referenceValue.offset) {
+                return later;
+            }
+        }
         return toZoned(dt, tz);
     }
     return dt;
@@ -311,10 +352,26 @@ export function computeSegments(
         showTimeZone,
     });
 
-    const sampleDate =
-        date && hasZone(date)
-            ? date.toDate()
-            : new Date(Date.UTC(2026, 7, 17, 14, 30, 45));
+    const computeSampleDate = (): Date => {
+        if (date && hasZone(date)) {
+            return date.toDate();
+        }
+        if (showTimeZone && tz) {
+            const ph = options?.placeholderValue;
+            const y = fields.year ?? ph?.year ?? 2026;
+            const m = fields.month ?? ph?.month ?? 8;
+            const d = Math.min(fields.day ?? ph?.day ?? 17, daysInMonth(y, m));
+            const h = fields.hour ?? (ph && hasTime(ph) ? ph.hour : 14);
+            const min = fields.minute ?? (ph && hasTime(ph) ? ph.minute : 30);
+            const sec = fields.second ?? (ph && hasTime(ph) ? ph.second : 45);
+            return toZoned(
+                new CalendarDateTime(y, m, d, h, min, sec),
+                tz,
+            ).toDate();
+        }
+        return new Date(Date.UTC(2026, 7, 17, 14, 30, 45));
+    };
+    const sampleDate = computeSampleDate();
     const parts = formatter.formatToParts(sampleDate);
     const placeholders = resolvePlaceholders(locale, options?.translations);
     const periodLabels = getDayPeriodLabels(locale);
@@ -439,13 +496,7 @@ export function computeSegments(
                 isEditable: true,
             });
         } else if (part.type === "dayPeriod") {
-            const period =
-                fields.dayPeriod ??
-                (fields.hour !== undefined
-                    ? fields.hour >= 12
-                        ? "PM"
-                        : "AM"
-                    : undefined);
+            const period = fields.dayPeriod;
             segments.push({
                 type: "dayPeriod",
                 text:
@@ -835,11 +886,14 @@ export const machine = createMachine<DateInputSchema>({
                     dayPeriod: event.dayPeriod,
                 };
 
+                const locale = prop("locale") ?? "en-US";
+                const hourCycle = resolveHourCycle(locale, prop("hourCycle"));
                 const built = buildDate(
                     nextFields,
                     granularity,
                     existing,
                     placeholder,
+                    hourCycle,
                 );
                 if (
                     built &&
@@ -927,10 +981,15 @@ export const machine = createMachine<DateInputSchema>({
                         dayPeriod: period,
                     });
                 } else {
+                    const nextVal =
+                        effectiveValue ?? currentFields[event.segmentType];
                     nextFields = normalizePartialFields({
                         ...currentFields,
-                        [event.segmentType]:
-                            effectiveValue ?? currentFields[event.segmentType],
+                        [event.segmentType]: nextVal,
+                        ...(event.segmentType === "hour" &&
+                        nextVal !== undefined
+                            ? { dayPeriod: nextVal >= 12 ? "PM" : "AM" }
+                            : {}),
                     });
                 }
                 partials[event.index] = nextFields;
@@ -941,6 +1000,7 @@ export const machine = createMachine<DateInputSchema>({
                     granularity,
                     existing,
                     placeholder,
+                    hourCycle,
                 );
                 if (built) {
                     if (
@@ -1085,6 +1145,9 @@ export const machine = createMachine<DateInputSchema>({
                         nextFields = normalizePartialFields({
                             ...currentFields,
                             [event.segmentType]: nextVal,
+                            ...(event.segmentType === "hour"
+                                ? { dayPeriod: nextVal >= 12 ? "PM" : "AM" }
+                                : {}),
                         });
                     }
                 }
@@ -1094,6 +1157,7 @@ export const machine = createMachine<DateInputSchema>({
                     granularity,
                     existing,
                     placeholder,
+                    hourCycle,
                 );
                 if (
                     built &&
@@ -1170,9 +1234,13 @@ export const machine = createMachine<DateInputSchema>({
                         currentFields,
                         hourCycle,
                     );
+                    const boundVal = event.bound === "min" ? min : max;
                     nextFields = normalizePartialFields({
                         ...currentFields,
-                        [event.segmentType]: event.bound === "min" ? min : max,
+                        [event.segmentType]: boundVal,
+                        ...(event.segmentType === "hour"
+                            ? { dayPeriod: boundVal >= 12 ? "PM" : "AM" }
+                            : {}),
                     });
                 }
 
@@ -1181,6 +1249,7 @@ export const machine = createMachine<DateInputSchema>({
                     granularity,
                     existing,
                     placeholder,
+                    hourCycle,
                 );
                 if (
                     built &&

@@ -256,7 +256,7 @@ export function connect(service: DatePickerService): DatePickerApi {
 
             const state: DayTableCellState = {
                 invalid: outOfBounds || unavailable,
-                disabled: cellDisabled || unavailable,
+                disabled: cellDisabled || unavailable || atMaxSelected,
                 selected,
                 unavailable,
                 outsideRange,
@@ -293,10 +293,18 @@ export function connect(service: DatePickerService): DatePickerApi {
             const monthStart = cellDate;
             const monthEnd = cellDate.add({ months: 1 }).subtract({ days: 1 });
             const outOfBounds =
-                Boolean(min && monthEnd.compare(min) < 0) ||
-                Boolean(max && monthStart.compare(max) > 0);
+                (prop("minView") ?? "day") === "month"
+                    ? isDateOutOfBounds(cellDate, min, max)
+                    : Boolean(min && monthEnd.compare(min) < 0) ||
+                      Boolean(max && monthStart.compare(max) > 0);
+            const unavailable =
+                (prop("minView") ?? "day") === "month" &&
+                Boolean(isDateUnavailable?.(cellDate));
             const cellDisabled =
-                disabled || Boolean(props.disabled) || outOfBounds;
+                disabled ||
+                Boolean(props.disabled) ||
+                outOfBounds ||
+                unavailable;
             const selected = value.some(
                 (v) => v.year === focusedValue.year && v.month === props.value,
             );
@@ -325,10 +333,18 @@ export function connect(service: DatePickerService): DatePickerApi {
             const yearStart = new CalendarDate(props.value, 1, 1);
             const yearEnd = new CalendarDate(props.value, 12, 31);
             const outOfBounds =
-                Boolean(min && yearEnd.compare(min) < 0) ||
-                Boolean(max && yearStart.compare(max) > 0);
+                (prop("minView") ?? "day") === "year"
+                    ? isDateOutOfBounds(yearStart, min, max)
+                    : Boolean(min && yearEnd.compare(min) < 0) ||
+                      Boolean(max && yearStart.compare(max) > 0);
+            const unavailable =
+                (prop("minView") ?? "day") === "year" &&
+                Boolean(isDateUnavailable?.(yearStart));
             const cellDisabled =
-                disabled || Boolean(props.disabled) || outOfBounds;
+                disabled ||
+                Boolean(props.disabled) ||
+                outOfBounds ||
+                unavailable;
             const selected = value.some((v) => v.year === props.value);
             const focused = focusedValue.year === props.value;
 
@@ -359,8 +375,10 @@ export function connect(service: DatePickerService): DatePickerApi {
         },
 
         getYears() {
-            const minYear = min?.year ?? 1900;
-            const maxYear = max?.year ?? 2100;
+            const minYear =
+                min?.year ?? Math.min(1900, max ? max.year - 100 : 1900);
+            const maxYear =
+                max?.year ?? Math.max(2100, min ? min.year + 100 : 2100);
             const list: { value: number; label: string }[] = [];
             for (let y = minYear; y <= maxYear; y++) {
                 list.push({ value: y, label: String(y) });
@@ -372,7 +390,9 @@ export function connect(service: DatePickerService): DatePickerApi {
             columns?: number;
             format?: "short" | "long" | "narrow";
         }) {
-            const columns = props?.columns ?? 3;
+            const rawCols = props?.columns ?? 3;
+            const columns =
+                Number.isInteger(rawCols) && rawCols > 0 ? rawCols : 3;
             const fmt = new Intl.DateTimeFormat(locale, {
                 calendar: "gregory",
                 timeZone: "UTC",
@@ -396,7 +416,9 @@ export function connect(service: DatePickerService): DatePickerApi {
         },
 
         getYearsGrid(props?: { columns?: number }) {
-            const columns = props?.columns ?? 4;
+            const rawCols = props?.columns ?? 4;
+            const columns =
+                Number.isInteger(rawCols) && rawCols > 0 ? rawCols : 4;
             const start = Math.floor(focusedValue.year / 12) * 12;
             const rows: { value: number; label: string }[][] = [];
             for (let i = 0; i < 12; i += columns) {

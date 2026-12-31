@@ -48,7 +48,10 @@ interface DateInputDomController {
         index: number,
         segmentType: EditableSegmentType,
     ) => (node: unknown) => void;
-    focusFirstSegment: (index: number) => boolean;
+    focusFirstSegment: (
+        index: number,
+        orderedTypes?: readonly dateInput.EditableSegmentType[],
+    ) => boolean;
 }
 
 const controllers = new WeakMap<object, DateInputDomController>();
@@ -67,7 +70,19 @@ function getController(service: dateInput.Service): DateInputDomController {
         segmentEls: new Map(),
         segmentCleanups: new Map(),
         segmentRefs: new Map(),
-        focusFirstSegment(index: number) {
+        focusFirstSegment(
+            index: number,
+            orderedTypes?: readonly dateInput.EditableSegmentType[],
+        ) {
+            if (orderedTypes) {
+                for (const type of orderedTypes) {
+                    const el = ctrl!.segmentEls.get(`${index}:${type}`);
+                    if (el) {
+                        el.focus();
+                        return true;
+                    }
+                }
+            }
             const prefix = `${index}:`;
             for (const [segKey, el] of ctrl!.segmentEls.entries()) {
                 if (segKey.startsWith(prefix)) {
@@ -243,7 +258,11 @@ export function connectDateInputWeb(
         ...api,
 
         focus(index = 0) {
-            if (!ctrl.focusFirstSegment(index)) {
+            const orderedTypes = api
+                .getSegments({ index })
+                .filter((s) => s.isEditable)
+                .map((s) => s.type as EditableSegmentType);
+            if (!ctrl.focusFirstSegment(index, orderedTypes)) {
                 api.focus(index);
             }
         },
@@ -307,15 +326,10 @@ export function connectDateInputWeb(
 
         getSegmentProps(props: SegmentProps) {
             const { segment, index = 0 } = props;
-            const segId =
-                typeof ids?.segment === "function"
-                    ? ids.segment(segment.type, index)
-                    : ids?.segment;
 
             if (!segment.isEditable) {
                 return normalize({
                     ...parts.segment.attrs,
-                    id: segId,
                     dir: api.dir,
                     "aria-hidden": true,
                     "data-type": segment.type,
@@ -324,6 +338,13 @@ export function connectDateInputWeb(
                     "data-invalid": dataAttr(api.invalid),
                 });
             }
+
+            const segId =
+                typeof ids?.segment === "function"
+                    ? ids.segment(segment.type, index)
+                    : typeof ids?.segment === "string"
+                      ? `${ids.segment}-${index}-${segment.type}`
+                      : undefined;
 
             const segmentType = segment.type as EditableSegmentType;
             const segState = api.getSegmentState(props);
