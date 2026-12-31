@@ -62,8 +62,18 @@ export const splitterRelease = (options: {
     const panes = [...(root?.children ?? [])].filter(
         (child) => child.getAttribute("data-part") === "panel",
     ) as HTMLElement[];
+    const hasPanelIds = panes.some((el) => el.hasAttribute("data-id"));
+    const targets = hasPanelIds
+        ? [panels[index]?.id, panels[index + 1]?.id]
+              .map((id) =>
+                  id !== undefined
+                      ? panes.find((el) => el.getAttribute("data-id") === id)
+                      : undefined,
+              )
+              .filter((el): el is HTMLElement => el !== undefined)
+        : panes.slice(index, index + 2);
     const stopSettle = settleOnSpring(
-        panes.slice(index, index + 2),
+        targets,
         "flex-grow",
         SPLITTER_SETTLE,
         ((snapped[index]! - sizes[index]!) / 100) * room,

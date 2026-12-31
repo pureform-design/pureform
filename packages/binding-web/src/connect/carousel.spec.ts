@@ -281,4 +281,51 @@ describe("connectCarouselWeb", () => {
         expect(document.activeElement).toBe(buttons[1]);
         service.stop();
     });
+
+    it("refreshes autoplay scroll axis when orientation changes without changing delay", () => {
+        vi.useFakeTimers();
+        const service = createService(carousel.machine, {
+            props: {
+                id: "car-orient-autoplay",
+                slideCount: 3,
+                orientation: "horizontal",
+                autoplay: { delay: 500 },
+            },
+        });
+        service.start();
+
+        const group = document.createElement("div");
+        group.id = "carousel:car-orient-autoplay:item-group";
+        group.style.cssText =
+            "width:100px;height:100px;overflow:auto;display:flex;flex-direction:column;";
+        const scrollToSpy = vi.fn();
+        group.scrollTo = scrollToSpy;
+        for (let i = 0; i < 3; i++) {
+            const item = document.createElement("div");
+            item.setAttribute("data-part", "item");
+            item.style.cssText = "width:100px;height:100px;flex:0 0 auto;";
+            group.appendChild(item);
+        }
+        document.body.appendChild(group);
+
+        connectCarouselWeb(service);
+
+        // Change orientation to vertical while keeping delay 500
+        service.updateProps({
+            id: "car-orient-autoplay",
+            slideCount: 3,
+            orientation: "vertical",
+            autoplay: { delay: 500 },
+        });
+        connectCarouselWeb(service);
+
+        vi.advanceTimersByTime(500);
+        expect(scrollToSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ top: 100 }),
+        );
+
+        endCarouselInteractions(service);
+        service.stop();
+        vi.useRealTimers();
+    });
 });

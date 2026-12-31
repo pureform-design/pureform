@@ -160,13 +160,15 @@ export function createSplitterRegistry(
         isIntersection,
         startDrag(point, pointerType) {
             activeTriggers = hitTest(point, pointerType);
-            for (const trigger of activeTriggers) {
+            for (const trigger of [...activeTriggers]) {
+                if (!activeTriggers.includes(trigger)) continue;
                 trigger.onDragStart?.(point);
             }
             return [...activeTriggers];
         },
         moveDrag(point) {
-            for (const trigger of activeTriggers) {
+            for (const trigger of [...activeTriggers]) {
+                if (!activeTriggers.includes(trigger)) continue;
                 trigger.onDragMove?.(point);
             }
         },

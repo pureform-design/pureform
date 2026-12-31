@@ -257,10 +257,14 @@ function ReadyMade(props: SplitterProps): ReactNode {
         ...rootProps
     } = props;
     const panels = panes.map(({ content: _content, ...panel }) => panel);
+    const orderedPanes = panes
+        .map((pane, idx) => ({ pane, idx }))
+        .sort((a, b) => (a.pane.order ?? a.idx) - (b.pane.order ?? b.idx))
+        .map((entry) => entry.pane);
     return (
         <Root {...rootProps} {...slot("root")} panels={panels}>
-            {panes.map((pane, index) => {
-                const next = panes[index + 1];
+            {orderedPanes.map((pane, index) => {
+                const next = orderedPanes[index + 1];
                 return (
                     <Fragment key={pane.id}>
                         <Panel {...slot("panel")} id={pane.id}>

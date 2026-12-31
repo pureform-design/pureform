@@ -540,9 +540,12 @@ describe("createSplitterRegistry (S21)", () => {
             },
         });
         resizeSvc.start();
-        // Attempting to shrink a to 95 should not force collapsed b up to 30
+        // Attempting to shrink a to 95 would leave collapsed b at 5 (below minSize 30), so it is rejected
         splitter.createApi(resizeSvc).resizePanel("a", 95);
-        expect(splitter.createApi(resizeSvc).size).toEqual([95, 5]);
+        expect(splitter.createApi(resizeSvc).size).toEqual([100, 0]);
+        // Shrinking a to 70 expands b to its minimum (30)
+        splitter.createApi(resizeSvc).resizePanel("a", 70);
+        expect(splitter.createApi(resizeSvc).size).toEqual([70, 30]);
         resizeSvc.stop();
     });
 
@@ -680,5 +683,188 @@ describe("createSplitterRegistry (S21)", () => {
             resizeTriggerId: null,
         });
         service.stop();
+    });
+
+    it("remaps controlled accepted-size baselines by panel ID when panels reorder", () => {
+        const onCollapse = vi.fn();
+        const onExpand = vi.fn();
+        const onResize = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-reorder-ctrl",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "b", minSize: 20 },
+                ],
+                size: [30, 70],
+                onCollapse,
+                onExpand,
+                onResize,
+            },
+        });
+        service.start();
+
+        // Collapse panel a from 30 -> 0
+        service.updateProps({
+            id: "sp-reorder-ctrl",
+            panels: [
+                {
+                    id: "a",
+                    collapsible: true,
+                    collapsedSize: 0,
+                    minSize: 20,
+                },
+                { id: "b", minSize: 20 },
+            ],
+            size: [0, 100],
+            onCollapse,
+            onExpand,
+            onResize,
+        });
+        expect(onCollapse).toHaveBeenCalledTimes(1);
+        expect(onCollapse).toHaveBeenCalledWith({ id: "a", index: 0, size: 0 });
+
+        // Reorder [a, b] -> [b, a] with matching sizes [100, 0]
+        service.updateProps({
+            id: "sp-reorder-ctrl",
+            panels: [
+                { id: "b", minSize: 20 },
+                { id: "a", collapsible: true, collapsedSize: 0, minSize: 20 },
+            ],
+            size: [100, 0],
+            onCollapse,
+            onExpand,
+            onResize,
+        });
+
+        // No duplicate onCollapse and saved restore size of 30 is preserved
+        expect(onCollapse).toHaveBeenCalledTimes(1);
+        expect(onExpand).not.toHaveBeenCalled();
+
+        splitter.createApi(service).expandPanel("a");
+        expect(onResize).toHaveBeenLastCalledWith({
+            size: [70, 30],
+            resizeTriggerId: null,
+        });
+        service.stop();
+    });
+
+    it("proposes pixel-preserving sizes in controlled mode without double-converting pixel strings", () => {
+        const onResize = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-ctrl-px-preserve",
+                resizeBehavior: "preserve-pixel-size",
+                panels: [
+                    { id: "a", minSize: 10, maxSize: 90 },
+                    { id: "b", minSize: 10, maxSize: 90 },
+                ],
+                size: [30, 70],
+                onResize,
+            },
+        });
+        service.start();
+        splitter.createApi(service).setRoom(1000);
+        expect(onResize).not.toHaveBeenCalled();
+
+        splitter.createApi(service).setRoom(2000);
+        expect(onResize).toHaveBeenCalledTimes(1);
+        expect(onResize).toHaveBeenCalledWith({
+            size: [15, 85],
+            resizeTriggerId: null,
+        });
+        // Controlled value remains unchanged until parent accepts
+        expect(splitter.createApi(service).size).toEqual([30, 70]);
+        service.stop();
+    });
+
+    it("reconciles sibling expand transitions when collapsePanel gives space to a collapsed sibling", () => {
+        const onCollapse = vi.fn();
+        const onExpand = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-collapse-sibling-expand",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    {
+                        id: "b",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "c", minSize: 20 },
+                ],
+                defaultSize: [30, 0, 70],
+                onCollapse,
+                onExpand,
+            },
+        });
+        service.start();
+        expect(splitter.createApi(service).isPanelCollapsed("b")).toBe(true);
+
+        splitter.createApi(service).collapsePanel("a");
+        expect(splitter.createApi(service).size).toEqual([0, 30, 70]);
+        expect(splitter.createApi(service).isPanelCollapsed("a")).toBe(true);
+        expect(splitter.createApi(service).isPanelCollapsed("b")).toBe(false);
+        expect(onCollapse).toHaveBeenCalledWith({ id: "a", index: 0, size: 0 });
+        expect(onExpand).toHaveBeenCalledWith({ id: "b", index: 1, size: 30 });
+        service.stop();
+    });
+
+    it("skips triggers removed by an earlier onDragStart callback in SplitterRegistry", () => {
+        const registry = splitter.createSplitterRegistry();
+        const events: string[] = [];
+        let unregisterSecond: (() => void) | undefined;
+
+        registry.register({
+            id: "h",
+            orientation: "horizontal",
+            getRect: () => ({
+                x: 98,
+                y: 0,
+                width: 4,
+                height: 200,
+                left: 98,
+                right: 102,
+                top: 0,
+                bottom: 200,
+            }),
+            onDragStart: () => {
+                events.push("h.start");
+                unregisterSecond?.();
+            },
+            onDragEnd: () => events.push("h.end"),
+        });
+        unregisterSecond = registry.register({
+            id: "v",
+            orientation: "vertical",
+            getRect: () => ({
+                x: 0,
+                y: 98,
+                width: 200,
+                height: 4,
+                left: 0,
+                right: 200,
+                top: 98,
+                bottom: 102,
+            }),
+            onDragStart: () => events.push("v.start"),
+            onDragEnd: () => events.push("v.end"),
+        });
+
+        registry.startDrag({ x: 100, y: 100 }, "mouse");
+        registry.endDrag();
+
+        expect(events).toEqual(["h.start", "v.end", "h.end"]);
     });
 });

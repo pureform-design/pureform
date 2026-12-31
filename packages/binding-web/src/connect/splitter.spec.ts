@@ -358,4 +358,55 @@ describe("connectSplitterWeb", () => {
         expect(released).toBeUndefined();
         service.stop();
     });
+
+    it("selects release animation targets by panel data-id when DOM order differs from machine order", async () => {
+        const { splitterRelease } = await import("../splitter-release");
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-dom-order",
+                panels: [
+                    { id: "a", order: 2, minSize: 10, maxSize: 90 },
+                    { id: "b", order: 3, minSize: 10, maxSize: 90 },
+                    { id: "c", order: 1, minSize: 10, maxSize: 90 },
+                ],
+                defaultSize: [20, 38, 42],
+            },
+        });
+        service.start();
+        const ordered = service.computed("orderedPanels");
+        expect(ordered.map((p) => p.id)).toEqual(["c", "a", "b"]);
+
+        // DOM order [a, b, c] differs from machine order [c, a, b]
+        const root = document.createElement("div");
+        root.getBoundingClientRect = () =>
+            ({ width: 1000, height: 100 }) as DOMRect;
+        const elA = document.createElement("div");
+        elA.setAttribute("data-part", "panel");
+        elA.setAttribute("data-id", "a");
+        const elB = document.createElement("div");
+        elB.setAttribute("data-part", "panel");
+        elB.setAttribute("data-id", "b");
+        const elC = document.createElement("div");
+        elC.setAttribute("data-part", "panel");
+        elC.setAttribute("data-id", "c");
+        root.append(elA, elB, elC);
+        document.body.appendChild(root);
+
+        const released = splitterRelease({
+            root,
+            horizontal: true,
+            trigger: "a:b",
+            sizes: [20, 38, 42],
+            panels: ordered,
+            anchors: [{ proportion: 0.5 }],
+            velocity: 0,
+        });
+        expect(released).toBeDefined();
+        // Spring transition applies to panels a and b, not unchanged panel c
+        expect(elA.style.transition).toContain("flex-grow");
+        expect(elB.style.transition).toContain("flex-grow");
+        expect(elC.style.transition).toBe("");
+        released?.stopSettle();
+        service.stop();
+    });
 });

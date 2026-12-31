@@ -51,6 +51,7 @@ interface CarouselDomState {
     programmaticTimer: ReturnType<typeof setTimeout> | null;
     autoplayTimer: ReturnType<typeof setInterval> | null;
     autoplayDelay: number | null;
+    autoplayTick: (() => void) | null;
     hovered: boolean;
     focused: boolean;
     intersectionObserver: IntersectionObserver | null;
@@ -92,6 +93,7 @@ function getDomState(service: object): CarouselDomState {
             programmaticTimer: null,
             autoplayTimer: null,
             autoplayDelay: null,
+            autoplayTick: null,
             hovered: false,
             focused: false,
             intersectionObserver: null,
@@ -135,6 +137,7 @@ export function endCarouselInteractions(owner: object): void {
         state.autoplayTimer = null;
         state.autoplayDelay = null;
     }
+    state.autoplayTick = null;
     if (state.intersectionObserver) {
         state.intersectionObserver.disconnect();
         state.intersectionObserver = null;
@@ -279,6 +282,31 @@ export function connectCarouselWeb(
         }
     };
 
+    const runAutoplayTick = () => {
+        if (
+            !service.context.get("isPlaying") ||
+            drag.hovered ||
+            drag.focused ||
+            service.prop("reducedMotion") ||
+            prefersReducedMotion()
+        ) {
+            stopAutoplayTimer();
+            return;
+        }
+        service.send({ type: "AUTOPLAY.TICK" });
+        const nextPage = service.context.get("page");
+        if (!isControlled()) {
+            programmaticScroll(
+                getGroup(),
+                nextPage,
+                service.prop("reducedMotion"),
+            );
+        }
+        if (!service.context.get("isPlaying")) {
+            stopAutoplayTimer();
+        }
+    };
+
     const syncAutoplay = () => {
         if (typeof window === "undefined" || typeof document === "undefined") {
             stopAutoplayTimer();
@@ -296,6 +324,7 @@ export function connectCarouselWeb(
             return;
         }
 
+        drag.autoplayTick = runAutoplayTick;
         const delay = service.computed("autoplayDelay");
         if (drag.autoplayTimer !== null && drag.autoplayDelay === delay) {
             return;
@@ -303,28 +332,7 @@ export function connectCarouselWeb(
         stopAutoplayTimer();
         drag.autoplayDelay = delay;
         drag.autoplayTimer = setInterval(() => {
-            if (
-                !service.context.get("isPlaying") ||
-                drag.hovered ||
-                drag.focused ||
-                service.prop("reducedMotion") ||
-                prefersReducedMotion()
-            ) {
-                stopAutoplayTimer();
-                return;
-            }
-            service.send({ type: "AUTOPLAY.TICK" });
-            const nextPage = service.context.get("page");
-            if (!isControlled()) {
-                programmaticScroll(
-                    getGroup(),
-                    nextPage,
-                    service.prop("reducedMotion"),
-                );
-            }
-            if (!service.context.get("isPlaying")) {
-                stopAutoplayTimer();
-            }
+            drag.autoplayTick?.();
         }, delay);
     };
 

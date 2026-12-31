@@ -260,6 +260,7 @@ export function connectSplitterWeb(
                 id: panelId(props.id),
                 dir,
                 ...splitter.parts.panel.attrs,
+                "data-id": props.id,
                 "data-ownedby": rootId,
                 "data-orientation": orientation,
                 "data-collapsed": dataAttr(collapsed),

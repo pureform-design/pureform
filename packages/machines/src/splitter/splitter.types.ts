@@ -197,6 +197,7 @@ export type SplitterSchema = {
     computed: SplitterComputed;
     refs: {
         panelIds: string[];
+        lastAcceptedPanelIds: string[];
         lastAcceptedSizes: number[];
         onDispose: (() => void) | null;
     };
