@@ -388,11 +388,6 @@ export const selectWithTransitions = (
             !Array.isArray(animation)
         ) {
             const anim = animation as unknown as Animation;
-            const hasBaseTransform =
-                style[TRANSLATE] !== undefined ||
-                style[ROTATE] !== undefined ||
-                style[SCALE] !== undefined ||
-                style.transform !== undefined;
             const hasFrameTransform = anim.frames.some(
                 (frame) =>
                     frame.style[TRANSLATE] !== undefined ||
@@ -401,40 +396,81 @@ export const selectWithTransitions = (
                     frame.style.transform !== undefined,
             );
             const isTwoAxisScale = (value: unknown): boolean =>
-                typeof value === "string" && /\s/.test(value.trim());
+                typeof value === "string" &&
+                value !== "none" &&
+                /\s/.test(value.trim());
             const expandTwoAxisScale = (value: Value): Value => {
                 if (typeof value === "number") return `${value} ${value}`;
                 if (typeof value === "string") {
                     const trimmed = value.trim();
-                    if (trimmed && !/\s/.test(trimmed))
+                    if (trimmed && trimmed !== "none" && !/\s/.test(trimmed))
                         return `${trimmed} ${trimmed}`;
                 }
                 return value;
             };
+            const rotateAxisOf = (value: unknown): string | undefined => {
+                if (typeof value !== "string" || value === "none")
+                    return undefined;
+                const parts = value.trim().split(/\s+/).filter(Boolean);
+                if (parts.length === 2) {
+                    const axis = parts[0]!.toLowerCase();
+                    if (axis === "x" || axis === "y" || axis === "z")
+                        return axis;
+                }
+                return "";
+            };
+            const isActiveIndividual = (value: unknown): boolean =>
+                value !== undefined && value !== "none";
             const twoAxisScale =
                 isTwoAxisScale(style[SCALE]) ||
                 anim.frames.some((f) => isTwoAxisScale(f.style[SCALE]));
-            // Keep base and keyframe transform arrays aligned at every index so `useKeyframes`
-            // never merges two different transform properties into one RN transform object.
-            if (hasBaseTransform && hasFrameTransform) {
-                const needTranslate =
-                    style[TRANSLATE] !== undefined ||
-                    anim.frames.some((f) => f.style[TRANSLATE] !== undefined);
-                const needRotate =
-                    style[ROTATE] !== undefined ||
-                    anim.frames.some((f) => f.style[ROTATE] !== undefined);
-                const needScale =
-                    style[SCALE] !== undefined ||
-                    anim.frames.some((f) => f.style[SCALE] !== undefined);
-                if (needTranslate && style[TRANSLATE] === undefined) {
+            const identityScale: Value = twoAxisScale ? "1 1" : "1";
+            // Keep base and keyframe transform arrays aligned at every index whenever frames
+            // contain transforms (even when the base has none), replacing `none` with identity
+            // ops of the same shape so `channels` and `useKeyframes` never drop or misalign ops.
+            const needTranslate =
+                hasFrameTransform &&
+                (isActiveIndividual(style[TRANSLATE]) ||
+                    anim.frames.some((f) =>
+                        isActiveIndividual(f.style[TRANSLATE]),
+                    ));
+            const needRotate =
+                hasFrameTransform &&
+                (isActiveIndividual(style[ROTATE]) ||
+                    anim.frames.some((f) =>
+                        isActiveIndividual(f.style[ROTATE]),
+                    ));
+            const needScale =
+                hasFrameTransform &&
+                (isActiveIndividual(style[SCALE]) ||
+                    anim.frames.some((f) =>
+                        isActiveIndividual(f.style[SCALE]),
+                    ));
+            const frameRotateAxis = anim.frames
+                .map((f) => rotateAxisOf(f.style[ROTATE]))
+                .find((axis) => axis !== undefined);
+            const rotateAxis =
+                frameRotateAxis ?? rotateAxisOf(style[ROTATE]) ?? "";
+            const identityRotate: Value = rotateAxis
+                ? `${rotateAxis} 0deg`
+                : "0deg";
+            if (hasFrameTransform) {
+                if (
+                    needTranslate &&
+                    (style[TRANSLATE] === undefined ||
+                        style[TRANSLATE] === "none")
+                ) {
                     style[TRANSLATE] = "0px 0px";
                 }
-                if (needRotate && style[ROTATE] === undefined) {
-                    style[ROTATE] = "0deg";
+                if (
+                    needRotate &&
+                    (style[ROTATE] === undefined || style[ROTATE] === "none")
+                ) {
+                    style[ROTATE] = identityRotate;
                 }
                 if (needScale) {
-                    if (style[SCALE] === undefined) {
-                        style[SCALE] = twoAxisScale ? "1 1" : "1";
+                    if (style[SCALE] === undefined || style[SCALE] === "none") {
+                        style[SCALE] = identityScale;
                     } else if (twoAxisScale) {
                         style[SCALE] = expandTwoAxisScale(style[SCALE]);
                     }
@@ -446,24 +482,36 @@ export const selectWithTransitions = (
                     const frameStyle = {
                         ...frame.style,
                     } as Record<string, Value>;
-                    if (hasBaseTransform && hasFrameTransform) {
-                        if (
-                            frameStyle[TRANSLATE] === undefined &&
-                            style[TRANSLATE] !== undefined
-                        ) {
-                            frameStyle[TRANSLATE] = style[TRANSLATE];
+                    if (hasFrameTransform) {
+                        if (needTranslate) {
+                            if (frameStyle[TRANSLATE] === "none") {
+                                frameStyle[TRANSLATE] = "0px 0px";
+                            } else if (
+                                frameStyle[TRANSLATE] === undefined &&
+                                style[TRANSLATE] !== undefined
+                            ) {
+                                frameStyle[TRANSLATE] = style[TRANSLATE];
+                            }
                         }
-                        if (
-                            frameStyle[ROTATE] === undefined &&
-                            style[ROTATE] !== undefined
-                        ) {
-                            frameStyle[ROTATE] = style[ROTATE];
+                        if (needRotate) {
+                            if (frameStyle[ROTATE] === "none") {
+                                frameStyle[ROTATE] = identityRotate;
+                            } else if (
+                                frameStyle[ROTATE] === undefined &&
+                                style[ROTATE] !== undefined
+                            ) {
+                                frameStyle[ROTATE] = style[ROTATE];
+                            }
                         }
-                        if (
-                            frameStyle[SCALE] === undefined &&
-                            style[SCALE] !== undefined
-                        ) {
-                            frameStyle[SCALE] = style[SCALE];
+                        if (needScale) {
+                            if (frameStyle[SCALE] === "none") {
+                                frameStyle[SCALE] = identityScale;
+                            } else if (
+                                frameStyle[SCALE] === undefined &&
+                                style[SCALE] !== undefined
+                            ) {
+                                frameStyle[SCALE] = style[SCALE];
+                            }
                         }
                         if (
                             frameStyle.transform === undefined &&

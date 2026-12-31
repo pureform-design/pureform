@@ -68,6 +68,7 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
     const reducedMotion = useReducedMotion();
     const ref = useRef<T | null>(null);
     const lastRect = useRef<Rect | null>(null);
+    const explicitlyCaptured = useRef(false);
 
     const [values] = useState(() => ({
         tx: new Animated.Value(0),
@@ -79,7 +80,10 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
 
     const capture = useCallback(async () => {
         const rect = await measureRect(ref.current);
-        if (rect) lastRect.current = rect;
+        if (rect) {
+            lastRect.current = rect;
+            explicitlyCaptured.current = true;
+        }
         return rect;
     }, []);
 
@@ -94,11 +98,28 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
         sx.setValue(1);
         sy.setValue(1);
 
-        const from = lastRect.current;
+        const prev = lastRect.current;
+        const hadCapture = explicitlyCaptured.current;
+        explicitlyCaptured.current = false;
         void measureRect(ref.current).then((to) => {
             if (cancelled || !to) return;
             lastRect.current = to;
-            if (!from) return;
+            if (!prev) return;
+
+            // Without an explicit pre-change `capture()`, `prev.x`/`prev.y` may be stale from
+            // earlier scrolling or layout shifts; anchor the previous dimensions at the current
+            // window position so bounds morph in place instead of flying from an old position.
+            const anchor = options.anchor ?? "center";
+            const from: Rect = hadCapture
+                ? prev
+                : anchor === "top-left"
+                  ? { x: to.x, y: to.y, width: prev.width, height: prev.height }
+                  : {
+                        x: to.x + (to.width - prev.width) / 2,
+                        y: to.y + (to.height - prev.height) / 2,
+                        width: prev.width,
+                        height: prev.height,
+                    };
 
             const spring = resolveNativeSpring(
                 tokens,

@@ -17,6 +17,7 @@ import type { CoreConfig } from "@pureform/core/types";
 import { describe, expect, it } from "vitest";
 
 import { lowerRn } from "./lower";
+import { channels } from "./motion";
 import { resolve } from "./resolve";
 import { selectWithTransitions } from "./select";
 import { resolveTheme } from "./theme";
@@ -302,6 +303,123 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
                 offset: 1,
                 style: {
                     transform: [{ scaleX: 1 }, { scaleY: 1 }],
+                },
+            },
+        ]);
+    });
+
+    it("aligns frame-only transforms when base has no transform", () => {
+        const config = configWith(
+            {
+                animation: animation({
+                    name: "enter",
+                    duration: numeric(200, "ms"),
+                }),
+            },
+            {
+                keyframes: {
+                    enter: {
+                        from: { translate: px(12), scale: unitless(0.8) },
+                        to: { scale: unitless(1) },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        expect(selected.styles[""]?.transform).toEqual([
+            { translateX: 0 },
+            { translateY: 0 },
+            { scale: 1 },
+        ]);
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    transform: [
+                        { translateX: 12 },
+                        { translateY: 0 },
+                        { scale: 0.8 },
+                    ],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    transform: [
+                        { translateX: 0 },
+                        { translateY: 0 },
+                        { scale: 1 },
+                    ],
+                },
+            },
+        ]);
+        const ch = channels(
+            selected.animations[""]!.frames,
+            selected.styles[""]!,
+        );
+        expect(ch.map((c) => c.step)).toEqual([
+            [0, "translateX"],
+            [1, "translateY"],
+            [2, "scale"],
+        ]);
+    });
+
+    it("replaces none base/frame individual transforms with identity ops so indices stay aligned", () => {
+        const config = configWith(
+            {
+                translate: literal("none"),
+                scale: unitless(1),
+                animation: animation({
+                    name: "slideIn",
+                    duration: numeric(200, "ms"),
+                }),
+            },
+            {
+                keyframes: {
+                    slideIn: {
+                        from: { translate: px(12) },
+                        to: { translate: literal("none") },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        expect(selected.styles[""]?.transform).toEqual([
+            { translateX: 0 },
+            { translateY: 0 },
+            { scale: 1 },
+        ]);
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    transform: [
+                        { translateX: 12 },
+                        { translateY: 0 },
+                        { scale: 1 },
+                    ],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    transform: [
+                        { translateX: 0 },
+                        { translateY: 0 },
+                        { scale: 1 },
+                    ],
                 },
             },
         ]);

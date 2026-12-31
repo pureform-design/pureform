@@ -65,6 +65,76 @@ export interface FlipTracker {
     readonly reset: () => void;
 }
 
+interface Transform2d {
+    readonly sx: number;
+    readonly sy: number;
+    readonly tx: number;
+    readonly ty: number;
+}
+
+const parseTransform2d = (value: string | undefined): Transform2d | null => {
+    if (!value || value === "none") return null;
+    const m2 = /^matrix\(([^)]+)\)$/.exec(value.trim());
+    if (m2) {
+        const parts = m2[1]!.split(",").map((s) => Number(s.trim()));
+        if (parts.length === 6 && parts.every(Number.isFinite)) {
+            return {
+                sx: parts[0]!,
+                sy: parts[3]!,
+                tx: parts[4]!,
+                ty: parts[5]!,
+            };
+        }
+    }
+    const m3 = /^matrix3d\(([^)]+)\)$/.exec(value.trim());
+    if (m3) {
+        const parts = m3[1]!.split(",").map((s) => Number(s.trim()));
+        if (parts.length === 16 && parts.every(Number.isFinite)) {
+            return {
+                sx: parts[0]!,
+                sy: parts[5]!,
+                tx: parts[12]!,
+                ty: parts[13]!,
+            };
+        }
+    }
+    return null;
+};
+
+const readActiveTransform = (element: Element): Transform2d | null => {
+    const view = element.ownerDocument?.defaultView ?? globalThis;
+    if (typeof view.getComputedStyle === "function") {
+        try {
+            const parsed = parseTransform2d(
+                view.getComputedStyle(element).transform,
+            );
+            if (parsed) return parsed;
+        } catch {
+            // Non-DOM mock elements in unit tests may throw in getComputedStyle.
+        }
+    }
+    const inline = (element as Partial<HTMLElement>).style?.transform;
+    return parseTransform2d(inline);
+};
+
+const applyTransformToRect = (
+    rect: Rect,
+    t: Transform2d,
+    anchor: FlipAnchor,
+): Rect => {
+    const width = rect.width * t.sx;
+    const height = rect.height * t.sy;
+    if (anchor === "top-left") {
+        return { x: rect.x + t.tx, y: rect.y + t.ty, width, height };
+    }
+    return {
+        x: rect.x + rect.width / 2 + t.tx - width / 2,
+        y: rect.y + rect.height / 2 + t.ty - height / 2,
+        width,
+        height,
+    };
+};
+
 /** Stateful FLIP tracker for container bounds changes (e.g. `NavigationRail`, `ButtonGroup`,
  *  extended `Fab`). Shared by React Web and Solid Web bindings. */
 export const createFlipTracker = (
@@ -72,6 +142,7 @@ export const createFlipTracker = (
 ): FlipTracker => {
     let lastRect: Rect | null = null;
     let active: FlipHandle | null = null;
+    let activeAnchor: FlipAnchor = defaults.anchor ?? "center";
     let running = false;
 
     return {
@@ -85,11 +156,25 @@ export const createFlipTracker = (
         },
         play(element, overrides) {
             if (!element || !lastRect) return null;
-            const from = running ? measureRect(element) : lastRect;
+            // Reconstruct the pre-layout-change visual rect from the previous resting geometry
+            // and the running animation's current transform, instead of measuring the already
+            // mutated layout combined with the previous animation's transform.
+            let from = lastRect;
+            if (running) {
+                const currentTransform = readActiveTransform(element);
+                if (currentTransform) {
+                    from = applyTransformToRect(
+                        lastRect,
+                        currentTransform,
+                        activeAnchor,
+                    );
+                }
+            }
             active?.cancel();
             running = false;
             lastRect = measureRect(element);
             const opts = { ...defaults, ...overrides };
+            const anchor = opts.anchor ?? "center";
             const spring = resolveThemeSpring(
                 element,
                 opts.registry,
@@ -104,6 +189,7 @@ export const createFlipTracker = (
                 ...(opts.fade === undefined ? {} : { fade: opts.fade }),
             });
             active = handle;
+            activeAnchor = anchor;
             running = !handle.delta.isIdentity;
             void handle.finished.then(() => {
                 if (active === handle) running = false;

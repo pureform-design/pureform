@@ -67,13 +67,19 @@ describe("binding-web flip helpers", () => {
         expect(content.animate).toHaveBeenCalledTimes(1);
     });
 
-    it("retargets mid-flight FLIP from current visual rect and stores resting rect after cancel", () => {
-        let current = { left: 0, top: 0, width: 80, height: 56 };
+    it("retargets mid-flight FLIP from previous resting geometry + active transform after layout change", () => {
+        // Simulate real browser behavior where layout changes before `play()` runs while the
+        // previous animation's transform is still active: `getBoundingClientRect()` returns the
+        // new layout multiplied by the old transform (80 * 0.7 = 56px), whereas the visual width
+        // right before the layout change was 200 * 0.7 = 140px.
+        let layout = { left: 0, top: 0, width: 80, height: 56 };
+        let activeScaleX = 1;
         let cancelled = false;
+        const style = { transform: "none", transformOrigin: "" };
         const cancel = vi.fn<() => void>(() => {
             cancelled = true;
-            // Restoring un-transformed resting layout rect on cancel
-            current = { left: 0, top: 0, width: 80, height: 56 };
+            activeScaleX = 1;
+            style.transform = "none";
         });
         const animate = vi.fn<() => Animation>(
             () =>
@@ -83,7 +89,13 @@ describe("binding-web flip helpers", () => {
                 }) as unknown as Animation,
         );
         const el = {
-            getBoundingClientRect: () => current,
+            style,
+            getBoundingClientRect: () => ({
+                left: layout.left,
+                top: layout.top,
+                width: layout.width * activeScaleX,
+                height: layout.height,
+            }),
             animate,
         } as unknown as HTMLElement;
 
@@ -93,16 +105,21 @@ describe("binding-web flip helpers", () => {
         });
 
         tracker.capture(el);
-        // Expand to 200px
-        current = { left: 0, top: 0, width: 200, height: 56 };
+        // Expand layout to 200px and start animation
+        layout = { left: 0, top: 0, width: 200, height: 56 };
         tracker.play(el);
 
-        // Mid-flight visual rect is 140px while collapsing back to 80px
-        current = { left: 0, top: 0, width: 140, height: 56 };
+        // Mid-flight at scaleX = 0.7 (visible width on screen = 200 * 0.7 = 140px)
+        activeScaleX = 0.7;
+        style.transform = "matrix(0.7, 0, 0, 1, 0, 0)";
+        // Layout collapses back to 80px before `play()` runs
+        layout = { left: 0, top: 0, width: 80, height: 56 };
+        expect(el.getBoundingClientRect().width).toBeCloseTo(56);
+
         const retarget = tracker.play(el);
 
         expect(cancelled).toBe(true);
-        // Should animate from the mid-flight visual rect (140px) to the resting rect (80px)
+        // Must animate from the pre-collapse visual width (140px) to 80px, not 56px to 80px
         expect(retarget?.delta.sx).toBeCloseTo(140 / 80);
     });
 });

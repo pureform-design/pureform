@@ -77,6 +77,11 @@ function Root(props: FabRootProps): JSX.Element {
     const flip = createFlipTracker({ role: "spatialDefault" });
     let rootEl: HTMLElement | undefined;
     let initialized = false;
+    createEffect(reducedMotion, (reduced) => {
+        if (!reduced) return;
+        flip.reset();
+        if (rootEl) flip.capture(rootEl);
+    });
     createEffect(
         () => props.extended,
         () => {

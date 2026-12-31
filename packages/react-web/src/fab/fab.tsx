@@ -88,6 +88,13 @@ function Root(props: FabRootProps): ReactNode {
     const reducedMotion = useReducedMotion();
     const prevExtended = useRef(props.extended);
     useLayoutEffect(() => {
+        if (reducedMotion) {
+            flip.reset();
+            const node = elementRef.current;
+            if (node) flip.capture(node);
+            prevExtended.current = props.extended;
+            return;
+        }
         if (prevExtended.current === props.extended) return;
         prevExtended.current = props.extended;
         const node = elementRef.current;

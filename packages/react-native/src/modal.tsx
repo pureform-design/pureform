@@ -17,7 +17,7 @@ import { useLayer } from "./layer";
 import { dismissTopOverlay, useDismiss, useOverlaySurface } from "./overlay";
 import { useStableCallback } from "./parts";
 import { usePortalKey } from "./portal";
-import { PortalHost } from "./portal-host";
+import { PortalHost, usePortalHost } from "./portal-host";
 import { usePresence } from "./presence";
 import type { OverlayMotionName, Presence } from "./presence";
 import { useEngine } from "./provider";
@@ -98,6 +98,7 @@ export function ModalWindow(props: {
     readonly children: ReactNode;
 }): ReactNode {
     const portalKey = usePortalKey();
+    const parentHost = usePortalHost();
     const contentRef = useRef<ComponentRef<typeof View>>(null);
     useOverlaySurface(portalKey, true, () => contentRef.current, props.visible);
     const named =
@@ -117,7 +118,9 @@ export function ModalWindow(props: {
             {...named}
         >
             <View ref={contentRef} style={MODAL_ROOT}>
-                <PortalHost>{props.children}</PortalHost>
+                <PortalHost insets={parentHost?.insets}>
+                    {props.children}
+                </PortalHost>
             </View>
         </Modal>
     );
