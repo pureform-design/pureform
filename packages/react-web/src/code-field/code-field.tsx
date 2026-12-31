@@ -120,10 +120,7 @@ function Root(props: CodeFieldRootProps): ReactNode {
                     children: (
                         <>
                             {children}
-                            <input
-                                {...hiddenInputProps}
-                                ref={setHiddenInput}
-                            />
+                            <input {...hiddenInputProps} ref={setHiddenInput} />
                         </>
                     ),
                 },
