@@ -25,6 +25,7 @@ export type {
     FileUploadState as State,
     FileUploadTranslations as Translations,
     FileValidateDetails,
+    ItemGroupProps,
     ItemPreviewImageProps,
     ItemProps,
     ItemType,

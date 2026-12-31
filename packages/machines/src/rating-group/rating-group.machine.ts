@@ -33,6 +33,7 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
             allowHalf: props.allowHalf ?? false,
             readOnly: props.readOnly ?? false,
             disabled: props.disabled ?? false,
+            invalid: props.invalid ?? false,
             required: props.required ?? false,
             autoFocus: props.autoFocus ?? false,
             translations: {
@@ -132,6 +133,9 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
                 "FIELDSET.DISABLED_CHANGE": {
                     actions: ["syncFieldsetDisabled"],
                 },
+                "FORM.RESET": {
+                    actions: ["clearHover", "resetValue"],
+                },
             },
         },
     },
@@ -153,6 +157,16 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
             },
             clearValue({ context }) {
                 context.set("value", 0);
+            },
+            resetValue({ context, prop }) {
+                context.set(
+                    "value",
+                    clampValue(
+                        prop("defaultValue"),
+                        prop("count"),
+                        prop("allowHalf"),
+                    ),
+                );
             },
             clickItem({ context, event, prop }) {
                 if (event.type !== "ITEM.CLICK") return;
@@ -242,6 +256,9 @@ export const machine: RatingGroupMachine = createMachine<RatingGroupSchema>({
                     part: "hiddenInput",
                     onFieldsetDisabledChange(disabled) {
                         send({ type: "FIELDSET.DISABLED_CHANGE", disabled });
+                    },
+                    onReset() {
+                        send({ type: "FORM.RESET" });
                     },
                 });
             },

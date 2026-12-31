@@ -155,4 +155,27 @@ describe("radio-group machine", () => {
 
         service.stop();
     });
+
+    it("supports focus() and custom label/indicator ids", () => {
+        const service = createService(machine, {
+            props: {
+                id: "rg-focus",
+                defaultValue: "b",
+                ids: {
+                    label: "custom-rg-label",
+                    indicator: "custom-rg-indicator",
+                },
+            },
+        });
+        service.start();
+
+        createApi(service).focus();
+        expect(createApi(service).getItemState({ value: "b" }).focused).toBe(
+            true,
+        );
+        expect(service.prop("ids")?.label).toBe("custom-rg-label");
+        expect(service.prop("ids")?.indicator).toBe("custom-rg-indicator");
+
+        service.stop();
+    });
 });

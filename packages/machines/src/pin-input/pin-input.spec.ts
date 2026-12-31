@@ -180,4 +180,58 @@ describe("pin-input machine (headless)", () => {
         expect(t.context("focusedIndex")).toBe(-1);
         t.stop();
     });
+
+    it("validates characters against custom pattern and applies sanitizeValue", () => {
+        const onValueInvalid = vi.fn();
+        const t = createTestService(pinInput.machine, {
+            id: "pin-hex",
+            count: 4,
+            pattern: "^[0-9A-F]$",
+            sanitizeValue: (value) => value.replace(/-/g, "").toUpperCase(),
+            onValueInvalid,
+        });
+        const api = () => pinInput.createApi(t.service);
+
+        t.send({ type: "INPUT.FOCUS", index: 0 });
+        t.send({ type: "INPUT.CHANGE", index: 0, value: "g" });
+        expect(onValueInvalid).toHaveBeenCalledWith({ value: "G", index: 0 });
+        expect(api().valueAsString).toBe("");
+
+        t.send({ type: "INPUT.CHANGE", index: 0, value: "a" });
+        expect(api().value[0]).toBe("A");
+
+        t.send({ type: "INPUT.PASTE", index: 0, value: "de-ad" });
+        expect(api().value).toEqual(["D", "E", "A", "D"]);
+        expect(api().complete).toBe(true);
+        t.stop();
+    });
+
+    it("respects fieldset disabled and restores defaultValue on FORM.RESET", () => {
+        const t = createTestService(pinInput.machine, {
+            id: "pin-form",
+            count: 4,
+            defaultValue: ["1", "2", "", ""],
+            autoFocus: true,
+            autoSubmit: true,
+        });
+        const api = () => pinInput.createApi(t.service);
+
+        expect(api().autoFocus).toBe(true);
+        expect(api().autoSubmit).toBe(true);
+
+        t.send({ type: "FIELDSET.DISABLED_CHANGE", disabled: true });
+        expect(api().disabled).toBe(true);
+        t.send({ type: "INPUT.FOCUS", index: 0 });
+        expect(t.state()).toBe("idle");
+
+        t.send({ type: "FIELDSET.DISABLED_CHANGE", disabled: false });
+        expect(api().disabled).toBe(false);
+        t.send({ type: "INPUT.FOCUS", index: 2 });
+        t.send({ type: "INPUT.CHANGE", index: 2, value: "9" });
+        expect(api().value).toEqual(["1", "2", "9", ""]);
+
+        t.send({ type: "FORM.RESET" });
+        expect(api().value).toEqual(["1", "2", "", ""]);
+        t.stop();
+    });
 });

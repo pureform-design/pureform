@@ -21,6 +21,23 @@ export interface FocusChangeDetails {
     readonly focusedValue: string | null;
 }
 
+export interface IntlTranslations {
+    readonly listLabel?: string | undefined;
+}
+
+export interface NavigateDetails {
+    readonly value: string;
+    readonly node: HTMLElement;
+    readonly href: string;
+}
+
+export interface IndicatorRect {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+}
+
 export interface TriggerProps {
     readonly value: string;
     readonly disabled?: boolean | undefined;
@@ -47,6 +64,8 @@ export type TabsProps = {
     readonly loopFocus?: boolean | undefined;
     readonly deselectable?: boolean | undefined;
     readonly composite?: boolean | undefined;
+    readonly translations?: IntlTranslations | undefined;
+    readonly navigate?: ((details: NavigateDetails) => void) | undefined;
     readonly onValueChange?:
         | ((details: ValueChangeDetails) => void)
         | undefined;
@@ -69,6 +88,8 @@ export type ResolvedTabsProps = {
     readonly loopFocus: boolean;
     readonly deselectable: boolean;
     readonly composite: boolean;
+    readonly translations: IntlTranslations | undefined;
+    readonly navigate: ((details: NavigateDetails) => void) | undefined;
     readonly onValueChange: ((details: ValueChangeDetails) => void) | undefined;
     readonly onFocusChange: ((details: FocusChangeDetails) => void) | undefined;
     readonly itemInteractionSource:
@@ -89,7 +110,7 @@ export type TabsEvent =
     | { readonly type: "VALUE.CLEAR" }
     | { readonly type: "FOCUS.SET"; readonly value: string | null };
 
-export type TabsState = "idle";
+export type TabsState = "idle" | "focused";
 
 export type TabsAction =
     | "clickTab"
@@ -117,10 +138,12 @@ export type TabsService = Service<TabsSchema>;
 export interface TabsApi {
     readonly value: string | null;
     readonly focusedValue: string | null;
+    readonly focused: boolean;
     readonly orientation: Orientation;
     readonly activationMode: ActivationMode;
     readonly loopFocus: boolean;
     readonly deselectable: boolean;
+    readonly composite: boolean;
     readonly dir: Direction;
     readonly ids: {
         readonly root: string;
@@ -129,6 +152,10 @@ export interface TabsApi {
         trigger(value: string): string;
         content(value: string): string;
     };
+    focus(): void;
+    selectNext(fromValue?: string): void;
+    selectPrev(fromValue?: string): void;
+    syncTabIndex(): void;
     setValue(value: string | null): void;
     clearValue(): void;
     getTriggerState(props: TriggerProps): TriggerState;

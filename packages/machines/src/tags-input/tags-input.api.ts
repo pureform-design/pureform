@@ -29,12 +29,14 @@ export function createTagsInputApi(service: TagsInputService): TagsInputApi {
             `tags-input:${id}:tag-input:${opts.value}:${opts.index}`,
     };
 
-    const disabled = service.prop("disabled");
+    const disabled =
+        service.prop("disabled") || service.context.get("fieldsetDisabled");
     const highlightedTagId = service.context.get("highlightedTagId");
     const editedTagId = service.context.get("editedTagId");
 
     return {
         empty: service.computed("empty"),
+        atMax: service.computed("isAtMax"),
         count: service.computed("count"),
         value: service.context.get("value"),
         valueAsString: service.computed("valueAsString"),
@@ -72,14 +74,17 @@ export function createTagsInputApi(service: TagsInputService): TagsInputApi {
             );
         },
 
+        focus() {
+            service.send({ type: "INPUT.FOCUS" });
+        },
         addValue(value: string) {
             service.send({ type: "VALUE.ADD", value });
         },
         setValue(value: readonly string[]) {
             service.send({ type: "VALUE.SET", value });
         },
-        clearValue() {
-            service.send({ type: "VALUE.CLEAR" });
+        clearValue(id?: string) {
+            service.send({ type: "VALUE.CLEAR", id });
         },
         setValueAtIndex(index: number, value: string) {
             service.send({ type: "VALUE.UPDATE", index, value });

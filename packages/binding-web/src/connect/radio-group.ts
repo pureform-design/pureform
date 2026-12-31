@@ -12,10 +12,18 @@ import type { WebNormalizeProps } from "./button";
 
 const identityNormalize: WebNormalizeProps = (props) => props;
 const recentClickValue = new WeakMap<radioGroup.Service, string>();
+const indicatorStateByService = new WeakMap<
+    object,
+    { lastValue: string | null; hasMeasured: boolean }
+>();
 
 export interface RadioGroupWebApi extends radioGroup.Api {
     readonly getRootProps: () => Record<string, unknown>;
+    readonly getLabelProps: () => Record<string, unknown>;
     readonly getItemProps: (
+        item: radioGroup.ItemProps,
+    ) => Record<string, unknown>;
+    readonly getItemTextProps: (
         item: radioGroup.ItemProps,
     ) => Record<string, unknown>;
     readonly getItemControlProps: (
@@ -24,6 +32,7 @@ export interface RadioGroupWebApi extends radioGroup.Api {
     readonly getItemHiddenInputProps: (
         item: radioGroup.ItemProps,
     ) => Record<string, unknown>;
+    readonly getIndicatorProps: () => Record<string, unknown>;
 }
 
 /** Connects a running radio-group FSM service to Web DOM attribute/event props. */
@@ -39,6 +48,8 @@ export function connectRadioGroupWeb(
     const form = service.prop("form");
 
     const rootId = ids?.root ?? `radio-group:${id}`;
+    const labelId = ids?.label ?? `radio-group:${id}:label`;
+    const indicatorId = ids?.indicator ?? `radio-group:${id}:indicator`;
     const itemId = (value: string) =>
         ids?.item?.(value) ?? `radio-group:${id}:radio:${value}`;
     const itemInputId = (value: string) =>
@@ -46,6 +57,64 @@ export function connectRadioGroupWeb(
         `radio-group:${id}:radio:input:${value}`;
     const itemControlId = (value: string) =>
         ids?.itemControl?.(value) ?? `radio-group:${id}:radio:control:${value}`;
+    const itemTextId = (value: string) =>
+        ids?.itemText?.(value) ?? `radio-group:${id}:radio:label:${value}`;
+
+    const focusGroup = () => {
+        if (api.disabled) return;
+        if (typeof document === "undefined") {
+            api.focus();
+            return;
+        }
+        if (api.value !== null) {
+            const checkedInput = document.getElementById(
+                itemInputId(api.value),
+            ) as HTMLInputElement | null;
+            if (checkedInput && !checkedInput.disabled) {
+                checkedInput.focus();
+                return;
+            }
+        }
+        const root = document.getElementById(rootId);
+        const firstInput = root?.querySelector<HTMLInputElement>(
+            'input[type="radio"]:not(:disabled)',
+        );
+        firstInput?.focus();
+    };
+
+    const measureIndicatorRect = (): {
+        rect: {
+            left: number;
+            top: number;
+            width: number;
+            height: number;
+        } | null;
+        animate: boolean;
+    } => {
+        const owner = service.refs;
+        let state = indicatorStateByService.get(owner);
+        if (!state) {
+            state = { lastValue: null, hasMeasured: false };
+            indicatorStateByService.set(owner, state);
+        }
+        if (api.value === null || typeof document === "undefined") {
+            return { rect: null, animate: false };
+        }
+        const itemEl = document.getElementById(itemId(api.value));
+        if (!itemEl) {
+            return { rect: null, animate: false };
+        }
+        const rect = {
+            left: itemEl.offsetLeft,
+            top: itemEl.offsetTop,
+            width: itemEl.offsetWidth,
+            height: itemEl.offsetHeight,
+        };
+        const animate = state.hasMeasured && state.lastValue !== api.value;
+        state.hasMeasured = true;
+        state.lastValue = api.value;
+        return { rect, animate };
+    };
 
     const itemAttrs = (item: radioGroup.ItemProps) => {
         const state = api.getItemState(item);
@@ -70,6 +139,8 @@ export function connectRadioGroupWeb(
     return {
         ...api,
 
+        focus: focusGroup,
+
         getRootProps() {
             return normalize({
                 id: rootId,
@@ -82,11 +153,29 @@ export function connectRadioGroupWeb(
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
                 "data-required": dataAttr(api.required),
+                "aria-labelledby": labelId,
                 "aria-orientation": api.orientation,
                 "aria-disabled": api.disabled ? true : undefined,
                 "aria-readonly": api.readOnly ? true : undefined,
                 "aria-invalid": api.invalid ? true : undefined,
                 "aria-required": api.required ? true : undefined,
+            });
+        },
+
+        getLabelProps() {
+            return normalize({
+                id: labelId,
+                dir,
+                "data-scope": "radio-group",
+                "data-part": "label",
+                "data-orientation": api.orientation,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+                "data-invalid": dataAttr(api.invalid),
+                "data-required": dataAttr(api.required),
+                onClick() {
+                    focusGroup();
+                },
             });
         },
 
@@ -133,6 +222,15 @@ export function connectRadioGroupWeb(
                 onPointerLeave(event: PointerEvent) {
                     api.itemHoverExit(item.value, event.currentTarget);
                 },
+            });
+        },
+
+        getItemTextProps(item) {
+            const { attrs } = itemAttrs(item);
+            return normalize({
+                ...attrs,
+                "data-part": "item-text",
+                id: itemTextId(item.value),
             });
         },
 
@@ -224,6 +322,36 @@ export function connectRadioGroupWeb(
                     if (event.target !== event.currentTarget) return;
                     api.itemBlur(item.value, event.currentTarget);
                 },
+            });
+        },
+
+        getIndicatorProps() {
+            const { rect, animate } = measureIndicatorRect();
+            const hasRect = rect !== null;
+            return normalize({
+                id: indicatorId,
+                dir,
+                "aria-hidden": true,
+                "data-scope": "radio-group",
+                "data-part": "indicator",
+                "data-orientation": api.orientation,
+                "data-disabled": dataAttr(api.disabled),
+                hidden: !hasRect,
+                style: hasRect
+                    ? {
+                          "--left": `${rect.left}px`,
+                          "--top": `${rect.top}px`,
+                          "--width": `${rect.width}px`,
+                          "--height": `${rect.height}px`,
+                          left: `${rect.left}px`,
+                          top: `${rect.top}px`,
+                          width: `${rect.width}px`,
+                          height: `${rect.height}px`,
+                          transitionProperty: animate
+                              ? "left, top, width, height"
+                              : "none",
+                      }
+                    : undefined,
             });
         },
     };

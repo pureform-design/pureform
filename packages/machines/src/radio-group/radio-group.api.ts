@@ -47,6 +47,15 @@ export function createRadioGroupApi(
         required,
         orientation,
 
+        focus() {
+            if (disabled || value === null) return;
+            service.send({
+                type: "ITEM.FOCUS",
+                value,
+                visible: true,
+            });
+        },
+
         setValue(next: string | null, isTrusted?: boolean) {
             service.send({ type: "SET_VALUE", value: next, isTrusted });
         },

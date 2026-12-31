@@ -22,6 +22,7 @@ export function createAccordionApi(service: AccordionService): AccordionApi {
     return {
         value,
         focusedValue,
+        focused: service.state.matches("focused"),
         multiple: prop("multiple"),
         collapsible: prop("collapsible"),
         disabled: groupDisabled,

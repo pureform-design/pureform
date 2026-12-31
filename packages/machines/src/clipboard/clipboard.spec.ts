@@ -132,4 +132,20 @@ describe("clipboard machine", () => {
 
         service.stop();
     });
+
+    it("accepts custom input and label element ids", () => {
+        const service = createService(machine, {
+            props: {
+                id: "cb-ids",
+                ids: {
+                    input: "custom-input",
+                    label: "custom-label",
+                },
+            },
+        });
+        service.start();
+        expect(service.prop("ids")?.input).toBe("custom-input");
+        expect(service.prop("ids")?.label).toBe("custom-label");
+        service.stop();
+    });
 });

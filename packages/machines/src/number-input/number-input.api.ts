@@ -12,7 +12,9 @@ export function connect(service: NumberInputService): NumberInputApi {
     const max = service.prop("max") ?? Number.MAX_SAFE_INTEGER;
     const step =
         service.prop("step") ?? (formatOptions?.style === "percent" ? 0.01 : 1);
+    const smallStep = service.prop("smallStep") ?? step / 10;
     const largeStep = service.prop("largeStep") ?? 10;
+    const translations = service.prop("translations");
     const allowOverflow = Boolean(service.prop("allowOverflow"));
     const disabled =
         Boolean(service.prop("disabled")) ||
@@ -34,6 +36,10 @@ export function connect(service: NumberInputService): NumberInputApi {
         !readOnly &&
         (allowOverflow || Number.isNaN(valueAsNumber) || valueAsNumber > min);
 
+    const valueText = empty
+        ? undefined
+        : (translations?.valueText?.(value) ?? value);
+
     return {
         focused,
         invalid,
@@ -43,9 +49,11 @@ export function connect(service: NumberInputService): NumberInputApi {
         required,
         value,
         valueAsNumber,
+        valueText,
         min,
         max,
         step,
+        smallStep,
         largeStep,
         isOutOfRange,
         canIncrement,
@@ -56,8 +64,12 @@ export function connect(service: NumberInputService): NumberInputApi {
         labelId: ids?.label ?? `number-input:${id}:label`,
         controlId: ids?.control ?? `number-input:${id}:control`,
         inputId: ids?.input ?? `number-input:${id}:input`,
+        valueTextId: ids?.valueText ?? `number-input:${id}:value-text`,
         incrementTriggerId: ids?.incrementTrigger ?? `number-input:${id}:inc`,
         decrementTriggerId: ids?.decrementTrigger ?? `number-input:${id}:dec`,
+        focus() {
+            service.send({ type: "FOCUS" });
+        },
         setValue(next) {
             service.send({ type: "VALUE.SET", value: next });
         },

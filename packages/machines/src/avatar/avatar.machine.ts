@@ -19,6 +19,14 @@ export const machine = createMachine<AvatarSchema>({
         return "loading";
     },
 
+    context({ bindable }) {
+        return {
+            src: bindable<string | undefined>(() => ({
+                defaultValue: undefined,
+            })),
+        };
+    },
+
     states: {
         loading: {
             on: {
@@ -38,6 +46,15 @@ export const machine = createMachine<AvatarSchema>({
                         },
                     ],
                 },
+                "SRC.SET": {
+                    target: "loading",
+                    actions: [
+                        ({ event, context }) => {
+                            if (event.type !== "SRC.SET") return;
+                            context.set("src", event.src);
+                        },
+                    ],
+                },
             },
         },
 
@@ -54,6 +71,15 @@ export const machine = createMachine<AvatarSchema>({
                 "SRC.CHANGE": {
                     target: "loading",
                 },
+                "SRC.SET": {
+                    target: "loading",
+                    actions: [
+                        ({ event, context }) => {
+                            if (event.type !== "SRC.SET") return;
+                            context.set("src", event.src);
+                        },
+                    ],
+                },
             },
         },
 
@@ -69,6 +95,15 @@ export const machine = createMachine<AvatarSchema>({
                 },
                 "SRC.CHANGE": {
                     target: "loading",
+                },
+                "SRC.SET": {
+                    target: "loading",
+                    actions: [
+                        ({ event, context }) => {
+                            if (event.type !== "SRC.SET") return;
+                            context.set("src", event.src);
+                        },
+                    ],
                 },
             },
         },

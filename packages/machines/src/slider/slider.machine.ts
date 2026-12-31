@@ -1,6 +1,10 @@
 import { createMachine } from "@pureform/fsm-core";
 
-import type { SliderMachine, SliderSchema } from "./slider.types";
+import type {
+    SliderMachine,
+    SliderSchema,
+    ThumbCollisionBehavior,
+} from "./slider.types";
 
 const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
@@ -39,8 +43,20 @@ export const thumbBounds = (
     max: number,
     step: number,
     minStepsBetweenThumbs: number,
+    collisionBehavior: ThumbCollisionBehavior = "none",
 ): { readonly low: number; readonly high: number } => {
     const gap = Math.max(0, minStepsBetweenThumbs) * (step > 0 ? step : 0);
+    if (collisionBehavior === "swap") {
+        return { low: min, high: max };
+    }
+    if (collisionBehavior === "push") {
+        const low = Math.min(max, min + index * gap);
+        const high = Math.max(
+            min,
+            max - Math.max(0, values.length - 1 - index) * gap,
+        );
+        return { low, high };
+    }
     const prev = values[index - 1];
     const next = values[index + 1];
     const low = prev !== undefined ? Math.min(max, prev + gap) : min;
@@ -96,21 +112,93 @@ const moveThumbAt = (
     max: number,
     step: number,
     minStepsBetweenThumbs: number,
-): number[] => {
-    if (index < 0 || index >= values.length) return [...values];
-    const { low, high } = thumbBounds(
-        values,
-        index,
-        min,
-        max,
-        step,
-        minStepsBetweenThumbs,
-    );
+    collisionBehavior: ThumbCollisionBehavior = "none",
+): { readonly values: number[]; readonly activeIndex: number } => {
+    if (index < 0 || index >= values.length) {
+        return { values: [...values], activeIndex: index };
+    }
     const snapped = snapSliderValue(raw, min, max, step);
-    const clamped = Math.min(high, Math.max(low, snapped));
+    const gap = Math.max(0, minStepsBetweenThumbs) * (step > 0 ? step : 0);
+
+    if (collisionBehavior === "none") {
+        const { low, high } = thumbBounds(
+            values,
+            index,
+            min,
+            max,
+            step,
+            minStepsBetweenThumbs,
+            "none",
+        );
+        const clamped = Math.min(high, Math.max(low, snapped));
+        const next = [...values];
+        next[index] = clamped;
+        return { values: next, activeIndex: index };
+    }
+
+    if (collisionBehavior === "push") {
+        const { low, high } = thumbBounds(
+            values,
+            index,
+            min,
+            max,
+            step,
+            minStepsBetweenThumbs,
+            "push",
+        );
+        const next = [...values];
+        next[index] = snapSliderValue(
+            Math.min(high, Math.max(low, snapped)),
+            min,
+            max,
+            step,
+        );
+        for (let i = index + 1; i < next.length; i++) {
+            const floor = Math.min(max, next[i - 1]! + gap);
+            if (next[i]! < floor) {
+                next[i] = snapSliderValue(floor, min, max, step);
+            }
+        }
+        for (let i = index - 1; i >= 0; i--) {
+            const ceil = Math.max(min, next[i + 1]! - gap);
+            if (next[i]! > ceil) {
+                next[i] = snapSliderValue(ceil, min, max, step);
+            }
+        }
+        return { values: next, activeIndex: index };
+    }
+
     const next = [...values];
-    next[index] = clamped;
-    return next;
+    next[index] = snapped;
+    let activeIndex = index;
+    while (
+        activeIndex < next.length - 1 &&
+        next[activeIndex]! > next[activeIndex + 1]!
+    ) {
+        const tmp = next[activeIndex]!;
+        next[activeIndex] = next[activeIndex + 1]!;
+        next[activeIndex + 1] = tmp;
+        activeIndex++;
+    }
+    while (activeIndex > 0 && next[activeIndex]! < next[activeIndex - 1]!) {
+        const tmp = next[activeIndex]!;
+        next[activeIndex] = next[activeIndex - 1]!;
+        next[activeIndex - 1] = tmp;
+        activeIndex--;
+    }
+    if (gap > 0) {
+        return {
+            values: normalizeSliderValues(
+                next,
+                min,
+                max,
+                step,
+                minStepsBetweenThumbs,
+            ),
+            activeIndex,
+        };
+    }
+    return { values: next, activeIndex };
 };
 
 export const machine: SliderMachine = createMachine<SliderSchema>({
@@ -127,6 +215,9 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
             step,
             largeStep: props.largeStep ?? step * 10,
             minStepsBetweenThumbs: props.minStepsBetweenThumbs ?? 0,
+            thumbCollisionBehavior: props.thumbCollisionBehavior ?? "none",
+            thumbAlignment: props.thumbAlignment ?? "contain",
+            thumbSize: props.thumbSize,
             origin: props.origin ?? "start",
             orientation: props.orientation ?? "horizontal",
             value: props.value,
@@ -136,6 +227,8 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
             invalid: props.invalid ?? false,
             name: props.name,
             form: props.form,
+            "aria-label": props["aria-label"],
+            "aria-labelledby": props["aria-labelledby"],
             getAriaValueText: props.getAriaValueText,
             onValueChange: props.onValueChange,
             onValueChangeEnd: props.onValueChangeEnd,
@@ -393,7 +486,7 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     return;
                 }
                 if (targetValue === undefined || index < 0) return;
-                const next = moveThumbAt(
+                const result = moveThumbAt(
                     values,
                     index,
                     targetValue,
@@ -401,8 +494,12 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    prop("thumbCollisionBehavior"),
                 );
-                context.set("value", next);
+                if (result.activeIndex !== index) {
+                    context.set("focusedIndex", result.activeIndex);
+                }
+                context.set("value", result.values);
             },
             setFocusedIndex({ context, event }) {
                 if (event.type !== "FOCUS") return;
@@ -426,7 +523,7 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
             },
             setThumbValue({ context, event, prop }) {
                 if (event.type !== "THUMB_VALUE.SET") return;
-                const next = moveThumbAt(
+                const result = moveThumbAt(
                     context.get("value"),
                     event.index,
                     event.value,
@@ -434,8 +531,15 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    prop("thumbCollisionBehavior"),
                 );
-                context.set("value", next);
+                if (
+                    context.get("focusedIndex") === event.index &&
+                    result.activeIndex !== event.index
+                ) {
+                    context.set("focusedIndex", result.activeIndex);
+                }
+                context.set("value", result.values);
             },
             increment({ context, event, prop }) {
                 if (event.type !== "INCREMENT") return;
@@ -445,7 +549,7 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                 const current = values[index];
                 if (current === undefined) return;
                 const delta = event.step ?? prop("step");
-                const next = moveThumbAt(
+                const result = moveThumbAt(
                     values,
                     index,
                     current + delta,
@@ -453,10 +557,17 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    prop("thumbCollisionBehavior"),
                 );
-                if (sameNumbers(values, next)) return;
-                context.set("value", next);
-                prop("onValueChangeEnd")?.({ value: [...next] });
+                if (sameNumbers(values, result.values)) return;
+                if (
+                    context.get("focusedIndex") === index &&
+                    result.activeIndex !== index
+                ) {
+                    context.set("focusedIndex", result.activeIndex);
+                }
+                context.set("value", result.values);
+                prop("onValueChangeEnd")?.({ value: [...result.values] });
             },
             decrement({ context, event, prop }) {
                 if (event.type !== "DECREMENT") return;
@@ -466,7 +577,7 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                 const current = values[index];
                 if (current === undefined) return;
                 const delta = event.step ?? prop("step");
-                const next = moveThumbAt(
+                const result = moveThumbAt(
                     values,
                     index,
                     current - delta,
@@ -474,10 +585,17 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    prop("thumbCollisionBehavior"),
                 );
-                if (sameNumbers(values, next)) return;
-                context.set("value", next);
-                prop("onValueChangeEnd")?.({ value: [...next] });
+                if (sameNumbers(values, result.values)) return;
+                if (
+                    context.get("focusedIndex") === index &&
+                    result.activeIndex !== index
+                ) {
+                    context.set("focusedIndex", result.activeIndex);
+                }
+                context.set("value", result.values);
+                prop("onValueChangeEnd")?.({ value: [...result.values] });
             },
             setToMin({ context, event, prop }) {
                 if (event.type !== "HOME") return;
@@ -485,6 +603,7 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                 const index =
                     event.index ?? Math.max(0, context.get("focusedIndex"));
                 if (index < 0 || index >= values.length) return;
+                const collisionBehavior = prop("thumbCollisionBehavior");
                 const { low } = thumbBounds(
                     values,
                     index,
@@ -492,8 +611,9 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    collisionBehavior,
                 );
-                const next = moveThumbAt(
+                const result = moveThumbAt(
                     values,
                     index,
                     low,
@@ -501,10 +621,17 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    collisionBehavior,
                 );
-                if (sameNumbers(values, next)) return;
-                context.set("value", next);
-                prop("onValueChangeEnd")?.({ value: [...next] });
+                if (sameNumbers(values, result.values)) return;
+                if (
+                    context.get("focusedIndex") === index &&
+                    result.activeIndex !== index
+                ) {
+                    context.set("focusedIndex", result.activeIndex);
+                }
+                context.set("value", result.values);
+                prop("onValueChangeEnd")?.({ value: [...result.values] });
             },
             setToMax({ context, event, prop }) {
                 if (event.type !== "END") return;
@@ -512,6 +639,7 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                 const index =
                     event.index ?? Math.max(0, context.get("focusedIndex"));
                 if (index < 0 || index >= values.length) return;
+                const collisionBehavior = prop("thumbCollisionBehavior");
                 const { high } = thumbBounds(
                     values,
                     index,
@@ -519,8 +647,9 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    collisionBehavior,
                 );
-                const next = moveThumbAt(
+                const result = moveThumbAt(
                     values,
                     index,
                     high,
@@ -528,10 +657,17 @@ export const machine: SliderMachine = createMachine<SliderSchema>({
                     prop("max"),
                     prop("step"),
                     prop("minStepsBetweenThumbs"),
+                    collisionBehavior,
                 );
-                if (sameNumbers(values, next)) return;
-                context.set("value", next);
-                prop("onValueChangeEnd")?.({ value: [...next] });
+                if (sameNumbers(values, result.values)) return;
+                if (
+                    context.get("focusedIndex") === index &&
+                    result.activeIndex !== index
+                ) {
+                    context.set("focusedIndex", result.activeIndex);
+                }
+                context.set("value", result.values);
+                prop("onValueChangeEnd")?.({ value: [...result.values] });
             },
             invokeOnChangeEnd({ context, prop }) {
                 prop("onValueChangeEnd")?.({

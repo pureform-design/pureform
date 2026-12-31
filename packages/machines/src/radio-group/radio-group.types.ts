@@ -12,6 +12,8 @@ export interface ValueChangeDetails {
 
 export interface ElementIds {
     readonly root?: string | undefined;
+    readonly label?: string | undefined;
+    readonly indicator?: string | undefined;
     readonly item?: ((value: string) => string) | undefined;
     readonly itemHiddenInput?: ((value: string) => string) | undefined;
     readonly itemControl?: ((value: string) => string) | undefined;
@@ -206,6 +208,7 @@ export interface RadioGroupApi {
     readonly invalid: boolean;
     readonly required: boolean;
     readonly orientation: "horizontal" | "vertical";
+    readonly focus: () => void;
     readonly setValue: (value: string | null, isTrusted?: boolean) => void;
     readonly clearValue: () => void;
     readonly getItemState: (item: ItemProps) => ItemState;

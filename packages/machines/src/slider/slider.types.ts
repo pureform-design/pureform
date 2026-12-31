@@ -10,11 +10,21 @@ export type SliderHost = {
 
 export type Orientation = "horizontal" | "vertical";
 export type Origin = "start" | "center" | "end";
+export type ThumbCollisionBehavior = "none" | "push" | "swap";
+export type ThumbAlignment = "contain" | "center";
+
+export interface ThumbSize {
+    readonly width: number;
+    readonly height: number;
+}
 
 export interface ElementIds {
     readonly root?: string | undefined;
+    readonly label?: string | undefined;
+    readonly valueText?: string | undefined;
     readonly control?: string | undefined;
     readonly track?: string | undefined;
+    readonly range?: string | undefined;
     readonly thumb?: ((index: number) => string) | undefined;
     readonly hiddenInput?: ((index: number) => string) | undefined;
     readonly markerGroup?: string | undefined;
@@ -54,6 +64,9 @@ export type SliderProps = {
     readonly step?: number | undefined;
     readonly largeStep?: number | undefined;
     readonly minStepsBetweenThumbs?: number | undefined;
+    readonly thumbCollisionBehavior?: ThumbCollisionBehavior | undefined;
+    readonly thumbAlignment?: ThumbAlignment | undefined;
+    readonly thumbSize?: ThumbSize | undefined;
     readonly origin?: Origin | undefined;
     readonly orientation?: Orientation | undefined;
     readonly value?: readonly number[] | undefined;
@@ -63,6 +76,8 @@ export type SliderProps = {
     readonly invalid?: boolean | undefined;
     readonly name?: string | undefined;
     readonly form?: string | undefined;
+    readonly "aria-label"?: readonly string[] | undefined;
+    readonly "aria-labelledby"?: readonly string[] | undefined;
     readonly getAriaValueText?:
         | ((details: ValueTextDetails) => string)
         | undefined;
@@ -87,6 +102,9 @@ export type SliderResolvedProps = {
     readonly step: number;
     readonly largeStep: number;
     readonly minStepsBetweenThumbs: number;
+    readonly thumbCollisionBehavior: ThumbCollisionBehavior;
+    readonly thumbAlignment: ThumbAlignment;
+    readonly thumbSize: ThumbSize | undefined;
     readonly origin: Origin;
     readonly orientation: Orientation;
     readonly value: readonly number[] | undefined;
@@ -96,6 +114,8 @@ export type SliderResolvedProps = {
     readonly invalid: boolean;
     readonly name: string | undefined;
     readonly form: string | undefined;
+    readonly "aria-label": readonly string[] | undefined;
+    readonly "aria-labelledby": readonly string[] | undefined;
     readonly getAriaValueText:
         | ((details: ValueTextDetails) => string)
         | undefined;
@@ -207,6 +227,7 @@ export interface SliderApi {
     readonly getThumbValue: (index: number) => number;
     readonly setValue: (value: readonly number[]) => void;
     readonly setThumbValue: (index: number, value: number) => void;
+    readonly setThumbPercent: (index: number, percent: number) => void;
     readonly increment: (index?: number, step?: number) => void;
     readonly decrement: (index?: number, step?: number) => void;
     readonly focus: (index?: number) => void;

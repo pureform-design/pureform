@@ -20,6 +20,7 @@ export function createButtonGroupApi(
     const orientation = service.prop("orientation");
     const rovingFocus = service.prop("rovingFocus");
     const loopFocus = service.prop("loopFocus");
+    const isWithinToolbar = service.prop("isWithinToolbar");
     const focusedValue = disabled ? null : service.context.get("focusedValue");
 
     const getItemId = (itemValue: string): string =>
@@ -43,6 +44,7 @@ export function createButtonGroupApi(
         orientation,
         rovingFocus,
         loopFocus,
+        isWithinToolbar,
         focusedValue,
 
         setValue(next: string[]) {

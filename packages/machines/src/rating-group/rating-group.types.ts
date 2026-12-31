@@ -54,6 +54,7 @@ export type RatingGroupProps = {
     readonly allowHalf?: boolean | undefined;
     readonly readOnly?: boolean | undefined;
     readonly disabled?: boolean | undefined;
+    readonly invalid?: boolean | undefined;
     readonly required?: boolean | undefined;
     readonly autoFocus?: boolean | undefined;
     readonly translations?: IntlTranslations | undefined;
@@ -77,6 +78,7 @@ export type ResolvedRatingGroupProps = {
     readonly allowHalf: boolean;
     readonly readOnly: boolean;
     readonly disabled: boolean;
+    readonly invalid: boolean;
     readonly required: boolean;
     readonly autoFocus: boolean;
     readonly translations: IntlTranslations | undefined;
@@ -118,13 +120,15 @@ export type RatingGroupEvent =
     | {
           readonly type: "FIELDSET.DISABLED_CHANGE";
           readonly disabled: boolean;
-      };
+      }
+    | { readonly type: "FORM.RESET" };
 
 export type RatingGroupState = "idle";
 
 export type RatingGroupAction =
     | "setValue"
     | "clearValue"
+    | "resetValue"
     | "clickItem"
     | "hoverItem"
     | "clearHover"
@@ -164,6 +168,7 @@ export interface RatingGroupApi {
     readonly allowHalf: boolean;
     readonly hovering: boolean;
     readonly disabled: boolean;
+    readonly invalid: boolean;
     readonly readOnly: boolean;
     readonly required: boolean;
     readonly interactive: boolean;

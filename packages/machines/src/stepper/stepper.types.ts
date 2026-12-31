@@ -38,6 +38,10 @@ export interface ItemState {
     readonly current: boolean;
     readonly completed: boolean;
     readonly incomplete: boolean;
+    readonly skippable: boolean;
+    readonly isValid: boolean;
+    readonly triggerId: string;
+    readonly contentId: string;
 }
 
 export type StepperProps = {
@@ -140,5 +144,7 @@ export interface StepperApi {
     goToNextStep(): void;
     goToPrevStep(): void;
     resetStep(): void;
+    isStepValid(index: number): boolean;
+    isStepSkippable(index: number): boolean;
     getItemState(props: ItemProps): ItemState;
 }

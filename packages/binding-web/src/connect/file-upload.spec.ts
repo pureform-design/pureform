@@ -78,4 +78,25 @@ describe("connectFileUploadWeb", () => {
 
         tm.service.stop();
     });
+
+    it("supports ItemGroupProps.type and custom itemDeleteTrigger id", () => {
+        const tm = createTestMachine(fileUpload.machine, {
+            id: "fu-parts",
+            ids: {
+                itemDeleteTrigger: (key) => `custom-del-${key}`,
+            },
+        });
+        const api = connectFileUploadWeb(tm.service, identity);
+        const file = new File(["hello"], "hello.txt", { type: "text/plain" });
+
+        expect(api.getItemGroupProps()["data-type"]).toBe("accepted");
+        expect(api.getItemGroupProps({ type: "rejected" })["data-type"]).toBe(
+            "rejected",
+        );
+        expect(api.getItemDeleteTriggerProps({ file }).id).toBe(
+            `custom-del-${file.name}-${file.size}-${file.lastModified}`,
+        );
+
+        tm.service.stop();
+    });
 });

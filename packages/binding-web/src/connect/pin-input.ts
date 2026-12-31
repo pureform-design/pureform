@@ -1,7 +1,7 @@
 // Web DOM connector for the pure pin-input machine.
 // Zero Zag imports.
 
-import { dataAttr } from "@pureform/fsm-web";
+import { dataAttr, getFormOf, trackFormControl } from "@pureform/fsm-web";
 import { createApi } from "@pureform/machines/pin-input";
 import type {
     PinInputApi,
@@ -19,23 +19,58 @@ export interface PinInputWebApi extends PinInputApi {
 }
 
 interface PinInputDomState {
+    service: PinInputService;
     readonly inputs: Map<number, HTMLInputElement>;
     readonly inputRefs: Map<number, (el: HTMLInputElement | null) => void>;
+    hiddenInput: HTMLInputElement | null;
+    stopFormControl: (() => void) | null;
+    readonly setHiddenInputEl: (el: HTMLInputElement | null) => void;
     lastFocusedIndex: number;
+    autoFocused: boolean;
+    wasComplete: boolean;
 }
 
 const domByService = new WeakMap<object, PinInputDomState>();
 
-function getDomState(service: object): PinInputDomState {
+function getDomState(service: PinInputService): PinInputDomState {
     const key = (service as { readonly refs?: object }).refs ?? service;
     let state = domByService.get(key);
     if (!state) {
+        const cleanupForm = () => {
+            state?.stopFormControl?.();
+            if (state) state.stopFormControl = null;
+        };
         state = {
+            service,
             inputs: new Map(),
             inputRefs: new Map(),
+            hiddenInput: null,
+            stopFormControl: null,
             lastFocusedIndex: -1,
+            autoFocused: false,
+            wasComplete: service.computed("isValueComplete"),
+            setHiddenInputEl(el) {
+                if (state!.hiddenInput === el) return;
+                cleanupForm();
+                state!.hiddenInput = el;
+                if (el) {
+                    state!.stopFormControl = trackFormControl(el, {
+                        onFieldsetDisabledChange(disabled) {
+                            state!.service.send({
+                                type: "FIELDSET.DISABLED_CHANGE",
+                                disabled,
+                            });
+                        },
+                        onFormReset() {
+                            state!.service.send({ type: "FORM.RESET" });
+                        },
+                    });
+                }
+            },
         };
         domByService.set(key, state);
+    } else {
+        state.service = service;
     }
     return state;
 }
@@ -49,6 +84,21 @@ function getInputRef(
         ref = (el: HTMLInputElement | null) => {
             if (el) {
                 dom.inputs.set(index, el);
+                if (
+                    index === 0 &&
+                    !dom.autoFocused &&
+                    dom.service.prop("autoFocus") &&
+                    !dom.service.computed("isDisabled")
+                ) {
+                    dom.autoFocused = true;
+                    if (el.isConnected) {
+                        el.focus();
+                    } else {
+                        queueMicrotask(() => {
+                            if (el.isConnected) el.focus();
+                        });
+                    }
+                }
             } else {
                 dom.inputs.delete(index);
             }
@@ -56,6 +106,23 @@ function getInputRef(
         dom.inputRefs.set(index, ref);
     }
     return ref;
+}
+
+function maybeAutoSubmit(dom: PinInputDomState): void {
+    const complete = dom.service.computed("isValueComplete");
+    const justCompleted = complete && !dom.wasComplete;
+    dom.wasComplete = complete;
+    if (!justCompleted || !dom.service.prop("autoSubmit")) return;
+    const anchor = dom.hiddenInput ?? dom.inputs.get(0);
+    const form = getFormOf(anchor);
+    if (!form) return;
+    if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+    } else {
+        form.dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    }
 }
 
 function syncFocus(
@@ -91,6 +158,7 @@ export function connectPinInputWeb(
     const dom = getDomState(service);
 
     syncFocus(dom, api.focusedIndex, api.selectOnFocus);
+    maybeAutoSubmit(dom);
 
     const commonData = {
         "data-disabled": dataAttr(api.disabled),
@@ -169,6 +237,7 @@ export function connectPinInputWeb(
                 id: api.ids.input(index),
                 type: inputType,
                 inputMode: api.type === "numeric" ? "numeric" : "text",
+                pattern: api.pattern,
                 autoComplete: api.otp ? "one-time-code" : "off",
                 autoCapitalize: "none",
                 dir: api.dir,
@@ -225,6 +294,7 @@ export function connectPinInputWeb(
                         service.context.get("focusedIndex"),
                         api.selectOnFocus,
                     );
+                    maybeAutoSubmit(dom);
                 },
                 onPaste(event: ClipboardEvent) {
                     event.preventDefault();
@@ -236,6 +306,7 @@ export function connectPinInputWeb(
                         service.context.get("focusedIndex"),
                         api.selectOnFocus,
                     );
+                    maybeAutoSubmit(dom);
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (api.disabled) return;
@@ -299,6 +370,7 @@ export function connectPinInputWeb(
 
         getHiddenInputProps() {
             return normalize({
+                ref: dom.setHiddenInputEl,
                 id: api.ids.hiddenInput,
                 type: "text",
                 tabIndex: -1,

@@ -42,29 +42,33 @@ function tryAddTag(
     current: readonly string[],
     props: {
         readonly max: number;
+        readonly allowOverflow: boolean;
         readonly allowDuplicates: boolean;
+        readonly sanitizeValue: ResolvedTagsInputProps["sanitizeValue"];
         readonly validate: ResolvedTagsInputProps["validate"];
         readonly onValueInvalid: ResolvedTagsInputProps["onValueInvalid"];
     },
 ): string[] | null {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    if (current.length >= props.max) {
+    const sanitized = props.sanitizeValue
+        ? props.sanitizeValue(raw)
+        : raw.trim();
+    if (!sanitized) return null;
+    if (!props.allowOverflow && current.length >= props.max) {
         props.onValueInvalid?.({ reason: "rangeOverflow" });
         return null;
     }
-    if (!props.allowDuplicates && current.includes(trimmed)) {
+    if (!props.allowDuplicates && current.includes(sanitized)) {
         props.onValueInvalid?.({ reason: "invalidTag" });
         return null;
     }
     if (
         props.validate &&
-        !props.validate({ inputValue: trimmed, value: current })
+        !props.validate({ inputValue: sanitized, value: current })
     ) {
         props.onValueInvalid?.({ reason: "invalidTag" });
         return null;
     }
-    return [...current, trimmed];
+    return [...current, sanitized];
 }
 
 function splitByDelimiter(
@@ -91,6 +95,8 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
             required: props.required ?? false,
             readOnly: props.readOnly ?? false,
             editable: props.editable ?? false,
+            autoFocus: props.autoFocus ?? false,
+            allowOverflow: props.allowOverflow ?? false,
             max: props.max ?? Number.POSITIVE_INFINITY,
             delimiter: props.delimiter === undefined ? "," : props.delimiter,
             addOnPaste: props.addOnPaste ?? false,
@@ -100,6 +106,12 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
 
     initialState() {
         return "idle";
+    },
+
+    refs({ prop }) {
+        return {
+            initialValue: [...(prop("value") ?? prop("defaultValue") ?? [])],
+        };
     },
 
     context({ prop, bindable }) {
@@ -132,6 +144,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 defaultValue: "",
             })),
             focused: bindable<boolean>(() => ({
+                defaultValue: false,
+            })),
+            fieldsetDisabled: bindable<boolean>(() => ({
                 defaultValue: false,
             })),
         };
@@ -200,6 +215,12 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
         "TAG.DELETE": {
             guard: "isInteractive",
             actions: ["deleteTagAtIndex"],
+        },
+        "FIELDSET.DISABLED_CHANGE": {
+            actions: ["setFieldsetDisabled"],
+        },
+        "FORM.RESET": {
+            actions: ["resetValue"],
         },
     },
 
@@ -362,11 +383,15 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
 
     implementations: {
         guards: {
-            isNotDisabled({ prop }) {
-                return !prop("disabled");
+            isNotDisabled({ prop, context }) {
+                return !prop("disabled") && !context.get("fieldsetDisabled");
             },
-            isInteractive({ prop }) {
-                return !prop("disabled") && !prop("readOnly");
+            isInteractive({ prop, context }) {
+                return (
+                    !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
+                    !prop("readOnly")
+                );
             },
             hasValuesAndEmptyInput({ context }) {
                 return (
@@ -386,14 +411,18 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
             hasNoHighlightedTag({ context }) {
                 return context.get("highlightedTagId") === null;
             },
-            canEditTag({ prop }) {
+            canEditTag({ prop, context }) {
                 return (
-                    !prop("disabled") && !prop("readOnly") && prop("editable")
+                    !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
+                    !prop("readOnly") &&
+                    prop("editable")
                 );
             },
             canEditHighlightedTag({ context, prop }) {
                 return (
                     !prop("disabled") &&
+                    !context.get("fieldsetDisabled") &&
                     !prop("readOnly") &&
                     prop("editable") &&
                     context.get("highlightedTagId") !== null
@@ -427,7 +456,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                         context.get("value"),
                         {
                             max: prop("max"),
+                            allowOverflow: prop("allowOverflow"),
                             allowDuplicates: prop("allowDuplicates"),
+                            sanitizeValue: prop("sanitizeValue"),
                             validate: prop("validate"),
                             onValueInvalid: prop("onValueInvalid"),
                         },
@@ -452,7 +483,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 for (const part of parts) {
                     const next = tryAddTag(part, current, {
                         max: prop("max"),
+                        allowOverflow: prop("allowOverflow"),
                         allowDuplicates: prop("allowDuplicates"),
+                        sanitizeValue: prop("sanitizeValue"),
                         validate: prop("validate"),
                         onValueInvalid: prop("onValueInvalid"),
                     });
@@ -477,7 +510,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                     context.get("value"),
                     {
                         max: prop("max"),
+                        allowOverflow: prop("allowOverflow"),
                         allowDuplicates: prop("allowDuplicates"),
+                        sanitizeValue: prop("sanitizeValue"),
                         validate: prop("validate"),
                         onValueInvalid: prop("onValueInvalid"),
                     },
@@ -496,7 +531,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 for (const item of items) {
                     const next = tryAddTag(item, current, {
                         max: prop("max"),
+                        allowOverflow: prop("allowOverflow"),
                         allowDuplicates: prop("allowDuplicates"),
+                        sanitizeValue: prop("sanitizeValue"),
                         validate: prop("validate"),
                         onValueInvalid: prop("onValueInvalid"),
                     });
@@ -652,7 +689,11 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                     values,
                     editedId,
                 );
-                const trimmed = context.get("editedTagValue").trim();
+                const sanitize = prop("sanitizeValue");
+                const rawEdited = context.get("editedTagValue");
+                const trimmed = sanitize
+                    ? sanitize(rawEdited)
+                    : rawEdited.trim();
                 if (idx !== -1 && trimmed) {
                     const isDuplicate =
                         !prop("allowDuplicates") &&
@@ -678,7 +719,9 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                 if (event.type !== "VALUE.ADD") return;
                 const next = tryAddTag(event.value, context.get("value"), {
                     max: prop("max"),
+                    allowOverflow: prop("allowOverflow"),
                     allowDuplicates: prop("allowDuplicates"),
+                    sanitizeValue: prop("sanitizeValue"),
                     validate: prop("validate"),
                     onValueInvalid: prop("onValueInvalid"),
                 });
@@ -727,9 +770,53 @@ export const machine: TagsInputMachine = createMachine<TagsInputSchema>({
                     );
                 }
             },
-            clearValues({ context }) {
+            clearValues({ context, event, prop }) {
+                if (event.type === "VALUE.CLEAR" && event.id !== undefined) {
+                    const values = context.get("value");
+                    const idx = indexOfTagId(
+                        { id: prop("id"), ids: prop("ids") },
+                        values,
+                        event.id,
+                    );
+                    if (idx === -1) return;
+                    const highlighted = context.get("highlightedTagId");
+                    const highlightedIdx = indexOfTagId(
+                        { id: prop("id"), ids: prop("ids") },
+                        values,
+                        highlighted,
+                    );
+                    const next = values.filter((_, i) => i !== idx);
+                    context.set("value", next);
+                    const accepted = context.get("value");
+                    if (!arraysEqual(accepted, next)) return;
+                    if (highlightedIdx === idx) {
+                        context.set("highlightedTagId", null);
+                    } else if (highlightedIdx > idx) {
+                        const shiftedIdx = highlightedIdx - 1;
+                        context.set(
+                            "highlightedTagId",
+                            tagId(
+                                { id: prop("id"), ids: prop("ids") },
+                                accepted[shiftedIdx]!,
+                                shiftedIdx,
+                            ),
+                        );
+                    }
+                    return;
+                }
                 context.set("value", []);
                 context.set("highlightedTagId", null);
+            },
+            setFieldsetDisabled({ context, event }) {
+                if (event.type !== "FIELDSET.DISABLED_CHANGE") return;
+                context.set("fieldsetDisabled", event.disabled);
+            },
+            resetValue({ context, refs }) {
+                context.set("value", [...refs.get("initialValue")]);
+                context.set("inputValue", "");
+                context.set("highlightedTagId", null);
+                context.set("editedTagId", null);
+                context.set("editedTagValue", "");
             },
         },
     },

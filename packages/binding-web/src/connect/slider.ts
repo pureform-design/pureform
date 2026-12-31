@@ -48,7 +48,11 @@ export function endSliderInteractions(service: object): void {
 
 export interface SliderWebApi extends slider.Api {
     readonly getRootProps: () => Record<string, unknown>;
+    readonly getLabelProps: () => Record<string, unknown>;
+    readonly getValueTextProps: () => Record<string, unknown>;
+    readonly getControlProps: () => Record<string, unknown>;
     readonly getTrackProps: () => Record<string, unknown>;
+    readonly getRangeProps: () => Record<string, unknown>;
     readonly getStartTrackProps: () => Record<string, unknown>;
     readonly getActiveTrackProps: () => Record<string, unknown>;
     readonly getInsetIconProps: () => Record<string, unknown>;
@@ -106,7 +110,11 @@ export function connectSliderWeb(
     }
 
     const rootId = ids?.root ?? `slider:${id}`;
+    const labelId = ids?.label ?? `slider:${id}:label`;
+    const valueTextId = ids?.valueText ?? `slider:${id}:value-text`;
+    const controlId = ids?.control ?? `slider:${id}:control`;
     const trackId = ids?.track ?? `slider:${id}:track`;
+    const rangeId = ids?.range ?? `slider:${id}:range`;
     const markerGroupId = ids?.markerGroup ?? `slider:${id}:marker-group`;
     const thumbId = (index: number) =>
         ids?.thumb?.(index) ?? `slider:${id}:thumb:${index}`;
@@ -116,6 +124,10 @@ export function connectSliderWeb(
         ids?.marker?.(value) ?? `slider:${id}:marker:${value}`;
     const indicatorId = (index: number) =>
         ids?.draggingIndicator?.(index) ?? `slider:${id}:indicator:${index}`;
+    const ariaLabels = service.prop("aria-label");
+    const ariaLabelledBys = service.prop("aria-labelledby");
+    const thumbAlignment = service.prop("thumbAlignment");
+    const thumbSize = service.prop("thumbSize");
 
     const commonState = {
         "data-disabled": dataAttr(disabled),
@@ -132,13 +144,20 @@ export function connectSliderWeb(
     ): number | undefined => {
         if (!rootEl) return undefined;
         const rect = rootEl.getBoundingClientRect();
-        const length = horizontal ? rect.width : rect.height;
-        if (!(length > 0)) return undefined;
+        const rawLength = horizontal ? rect.width : rect.height;
+        if (!(rawLength > 0)) return undefined;
+        const thumbInset =
+            thumbAlignment === "contain" && thumbSize
+                ? (horizontal ? thumbSize.width : thumbSize.height) / 2
+                : 0;
+        const effectiveLength = rawLength - thumbInset * 2;
+        const length = effectiveLength > 0 ? effectiveLength : rawLength;
+        const offset = effectiveLength > 0 ? thumbInset : 0;
         const rawFraction = horizontal
             ? rtl
-                ? (rect.right - event.clientX) / length
-                : (event.clientX - rect.left) / length
-            : (rect.bottom - event.clientY) / length;
+                ? (rect.right - offset - event.clientX) / length
+                : (event.clientX - (rect.left + offset)) / length
+            : (rect.bottom - offset - event.clientY) / length;
         const clamped = Math.min(1, Math.max(0, rawFraction));
         return api.getPercentValue(clamped * 100);
     };
@@ -255,11 +274,71 @@ export function connectSliderWeb(
             });
         },
 
+        getLabelProps() {
+            return normalize({
+                id: labelId,
+                dir,
+                ...slider.parts.label.attrs,
+                ...commonState,
+                onClick(event: MouseEvent) {
+                    if (disabled) return;
+                    const doc = (event.currentTarget as Element | null)
+                        ?.ownerDocument;
+                    doc?.getElementById(thumbId(0))?.focus({
+                        preventScroll: true,
+                    });
+                },
+            });
+        },
+
+        getValueTextProps() {
+            return normalize({
+                id: valueTextId,
+                dir,
+                "aria-live": "polite",
+                ...slider.parts.valueText.attrs,
+                ...commonState,
+            });
+        },
+
+        getControlProps() {
+            return normalize({
+                id: controlId,
+                dir,
+                ...slider.parts.control.attrs,
+                ...commonState,
+                style: {
+                    touchAction: "none",
+                    userSelect: "none",
+                    WebkitUserSelect: "none",
+                },
+                onPointerDown(event: PointerEvent) {
+                    if (
+                        (event.target as Element | null)?.closest(
+                            '[data-part="handle"], [data-part="thumb"]',
+                        )
+                    ) {
+                        return;
+                    }
+                    startPointerDrag(event, event.currentTarget as Element);
+                },
+            });
+        },
+
         getTrackProps() {
             return normalize({
                 id: trackId,
                 dir,
                 ...slider.parts.track.attrs,
+                ...commonState,
+            });
+        },
+
+        getRangeProps() {
+            return normalize({
+                id: rangeId,
+                dir,
+                ...slider.parts.range.attrs,
                 ...commonState,
             });
         },
@@ -313,6 +392,8 @@ export function connectSliderWeb(
                 "aria-valuemax": api.getThumbMax(index),
                 "aria-valuenow": val,
                 "aria-valuetext": valueText,
+                "aria-label": ariaLabels?.[index],
+                "aria-labelledby": ariaLabelledBys?.[index],
                 "aria-orientation": orientation,
                 "aria-disabled": disabled || undefined,
                 "aria-readonly": readOnly || undefined,

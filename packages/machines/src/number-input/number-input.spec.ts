@@ -270,4 +270,73 @@ describe("number-input machine", () => {
         expect(connect(t.service).valueAsNumber).toBe(1.25);
         t.service.stop();
     });
+
+    it("supports smallStep, onValueCommit (blur / Enter / spin end), translations.valueText, and focus()", () => {
+        vi.useFakeTimers();
+        const onValueCommit = vi.fn();
+        const onFocusChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-parity",
+            defaultValue: "5",
+            min: 0,
+            max: 10,
+            step: 1,
+            smallStep: 0.25,
+            translations: {
+                valueText: (v) => `${v} units`,
+            },
+            onValueCommit,
+            onFocusChange,
+        });
+
+        let api = connect(t.service);
+        expect(api.smallStep).toBe(0.25);
+        expect(api.valueText).toBe("5 units");
+        expect(api.valueTextId).toBe("number-input:ni-parity:value-text");
+
+        api.focus();
+        expect(connect(t.service).focused).toBe(true);
+        expect(onFocusChange).toHaveBeenCalledWith({
+            focused: true,
+            value: "5",
+            valueAsNumber: 5,
+        });
+
+        api.increment(api.smallStep);
+        expect(connect(t.service).value).toBe("5.25");
+
+        // Enter / INPUT.COMMIT clamps and fires onValueCommit
+        t.service.send({ type: "INPUT.CHANGE", value: "99" });
+        t.service.send({ type: "INPUT.COMMIT" });
+        expect(connect(t.service).value).toBe("10");
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+
+        // Blur fires onValueCommit
+        t.service.send({ type: "INPUT.CHANGE", value: "4" });
+        t.service.send({ type: "INPUT.BLUR" });
+        expect(onValueCommit).toHaveBeenCalledTimes(2);
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "4",
+            valueAsNumber: 4,
+        });
+
+        // Spin end fires onValueCommit
+        t.service.send({ type: "TRIGGER.PRESS_DOWN", hint: "increment" });
+        vi.advanceTimersByTime(350);
+        t.service.send({ type: "TRIGGER.PRESS_UP", hint: "increment" });
+        expect(onValueCommit).toHaveBeenCalledTimes(3);
+
+        // Default smallStep is step / 10
+        const tDefault = createTestMachine(machine, {
+            id: "ni-default-small",
+            step: 2,
+        });
+        expect(connect(tDefault.service).smallStep).toBe(0.2);
+
+        t.service.stop();
+        tDefault.service.stop();
+    });
 });

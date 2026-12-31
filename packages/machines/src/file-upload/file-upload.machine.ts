@@ -165,6 +165,7 @@ export const machine = createMachine<FileUploadSchema>({
         return {
             initialFiles: prop("defaultAcceptedFiles") ?? [],
             onDispose: null,
+            transformGeneration: 0,
         };
     },
 
@@ -176,6 +177,9 @@ export const machine = createMachine<FileUploadSchema>({
             })),
             rejectedFiles: bindable<FileRejection[]>(() => ({
                 defaultValue: [],
+            })),
+            transforming: bindable<boolean>(() => ({
+                defaultValue: false,
             })),
         };
     },
@@ -194,6 +198,12 @@ export const machine = createMachine<FileUploadSchema>({
         "FILES.ADD": {
             guard: "isInteractive",
             actions: ["addFiles"],
+        },
+        "FILES.TRANSFORM.COMPLETE": {
+            actions: ["completeTransform"],
+        },
+        "FILES.TRANSFORM.ERROR": {
+            actions: ["failTransform"],
         },
         "FILES.CLEAR": {
             actions: ["clearFiles"],
@@ -276,8 +286,31 @@ export const machine = createMachine<FileUploadSchema>({
         },
 
         actions: {
-            setFiles({ context, prop, event }) {
+            setFiles({ context, prop, refs, send, event }) {
                 if (event.type !== "FILES.SET") return;
+                const transformFiles = prop("transformFiles");
+                if (transformFiles && event.files.length > 0) {
+                    const generation = refs.get("transformGeneration") + 1;
+                    refs.set("transformGeneration", generation);
+                    context.set("transforming", true);
+                    void transformFiles(event.files).then(
+                        (files) => {
+                            send({
+                                type: "FILES.TRANSFORM.COMPLETE",
+                                files,
+                                mode: "set",
+                                generation,
+                            });
+                        },
+                        () => {
+                            send({
+                                type: "FILES.TRANSFORM.ERROR",
+                                generation,
+                            });
+                        },
+                    );
+                    return;
+                }
                 const prevAccepted = context.get("acceptedFiles");
                 const prevRejected = context.get("rejectedFiles");
                 const maxFiles = prop("maxFiles") ?? 1;
@@ -320,8 +353,13 @@ export const machine = createMachine<FileUploadSchema>({
                 prop("onFileChange")?.({ acceptedFiles, rejectedFiles });
             },
 
-            resetFiles({ context, prop, event }) {
+            resetFiles({ context, prop, refs, event }) {
                 if (event.type !== "FILES.RESET") return;
+                refs.set(
+                    "transformGeneration",
+                    refs.get("transformGeneration") + 1,
+                );
+                context.set("transforming", false);
                 const prevAccepted = context.get("acceptedFiles");
                 const prevRejected = context.get("rejectedFiles");
                 const nextAccepted = [...event.files];
@@ -340,11 +378,34 @@ export const machine = createMachine<FileUploadSchema>({
                 });
             },
 
-            addFiles({ context, prop, event }) {
+            addFiles({ context, prop, refs, send, event }) {
                 if (
                     event.type !== "FILES.ADD" &&
                     event.type !== "DROPZONE.DROP"
                 ) {
+                    return;
+                }
+                const transformFiles = prop("transformFiles");
+                if (transformFiles && event.files.length > 0) {
+                    const generation = refs.get("transformGeneration") + 1;
+                    refs.set("transformGeneration", generation);
+                    context.set("transforming", true);
+                    void transformFiles(event.files).then(
+                        (files) => {
+                            send({
+                                type: "FILES.TRANSFORM.COMPLETE",
+                                files,
+                                mode: "add",
+                                generation,
+                            });
+                        },
+                        () => {
+                            send({
+                                type: "FILES.TRANSFORM.ERROR",
+                                generation,
+                            });
+                        },
+                    );
                     return;
                 }
                 const maxFiles = prop("maxFiles") ?? 1;
@@ -377,7 +438,60 @@ export const machine = createMachine<FileUploadSchema>({
                 });
             },
 
-            clearFiles({ context, prop }) {
+            completeTransform({ context, prop, refs, event }) {
+                if (event.type !== "FILES.TRANSFORM.COMPLETE") return;
+                if (event.generation !== refs.get("transformGeneration")) {
+                    return;
+                }
+                context.set("transforming", false);
+                const maxFiles = prop("maxFiles") ?? 1;
+                const baseAccepted =
+                    event.mode === "set" ? [] : context.get("acceptedFiles");
+                const baseRejected =
+                    event.mode === "set" ? [] : context.get("rejectedFiles");
+                const result = partitionFiles(
+                    event.files,
+                    baseAccepted,
+                    baseRejected,
+                    {
+                        accept: prop("accept"),
+                        maxFiles,
+                        maxFileSize:
+                            prop("maxFileSize") ?? Number.POSITIVE_INFINITY,
+                        minFileSize: prop("minFileSize") ?? 0,
+                        validate: prop("validate"),
+                    },
+                );
+
+                context.set("acceptedFiles", result.accepted);
+                context.set("rejectedFiles", result.rejected);
+
+                if (result.newlyAccepted.length > 0) {
+                    prop("onFileAccept")?.({ files: result.newlyAccepted });
+                }
+                if (result.newlyRejected.length > 0) {
+                    prop("onFileReject")?.({ files: result.newlyRejected });
+                }
+                prop("onFileChange")?.({
+                    acceptedFiles: result.accepted,
+                    rejectedFiles: result.rejected,
+                });
+            },
+
+            failTransform({ context, refs, event }) {
+                if (event.type !== "FILES.TRANSFORM.ERROR") return;
+                if (event.generation !== refs.get("transformGeneration")) {
+                    return;
+                }
+                context.set("transforming", false);
+            },
+
+            clearFiles({ context, prop, refs }) {
+                refs.set(
+                    "transformGeneration",
+                    refs.get("transformGeneration") + 1,
+                );
+                context.set("transforming", false);
                 context.set("acceptedFiles", []);
                 context.set("rejectedFiles", []);
                 prop("onFileChange")?.({
@@ -414,6 +528,10 @@ export const machine = createMachine<FileUploadSchema>({
             },
 
             dispose({ refs }) {
+                refs.set(
+                    "transformGeneration",
+                    refs.get("transformGeneration") + 1,
+                );
                 refs.get("onDispose")?.();
             },
         },

@@ -12,6 +12,16 @@ export function createStepperApi(service: StepperService): StepperApi {
     const value = context.get("step");
     const count = prop("count");
 
+    const triggerId = (index: number) =>
+        customIds.triggerId?.(index) ?? `steps:${id}:trigger:${index}`;
+    const contentId = (index: number) =>
+        customIds.contentId?.(index) ?? `steps:${id}:content:${index}`;
+
+    const isStepValid = (index: number): boolean =>
+        prop("isStepValid")?.(index) ?? true;
+    const isStepSkippable = (index: number): boolean =>
+        prop("isStepSkippable")?.(index) ?? false;
+
     const getItemState = ({ index }: ItemProps): ItemState => ({
         index,
         first: index === 0,
@@ -19,6 +29,10 @@ export function createStepperApi(service: StepperService): StepperApi {
         current: index === value,
         completed: index < value,
         incomplete: index > value,
+        skippable: isStepSkippable(index),
+        isValid: isStepValid(index),
+        triggerId: triggerId(index),
+        contentId: contentId(index),
     });
 
     return {
@@ -34,10 +48,8 @@ export function createStepperApi(service: StepperService): StepperApi {
         ids: {
             root: customIds.root ?? `steps:${id}`,
             list: customIds.list ?? `steps:${id}:list`,
-            trigger: (index: number) =>
-                customIds.triggerId?.(index) ?? `steps:${id}:trigger:${index}`,
-            content: (index: number) =>
-                customIds.contentId?.(index) ?? `steps:${id}:content:${index}`,
+            trigger: triggerId,
+            content: contentId,
         },
         setStep(step) {
             send({ type: "STEP.SET", value: step });
@@ -51,6 +63,8 @@ export function createStepperApi(service: StepperService): StepperApi {
         resetStep() {
             send({ type: "STEP.RESET" });
         },
+        isStepValid,
+        isStepSkippable,
         getItemState,
     };
 }

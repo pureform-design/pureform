@@ -191,4 +191,76 @@ describe("file-upload machine", () => {
         t.service.stop();
         expect(onDispose).toHaveBeenCalledTimes(1);
     });
+
+    it("computes maxFilesReached, remainingFiles, custom itemDeleteTrigger id, and setClipboardFiles", () => {
+        const t = createTestMachine(machine, {
+            id: "fu-limits",
+            maxFiles: 2,
+            ids: {
+                itemDeleteTrigger: (id) => `del-${id}`,
+            },
+        });
+
+        expect(connect(t.service).maxFilesReached).toBe(false);
+        expect(connect(t.service).remainingFiles).toBe(2);
+
+        const f1 = makeFile("clip1.txt", 12);
+        const f2 = makeFile("clip2.txt", 16);
+
+        const emptyDt = { items: [], files: [] } as unknown as DataTransfer;
+        expect(connect(t.service).setClipboardFiles(emptyDt)).toBe(false);
+
+        const dt = {
+            items: [
+                { kind: "string", getAsFile: () => null },
+                { kind: "file", getAsFile: () => f1 },
+            ],
+            files: [],
+        } as unknown as DataTransfer;
+
+        expect(connect(t.service).setClipboardFiles(dt)).toBe(true);
+        expect(connect(t.service).acceptedFiles).toEqual([f1]);
+        expect(connect(t.service).remainingFiles).toBe(1);
+        expect(connect(t.service).maxFilesReached).toBe(false);
+        expect(connect(t.service).getItemDeleteTriggerId(f1)).toBe(
+            `del-${f1.name}-${f1.size}-${f1.lastModified}`,
+        );
+
+        t.service.send({ type: "FILES.ADD", files: [f2] });
+        expect(connect(t.service).remainingFiles).toBe(0);
+        expect(connect(t.service).maxFilesReached).toBe(true);
+
+        t.service.stop();
+    });
+
+    it("supports async transformFiles and tracks transforming state", async () => {
+        let resolveTransform!: (files: File[]) => void;
+        const transformFiles = vi.fn(
+            () =>
+                new Promise<File[]>((resolve) => {
+                    resolveTransform = resolve;
+                }),
+        );
+        const t = createTestMachine(machine, {
+            id: "fu-transform",
+            maxFiles: 2,
+            transformFiles,
+        });
+
+        const raw = makeFile("raw.txt", 10);
+        const transformed = makeFile("compressed.txt", 5);
+
+        t.service.send({ type: "FILES.ADD", files: [raw] });
+        expect(connect(t.service).transforming).toBe(true);
+        expect(connect(t.service).acceptedFiles).toEqual([]);
+
+        resolveTransform([transformed]);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(connect(t.service).transforming).toBe(false);
+        expect(connect(t.service).acceptedFiles).toEqual([transformed]);
+
+        t.service.stop();
+    });
 });

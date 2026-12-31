@@ -29,9 +29,12 @@ export type ResolvedAvatarProps = AvatarProps & {
 export type AvatarEvent =
     | { readonly type: "IMG.LOADED" }
     | { readonly type: "IMG.ERROR" }
-    | { readonly type: "SRC.CHANGE" };
+    | { readonly type: "SRC.CHANGE" }
+    | { readonly type: "SRC.SET"; readonly src: string | undefined };
 
-export type AvatarContext = Record<string, never>;
+export type AvatarContext = {
+    src: string | undefined;
+};
 export type AvatarRefs = Record<string, never>;
 export type AvatarComputed = Record<string, never>;
 export type AvatarHost = Record<string, never>;
@@ -58,4 +61,5 @@ export interface AvatarApi {
     readonly setLoaded: () => void;
     readonly setError: () => void;
     readonly setSrcChange: () => void;
+    readonly setSrc: (src: string | undefined) => void;
 }

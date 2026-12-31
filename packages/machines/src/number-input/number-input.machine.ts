@@ -152,6 +152,7 @@ function stepNumber(
 
 export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     props({ props }) {
+        const step = props.step ?? defaultStepFor(props.formatOptions);
         return {
             ...props,
             id: props.id ?? "number-input",
@@ -159,12 +160,14 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             locale: props.locale ?? "en-US",
             min: props.min ?? Number.MIN_SAFE_INTEGER,
             max: props.max ?? Number.MAX_SAFE_INTEGER,
-            step: props.step ?? defaultStepFor(props.formatOptions),
+            step,
+            smallStep: props.smallStep ?? step / 10,
             largeStep: props.largeStep ?? 10,
             allowOverflow: Boolean(props.allowOverflow),
             clampValueOnBlur: props.clampValueOnBlur ?? true,
             allowMouseWheel: Boolean(props.allowMouseWheel),
             spinOnPress: props.spinOnPress ?? true,
+            focusInputOnChange: props.focusInputOnChange ?? true,
             disabled: Boolean(props.disabled),
             invalid: Boolean(props.invalid),
             required: Boolean(props.required),
@@ -221,6 +224,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             guard: "isInteractive",
             actions: ["setInputValue"],
         },
+        "INPUT.COMMIT": {
+            guard: "isInteractive",
+            actions: ["clampAndFormat", "notifyCommit"],
+        },
         "INPUT.INCREMENT": {
             guard: "isInteractive",
             actions: ["increment"],
@@ -248,6 +255,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     states: {
         idle: {
             on: {
+                FOCUS: {
+                    guard: "isNotDisabled",
+                    target: "focused",
+                    actions: ["notifyFocus"],
+                },
                 "INPUT.FOCUS": {
                     target: "focused",
                     actions: ["notifyFocus"],
@@ -274,7 +286,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             on: {
                 "INPUT.BLUR": {
                     target: "idle",
-                    actions: ["clampAndFormat", "notifyBlur"],
+                    actions: ["clampAndFormat", "notifyCommit", "notifyBlur"],
                 },
                 "INPUT.WHEEL": {
                     guard: "canWheel",
@@ -312,16 +324,21 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     {
                         guard: "shouldReturnToFocused",
                         target: "focused",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                     {
                         target: "idle",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                 ],
                 "INPUT.BLUR": {
                     target: "idle",
-                    actions: ["clearHint", "clampAndFormat", "notifyBlur"],
+                    actions: [
+                        "clearHint",
+                        "clampAndFormat",
+                        "notifyCommit",
+                        "notifyBlur",
+                    ],
                 },
             },
         },
@@ -337,16 +354,21 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     {
                         guard: "shouldReturnToFocused",
                         target: "focused",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                     {
                         target: "idle",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                 ],
                 "INPUT.BLUR": {
                     target: "idle",
-                    actions: ["clearHint", "clampAndFormat", "notifyBlur"],
+                    actions: [
+                        "clearHint",
+                        "clampAndFormat",
+                        "notifyCommit",
+                        "notifyBlur",
+                    ],
                 },
             },
         },
@@ -354,6 +376,9 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
 
     implementations: {
         guards: {
+            isNotDisabled({ prop, context }) {
+                return !prop("disabled") && !context.get("fieldsetDisabled");
+            },
             isInteractive({ prop, context }) {
                 return (
                     !prop("disabled") &&
@@ -636,6 +661,17 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         valueAsNumber: finalNum,
                     });
                 }
+            },
+            notifyCommit({ context, prop }) {
+                const value = context.get("value");
+                prop("onValueCommit")?.({
+                    value,
+                    valueAsNumber: parseNumber(
+                        value,
+                        prop("locale"),
+                        prop("formatOptions"),
+                    ),
+                });
             },
             notifyFocus({ context, prop }) {
                 const value = context.get("value");

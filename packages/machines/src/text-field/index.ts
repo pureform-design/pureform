@@ -13,6 +13,9 @@ export type {
     TextFieldProps as Props,
     TextFieldSchema as Schema,
     TextFieldService as Service,
+    TextFieldTranslations,
+    TextFieldTranslations as Translations,
     ValidateMode,
     ValueChangeDetails,
+    VisibilityChangeDetails,
 } from "./text-field.types";

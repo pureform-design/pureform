@@ -23,8 +23,15 @@ export function createApi(service: TextFieldService): TextFieldApi {
         counterText,
         overflow: service.computed("overflow"),
         revealed,
+        visible: revealed,
         setRevealed(next) {
             service.send({ type: "REVEALED.SET", revealed: next });
+        },
+        setVisible(next) {
+            service.send({ type: "REVEALED.SET", revealed: next });
+        },
+        toggleVisible() {
+            service.send({ type: "VISIBILITY.TOGGLE" });
         },
         setValue(next) {
             service.send({ type: "VALUE.SET", value: next });

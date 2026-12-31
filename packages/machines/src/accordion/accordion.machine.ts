@@ -56,9 +56,29 @@ export const machine: AccordionMachine = createMachine<AccordionSchema>({
                 },
                 "TRIGGER.FOCUS": {
                     guard: "isEnabled",
+                    target: "focused",
                     actions: ["focusItem"],
                 },
                 "TRIGGER.BLUR": {
+                    actions: ["blurItem"],
+                },
+                "VALUE.SET": {
+                    actions: ["setValue"],
+                },
+            },
+        },
+        focused: {
+            on: {
+                "TRIGGER.CLICK": {
+                    guard: "isEnabled",
+                    actions: ["toggleItem"],
+                },
+                "TRIGGER.FOCUS": {
+                    guard: "isEnabled",
+                    actions: ["focusItem"],
+                },
+                "TRIGGER.BLUR": {
+                    target: "idle",
                     actions: ["blurItem"],
                 },
                 "VALUE.SET": {

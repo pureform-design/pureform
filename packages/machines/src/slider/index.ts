@@ -28,7 +28,10 @@ export type {
     SliderSchema as Schema,
     SliderService as Service,
     SliderState,
+    ThumbAlignment,
+    ThumbCollisionBehavior,
     ThumbProps,
+    ThumbSize,
     ValueChangeDetails,
     ValueTextDetails,
 } from "./slider.types";

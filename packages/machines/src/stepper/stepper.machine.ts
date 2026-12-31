@@ -131,12 +131,21 @@ export const machine: StepperMachine = createMachine<StepperSchema>({
                     });
                     return;
                 }
-                context.set("step", current + 1);
+                let next = current + 1;
+                while (next < count && (isStepSkippable?.(next) ?? false)) {
+                    next += 1;
+                }
+                context.set("step", Math.min(next, count));
             },
-            goToPrevStep({ context }) {
+            goToPrevStep({ context, prop }) {
                 const current = context.get("step");
                 if (current <= 0) return;
-                context.set("step", current - 1);
+                const isStepSkippable = prop("isStepSkippable");
+                let prev = current - 1;
+                while (prev > 0 && (isStepSkippable?.(prev) ?? false)) {
+                    prev -= 1;
+                }
+                context.set("step", Math.max(0, prev));
             },
             resetStep({ context }) {
                 context.set("step", 0);

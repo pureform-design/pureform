@@ -14,6 +14,7 @@ export interface NumberInputWebApi extends numberInput.Api {
     readonly getRootProps: () => Record<string, unknown>;
     readonly getLabelProps: () => Record<string, unknown>;
     readonly getControlProps: () => Record<string, unknown>;
+    readonly getValueTextProps: () => Record<string, unknown>;
     readonly getInputProps: () => Record<string, unknown>;
     readonly getIncrementTriggerProps: () => Record<string, unknown>;
     readonly getDecrementTriggerProps: () => Record<string, unknown>;
@@ -143,7 +144,9 @@ export function connectNumberInputWeb(
             onPointerDown(event: PointerEvent) {
                 if (triggerDisabled || event.button !== 0) return;
                 event.preventDefault();
-                ctrl.inputEl?.focus();
+                if (service.prop("focusInputOnChange") !== false) {
+                    ctrl.inputEl?.focus();
+                }
                 ctrl.pressedByPointer = true;
                 ctrl.cleanupRelease();
                 service.send({
@@ -198,7 +201,11 @@ export function connectNumberInputWeb(
     return {
         ...api,
         focus() {
-            ctrl.inputEl?.focus();
+            if (ctrl.inputEl) {
+                ctrl.inputEl.focus();
+            } else {
+                api.focus();
+            }
         },
         getRootProps() {
             return normalize({
@@ -238,6 +245,18 @@ export function connectNumberInputWeb(
                 "data-readonly": dataAttr(api.readOnly),
             });
         },
+        getValueTextProps() {
+            return normalize({
+                id: api.valueTextId,
+                dir: api.dir,
+                "data-scope": "number-input",
+                "data-part": "value-text",
+                "data-disabled": dataAttr(api.disabled),
+                "data-focus": dataAttr(api.focused),
+                "data-invalid": dataAttr(api.invalid),
+                "data-readonly": dataAttr(api.readOnly),
+            });
+        },
         getInputProps() {
             return normalize({
                 id: api.inputId,
@@ -259,7 +278,7 @@ export function connectNumberInputWeb(
                 "aria-valuenow": Number.isNaN(api.valueAsNumber)
                     ? undefined
                     : api.valueAsNumber,
-                "aria-valuetext": api.empty ? undefined : api.value,
+                "aria-valuetext": api.valueText,
                 "aria-roledescription": "numberfield",
                 "aria-invalid": ariaAttr(api.invalid),
                 "aria-required": ariaAttr(api.required),
@@ -300,8 +319,15 @@ export function connectNumberInputWeb(
                     ) {
                         return;
                     }
-                    const step = event.shiftKey ? api.largeStep : api.step;
+                    const step = event.shiftKey
+                        ? api.largeStep
+                        : event.altKey
+                          ? api.smallStep
+                          : api.step;
                     switch (event.key) {
+                        case "Enter":
+                            service.send({ type: "INPUT.COMMIT" });
+                            break;
                         case "ArrowUp":
                             event.preventDefault();
                             api.increment(step);

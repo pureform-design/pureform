@@ -160,4 +160,67 @@ describe("slider machine", () => {
         expect(Number.isNaN(slider.createApi(s2).value[0])).toBe(false);
         s2.stop();
     });
+
+    it("supports setThumbPercent and thumbCollisionBehavior: push and swap", () => {
+        // setThumbPercent
+        const sPct = createService(slider.machine, {
+            props: {
+                id: "pct",
+                min: 0,
+                max: 200,
+                step: 10,
+                defaultValue: [0],
+            },
+        });
+        sPct.start();
+        slider.createApi(sPct).setThumbPercent(0, 25);
+        expect(slider.createApi(sPct).value).toEqual([50]);
+        sPct.stop();
+
+        // push collision behavior
+        const sPush = createService(slider.machine, {
+            props: {
+                id: "push",
+                min: 0,
+                max: 100,
+                step: 1,
+                minStepsBetweenThumbs: 10,
+                thumbCollisionBehavior: "push",
+                defaultValue: [20, 40, 60],
+            },
+        });
+        sPush.start();
+        slider.createApi(sPush).setThumbValue(0, 50);
+        expect(slider.createApi(sPush).value).toEqual([50, 60, 70]);
+        // Respects max bound when pushing
+        slider.createApi(sPush).setThumbValue(0, 95);
+        expect(slider.createApi(sPush).value).toEqual([80, 90, 100]);
+        // Pushing left
+        slider.createApi(sPush).setThumbValue(2, 50);
+        expect(slider.createApi(sPush).value).toEqual([30, 40, 50]);
+        sPush.stop();
+
+        // swap collision behavior
+        const sSwap = createService(slider.machine, {
+            props: {
+                id: "swap",
+                min: 0,
+                max: 100,
+                step: 1,
+                thumbCollisionBehavior: "swap",
+                defaultValue: [20, 60],
+            },
+        });
+        sSwap.start();
+        slider.createApi(sSwap).startDrag(20, 0);
+        expect(slider.createApi(sSwap).focusedIndex).toBe(0);
+        slider.createApi(sSwap).moveDrag(75);
+        expect(slider.createApi(sSwap).value).toEqual([60, 75]);
+        expect(slider.createApi(sSwap).focusedIndex).toBe(1);
+        slider.createApi(sSwap).moveDrag(10);
+        expect(slider.createApi(sSwap).value).toEqual([10, 60]);
+        expect(slider.createApi(sSwap).focusedIndex).toBe(0);
+        slider.createApi(sSwap).endDrag();
+        sSwap.stop();
+    });
 });
