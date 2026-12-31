@@ -17,7 +17,6 @@ import type {
     DateInputContentProps,
     DateInputPart,
     DateInputRootOwnProps,
-    DateSegmentKind,
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as dateInput from "@pureform/machines/date-input";
@@ -72,10 +71,14 @@ interface Focusable {
     focus(): void;
 }
 
-const SEGMENT_LABEL: Record<DateSegmentKind, string> = {
+const SEGMENT_LABEL: Record<dateInput.EditableSegmentType, string> = {
     month: "month",
     day: "day",
     year: "year",
+    hour: "hour",
+    minute: "minute",
+    second: "second",
+    dayPeriod: "day period",
 };
 
 function DateInputCalendarIcon(): ReactNode {
@@ -83,7 +86,7 @@ function DateInputCalendarIcon(): ReactNode {
 }
 
 interface SegmentOptions {
-    readonly kind: DateSegmentKind;
+    readonly kind: dateInput.EditableSegmentType;
     readonly placeholder: string;
     readonly length: number;
     readonly text: string;
@@ -347,9 +350,11 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const digitBuffer = service.context.get("digitBuffer");
     const segments = api.getSegments();
     const order = segments.flatMap((segment) =>
-        segment.type === "literal" ? [] : [segment.type],
+        segment.type === "literal" || segment.type === "timeZoneName"
+            ? []
+            : [segment.type],
     );
-    const inputs = useRef(new Map<DateSegmentKind, Focusable>());
+    const inputs = useRef(new Map<dateInput.EditableSegmentType, Focusable>());
     const invalid = props.error !== undefined || !!props.invalid;
     const {
         styles: s,
@@ -377,13 +382,13 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const id = (part: DateInputPart) =>
         partId(dateInputAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    const focusAt = (kind: DateSegmentKind, step: number) => {
+    const focusAt = (kind: dateInput.EditableSegmentType, step: number) => {
         const next = order[order.indexOf(kind) + step];
         if (next) inputs.current.get(next)?.focus();
     };
     const onKey = (
         segment: dateInput.DateSegment,
-        kind: DateSegmentKind,
+        kind: dateInput.EditableSegmentType,
         shown: string,
         key: string,
     ): boolean => {
@@ -553,7 +558,10 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                         testID={id("input")}
                     >
                         {segments.map((segment, index) => {
-                            if (segment.type === "literal") {
+                            if (
+                                segment.type === "literal" ||
+                                segment.type === "timeZoneName"
+                            ) {
                                 return (
                                     <Separator
                                         key={index}

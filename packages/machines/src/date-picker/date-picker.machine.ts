@@ -1,5 +1,6 @@
 import {
     CalendarDate,
+    CalendarDateTime,
     endOfMonth,
     getLocalTimeZone,
     isSameDay,
@@ -11,12 +12,41 @@ import {
 import { createMachine } from "@pureform/fsm-core";
 
 import type {
+    DatePickerProps,
     DatePickerSchema,
+    DateRangePreset,
     DateValue,
     DateView,
     InputValueChangeDetails,
     InvalidInputReason,
+    LocaleDetails,
+    VisibleRangeText,
 } from "./date-picker.types";
+
+const VIEW_ORDER: readonly DateView[] = ["day", "month", "year"];
+
+export const clampView = (
+    view: DateView,
+    minView: DateView = "day",
+    maxView: DateView = "year",
+): DateView => {
+    const minIdx = VIEW_ORDER.indexOf(minView);
+    const maxIdx = Math.max(minIdx, VIEW_ORDER.indexOf(maxView));
+    const idx = VIEW_ORDER.indexOf(view);
+    const clamped = Math.min(maxIdx, Math.max(minIdx, idx));
+    return VIEW_ORDER[clamped]!;
+};
+
+export const isViewAllowed = (
+    view: DateView,
+    minView: DateView = "day",
+    maxView: DateView = "year",
+): boolean => {
+    const minIdx = VIEW_ORDER.indexOf(minView);
+    const maxIdx = Math.max(minIdx, VIEW_ORDER.indexOf(maxView));
+    const idx = VIEW_ORDER.indexOf(view);
+    return idx >= minIdx && idx <= maxIdx;
+};
 
 export const parse = (value: string): CalendarDate => parseDate(value);
 
@@ -38,6 +68,119 @@ export function formatDateForLocale(
             day: "2-digit",
         }),
     }).format(jsDate);
+}
+
+export function formatVisibleRangeText(
+    start: DateValue,
+    end: DateValue,
+    view: DateView,
+    locale: string,
+): VisibleRangeText {
+    if (view === "year") {
+        const decadeStart = Math.floor(start.year / 12) * 12;
+        const decadeEnd = decadeStart + 11;
+        return {
+            start: String(decadeStart),
+            end: String(decadeEnd),
+            formatted: `${decadeStart} - ${decadeEnd}`,
+        };
+    }
+    if (view === "month") {
+        const yr = String(start.year);
+        return { start: yr, end: yr, formatted: yr };
+    }
+    const startText = formatDateForLocale(start, locale, {
+        month: "long",
+        year: "numeric",
+    });
+    const endText = formatDateForLocale(end, locale, {
+        month: "long",
+        year: "numeric",
+    });
+    const sameMonth = start.year === end.year && start.month === end.month;
+    return {
+        start: startText,
+        end: endText,
+        formatted: sameMonth ? startText : `${startText} - ${endText}`,
+    };
+}
+
+export function getISOWeekNumber(date: DateValue): number {
+    const utc = new Date(Date.UTC(date.year, date.month - 1, date.day));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    return Math.ceil(
+        ((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+    );
+}
+
+export function computeRangePresetValue(
+    preset: DateRangePreset,
+    timeZone?: string,
+    startOfWeek = 0,
+): readonly CalendarDate[] {
+    const now = getToday(timeZone);
+    switch (preset) {
+        case "last3Days":
+            return [now.subtract({ days: 2 }), now];
+        case "last7Days":
+            return [now.subtract({ days: 6 }), now];
+        case "last14Days":
+            return [now.subtract({ days: 13 }), now];
+        case "last30Days":
+            return [now.subtract({ days: 29 }), now];
+        case "last90Days":
+            return [now.subtract({ days: 89 }), now];
+        case "thisWeek": {
+            const dow = new Date(
+                Date.UTC(now.year, now.month - 1, now.day),
+            ).getUTCDay();
+            const diff = (dow - startOfWeek + 7) % 7;
+            const start = now.subtract({ days: diff });
+            return [start, start.add({ days: 6 })];
+        }
+        case "lastWeek": {
+            const dow = new Date(
+                Date.UTC(now.year, now.month - 1, now.day),
+            ).getUTCDay();
+            const diff = (dow - startOfWeek + 7) % 7;
+            const thisStart = now.subtract({ days: diff });
+            return [
+                thisStart.subtract({ days: 7 }),
+                thisStart.subtract({ days: 1 }),
+            ];
+        }
+        case "thisMonth":
+            return [startOfMonth(now), endOfMonth(now)];
+        case "lastMonth": {
+            const prev = now.subtract({ months: 1 });
+            return [startOfMonth(prev), endOfMonth(prev)];
+        }
+        case "thisQuarter": {
+            const qMonth = Math.floor((now.month - 1) / 3) * 3 + 1;
+            const qStart = new CalendarDate(now.year, qMonth, 1);
+            const qEnd = endOfMonth(new CalendarDate(now.year, qMonth + 2, 1));
+            return [qStart, qEnd];
+        }
+        case "lastQuarter": {
+            const qMonth = Math.floor((now.month - 1) / 3) * 3 + 1;
+            const thisQStart = new CalendarDate(now.year, qMonth, 1);
+            const prevQStart = thisQStart.subtract({ months: 3 });
+            const prevQEnd = endOfMonth(prevQStart.add({ months: 2 }));
+            return [prevQStart, prevQEnd];
+        }
+        case "thisYear":
+            return [
+                new CalendarDate(now.year, 1, 1),
+                new CalendarDate(now.year, 12, 31),
+            ];
+        case "lastYear":
+            return [
+                new CalendarDate(now.year - 1, 1, 1),
+                new CalendarDate(now.year - 1, 12, 31),
+            ];
+    }
 }
 
 const normalizeLocaleDigits = (text: string, locale: string): string => {
@@ -113,8 +256,32 @@ export function isDateOutOfBounds(
     min?: DateValue,
     max?: DateValue,
 ): boolean {
-    if (min && date.compare(min) < 0) return true;
-    if (max && date.compare(max) > 0) return true;
+    if (min) {
+        const cmp =
+            "hour" in min
+                ? date.compare(min)
+                : new CalendarDate(
+                      date.calendar,
+                      date.era,
+                      date.year,
+                      date.month,
+                      date.day,
+                  ).compare(min);
+        if (cmp < 0) return true;
+    }
+    if (max) {
+        const cmp =
+            "hour" in max
+                ? date.compare(max)
+                : new CalendarDate(
+                      date.calendar,
+                      date.era,
+                      date.year,
+                      date.month,
+                      date.day,
+                  ).compare(max);
+        if (cmp > 0) return true;
+    }
     return false;
 }
 
@@ -151,19 +318,80 @@ export function getToday(timeZone?: string): CalendarDate {
 
 export { isSameDay, isWeekend };
 
-const syncInputValue = (
+export const formatDateWithProp = (
+    date: DateValue,
+    locale: string,
+    timeZone: string,
+    customFormat?: DatePickerProps["format"],
+): string =>
+    customFormat
+        ? customFormat(date, { locale, timeZone })
+        : formatDateForLocale(date, locale);
+
+const parseInputWithProp = (
+    raw: string,
+    locale: string,
+    timeZone: string,
+    customParse?: DatePickerProps["parse"],
+): DateValue | null => {
+    if (customParse) {
+        const details: LocaleDetails = { locale, timeZone };
+        return customParse(raw, details) ?? null;
+    }
+    return parseLocaleDateInput(raw, locale);
+};
+
+const syncInputValuesFromDates = (
     context: {
         get(key: "inputValue"): string;
+        get(key: "inputValues"): readonly string[];
         set(key: "inputValue", value: string): void;
+        set(key: "inputValues", value: readonly string[]): void;
+    },
+    onInputValueChange:
+        | ((details: InputValueChangeDetails) => void)
+        | undefined,
+    dates: readonly DateValue[],
+    locale: string,
+    timeZone: string,
+    customFormat?: DatePickerProps["format"],
+) => {
+    const formatted = dates.map((d) =>
+        formatDateWithProp(d, locale, timeZone, customFormat),
+    );
+    const next0 = formatted[0] ?? "";
+    context.set("inputValues", formatted);
+    if (context.get("inputValue") !== next0) {
+        context.set("inputValue", next0);
+        onInputValueChange?.({ inputValue: next0 });
+    }
+};
+
+const syncSingleInputValue = (
+    context: {
+        get(key: "inputValue"): string;
+        get(key: "inputValues"): readonly string[];
+        set(key: "inputValue", value: string): void;
+        set(key: "inputValues", value: readonly string[]): void;
     },
     onInputValueChange:
         | ((details: InputValueChangeDetails) => void)
         | undefined,
     next: string,
+    index = 0,
 ) => {
-    if (context.get("inputValue") === next) return;
-    context.set("inputValue", next);
-    onInputValueChange?.({ inputValue: next });
+    const prevList = [...context.get("inputValues")];
+    const prevAtIndex =
+        index === 0 ? context.get("inputValue") : (prevList[index] ?? "");
+    prevList[index] = next;
+    context.set("inputValues", prevList);
+    if (index === 0) {
+        context.set("inputValue", next);
+    }
+    if (prevAtIndex === next) return;
+    onInputValueChange?.(
+        index === 0 ? { inputValue: next } : { inputValue: next, index },
+    );
 };
 
 export const machine = createMachine<DatePickerSchema>({
@@ -173,7 +401,13 @@ export const machine = createMachine<DatePickerSchema>({
             dir: "ltr",
             locale: "en-US",
             startOfWeek: 0,
+            numOfMonths: 1,
+            showWeekNumbers: false,
             selectionMode: "single",
+            outsideDaySelectable: false,
+            minView: "day",
+            maxView: "year",
+            fixOnBlur: true,
             inline: false,
             closeOnSelect: true,
             preserveInvalidInput: false,
@@ -195,17 +429,28 @@ export const machine = createMachine<DatePickerSchema>({
     context({ bindable, prop }) {
         const initialValues = prop("value") ?? prop("defaultValue") ?? [];
         const locale = prop("locale") ?? "en-US";
+        const timeZone = prop("timeZone") ?? getLocalTimeZone();
+        const customFormat = prop("format");
+        const minView = prop("minView") ?? "day";
+        const maxView = prop("maxView") ?? "year";
         const defaultFocused =
             prop("defaultFocusedValue") ??
             initialValues[0] ??
             getToday(prop("timeZone"));
+        const initialFormatted = initialValues.map((d) =>
+            formatDateWithProp(d, locale, timeZone, customFormat),
+        );
         return {
             open: bindable<boolean>(() => ({
                 defaultValue: Boolean(prop("inline") || prop("defaultOpen")),
                 value: prop("inline") ? true : prop("open"),
             })),
             view: bindable<DateView>(() => ({
-                defaultValue: prop("defaultView") ?? "day",
+                defaultValue: clampView(
+                    prop("defaultView") ?? "day",
+                    minView,
+                    maxView,
+                ),
                 value: prop("view"),
             })),
             value: bindable<readonly DateValue[]>(() => ({
@@ -220,9 +465,10 @@ export const machine = createMachine<DatePickerSchema>({
                 defaultValue: null,
             })),
             inputValue: bindable<string>(() => ({
-                defaultValue: initialValues[0]
-                    ? formatDateForLocale(initialValues[0], locale)
-                    : "",
+                defaultValue: initialFormatted[0] ?? "",
+            })),
+            inputValues: bindable<readonly string[]>(() => ({
+                defaultValue: initialFormatted,
             })),
             fieldsetDisabled: bindable<boolean>(() => ({
                 defaultValue: false,
@@ -264,6 +510,14 @@ export const machine = createMachine<DatePickerSchema>({
         "DAY.SELECT": {
             guard: "isInteractive",
             actions: ["selectDay"],
+        },
+        "TODAY.SELECT": {
+            guard: "isInteractive",
+            actions: ["selectToday"],
+        },
+        "TIME.SET": {
+            guard: "isInteractive",
+            actions: ["setTime"],
         },
         "MONTH.SELECT": {
             guard: "isInteractive",
@@ -348,16 +602,21 @@ export const machine = createMachine<DatePickerSchema>({
             resetValue({ context, refs, prop }) {
                 const initial = refs.get("initialValue");
                 const locale = prop("locale") ?? "en-US";
+                const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                const customFormat = prop("format");
                 context.set("value", initial);
-                syncInputValue(
+                syncInputValuesFromDates(
                     context,
                     prop("onInputValueChange"),
-                    initial[0] ? formatDateForLocale(initial[0], locale) : "",
+                    initial,
+                    locale,
+                    timeZone,
+                    customFormat,
                 );
                 prop("onValueChange")?.({
                     value: initial,
                     valueAsString: initial.map((d) =>
-                        formatDateForLocale(d, locale),
+                        formatDateWithProp(d, locale, timeZone, customFormat),
                     ),
                     view: context.get("view"),
                 });
@@ -378,12 +637,16 @@ export const machine = createMachine<DatePickerSchema>({
                         ? event.restoreFocus
                         : true;
                 refs.set("restoreFocusOnClose", restore);
+                context.set("hoveredValue", null);
                 context.set("open", false);
                 prop("onOpenChange")?.({ open: false });
             },
 
             setView({ context, prop, event }) {
                 if (event.type !== "VIEW.SET") return;
+                const minView = prop("minView") ?? "day";
+                const maxView = prop("maxView") ?? "year";
+                if (!isViewAllowed(event.view, minView, maxView)) return;
                 if (context.get("view") === event.view) return;
                 context.set("view", event.view);
                 prop("onViewChange")?.({ view: event.view });
@@ -445,18 +708,22 @@ export const machine = createMachine<DatePickerSchema>({
             setValue({ context, prop, event }) {
                 if (event.type !== "VALUE.SET") return;
                 const locale = prop("locale") ?? "en-US";
+                const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                const customFormat = prop("format");
                 context.set("value", event.value);
-                syncInputValue(
+                context.set("hoveredValue", null);
+                syncInputValuesFromDates(
                     context,
                     prop("onInputValueChange"),
-                    event.value[0]
-                        ? formatDateForLocale(event.value[0], locale)
-                        : "",
+                    event.value,
+                    locale,
+                    timeZone,
+                    customFormat,
                 );
                 prop("onValueChange")?.({
                     value: event.value,
                     valueAsString: event.value.map((d) =>
-                        formatDateForLocale(d, locale),
+                        formatDateWithProp(d, locale, timeZone, customFormat),
                     ),
                     view: context.get("view"),
                 });
@@ -470,6 +737,9 @@ export const machine = createMachine<DatePickerSchema>({
 
                 const mode = prop("selectionMode") ?? "single";
                 const locale = prop("locale") ?? "en-US";
+                const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                const customFormat = prop("format");
+                const maxSelectedDates = prop("maxSelectedDates");
                 const prev = context.get("value");
                 let next: DateValue[];
                 let shouldClose = false;
@@ -487,9 +757,17 @@ export const machine = createMachine<DatePickerSchema>({
                     }
                 } else if (mode === "multiple") {
                     const exists = prev.some((d) => isSameDay(d, date));
-                    next = exists
-                        ? prev.filter((d) => !isSameDay(d, date))
-                        : [...prev, date];
+                    if (exists) {
+                        next = prev.filter((d) => !isSameDay(d, date));
+                    } else {
+                        if (
+                            maxSelectedDates !== undefined &&
+                            prev.length >= maxSelectedDates
+                        ) {
+                            return;
+                        }
+                        next = [...prev, date];
+                    }
                 } else {
                     next = [date];
                     shouldClose = true;
@@ -497,15 +775,21 @@ export const machine = createMachine<DatePickerSchema>({
 
                 context.set("value", next);
                 context.set("focusedValue", date);
-                syncInputValue(
+                if (shouldClose) {
+                    context.set("hoveredValue", null);
+                }
+                syncInputValuesFromDates(
                     context,
                     prop("onInputValueChange"),
-                    next[0] ? formatDateForLocale(next[0], locale) : "",
+                    next,
+                    locale,
+                    timeZone,
+                    customFormat,
                 );
                 prop("onValueChange")?.({
                     value: next,
                     valueAsString: next.map((d) =>
-                        formatDateForLocale(d, locale),
+                        formatDateWithProp(d, locale, timeZone, customFormat),
                     ),
                     view: context.get("view"),
                 });
@@ -515,11 +799,188 @@ export const machine = createMachine<DatePickerSchema>({
                 }
             },
 
-            selectMonth({ context, prop, event }) {
+            selectToday({ prop, send }) {
+                const todayDate = getToday(prop("timeZone"));
+                send({ type: "DAY.SELECT", value: todayDate });
+            },
+
+            setTime({ context, prop, event }) {
+                if (event.type !== "TIME.SET") return;
+                const index = event.index ?? 0;
+                if (!Number.isInteger(index) || index < 0) return;
+                const mode = prop("selectionMode") ?? "single";
+                if (mode === "single" && index > 0) return;
+                if (mode === "range" && index > 1) return;
+                const locale = prop("locale") ?? "en-US";
+                const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                const customFormat = prop("format");
+                const prev = [...context.get("value")];
+                if (index > prev.length) return;
+                if (index === prev.length && mode === "multiple") {
+                    const maxSelectedDates = prop("maxSelectedDates");
+                    if (
+                        maxSelectedDates !== undefined &&
+                        prev.length >= maxSelectedDates
+                    ) {
+                        return;
+                    }
+                }
+                const base = prev[index] ?? context.get("focusedValue");
+                const {
+                    hour,
+                    minute,
+                    second = 0,
+                    millisecond = 0,
+                } = event.time;
+                const updated: DateValue =
+                    "timeZone" in base
+                        ? base.set({ hour, minute, second, millisecond })
+                        : new CalendarDateTime(
+                              base.year,
+                              base.month,
+                              base.day,
+                              hour,
+                              minute,
+                              second,
+                              millisecond,
+                          );
+                if (
+                    isDateOutOfBounds(updated, prop("min"), prop("max")) ||
+                    prop("isDateUnavailable")?.(updated)
+                ) {
+                    return;
+                }
+                prev[index] = updated;
+                if (mode === "range" && prev.length === 2) {
+                    const [first, second] = prev;
+                    if (first && second && first.compare(second) > 0) {
+                        prev[0] = second;
+                        prev[1] = first;
+                    }
+                }
+                context.set("value", prev);
+                context.set("focusedValue", updated);
+                syncInputValuesFromDates(
+                    context,
+                    prop("onInputValueChange"),
+                    prev,
+                    locale,
+                    timeZone,
+                    customFormat,
+                );
+                prop("onValueChange")?.({
+                    value: prev,
+                    valueAsString: prev.map((d) =>
+                        formatDateWithProp(d, locale, timeZone, customFormat),
+                    ),
+                    view: context.get("view"),
+                });
+            },
+
+            selectMonth({ context, prop, event, send }) {
                 if (event.type !== "MONTH.SELECT") return;
                 const focused = context.get("focusedValue");
                 const next = focused.set({ month: event.month });
+                const minView = prop("minView") ?? "day";
                 context.set("focusedValue", next);
+                if (minView === "month") {
+                    const locale = prop("locale") ?? "en-US";
+                    const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                    const customFormat = prop("format");
+                    const selected = new CalendarDate(
+                        next.year,
+                        event.month,
+                        1,
+                    );
+                    if (
+                        isDateOutOfBounds(selected, prop("min"), prop("max")) ||
+                        prop("isDateUnavailable")?.(selected)
+                    ) {
+                        return;
+                    }
+                    const mode = prop("selectionMode") ?? "single";
+                    const maxSelectedDates = prop("maxSelectedDates");
+                    const prev = context.get("value");
+                    let nextValue: DateValue[];
+                    let shouldClose = false;
+
+                    if (mode === "range") {
+                        if (prev.length === 1) {
+                            const [start] = prev;
+                            nextValue =
+                                selected.compare(start!) < 0
+                                    ? [selected, start!]
+                                    : [start!, selected];
+                            shouldClose = true;
+                        } else {
+                            nextValue = [selected];
+                        }
+                    } else if (mode === "multiple") {
+                        const exists = prev.some(
+                            (d) =>
+                                d.year === selected.year &&
+                                d.month === selected.month,
+                        );
+                        if (exists) {
+                            nextValue = prev.filter(
+                                (d) =>
+                                    !(
+                                        d.year === selected.year &&
+                                        d.month === selected.month
+                                    ),
+                            );
+                        } else {
+                            if (
+                                maxSelectedDates !== undefined &&
+                                prev.length >= maxSelectedDates
+                            ) {
+                                return;
+                            }
+                            nextValue = [...prev, selected];
+                        }
+                    } else {
+                        nextValue = [selected];
+                        shouldClose = true;
+                    }
+
+                    context.set("value", nextValue);
+                    if (shouldClose) {
+                        context.set("hoveredValue", null);
+                    }
+                    syncInputValuesFromDates(
+                        context,
+                        prop("onInputValueChange"),
+                        nextValue,
+                        locale,
+                        timeZone,
+                        customFormat,
+                    );
+                    prop("onValueChange")?.({
+                        value: nextValue,
+                        valueAsString: nextValue.map((d) =>
+                            formatDateWithProp(
+                                d,
+                                locale,
+                                timeZone,
+                                customFormat,
+                            ),
+                        ),
+                        view: "month",
+                    });
+                    prop("onFocusChange")?.({
+                        focusedValue: next,
+                        view: "month",
+                        value: nextValue,
+                    });
+                    if (
+                        shouldClose &&
+                        !prop("inline") &&
+                        prop("closeOnSelect")
+                    ) {
+                        send({ type: "CLOSE", restoreFocus: true });
+                    }
+                    return;
+                }
                 context.set("view", "day");
                 prop("onFocusChange")?.({
                     focusedValue: next,
@@ -529,11 +990,100 @@ export const machine = createMachine<DatePickerSchema>({
                 prop("onViewChange")?.({ view: "day" });
             },
 
-            selectYear({ context, prop, event }) {
+            selectYear({ context, prop, event, send }) {
                 if (event.type !== "YEAR.SELECT") return;
                 const focused = context.get("focusedValue");
                 const next = focused.set({ year: event.year });
+                const minView = prop("minView") ?? "day";
                 context.set("focusedValue", next);
+                if (minView === "year") {
+                    const locale = prop("locale") ?? "en-US";
+                    const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                    const customFormat = prop("format");
+                    const selected = new CalendarDate(event.year, 1, 1);
+                    if (
+                        isDateOutOfBounds(selected, prop("min"), prop("max")) ||
+                        prop("isDateUnavailable")?.(selected)
+                    ) {
+                        return;
+                    }
+                    const mode = prop("selectionMode") ?? "single";
+                    const maxSelectedDates = prop("maxSelectedDates");
+                    const prev = context.get("value");
+                    let nextValue: DateValue[];
+                    let shouldClose = false;
+
+                    if (mode === "range") {
+                        if (prev.length === 1) {
+                            const [start] = prev;
+                            nextValue =
+                                selected.compare(start!) < 0
+                                    ? [selected, start!]
+                                    : [start!, selected];
+                            shouldClose = true;
+                        } else {
+                            nextValue = [selected];
+                        }
+                    } else if (mode === "multiple") {
+                        const exists = prev.some(
+                            (d) => d.year === selected.year,
+                        );
+                        if (exists) {
+                            nextValue = prev.filter(
+                                (d) => d.year !== selected.year,
+                            );
+                        } else {
+                            if (
+                                maxSelectedDates !== undefined &&
+                                prev.length >= maxSelectedDates
+                            ) {
+                                return;
+                            }
+                            nextValue = [...prev, selected];
+                        }
+                    } else {
+                        nextValue = [selected];
+                        shouldClose = true;
+                    }
+
+                    context.set("value", nextValue);
+                    if (shouldClose) {
+                        context.set("hoveredValue", null);
+                    }
+                    syncInputValuesFromDates(
+                        context,
+                        prop("onInputValueChange"),
+                        nextValue,
+                        locale,
+                        timeZone,
+                        customFormat,
+                    );
+                    prop("onValueChange")?.({
+                        value: nextValue,
+                        valueAsString: nextValue.map((d) =>
+                            formatDateWithProp(
+                                d,
+                                locale,
+                                timeZone,
+                                customFormat,
+                            ),
+                        ),
+                        view: "year",
+                    });
+                    prop("onFocusChange")?.({
+                        focusedValue: next,
+                        view: "year",
+                        value: nextValue,
+                    });
+                    if (
+                        shouldClose &&
+                        !prop("inline") &&
+                        prop("closeOnSelect")
+                    ) {
+                        send({ type: "CLOSE", restoreFocus: true });
+                    }
+                    return;
+                }
                 context.set("view", "month");
                 prop("onFocusChange")?.({
                     focusedValue: next,
@@ -545,49 +1095,115 @@ export const machine = createMachine<DatePickerSchema>({
 
             changeInput({ context, prop, event }) {
                 if (event.type !== "INPUT.CHANGE") return;
-                syncInputValue(
+                syncSingleInputValue(
                     context,
                     prop("onInputValueChange"),
                     event.value,
+                    event.index ?? 0,
                 );
             },
 
             syncInput({ context, event }) {
                 if (event.type !== "INPUT.SYNC") return;
-                context.set("inputValue", event.value);
+                const index = event.index ?? 0;
+                const nextList = [...context.get("inputValues")];
+                nextList[index] = event.value;
+                context.set("inputValues", nextList);
+                if (index === 0) {
+                    context.set("inputValue", event.value);
+                }
             },
 
-            commitInput({ context, prop, refs }) {
+            commitInput({ context, prop, refs, event }) {
+                if (event.type !== "INPUT.COMMIT") return;
+                const index = event.index ?? 0;
+                const shouldFix =
+                    (event.fixOnBlur ?? prop("fixOnBlur") ?? true) &&
+                    !prop("preserveInvalidInput");
                 refs.set("preservedInvalidInput", false);
                 const locale = prop("locale") ?? "en-US";
-                const current = context.get("inputValue");
+                const timeZone = prop("timeZone") ?? getLocalTimeZone();
+                const customFormat = prop("format");
+                const customParse = prop("parse");
+                const current =
+                    index === 0
+                        ? context.get("inputValue")
+                        : (context.get("inputValues")[index] ?? "");
                 const raw = current.trim();
                 if (!raw) {
-                    syncInputValue(context, prop("onInputValueChange"), "");
-                    if (context.get("value").length > 0) {
-                        context.set("value", []);
+                    syncSingleInputValue(
+                        context,
+                        prop("onInputValueChange"),
+                        "",
+                        index,
+                    );
+                    const prev = context.get("value");
+                    if (prev.length > 0) {
+                        const mode = prop("selectionMode") ?? "single";
+                        if (mode === "multiple" && index >= prev.length) {
+                            return;
+                        }
+                        const next =
+                            mode === "multiple"
+                                ? prev.filter((_, i) => i !== index)
+                                : mode === "range" && index === 1 && prev[0]
+                                  ? [prev[0]]
+                                  : [];
+                        context.set("value", next);
+                        syncInputValuesFromDates(
+                            context,
+                            prop("onInputValueChange"),
+                            next,
+                            locale,
+                            timeZone,
+                            customFormat,
+                        );
                         prop("onValueChange")?.({
-                            value: [],
-                            valueAsString: [],
+                            value: next,
+                            valueAsString: next.map((d) =>
+                                formatDateWithProp(
+                                    d,
+                                    locale,
+                                    timeZone,
+                                    customFormat,
+                                ),
+                            ),
                             view: context.get("view"),
                         });
                     }
                     return;
                 }
                 const reject = (reason: InvalidInputReason) => {
-                    prop("onInvalidInput")?.({ inputValue: current, reason });
-                    if (prop("preserveInvalidInput")) {
+                    prop("onInvalidInput")?.(
+                        index === 0
+                            ? { inputValue: current, reason }
+                            : { inputValue: current, reason, index },
+                    );
+                    if (!shouldFix) {
                         refs.set("preservedInvalidInput", true);
                         return;
                     }
-                    const committed = context.get("value")[0];
-                    syncInputValue(
+                    const committed = context.get("value")[index];
+                    syncSingleInputValue(
                         context,
                         prop("onInputValueChange"),
-                        committed ? formatDateForLocale(committed, locale) : "",
+                        committed
+                            ? formatDateWithProp(
+                                  committed,
+                                  locale,
+                                  timeZone,
+                                  customFormat,
+                              )
+                            : "",
+                        index,
                     );
                 };
-                const parsed = parseLocaleDateInput(raw, locale);
+                const parsed = parseInputWithProp(
+                    raw,
+                    locale,
+                    timeZone,
+                    customParse,
+                );
                 if (!parsed) {
                     reject("format");
                     return;
@@ -606,37 +1222,73 @@ export const machine = createMachine<DatePickerSchema>({
                 if (mode === "single") {
                     next = [parsed];
                 } else if (mode === "multiple") {
-                    next = [
-                        parsed,
-                        ...prev.slice(1).filter((d) => d.compare(parsed) !== 0),
-                    ];
-                } else {
-                    next = [...prev];
-                    next[0] = parsed;
+                    const copy = [...prev];
+                    const targetIdx = index < copy.length ? index : copy.length;
+                    copy[targetIdx] = parsed;
+                    next = copy.filter((d, i) => {
+                        if (i !== targetIdx && isSameDay(d, parsed)) {
+                            return false;
+                        }
+                        return (
+                            i === targetIdx ||
+                            copy.findIndex((other) => isSameDay(other, d)) === i
+                        );
+                    });
+                    const maxSelected = prop("maxSelectedDates");
                     if (
-                        next.length === 2 &&
-                        next[0] &&
-                        next[1] &&
-                        next[0].compare(next[1]) > 0
+                        maxSelected !== undefined &&
+                        next.length > maxSelected
                     ) {
-                        next = [next[1], next[0]];
+                        reject("range");
+                        return;
+                    }
+                } else {
+                    if (index > 0 && prev.length === 0) {
+                        next = [parsed];
+                    } else {
+                        next = [...prev];
+                        next[index] = parsed;
+                        if (
+                            next.length === 2 &&
+                            next[0] &&
+                            next[1] &&
+                            next[0].compare(next[1]) > 0
+                        ) {
+                            next = [next[1], next[0]];
+                        }
                     }
                 }
                 const unchanged =
                     next.length === prev.length &&
                     next.every((d, i) => prev[i] && d.compare(prev[i]) === 0);
-                syncInputValue(
+                context.set("focusedValue", parsed);
+                if (unchanged) {
+                    syncSingleInputValue(
+                        context,
+                        prop("onInputValueChange"),
+                        formatDateWithProp(
+                            parsed,
+                            locale,
+                            timeZone,
+                            customFormat,
+                        ),
+                        index,
+                    );
+                    return;
+                }
+                syncInputValuesFromDates(
                     context,
                     prop("onInputValueChange"),
-                    next[0] ? formatDateForLocale(next[0], locale) : "",
+                    next,
+                    locale,
+                    timeZone,
+                    customFormat,
                 );
-                context.set("focusedValue", parsed);
-                if (unchanged) return;
                 context.set("value", next);
                 prop("onValueChange")?.({
                     value: next,
                     valueAsString: next.map((d) =>
-                        formatDateForLocale(d, locale),
+                        formatDateWithProp(d, locale, timeZone, customFormat),
                     ),
                     view: context.get("view"),
                 });

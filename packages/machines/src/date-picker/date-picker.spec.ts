@@ -1,3 +1,4 @@
+import { CalendarDateTime } from "@internationalized/date";
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -226,5 +227,438 @@ describe("date-picker machine", () => {
         });
         expect(connect(fixed.service).weeks).toHaveLength(6);
         fixed.service.stop();
+    });
+
+    // S7: Range hover, bounds/views, presets, clear, time & announcements
+    it("tracks hovered range state in range mode and clears hover on complete", () => {
+        const t = createTestMachine(machine, {
+            id: "dp-hover",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "range",
+            defaultFocusedValue: parse("2026-08-17"),
+        });
+
+        t.service.send({ type: "DAY.SELECT", value: parse("2026-08-15") });
+        t.service.send({ type: "HOVER.SET", value: parse("2026-08-20") });
+
+        const api = connect(t.service);
+        const startState = api.getDayTableCellState({
+            value: parse("2026-08-15"),
+        });
+        const midState = api.getDayTableCellState({
+            value: parse("2026-08-17"),
+        });
+        const endState = api.getDayTableCellState({
+            value: parse("2026-08-20"),
+        });
+        expect(startState.inHoveredRange).toBe(true);
+        expect(startState.firstInHoveredRange).toBe(true);
+        expect(midState.inHoveredRange).toBe(true);
+        expect(midState.firstInHoveredRange).toBe(false);
+        expect(midState.lastInHoveredRange).toBe(false);
+        expect(endState.inHoveredRange).toBe(true);
+        expect(endState.lastInHoveredRange).toBe(true);
+
+        // Completing range clears hovered state
+        t.service.send({ type: "DAY.SELECT", value: parse("2026-08-20") });
+        const after = connect(t.service);
+        expect(after.hoveredValue).toBeNull();
+        expect(
+            after.getDayTableCellState({ value: parse("2026-08-17") })
+                .inHoveredRange,
+        ).toBe(false);
+        expect(
+            after.getDayTableCellState({ value: parse("2026-08-17") }).inRange,
+        ).toBe(true);
+        t.service.stop();
+    });
+
+    it("enforces minView, maxView, maxSelectedDates, and outsideDaySelectable", () => {
+        const mv = createTestMachine(machine, {
+            id: "dp-views",
+            inline: true,
+            minView: "month",
+            maxView: "year",
+            defaultFocusedValue: parse("2026-08-17"),
+        });
+        // Initial view clamped to minView ("month")
+        expect(connect(mv.service).view).toBe("month");
+        // Attempt to go to "day" view is ignored
+        mv.service.send({ type: "VIEW.SET", view: "day" });
+        expect(connect(mv.service).view).toBe("month");
+        // Selecting a month when minView === "month" commits that month
+        mv.service.send({ type: "MONTH.SELECT", month: 5 });
+        expect(connect(mv.service).view).toBe("month");
+        expect(connect(mv.service).value.map(toISO)).toEqual(["2026-05-01"]);
+        mv.service.stop();
+
+        const multi = createTestMachine(machine, {
+            id: "dp-max-sel",
+            inline: true,
+            selectionMode: "multiple",
+            maxSelectedDates: 2,
+            outsideDaySelectable: true,
+            defaultFocusedValue: parse("2026-08-17"),
+        });
+        // Outside day is selectable when outsideDaySelectable is true
+        const outsideCell = connect(multi.service).getDayTableCellState({
+            value: parse("2026-07-31"),
+        });
+        expect(outsideCell.outsideRange).toBe(true);
+        expect(outsideCell.selectable).toBe(true);
+
+        multi.service.send({ type: "DAY.SELECT", value: parse("2026-08-10") });
+        multi.service.send({ type: "DAY.SELECT", value: parse("2026-08-11") });
+        // 3rd selection is blocked by maxSelectedDates: 2
+        multi.service.send({ type: "DAY.SELECT", value: parse("2026-08-12") });
+        expect(connect(multi.service).value.map(toISO)).toEqual([
+            "2026-08-10",
+            "2026-08-11",
+        ]);
+        expect(
+            connect(multi.service).getDayTableCellState({
+                value: parse("2026-08-12"),
+            }).selectable,
+        ).toBe(false);
+        // Deselecting an existing date still works
+        multi.service.send({ type: "DAY.SELECT", value: parse("2026-08-10") });
+        expect(connect(multi.service).value.map(toISO)).toEqual(["2026-08-11"]);
+        multi.service.stop();
+    });
+
+    it("supports custom format/parse, selectToday, setTime, range presets, and translations/announcements", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 7, 17, 12)); // 2026-08-17 (Monday)
+        try {
+            const t = createTestMachine(machine, {
+                id: "dp-custom",
+                locale: "en-US",
+                inline: true,
+                format: (d) =>
+                    `${d.year}.${String(d.month).padStart(2, "0")}.${String(d.day).padStart(2, "0")}`,
+                parse: (str) => {
+                    const m = str.match(/^(\d{4})\.(\d{2})\.(\d{2})$/);
+                    return m ? parse(`${m[1]}-${m[2]}-${m[3]}`) : undefined;
+                },
+                translations: {
+                    announcement: ({ visibleRangeText }) =>
+                        `Showing ${visibleRangeText.formatted}`,
+                },
+                defaultFocusedValue: parse("2026-08-17"),
+            });
+
+            expect(connect(t.service).announcement).toBe("Showing August 2026");
+
+            // Custom parse/format round-trip
+            t.service.send({ type: "INPUT.CHANGE", value: "2026.08.22" });
+            t.service.send({ type: "INPUT.COMMIT" });
+            expect(connect(t.service).value.map(toISO)).toEqual(["2026-08-22"]);
+            expect(connect(t.service).valueAsString).toEqual(["2026.08.22"]);
+
+            // selectToday selects 2026-08-17
+            connect(t.service).selectToday();
+            expect(connect(t.service).value.map(toISO)).toEqual(["2026-08-17"]);
+
+            // setTime upgrades selected date to CalendarDateTime
+            connect(t.service).setTime({ hour: 15, minute: 45, second: 10 });
+            expect(connect(t.service).value[0]?.toString()).toBe(
+                "2026-08-17T15:45:10",
+            );
+
+            // Range presets
+            const api = connect(t.service);
+            expect(api.getRangePresetValue("last7Days").map(toISO)).toEqual([
+                "2026-08-11",
+                "2026-08-17",
+            ]);
+            expect(api.getRangePresetValue("thisMonth").map(toISO)).toEqual([
+                "2026-08-01",
+                "2026-08-31",
+            ]);
+            expect(api.getRangePresetValue("lastMonth").map(toISO)).toEqual([
+                "2026-07-01",
+                "2026-07-31",
+            ]);
+            expect(api.getRangePresetValue("thisQuarter").map(toISO)).toEqual([
+                "2026-07-01",
+                "2026-09-30",
+            ]);
+            expect(api.getRangePresetValue("thisYear").map(toISO)).toEqual([
+                "2026-01-01",
+                "2026-12-31",
+            ]);
+            t.service.stop();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    // S8: Multi-month, week numbers, selects, grids & multi-input
+    it("supports numOfMonths, getOffset, getMonthWeeks, visibleRangeText, showWeekNumbers, getYearsGrid, and multi-input with fixOnBlur", () => {
+        const t = createTestMachine(machine, {
+            id: "dp-s8",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "range",
+            numOfMonths: 2,
+            showWeekNumbers: true,
+            defaultFocusedValue: parse("2026-08-17"),
+            min: parse("2020-01-01"),
+            max: parse("2030-12-31"),
+        });
+
+        const api = connect(t.service);
+        expect(api.numOfMonths).toBe(2);
+        expect(api.showWeekNumbers).toBe(true);
+        expect(toISO(api.visibleRange.start)).toBe("2026-08-01");
+        expect(toISO(api.visibleRange.end)).toBe("2026-09-30");
+        expect(api.visibleRangeText.formatted).toBe(
+            "August 2026 - September 2026",
+        );
+
+        const nextMonth = api.getOffset({ months: 1 });
+        expect(toISO(nextMonth.visibleRange.start)).toBe("2026-09-01");
+        expect(toISO(nextMonth.visibleRange.end)).toBe("2026-09-30");
+        expect(nextMonth.visibleRangeText.formatted).toBe("September 2026");
+        expect(nextMonth.weeks.length).toBeGreaterThanOrEqual(4);
+
+        // Cell state respects custom visibleRange for offset month
+        const septCellInOffset = api.getDayTableCellState({
+            value: parse("2026-09-15"),
+            visibleRange: nextMonth.visibleRange,
+        });
+        expect(septCellInOffset.outsideRange).toBe(false);
+        expect(septCellInOffset.selectable).toBe(true);
+
+        // Week numbers & getMonthWeeks
+        const janWeeks = api.getMonthWeeks(parse("2026-01-01"));
+        expect(api.getWeekNumber(janWeeks[0]!)).toBe(1);
+
+        // Months/years lists and grids
+        expect(api.getMonths()).toHaveLength(12);
+        expect(api.getYears().map((y) => y.value)).toEqual([
+            2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030,
+        ]);
+        const yearsGrid = api.getYearsGrid({ columns: 4 });
+        expect(yearsGrid).toHaveLength(3);
+        expect(yearsGrid.flat()).toHaveLength(12);
+
+        // Multi-input (index 0 and index 1) in range mode
+        t.service.send({ type: "INPUT.CHANGE", value: "08/10/2026", index: 0 });
+        t.service.send({ type: "INPUT.COMMIT", index: 0 });
+        t.service.send({ type: "INPUT.CHANGE", value: "08/25/2026", index: 1 });
+        t.service.send({ type: "INPUT.COMMIT", index: 1 });
+        expect(connect(t.service).value.map(toISO)).toEqual([
+            "2026-08-10",
+            "2026-08-25",
+        ]);
+
+        // fixOnBlur: false preserves invalid input without reverting
+        t.service.send({ type: "INPUT.CHANGE", value: "bad-date", index: 1 });
+        t.service.send({ type: "INPUT.COMMIT", index: 1, fixOnBlur: false });
+        expect(t.service.context.get("inputValues")[1]).toBe("bad-date");
+        t.service.stop();
+    });
+
+    it("validates setTime against min, max, and isDateUnavailable", () => {
+        const onValueChange = vi.fn();
+        const initial = new CalendarDateTime(2026, 8, 17, 16, 0);
+        const t = createTestMachine(machine, {
+            id: "dp-time-bounds",
+            locale: "en-US",
+            inline: true,
+            defaultValue: [initial],
+            defaultFocusedValue: initial,
+            min: new CalendarDateTime(2026, 8, 17, 9, 0),
+            max: new CalendarDateTime(2026, 8, 17, 17, 0),
+            isDateUnavailable: (d) => "hour" in d && d.hour === 13,
+            onValueChange,
+        });
+
+        connect(t.service).setTime({ hour: 18, minute: 0 });
+        connect(t.service).setTime({ hour: 8, minute: 0 });
+        connect(t.service).setTime({ hour: 13, minute: 0 });
+        expect(connect(t.service).value).toEqual([initial]);
+        expect(connect(t.service).focusedValue).toEqual(initial);
+        expect(onValueChange).not.toHaveBeenCalled();
+
+        connect(t.service).setTime({ hour: 15, minute: 30 });
+        expect(connect(t.service).value).toEqual([
+            new CalendarDateTime(2026, 8, 17, 15, 30),
+        ]);
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        t.service.stop();
+    });
+
+    it("preserves selectionMode for terminal month and year commits", () => {
+        const monthRange = createTestMachine(machine, {
+            id: "dp-month-range",
+            locale: "en-US",
+            minView: "month",
+            view: "month",
+            selectionMode: "range",
+            closeOnSelect: true,
+            defaultOpen: true,
+            defaultFocusedValue: parse("2026-08-01"),
+        });
+
+        monthRange.service.send({ type: "MONTH.SELECT", month: 9 });
+        expect(connect(monthRange.service).value.map(toISO)).toEqual([
+            "2026-09-01",
+        ]);
+        expect(connect(monthRange.service).open).toBe(true);
+
+        monthRange.service.send({ type: "MONTH.SELECT", month: 7 });
+        expect(connect(monthRange.service).value.map(toISO)).toEqual([
+            "2026-07-01",
+            "2026-09-01",
+        ]);
+        expect(connect(monthRange.service).open).toBe(false);
+        monthRange.service.stop();
+
+        const yearMultiple = createTestMachine(machine, {
+            id: "dp-year-multiple",
+            locale: "en-US",
+            minView: "year",
+            view: "year",
+            selectionMode: "multiple",
+            maxSelectedDates: 2,
+            closeOnSelect: true,
+            defaultOpen: true,
+            defaultFocusedValue: parse("2026-01-01"),
+        });
+
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2025 });
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2026 });
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2027 });
+        expect(connect(yearMultiple.service).value.map(toISO)).toEqual([
+            "2025-01-01",
+            "2026-01-01",
+        ]);
+        expect(connect(yearMultiple.service).open).toBe(true);
+
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2025 });
+        expect(connect(yearMultiple.service).value.map(toISO)).toEqual([
+            "2026-01-01",
+        ]);
+        yearMultiple.service.stop();
+    });
+
+    it("handles date-only max in setTime, terminal maxSelectedDates cell states, and same-day multiple input deduplication", () => {
+        const timeOnMax = createTestMachine(machine, {
+            id: "dp-date-only-max",
+            locale: "en-US",
+            inline: true,
+            defaultValue: [parse("2026-08-17")],
+            max: parse("2026-08-17"),
+        });
+        connect(timeOnMax.service).setTime({ hour: 15, minute: 30 });
+        expect(connect(timeOnMax.service).value).toEqual([
+            new CalendarDateTime(2026, 8, 17, 15, 30),
+        ]);
+        timeOnMax.service.stop();
+
+        const cappedMonth = createTestMachine(machine, {
+            id: "dp-capped-month",
+            locale: "en-US",
+            inline: true,
+            minView: "month",
+            view: "month",
+            selectionMode: "multiple",
+            maxSelectedDates: 1,
+            defaultFocusedValue: parse("2026-08-01"),
+            defaultValue: [parse("2026-08-01")],
+        });
+        const monthApi = connect(cappedMonth.service);
+        expect(monthApi.getMonthTableCellState({ value: 8 }).disabled).toBe(
+            false,
+        );
+        expect(monthApi.getMonthTableCellState({ value: 9 }).disabled).toBe(
+            true,
+        );
+        expect(monthApi.getMonthTableCellState({ value: 9 }).selectable).toBe(
+            false,
+        );
+        cappedMonth.service.stop();
+
+        const dedupeMultiple = createTestMachine(machine, {
+            id: "dp-dedupe-multiple",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "multiple",
+            defaultValue: [parse("2026-08-10"), parse("2026-08-17")],
+            parse: () => new CalendarDateTime(2026, 8, 17, 15, 0),
+        });
+        dedupeMultiple.service.send({
+            type: "INPUT.CHANGE",
+            value: "08/17/2026 15:00",
+            index: 0,
+        });
+        dedupeMultiple.service.send({ type: "INPUT.COMMIT", index: 0 });
+        expect(connect(dedupeMultiple.service).value).toEqual([
+            new CalendarDateTime(2026, 8, 17, 15, 0),
+        ]);
+        dedupeMultiple.service.stop();
+
+        // setTime rejects out-of-capacity indices and maxSelectedDates overflow
+        const cappedTime = createTestMachine(machine, {
+            id: "dp-capped-time",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "multiple",
+            maxSelectedDates: 1,
+            defaultValue: [parse("2026-08-17")],
+        });
+        connect(cappedTime.service).setTime({ hour: 12, minute: 0 }, 1);
+        connect(cappedTime.service).setTime({ hour: 12, minute: 0 }, 3);
+        expect(connect(cappedTime.service).value).toHaveLength(1);
+        cappedTime.service.stop();
+
+        // Terminal month/year selection notifies onFocusChange
+        const onFocusChange = vi.fn();
+        const termMonth = createTestMachine(machine, {
+            id: "dp-term-focus",
+            locale: "en-US",
+            inline: true,
+            minView: "month",
+            view: "month",
+            defaultFocusedValue: parse("2026-08-01"),
+            onFocusChange,
+        });
+        termMonth.service.send({ type: "MONTH.SELECT", month: 10 });
+        expect(onFocusChange).toHaveBeenCalledWith(
+            expect.objectContaining({ view: "month" }),
+        );
+        termMonth.service.stop();
+
+        // Multiple-mode empty input commit removes only the indexed date
+        const clearMultiple = createTestMachine(machine, {
+            id: "dp-clear-multiple",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "multiple",
+            defaultValue: [parse("2026-08-10"), parse("2026-08-17")],
+        });
+        clearMultiple.service.send({
+            type: "INPUT.CHANGE",
+            value: "",
+            index: 2,
+        });
+        clearMultiple.service.send({ type: "INPUT.COMMIT", index: 2 });
+        expect(connect(clearMultiple.service).value.map(toISO)).toEqual([
+            "2026-08-10",
+            "2026-08-17",
+        ]);
+        clearMultiple.service.send({
+            type: "INPUT.CHANGE",
+            value: "",
+            index: 1,
+        });
+        clearMultiple.service.send({ type: "INPUT.COMMIT", index: 1 });
+        expect(connect(clearMultiple.service).value.map(toISO)).toEqual([
+            "2026-08-10",
+        ]);
+        clearMultiple.service.stop();
     });
 });

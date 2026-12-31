@@ -1,19 +1,63 @@
-import type { CalendarDate, DateValue } from "@internationalized/date";
+import type {
+    CalendarDate,
+    CalendarDateTime,
+    DateValue,
+    ZonedDateTime,
+} from "@internationalized/date";
 import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 
-export type { CalendarDate, DateValue };
+export type { CalendarDate, CalendarDateTime, DateValue, ZonedDateTime };
 
 export type DateView = "day" | "month" | "year";
 export type SelectionMode = "single" | "range" | "multiple";
 export type InvalidInputReason = "format" | "range" | "unavailable";
 
+export type DateRangePreset =
+    | "thisWeek"
+    | "lastWeek"
+    | "thisMonth"
+    | "lastMonth"
+    | "thisQuarter"
+    | "lastQuarter"
+    | "thisYear"
+    | "lastYear"
+    | "last3Days"
+    | "last7Days"
+    | "last14Days"
+    | "last30Days"
+    | "last90Days";
+
+export interface TimeValue {
+    readonly hour: number;
+    readonly minute: number;
+    readonly second?: number | undefined;
+    readonly millisecond?: number | undefined;
+}
+
+export interface VisibleRangeText {
+    readonly start: string;
+    readonly end: string;
+    readonly formatted: string;
+}
+
+export interface DatePickerOffset {
+    readonly weeks: readonly (readonly DateValue[])[];
+    readonly visibleRange: {
+        readonly start: DateValue;
+        readonly end: DateValue;
+    };
+    readonly visibleRangeText: VisibleRangeText;
+}
+
 export interface InvalidInputDetails {
     readonly inputValue: string;
     readonly reason: InvalidInputReason;
+    readonly index?: number | undefined;
 }
 
 export interface InputValueChangeDetails {
     readonly inputValue: string;
+    readonly index?: number | undefined;
 }
 
 export interface ValueChangeDetails {
@@ -43,6 +87,15 @@ export interface WeekDay {
     readonly narrow: string;
 }
 
+export interface InputProps {
+    readonly index?: number | undefined;
+    readonly fixOnBlur?: boolean | undefined;
+}
+
+export interface PresetTriggerProps {
+    readonly value: readonly DateValue[] | DateRangePreset;
+}
+
 export interface TableProps {
     readonly view?: DateView | undefined;
     readonly columns?: number | undefined;
@@ -68,6 +121,9 @@ export interface DayTableCellState {
     readonly inRange: boolean;
     readonly firstInRange: boolean;
     readonly lastInRange: boolean;
+    readonly inHoveredRange: boolean;
+    readonly firstInHoveredRange: boolean;
+    readonly lastInHoveredRange: boolean;
     readonly today: boolean;
     readonly weekend: boolean;
     readonly formattedDate: string;
@@ -97,19 +153,61 @@ export interface ElementIds {
     readonly control?: string | undefined;
     readonly input?: string | undefined;
     readonly trigger?: string | undefined;
+    readonly clearTrigger?: string | undefined;
     readonly positioner?: string | undefined;
     readonly content?: string | undefined;
+    readonly monthSelect?: string | undefined;
+    readonly yearSelect?: string | undefined;
+}
+
+export interface IntlTranslations {
+    readonly dayCell?: ((state: DayTableCellState) => string) | undefined;
+    readonly nextTrigger?: ((view: DateView) => string) | undefined;
+    readonly prevTrigger?: ((view: DateView) => string) | undefined;
+    readonly viewTrigger?: ((view: DateView) => string) | undefined;
+    readonly presetTrigger?: ((value: readonly string[]) => string) | undefined;
+    readonly clearTrigger?: string | undefined;
+    readonly trigger?: ((open: boolean) => string) | undefined;
+    readonly content?: string | undefined;
+    readonly monthSelect?: string | undefined;
+    readonly yearSelect?: string | undefined;
+    readonly announcement?:
+        | ((details: {
+              readonly view: DateView;
+              readonly visibleRangeText: VisibleRangeText;
+              readonly value: readonly DateValue[];
+          }) => string)
+        | undefined;
+}
+
+export interface LocaleDetails {
+    readonly locale: string;
+    readonly timeZone: string;
 }
 
 export type DatePickerProps = {
     readonly id: string;
     readonly dir?: "ltr" | "rtl" | undefined;
     readonly ids?: ElementIds | undefined;
+    readonly translations?: IntlTranslations | undefined;
     readonly locale?: string | undefined;
     readonly timeZone?: string | undefined;
     readonly startOfWeek?: number | undefined;
     readonly fixedWeeks?: boolean | undefined;
+    readonly numOfMonths?: number | undefined;
+    readonly showWeekNumbers?: boolean | undefined;
     readonly selectionMode?: SelectionMode | undefined;
+    readonly maxSelectedDates?: number | undefined;
+    readonly outsideDaySelectable?: boolean | undefined;
+    readonly minView?: DateView | undefined;
+    readonly maxView?: DateView | undefined;
+    readonly fixOnBlur?: boolean | undefined;
+    readonly format?:
+        | ((date: DateValue, details: LocaleDetails) => string)
+        | undefined;
+    readonly parse?:
+        | ((value: string, details: LocaleDetails) => DateValue | undefined)
+        | undefined;
     readonly name?: string | undefined;
     readonly form?: string | undefined;
     readonly placeholder?: string | undefined;
@@ -154,6 +252,7 @@ export type DatePickerContext = {
     focusedValue: DateValue;
     hoveredValue: DateValue | null;
     inputValue: string;
+    inputValues: readonly string[];
     fieldsetDisabled: boolean;
 };
 
@@ -175,12 +274,18 @@ export type DatePickerEvent =
     | { type: "FOCUS.SET"; value: DateValue }
     | { type: "HOVER.SET"; value: DateValue | null }
     | { type: "DAY.SELECT"; value: DateValue }
+    | { type: "TODAY.SELECT" }
+    | { type: "TIME.SET"; time: TimeValue; index?: number | undefined }
     | { type: "MONTH.SELECT"; month: number }
     | { type: "YEAR.SELECT"; year: number }
     | { type: "VALUE.SET"; value: readonly DateValue[] }
-    | { type: "INPUT.CHANGE"; value: string }
-    | { type: "INPUT.SYNC"; value: string }
-    | { type: "INPUT.COMMIT" }
+    | { type: "INPUT.CHANGE"; value: string; index?: number | undefined }
+    | { type: "INPUT.SYNC"; value: string; index?: number | undefined }
+    | {
+          type: "INPUT.COMMIT";
+          index?: number | undefined;
+          fixOnBlur?: boolean | undefined;
+      }
     | { type: "FIELDSET.DISABLED_CHANGE"; disabled: boolean }
     | { type: "FORM.RESET" };
 
@@ -204,6 +309,15 @@ export interface DatePickerApi {
     readonly value: readonly DateValue[];
     readonly valueAsString: readonly string[];
     readonly focusedValue: DateValue;
+    readonly hoveredValue: DateValue | null;
+    readonly visibleRange: {
+        readonly start: DateValue;
+        readonly end: DateValue;
+    };
+    readonly visibleRangeText: VisibleRangeText;
+    readonly announcement: string;
+    readonly showWeekNumbers: boolean;
+    readonly numOfMonths: number;
     readonly disabled: boolean;
     readonly readOnly: boolean;
     readonly required: boolean;
@@ -216,8 +330,11 @@ export interface DatePickerApi {
     readonly controlId: string;
     readonly inputId: string;
     readonly triggerId: string;
+    readonly clearTriggerId: string;
     readonly positionerId: string;
     readonly contentId: string;
+    readonly monthSelectId: string;
+    readonly yearSelectId: string;
     readonly weekDays: readonly WeekDay[];
     readonly weeks: readonly (readonly DateValue[])[];
     readonly format: (
@@ -227,15 +344,35 @@ export interface DatePickerApi {
     readonly setOpen: (open: boolean) => void;
     readonly setValue: (value: readonly DateValue[]) => void;
     readonly clearValue: () => void;
+    readonly selectToday: () => void;
+    readonly setTime: (time: TimeValue, index?: number) => void;
     readonly setFocusedValue: (value: DateValue) => void;
     readonly setView: (view: DateView) => void;
+    readonly getOffset: (duration: {
+        months?: number;
+        years?: number;
+    }) => DatePickerOffset;
+    readonly getMonthWeeks: (
+        from?: DateValue,
+    ) => readonly (readonly DateValue[])[];
+    readonly getWeekNumber: (week: readonly DateValue[]) => number;
+    readonly getRangePresetValue: (
+        preset: DateRangePreset,
+    ) => readonly DateValue[];
     readonly getDayTableCellState: (
         props: DayTableCellProps,
     ) => DayTableCellState;
     readonly getMonthTableCellState: (props: TableCellProps) => TableCellState;
     readonly getYearTableCellState: (props: TableCellProps) => TableCellState;
+    readonly getMonths: (props?: {
+        format?: "short" | "long" | "narrow";
+    }) => { value: number; label: string }[];
+    readonly getYears: () => { value: number; label: string }[];
     readonly getMonthsGrid: (props?: {
         columns?: number;
         format?: "short" | "long" | "narrow";
+    }) => { value: number; label: string }[][];
+    readonly getYearsGrid: (props?: {
+        columns?: number;
     }) => { value: number; label: string }[][];
 }
