@@ -33,6 +33,12 @@ export function createToastGroupApi<T = unknown>(
         resume(id?: string) {
             store.resume(id);
         },
+        expand() {
+            service.send({ type: "EXPAND" });
+        },
+        collapse() {
+            service.send({ type: "COLLAPSE" });
+        },
     };
 }
 

@@ -1,6 +1,6 @@
 // The rich tooltip: as the tooltip, with a subhead, supporting text, and actions, which stay under
-// the pointer (it's interactive unless told otherwise). Root on Zag's tooltip machine; the
-// trigger; Zag's positioner; the surface (`Content`) with `Subhead`, `SupportingText` and
+// the pointer (it's interactive unless told otherwise). Root on the `hover-card` machine; the
+// trigger; positioner; the surface (`Content`) with `Subhead`, `SupportingText` and
 // `Actions`; an optional `Caret`; and the ready-made RichTooltip over them.
 
 import { richTooltipOverlayAnatomy } from "@pureform/anatomy";
@@ -16,15 +16,15 @@ import type {
     RichTooltipRootOwnProps,
 } from "@pureform/binding-core";
 import {
-    connectTooltipWeb,
+    connectHoverCardWeb,
     overlayPositionerProps,
     presentProps,
     richTooltipMachineProps,
     CARET_STYLE,
 } from "@pureform/binding-web";
-import type { TooltipWebApi } from "@pureform/binding-web";
+import type { HoverCardWebApi } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
-import * as tooltip from "@pureform/machines/tooltip";
+import * as hoverCard from "@pureform/machines/hover-card";
 import { type ElementType, type ReactNode, useId } from "react";
 
 import { useControllable } from "../controllable";
@@ -44,7 +44,7 @@ type Anatomy = typeof richTooltipOverlayAnatomy;
 /** What Root shares with its parts. */
 interface RichTooltipContextValue {
     readonly scope: ComponentScope<Anatomy>;
-    readonly api: TooltipWebApi;
+    readonly api: HoverCardWebApi;
     readonly presence: Presence;
     readonly interactive: boolean;
 }
@@ -79,13 +79,13 @@ function Root(props: RichTooltipRootProps): ReactNode {
     const id = useId();
     const dir = useDirection();
     const open = useControllable<"open", boolean>("RichTooltip", "open", props);
-    const service = useFsmMachine(tooltip.machine, {
+    const service = useFsmMachine(hoverCard.machine, {
         id,
         dir,
         ...richTooltipMachineProps(props),
         ...open.machineProps,
-    } as tooltip.TooltipProps);
-    const api = connectTooltipWeb(service);
+    } as hoverCard.HoverCardProps);
+    const api = connectHoverCardWeb(service);
     const presence = usePresence(api.open);
     const scope = useComponent(richTooltipOverlayAnatomy, {
         selection: richTooltipSelection(props),

@@ -29,6 +29,7 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                 orientation: props.orientation ?? "vertical",
                 typeahead: props.typeahead ?? true,
                 selectOnHighlight: props.selectOnHighlight ?? false,
+                highlightOnHover: props.highlightOnHover ?? false,
                 disallowSelectAll: props.disallowSelectAll ?? false,
             };
         },
@@ -75,6 +76,14 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
             multiple({ prop }) {
                 const mode = prop("selectionMode");
                 return mode === "multiple" || mode === "extended";
+            },
+            hasSelectedItems({ context }) {
+                return context.get("value").length > 0;
+            },
+            valueAsString({ context, prop }) {
+                return prop("collection")
+                    .stringifyMany(context.get("value"))
+                    .join(", ");
             },
             selectedItems({ context, prop }) {
                 return prop("collection").findMany(context.get("value"));
@@ -318,7 +327,19 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     if (event.type !== "VALUE.SET") return;
                     context.set("value", [...event.value]);
                 },
-                clearValue({ context }) {
+                clearValue({ context, event }) {
+                    if (
+                        event.type === "VALUE.CLEAR" &&
+                        event.value !== undefined
+                    ) {
+                        context.set(
+                            "value",
+                            context
+                                .get("value")
+                                .filter((entry) => entry !== event.value),
+                        );
+                        return;
+                    }
                     context.set("value", []);
                 },
                 selectAll({ context, prop }) {
@@ -351,6 +372,7 @@ function selectHighlightedTarget<T>(
         (
             key: "selectionMode",
         ): SelectionListSchema<T>["props"]["selectionMode"];
+        (key: "onSelect"): SelectionListSchema<T>["props"]["onSelect"];
     },
     target: string,
 ): void {
@@ -360,6 +382,7 @@ function selectHighlightedTarget<T>(
     const item = collection.find(target);
     if (item === null || collection.getItemDisabled(item)) return;
     context.set("value", [target]);
+    prop("onSelect")?.({ value: target, item });
 }
 
 function applySelect(
@@ -371,6 +394,7 @@ function applySelect(
         (key: "collection"): SelectionListSchema["props"]["collection"];
         (key: "selectionMode"): SelectionListSchema["props"]["selectionMode"];
         (key: "deselectable"): boolean;
+        (key: "onSelect"): SelectionListSchema["props"]["onSelect"];
     },
     target: string,
     replace: boolean,
@@ -387,8 +411,11 @@ function applySelect(
     if (mode === "single") {
         if (alreadySelected && prop("deselectable")) {
             context.set("value", []);
-        } else if (!alreadySelected || current.length !== 1) {
-            context.set("value", [target]);
+        } else {
+            if (!alreadySelected || current.length !== 1) {
+                context.set("value", [target]);
+            }
+            prop("onSelect")?.({ value: target, item });
         }
         return;
     }
@@ -397,6 +424,7 @@ function applySelect(
         if (!alreadySelected || current.length !== 1) {
             context.set("value", [target]);
         }
+        prop("onSelect")?.({ value: target, item });
         return;
     }
 
@@ -407,6 +435,7 @@ function applySelect(
         );
     } else {
         context.set("value", [...current, target]);
+        prop("onSelect")?.({ value: target, item });
     }
 }
 

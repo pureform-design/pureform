@@ -286,4 +286,88 @@ describe("combobox machine (pure FSM)", () => {
         expect(combobox.createApi(t2.service).inputValue).toBe("ch");
         t2.service.stop();
     });
+
+    it("supports inputBehavior autohighlight and autocomplete", () => {
+        const autoHl = createTestMachine(combobox.machine, {
+            id: "cb-autohl",
+            collection: makeCollection(),
+            inputBehavior: "autohighlight",
+        });
+        autoHl.service.send({ type: "INPUT.CHANGE", value: "a" });
+        expect(combobox.createApi(autoHl.service).highlightedValue).toBe(
+            "apple",
+        );
+        expect(combobox.createApi(autoHl.service).inputValue).toBe("a");
+        autoHl.service.stop();
+
+        const autoComp = createTestMachine(combobox.machine, {
+            id: "cb-autocomp",
+            collection: makeCollection(),
+            inputBehavior: "autocomplete",
+            defaultOpen: true,
+        });
+        autoComp.service.send({ type: "HIGHLIGHT.FIRST" });
+        expect(combobox.createApi(autoComp.service).highlightedValue).toBe(
+            "apple",
+        );
+        expect(combobox.createApi(autoComp.service).inputValue).toBe("Apple");
+
+        autoComp.service.send({ type: "HIGHLIGHT.NEXT" });
+        expect(combobox.createApi(autoComp.service).highlightedValue).toBe(
+            "cherry",
+        );
+        expect(combobox.createApi(autoComp.service).inputValue).toBe("Cherry");
+        autoComp.service.stop();
+    });
+
+    it("supports openOnChange predicate, API properties, syncSelectedItems, reposition, and single-item clearValue", () => {
+        const collection = makeCollection();
+        const t = createTestMachine(combobox.machine, {
+            id: "cb-parity",
+            collection,
+            multiple: true,
+            loading: true,
+            defaultValue: ["apple", "cherry"],
+            openOnChange: ({ inputValue }) => inputValue.length >= 2,
+        });
+        const api = () => combobox.createApi(t.service);
+
+        expect(api().loading).toBe(true);
+        expect(api().multiple).toBe(true);
+        expect(api().hasSelectedItems).toBe(true);
+        expect(api().collection).toBe(collection);
+        expect(api().focused).toBe(false);
+
+        t.service.send({ type: "INPUT.FOCUS" });
+        expect(api().focused).toBe(true);
+
+        // openOnChange predicate: 1 char stays closed, 2 chars opens
+        t.service.send({ type: "INPUT.CHANGE", value: "a" });
+        expect(api().open).toBe(false);
+        t.service.send({ type: "INPUT.CHANGE", value: "ap" });
+        expect(api().open).toBe(true);
+
+        // single-item clearValue removes only "apple"
+        api().clearValue("apple");
+        expect(api().value).toEqual(["cherry"]);
+        expect(api().hasSelectedItems).toBe(true);
+
+        // syncSelectedItems restores inputValue from selected items
+        api().setInputValue("typed");
+        api().syncSelectedItems();
+        expect(api().inputValue).toBe("Cherry");
+
+        // reposition updates currentPlacement
+        api().reposition({ placement: "top-start" });
+        expect(api().currentPlacement).toBe("top-start");
+
+        // full clearValue clears everything
+        api().clearValue();
+        expect(api().value).toEqual([]);
+        expect(api().hasSelectedItems).toBe(false);
+
+        t.service.send({ type: "INPUT.BLUR" });
+        expect(api().focused).toBe(false);
+        t.service.stop();
+    });
 });

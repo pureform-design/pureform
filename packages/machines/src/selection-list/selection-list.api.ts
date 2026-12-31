@@ -17,6 +17,11 @@ export function createSelectionListApi<T = unknown>(
         label: customIds?.label ?? `listbox:${id}:label`,
         item: (value: string) =>
             customIds?.item?.(value) ?? `listbox:${id}:item:${value}`,
+        itemGroup: (groupId: string) =>
+            customIds?.itemGroup?.(groupId) ?? `listbox:${id}:group:${groupId}`,
+        itemGroupLabel: (groupId: string) =>
+            customIds?.itemGroupLabel?.(groupId) ??
+            `listbox:${id}:group-label:${groupId}`,
     };
 
     const collection = service.prop("collection");
@@ -26,6 +31,8 @@ export function createSelectionListApi<T = unknown>(
 
     return {
         empty: service.computed("empty"),
+        hasSelectedItems: service.computed("hasSelectedItems"),
+        valueAsString: service.computed("valueAsString"),
         focused: service.context.get("focused"),
         disabled,
         multiple: service.computed("multiple"),
@@ -41,8 +48,8 @@ export function createSelectionListApi<T = unknown>(
         setValue(next) {
             service.send({ type: "VALUE.SET", value: next });
         },
-        clearValue() {
-            service.send({ type: "VALUE.CLEAR" });
+        clearValue(target) {
+            service.send({ type: "VALUE.CLEAR", value: target });
         },
         selectValue(target) {
             service.send({ type: "ITEM.SELECT", value: target });
@@ -52,6 +59,18 @@ export function createSelectionListApi<T = unknown>(
         },
         highlightValue(target) {
             service.send({ type: "HIGHLIGHT.SET", value: target });
+        },
+        highlightFirst() {
+            service.send({ type: "HIGHLIGHT.FIRST" });
+        },
+        highlightLast() {
+            service.send({ type: "HIGHLIGHT.LAST" });
+        },
+        highlightNext() {
+            service.send({ type: "HIGHLIGHT.NEXT" });
+        },
+        highlightPrevious() {
+            service.send({ type: "HIGHLIGHT.PREV" });
         },
         clearHighlightedValue() {
             service.send({ type: "HIGHLIGHT.SET", value: null });

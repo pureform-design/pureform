@@ -70,7 +70,6 @@ function RichTooltipSurface(props: RichTooltipProps): ReactNode {
         <Root.View
             {...slot.props("root")}
             {...slot.with("root", presence.props)}
-            role="tooltip"
             style={slot.style("root", { ...s.root, ...presence.style })}
             testID={id("root")}
         >

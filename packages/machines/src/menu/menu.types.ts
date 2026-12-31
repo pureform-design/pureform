@@ -10,8 +10,16 @@ export interface MenuHighlightChangeDetails {
     readonly highlightedValue: string | null;
 }
 
+export interface MenuSelectionModifiers {
+    readonly shiftKey: boolean;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    readonly altKey: boolean;
+}
+
 export interface MenuSelectDetails {
     readonly value: string;
+    readonly modifiers?: MenuSelectionModifiers | undefined;
 }
 
 export interface MenuPoint {
@@ -19,11 +27,31 @@ export interface MenuPoint {
     readonly y: number;
 }
 
+export interface MenuAnchorPointChangeDetails {
+    readonly point: MenuPoint | null;
+}
+
+export interface MenuTriggerValueChangeDetails {
+    readonly value: string | null;
+}
+
+export interface MenuNavigateDetails {
+    readonly value: string;
+    readonly node: HTMLElement;
+    readonly href: string;
+}
+
+export interface MenuItemListenerProps {
+    readonly id: string;
+    readonly onSelect?: (() => void) | undefined;
+}
+
 export interface MenuElementIds {
-    readonly trigger?: string | undefined;
-    readonly contextTrigger?: string | undefined;
+    readonly trigger?: string | ((value: string) => string) | undefined;
+    readonly contextTrigger?: string | ((value: string) => string) | undefined;
     readonly positioner?: string | undefined;
     readonly content?: string | undefined;
+    readonly arrow?: string | undefined;
     readonly item?: ((value: string) => string) | undefined;
     readonly group?: ((id: string) => string) | undefined;
     readonly groupLabel?: ((id: string) => string) | undefined;
@@ -69,11 +97,16 @@ export interface MenuItemGroupLabelProps {
     readonly htmlFor: string;
 }
 
+export interface MenuTriggerProps {
+    readonly value?: string | undefined;
+}
+
 export interface MenuContextTriggerProps {
     readonly value?: string | undefined;
 }
 
 export interface MenuItemState {
+    readonly id: string;
     readonly highlighted: boolean;
     readonly disabled: boolean;
 }
@@ -101,11 +134,29 @@ export type MenuProps = {
     readonly onHighlightChange?:
         | ((details: MenuHighlightChangeDetails) => void)
         | undefined;
+    readonly anchorPoint?: MenuPoint | null | undefined;
+    readonly onAnchorPointChange?:
+        | ((details: MenuAnchorPointChangeDetails) => void)
+        | undefined;
+    readonly triggerValue?: string | null | undefined;
+    readonly defaultTriggerValue?: string | null | undefined;
+    readonly onTriggerValueChange?:
+        | ((details: MenuTriggerValueChangeDetails) => void)
+        | undefined;
     readonly onSelect?: ((details: MenuSelectDetails) => void) | undefined;
+    readonly navigate?: ((details: MenuNavigateDetails) => void) | undefined;
+    readonly initialFocusEl?: (() => unknown) | undefined;
+    readonly finalFocusEl?: (() => unknown) | undefined;
     readonly onEscapeKeyDown?: ((event: MenuDismissEvent) => void) | undefined;
+    readonly onPointerDownOutside?:
+        | ((event: MenuDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?: ((event: MenuDismissEvent) => void) | undefined;
     readonly onInteractOutside?:
         | ((event: MenuDismissEvent) => void)
         | undefined;
+    readonly onRequestDismiss?: ((event: MenuDismissEvent) => void) | undefined;
+    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
     readonly closeOnSelect?: boolean | undefined;
     readonly loopFocus?: boolean | undefined;
     readonly typeahead?: boolean | undefined;
@@ -132,12 +183,17 @@ export type MenuEvent =
     | {
           readonly type: "OPEN";
           readonly highlight?: "first" | "last" | null | undefined;
+          readonly value?: string | undefined;
       }
     | {
           readonly type: "CLOSE";
           readonly restoreFocus?: boolean | undefined;
       }
-    | { readonly type: "TOGGLE" }
+    | { readonly type: "TOGGLE"; readonly value?: string | undefined }
+    | {
+          readonly type: "TRIGGER_VALUE.SET";
+          readonly value: string | null;
+      }
     | {
           readonly type: "CONTEXT_MENU";
           readonly point: MenuPoint;
@@ -159,6 +215,7 @@ export type MenuEvent =
           readonly optionType?: "checkbox" | "radio" | undefined;
           readonly checked?: boolean | undefined;
           readonly onCheckedChange?: ((checked: boolean) => void) | undefined;
+          readonly modifiers?: MenuSelectionModifiers | undefined;
       }
     | { readonly type: "POSITIONING.SET"; readonly placement: Placement }
     | { readonly type: "PARENT.SET"; readonly parent: MenuService | null }
@@ -168,6 +225,7 @@ export type MenuEvent =
 export type MenuContext = {
     highlightedValue: string | null;
     anchorPoint: MenuPoint | null;
+    triggerValue: string | null;
     currentPlacement: Placement;
     skipRestoreFocus: boolean;
     openHighlight: "first" | "last" | null;
@@ -179,6 +237,7 @@ export type MenuRefs = {
     parent: MenuService | null;
     children: Set<MenuService>;
     hoveredItemValue: string | null;
+    itemListeners: Map<string, Set<() => void>>;
 };
 
 export interface MenuSchema extends MachineSchema {
@@ -196,6 +255,7 @@ export interface MenuSchema extends MachineSchema {
         | "setOpenHighlight"
         | "clearHighlight"
         | "setHighlightedValue"
+        | "setTriggerValue"
         | "setAnchorPoint"
         | "clearAnchorPoint"
         | "setCurrentPlacement"
@@ -205,7 +265,7 @@ export interface MenuSchema extends MachineSchema {
         | "addChild"
         | "removeChild"
         | "toggleVisibility";
-    guard: "isOpenControlled";
+    guard: "isOpenControlled" | "isDifferentTriggerValue";
 }
 
 export type MenuMachine = Machine<MenuSchema>;
@@ -217,12 +277,14 @@ export interface MenuApi {
     readonly hasChildren: boolean;
     readonly highlightedValue: string | null;
     readonly anchorPoint: MenuPoint | null;
+    readonly triggerValue: string | null;
     readonly currentPlacement: Placement;
     readonly dir: "ltr" | "rtl";
     readonly triggerId: string;
     readonly contextTriggerId: string;
     readonly positionerId: string;
     readonly contentId: string;
+    readonly arrowId: string;
     readonly itemId: (value: string) => string;
     readonly itemGroupId: (id: string) => string;
     readonly itemGroupLabelId: (id: string) => string;
@@ -234,6 +296,9 @@ export interface MenuApi {
         readonly restoreFocus?: boolean | undefined;
     }) => void;
     readonly setHighlightedValue: (value: string | null) => void;
+    readonly setTriggerValue: (value: string | null) => void;
+    readonly reposition: (options?: Partial<MenuPositioningOptions>) => void;
+    readonly addItemListener: (props: MenuItemListenerProps) => () => void;
     readonly setParent: (parent: MenuService | null) => void;
     readonly setChild: (child: MenuService) => void;
     readonly removeChild: (child: MenuService) => void;

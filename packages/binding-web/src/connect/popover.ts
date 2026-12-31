@@ -5,6 +5,7 @@ import type {
     PopoverApi,
     PopoverPositioningOptions,
     PopoverService,
+    PopoverTriggerProps,
 } from "@pureform/machines/popover";
 import { connect as createPopoverApi } from "@pureform/machines/popover";
 
@@ -26,7 +27,9 @@ export interface PopoverWebApi extends PopoverApi {
     readonly setOpen: (open: boolean, options?: PopoverCloseOptions) => void;
     readonly reposition: (options?: Partial<PopoverPositioningOptions>) => void;
     readonly getAnchorProps: () => Record<string, unknown>;
-    readonly getTriggerProps: () => Record<string, unknown>;
+    readonly getTriggerProps: (
+        props?: PopoverTriggerProps,
+    ) => Record<string, unknown>;
     readonly getIndicatorProps: () => Record<string, unknown>;
     readonly getPositionerProps: () => Record<string, unknown>;
     readonly getContentProps: () => Record<string, unknown>;
@@ -37,10 +40,104 @@ export interface PopoverWebApi extends PopoverApi {
     readonly getCloseTriggerProps: () => Record<string, unknown>;
 }
 
+const PORTALLED_TABBABLE_SELECTOR = [
+    "a[href]",
+    "area[href]",
+    "button:not([disabled])",
+    "input:not([disabled]):not([type='hidden'])",
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    "iframe",
+    "[tabindex]:not([tabindex='-1'])",
+    "[contenteditable='true']",
+].join(",");
+
+function getTabbableElements(root: ParentNode): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>(
+        PORTALLED_TABBABLE_SELECTOR,
+    )) {
+        if (
+            el.hidden ||
+            el.hasAttribute("inert") ||
+            el.tabIndex < 0 ||
+            el.closest("fieldset:disabled")
+        ) {
+            continue;
+        }
+        out.push(el);
+    }
+    return out;
+}
+
+function attachPortalledTabProxy(
+    doc: Document,
+    getTrigger: () => HTMLElement | null,
+    getContent: () => HTMLElement | null,
+    onCloseWithoutRestore: () => void,
+): () => void {
+    const onKeyDown = (event: KeyboardEvent) => {
+        if (
+            event.key !== "Tab" ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+        ) {
+            return;
+        }
+        const trigger = getTrigger();
+        const content = getContent();
+        if (!trigger || !content) return;
+        const active = doc.activeElement as HTMLElement | null;
+
+        if (active === trigger && !event.shiftKey) {
+            const inside = getTabbableElements(content);
+            const target = inside[0] ?? content;
+            event.preventDefault();
+            target.focus();
+            return;
+        }
+
+        if (active && content.contains(active)) {
+            const inside = getTabbableElements(content);
+            if (event.shiftKey) {
+                if (
+                    active === content ||
+                    inside.length === 0 ||
+                    active === inside[0]
+                ) {
+                    event.preventDefault();
+                    trigger.focus();
+                }
+            } else if (
+                inside.length === 0 ||
+                active === inside[inside.length - 1]
+            ) {
+                const all = getTabbableElements(doc.body).filter(
+                    (el) => !content.contains(el),
+                );
+                const triggerIdx = all.indexOf(trigger);
+                const next = triggerIdx >= 0 ? all[triggerIdx + 1] : undefined;
+                if (next) {
+                    event.preventDefault();
+                    onCloseWithoutRestore();
+                    next.focus();
+                }
+            }
+        }
+    };
+
+    doc.addEventListener("keydown", onKeyDown, true);
+    return () => {
+        doc.removeEventListener("keydown", onKeyDown, true);
+    };
+}
+
 interface PopoverController {
     service: PopoverService;
     anchorEl: HTMLElement | null;
     triggerEl: HTMLElement | null;
+    triggerEls: Map<string, HTMLElement>;
     positionerEl: HTMLElement | null;
     contentEl: HTMLElement | null;
     arrowEl: HTMLElement | null;
@@ -51,7 +148,8 @@ interface PopoverController {
     positionCleanup: (() => void) | null;
     connectRetryScheduled: boolean;
     readonly setAnchorEl: (el: HTMLElement | null) => void;
-    readonly setTriggerEl: (el: HTMLElement | null) => void;
+    readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
+    readonly getActiveTriggerEl: () => HTMLElement | null;
     readonly setPositionerEl: (el: HTMLElement | null) => void;
     readonly setContentEl: (el: HTMLElement | null) => void;
     readonly setArrowEl: (el: HTMLElement | null) => void;
@@ -103,6 +201,7 @@ function getController(service: PopoverService): PopoverController {
         return JSON.stringify([
             pos.placement ?? "bottom-start",
             svc.prop("dir"),
+            svc.context.get("triggerValue"),
             pos.strategy,
             pos.gutter,
             pos.offset,
@@ -130,7 +229,7 @@ function getController(service: PopoverService): PopoverController {
         lastPositioningKey = positioningKeyFor(svc, overrides);
         ctrl!.positionCleanup = trackFloatingPosition(
             {
-                getAnchor: () => ctrl!.anchorEl ?? ctrl!.triggerEl,
+                getAnchor: () => ctrl!.anchorEl ?? ctrl!.getActiveTriggerEl(),
                 getPositioner: () => ctrl!.positionerEl,
                 getContent: () => ctrl!.contentEl,
                 getArrow: () => ctrl!.arrowEl,
@@ -159,6 +258,7 @@ function getController(service: PopoverService): PopoverController {
         service,
         anchorEl: null,
         triggerEl: null,
+        triggerEls: new Map(),
         positionerEl: null,
         contentEl: null,
         arrowEl: null,
@@ -173,10 +273,27 @@ function getController(service: PopoverService): PopoverController {
             ctrl!.anchorEl = el;
             ctrl!.sync();
         },
-        setTriggerEl(el) {
+        setTriggerEl(el, value) {
+            if (value !== undefined) {
+                if (el) {
+                    ctrl!.triggerEls.set(value, el);
+                } else {
+                    ctrl!.triggerEls.delete(value);
+                }
+                ctrl!.sync();
+                return;
+            }
             if (ctrl!.triggerEl === el) return;
             ctrl!.triggerEl = el;
             ctrl!.sync();
+        },
+        getActiveTriggerEl() {
+            const tv = ctrl!.service.context.get("triggerValue");
+            if (tv !== null) {
+                const byValue = ctrl!.triggerEls.get(tv);
+                if (byValue) return byValue;
+            }
+            return ctrl!.triggerEl;
         },
         setPositionerEl(el) {
             if (ctrl!.positionerEl === el) return;
@@ -253,15 +370,27 @@ function getController(service: PopoverService): PopoverController {
             cleanups.push(
                 registerOverlayLayer(doc, {
                     getContent: () => ctrl!.contentEl,
-                    getExcludeElements: () => [ctrl!.triggerEl, ctrl!.anchorEl],
+                    getExcludeElements: () => [
+                        ctrl!.triggerEl,
+                        ctrl!.anchorEl,
+                        ...ctrl!.triggerEls.values(),
+                    ],
+                    getPersistentElements: () =>
+                        ctrl!.service.prop("persistentElements"),
                     closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside"),
                     blockOutsidePointer: () => ctrl!.service.prop("modal"),
                     onEscapeKeyDown: (event) =>
                         ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    onPointerDownOutside: (event) =>
+                        ctrl!.service.prop("onPointerDownOutside")?.(event),
+                    onFocusOutside: (event) =>
+                        ctrl!.service.prop("onFocusOutside")?.(event),
                     onInteractOutside: (event) =>
                         ctrl!.service.prop("onInteractOutside")?.(event),
+                    onRequestDismiss: (event) =>
+                        ctrl!.service.prop("onRequestDismiss")?.(event),
                     onDismiss: () => {
                         ctrl!.service.send({ type: "CLOSE" });
                         ctrl!.sync();
@@ -274,6 +403,22 @@ function getController(service: PopoverService): PopoverController {
                 cleanups.push(lockBodyScroll(doc));
                 const container = ctrl!.positionerEl ?? content;
                 cleanups.push(hideBackgroundElements(container));
+            } else if (svc.prop("portalled")) {
+                cleanups.push(
+                    attachPortalledTabProxy(
+                        doc,
+                        () => ctrl!.getActiveTriggerEl(),
+                        () => ctrl!.contentEl,
+                        () => {
+                            ctrl!.skipRestoreFocusOnce = true;
+                            ctrl!.service.send({
+                                type: "CLOSE",
+                                restoreFocus: false,
+                            });
+                            ctrl!.sync();
+                        },
+                    ),
+                );
             }
 
             cleanups.push(
@@ -292,7 +437,7 @@ function getController(service: PopoverService): PopoverController {
                         }
                         return ctrl!.service.prop("restoreFocus");
                     },
-                    fallbackRestoreEl: () => ctrl!.triggerEl,
+                    fallbackRestoreEl: () => ctrl!.getActiveTriggerEl(),
                 }),
             );
 
@@ -316,7 +461,17 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
     const ids = service.prop("ids");
 
     const anchorId = ids?.anchor ?? `popover:${id}:anchor`;
-    const triggerId = ids?.trigger ?? `popover:${id}:trigger`;
+    const resolveTriggerId = (value?: string) => {
+        if (typeof ids?.trigger === "function") {
+            return ids.trigger(value ?? "");
+        }
+        if (value !== undefined) {
+            return ids?.trigger
+                ? `${ids.trigger}:${value}`
+                : `popover:${id}:trigger:${value}`;
+        }
+        return ids?.trigger ?? `popover:${id}:trigger`;
+    };
     const positionerId = ids?.positioner ?? `popover:${id}:positioner`;
     const contentId = ids?.content ?? `popover:${id}:content`;
     const titleId = ids?.title ?? `popover:${id}:title`;
@@ -368,22 +523,29 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
             };
         },
 
-        getTriggerProps() {
+        getTriggerProps(props?: PopoverTriggerProps) {
+            const value = props?.value;
+            const current =
+                value === undefined
+                    ? api.open
+                    : api.open && api.triggerValue === value;
             return {
-                id: triggerId,
+                id: resolveTriggerId(value),
                 type: "button",
                 "aria-haspopup": "dialog",
-                "aria-expanded": api.open ? "true" : "false",
+                "aria-expanded": current ? "true" : "false",
                 "aria-controls": contentId,
-                "data-state": dataState,
+                "data-state": current ? "open" : "closed",
+                "data-current": current ? "" : undefined,
+                "data-value": value,
                 "data-placement": placement,
                 "data-scope": "popover",
                 "data-part": "trigger",
                 onClick() {
-                    service.send({ type: "TOGGLE" });
+                    service.send({ type: "TOGGLE", value });
                     ctrl.sync();
                 },
-                ref: ctrl.setTriggerEl,
+                ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),
             };
         },
 
@@ -473,9 +635,11 @@ export function connectPopoverWeb(service: PopoverService): PopoverWebApi {
         },
 
         getCloseTriggerProps() {
+            const closeLabel = service.prop("translations")?.closeTriggerLabel;
             return {
                 id: closeTriggerId,
                 type: "button",
+                "aria-label": closeLabel,
                 "data-scope": "popover",
                 "data-part": "close-trigger",
                 onClick() {

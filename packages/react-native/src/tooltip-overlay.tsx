@@ -7,6 +7,7 @@
 import type { ChangeDetails, OverlayPositioning } from "@pureform/binding-core";
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import { useMachine } from "@pureform/fsm-react-native";
+import * as hoverCard from "@pureform/machines/hover-card";
 import * as tooltip from "@pureform/machines/tooltip";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
@@ -78,16 +79,25 @@ export interface TooltipBehaviorProps {
 // What showed it: the pointer resting, keyboard focus, or a long press.
 type Cause = "pointer" | "focus" | "longPress";
 
-function TooltipOverlay<S extends object>({
+interface OverlayMachineAdapter {
+    readonly open: boolean;
+    readonly setOpen: (next: boolean) => void;
+    readonly describeTrigger: boolean;
+}
+
+function TooltipOverlayBody<S extends object>({
     surface: Surface,
     interactiveByDefault,
+    machine: { open, setOpen, describeTrigger },
     ...props
-}: TooltipHostProps<S>): ReactNode {
+}: TooltipHostProps<S> & {
+    readonly machine: OverlayMachineAdapter;
+}): ReactNode {
     const {
         trigger,
         open: _open,
-        defaultOpen,
-        onOpenChange,
+        defaultOpen: _defaultOpen,
+        onOpenChange: _onOpenChange,
         openDelay = 400,
         closeDelay = 150,
         disabled = false,
@@ -99,38 +109,6 @@ function TooltipOverlay<S extends object>({
     } = props;
     const interactive = props.interactive ?? interactiveByDefault;
     const engine = useEngine();
-    const machineId = useId();
-    const service = useMachine(tooltip.machine, {
-        id: machineId,
-        open: props.open,
-        defaultOpen: defaultOpen ?? false,
-        openDelay,
-        closeDelay,
-        disabled,
-        interactive,
-        closeOnEscape,
-        closeOnClick,
-        onOpenChange,
-    });
-    const api = tooltip.createApi(service);
-    const open = api.open;
-    const setOpen = useStableCallback((next: boolean) => {
-        if (service.getStatus() === "NotStarted") {
-            service.start();
-        }
-        api.setOpen(next);
-    });
-    const prevDisabled = useRef(disabled);
-    useEffect(() => {
-        const wasDisabled = prevDisabled.current;
-        prevDisabled.current = disabled;
-        if (wasDisabled && !disabled && props.open === true && !api.open) {
-            if (service.getStatus() === "NotStarted") {
-                service.start();
-            }
-            service.send({ type: "CONTROLLED.OPEN" });
-        }
-    }, [disabled, props.open, api.open, service]);
     const source = useInteractionSource();
     const anchor = useAnchor(source);
     const [cause, setCause] = useState<Cause>();
@@ -202,7 +180,7 @@ function TooltipOverlay<S extends object>({
     const given: TooltipTriggerProps = {
         interactionSource: source,
         onLongPress,
-        ...(shown ? { "aria-describedby": id } : {}),
+        ...(describeTrigger && shown ? { "aria-describedby": id } : {}),
     };
     const content = (placed: Placed | undefined) => (
         <engine.View
@@ -266,6 +244,107 @@ function TooltipOverlay<S extends object>({
     );
 }
 
+function PlainTooltipOverlay<S extends object>(
+    props: TooltipHostProps<S>,
+): ReactNode {
+    const {
+        defaultOpen,
+        onOpenChange,
+        openDelay = 400,
+        closeDelay = 150,
+        disabled = false,
+        closeOnEscape = true,
+        closeOnClick = true,
+    } = props;
+    const interactive = props.interactive ?? props.interactiveByDefault;
+    const machineId = useId();
+    const service = useMachine(tooltip.machine, {
+        id: machineId,
+        open: props.open,
+        defaultOpen: defaultOpen ?? false,
+        openDelay,
+        closeDelay,
+        disabled,
+        interactive,
+        closeOnEscape,
+        closeOnClick,
+        onOpenChange,
+    });
+    const api = tooltip.createApi(service);
+    const setOpen = useStableCallback((next: boolean) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+        api.setOpen(next);
+    });
+    const prevDisabled = useRef(disabled);
+    useEffect(() => {
+        const wasDisabled = prevDisabled.current;
+        prevDisabled.current = disabled;
+        if (wasDisabled && !disabled && props.open === true && !api.open) {
+            if (service.getStatus() === "NotStarted") {
+                service.start();
+            }
+            service.send({ type: "CONTROLLED.OPEN" });
+        }
+    }, [disabled, props.open, api.open, service]);
+    return (
+        <TooltipOverlayBody
+            {...props}
+            machine={{ open: api.open, setOpen, describeTrigger: true }}
+        />
+    );
+}
+
+function HoverCardOverlay<S extends object>(
+    props: TooltipHostProps<S>,
+): ReactNode {
+    const {
+        defaultOpen,
+        onOpenChange,
+        openDelay = 400,
+        closeDelay = 150,
+        disabled = false,
+        closeOnEscape = true,
+    } = props;
+    const machineId = useId();
+    const service = useMachine(hoverCard.machine, {
+        id: machineId,
+        open: props.open,
+        defaultOpen: defaultOpen ?? false,
+        openDelay,
+        closeDelay,
+        disabled,
+        closeOnEscape,
+        closeOnInteractOutside: true,
+        onOpenChange,
+    });
+    const api = hoverCard.createApi(service);
+    const setOpen = useStableCallback((next: boolean) => {
+        if (service.getStatus() === "NotStarted") {
+            service.start();
+        }
+        api.setOpen(next);
+    });
+    const prevDisabled = useRef(disabled);
+    useEffect(() => {
+        const wasDisabled = prevDisabled.current;
+        prevDisabled.current = disabled;
+        if (wasDisabled && !disabled && props.open === true && !api.open) {
+            if (service.getStatus() === "NotStarted") {
+                service.start();
+            }
+            service.send({ type: "CONTROLLED.OPEN" });
+        }
+    }, [disabled, props.open, api.open, service]);
+    return (
+        <TooltipOverlayBody
+            {...props}
+            machine={{ open: api.open, setOpen, describeTrigger: false }}
+        />
+    );
+}
+
 /** What the host takes: the overlay's props, the surface component, and the rest, which it gives
  *  the surface. */
 export type TooltipHostProps<S extends object> = TooltipBehaviorProps &
@@ -279,9 +358,12 @@ export function TooltipHost<S extends object>(
     props: TooltipHostProps<S>,
 ): ReactNode {
     const { surface: Surface, interactiveByDefault: _, ...rest } = props;
-    return props.trigger === undefined ? (
-        <Surface {...(rest as unknown as S)} />
+    if (props.trigger === undefined) {
+        return <Surface {...(rest as unknown as S)} />;
+    }
+    return props.interactiveByDefault ? (
+        <HoverCardOverlay {...props} />
     ) : (
-        <TooltipOverlay {...props} />
+        <PlainTooltipOverlay {...props} />
     );
 }

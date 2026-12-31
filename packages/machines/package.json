@@ -66,6 +66,10 @@
             "types": "./dist/tooltip.d.ts",
             "import": "./dist/tooltip.mjs"
         },
+        "./hover-card": {
+            "types": "./dist/hover-card/index.d.ts",
+            "import": "./dist/hover-card.mjs"
+        },
         "./presence": {
             "types": "./dist/presence.d.ts",
             "import": "./dist/presence.mjs"

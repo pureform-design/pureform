@@ -15,6 +15,7 @@ interface PresenceTracker {
     node: HTMLElement | null;
     prevAnimationName: string;
     lastState: string;
+    enterCleanup: (() => void) | null;
     exitCleanup: (() => void) | null;
     nodeCleanup: (() => void) | null;
     sync(service: PresenceService): void;
@@ -22,16 +23,24 @@ interface PresenceTracker {
 
 const trackers = new WeakMap<object, PresenceTracker>();
 
-function getAnimationName(node: HTMLElement): string {
+function getStyles(node: HTMLElement): CSSStyleDeclaration | null {
     const win = node.ownerDocument.defaultView;
-    if (!win || typeof win.getComputedStyle !== "function") return "none";
-    return win.getComputedStyle(node).animationName || "none";
+    if (!win || typeof win.getComputedStyle !== "function") return null;
+    return win.getComputedStyle(node);
 }
 
-function getComputedDisplay(node: HTMLElement): string {
-    const win = node.ownerDocument.defaultView;
-    if (!win || typeof win.getComputedStyle !== "function") return "";
-    return win.getComputedStyle(node).display;
+function getAnimationName(node: HTMLElement): string {
+    return getStyles(node)?.animationName || "none";
+}
+
+function isZeroDuration(duration: string | undefined): boolean {
+    if (!duration) return false;
+    const parts = duration
+        .split(",")
+        .map((d) => d.trim())
+        .filter((d) => d !== "");
+    if (parts.length === 0) return false;
+    return parts.every((d) => parseFloat(d) === 0);
 }
 
 function splitAnimationNames(name: string): string[] {
@@ -39,6 +48,104 @@ function splitAnimationNames(name: string): string[] {
         .split(",")
         .map((n) => n.trim())
         .filter((n) => n !== "" && n !== "none");
+}
+
+function hasRunningAnimation(node: HTMLElement, exitNames: string[]): boolean {
+    // Assume running when the Web Animations API is unavailable (e.g. jsdom).
+    if (typeof node.getAnimations !== "function") return true;
+    return node.getAnimations().some((animation) => {
+        const name = (animation as CSSAnimation).animationName;
+        return (
+            animation.playState === "running" &&
+            (name == null || exitNames.includes(name))
+        );
+    });
+}
+
+function hasRunningCssAnimation(node: HTMLElement): boolean {
+    if (typeof node.getAnimations !== "function") return false;
+    return node
+        .getAnimations()
+        .some(
+            (animation) =>
+                "animationName" in animation &&
+                animation.playState === "running",
+        );
+}
+
+function dispatchExitComplete(node: HTMLElement | null): void {
+    if (!node) return;
+    const win = node.ownerDocument.defaultView;
+    const CustomEventCtor = win?.CustomEvent ?? globalThis.CustomEvent;
+    if (typeof CustomEventCtor !== "function") return;
+    node.dispatchEvent(new CustomEventCtor("exitcomplete", { bubbles: false }));
+}
+
+function scheduleRaf(node: HTMLElement, fn: () => void): () => void {
+    const win = node.ownerDocument.defaultView;
+    if (win && typeof win.requestAnimationFrame === "function") {
+        const frame = win.requestAnimationFrame(fn);
+        return () => win.cancelAnimationFrame(frame);
+    }
+    const timer = setTimeout(fn, 0);
+    return () => clearTimeout(timer);
+}
+
+function attachEnterTracking(
+    service: PresenceService,
+    tracker: PresenceTracker,
+): void {
+    tracker.enterCleanup?.();
+    tracker.enterCleanup = null;
+
+    if (!service.prop("onEnterComplete") || !service.context.get("initial")) {
+        return;
+    }
+
+    const node = tracker.node;
+    if (!node) return;
+
+    let listenerCleanup: (() => void) | null = null;
+    const cancelRaf = scheduleRaf(node, () => {
+        if (!service.prop("present") || tracker.node !== node) return;
+        const styles = getStyles(node);
+        const animName = styles?.animationName || "none";
+        const enterNames = splitAnimationNames(animName);
+
+        if (
+            enterNames.length === 0 ||
+            styles?.display === "none" ||
+            isZeroDuration(styles?.animationDuration) ||
+            !hasRunningAnimation(node, enterNames)
+        ) {
+            service.send({ type: "ENTER.COMPLETE" });
+            return;
+        }
+
+        const ended = new Set<string>();
+        const onEnd = (event: AnimationEvent) => {
+            const target = event.composedPath?.()[0] ?? event.target;
+            if (target !== node || !service.prop("present")) return;
+            if (!enterNames.includes(event.animationName)) return;
+            ended.add(event.animationName);
+            if (enterNames.every((name) => ended.has(name))) {
+                listenerCleanup?.();
+                listenerCleanup = null;
+                service.send({ type: "ENTER.COMPLETE" });
+            }
+        };
+
+        node.addEventListener("animationend", onEnd);
+        listenerCleanup = () => {
+            node.removeEventListener("animationend", onEnd);
+        };
+    });
+
+    tracker.enterCleanup = () => {
+        cancelRaf();
+        listenerCleanup?.();
+        listenerCleanup = null;
+    };
 }
 
 function attachExitTracking(
@@ -54,16 +161,35 @@ function attachExitTracking(
         return;
     }
 
-    const currentAnim = getAnimationName(node);
-    const display = getComputedDisplay(node);
+    let finished = false;
+    let cancelRaf: (() => void) | null = null;
+
+    const finishExit = () => {
+        if (finished) return;
+        finished = true;
+        cancelRaf?.();
+        cancelRaf = null;
+        dispatchExitComplete(node);
+        service.send({ type: "UNMOUNT" });
+    };
+
+    if (node.ownerDocument.visibilityState === "hidden") {
+        finishExit();
+        return;
+    }
+
+    const styles = getStyles(node);
+    const currentAnim = styles?.animationName || "none";
+    const display = styles?.display ?? "";
     const exitNames = splitAnimationNames(currentAnim);
 
     if (
         exitNames.length === 0 ||
         display === "none" ||
+        isZeroDuration(styles?.animationDuration) ||
         currentAnim === tracker.prevAnimationName
     ) {
-        service.send({ type: "UNMOUNT" });
+        finishExit();
         return;
     }
 
@@ -91,20 +217,46 @@ function attachExitTracking(
         }
         ended.add(event.animationName);
         if (exitNames.every((name) => ended.has(name))) {
-            service.send({ type: "UNMOUNT" });
+            finishExit();
         }
     };
 
     const onCancel = (event: AnimationEvent) => {
-        if (isExitingAnimation(event)) {
-            service.send({ type: "UNMOUNT" });
+        if (isExitingAnimation(event) && !hasRunningCssAnimation(node)) {
+            finishExit();
         }
     };
 
     node.addEventListener("animationend", onEnd);
     node.addEventListener("animationcancel", onCancel);
 
+    // On the next frame, confirm an exit animation is actually running (handles
+    // missing @keyframes, reduced-motion overrides, or animations that never started).
+    cancelRaf = scheduleRaf(node, () => {
+        if (
+            finished ||
+            service.state.get() !== "unmountSuspended" ||
+            service.prop("present") ||
+            tracker.node !== node
+        ) {
+            return;
+        }
+        const nextStyles = getStyles(node);
+        const nextAnim = nextStyles?.animationName || "none";
+        const nextNames = splitAnimationNames(nextAnim);
+        if (
+            nextNames.length === 0 ||
+            nextStyles?.display === "none" ||
+            isZeroDuration(nextStyles?.animationDuration) ||
+            !hasRunningAnimation(node, nextNames)
+        ) {
+            finishExit();
+        }
+    });
+
     tracker.exitCleanup = () => {
+        cancelRaf?.();
+        cancelRaf = null;
         node.removeEventListener("animationend", onEnd);
         node.removeEventListener("animationcancel", onCancel);
         queueMicrotask(() => {
@@ -125,6 +277,7 @@ function getTracker(service: PresenceService): PresenceTracker {
         node: null,
         prevAnimationName: "none",
         lastState: service.state.get(),
+        enterCleanup: null,
         exitCleanup: null,
         nodeCleanup: null,
         sync(svc: PresenceService) {
@@ -134,14 +287,22 @@ function getTracker(service: PresenceService): PresenceTracker {
             tracker!.lastState = nextState;
 
             if (nextState === "unmountSuspended") {
+                tracker!.enterCleanup?.();
+                tracker!.enterCleanup = null;
                 attachExitTracking(svc, tracker!);
             } else {
                 tracker!.exitCleanup?.();
                 tracker!.exitCleanup = null;
-                if (nextState === "mounted" && tracker!.node) {
-                    tracker!.prevAnimationName = getAnimationName(
-                        tracker!.node,
-                    );
+                if (nextState === "mounted") {
+                    if (tracker!.node) {
+                        tracker!.prevAnimationName = getAnimationName(
+                            tracker!.node,
+                        );
+                        attachEnterTracking(svc, tracker!);
+                    }
+                } else {
+                    tracker!.enterCleanup?.();
+                    tracker!.enterCleanup = null;
                 }
             }
         },
@@ -162,6 +323,8 @@ export function connectPresenceWeb(service: PresenceService): PresenceWebApi {
             if (tracker.node === node) return;
             tracker.nodeCleanup?.();
             tracker.nodeCleanup = null;
+            tracker.enterCleanup?.();
+            tracker.enterCleanup = null;
             tracker.exitCleanup?.();
             tracker.exitCleanup = null;
             tracker.node = node;
@@ -183,6 +346,8 @@ export function connectPresenceWeb(service: PresenceService): PresenceWebApi {
 
             if (service.state.get() === "unmountSuspended") {
                 attachExitTracking(service, tracker);
+            } else if (service.state.get() === "mounted") {
+                attachEnterTracking(service, tracker);
             }
         },
     };

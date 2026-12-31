@@ -6,18 +6,39 @@
 
 import { compositeTestIds } from "@pureform/anatomy";
 
+import { animationsDone } from "../animations";
 import type { ActOptions, ComponentCase } from "../types";
 import { userEvent } from "../user-event";
-import { overlayParts, tooltipRead } from "./overlay";
+import { leavingOnWeb, overlayParts, visible } from "./overlay";
 
 const ids = compositeTestIds.richTooltip;
-const { trigger, placed, shown, overlay } = overlayParts(ids, {
+const { trigger, overlay } = overlayParts(ids, {
     role: "tooltip",
     name: "Save",
 });
 
-/** Whether it's open: shown, and the trigger described by it. */
-const read = tooltipRead({ trigger, shown });
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/** Hover-card backed RichTooltip intentionally omits `role="tooltip"` and `aria-describedby`
+ *  so interactive actions inside the card remain accessible. */
+const shown = (host: HTMLElement): boolean => {
+    const nodes = host.ownerDocument.body.querySelectorAll<HTMLElement>(
+        `[data-testid="${ids.content}"]`,
+    );
+    return Array.from(nodes).some((el) => visible(el) && !leavingOnWeb(el));
+};
+
+const placed = async (host: HTMLElement) => {
+    for (let i = 0; i < 3; i++) await frame();
+    if (shown(host)) {
+        await frame();
+        await frame();
+        await animationsDone();
+    }
+};
+
+/** Whether it's open: content surface is drawn and visible. */
+const read = (host: HTMLElement): boolean => shown(host);
 
 /** Keyboard focus reaches the trigger: a key press makes the keyboard the input, then the trigger
  *  takes focus. */

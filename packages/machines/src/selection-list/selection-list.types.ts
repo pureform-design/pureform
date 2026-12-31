@@ -10,11 +10,18 @@ export interface SelectionListElementIds {
     readonly content?: string | undefined;
     readonly label?: string | undefined;
     readonly item?: ((value: string) => string) | undefined;
+    readonly itemGroup?: ((id: string) => string) | undefined;
+    readonly itemGroupLabel?: ((id: string) => string) | undefined;
 }
 
 export interface ValueChangeDetails<T = unknown> {
     readonly value: string[];
     readonly items: T[];
+}
+
+export interface SelectionDetails<T = unknown> {
+    readonly value: string;
+    readonly item: T;
 }
 
 export interface HighlightChangeDetails<T = unknown> {
@@ -32,6 +39,7 @@ export type SelectionListProps<T = unknown> = {
     readonly onValueChange?:
         | ((details: ValueChangeDetails<T>) => void)
         | undefined;
+    readonly onSelect?: ((details: SelectionDetails<T>) => void) | undefined;
     readonly highlightedValue?: string | null | undefined;
     readonly defaultHighlightedValue?: string | null | undefined;
     readonly onHighlightChange?:
@@ -44,6 +52,7 @@ export type SelectionListProps<T = unknown> = {
     readonly orientation?: Orientation | undefined;
     readonly typeahead?: boolean | undefined;
     readonly selectOnHighlight?: boolean | undefined;
+    readonly highlightOnHover?: boolean | undefined;
     readonly disallowSelectAll?: boolean | undefined;
 };
 
@@ -56,6 +65,7 @@ export type ResolvedSelectionListProps<T = unknown> = SelectionListProps<T> & {
     readonly orientation: Orientation;
     readonly typeahead: boolean;
     readonly selectOnHighlight: boolean;
+    readonly highlightOnHover: boolean;
     readonly disallowSelectAll: boolean;
 };
 
@@ -68,6 +78,8 @@ export type SelectionListContext = {
 export type SelectionListComputed<T = unknown> = {
     readonly empty: boolean;
     readonly multiple: boolean;
+    readonly hasSelectedItems: boolean;
+    readonly valueAsString: string;
     readonly selectedItems: readonly T[];
     readonly highlightedItem: T | null;
 };
@@ -96,7 +108,7 @@ export type SelectionListEvent =
           readonly shiftKey?: boolean | undefined;
       }
     | { readonly type: "VALUE.SET"; readonly value: readonly string[] }
-    | { readonly type: "VALUE.CLEAR" }
+    | { readonly type: "VALUE.CLEAR"; readonly value?: string | undefined }
     | { readonly type: "VALUE.SELECT_ALL" };
 
 export interface SelectionListSchema<T = unknown> extends MachineSchema {
@@ -126,6 +138,8 @@ export interface SelectionListItemState {
 
 export interface SelectionListApi<T = unknown> {
     readonly empty: boolean;
+    readonly hasSelectedItems: boolean;
+    readonly valueAsString: string;
     readonly focused: boolean;
     readonly disabled: boolean;
     readonly multiple: boolean;
@@ -141,12 +155,18 @@ export interface SelectionListApi<T = unknown> {
         readonly content: string;
         readonly label: string;
         item(value: string): string;
+        itemGroup(id: string): string;
+        itemGroupLabel(id: string): string;
     };
     setValue(value: readonly string[]): void;
-    clearValue(): void;
+    clearValue(value?: string): void;
     selectValue(value: string): void;
     selectAll(): void;
     highlightValue(value: string | null): void;
+    highlightFirst(): void;
+    highlightLast(): void;
+    highlightNext(): void;
+    highlightPrevious(): void;
     clearHighlightedValue(): void;
     getItemState(props: SelectionListItemProps<T>): SelectionListItemState;
 }

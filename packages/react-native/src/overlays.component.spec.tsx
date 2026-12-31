@@ -1275,8 +1275,11 @@ it("shows a rich tooltip's parts open, interactive by default", async () => {
         />,
     );
     await settle(400);
-    const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const tip = document.querySelector<HTMLElement>(
+        '[data-testid="pf-rich-tooltip-content"]',
+    )!;
     expect(tip).not.toBeNull();
+    expect(tip.getAttribute("role")).toBeNull();
     for (const part of ["subhead", "supporting-text", "actions"]) {
         expect(
             tip.querySelector(`[data-testid="pf-rich-tooltip-${part}"]`),
@@ -1334,7 +1337,9 @@ it("draws a caret inside the surface on Popover, Tooltip, and RichTooltip when g
         />,
     );
     await settle(400);
-    const richTip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const richTip = document.querySelector<HTMLElement>(
+        '[data-testid="pf-rich-tooltip-content"]',
+    )!;
     const richCaret = richTip.querySelector<HTMLElement>(
         '[data-testid="pf-rich-tooltip-caret"]',
     )!;

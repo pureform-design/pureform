@@ -14,6 +14,7 @@ import {
 } from "./item-interaction";
 import type { OverlayPlacement } from "./overlay-dom";
 import {
+    getArrowTipStyle,
     manageOverlayFocus,
     registerOverlayLayer,
     trackFloatingPosition,
@@ -21,14 +22,154 @@ import {
 
 const identityNormalize: WebNormalizeProps = (props) => props;
 
+export interface MenuPolygonRect {
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+    readonly bottom: number;
+}
+
+/** Ray-casting point-in-polygon check used for submenu pointer-intent safe triangles. */
+export function isPointInPolygon(
+    polygon: readonly menu.Point[],
+    point: menu.Point,
+): boolean {
+    if (polygon.length < 3) return false;
+    const { x, y } = point;
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i]!.x;
+        const yi = polygon[i]!.y;
+        const xj = polygon[j]!.x;
+        const yj = polygon[j]!.y;
+        const intersect =
+            yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+        if (intersect) inside = !inside;
+    }
+    return inside;
+}
+
+/** Builds a safe-triangle intent polygon from a pointer origin to an open submenu rect. */
+export function getIntentPolygon(
+    pointer: menu.Point,
+    submenuRect: MenuPolygonRect,
+    placement?: string,
+): readonly menu.Point[] {
+    const { left, right, top, bottom } = submenuRect;
+    const side = placement?.split("-")[0];
+
+    if (
+        (side === "right" && pointer.x <= left) ||
+        (!side && pointer.x <= left)
+    ) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: left, y: top },
+            { x: right, y: top },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+        ];
+    }
+
+    if (
+        (side === "left" && pointer.x >= right) ||
+        (!side && pointer.x >= right)
+    ) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+            { x: left, y: top },
+            { x: right, y: top },
+        ];
+    }
+
+    if (
+        (side === "bottom" && pointer.y <= top) ||
+        (!side && pointer.y <= top)
+    ) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: right, y: top },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+            { x: left, y: top },
+        ];
+    }
+
+    if (
+        (side === "top" && pointer.y >= bottom) ||
+        (!side && pointer.y >= bottom)
+    ) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: left, y: bottom },
+            { x: left, y: top },
+            { x: right, y: top },
+            { x: right, y: bottom },
+        ];
+    }
+
+    // Fallback when placement doesn't match relative geometry or pointer is inside rect
+    if (pointer.x <= left) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: left, y: top },
+            { x: right, y: top },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+        ];
+    }
+    if (pointer.x >= right) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+            { x: left, y: top },
+            { x: right, y: top },
+        ];
+    }
+    if (pointer.y <= top) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: right, y: top },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+            { x: left, y: top },
+        ];
+    }
+    if (pointer.y >= bottom) {
+        return [
+            { x: pointer.x, y: pointer.y },
+            { x: left, y: bottom },
+            { x: left, y: top },
+            { x: right, y: top },
+            { x: right, y: bottom },
+        ];
+    }
+
+    return [
+        { x: left, y: top },
+        { x: right, y: top },
+        { x: right, y: bottom },
+        { x: left, y: bottom },
+    ];
+}
+
 export interface MenuWebApi extends menu.Api {
     readonly service: menu.Service;
-    readonly getTriggerProps: () => Record<string, unknown> & { id: string };
+    readonly getTriggerProps: (
+        props?: menu.TriggerProps,
+    ) => Record<string, unknown> & { id: string };
     readonly getContextTriggerProps: (
         props?: menu.ContextTriggerProps,
     ) => Record<string, unknown> & { id: string };
+    readonly getIndicatorProps: () => Record<string, unknown>;
     readonly getPositionerProps: () => Record<string, unknown> & { id: string };
     readonly getContentProps: () => Record<string, unknown> & { id: string };
+    readonly getArrowProps: () => Record<string, unknown>;
+    readonly getArrowTipProps: () => Record<string, unknown>;
+    readonly getSeparatorProps: () => Record<string, unknown>;
     readonly getItemGroupProps: (
         props: menu.ItemGroupProps,
     ) => Record<string, unknown>;
@@ -39,6 +180,12 @@ export interface MenuWebApi extends menu.Api {
     readonly getOptionItemProps: (
         props: menu.OptionItemProps,
     ) => Record<string, unknown>;
+    readonly getItemIndicatorProps: (
+        props: menu.OptionItemProps | menu.ItemProps,
+    ) => Record<string, unknown>;
+    readonly getItemTextProps: (
+        props: menu.OptionItemProps | menu.ItemProps,
+    ) => Record<string, unknown>;
     readonly getTriggerItemProps: (
         childApi: MenuWebApi,
     ) => Record<string, unknown>;
@@ -47,9 +194,12 @@ export interface MenuWebApi extends menu.Api {
 interface MenuController {
     service: menu.Service;
     triggerEl: HTMLElement | null;
+    triggerEls: Map<string, HTMLElement>;
     contextTriggerEl: HTMLElement | null;
+    contextTriggerEls: Map<string, HTMLElement>;
     positionerEl: HTMLElement | null;
     contentEl: HTMLElement | null;
+    arrowEl: HTMLElement | null;
     skipRestoreFocusOnce: boolean;
     activeCleanup: (() => void) | null;
     positionCleanup: (() => void) | null;
@@ -57,11 +207,20 @@ interface MenuController {
     longPressTimer: ReturnType<typeof setTimeout> | null;
     typeaheadBuffer: string;
     typeaheadTimer: ReturnType<typeof setTimeout> | null;
-    readonly setTriggerEl: (el: HTMLElement | null) => void;
-    readonly setContextTriggerEl: (el: HTMLElement | null) => void;
+    intentPolygon: readonly menu.Point[] | null;
+    intentSubmenu: menu.Service | null;
+    readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
+    readonly setContextTriggerEl: (
+        el: HTMLElement | null,
+        value?: string,
+    ) => void;
+    readonly getActiveTriggerEl: () => HTMLElement | null;
+    readonly getActiveContextTriggerEl: () => HTMLElement | null;
     readonly setPositionerEl: (el: HTMLElement | null) => void;
     readonly setContentEl: (el: HTMLElement | null) => void;
+    readonly setArrowEl: (el: HTMLElement | null) => void;
     sync(): void;
+    reposition(overrides?: Partial<menu.PositioningOptions>): void;
 }
 
 const controllers = new WeakMap<object, MenuController>();
@@ -132,12 +291,19 @@ function getController(service: menu.Service): MenuController {
         return ctrl;
     }
 
-    const positioningKeyFor = (svc: menu.Service): string => {
-        const pos = svc.prop("positioning");
+    const positioningKeyFor = (
+        svc: menu.Service,
+        overrides?: Partial<menu.PositioningOptions>,
+    ): string => {
+        const pos = {
+            ...svc.prop("positioning"),
+            ...overrides,
+        };
         const point = svc.context.get("anchorPoint");
         return JSON.stringify([
             pos.placement ?? "bottom-start",
             svc.prop("dir"),
+            svc.context.get("triggerValue"),
             pos.strategy,
             pos.gutter,
             pos.offset,
@@ -151,14 +317,14 @@ function getController(service: menu.Service): MenuController {
 
     let lastPositioningKey: string | null = null;
 
-    const startPositioning = () => {
+    const startPositioning = (overrides?: Partial<menu.PositioningOptions>) => {
         const svc = ctrl!.service;
         ctrl!.positionCleanup?.();
         ctrl!.positionCleanup = null;
         lastPositioningKey = null;
         if (!svc.state.hasTag("open")) return;
         const point = svc.context.get("anchorPoint");
-        lastPositioningKey = positioningKeyFor(svc);
+        lastPositioningKey = positioningKeyFor(svc, overrides);
         if (point && ctrl!.positionerEl) {
             const posEl = ctrl!.positionerEl;
             applyAnchorPointPosition(posEl, point);
@@ -168,12 +334,18 @@ function getController(service: menu.Service): MenuController {
             ctrl!.positionCleanup = () => cancelAnimationFrame(raf);
             return;
         }
-        const pos = svc.prop("positioning");
+        const pos = {
+            ...svc.prop("positioning"),
+            ...overrides,
+        };
         ctrl!.positionCleanup = trackFloatingPosition(
             {
-                getAnchor: () => ctrl!.triggerEl ?? ctrl!.contextTriggerEl,
+                getAnchor: () =>
+                    ctrl!.getActiveTriggerEl() ??
+                    ctrl!.getActiveContextTriggerEl(),
                 getPositioner: () => ctrl!.positionerEl,
                 getContent: () => ctrl!.contentEl,
+                getArrow: () => ctrl!.arrowEl,
                 onPlacementChange(placement: OverlayPlacement) {
                     ctrl!.service.send({
                         type: "POSITIONING.SET",
@@ -198,9 +370,12 @@ function getController(service: menu.Service): MenuController {
     ctrl = {
         service,
         triggerEl: null,
+        triggerEls: new Map(),
         contextTriggerEl: null,
+        contextTriggerEls: new Map(),
         positionerEl: null,
         contentEl: null,
+        arrowEl: null,
         skipRestoreFocusOnce: false,
         activeCleanup: null,
         positionCleanup: null,
@@ -208,12 +383,36 @@ function getController(service: menu.Service): MenuController {
         longPressTimer: null,
         typeaheadBuffer: "",
         typeaheadTimer: null,
-        setTriggerEl(el) {
+        intentPolygon: null,
+        intentSubmenu: null,
+        setTriggerEl(el, value) {
+            if (value !== undefined) {
+                if (el) {
+                    ctrl!.triggerEls.set(value, el);
+                } else {
+                    ctrl!.triggerEls.delete(value);
+                }
+                ctrl!.sync();
+                return;
+            }
             if (ctrl!.triggerEl === el) return;
             ctrl!.triggerEl = el;
             ctrl!.sync();
         },
-        setContextTriggerEl(el) {
+        setContextTriggerEl(el, value) {
+            if (value !== undefined) {
+                if (el) {
+                    ctrl!.contextTriggerEls.set(value, el);
+                } else {
+                    ctrl!.contextTriggerEls.delete(value);
+                }
+                if (!el && ctrl!.longPressTimer !== null) {
+                    clearTimeout(ctrl!.longPressTimer);
+                    ctrl!.longPressTimer = null;
+                }
+                ctrl!.sync();
+                return;
+            }
             if (ctrl!.contextTriggerEl === el) return;
             ctrl!.contextTriggerEl = el;
             if (!el && ctrl!.longPressTimer !== null) {
@@ -221,6 +420,22 @@ function getController(service: menu.Service): MenuController {
                 ctrl!.longPressTimer = null;
             }
             ctrl!.sync();
+        },
+        getActiveTriggerEl() {
+            const tv = ctrl!.service.context.get("triggerValue");
+            if (tv !== null) {
+                const byValue = ctrl!.triggerEls.get(tv);
+                if (byValue) return byValue;
+            }
+            return ctrl!.triggerEl;
+        },
+        getActiveContextTriggerEl() {
+            const tv = ctrl!.service.context.get("triggerValue");
+            if (tv !== null) {
+                const byValue = ctrl!.contextTriggerEls.get(tv);
+                if (byValue) return byValue;
+            }
+            return ctrl!.contextTriggerEl;
         },
         setPositionerEl(el) {
             if (ctrl!.positionerEl === el) return;
@@ -231,6 +446,14 @@ function getController(service: menu.Service): MenuController {
             if (ctrl!.contentEl === el) return;
             ctrl!.contentEl = el;
             ctrl!.sync();
+        },
+        setArrowEl(el) {
+            if (ctrl!.arrowEl === el) return;
+            ctrl!.arrowEl = el;
+            if (el && ctrl!.service.state.hasTag("open")) ctrl!.reposition();
+        },
+        reposition(overrides) {
+            startPositioning(overrides);
         },
         sync() {
             const svc = ctrl!.service;
@@ -251,6 +474,8 @@ function getController(service: menu.Service): MenuController {
                     ctrl!.typeaheadTimer = null;
                 }
                 ctrl!.typeaheadBuffer = "";
+                ctrl!.intentPolygon = null;
+                ctrl!.intentSubmenu = null;
                 endItemInteractions(svc.refs);
                 ctrl!.positionCleanup?.();
                 ctrl!.positionCleanup = null;
@@ -308,15 +533,24 @@ function getController(service: menu.Service): MenuController {
                     getContent: () => ctrl!.contentEl,
                     getExcludeElements: () => [
                         ctrl!.triggerEl,
+                        ...ctrl!.triggerEls.values(),
                         ...collectSubtreeElements(ctrl!.service),
                     ],
+                    getPersistentElements: () =>
+                        ctrl!.service.prop("persistentElements"),
                     closeOnEscape: () => true,
                     closeOnInteractOutside: () => true,
                     blockOutsidePointer: () => false,
                     onEscapeKeyDown: (event) =>
                         ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    onPointerDownOutside: (event) =>
+                        ctrl!.service.prop("onPointerDownOutside")?.(event),
+                    onFocusOutside: (event) =>
+                        ctrl!.service.prop("onFocusOutside")?.(event),
                     onInteractOutside: (event) =>
                         ctrl!.service.prop("onInteractOutside")?.(event),
+                    onRequestDismiss: (event) =>
+                        ctrl!.service.prop("onRequestDismiss")?.(event),
                     onDismiss: () => {
                         ctrl!.service.send({ type: "CLOSE" });
                         ctrl!.sync();
@@ -328,7 +562,9 @@ function getController(service: menu.Service): MenuController {
                 manageOverlayFocus(content, {
                     trap: false,
                     autoFocus: true,
-                    initialFocusEl: () => ctrl!.contentEl,
+                    initialFocusEl:
+                        svc.prop("initialFocusEl") ?? (() => ctrl!.contentEl),
+                    finalFocusEl: svc.prop("finalFocusEl"),
                     shouldRestoreFocus: () => {
                         if (ctrl!.skipRestoreFocusOnce) {
                             ctrl!.skipRestoreFocusOnce = false;
@@ -342,7 +578,9 @@ function getController(service: menu.Service): MenuController {
                         }
                         return true;
                     },
-                    fallbackRestoreEl: () => ctrl!.triggerEl,
+                    fallbackRestoreEl: () =>
+                        ctrl!.getActiveTriggerEl() ??
+                        ctrl!.getActiveContextTriggerEl(),
                 }),
             );
 
@@ -374,9 +612,67 @@ export function connectMenuWeb(
     const ctrl = getController(service);
     ctrl.sync();
 
+    const id = service.prop("id");
+    const ids = service.prop("ids");
     const itemInteractionSource = service.prop("itemInteractionSource");
     const dataState = api.open ? "open" : "closed";
     const placement = api.currentPlacement;
+
+    const resolveTriggerId = (value?: string) => {
+        if (typeof ids?.trigger === "function") {
+            return ids.trigger(value ?? "");
+        }
+        if (value !== undefined) {
+            return ids?.trigger
+                ? `${ids.trigger}:${value}`
+                : `menu:${id}:trigger:${value}`;
+        }
+        return ids?.trigger ?? `menu:${id}:trigger`;
+    };
+
+    const resolveContextTriggerId = (value?: string) => {
+        if (typeof ids?.contextTrigger === "function") {
+            return ids.contextTrigger(value ?? "");
+        }
+        if (value !== undefined) {
+            return ids?.contextTrigger
+                ? `${ids.contextTrigger}:${value}`
+                : `menu:${id}:ctx-trigger:${value}`;
+        }
+        return ids?.contextTrigger ?? `menu:${id}:ctx-trigger`;
+    };
+
+    const isMovingTowardSubmenu = (event: PointerEvent): boolean => {
+        const polygon = ctrl.intentPolygon;
+        const submenu = ctrl.intentSubmenu;
+        if (!polygon || !submenu || !submenu.state.hasTag("open")) {
+            ctrl.intentPolygon = null;
+            ctrl.intentSubmenu = null;
+            return false;
+        }
+        if (
+            isPointInPolygon(polygon, {
+                x: event.clientX,
+                y: event.clientY,
+            })
+        ) {
+            return true;
+        }
+        ctrl.intentPolygon = null;
+        ctrl.intentSubmenu = null;
+        return false;
+    };
+
+    const maybeNavigate = (event: MouseEvent, value: string): void => {
+        const navigate = service.prop("navigate");
+        if (!navigate) return;
+        const node = event.currentTarget;
+        if (!(node instanceof HTMLElement)) return;
+        const href = node.getAttribute("href");
+        if (!href) return;
+        event.preventDefault();
+        navigate({ value, node, href });
+    };
 
     const closeOpenChildrenExcept = (keep?: menu.Service) => {
         for (const child of service.refs.get("children")) {
@@ -424,41 +720,64 @@ export function connectMenuWeb(
             ctrl.sync();
         },
 
-        getTriggerProps() {
+        reposition(options) {
+            ctrl.reposition(options);
+        },
+
+        getTriggerProps(props?: menu.TriggerProps) {
+            const value = props?.value;
+            const current =
+                value === undefined
+                    ? api.open
+                    : api.open && api.triggerValue === value;
             return normalize({
-                id: api.triggerId,
+                id: resolveTriggerId(value),
                 type: "button",
                 dir: api.dir,
                 "aria-haspopup": "menu",
-                "aria-expanded": api.open,
-                "aria-controls": api.open ? api.contentId : undefined,
-                "data-state": dataState,
+                "aria-expanded": current,
+                "aria-controls": current ? api.contentId : undefined,
+                "data-state": current ? "open" : "closed",
+                "data-current": current ? "" : undefined,
+                "data-value": value,
                 "data-placement": placement,
                 "data-scope": "menu",
                 "data-part": "trigger",
-                ref: ctrl.setTriggerEl,
+                ref: (el: HTMLElement | null) => ctrl.setTriggerEl(el, value),
                 onClick(event: MouseEvent) {
                     if (event.defaultPrevented) return;
-                    service.send({ type: "TOGGLE" });
+                    service.send({ type: "TOGGLE", value });
                     ctrl.sync();
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (event.defaultPrevented) return;
                     if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
-                        if (service.state.hasTag("open")) {
+                        if (current) {
                             service.send({ type: "CLOSE" });
                         } else {
-                            service.send({ type: "OPEN", highlight: "first" });
+                            service.send({
+                                type: "OPEN",
+                                highlight: "first",
+                                value,
+                            });
                         }
                         ctrl.sync();
                     } else if (event.key === "ArrowDown") {
                         event.preventDefault();
-                        service.send({ type: "OPEN", highlight: "first" });
+                        service.send({
+                            type: "OPEN",
+                            highlight: "first",
+                            value,
+                        });
                         ctrl.sync();
                     } else if (event.key === "ArrowUp") {
                         event.preventDefault();
-                        service.send({ type: "OPEN", highlight: "last" });
+                        service.send({
+                            type: "OPEN",
+                            highlight: "last",
+                            value,
+                        });
                         ctrl.sync();
                     }
                 },
@@ -466,6 +785,7 @@ export function connectMenuWeb(
         },
 
         getContextTriggerProps(props?: menu.ContextTriggerProps) {
+            const value = props?.value;
             const clearLongPress = () => {
                 if (ctrl.longPressTimer !== null) {
                     clearTimeout(ctrl.longPressTimer);
@@ -473,18 +793,20 @@ export function connectMenuWeb(
                 }
             };
             return normalize({
-                id: api.contextTriggerId,
+                id: resolveContextTriggerId(value),
                 dir: api.dir,
+                "data-value": value,
                 "data-scope": "menu",
                 "data-part": "context-trigger",
-                ref: ctrl.setContextTriggerEl,
+                ref: (el: HTMLElement | null) =>
+                    ctrl.setContextTriggerEl(el, value),
                 onContextMenu(event: MouseEvent) {
                     if (event.defaultPrevented) return;
                     event.preventDefault();
                     service.send({
                         type: "CONTEXT_MENU",
                         point: { x: event.clientX, y: event.clientY },
-                        value: props?.value,
+                        value,
                     });
                     ctrl.sync();
                 },
@@ -497,7 +819,7 @@ export function connectMenuWeb(
                         service.send({
                             type: "CONTEXT_MENU",
                             point,
-                            value: props?.value,
+                            value,
                         });
                         ctrl.sync();
                     }, 500);
@@ -515,12 +837,21 @@ export function connectMenuWeb(
                         point: rect
                             ? { x: rect.left, y: rect.bottom }
                             : { x: 0, y: 0 },
-                        value: props?.value,
+                        value,
                     });
                     ctrl.sync();
                     event.preventDefault();
                 },
             }) as Record<string, unknown> & { id: string };
+        },
+
+        getIndicatorProps() {
+            return normalize({
+                dir: api.dir,
+                "data-state": dataState,
+                "data-scope": "menu",
+                "data-part": "indicator",
+            });
         },
 
         getPositionerProps() {
@@ -540,6 +871,40 @@ export function connectMenuWeb(
             }) as Record<string, unknown> & { id: string };
         },
 
+        getArrowProps() {
+            return normalize({
+                id: api.arrowId,
+                dir: api.dir,
+                "aria-hidden": true,
+                "data-placement": placement,
+                "data-scope": "menu",
+                "data-part": "arrow",
+                style: {
+                    "--arrow-background": "currentColor",
+                },
+                ref: ctrl.setArrowEl,
+            });
+        },
+
+        getArrowTipProps() {
+            return normalize({
+                dir: api.dir,
+                "data-scope": "menu",
+                "data-part": "arrow-tip",
+                style: getArrowTipStyle(),
+            });
+        },
+
+        getSeparatorProps() {
+            return normalize({
+                role: "separator",
+                dir: api.dir,
+                "aria-orientation": "horizontal",
+                "data-scope": "menu",
+                "data-part": "separator",
+            });
+        },
+
         getContentProps() {
             const ariaLabel = service.prop("aria-label");
             const highlightedId =
@@ -548,6 +913,10 @@ export function connectMenuWeb(
                         ? api.highlightedValue
                         : api.itemId(api.highlightedValue)
                     : undefined;
+            const activeTriggerId =
+                api.triggerValue !== null
+                    ? resolveTriggerId(api.triggerValue)
+                    : api.triggerId;
             return normalize({
                 id: api.contentId,
                 role: "menu",
@@ -555,7 +924,7 @@ export function connectMenuWeb(
                 dir: api.dir,
                 hidden: !api.open,
                 "aria-label": ariaLabel,
-                "aria-labelledby": ariaLabel ? undefined : api.triggerId,
+                "aria-labelledby": ariaLabel ? undefined : activeTriggerId,
                 "aria-activedescendant": highlightedId,
                 "data-state": dataState,
                 "data-placement": placement,
@@ -564,6 +933,16 @@ export function connectMenuWeb(
                 "data-scope": "menu",
                 "data-part": "content",
                 ref: ctrl.setContentEl,
+                onPointerEnter() {
+                    const parent = service.refs.get("parent");
+                    if (parent) {
+                        const parentCtrl = controllers.get(parent.refs);
+                        if (parentCtrl) {
+                            parentCtrl.intentPolygon = null;
+                            parentCtrl.intentSubmenu = null;
+                        }
+                    }
+                },
                 onKeyDown(event: KeyboardEvent) {
                     if (event.defaultPrevented) return;
                     const content = ctrl.contentEl;
@@ -676,7 +1055,16 @@ export function connectMenuWeb(
                             return;
                         }
                         const el = items[currentIndex];
-                        el?.click();
+                        el?.dispatchEvent(
+                            new MouseEvent("click", {
+                                bubbles: true,
+                                cancelable: true,
+                                shiftKey: event.shiftKey,
+                                ctrlKey: event.ctrlKey,
+                                metaKey: event.metaKey,
+                                altKey: event.altKey,
+                            }),
+                        );
                         return;
                     }
                     if (event.key === "Tab") {
@@ -786,8 +1174,9 @@ export function connectMenuWeb(
                         api.setHighlightedValue(props.value);
                     }
                 },
-                onPointerMove() {
+                onPointerMove(event: PointerEvent) {
                     if (disabled) return;
+                    if (isMovingTowardSubmenu(event)) return;
                     closeOpenChildrenExcept();
                     if (api.highlightedValue !== props.value) {
                         api.setHighlightedValue(props.value);
@@ -800,10 +1189,17 @@ export function connectMenuWeb(
                 },
                 onClick(event: MouseEvent) {
                     if (event.defaultPrevented || disabled) return;
+                    maybeNavigate(event, props.value);
                     service.send({
                         type: "ITEM.SELECT",
                         value: props.value,
                         closeOnSelect: props.closeOnSelect,
+                        modifiers: {
+                            shiftKey: event.shiftKey,
+                            ctrlKey: event.ctrlKey,
+                            metaKey: event.metaKey,
+                            altKey: event.altKey,
+                        },
                     });
                     ctrl.sync();
                 },
@@ -849,8 +1245,9 @@ export function connectMenuWeb(
                         api.setHighlightedValue(props.value);
                     }
                 },
-                onPointerMove() {
+                onPointerMove(event: PointerEvent) {
                     if (disabled) return;
+                    if (isMovingTowardSubmenu(event)) return;
                     closeOpenChildrenExcept();
                     if (api.highlightedValue !== props.value) {
                         api.setHighlightedValue(props.value);
@@ -863,6 +1260,7 @@ export function connectMenuWeb(
                 },
                 onClick(event: MouseEvent) {
                     if (event.defaultPrevented || disabled) return;
+                    maybeNavigate(event, props.value);
                     service.send({
                         type: "ITEM.SELECT",
                         value: props.value,
@@ -870,9 +1268,47 @@ export function connectMenuWeb(
                         optionType: props.type,
                         checked,
                         onCheckedChange: props.onCheckedChange,
+                        modifiers: {
+                            shiftKey: event.shiftKey,
+                            ctrlKey: event.ctrlKey,
+                            metaKey: event.metaKey,
+                            altKey: event.altKey,
+                        },
                     });
                     ctrl.sync();
                 },
+            });
+        },
+
+        getItemIndicatorProps(props: menu.OptionItemProps | menu.ItemProps) {
+            const checked = "checked" in props ? Boolean(props.checked) : false;
+            const disabled = Boolean(props.disabled);
+            return normalize({
+                dir: api.dir,
+                "aria-hidden": true,
+                hidden: !checked,
+                "data-state": checked ? "checked" : "unchecked",
+                "data-disabled": dataAttr(disabled),
+                "data-scope": "menu",
+                "data-part": "item-indicator",
+            });
+        },
+
+        getItemTextProps(props: menu.OptionItemProps | menu.ItemProps) {
+            const checked =
+                "checked" in props ? Boolean(props.checked) : undefined;
+            const disabled = Boolean(props.disabled);
+            return normalize({
+                dir: api.dir,
+                "data-state":
+                    checked === undefined
+                        ? undefined
+                        : checked
+                          ? "checked"
+                          : "unchecked",
+                "data-disabled": dataAttr(disabled),
+                "data-scope": "menu",
+                "data-part": "item-text",
             });
         },
 
@@ -911,7 +1347,16 @@ export function connectMenuWeb(
                         api.setHighlightedValue(triggerId);
                     }
                 },
-                onPointerMove() {
+                onPointerMove(event: PointerEvent) {
+                    if (
+                        ctrl.intentSubmenu &&
+                        ctrl.intentSubmenu !== childApi.service &&
+                        isMovingTowardSubmenu(event)
+                    ) {
+                        return;
+                    }
+                    ctrl.intentPolygon = null;
+                    ctrl.intentSubmenu = null;
                     closeOpenChildrenExcept(childApi.service);
                     if (api.highlightedValue !== triggerId) {
                         api.setHighlightedValue(triggerId);
@@ -919,6 +1364,23 @@ export function connectMenuWeb(
                     if (!childApi.open) {
                         childApi.service.send({ type: "OPEN" });
                         childCtrl?.sync();
+                    }
+                },
+                onPointerLeave(event: PointerEvent) {
+                    if (
+                        childApi.service.state.hasTag("open") &&
+                        childCtrl?.contentEl
+                    ) {
+                        const rect =
+                            childCtrl.contentEl.getBoundingClientRect();
+                        if (rect.width > 0 || rect.height > 0) {
+                            ctrl.intentPolygon = getIntentPolygon(
+                                { x: event.clientX, y: event.clientY },
+                                rect,
+                                childApi.currentPlacement,
+                            );
+                            ctrl.intentSubmenu = childApi.service;
+                        }
                     }
                 },
                 onClick(event: MouseEvent) {

@@ -28,8 +28,16 @@ export const machine: DialogMachine = createMachine<DialogSchema>({
         return (prop("open") ?? prop("defaultOpen")) ? "open" : "closed";
     },
 
-    context() {
-        return {};
+    context({ bindable, prop }) {
+        return {
+            triggerValue: bindable<string | null>(() => ({
+                defaultValue: prop("defaultTriggerValue") ?? null,
+                value: prop("triggerValue"),
+                onChange(value) {
+                    prop("onTriggerValueChange")?.({ value });
+                },
+            })),
+        };
     },
 
     watch({ track, action, prop }) {
@@ -41,16 +49,34 @@ export const machine: DialogMachine = createMachine<DialogSchema>({
         );
     },
 
+    on: {
+        "TRIGGER_VALUE.SET": {
+            actions: ["setTriggerValue"],
+        },
+    },
+
     states: {
         closed: {
             on: {
                 OPEN: [
-                    { guard: "isOpenControlled", actions: ["invokeOnOpen"] },
-                    { target: "open", actions: ["invokeOnOpen"] },
+                    {
+                        guard: "isOpenControlled",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
+                    {
+                        target: "open",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
                 ],
                 TOGGLE: [
-                    { guard: "isOpenControlled", actions: ["invokeOnOpen"] },
-                    { target: "open", actions: ["invokeOnOpen"] },
+                    {
+                        guard: "isOpenControlled",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
+                    {
+                        target: "open",
+                        actions: ["setTriggerValue", "invokeOnOpen"],
+                    },
                 ],
                 "CONTROLLED.OPEN": { target: "open" },
             },
@@ -63,6 +89,10 @@ export const machine: DialogMachine = createMachine<DialogSchema>({
                     { target: "closed", actions: ["invokeOnClose"] },
                 ],
                 TOGGLE: [
+                    {
+                        guard: "isDifferentTriggerValue",
+                        actions: ["setTriggerValue"],
+                    },
                     { guard: "isOpenControlled", actions: ["invokeOnClose"] },
                     { target: "closed", actions: ["invokeOnClose"] },
                 ],
@@ -76,6 +106,12 @@ export const machine: DialogMachine = createMachine<DialogSchema>({
             isOpenControlled({ prop }) {
                 return prop("open") !== undefined;
             },
+            isDifferentTriggerValue({ context, event }) {
+                if (event.type !== "TOGGLE" || event.value === undefined) {
+                    return false;
+                }
+                return context.get("triggerValue") !== event.value;
+            },
         },
         actions: {
             invokeOnOpen({ prop }) {
@@ -83,6 +119,15 @@ export const machine: DialogMachine = createMachine<DialogSchema>({
             },
             invokeOnClose({ prop }) {
                 prop("onOpenChange")?.({ open: false });
+            },
+            setTriggerValue({ context, event }) {
+                if (
+                    event.type === "TRIGGER_VALUE.SET" ||
+                    ((event.type === "OPEN" || event.type === "TOGGLE") &&
+                        event.value !== undefined)
+                ) {
+                    context.set("triggerValue", event.value ?? null);
+                }
             },
             toggleVisibility({ prop, state, send }) {
                 const controlled = prop("open");

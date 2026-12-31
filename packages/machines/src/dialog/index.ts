@@ -12,5 +12,7 @@ export type {
     DialogSchema,
     DialogService,
     DialogState,
+    DialogTriggerProps,
+    DialogTriggerValueChangeDetails,
     ResolvedDialogProps,
 } from "./dialog.types";

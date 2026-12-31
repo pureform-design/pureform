@@ -1,8 +1,14 @@
 // Shared, zero-Zag DOM overlay helpers for dialog, popover, and tooltip connectors.
 
 import type { PartRegistry } from "@pureform/fsm-core";
-import { createWebDismissLayer } from "@pureform/fsm-web";
+import {
+    createWebDismissLayer,
+    isInsideDismissableBranch,
+    registerDismissableBranch,
+} from "@pureform/fsm-web";
 import type { PopoverPositioningOptions } from "@pureform/machines/popover";
+
+export { isInsideDismissableBranch, registerDismissableBranch };
 
 export type OverlayPlacement = NonNullable<
     PopoverPositioningOptions["placement"]
@@ -157,20 +163,44 @@ export function hideBackgroundElements(keepVisible: Element): () => void {
 export interface OverlayLayerConfig {
     readonly getContent: () => Element | null;
     readonly getExcludeElements?: () => readonly (Element | null)[];
+    readonly getPersistentElements?:
+        | (() => readonly (() => Element | null)[] | undefined)
+        | undefined;
     readonly closeOnEscape: () => boolean;
     readonly closeOnInteractOutside: () => boolean;
     readonly blockOutsidePointer?: () => boolean;
     readonly onEscapeKeyDown?: (event: OverlayDismissEvent) => void;
+    readonly onPointerDownOutside?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
     readonly onInteractOutside?: (event: OverlayDismissEvent) => void;
+    readonly onRequestDismiss?:
+        | ((event: OverlayDismissEvent) => void)
+        | undefined;
     readonly onDismiss: () => void;
 }
 
-const EXCLUDE_PART_NAMES = [
-    "exclude:0",
-    "exclude:1",
-    "exclude:2",
-    "exclude:3",
-] as const;
+const overlayLayerStacks = new WeakMap<Document, OverlayLayerConfig[]>();
+
+function getAllExcludedElements(
+    config: OverlayLayerConfig,
+): readonly (Element | null)[] {
+    const base = config.getExcludeElements?.() ?? [];
+    const persistentFns = config.getPersistentElements?.();
+    if (!persistentFns || persistentFns.length === 0) return base;
+    const out: (Element | null)[] = [...base];
+    for (const fn of persistentFns) {
+        try {
+            out.push(fn());
+        } catch {
+            // ignore faulty persistent element getter
+        }
+    }
+    return out;
+}
 
 function eventHitsElement(el: Element | null, event: Event): boolean {
     if (!el) return false;
@@ -179,9 +209,14 @@ function eventHitsElement(el: Element | null, event: Event): boolean {
     return event.target instanceof Node ? el.contains(event.target) : false;
 }
 
-function isInsideConfig(config: OverlayLayerConfig, event: Event): boolean {
+function isInsideConfig(
+    doc: Document,
+    config: OverlayLayerConfig,
+    event: Event,
+): boolean {
+    if (isInsideDismissableBranch(doc, event)) return true;
     if (eventHitsElement(config.getContent(), event)) return true;
-    const excludes = config.getExcludeElements?.() ?? [];
+    const excludes = getAllExcludedElements(config);
     for (const el of excludes) {
         if (eventHitsElement(el, event)) return true;
     }
@@ -198,8 +233,8 @@ function createDynamicPartRegistry(config: OverlayLayerConfig): PartRegistry {
             }
             if (part.startsWith("exclude:")) {
                 const idx = Number(part.slice(8));
-                const excludes = config.getExcludeElements?.();
-                return (excludes?.[idx] as E | null | undefined) ?? null;
+                const excludes = getAllExcludedElements(config);
+                return (excludes[idx] as E | null | undefined) ?? null;
             }
             return null;
         },
@@ -217,32 +252,83 @@ export function registerOverlayLayer(
     config: OverlayLayerConfig,
 ): () => void {
     let active = true;
+    let stack = overlayLayerStacks.get(doc);
+    if (!stack) {
+        stack = [];
+        overlayLayerStacks.set(doc, stack);
+    }
+    stack.push(config);
+
+    const isTopLayer = () => {
+        const current = overlayLayerStacks.get(doc);
+        return current !== undefined && current[current.length - 1] === config;
+    };
+
     const parts = createDynamicPartRegistry(config);
     const dismiss = createWebDismissLayer(parts, () => doc);
+    let pointerDismissHandled = false;
+    let pointerDismissTimer: ReturnType<typeof setTimeout> | null = null;
+
     const unregister = dismiss.register({
         part: "content",
-        excludeParts: EXCLUDE_PART_NAMES,
         closeOnEscape: true,
+        shouldCloseOnEscape: () =>
+            config.closeOnEscape() || config.onEscapeKeyDown !== undefined,
         closeOnInteractOutside: true,
+        isInside: (event) => isInsideConfig(doc, config, event),
         onEscape() {
             const dismissEvent = createOverlayDismissEvent();
             config.onEscapeKeyDown?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
             if (!config.closeOnEscape()) return;
+            config.onRequestDismiss?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
             config.onDismiss();
         },
         onInteractOutside() {
+            pointerDismissHandled = true;
+            if (pointerDismissTimer !== null) {
+                clearTimeout(pointerDismissTimer);
+            }
+            pointerDismissTimer = setTimeout(() => {
+                pointerDismissHandled = false;
+                pointerDismissTimer = null;
+            }, 0);
             const dismissEvent = createOverlayDismissEvent();
+            config.onPointerDownOutside?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
             config.onInteractOutside?.(dismissEvent);
             if (dismissEvent.defaultPrevented) return;
             if (!config.closeOnInteractOutside()) return;
+            config.onRequestDismiss?.(dismissEvent);
+            if (dismissEvent.defaultPrevented) return;
             config.onDismiss();
         },
     });
 
+    const onFocusIn = (event: FocusEvent) => {
+        if (!active || pointerDismissHandled || !isTopLayer()) return;
+        if (isInsideConfig(doc, config, event)) return;
+        const dismissEvent = createOverlayDismissEvent();
+        config.onFocusOutside?.(dismissEvent);
+        if (dismissEvent.defaultPrevented) return;
+        config.onInteractOutside?.(dismissEvent);
+        if (dismissEvent.defaultPrevented) return;
+        if (!config.closeOnInteractOutside()) return;
+        config.onRequestDismiss?.(dismissEvent);
+        if (dismissEvent.defaultPrevented) return;
+        config.onDismiss();
+    };
+    const trackFocusOutside =
+        config.onFocusOutside !== undefined ||
+        config.onRequestDismiss !== undefined;
+    if (trackFocusOutside) {
+        doc.addEventListener("focusin", onFocusIn, true);
+    }
+
     const blockPointer = (event: Event) => {
         if (!active || !config.blockOutsidePointer?.()) return;
-        if (isInsideConfig(config, event)) return;
+        if (isInsideConfig(doc, config, event)) return;
         event.preventDefault();
         event.stopPropagation();
     };
@@ -262,7 +348,20 @@ export function registerOverlayLayer(
 
     return () => {
         active = false;
+        if (pointerDismissTimer !== null) {
+            clearTimeout(pointerDismissTimer);
+            pointerDismissTimer = null;
+        }
+        const current = overlayLayerStacks.get(doc);
+        if (current) {
+            const idx = current.lastIndexOf(config);
+            if (idx !== -1) current.splice(idx, 1);
+            if (current.length === 0) overlayLayerStacks.delete(doc);
+        }
         unregister();
+        if (trackFocusOutside) {
+            doc.removeEventListener("focusin", onFocusIn, true);
+        }
         if (config.blockOutsidePointer) {
             for (const type of blockedEvents) {
                 doc.removeEventListener(type, blockPointer, true);

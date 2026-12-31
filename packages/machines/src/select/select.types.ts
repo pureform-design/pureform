@@ -24,6 +24,11 @@ export interface ValueChangeDetails<T = unknown> {
     readonly items: T[];
 }
 
+export interface SelectionDetails<T = unknown> {
+    readonly value: string;
+    readonly item: T;
+}
+
 export interface HighlightChangeDetails<T = unknown> {
     readonly highlightedValue: string | null;
     readonly highlightedItem: T | null;
@@ -32,19 +37,50 @@ export interface HighlightChangeDetails<T = unknown> {
 
 export interface OpenChangeDetails {
     readonly open: boolean;
+    readonly value: string[];
+}
+
+export interface SelectDismissEvent {
+    preventDefault(): void;
+    readonly defaultPrevented: boolean;
+}
+
+export type InteractOutsideHandlers = {
+    readonly onPointerDownOutside?:
+        | ((event: SelectDismissEvent) => void)
+        | undefined;
+    readonly onFocusOutside?: ((event: SelectDismissEvent) => void) | undefined;
+    readonly onInteractOutside?:
+        | ((event: SelectDismissEvent) => void)
+        | undefined;
+    readonly onRequestDismiss?:
+        | ((event: SelectDismissEvent) => void)
+        | undefined;
+    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+};
+
+export interface SelectTranslations {
+    readonly clearTriggerLabel?: string | undefined;
 }
 
 export interface SelectElementIds {
     readonly root?: string | undefined;
     readonly control?: string | undefined;
     readonly trigger?: string | undefined;
+    readonly clearTrigger?: string | undefined;
     readonly label?: string | undefined;
     readonly hiddenSelect?: string | undefined;
     readonly positioner?: string | undefined;
     readonly content?: string | undefined;
+    readonly list?: string | undefined;
     readonly item?: ((value: string | number) => string) | undefined;
     readonly itemGroup?: ((id: string) => string) | undefined;
     readonly itemGroupLabel?: ((id: string) => string) | undefined;
+}
+
+export interface ItemProps<T = unknown> {
+    readonly item: T;
+    readonly persistFocus?: boolean | undefined;
 }
 
 export type SelectPositioningOptions = Omit<
@@ -54,7 +90,7 @@ export type SelectPositioningOptions = Omit<
     readonly gutter?: number | undefined;
 };
 
-export type SelectProps<T = unknown> = {
+export type SelectProps<T = unknown> = InteractOutsideHandlers & {
     readonly id?: string | undefined;
     readonly dir?: "ltr" | "rtl" | undefined;
     readonly ids?: SelectElementIds | undefined;
@@ -64,6 +100,7 @@ export type SelectProps<T = unknown> = {
     readonly onValueChange?:
         | ((details: ValueChangeDetails<T>) => void)
         | undefined;
+    readonly onSelect?: ((details: SelectionDetails<T>) => void) | undefined;
     readonly open?: boolean | undefined;
     readonly defaultOpen?: boolean | undefined;
     readonly onOpenChange?: ((details: OpenChangeDetails) => void) | undefined;
@@ -73,6 +110,7 @@ export type SelectProps<T = unknown> = {
         | ((details: HighlightChangeDetails<T>) => void)
         | undefined;
     readonly multiple?: boolean | undefined;
+    readonly deselectable?: boolean | undefined;
     readonly closeOnSelect?: boolean | undefined;
     readonly loopFocus?: boolean | undefined;
     readonly disabled?: boolean | undefined;
@@ -83,6 +121,7 @@ export type SelectProps<T = unknown> = {
     readonly form?: string | undefined;
     readonly autoComplete?: string | undefined;
     readonly positioning?: SelectPositioningOptions | undefined;
+    readonly translations?: SelectTranslations | undefined;
     /** Per-item interaction source for ripples and state layers. */
     readonly itemInteractionSource?:
         | ((value: string) => MutableInteractionSource | undefined)
@@ -94,6 +133,7 @@ export type ResolvedSelectProps<T = unknown> = SelectProps<T> & {
     readonly dir: "ltr" | "rtl";
     readonly defaultValue: string[];
     readonly multiple: boolean;
+    readonly deselectable: boolean;
     readonly closeOnSelect: boolean;
     readonly loopFocus: boolean;
 };
@@ -138,8 +178,13 @@ export type SelectEvent =
     | { readonly type: "ITEM.PRESS.CANCEL"; readonly target?: unknown }
     | { readonly type: "VALUE.SET"; readonly value: string[] }
     | { readonly type: "VALUE.SELECT"; readonly value: string }
-    | { readonly type: "VALUE.CLEAR" }
-    | { readonly type: "HIGHLIGHTED_VALUE.SET"; readonly value: string | null };
+    | { readonly type: "VALUE.SELECT_ALL" }
+    | { readonly type: "VALUE.CLEAR"; readonly value?: string | undefined }
+    | { readonly type: "HIGHLIGHTED_VALUE.SET"; readonly value: string | null }
+    | {
+          readonly type: "POSITIONING.SET";
+          readonly options?: Partial<SelectPositioningOptions> | undefined;
+      };
 
 export type SelectContext = {
     value: string[];
@@ -239,11 +284,13 @@ export interface SelectApi<T = unknown> {
     readonly collection: ListCollection<T>;
     readonly currentPlacement: string | undefined;
     readonly positionStyle: Record<string, string | number>;
-    readonly getItemState: (props: { readonly item: T }) => ItemState;
+    readonly getItemState: (props: ItemProps<T>) => ItemState;
     readonly setOpen: (open: boolean) => void;
     readonly setValue: (value: string[]) => void;
     readonly selectValue: (value: string) => void;
-    readonly clearValue: () => void;
+    readonly selectAll: () => void;
+    readonly clearValue: (value?: string) => void;
+    readonly reposition: (options?: Partial<SelectPositioningOptions>) => void;
     readonly setHighlightedValue: (value: string | null) => void;
     readonly focus: () => void;
 }

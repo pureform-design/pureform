@@ -12,4 +12,6 @@ export type {
     TooltipSchema,
     TooltipService,
     TooltipState,
+    TooltipTriggerProps,
+    TooltipTriggerValueChangeDetails,
 } from "./tooltip.types";

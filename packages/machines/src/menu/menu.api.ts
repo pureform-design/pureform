@@ -12,7 +12,19 @@ export function createApi(service: MenuService): MenuApi {
     const open = service.state.hasTag("open");
     const highlightedValue = service.context.get("highlightedValue");
     const anchorPoint = service.context.get("anchorPoint");
+    const triggerValue = service.context.get("triggerValue");
     const currentPlacement = service.context.get("currentPlacement");
+    const itemId = (value: string) =>
+        ids?.item?.(value) ?? `menu:${id}:${value}`;
+
+    const triggerId =
+        typeof ids?.trigger === "function"
+            ? ids.trigger(triggerValue ?? "")
+            : (ids?.trigger ?? `menu:${id}:trigger`);
+    const contextTriggerId =
+        typeof ids?.contextTrigger === "function"
+            ? ids.contextTrigger(triggerValue ?? "")
+            : (ids?.contextTrigger ?? `menu:${id}:ctx-trigger`);
 
     return {
         open,
@@ -20,13 +32,15 @@ export function createApi(service: MenuService): MenuApi {
         hasChildren: service.context.get("hasChildren"),
         highlightedValue,
         anchorPoint,
+        triggerValue,
         currentPlacement,
         dir: service.prop("dir"),
-        triggerId: ids?.trigger ?? `menu:${id}:trigger`,
-        contextTriggerId: ids?.contextTrigger ?? `menu:${id}:ctx-trigger`,
+        triggerId,
+        contextTriggerId,
         positionerId: ids?.positioner ?? `menu:${id}:popper`,
         contentId: ids?.content ?? `menu:${id}:content`,
-        itemId: (value: string) => ids?.item?.(value) ?? `menu:${id}:${value}`,
+        arrowId: ids?.arrow ?? `menu:${id}:arrow`,
+        itemId,
         itemGroupId: (groupId: string) =>
             ids?.group?.(groupId) ?? `menu:${id}:group:${groupId}`,
         itemGroupLabelId: (groupId: string) =>
@@ -54,6 +68,39 @@ export function createApi(service: MenuService): MenuApi {
             service.send({ type: "HIGHLIGHTED_VALUE.SET", value });
         },
 
+        setTriggerValue(value) {
+            service.send({ type: "TRIGGER_VALUE.SET", value });
+        },
+
+        reposition(options) {
+            if (options?.placement) {
+                service.send({
+                    type: "POSITIONING.SET",
+                    placement: options.placement,
+                });
+            }
+        },
+
+        addItemListener(props) {
+            const { id: targetId, onSelect } = props;
+            if (!onSelect) return () => {};
+            const map = service.refs.get("itemListeners");
+            let set = map.get(targetId);
+            if (!set) {
+                set = new Set();
+                map.set(targetId, set);
+            }
+            set.add(onSelect);
+            return () => {
+                const current = map.get(targetId);
+                if (!current) return;
+                current.delete(onSelect);
+                if (current.size === 0) {
+                    map.delete(targetId);
+                }
+            };
+        },
+
         setParent(parent) {
             service.send({ type: "PARENT.SET", parent });
         },
@@ -68,6 +115,7 @@ export function createApi(service: MenuService): MenuApi {
 
         getItemState(props: MenuItemProps) {
             return {
+                id: itemId(props.value),
                 highlighted: highlightedValue === props.value,
                 disabled: Boolean(props.disabled),
             };
@@ -75,6 +123,7 @@ export function createApi(service: MenuService): MenuApi {
 
         getOptionItemState(props: MenuOptionItemProps) {
             return {
+                id: itemId(props.value),
                 highlighted: highlightedValue === props.value,
                 disabled: Boolean(props.disabled),
                 checked: Boolean(props.checked),

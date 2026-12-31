@@ -37,6 +37,13 @@ export const machine: PopoverMachine = createMachine<PopoverSchema>({
             skipRestoreFocus: bindable<boolean>(() => ({
                 defaultValue: false,
             })),
+            triggerValue: bindable<string | null>(() => ({
+                defaultValue: prop("defaultTriggerValue") ?? null,
+                value: prop("triggerValue"),
+                onChange(value) {
+                    prop("onTriggerValueChange")?.({ value });
+                },
+            })),
         };
     },
 
@@ -49,27 +56,52 @@ export const machine: PopoverMachine = createMachine<PopoverSchema>({
         );
     },
 
+    on: {
+        "TRIGGER_VALUE.SET": {
+            actions: ["setTriggerValue"],
+        },
+        "POSITIONING.SET": {
+            actions: ["setCurrentPlacement"],
+        },
+    },
+
     states: {
         closed: {
             on: {
                 OPEN: [
                     {
                         guard: "isOpenControlled",
-                        actions: ["clearSkipRestoreFocus", "invokeOnOpen"],
+                        actions: [
+                            "setTriggerValue",
+                            "clearSkipRestoreFocus",
+                            "invokeOnOpen",
+                        ],
                     },
                     {
                         target: "open",
-                        actions: ["clearSkipRestoreFocus", "invokeOnOpen"],
+                        actions: [
+                            "setTriggerValue",
+                            "clearSkipRestoreFocus",
+                            "invokeOnOpen",
+                        ],
                     },
                 ],
                 TOGGLE: [
                     {
                         guard: "isOpenControlled",
-                        actions: ["clearSkipRestoreFocus", "invokeOnOpen"],
+                        actions: [
+                            "setTriggerValue",
+                            "clearSkipRestoreFocus",
+                            "invokeOnOpen",
+                        ],
                     },
                     {
                         target: "open",
-                        actions: ["clearSkipRestoreFocus", "invokeOnOpen"],
+                        actions: [
+                            "setTriggerValue",
+                            "clearSkipRestoreFocus",
+                            "invokeOnOpen",
+                        ],
                     },
                 ],
                 "CONTROLLED.OPEN": {
@@ -93,6 +125,10 @@ export const machine: PopoverMachine = createMachine<PopoverSchema>({
                 ],
                 TOGGLE: [
                     {
+                        guard: "isDifferentTriggerValue",
+                        actions: ["setTriggerValue"],
+                    },
+                    {
                         guard: "isOpenControlled",
                         actions: ["clearSkipRestoreFocus", "invokeOnClose"],
                     },
@@ -112,6 +148,12 @@ export const machine: PopoverMachine = createMachine<PopoverSchema>({
             isOpenControlled({ prop }) {
                 return prop("open") !== undefined;
             },
+            isDifferentTriggerValue({ context, event }) {
+                if (event.type !== "TOGGLE" || event.value === undefined) {
+                    return false;
+                }
+                return context.get("triggerValue") !== event.value;
+            },
         },
         actions: {
             invokeOnOpen({ prop }) {
@@ -119,6 +161,15 @@ export const machine: PopoverMachine = createMachine<PopoverSchema>({
             },
             invokeOnClose({ prop }) {
                 prop("onOpenChange")?.({ open: false });
+            },
+            setTriggerValue({ context, event }) {
+                if (
+                    event.type === "TRIGGER_VALUE.SET" ||
+                    ((event.type === "OPEN" || event.type === "TOGGLE") &&
+                        event.value !== undefined)
+                ) {
+                    context.set("triggerValue", event.value ?? null);
+                }
             },
             setSkipRestoreFocus({ context, event }) {
                 if (event.type === "CLOSE") {

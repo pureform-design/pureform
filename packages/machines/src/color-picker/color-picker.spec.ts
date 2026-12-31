@@ -165,4 +165,116 @@ describe("color-picker machine", () => {
         t.service.stop();
         expect(onDispose).toHaveBeenCalledTimes(1);
     });
+
+    it("defaults to inline mode when open/defaultOpen/inline are omitted", () => {
+        const onOpenChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "cp-inline-default",
+            onOpenChange,
+        });
+
+        expect(connect(t.service).inline).toBe(true);
+        expect(connect(t.service).open).toBe(true);
+
+        connect(t.service).setOpen(false);
+        expect(connect(t.service).open).toBe(true);
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        t.service.stop();
+    });
+
+    it("supports popover mode open/close lifecycle, closeOnSelect, and reposition", () => {
+        const onOpenChange = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "cp-popover",
+            inline: false,
+            closeOnSelect: true,
+            positioning: { placement: "top-end" },
+            onOpenChange,
+        });
+
+        expect(connect(t.service).inline).toBe(false);
+        expect(connect(t.service).open).toBe(false);
+        expect(connect(t.service).currentPlacement).toBe("top-end");
+
+        connect(t.service).setOpen(true);
+        expect(connect(t.service).open).toBe(true);
+        expect(onOpenChange).toHaveBeenLastCalledWith({ open: true });
+
+        connect(t.service).reposition({ placement: "bottom-end" });
+        expect(connect(t.service).currentPlacement).toBe("bottom-end");
+
+        t.service.send({ type: "SWATCH.SELECT", value: "#00ff00" });
+        expect(connect(t.service).value.toString("hex")).toBe("#00ff00");
+        expect(connect(t.service).open).toBe(false);
+        expect(onOpenChange).toHaveBeenLastCalledWith({ open: false });
+
+        t.service.stop();
+    });
+
+    it("enters popover mode automatically when open or defaultOpen is supplied", () => {
+        const onOpenChange = vi.fn();
+        const tUncontrolled = createTestMachine(machine, {
+            id: "cp-default-open",
+            defaultOpen: true,
+            onOpenChange,
+        });
+        expect(connect(tUncontrolled.service).inline).toBe(false);
+        expect(connect(tUncontrolled.service).open).toBe(true);
+        connect(tUncontrolled.service).setOpen(false);
+        expect(connect(tUncontrolled.service).open).toBe(false);
+        expect(onOpenChange).toHaveBeenCalledWith({ open: false });
+        tUncontrolled.service.stop();
+
+        const onControlledOpen = vi.fn();
+        const tControlled = createTestMachine(machine, {
+            id: "cp-controlled-open",
+            open: false,
+            onOpenChange: onControlledOpen,
+        });
+        expect(connect(tControlled.service).inline).toBe(false);
+        expect(connect(tControlled.service).open).toBe(false);
+        connect(tControlled.service).setOpen(true);
+        expect(onControlledOpen).toHaveBeenCalledWith({ open: true });
+        expect(connect(tControlled.service).open).toBe(false);
+        tControlled.service.stop();
+    });
+
+    it("exposes alpha, setAlpha, getChannelValueText, and granular element ids", () => {
+        const t = createTestMachine(machine, {
+            id: "cp-channels",
+            defaultValue: parse("rgba(255, 128, 0, 0.5)"),
+            ids: {
+                trigger: "custom-trigger",
+                positioner: "custom-positioner",
+                valueText: "custom-value-text",
+                formatSelect: "custom-format-select",
+                formatTrigger: "custom-format-trigger",
+                channelSlider: (ch) => `slider-${ch}`,
+                channelInput: (ch) => `input-${ch}`,
+            },
+        });
+
+        const api = connect(t.service);
+        expect(api.alpha).toBeCloseTo(0.5, 2);
+        expect(api.getChannelValueText("alpha", "en-US")).toBe("50%");
+        expect(api.getChannelValueText("hue", "en-US")).toContain("30");
+        expect(api.getChannelValueText("red", "en-US")).toBe("255");
+
+        expect(api.triggerId).toBe("custom-trigger");
+        expect(api.positionerId).toBe("custom-positioner");
+        expect(api.valueTextId).toBe("custom-value-text");
+        expect(api.formatSelectId).toBe("custom-format-select");
+        expect(api.formatTriggerId).toBe("custom-format-trigger");
+        expect(api.getChannelSliderId("hue")).toBe("slider-hue");
+        expect(api.getChannelInputId("hex")).toBe("input-hex");
+
+        api.setAlpha(0.25);
+        expect(connect(t.service).alpha).toBeCloseTo(0.25, 2);
+        expect(connect(t.service).getChannelValueText("alpha", "en-US")).toBe(
+            "25%",
+        );
+
+        t.service.stop();
+    });
 });

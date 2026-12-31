@@ -1,6 +1,7 @@
 // The rich tooltip's contract, shared by every binding: as the tooltip's, with a subhead and
-// actions, and interactive by default. It runs on Zag's tooltip machine with `interactive` on
-// (see the context of c2a for why it isn't Zag's popover or hover card).
+// actions, and interactive by default. It runs on the `hover-card` machine so its interactive
+// actions have proper focus/blur and dismissable-layer semantics without illegal `role="tooltip"`
+// or `aria-describedby` bindings.
 
 import type {
     PartName,

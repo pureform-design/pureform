@@ -25,6 +25,7 @@ export type {
     SelectionListSchema as Schema,
     SelectionListService,
     SelectionListService as Service,
+    SelectionDetails,
     SelectionMode,
     ValueChangeDetails,
 } from "./selection-list.types";

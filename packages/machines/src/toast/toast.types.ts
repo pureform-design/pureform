@@ -28,6 +28,10 @@ export interface ToastStatusChangeDetails {
     readonly status: ToastStatus;
 }
 
+export interface ToastTranslations {
+    readonly closeTriggerLabel?: string | undefined;
+}
+
 export type ToastOptions<T = unknown> = {
     readonly id?: string | undefined;
     readonly type?: ToastType | undefined;
@@ -38,6 +42,7 @@ export type ToastOptions<T = unknown> = {
     readonly closable?: boolean | undefined;
     readonly action?: ToastAction | undefined;
     readonly meta?: Record<string, unknown> | undefined;
+    readonly translations?: ToastTranslations | undefined;
     readonly onStatusChange?:
         | ((details: ToastStatusChangeDetails) => void)
         | undefined;
@@ -75,8 +80,18 @@ export interface ToastStoreProps {
 
 export interface ToastPromiseOptions<V, T = unknown> {
     readonly loading: ToastOptions<T>;
-    readonly success: ToastOptions<T> | ((data: V) => ToastOptions<T>);
-    readonly error: ToastOptions<T> | ((error: unknown) => ToastOptions<T>);
+    readonly success?:
+        | ToastOptions<T>
+        | ((data: V) => ToastOptions<T>)
+        | undefined;
+    readonly error?:
+        | ToastOptions<T>
+        | ((error: unknown) => ToastOptions<T>)
+        | undefined;
+    readonly warning?:
+        | ToastOptions<T>
+        | ((data: V) => ToastOptions<T>)
+        | undefined;
     readonly finally?: (() => void) | undefined;
 }
 
@@ -99,10 +114,14 @@ export interface ToastStore<T = unknown> {
     getVisibleToasts(): ToastRecord<T>[];
     getCount(): number;
     isVisible(id: string): boolean;
+    isDismissed(id: string): boolean;
     subscribe(listener: () => void): () => void;
     create(options: ToastOptions<T>): string;
     upsert(options: ToastOptions<T>): string;
-    update(id: string, options: ToastOptions<T>): void;
+    update(
+        id: string,
+        options: ToastOptions<T> | ((prev: ToastRecord<T>) => ToastOptions<T>),
+    ): void;
     dismiss(id?: string): void;
     remove(id?: string): void;
     pause(id?: string): void;
@@ -130,10 +149,13 @@ export type ToastGroupProps<T = unknown> = {
     readonly dir?: Direction | undefined;
     readonly store: ToastStore<T>;
     readonly placement?: ToastPlacement | undefined;
+    readonly hotkey?: readonly string[] | undefined;
+    readonly translations?: ToastTranslations | undefined;
 };
 
 export type ResolvedToastGroupProps<T = unknown> = ToastGroupProps<T> & {
     readonly dir: Direction;
+    readonly hotkey: readonly string[];
 };
 
 export type ToastGroupContext<T = unknown> = {
@@ -159,6 +181,8 @@ export type ToastGroupEvent =
     | { readonly type: "GROUP.POINTER_LEAVE" }
     | { readonly type: "GROUP.FOCUS" }
     | { readonly type: "GROUP.BLUR" }
+    | { readonly type: "EXPAND" }
+    | { readonly type: "COLLAPSE" }
     | { readonly type: "DISMISS_ALL" }
     | { readonly type: "DISMISS"; readonly id: string }
     | { readonly type: "PAUSE_ALL" }
@@ -194,6 +218,8 @@ export interface ToastGroupApi<T = unknown> {
     dismiss(id?: string): void;
     pause(id?: string): void;
     resume(id?: string): void;
+    expand(): void;
+    collapse(): void;
 }
 
 /* ---- Toast Item Machine ---- */

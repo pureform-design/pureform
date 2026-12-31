@@ -3,21 +3,36 @@ import { trackFormControl } from "@pureform/fsm-web";
 import * as colorPicker from "@pureform/machines/color-picker";
 import type {
     AreaProps,
+    ChannelInputProps,
     ChannelProps,
     Color,
     ColorChannel,
+    ColorFormat,
+    ExtendedColorChannel,
+    PositioningOptions,
     SwatchProps,
     SwatchTriggerProps,
     TransparencyGridProps,
 } from "@pureform/machines/color-picker";
 
 import type { WebNormalizeProps } from "./button";
+import type { OverlayPlacement } from "./overlay-dom";
+import {
+    manageOverlayFocus,
+    registerOverlayLayer,
+    trackFloatingPosition,
+} from "./overlay-dom";
+
+const COLOR_FORMATS: readonly ColorFormat[] = ["rgba", "hsla", "hsba"];
 
 export interface ColorPickerWebApi extends colorPicker.Api {
     readonly getRootProps: () => Record<string, unknown>;
     readonly getLabelProps: () => Record<string, unknown>;
     readonly getControlProps: () => Record<string, unknown>;
+    readonly getTriggerProps: () => Record<string, unknown>;
+    readonly getPositionerProps: () => Record<string, unknown>;
     readonly getContentProps: () => Record<string, unknown>;
+    readonly getValueTextProps: () => Record<string, unknown>;
     readonly getHiddenInputProps: () => Record<string, unknown>;
     readonly getAreaProps: (props?: AreaProps) => Record<string, unknown>;
     readonly getAreaBackgroundProps: (
@@ -33,12 +48,26 @@ export interface ColorPickerWebApi extends colorPicker.Api {
     readonly getChannelSliderThumbProps: (
         props: ChannelProps,
     ) => Record<string, unknown>;
+    readonly getChannelSliderLabelProps: (
+        props: ChannelProps,
+    ) => Record<string, unknown>;
+    readonly getChannelSliderValueTextProps: (
+        props: ChannelProps,
+    ) => Record<string, unknown>;
+    readonly getChannelInputProps: (
+        props: ChannelInputProps,
+    ) => Record<string, unknown>;
+    readonly getFormatSelectProps: () => Record<string, unknown>;
+    readonly getFormatTriggerProps: () => Record<string, unknown>;
     readonly getTransparencyGridProps: (
         props?: TransparencyGridProps,
     ) => Record<string, unknown>;
     readonly getSwatchGroupProps: () => Record<string, unknown>;
     readonly getSwatchTriggerProps: (
         props: SwatchTriggerProps,
+    ) => Record<string, unknown>;
+    readonly getSwatchIndicatorProps: (
+        props: SwatchProps,
     ) => Record<string, unknown>;
     readonly getSwatchProps: (props: SwatchProps) => Record<string, unknown>;
     readonly getEyeDropperTriggerProps: () => Record<string, unknown>;
@@ -47,12 +76,29 @@ export interface ColorPickerWebApi extends colorPicker.Api {
 interface ColorPickerDomController {
     service: colorPicker.Service;
     hiddenInputEl: HTMLInputElement | null;
+    triggerEl: HTMLElement | null;
+    positionerEl: HTMLElement | null;
+    contentEl: HTMLElement | null;
     cleanupFieldset: (() => void) | null;
     cleanupDrag: (() => void) | null;
+    activeCleanup: (() => void) | null;
+    positionCleanup: (() => void) | null;
+    connectRetryScheduled: boolean;
     setHiddenInputEl: (node: unknown) => void;
+    setTriggerEl: (node: unknown) => void;
+    setPositionerEl: (node: unknown) => void;
+    setContentEl: (node: unknown) => void;
+    sync: () => void;
+    reposition: (overrides?: Partial<PositioningOptions>) => void;
 }
 
 const controllers = new WeakMap<object, ColorPickerDomController>();
+
+function asHtmlElement(node: unknown): HTMLElement | null {
+    return typeof HTMLElement !== "undefined" && node instanceof HTMLElement
+        ? node
+        : null;
+}
 
 function getController(service: colorPicker.Service): ColorPickerDomController {
     const key = service.refs as object;
@@ -61,18 +107,93 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
         ctrl.service = service;
         return ctrl;
     }
+
+    const positioningKeyFor = (
+        svc: colorPicker.Service,
+        overrides?: Partial<PositioningOptions>,
+    ): string => {
+        const pos = {
+            ...svc.prop("positioning"),
+            ...overrides,
+        };
+        return JSON.stringify([
+            pos.placement ?? "bottom-start",
+            svc.prop("dir") ?? "ltr",
+            pos.strategy,
+            pos.gutter,
+            pos.offset,
+            pos.flip,
+            pos.shift,
+            pos.sameWidth,
+            pos.overflowPadding,
+        ]);
+    };
+
+    let lastPositioningKey: string | null = null;
+
+    const startPositioning = (overrides?: Partial<PositioningOptions>) => {
+        const svc = ctrl!.service;
+        ctrl!.positionCleanup?.();
+        ctrl!.positionCleanup = null;
+        lastPositioningKey = null;
+        if (svc.prop("inline") || !svc.state.hasTag("open")) return;
+        const pos = {
+            ...svc.prop("positioning"),
+            ...overrides,
+        };
+        lastPositioningKey = positioningKeyFor(svc, overrides);
+        ctrl!.positionCleanup = trackFloatingPosition(
+            {
+                getAnchor: () => ctrl!.triggerEl,
+                getPositioner: () => ctrl!.positionerEl,
+                getContent: () => ctrl!.contentEl,
+                onPlacementChange(placement: OverlayPlacement) {
+                    ctrl!.service.send({
+                        type: "POSITIONING.SET",
+                        placement,
+                    });
+                },
+            },
+            {
+                placement: pos.placement ?? "bottom-start",
+                dir: svc.prop("dir") ?? "ltr",
+                strategy: pos.strategy,
+                gutter: pos.gutter,
+                offset: pos.offset,
+                flip: pos.flip,
+                shift: pos.shift,
+                sameWidth: pos.sameWidth,
+                overflowPadding: pos.overflowPadding,
+            },
+        );
+    };
+
     const dispose = () => {
         ctrl!.cleanupDrag?.();
         ctrl!.cleanupDrag = null;
         ctrl!.cleanupFieldset?.();
         ctrl!.cleanupFieldset = null;
+        ctrl!.positionCleanup?.();
+        ctrl!.positionCleanup = null;
+        ctrl!.activeCleanup?.();
+        ctrl!.activeCleanup = null;
         ctrl!.hiddenInputEl = null;
+        ctrl!.triggerEl = null;
+        ctrl!.positionerEl = null;
+        ctrl!.contentEl = null;
     };
+
     ctrl = {
         service,
         hiddenInputEl: null,
+        triggerEl: null,
+        positionerEl: null,
+        contentEl: null,
         cleanupFieldset: null,
         cleanupDrag: null,
+        activeCleanup: null,
+        positionCleanup: null,
+        connectRetryScheduled: false,
         setHiddenInputEl(node: unknown) {
             const el =
                 typeof HTMLInputElement !== "undefined" &&
@@ -109,6 +230,113 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
                 });
             }
         },
+        setTriggerEl(node: unknown) {
+            const el = asHtmlElement(node);
+            if (ctrl!.triggerEl === el) return;
+            ctrl!.triggerEl = el;
+            ctrl!.sync();
+        },
+        setPositionerEl(node: unknown) {
+            const el = asHtmlElement(node);
+            if (ctrl!.positionerEl === el) return;
+            ctrl!.positionerEl = el;
+            ctrl!.sync();
+        },
+        setContentEl(node: unknown) {
+            const el = asHtmlElement(node);
+            if (ctrl!.contentEl === el) return;
+            ctrl!.contentEl = el;
+            ctrl!.sync();
+        },
+        reposition(overrides) {
+            startPositioning(overrides);
+        },
+        sync() {
+            const svc = ctrl!.service;
+            const inline = Boolean(svc.prop("inline"));
+            const isOpen = svc.state.hasTag("open");
+            const content = ctrl!.contentEl;
+
+            if (inline || !isOpen || !content) {
+                ctrl!.positionCleanup?.();
+                ctrl!.positionCleanup = null;
+                ctrl!.activeCleanup?.();
+                ctrl!.activeCleanup = null;
+                return;
+            }
+
+            if (!content.isConnected) {
+                ctrl!.positionCleanup?.();
+                ctrl!.positionCleanup = null;
+                ctrl!.activeCleanup?.();
+                ctrl!.activeCleanup = null;
+                if (!ctrl!.connectRetryScheduled) {
+                    ctrl!.connectRetryScheduled = true;
+                    queueMicrotask(() => {
+                        ctrl!.connectRetryScheduled = false;
+                        if (ctrl!.contentEl?.isConnected) {
+                            ctrl!.sync();
+                        }
+                    });
+                }
+                return;
+            }
+
+            if (ctrl!.positionerEl) {
+                const nextKey = positioningKeyFor(svc);
+                if (!ctrl!.positionCleanup || nextKey !== lastPositioningKey) {
+                    startPositioning();
+                }
+            }
+
+            if (ctrl!.activeCleanup) return;
+
+            const doc = content.ownerDocument;
+            const cleanups: (() => void)[] = [];
+
+            cleanups.push(
+                registerOverlayLayer(doc, {
+                    getContent: () => ctrl!.contentEl,
+                    getExcludeElements: () => [ctrl!.triggerEl],
+                    getPersistentElements: () =>
+                        ctrl!.service.prop("persistentElements"),
+                    closeOnEscape: () =>
+                        ctrl!.service.prop("closeOnEscape") ?? true,
+                    closeOnInteractOutside: () =>
+                        ctrl!.service.prop("closeOnInteractOutside") ?? true,
+                    onEscapeKeyDown: (event) =>
+                        ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    onPointerDownOutside: (event) =>
+                        ctrl!.service.prop("onPointerDownOutside")?.(event),
+                    onFocusOutside: (event) =>
+                        ctrl!.service.prop("onFocusOutside")?.(event),
+                    onInteractOutside: (event) =>
+                        ctrl!.service.prop("onInteractOutside")?.(event),
+                    onRequestDismiss: (event) =>
+                        ctrl!.service.prop("onRequestDismiss")?.(event),
+                    onDismiss: () => {
+                        ctrl!.service.send({ type: "CLOSE" });
+                        ctrl!.sync();
+                    },
+                }),
+            );
+
+            cleanups.push(
+                manageOverlayFocus(content, {
+                    trap: false,
+                    autoFocus: svc.prop("openAutoFocus") ?? true,
+                    initialFocusEl: svc.prop("initialFocusEl"),
+                    shouldRestoreFocus: () => true,
+                    fallbackRestoreEl: () => ctrl!.triggerEl,
+                }),
+            );
+
+            ctrl!.activeCleanup = () => {
+                for (let i = cleanups.length - 1; i >= 0; i--) {
+                    cleanups[i]!();
+                }
+            };
+        },
     };
     service.refs.set("onDispose", dispose);
     controllers.set(key, ctrl);
@@ -127,12 +355,45 @@ interface EyeDropperLike {
     open(): Promise<{ sRGBHex: string }>;
 }
 
+function formatChannelInputValue(
+    api: colorPicker.Api,
+    channel: ExtendedColorChannel,
+): string {
+    if (channel === "hex") {
+        return api.value.toString("hex");
+    }
+    if (channel === "css") {
+        return api.value.toString("css");
+    }
+    const raw = api.getChannelValue(channel);
+    if (channel === "alpha") {
+        return String(Math.round(raw * 100) / 100);
+    }
+    return String(Math.round(raw));
+}
+
+function parseChannelNumericInput(
+    channel: ColorChannel,
+    raw: string,
+): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (channel === "alpha" && trimmed.endsWith("%")) {
+        const pct = Number.parseFloat(trimmed.slice(0, -1));
+        return Number.isNaN(pct) ? null : pct / 100;
+    }
+    const cleaned = trimmed.replace(/[°%]$/, "");
+    const parsed = Number.parseFloat(cleaned);
+    return Number.isNaN(parsed) ? null : parsed;
+}
+
 export function connectColorPickerWeb(
     service: colorPicker.Service,
-    normalize: WebNormalizeProps,
+    normalize: WebNormalizeProps = (props) => props,
 ): ColorPickerWebApi {
     const api = colorPicker.connect(service);
     const ctrl = getController(service);
+    ctrl.sync();
     const { parts } = colorPicker;
     const isRtl = api.dir === "rtl";
     const interactive = !api.disabled && !api.readOnly;
@@ -169,8 +430,67 @@ export function connectColorPickerWeb(
     const formatChannelLabel = (channel: ColorChannel): string =>
         channel.charAt(0).toUpperCase() + channel.slice(1);
 
+    const commitChannelInput = (
+        channel: ExtendedColorChannel,
+        raw: string,
+        settle: boolean,
+    ): boolean => {
+        if (!interactive) return false;
+        const trimmed = raw.trim();
+        if (!trimmed) return false;
+        if (channel === "hex") {
+            const normalized = trimmed.startsWith("#")
+                ? trimmed
+                : /^[0-9a-f]{3,8}$/i.test(trimmed)
+                  ? `#${trimmed}`
+                  : trimmed;
+            try {
+                const parsed = colorPicker.parse(normalized);
+                service.send({
+                    type: "VALUE.SET",
+                    value: parsed,
+                    settle,
+                });
+                return true;
+            } catch {
+                return false;
+            }
+        }
+        if (channel === "css") {
+            try {
+                const parsed = colorPicker.parse(trimmed);
+                service.send({
+                    type: "VALUE.SET",
+                    value: parsed,
+                    settle,
+                });
+                return true;
+            } catch {
+                return false;
+            }
+        }
+        const parsed = parseChannelNumericInput(channel, trimmed);
+        if (parsed === null) return false;
+        service.send({
+            type: "CHANNEL.SET",
+            channel,
+            value: parsed,
+            settle,
+        });
+        return true;
+    };
+
     return {
         ...api,
+
+        setOpen(nextOpen: boolean) {
+            api.setOpen(nextOpen);
+            ctrl.sync();
+        },
+
+        reposition(options?: Partial<PositioningOptions>) {
+            ctrl.reposition(options);
+        },
 
         getRootProps() {
             return normalize({
@@ -210,14 +530,73 @@ export function connectColorPickerWeb(
             });
         },
 
+        getTriggerProps() {
+            return normalize({
+                ...parts.trigger.attrs,
+                id: api.triggerId,
+                type: "button",
+                dir: api.dir,
+                disabled: api.disabled,
+                "aria-haspopup": "dialog",
+                "aria-expanded": api.open ? "true" : "false",
+                "aria-controls": api.contentId,
+                "aria-disabled": api.disabled || undefined,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+                "data-invalid": dataAttr(api.invalid),
+                "data-state": api.open ? "open" : "closed",
+                "data-placement": api.currentPlacement,
+                ref: ctrl.setTriggerEl,
+                onClick() {
+                    if (api.disabled) return;
+                    service.send({ type: "TOGGLE" });
+                    ctrl.sync();
+                },
+            });
+        },
+
+        getPositionerProps() {
+            const strategy =
+                service.prop("positioning")?.strategy ?? "absolute";
+            return normalize({
+                ...parts.positioner.attrs,
+                id: api.positionerId,
+                dir: api.dir,
+                hidden: !api.inline && !api.open,
+                "data-state": api.open ? "open" : "closed",
+                "data-placement": api.currentPlacement,
+                style: api.inline
+                    ? undefined
+                    : {
+                          position: strategy,
+                      },
+                ref: ctrl.setPositionerEl,
+            });
+        },
+
         getContentProps() {
             return normalize({
                 ...parts.content.attrs,
                 id: api.contentId,
                 dir: api.dir,
+                role: api.inline ? undefined : "dialog",
+                tabIndex: api.inline ? undefined : -1,
+                hidden: !api.inline && !api.open,
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
-                "data-state": "open",
+                "data-state": api.open ? "open" : "closed",
+                "data-placement": api.inline ? undefined : api.currentPlacement,
+                ref: ctrl.setContentEl,
+            });
+        },
+
+        getValueTextProps() {
+            return normalize({
+                ...parts.valueText.attrs,
+                id: api.valueTextId,
+                dir: api.dir,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
             });
         },
 
@@ -415,9 +794,10 @@ export function connectColorPickerWeb(
         getChannelSliderProps(props: ChannelProps) {
             const { channel, orientation = "horizontal" } = props;
             const range = hsba.getChannelRange(channel);
-            const thumbId = `color-picker:${service.prop("id")}:slider-thumb:${channel}`;
+            const thumbId = api.getChannelSliderThumbId(channel);
             return normalize({
                 ...parts.channelSlider.attrs,
+                id: api.getChannelSliderId(channel),
                 dir: api.dir,
                 role: "presentation",
                 "data-channel": channel,
@@ -492,6 +872,7 @@ export function connectColorPickerWeb(
             }
             return normalize({
                 ...parts.channelSliderTrack.attrs,
+                id: api.getChannelSliderTrackId(channel),
                 dir: api.dir,
                 "data-channel": channel,
                 "data-orientation": orientation,
@@ -506,7 +887,7 @@ export function connectColorPickerWeb(
         getChannelSliderThumbProps(props: ChannelProps) {
             const { channel, orientation = "horizontal" } = props;
             const range = hsba.getChannelRange(channel);
-            const current = hsba.getChannelValue(channel);
+            const current = api.getChannelValue(channel);
             const frac =
                 (current - range.minValue) / (range.maxValue - range.minValue);
             const pct =
@@ -515,7 +896,7 @@ export function connectColorPickerWeb(
                     : isRtl
                       ? 1 - frac
                       : frac) * 100;
-            const thumbId = `color-picker:${service.prop("id")}:slider-thumb:${channel}`;
+            const thumbId = api.getChannelSliderThumbId(channel);
             const thumbBg =
                 channel === "hue"
                     ? `hsl(${hue}, 100%, 50%)`
@@ -531,12 +912,7 @@ export function connectColorPickerWeb(
                 "aria-valuemin": range.minValue,
                 "aria-valuemax": range.maxValue,
                 "aria-valuenow": current,
-                "aria-valuetext":
-                    channel === "hue"
-                        ? `${Math.round(current)}°`
-                        : channel === "alpha"
-                          ? `${Math.round(current * 100)}%`
-                          : `${Math.round(current)}`,
+                "aria-valuetext": api.getChannelValueText(channel),
                 "aria-orientation": orientation,
                 "aria-disabled": api.disabled || undefined,
                 "aria-readonly": api.readOnly || undefined,
@@ -600,6 +976,146 @@ export function connectColorPickerWeb(
             });
         },
 
+        getChannelSliderLabelProps(props: ChannelProps) {
+            const { channel } = props;
+            return normalize({
+                ...parts.channelSliderLabel.attrs,
+                id: api.getChannelSliderLabelId(channel),
+                dir: api.dir,
+                "data-channel": channel,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+            });
+        },
+
+        getChannelSliderValueTextProps(props: ChannelProps) {
+            const { channel } = props;
+            return normalize({
+                ...parts.channelSliderValueText.attrs,
+                id: api.getChannelSliderValueTextId(channel),
+                dir: api.dir,
+                "data-channel": channel,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+            });
+        },
+
+        getChannelInputProps(props: ChannelInputProps) {
+            const { channel, orientation } = props;
+            const formattedValue = formatChannelInputValue(api, channel);
+            const isTextChannel = channel === "hex" || channel === "css";
+            return normalize({
+                ...parts.channelInput.attrs,
+                id: api.getChannelInputId(channel),
+                dir: api.dir,
+                type: "text",
+                inputMode: isTextChannel ? "text" : "decimal",
+                autoComplete: "off",
+                autoCorrect: "off",
+                spellCheck: false,
+                disabled: api.disabled,
+                readOnly: api.readOnly,
+                required: api.required,
+                value: formattedValue,
+                "aria-label": channel,
+                "data-channel": channel,
+                "data-orientation": orientation,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+                "data-invalid": dataAttr(api.invalid),
+                onChange(event: Event) {
+                    const target =
+                        event.currentTarget as HTMLInputElement | null;
+                    if (!target) return;
+                    commitChannelInput(channel, target.value, false);
+                },
+                onBlur(event: FocusEvent) {
+                    const target =
+                        event.currentTarget as HTMLInputElement | null;
+                    if (!target) return;
+                    const ok = commitChannelInput(channel, target.value, true);
+                    if (!ok) {
+                        target.value = formatChannelInputValue(
+                            colorPicker.connect(service),
+                            channel,
+                        );
+                    }
+                },
+                onKeyDown(event: KeyboardEvent) {
+                    if (!interactive) return;
+                    const target =
+                        event.currentTarget as HTMLInputElement | null;
+                    if (event.key === "Enter") {
+                        if (target) {
+                            commitChannelInput(channel, target.value, true);
+                        }
+                        return;
+                    }
+                    if (isTextChannel) return;
+                    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+                        return;
+                    }
+                    event.preventDefault();
+                    const range = hsba.getChannelRange(channel);
+                    const step = event.shiftKey ? range.pageSize : range.step;
+                    const delta = event.key === "ArrowUp" ? step : -step;
+                    const currentVal = api.getChannelValue(channel);
+                    const nextVal = Math.min(
+                        range.maxValue,
+                        Math.max(range.minValue, currentVal + delta),
+                    );
+                    service.send({
+                        type: "CHANNEL.SET",
+                        channel,
+                        value: nextVal,
+                        settle: true,
+                    });
+                },
+            });
+        },
+
+        getFormatSelectProps() {
+            return normalize({
+                ...parts.formatSelect.attrs,
+                id: api.formatSelectId,
+                dir: api.dir,
+                "aria-label": "change color format",
+                disabled: api.disabled,
+                value: api.format,
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+                onChange(event: Event) {
+                    if (!interactive) return;
+                    const target =
+                        event.currentTarget as HTMLSelectElement | null;
+                    const next = target?.value;
+                    if (next === "rgba" || next === "hsla" || next === "hsba") {
+                        service.send({ type: "FORMAT.SET", format: next });
+                    }
+                },
+            });
+        },
+
+        getFormatTriggerProps() {
+            return normalize({
+                ...parts.formatTrigger.attrs,
+                id: api.formatTriggerId,
+                type: "button",
+                dir: api.dir,
+                disabled: api.disabled,
+                "aria-label": "change color format",
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+                onClick() {
+                    if (!interactive) return;
+                    const idx = COLOR_FORMATS.indexOf(api.format);
+                    const next =
+                        COLOR_FORMATS[(idx + 1) % COLOR_FORMATS.length]!;
+                    service.send({ type: "FORMAT.SET", format: next });
+                },
+            });
+        },
+
         getTransparencyGridProps(props: TransparencyGridProps = {}) {
             const size = props.size ?? "12px";
             return normalize({
@@ -643,11 +1159,22 @@ export function connectColorPickerWeb(
                 onClick() {
                     if (state.disabled) return;
                     service.send({
-                        type: "VALUE.SET",
+                        type: "SWATCH.SELECT",
                         value: state.value,
-                        settle: true,
                     });
+                    ctrl.sync();
                 },
+            });
+        },
+
+        getSwatchIndicatorProps(props: SwatchProps) {
+            const swatchColor = toColor(props.value);
+            const checked = api.value.isEqual(swatchColor);
+            return normalize({
+                ...parts.swatchIndicator.attrs,
+                dir: api.dir,
+                hidden: !checked,
+                "data-state": checked ? "checked" : "unchecked",
             });
         },
 
