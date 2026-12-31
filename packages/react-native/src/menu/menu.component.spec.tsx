@@ -110,4 +110,88 @@ describe("Menu's parts on React Native", () => {
         expect(getComputedStyle(byTestId("note-trigger")).opacity).toBe("0.5");
         expect(getComputedStyle(byTestId("more")).opacity).toBe("0.25");
     });
+
+    it("keeps menu and item widths consistent during submenu drill transitions", async () => {
+        await mount(
+            <PureformProvider registry={registry} motion="full">
+                <View style={{ width: 600, height: 400, padding: 40 }}>
+                    <Menu
+                        trigger="Edit"
+                        defaultOpen
+                        submenu="drill"
+                        testId={{ content: "drill-menu" }}
+                        items={[
+                            { value: "cut", label: "Cut" },
+                            {
+                                value: "share",
+                                label: "Share",
+                                items: [
+                                    { value: "mail", label: "Mail" },
+                                    { value: "link", label: "Copy link" },
+                                ],
+                            },
+                        ]}
+                    />
+                </View>
+            </PureformProvider>,
+        );
+        await until(() => expect(items()).toHaveLength(2));
+        await settle(300);
+
+        const root = () => byTestId("drill-menu");
+        const initialWidth = root().getBoundingClientRect().width;
+        expect(initialWidth).toBeGreaterThanOrEqual(112);
+
+        const sampleWidths = async () => {
+            const rootWidths: number[] = [];
+            const itemWidths: number[] = [];
+            for (let i = 0; i < 20; i++) {
+                rootWidths.push(
+                    Math.round(root().getBoundingClientRect().width),
+                );
+                const firstItem = items()[0];
+                if (firstItem) {
+                    itemWidths.push(
+                        Math.round(firstItem.getBoundingClientRect().width),
+                    );
+                }
+                await new Promise((r) => requestAnimationFrame(r));
+            }
+            return { rootWidths, itemWidths };
+        };
+
+        await interact(() => userEvent.click(items()[1]!));
+        await until(() => expect(items()).toHaveLength(3));
+        const drillIn = await sampleWidths();
+        await settle(600);
+        const settledInRoot = Math.round(root().getBoundingClientRect().width);
+        const settledInItem = Math.round(
+            items()[0]!.getBoundingClientRect().width,
+        );
+
+        // During drill-in, neither root nor items should shrink below minWidth (112) or jump
+        // wildly past the settled width.
+        expect(Math.min(...drillIn.itemWidths)).toBeGreaterThanOrEqual(
+            Math.min(Math.round(initialWidth), settledInItem) - 2,
+        );
+        expect(Math.max(...drillIn.rootWidths)).toBeLessThanOrEqual(
+            Math.max(Math.round(initialWidth), settledInRoot) + 2,
+        );
+
+        await interact(() => userEvent.click(items()[0]!));
+        await until(() => expect(items()).toHaveLength(2));
+        const drillOut = await sampleWidths();
+        await settle(600);
+        const settledOutRoot = Math.round(root().getBoundingClientRect().width);
+        const settledOutItem = Math.round(
+            items()[0]!.getBoundingClientRect().width,
+        );
+
+        expect(Math.min(...drillOut.itemWidths)).toBeGreaterThanOrEqual(
+            Math.min(settledInItem, settledOutItem) - 2,
+        );
+        expect(Math.max(...drillOut.rootWidths)).toBeLessThanOrEqual(
+            Math.max(settledInRoot, settledOutRoot) + 2,
+        );
+    });
 });

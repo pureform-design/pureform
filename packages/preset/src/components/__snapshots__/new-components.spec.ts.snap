@@ -1143,7 +1143,7 @@ exports[`listItem > compiles to a stable Panda slot recipe 1`] = `
     "leadingType": "icon",
     "lines": "one",
     "position": "none",
-    "selectedColor": "primary",
+    "selectedColor": "secondary",
     "swipeable": false,
   },
   "jsx": [
@@ -1360,13 +1360,13 @@ exports[`listItem > compiles to a stable Panda slot recipe 1`] = `
           "--components-listItem-selectedContent": "token(colors.onInfoContainer)",
         },
       },
-      "primary": {},
-      "secondary": {
+      "primary": {
         "root": {
-          "--components-listItem-selectedContainer": "token(colors.secondaryContainer)",
-          "--components-listItem-selectedContent": "token(colors.onSecondaryContainer)",
+          "--components-listItem-selectedContainer": "token(colors.primaryContainer)",
+          "--components-listItem-selectedContent": "token(colors.onPrimaryContainer)",
         },
       },
+      "secondary": {},
       "success": {
         "root": {
           "--components-listItem-selectedContainer": "token(colors.successContainer)",
@@ -1714,7 +1714,7 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
   "defaultVariants": {
     "density": "inherit",
     "grouped": false,
-    "selectedColor": "primary",
+    "selectedColor": "secondary",
     "vibrant": false,
   },
   "jsx": [
@@ -1888,55 +1888,55 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
           },
         },
       },
-      "primary": {},
-      "secondary": {
+      "primary": {
         "item": {
           "&:is(:checked, [aria-checked=true])": {
             "backgroundColor": {
-              "&:focus-visible": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-stateFocusOpacity, var(--components-menu-stateFocusOpacity, token(opacity.stateFocus))))",
-              "&:is(:active, [data-pf-active])": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-statePressedOpacity, var(--components-menu-statePressedOpacity, token(opacity.statePressed))))",
-              "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-stateHoverOpacity, var(--components-menu-stateHoverOpacity, token(opacity.stateHover))))",
-              "&[data-pf-dragging][data-pf-dragging]": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-stateDraggedOpacity, var(--components-menu-stateDraggedOpacity, token(opacity.stateDragged))))",
-              "base": "token(colors.secondaryContainer)",
+              "&:focus-visible": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-stateFocusOpacity, var(--components-menu-stateFocusOpacity, token(opacity.stateFocus))))",
+              "&:is(:active, [data-pf-active])": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-statePressedOpacity, var(--components-menu-statePressedOpacity, token(opacity.statePressed))))",
+              "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-stateHoverOpacity, var(--components-menu-stateHoverOpacity, token(opacity.stateHover))))",
+              "&[data-pf-dragging][data-pf-dragging]": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-stateDraggedOpacity, var(--components-menu-stateDraggedOpacity, token(opacity.stateDragged))))",
+              "base": "token(colors.primaryContainer)",
             },
-            "color": "token(colors.onSecondaryContainer)",
+            "color": "token(colors.onPrimaryContainer)",
           },
           "&:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false]))": {
             "backgroundColor": {
-              "&:focus-visible": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-stateFocusOpacity, var(--components-menu-stateFocusOpacity, token(opacity.stateFocus))))",
-              "&:is(:active, [data-pf-active])": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-statePressedOpacity, var(--components-menu-statePressedOpacity, token(opacity.statePressed))))",
-              "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-stateHoverOpacity, var(--components-menu-stateHoverOpacity, token(opacity.stateHover))))",
-              "&[data-pf-dragging][data-pf-dragging]": "color-mix(in srgb, token(colors.secondaryContainer), token(colors.onSecondaryContainer) var(--components-menu-indication-stateDraggedOpacity, var(--components-menu-stateDraggedOpacity, token(opacity.stateDragged))))",
-              "base": "token(colors.secondaryContainer)",
+              "&:focus-visible": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-stateFocusOpacity, var(--components-menu-stateFocusOpacity, token(opacity.stateFocus))))",
+              "&:is(:active, [data-pf-active])": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-statePressedOpacity, var(--components-menu-statePressedOpacity, token(opacity.statePressed))))",
+              "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-stateHoverOpacity, var(--components-menu-stateHoverOpacity, token(opacity.stateHover))))",
+              "&[data-pf-dragging][data-pf-dragging]": "color-mix(in srgb, token(colors.primaryContainer), token(colors.onPrimaryContainer) var(--components-menu-indication-stateDraggedOpacity, var(--components-menu-stateDraggedOpacity, token(opacity.stateDragged))))",
+              "base": "token(colors.primaryContainer)",
             },
-            "color": "token(colors.onSecondaryContainer)",
+            "color": "token(colors.onPrimaryContainer)",
           },
         },
         "itemLeading": {
           "color": {
-            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onSecondaryContainer)",
+            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onPrimaryContainer)",
             ".menu__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
-            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onSecondaryContainer)",
+            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onPrimaryContainer)",
             "base": "var(--components-menu-iconColor, token(colors.onSurfaceVariant))",
           },
         },
         "itemSupportingText": {
           "color": {
-            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onSecondaryContainer)",
+            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onPrimaryContainer)",
             ".menu__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
-            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onSecondaryContainer)",
+            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onPrimaryContainer)",
             "base": "var(--components-menu-supportingColor, token(colors.onSurfaceVariant))",
           },
         },
         "itemTrailing": {
           "color": {
-            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onSecondaryContainer)",
+            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onPrimaryContainer)",
             ".menu__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
-            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onSecondaryContainer)",
+            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onPrimaryContainer)",
             "base": "var(--components-menu-trailingColor, token(colors.onSurfaceVariant))",
           },
         },
       },
+      "secondary": {},
       "success": {
         "item": {
           "&:is(:checked, [aria-checked=true])": {
@@ -2232,7 +2232,7 @@ exports[`navigationBar > compiles to a stable Panda slot recipe 1`] = `
   "className": "navigationBar",
   "compoundVariants": [],
   "defaultVariants": {
-    "color": "primary",
+    "color": "secondary",
     "itemLayout": "vertical",
   },
   "jsx": [
@@ -2292,29 +2292,29 @@ exports[`navigationBar > compiles to a stable Panda slot recipe 1`] = `
           "--components-navigationBar-horizontalActiveLabelColor": "token(colors.onInfoContainer)",
         },
       },
-      "primary": {},
-      "secondary": {
+      "primary": {
         "activeIndicator": {
           "backgroundColor": {
-            ".navigationBar__item:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, token(colors.secondaryContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-statePressedOpacity, var(--components-navigationBar-statePressedOpacity, token(opacity.statePressed))))",
-            ".navigationBar__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.secondaryContainer)",
-            ".navigationBar__item:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, token(colors.secondaryContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-stateFocusOpacity, var(--components-navigationBar-stateFocusOpacity, token(opacity.stateFocus))))",
-            ".navigationBar__item:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, token(colors.secondaryContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-stateHoverOpacity, var(--components-navigationBar-stateHoverOpacity, token(opacity.stateHover))))",
-            "base": "token(colors.secondaryContainer)",
+            ".navigationBar__item:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, token(colors.primaryContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-statePressedOpacity, var(--components-navigationBar-statePressedOpacity, token(opacity.statePressed))))",
+            ".navigationBar__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.primaryContainer)",
+            ".navigationBar__item:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, token(colors.primaryContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-stateFocusOpacity, var(--components-navigationBar-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".navigationBar__item:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, token(colors.primaryContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-stateHoverOpacity, var(--components-navigationBar-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "token(colors.primaryContainer)",
           },
         },
         "indicator": {
           "color": {
             ".navigationBar__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "var(--components-navigationBar-disabledIconColor, color-mix(in srgb, transparent, token(colors.onSurfaceVariant) token(opacity.disabledContent)))",
-            ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onSecondaryContainer)",
+            ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onPrimaryContainer)",
             "base": "var(--components-navigationBar-iconColor, token(colors.onSurfaceVariant))",
           },
         },
         "root": {
-          "--components-navigationBar-activeLabelColor": "token(colors.secondary)",
-          "--components-navigationBar-horizontalActiveLabelColor": "token(colors.onSecondaryContainer)",
+          "--components-navigationBar-activeLabelColor": "token(colors.primary)",
+          "--components-navigationBar-horizontalActiveLabelColor": "token(colors.onPrimaryContainer)",
         },
       },
+      "secondary": {},
       "success": {
         "activeIndicator": {
           "backgroundColor": {
@@ -2603,7 +2603,7 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
   "className": "navigationRail",
   "compoundVariants": [],
   "defaultVariants": {
-    "color": "primary",
+    "color": "secondary",
     "expanded": false,
     "modal": false,
   },
@@ -2666,29 +2666,29 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
           "--components-navigationRail-horizontalActiveLabelColor": "token(colors.onInfoContainer)",
         },
       },
-      "primary": {},
-      "secondary": {
+      "primary": {
         "activeIndicator": {
           "backgroundColor": {
-            ".navigationRail__item:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, token(colors.secondaryContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-statePressedOpacity, var(--components-navigationRail-statePressedOpacity, token(opacity.statePressed))))",
-            ".navigationRail__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.secondaryContainer)",
-            ".navigationRail__item:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, token(colors.secondaryContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-stateFocusOpacity, var(--components-navigationRail-stateFocusOpacity, token(opacity.stateFocus))))",
-            ".navigationRail__item:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, token(colors.secondaryContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-stateHoverOpacity, var(--components-navigationRail-stateHoverOpacity, token(opacity.stateHover))))",
-            "base": "token(colors.secondaryContainer)",
+            ".navigationRail__item:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, token(colors.primaryContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-statePressedOpacity, var(--components-navigationRail-statePressedOpacity, token(opacity.statePressed))))",
+            ".navigationRail__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.primaryContainer)",
+            ".navigationRail__item:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, token(colors.primaryContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-stateFocusOpacity, var(--components-navigationRail-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".navigationRail__item:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, token(colors.primaryContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-stateHoverOpacity, var(--components-navigationRail-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "token(colors.primaryContainer)",
           },
         },
         "indicator": {
           "color": {
             ".navigationRail__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "var(--components-navigationRail-disabledIconColor, color-mix(in srgb, transparent, token(colors.onSurfaceVariant) token(opacity.disabledContent)))",
-            ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onSecondaryContainer)",
+            ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onPrimaryContainer)",
             "base": "var(--components-navigationRail-iconColor, token(colors.onSurfaceVariant))",
           },
         },
         "root": {
-          "--components-navigationRail-activeLabelColor": "token(colors.secondary)",
-          "--components-navigationRail-horizontalActiveLabelColor": "token(colors.onSecondaryContainer)",
+          "--components-navigationRail-activeLabelColor": "token(colors.primary)",
+          "--components-navigationRail-horizontalActiveLabelColor": "token(colors.onPrimaryContainer)",
         },
       },
+      "secondary": {},
       "success": {
         "activeIndicator": {
           "backgroundColor": {

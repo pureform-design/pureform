@@ -64,11 +64,12 @@ export const groupRoles = <G extends string = BaseColorGroup>(group: G) => ({
 export const colorVariant = <T, G extends string = BaseColorGroup>(
     groups: ColorGroups<G>,
     build: (roles: ReturnType<typeof groupRoles<G>>) => T,
+    defaultGroup: string = DEFAULT_GROUP,
 ): Record<G, T | Record<string, never>> =>
     Object.fromEntries(
         groups.map((group) => [
             group,
-            group === DEFAULT_GROUP ? {} : build(groupRoles(group)),
+            group === defaultGroup ? {} : build(groupRoles(group)),
         ]),
     ) as Record<G, T | Record<string, never>>;
 

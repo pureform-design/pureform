@@ -63,6 +63,7 @@ import {
     useStableCallback,
     withEngine,
 } from "../parts";
+import { usePortalHost } from "../portal-host";
 import { themeSpring, useOverlayPresence } from "../presence";
 import { SurfaceTokens } from "../provided-tokens";
 import { useEngine, usePureform } from "../provider";
@@ -136,6 +137,8 @@ export interface BottomSheetProps
         | undefined;
     /** Whether Escape and the back button close it. Default true. */
     readonly closeOnEscape?: boolean | undefined;
+    /** Whether a press on the scrim closes a modal sheet. Default true. */
+    readonly closeOnInteractOutside?: boolean | undefined;
     /** Its name, for assistive technology. */
     readonly "aria-label"?: string | undefined;
     readonly testId?: TestIdOverride<Key | "backdrop"> | undefined;
@@ -466,7 +469,10 @@ function BottomSheetImpl(
                     typeof content === "string" ? (
                         <v.content.Text
                             {...slot.props("content")}
-                            style={slot.style("content", s.content)}
+                            style={slot.style("content", {
+                                ...s.content,
+                                flexShrink: 1,
+                            })}
                             testID={id("content")}
                         >
                             {content}
@@ -474,7 +480,10 @@ function BottomSheetImpl(
                     ) : (
                         <v.content.View
                             {...slot.props("content")}
-                            style={slot.style("content", s.content)}
+                            style={slot.style("content", {
+                                ...s.content,
+                                flexShrink: 1,
+                            })}
                             testID={id("content")}
                         >
                             {props.scrollable === false ? (
@@ -486,6 +495,7 @@ function BottomSheetImpl(
                             ) : (
                                 <ScrollView
                                     ref={scrollRef}
+                                    style={styles.scroll}
                                     onScroll={(event) => {
                                         scrollY.current =
                                             event.nativeEvent.contentOffset.y;
@@ -512,12 +522,15 @@ const Surface = withEngine(BottomSheetImpl, "BottomSheet");
 function ModalBottomSheet(props: BottomSheetProps): ReactNode {
     const nativeSlots = useNativeSlotReader("bottomSheet");
     const scrimSlots = useNativeScrimSlots("bottomSheet");
+    const host = usePortalHost();
+    const topInset = host?.insets.top ?? 0;
     const {
         trigger,
         open: _open,
         defaultOpen: _defaultOpen,
         onOpenChange: _onOpenChange,
         closeOnEscape: _closeOnEscape,
+        closeOnInteractOutside = true,
         ...surface
     } = props;
     const { open, presence, close, closeNow, asker, show } = useModalOverlay(
@@ -550,8 +563,12 @@ function ModalBottomSheet(props: BottomSheetProps): ReactNode {
                     scrimSlot={scrimSlots(props)}
                     open={open}
                     presence={presence}
-                    onPressOutside={close}
-                    positionerStyle={styles.positioner}
+                    onPressOutside={closeOnInteractOutside ? close : undefined}
+                    positionerStyle={[
+                        styles.positioner,
+                        topInset > 0 ? { paddingTop: topInset } : undefined,
+                    ]}
+                    surfaceStyle={styles.surface}
                 >
                     <Surface
                         {...surface}
@@ -641,7 +658,7 @@ const PLACEMENT = new Set([
 const placement = (
     style: Record<string, unknown>,
 ): [placed: Record<string, unknown>, own: Record<string, unknown>] => {
-    const placed: Record<string, unknown> = {};
+    const placed: Record<string, unknown> = { flexShrink: 1 };
     // The surface fills the drag's view, and shrinks with it.
     const own: Record<string, unknown> = {
         flexGrow: 1,
@@ -660,8 +677,8 @@ const placement = (
     return [placed, own];
 };
 
-// Against the bottom edge, leaving room at the top, as the web's positioner does
-// (`bottomSheetPositionerLayout`).
+// Against the bottom edge, bounded by the available viewport height (minus any top safe-area
+// inset), as the web's positioner does (`bottomSheetPositionerLayout`).
 const styles = StyleSheet.create({
     positioner: {
         position: "absolute",
@@ -671,7 +688,16 @@ const styles = StyleSheet.create({
         left: 0,
         flexDirection: "column",
         justifyContent: "flex-end",
-        paddingTop: 72,
+    },
+    surface: {
+        width: "100%",
+        maxHeight: "100%",
+        flexShrink: 1,
+        minHeight: 0,
+    },
+    scroll: {
+        flexGrow: 1,
+        flexShrink: 1,
     },
 });
 

@@ -117,6 +117,8 @@ export interface TabsProps
         IndicationProps,
         NativeSlotProps<TabsHosts> {
     readonly items: readonly TabsItem<ReactNode>[];
+    /** Disables every tab. */
+    readonly disabled?: boolean | undefined;
     /** The selected tab's value. Controlled when defined. */
     readonly value?: string | undefined;
     readonly defaultValue?: string | undefined;
@@ -136,6 +138,8 @@ interface TabProps {
     readonly selection: Selection<"tabs">;
     readonly indication: Indication | undefined;
     readonly testId: TestIdOverride<TabsInstancePart> | undefined;
+    /** Every tab is disabled. */
+    readonly disabled: boolean;
     readonly selected: boolean;
     readonly onPick: (value: string) => void;
     /** The slide its indicator is drawn with, while it's the latest. */
@@ -150,11 +154,12 @@ const spanOf = (event: LayoutChangeEvent) => ({
 
 function TabImpl(props: TabProps): ReactNode {
     const { item } = props;
+    const disabled = item.disabled === true || props.disabled;
     const slid = useEngine().useSlide?.(props.slide);
     const indication = useSurfaceIndication(TAB_INDICATION!, {
         indication: props.indication,
         interactionSource: item.interactionSource,
-        disabled: item.disabled,
+        disabled,
     });
     const {
         styles: s,
@@ -165,7 +170,7 @@ function TabImpl(props: TabProps): ReactNode {
         indication.select(props.selection),
         indication.states({
             selected: props.selected,
-            ...(item.disabled ? { disabled: true } : {}),
+            ...(disabled ? { disabled: true } : {}),
             ...(item.mirrorIcon ? { mirrored: true } : {}),
         }),
     );
@@ -181,7 +186,7 @@ function TabImpl(props: TabProps): ReactNode {
             {...(item["aria-label"] === undefined
                 ? {}
                 : { "aria-label": item["aria-label"] })}
-            disabled={item.disabled}
+            disabled={disabled}
             onPress={slot.on("tab", "onPress", () => props.onPick(item.value))}
             onLayout={(event: LayoutChangeEvent) =>
                 props.onLayout(item.value, "tab", spanOf(event))
@@ -280,6 +285,7 @@ function TabsImpl(props: TabsProps): ReactNode {
     const value = api.value ?? props.items[0]?.value ?? "";
     const selection = useStableSelection(tabsSelection({ ...props, icon }));
     const pick = useStableCallback((next: string) => {
+        if (props.disabled) return;
         if (service.getStatus() === "NotStarted") {
             service.start();
         }
@@ -332,6 +338,7 @@ function TabsImpl(props: TabsProps): ReactNode {
         readonly currentTarget: HTMLElement;
         preventDefault(): void;
     }) => {
+        if (props.disabled) return;
         const enabled = props.items.filter((item) => !item.disabled);
         const at = enabled.findIndex((item) => item.value === value);
         const forward = rtl ? "ArrowLeft" : "ArrowRight";
@@ -372,6 +379,7 @@ function TabsImpl(props: TabsProps): ReactNode {
                     selection={selection}
                     indication={props.indication}
                     testId={props.testId}
+                    disabled={props.disabled === true}
                     selected={value === item.value}
                     onPick={pick}
                     slide={slides.motionOf(item.value)}

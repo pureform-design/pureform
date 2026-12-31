@@ -760,6 +760,7 @@ export function trackFloatingPosition(
         const arrow = targets.getArrow?.();
         if (arrow) {
             const side = pos.placement.split("-")[0]!;
+            const halfArrow = "calc(var(--arrow-size, 8px) / -2)";
             arrow.dataset.placement = pos.placement;
             arrow.style.position = "absolute";
             if (side === "top" || side === "bottom") {
@@ -772,8 +773,8 @@ export function trackFloatingPosition(
                     ),
                 );
                 arrow.style.left = `${arrowX}px`;
-                arrow.style.top = side === "top" ? "100%" : "";
-                arrow.style.bottom = side === "bottom" ? "100%" : "";
+                arrow.style.top = side === "bottom" ? halfArrow : "";
+                arrow.style.bottom = side === "top" ? halfArrow : "";
                 arrow.style.right = "";
             } else {
                 const anchorCenter = anchorRect.top + anchorRect.height / 2;
@@ -788,8 +789,8 @@ export function trackFloatingPosition(
                     ),
                 );
                 arrow.style.top = `${arrowY}px`;
-                arrow.style.left = side === "left" ? "100%" : "";
-                arrow.style.right = side === "right" ? "100%" : "";
+                arrow.style.left = side === "right" ? halfArrow : "";
+                arrow.style.right = side === "left" ? halfArrow : "";
                 arrow.style.bottom = "";
             }
         }

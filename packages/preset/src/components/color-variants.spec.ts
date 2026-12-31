@@ -23,45 +23,45 @@ import { createTagsInput } from "./tags-input";
 import { createTextArea } from "./text-area";
 import { createTextField } from "./text-field";
 
-const GROUPS = ["primary", "tertiary", "brand"];
+const GROUPS = ["primary", "secondary", "tertiary", "brand"];
 
 describe.each([
-    ["checkbox", "color", createCheckbox],
-    ["radio", "color", createRadio],
-    ["switchControl", "color", createSwitch],
-    ["chip", "selectedColor", createChip],
-    ["inputChip", "selectedColor", createInputChip],
-    ["textField", "focusColor", createTextField],
-    ["textArea", "focusColor", createTextArea],
-    ["tagsInput", "focusColor", createTagsInput],
-    ["numberField", "focusColor", createNumberField],
-    ["codeField", "focusColor", createCodeField],
-    ["fileUpload", "dragColor", createFileUpload],
-    ["select", "focusColor", createSelect],
-    ["autocomplete", "focusColor", createAutocomplete],
-    ["listItem", "selectedColor", createListItem],
-    ["menu", "selectedColor", createMenu],
-    ["tabs", "color", createTabs],
-    ["slider", "color", createSlider],
-    ["linearProgress", "color", createLinearProgress],
-    ["circularProgress", "color", createCircularProgress],
-    ["navigationBar", "color", createNavigationBar],
-    ["navigationRail", "color", createNavigationRail],
-] as const)("%s %s", (_, variant, create) => {
+    ["checkbox", "color", createCheckbox, "primary"],
+    ["radio", "color", createRadio, "primary"],
+    ["switchControl", "color", createSwitch, "primary"],
+    ["chip", "selectedColor", createChip, "secondary"],
+    ["inputChip", "selectedColor", createInputChip, "secondary"],
+    ["textField", "focusColor", createTextField, "primary"],
+    ["textArea", "focusColor", createTextArea, "primary"],
+    ["tagsInput", "focusColor", createTagsInput, "primary"],
+    ["numberField", "focusColor", createNumberField, "primary"],
+    ["codeField", "focusColor", createCodeField, "primary"],
+    ["fileUpload", "dragColor", createFileUpload, "primary"],
+    ["select", "focusColor", createSelect, "primary"],
+    ["autocomplete", "focusColor", createAutocomplete, "primary"],
+    ["listItem", "selectedColor", createListItem, "secondary"],
+    ["menu", "selectedColor", createMenu, "secondary"],
+    ["tabs", "color", createTabs, "primary"],
+    ["slider", "color", createSlider, "primary"],
+    ["linearProgress", "color", createLinearProgress, "primary"],
+    ["circularProgress", "color", createCircularProgress, "primary"],
+    ["navigationBar", "color", createNavigationBar, "secondary"],
+    ["navigationRail", "color", createNavigationRail, "secondary"],
+] as const)("%s %s", (_, variant, create, defaultGroup) => {
     const spec = (create as (groups: string[]) => SlottedComponentSpec)(GROUPS);
 
-    it("has a color variant per group, defaulting to primary", () => {
+    it("has a color variant per group, defaulting to its base group", () => {
         expect(Object.keys(spec.recipe.variants?.[variant] ?? {})).toEqual(
             GROUPS,
         );
-        expect(spec.recipe.defaultVariants?.[variant]).toBe("primary");
+        expect(spec.recipe.defaultVariants?.[variant]).toBe(defaultGroup);
     });
 
-    it("leaves primary to the tokens and reads other groups' roles", () => {
+    it("leaves its default group to the tokens and reads other groups' roles", () => {
         const variants = spec.recipe.variants?.[variant] ?? {};
         // No styles in any slot (`{}` or `{ root: {} }` alike).
         expect(
-            Object.values(variants.primary ?? {}).flatMap((slot) =>
+            Object.values(variants[defaultGroup] ?? {}).flatMap((slot) =>
                 Object.keys(slot as object),
             ),
         ).toEqual([]);

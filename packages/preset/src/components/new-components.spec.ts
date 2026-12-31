@@ -499,4 +499,24 @@ describe("fullscreenDialog", () => {
         });
         expect(fullscreenDialog.recipe.compoundVariants ?? []).toEqual([]);
     });
+
+    it.each([
+        ["navigationRail", navigationRail],
+        ["navigationBar", navigationBar],
+    ] as const)(
+        "%s defaults to secondary and draws primary distinctly from secondary",
+        (name, spec) => {
+            const recipe = compilePreset(configWith(spec)).theme!.slotRecipes![
+                name
+            ]!;
+            expect(
+                (recipe.defaultVariants as Record<string, string> | undefined)
+                    ?.color,
+            ).toBe("secondary");
+            expect(recipe.variants?.color?.secondary).toEqual({});
+            const primary = JSON.stringify(recipe.variants?.color?.primary);
+            expect(primary).toContain("primaryContainer");
+            expect(primary).toContain("onPrimaryContainer");
+        },
+    );
 });

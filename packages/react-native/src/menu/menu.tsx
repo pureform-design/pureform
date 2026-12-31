@@ -66,7 +66,11 @@ import {
     useWindowDimensions,
     View,
 } from "react-native";
-import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
+import type {
+    GestureResponderEvent,
+    LayoutChangeEvent,
+    ViewStyle,
+} from "react-native";
 
 import { Button } from "../button/button";
 import { iconParts } from "../icon-style";
@@ -482,6 +486,8 @@ const springing = (
 // moves, the rows lay out at their own width (in a view as wide as the window), which it measures.
 function DrillSize(props: {
     readonly level: string;
+    readonly minWidth?: ViewStyle["minWidth"];
+    readonly maxWidth?: ViewStyle["maxWidth"];
     readonly children: ReactNode;
 }): ReactNode {
     const spring = useSpatialSpring();
@@ -530,6 +536,14 @@ function DrillSize(props: {
             >
                 <View
                     collapsable={false}
+                    style={
+                        moving
+                            ? {
+                                  minWidth: props.minWidth,
+                                  maxWidth: props.maxWidth,
+                              }
+                            : undefined
+                    }
                     onLayout={(event: LayoutChangeEvent) => {
                         const { width, height } = event.nativeEvent.layout;
                         // At rest, the size it moves from next; moving, the new level's own.
@@ -971,7 +985,21 @@ function MenuImpl(
         props.bare || props.submenu === "cascade" ? (
             rows
         ) : (
-            <DrillSize level={path.join("\u0000")}>{rows}</DrillSize>
+            <DrillSize
+                level={path.join("\u0000")}
+                minWidth={
+                    typeof s.root?.minWidth === "number"
+                        ? s.root.minWidth
+                        : undefined
+                }
+                maxWidth={
+                    typeof s.root?.maxWidth === "number"
+                        ? s.root.maxWidth
+                        : undefined
+                }
+            >
+                {rows}
+            </DrillSize>
         );
     const backNode = submenu
         ? item(

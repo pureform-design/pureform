@@ -65,7 +65,6 @@ import type { MaterialDensity } from "@pureform/theme";
 
 import { expandIndicator, rowParts, rowTokens } from "./list";
 import {
-    DEFAULT_GROUP,
     collapseTransition,
     colorVariant,
     disabledColor,
@@ -194,7 +193,7 @@ export const createListItem = <
     densities: Densities<D> = defaultDensities(),
 ) =>
     variantsOf<{
-        selectedColor: G | typeof DEFAULT_GROUP;
+        selectedColor: G | "secondary";
         density: "inherit" | D;
     }>()(
         pf.slotComponent({
@@ -402,14 +401,18 @@ export const createListItem = <
                     density: densityTokenVariant(densities),
                     // A group points the selected colors, which the row and its parts read,
                     // at its container roles.
-                    selectedColor: colorVariant(groups, (g) => ({
-                        root: {
-                            tokens: {
-                                selectedContainer: g.container,
-                                selectedContent: g.onContainer,
+                    selectedColor: colorVariant(
+                        groups,
+                        (g) => ({
+                            root: {
+                                tokens: {
+                                    selectedContainer: g.container,
+                                    selectedContent: g.onContainer,
+                                },
                             },
-                        },
-                    })),
+                        }),
+                        "secondary",
+                    ),
                 },
                 defaultVariants: {
                     lines: "one",
@@ -418,7 +421,7 @@ export const createListItem = <
                     position: "none",
                     swipeable: "false",
                     actionColor: "secondary",
-                    selectedColor: DEFAULT_GROUP,
+                    selectedColor: "secondary",
                     density: "inherit",
                 },
             }),

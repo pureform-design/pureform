@@ -164,7 +164,7 @@ exports[`input chip > compiles to a stable Panda slot recipe 1`] = `
   "defaultVariants": {
     "corner": "square",
     "density": "inherit",
-    "selectedColor": "primary",
+    "selectedColor": "secondary",
     "toggle": false,
   },
   "jsx": [
@@ -227,13 +227,13 @@ exports[`input chip > compiles to a stable Panda slot recipe 1`] = `
           "--components-inputChip-selectedContent": "token(colors.onInfoContainer)",
         },
       },
-      "primary": {},
-      "secondary": {
+      "primary": {
         "root": {
-          "--components-inputChip-selectedContainer": "token(colors.secondaryContainer)",
-          "--components-inputChip-selectedContent": "token(colors.onSecondaryContainer)",
+          "--components-inputChip-selectedContainer": "token(colors.primaryContainer)",
+          "--components-inputChip-selectedContent": "token(colors.onPrimaryContainer)",
         },
       },
+      "secondary": {},
       "success": {
         "root": {
           "--components-inputChip-selectedContainer": "token(colors.successContainer)",

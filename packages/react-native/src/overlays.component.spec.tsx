@@ -1549,6 +1549,75 @@ describe("the sheets", () => {
         expect(asked).toEqual([true, false, true, false]);
     });
 
+    it("clamps a tall modal bottom sheet to the viewport and scrolls its body when scrollable", async () => {
+        const longBody = "Send it to a friend, or copy the link. ".repeat(180);
+        await render(
+            <BottomSheet
+                defaultOpen
+                partiallyExpandable={false}
+                aria-label="Share"
+                body={longBody}
+            />,
+        );
+        await settle(600);
+        const content = sheet("bottom-sheet")!;
+        const rect = content.getBoundingClientRect();
+        expect(rect.top).toBeGreaterThanOrEqual(0);
+        expect(rect.top).toBeLessThanOrEqual(1);
+        expect(rect.height).toBeLessThanOrEqual(window.innerHeight + 1);
+        const body = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-body"]',
+        )!;
+        const scroller = [...body.querySelectorAll<HTMLElement>("*")].find(
+            (el) => el.scrollHeight > el.clientHeight,
+        );
+        expect(scroller).toBeDefined();
+    });
+
+    it("keeps a modal bottom sheet open on scrim press when closeOnInteractOutside is false", async () => {
+        await render(
+            <BottomSheet
+                defaultOpen
+                closeOnInteractOutside={false}
+                aria-label="Share"
+                body="Short"
+            />,
+        );
+        await settle(600);
+        const scrim = document.elementFromPoint(4, 4) as HTMLElement;
+        expect(sheet("bottom-sheet")!.contains(scrim)).toBe(false);
+        await interact(() =>
+            userEvent.click(scrim, { position: { x: 4, y: 4 } }),
+        );
+        await settle(150);
+        expect(sheet("bottom-sheet")).not.toBeNull();
+    });
+
+    it("omits the scroll container when scrollable is false while staying within the viewport", async () => {
+        const longBody = "Send it to a friend, or copy the link. ".repeat(180);
+        await render(
+            <BottomSheet
+                defaultOpen
+                partiallyExpandable={false}
+                scrollable={false}
+                aria-label="Share"
+                body={longBody}
+            />,
+        );
+        await settle(600);
+        const content = sheet("bottom-sheet")!;
+        expect(content.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+        const body = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-body"]',
+        )!;
+        expect(
+            [...body.querySelectorAll<HTMLElement>("*")].find((el) => {
+                const oy = getComputedStyle(el).overflowY;
+                return oy === "auto" || oy === "scroll";
+            }),
+        ).toBeUndefined();
+    });
+
     it("asks onClose before Escape, the scrim, or the drag handle's press closes a modal bottom sheet", async () => {
         const asked: boolean[] = [];
         let answer = false;

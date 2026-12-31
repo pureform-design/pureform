@@ -27,7 +27,6 @@ import {
     navTokens,
 } from "./navigation";
 import {
-    DEFAULT_GROUP,
     colorVariant,
     defaultGroups,
     indicationRoot,
@@ -59,7 +58,7 @@ export const createNavigationBar = <const G extends string = ColorGroup>(
     groups: ColorGroups<G> = defaultGroups(),
 ) =>
     variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        color: G | "secondary";
         itemLayout: NavigationBarItemLayout;
     }>()(
         pf.slotComponent({
@@ -96,13 +95,17 @@ export const createNavigationBar = <const G extends string = ColorGroup>(
                     label: parts.label,
                 },
                 variants: {
-                    color: colorVariant(groups, (g) => ({
-                        ...navLabelTokens(g),
-                        ...navColors(ref, {
-                            indicator: g.container,
-                            icon: g.onContainer,
+                    color: colorVariant(
+                        groups,
+                        (g) => ({
+                            ...navLabelTokens(g),
+                            ...navColors(ref, {
+                                indicator: g.container,
+                                icon: g.onContainer,
+                            }),
                         }),
-                    })),
+                        "secondary",
+                    ),
                     // Each destination hugs its pill, and they gather in the center.
                     itemLayout: {
                         // Destinations share the bar's width equally.
@@ -130,7 +133,7 @@ export const createNavigationBar = <const G extends string = ColorGroup>(
                     },
                 },
                 defaultVariants: {
-                    color: DEFAULT_GROUP,
+                    color: "secondary",
                     itemLayout: "vertical",
                 },
             }),

@@ -41,7 +41,6 @@ import {
     navTokens,
 } from "./navigation";
 import {
-    DEFAULT_GROUP,
     STATE_TWEENS,
     colorVariant,
     defaultGroups,
@@ -121,7 +120,7 @@ export const createNavigationRail = <const G extends string = ColorGroup>(
     groups: ColorGroups<G> = defaultGroups(),
 ) =>
     variantsOf<{
-        color: G | typeof DEFAULT_GROUP;
+        color: G | "secondary";
         expanded: "false" | "true";
         modal: "false" | "true";
     }>()(
@@ -190,13 +189,17 @@ export const createNavigationRail = <const G extends string = ColorGroup>(
                     sectionLabel: { display: none },
                 },
                 variants: {
-                    color: colorVariant(groups, (g) => ({
-                        ...navLabelTokens(g),
-                        ...navColors(ref, {
-                            indicator: g.container,
-                            icon: g.onContainer,
+                    color: colorVariant(
+                        groups,
+                        (g) => ({
+                            ...navLabelTokens(g),
+                            ...navColors(ref, {
+                                indicator: g.container,
+                                icon: g.onContainer,
+                            }),
                         }),
-                    })),
+                        "secondary",
+                    ),
                     // Destinations hug their pills, at the start of the wider column.
                     expanded: {
                         false: { item: { width: pct(100) } },
@@ -250,7 +253,7 @@ export const createNavigationRail = <const G extends string = ColorGroup>(
                     },
                 },
                 defaultVariants: {
-                    color: DEFAULT_GROUP,
+                    color: "secondary",
                     expanded: "false",
                     modal: "false",
                 },
