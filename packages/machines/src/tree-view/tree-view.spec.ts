@@ -1,12 +1,7 @@
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-    collection,
-    connect,
-    machine,
-    type TreeViewAbortSignal,
-} from ".";
+import { collection, connect, machine, type TreeViewAbortSignal } from ".";
 
 interface Node {
     readonly value: string;
