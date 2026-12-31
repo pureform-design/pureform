@@ -43,3 +43,7 @@ export * as hoverCard from "./hover-card";
 export * as treeView from "./tree-view";
 
 export type { InteractionProps, ItemInteractionProps } from "./interaction";
+export type {
+    ScrollToIndexDetails,
+    ScrollToIndexFn,
+} from "./shared/scroll-to-index";

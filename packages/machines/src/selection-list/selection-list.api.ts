@@ -72,6 +72,12 @@ export function createSelectionListApi<T = unknown>(
         highlightPrevious() {
             service.send({ type: "HIGHLIGHT.PREV" });
         },
+        highlightNextRow() {
+            service.send({ type: "HIGHLIGHT.NEXT_ROW" });
+        },
+        highlightPreviousRow() {
+            service.send({ type: "HIGHLIGHT.PREV_ROW" });
+        },
         clearHighlightedValue() {
             service.send({ type: "HIGHLIGHT.SET", value: null });
         },

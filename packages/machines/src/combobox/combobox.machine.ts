@@ -139,6 +139,12 @@ export const machine: ComboboxMachine = createMachine<ComboboxSchema>({
                                 ? (collection.find(highlightedValue) ?? null)
                                 : null,
                     });
+                    if (highlightedValue !== null) {
+                        const index = collection.indexOf(highlightedValue);
+                        if (index >= 0) {
+                            prop("scrollToIndexFn")?.({ index });
+                        }
+                    }
                 },
             })),
             currentPlacement: bindable<Placement>(() => ({

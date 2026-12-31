@@ -38,6 +38,7 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
 };
 
 interface TreeViewDomState {
+    rootEl: HTMLElement | null;
     readonly rootRef: (el: HTMLElement | null) => void;
 }
 
@@ -48,7 +49,9 @@ function getDomState<T>(service: treeView.Service<T>): TreeViewDomState {
     let state = domByService.get(key);
     if (!state) {
         state = {
+            rootEl: null,
             rootRef(el: HTMLElement | null) {
+                state!.rootEl = el;
                 if (el === null) {
                     endItemInteractions(service);
                 }
@@ -67,6 +70,9 @@ export interface TreeViewWebApi<T = unknown> extends treeView.Api<T> {
     readonly getItemProps: (
         props: treeView.NodeProps<T>,
     ) => Record<string, unknown>;
+    readonly getItemIndicatorProps: (
+        props: treeView.NodeProps<T>,
+    ) => Record<string, unknown>;
     readonly getItemTextProps: (
         props: treeView.NodeProps<T>,
     ) => Record<string, unknown>;
@@ -79,6 +85,9 @@ export interface TreeViewWebApi<T = unknown> extends treeView.Api<T> {
     readonly getBranchContentProps: (
         props: treeView.NodeProps<T>,
     ) => Record<string, unknown>;
+    readonly getBranchIndentGuideProps: (
+        props: treeView.NodeProps<T>,
+    ) => Record<string, unknown>;
     readonly getBranchTextProps: (
         props: treeView.NodeProps<T>,
     ) => Record<string, unknown>;
@@ -88,12 +97,26 @@ export interface TreeViewWebApi<T = unknown> extends treeView.Api<T> {
     readonly getBranchTriggerProps: (
         props: treeView.NodeProps<T>,
     ) => Record<string, unknown>;
+    readonly getNodeCheckboxProps: (
+        props: treeView.NodeProps<T>,
+    ) => Record<string, unknown>;
+    readonly getNodeRenameInputProps: (
+        props: treeView.NodeProps<T>,
+    ) => Record<string, unknown>;
 }
 
-const focusNodeEl = (doc: Document | null | undefined, id: string | null) => {
+const focusNodeEl = (
+    doc: Document | null | undefined,
+    id: string | null,
+    shouldScroll = false,
+) => {
     if (!doc || !id) return;
     const el = doc.getElementById(id) as HTMLElement | null;
-    el?.focus();
+    if (!el) return;
+    el.focus();
+    if (shouldScroll && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "nearest" });
+    }
 };
 
 export function connectTreeViewWeb<T = unknown>(
@@ -116,12 +139,22 @@ export function connectTreeViewWeb<T = unknown>(
     const syncDomFocus = (doc: Document | null | undefined) => {
         const next = service.context.get("focusedValue");
         if (next !== null) {
-            focusNodeEl(doc, api.getNodeId(next));
+            focusNodeEl(
+                doc,
+                api.getNodeId(next),
+                !service.prop("scrollToIndexFn"),
+            );
         }
     };
 
+    const translations = api.translations;
+
     return {
         ...api,
+        focus(value?: string) {
+            api.focus(value);
+            syncDomFocus(dom.rootEl?.ownerDocument);
+        },
         getRootProps() {
             return normalize({
                 ref: dom.rootRef,
@@ -144,7 +177,10 @@ export function connectTreeViewWeb<T = unknown>(
                 id: api.treeId,
                 role: "tree",
                 dir: api.dir,
-                "aria-labelledby": api.labelId,
+                "aria-label": translations?.treeLabel,
+                "aria-labelledby": translations?.treeLabel
+                    ? undefined
+                    : api.labelId,
                 "aria-multiselectable":
                     api.selectionMode === "multiple" ? "true" : undefined,
                 "data-scope": "tree-view",
@@ -158,6 +194,17 @@ export function connectTreeViewWeb<T = unknown>(
                     const isRtl = api.dir === "rtl";
 
                     switch (event.key) {
+                        case "F2": {
+                            if (!focused) return;
+                            const found = api.collection.findNode(focused);
+                            if (!found || found.disabled) return;
+                            const canRename = service.prop("canRename");
+                            if (canRename?.(found.node, found.indexPath)) {
+                                event.preventDefault();
+                                api.startRenaming(focused);
+                            }
+                            return;
+                        }
                         case "ArrowDown":
                             event.preventDefault();
                             service.send({
@@ -315,6 +362,7 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
                 "data-disabled": dataAttr(state.disabled),
+                "data-renaming": dataAttr(state.renaming),
                 onFocus: chainHandler(
                     interaction["onFocus"] as
                         | ((e: FocusEvent) => void)
@@ -363,6 +411,18 @@ export function connectTreeViewWeb<T = unknown>(
                 ),
             });
         },
+        getItemIndicatorProps(props: treeView.NodeProps<T>) {
+            const state = api.getNodeState(props);
+            return normalize({
+                "aria-hidden": "true",
+                hidden: !state.selected,
+                "data-scope": "tree-view",
+                "data-part": "item-indicator",
+                "data-selected": dataAttr(state.selected),
+                "data-disabled": dataAttr(state.disabled),
+                "data-focus": dataAttr(state.focused),
+            });
+        },
         getItemTextProps(props: treeView.NodeProps<T>) {
             const state = api.getNodeState(props);
             return normalize({
@@ -390,6 +450,7 @@ export function connectTreeViewWeb<T = unknown>(
                 "aria-expanded": state.expanded ? "true" : "false",
                 "aria-selected": state.selected ? "true" : "false",
                 "aria-disabled": ariaAttr(state.disabled),
+                "aria-busy": ariaAttr(state.loading),
                 "aria-level": state.depth,
                 "aria-labelledby": treeView.branchTextId(state.id),
                 "data-scope": "tree-view",
@@ -401,6 +462,8 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
                 "data-disabled": dataAttr(state.disabled),
+                "data-loading": dataAttr(state.loading),
+                "data-renaming": dataAttr(state.renaming),
                 onFocus(event: FocusEvent) {
                     if (!own(event)) return;
                     if (!state.disabled) {
@@ -463,6 +526,7 @@ export function connectTreeViewWeb<T = unknown>(
                 onFocus: undefined,
                 onBlur: undefined,
                 "aria-current": ariaAttr(state.selected),
+                "aria-busy": ariaAttr(state.loading),
                 "data-scope": "tree-view",
                 "data-part": "branch-control",
                 "data-value": state.value,
@@ -472,6 +536,8 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
                 "data-disabled": dataAttr(state.disabled),
+                "data-loading": dataAttr(state.loading),
+                "data-renaming": dataAttr(state.renaming),
                 onClick: chainHandler(
                     interaction["onClick"] as
                         | ((e: MouseEvent) => void)
@@ -507,6 +573,18 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-state": state.expanded ? "open" : "closed",
             });
         },
+        getBranchIndentGuideProps(props: treeView.NodeProps<T>) {
+            const state = api.getNodeState(props);
+            return normalize({
+                "aria-hidden": "true",
+                "data-scope": "tree-view",
+                "data-part": "branch-indent-guide",
+                "data-depth": state.depth,
+                "data-value": state.value,
+                "data-state": state.expanded ? "open" : "closed",
+                "data-disabled": dataAttr(state.disabled),
+            });
+        },
         getBranchTextProps(props: treeView.NodeProps<T>) {
             const state = api.getNodeState(props);
             return normalize({
@@ -529,6 +607,7 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-disabled": dataAttr(state.disabled),
                 "data-selected": dataAttr(state.selected),
                 "data-focus": dataAttr(state.focused),
+                "data-loading": dataAttr(state.loading),
             });
         },
         getBranchTriggerProps(props: treeView.NodeProps<T>) {
@@ -547,6 +626,83 @@ export function connectTreeViewWeb<T = unknown>(
                         type: "NODE.TOGGLE_EXPAND",
                         value: state.value,
                     });
+                },
+            });
+        },
+        getNodeCheckboxProps(props: treeView.NodeProps<T>) {
+            const state = api.getNodeState(props);
+            const label = api.collection.getNodeString(props.node);
+            const ariaChecked =
+                state.checked === "indeterminate"
+                    ? "mixed"
+                    : state.checked
+                      ? "true"
+                      : "false";
+            const dataState =
+                state.checked === "indeterminate"
+                    ? "indeterminate"
+                    : state.checked
+                      ? "checked"
+                      : "unchecked";
+            return normalize({
+                role: "checkbox",
+                tabIndex: -1,
+                "aria-checked": ariaChecked,
+                "aria-disabled": ariaAttr(state.disabled),
+                "aria-label": translations?.nodeCheckboxLabel?.(label),
+                "data-scope": "tree-view",
+                "data-part": "node-checkbox",
+                "data-value": state.value,
+                "data-state": dataState,
+                "data-disabled": dataAttr(state.disabled),
+                "data-selected": dataAttr(state.selected),
+                "data-focus": dataAttr(state.focused),
+                onClick(event: MouseEvent) {
+                    if (state.disabled) return;
+                    event.stopPropagation();
+                    api.toggleChecked(state.value);
+                },
+            });
+        },
+        getNodeRenameInputProps(props: treeView.NodeProps<T>) {
+            const state = api.getNodeState(props);
+            const label = api.collection.getNodeString(props.node);
+            return normalize({
+                type: "text",
+                defaultValue: label,
+                "aria-label":
+                    translations?.renameInputLabel?.(label) ??
+                    `Rename ${label}`,
+                "data-scope": "tree-view",
+                "data-part": "node-rename-input",
+                "data-value": state.value,
+                "data-renaming": dataAttr(state.renaming),
+                onKeyDown(event: KeyboardEvent) {
+                    event.stopPropagation();
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        const target =
+                            event.currentTarget as HTMLInputElement | null;
+                        api.submitRenaming(state.value, target?.value ?? label);
+                        focusNodeEl(target?.ownerDocument, state.id);
+                    } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        const target =
+                            event.currentTarget as HTMLInputElement | null;
+                        api.cancelRenaming();
+                        focusNodeEl(target?.ownerDocument, state.id);
+                    }
+                },
+                onBlur(event: FocusEvent) {
+                    if (service.context.get("renamingValue") !== state.value) {
+                        return;
+                    }
+                    const target =
+                        event.currentTarget as HTMLInputElement | null;
+                    api.submitRenaming(state.value, target?.value ?? label);
+                },
+                onClick(event: MouseEvent) {
+                    event.stopPropagation();
                 },
             });
         },

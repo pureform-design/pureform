@@ -19,6 +19,12 @@ import type {
     Timer,
 } from "@pureform/fsm-host";
 
+import type { ScrollToIndexFn } from "../shared/scroll-to-index";
+export type {
+    ScrollToIndexDetails,
+    ScrollToIndexFn,
+} from "../shared/scroll-to-index";
+
 export interface ValueChangeDetails<T = unknown> {
     readonly value: string[];
     readonly items: T[];
@@ -109,6 +115,7 @@ export type SelectProps<T = unknown> = InteractOutsideHandlers & {
     readonly onHighlightChange?:
         | ((details: HighlightChangeDetails<T>) => void)
         | undefined;
+    readonly scrollToIndexFn?: ScrollToIndexFn | undefined;
     readonly multiple?: boolean | undefined;
     readonly deselectable?: boolean | undefined;
     readonly closeOnSelect?: boolean | undefined;

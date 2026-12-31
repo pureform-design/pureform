@@ -3,15 +3,25 @@ export { connect, connect as createApi } from "./tree-view.api";
 export { collection, TreeCollection } from "./tree-view.collection";
 export type {
     TreeCollectionOptions,
+    TreeNodeEntry,
     VisibleTreeNode,
 } from "./tree-view.collection";
 export { branchTextId, machine } from "./tree-view.machine";
 export type {
+    BeforeRenameDetails,
+    CheckedChangeDetails,
+    CheckedState,
     ElementIds,
     ExpandedChangeDetails,
     FocusChangeDetails,
+    LoadChildrenCompleteDetails,
+    LoadChildrenDetails,
+    LoadChildrenErrorDetails,
+    LoadingStatus,
     NodeProps,
     NodeState,
+    RenameCompleteDetails,
+    RenameStartDetails,
     SelectionChangeDetails,
     SelectionMode,
     TreeViewApi as Api,
@@ -23,4 +33,5 @@ export type {
     TreeViewSchema as Schema,
     TreeViewService as Service,
     TreeViewState as State,
+    TreeViewTranslations,
 } from "./tree-view.types";

@@ -1,3 +1,4 @@
+import { isGridCollection } from "@pureform/fsm-collections";
 import { createMachine } from "@pureform/fsm-core";
 
 import type {
@@ -61,6 +62,12 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                             highlightedValue: next,
                             highlightedItem: collection.find(next),
                         });
+                        if (next !== null) {
+                            const index = collection.indexOf(next);
+                            if (index >= 0) {
+                                prop("scrollToIndexFn")?.({ index });
+                            }
+                        }
                     },
                 })),
                 focused: bindable<boolean>(() => ({
@@ -125,6 +132,14 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     "HIGHLIGHT.PREV": {
                         guard: "isNotDisabled",
                         actions: ["highlightPrev"],
+                    },
+                    "HIGHLIGHT.NEXT_ROW": {
+                        guard: "isNotDisabled",
+                        actions: ["highlightNextRow"],
+                    },
+                    "HIGHLIGHT.PREV_ROW": {
+                        guard: "isNotDisabled",
+                        actions: ["highlightPrevRow"],
                     },
                     "HIGHLIGHT.FIRST": {
                         guard: "isNotDisabled",
@@ -234,6 +249,33 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                     if (prev === null && prop("loopFocus")) {
                         prev = collection.lastValue;
                     }
+                    if (prev !== null) {
+                        context.set("highlightedValue", prev);
+                        selectHighlightedTarget(context, prop, prev);
+                    }
+                },
+                highlightNextRow({ context, prop }) {
+                    const collection = prop("collection");
+                    const current = context.get("highlightedValue");
+                    const next = isGridCollection(collection)
+                        ? collection.getNextRowValue(current, prop("loopFocus"))
+                        : (collection.getNextValue(current) ??
+                          (prop("loopFocus") ? collection.firstValue : null));
+                    if (next !== null) {
+                        context.set("highlightedValue", next);
+                        selectHighlightedTarget(context, prop, next);
+                    }
+                },
+                highlightPrevRow({ context, prop }) {
+                    const collection = prop("collection");
+                    const current = context.get("highlightedValue");
+                    const prev = isGridCollection(collection)
+                        ? collection.getPreviousRowValue(
+                              current,
+                              prop("loopFocus"),
+                          )
+                        : (collection.getPreviousValue(current) ??
+                          (prop("loopFocus") ? collection.lastValue : null));
                     if (prev !== null) {
                         context.set("highlightedValue", prev);
                         selectHighlightedTarget(context, prop, prev);

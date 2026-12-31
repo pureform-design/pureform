@@ -251,6 +251,8 @@ function getSelectController<T>(
     return ctrl;
 }
 
+const selectLastScrolledHighlight = new WeakMap<object, string | null>();
+
 /** Connects a running select service to web DOM/ARIA prop getters. */
 export function connectSelectWeb<T = unknown>(
     service: select.Service<T>,
@@ -279,6 +281,26 @@ export function connectSelectWeb<T = unknown>(
     const itemGroupLabelId = (groupId: string) =>
         ids?.itemGroupLabel?.(groupId) ??
         `select:${id}:optgroup-label:${groupId}`;
+
+    const lastScrolledKey = service.refs;
+    const lastScrolled =
+        selectLastScrolledHighlight.get(lastScrolledKey) ?? null;
+    if (api.highlightedValue !== lastScrolled) {
+        selectLastScrolledHighlight.set(lastScrolledKey, api.highlightedValue);
+        if (
+            !service.prop("scrollToIndexFn") &&
+            api.open &&
+            api.highlightedValue !== null &&
+            ctrl.contentEl
+        ) {
+            const itemEl = ctrl.contentEl.ownerDocument.getElementById(
+                itemId(api.highlightedValue),
+            );
+            if (itemEl && typeof itemEl.scrollIntoView === "function") {
+                itemEl.scrollIntoView({ block: "nearest" });
+            }
+        }
+    }
 
     const dataAttr = (cond: boolean) => (cond ? "" : undefined);
 

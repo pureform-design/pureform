@@ -3,10 +3,13 @@ export type TreeCollectionOptions<T> = {
     readonly nodeToValue?: ((node: T) => string) | undefined;
     readonly nodeToString?: ((node: T) => string) | undefined;
     readonly nodeToChildren?: ((node: T) => T[] | undefined) | undefined;
+    readonly nodeToChildrenCount?:
+        | ((node: T) => number | undefined)
+        | undefined;
     readonly isNodeDisabled?: ((node: T) => boolean) | undefined;
 };
 
-export type VisibleTreeNode<T> = {
+export type TreeNodeEntry<T> = {
     readonly node: T;
     readonly value: string;
     readonly indexPath: number[];
@@ -16,14 +19,23 @@ export type VisibleTreeNode<T> = {
     readonly parentValue: string | null;
 };
 
+export type VisibleTreeNode<T> = TreeNodeEntry<T>;
+
 export class TreeCollection<T = unknown> {
     readonly rootNode: T;
     private readonly nodeToValueFn: (node: T) => string;
     private readonly nodeToStringFn: (node: T) => string;
     private readonly nodeToChildrenFn: (node: T) => T[] | undefined;
+    private readonly nodeToChildrenCountFn:
+        | ((node: T) => number | undefined)
+        | undefined;
     private readonly isNodeDisabledFn: (node: T) => boolean;
+    private readonly loadedChildrenMap: Readonly<Record<string, T[]>>;
 
-    constructor(options: TreeCollectionOptions<T>) {
+    constructor(
+        options: TreeCollectionOptions<T>,
+        loadedChildren: Readonly<Record<string, T[]>> = {},
+    ) {
         this.rootNode = options.rootNode;
         this.nodeToValueFn =
             options.nodeToValue ??
@@ -44,9 +56,28 @@ export class TreeCollection<T = unknown> {
         this.nodeToChildrenFn =
             options.nodeToChildren ??
             ((node) => (node as { children?: T[] }).children);
+        this.nodeToChildrenCountFn = options.nodeToChildrenCount;
         this.isNodeDisabledFn =
             options.isNodeDisabled ??
             ((node) => Boolean((node as { disabled?: unknown }).disabled));
+        this.loadedChildrenMap = loadedChildren;
+    }
+
+    withLoadedChildren(
+        loadedChildren: Readonly<Record<string, T[]>>,
+    ): TreeCollection<T> {
+        if (Object.keys(loadedChildren).length === 0) return this;
+        return new TreeCollection<T>(
+            {
+                rootNode: this.rootNode,
+                nodeToValue: this.nodeToValueFn,
+                nodeToString: this.nodeToStringFn,
+                nodeToChildren: this.nodeToChildrenFn,
+                nodeToChildrenCount: this.nodeToChildrenCountFn,
+                isNodeDisabled: this.isNodeDisabledFn,
+            },
+            loadedChildren,
+        );
     }
 
     getNodeValue(node: T): string {
@@ -58,16 +89,118 @@ export class TreeCollection<T = unknown> {
     }
 
     getNodeChildren(node: T): T[] {
-        return this.nodeToChildrenFn(node) ?? [];
+        const direct = this.nodeToChildrenFn(node);
+        if (direct && direct.length > 0) return direct;
+        const value = this.getNodeValue(node);
+        if (
+            value &&
+            Object.prototype.hasOwnProperty.call(this.loadedChildrenMap, value)
+        ) {
+            return this.loadedChildrenMap[value]!;
+        }
+        return direct ?? [];
+    }
+
+    getNodeChildrenCount(node: T): number {
+        const children = this.getNodeChildren(node);
+        if (children.length > 0) return children.length;
+        return this.nodeToChildrenCountFn?.(node) ?? 0;
     }
 
     isBranchNode(node: T): boolean {
         const children = this.nodeToChildrenFn(node);
-        return Array.isArray(children);
+        if (Array.isArray(children)) return true;
+        if ((this.nodeToChildrenCountFn?.(node) ?? 0) > 0) return true;
+        const value = this.getNodeValue(node);
+        return Boolean(
+            value &&
+            Object.prototype.hasOwnProperty.call(this.loadedChildrenMap, value),
+        );
     }
 
     isNodeDisabled(node: T): boolean {
         return this.isNodeDisabledFn(node);
+    }
+
+    findNode(value: string): TreeNodeEntry<T> | undefined {
+        const walk = (
+            parent: T,
+            parentValue: string | null,
+            parentPath: number[],
+        ): TreeNodeEntry<T> | undefined => {
+            const children = this.getNodeChildren(parent);
+            for (let i = 0; i < children.length; i += 1) {
+                const child = children[i]!;
+                const childValue = this.getNodeValue(child);
+                const indexPath = [...parentPath, i];
+                const isBranch = this.isBranchNode(child);
+                const disabled = this.isNodeDisabled(child);
+                if (childValue === value) {
+                    return {
+                        node: child,
+                        value: childValue,
+                        indexPath,
+                        depth: indexPath.length,
+                        isBranch,
+                        disabled,
+                        parentValue,
+                    };
+                }
+                if (isBranch) {
+                    const nested = walk(child, childValue, indexPath);
+                    if (nested) return nested;
+                }
+            }
+            return undefined;
+        };
+        return walk(this.rootNode, null, []);
+    }
+
+    getParentValue(value: string): string | null {
+        return this.findNode(value)?.parentValue ?? null;
+    }
+
+    getAncestorValues(value: string): string[] {
+        const ancestors: string[] = [];
+        let current = this.getParentValue(value);
+        while (current !== null) {
+            ancestors.push(current);
+            current = this.getParentValue(current);
+        }
+        return ancestors;
+    }
+
+    getDescendantValues(
+        value: string,
+        options?: { includeDisabled?: boolean | undefined },
+    ): string[] {
+        const includeDisabled = options?.includeDisabled ?? false;
+        const entry = this.findNode(value);
+        if (!entry || !entry.isBranch) return [];
+        const result: string[] = [];
+        const walk = (parent: T) => {
+            for (const child of this.getNodeChildren(parent)) {
+                const disabled = this.isNodeDisabled(child);
+                if (!includeDisabled && disabled) continue;
+                result.push(this.getNodeValue(child));
+                if (this.isBranchNode(child)) {
+                    walk(child);
+                }
+            }
+        };
+        walk(entry.node);
+        return result;
+    }
+
+    at(indexPath: readonly number[]): T | undefined {
+        let current: T = this.rootNode;
+        for (const index of indexPath) {
+            const children = this.getNodeChildren(current);
+            const next = children[index];
+            if (next === undefined) return undefined;
+            current = next;
+        }
+        return current;
     }
 
     getBranchValues(): string[] {

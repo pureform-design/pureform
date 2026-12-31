@@ -380,6 +380,8 @@ function emitKeyboardPress<T>(
     source.emit({ type: "release", id });
 }
 
+const comboboxLastScrolledHighlight = new WeakMap<object, string | null>();
+
 /** Connects a running `@pureform/machines/combobox` service to web DOM/ARIA props. */
 export function connectComboboxWeb<T = unknown>(
     service: combobox.Service<T>,
@@ -393,6 +395,29 @@ export function connectComboboxWeb<T = unknown>(
     const itemInteractionSource = service.prop("itemInteractionSource");
     const translations = service.prop("translations");
     const inputBehavior = service.prop("inputBehavior");
+
+    const lastScrolledKey = service.refs;
+    const lastScrolled =
+        comboboxLastScrolledHighlight.get(lastScrolledKey) ?? null;
+    if (api.highlightedValue !== lastScrolled) {
+        comboboxLastScrolledHighlight.set(
+            lastScrolledKey,
+            api.highlightedValue,
+        );
+        if (
+            !service.prop("scrollToIndexFn") &&
+            api.open &&
+            api.highlightedValue !== null &&
+            ctrl.contentEl
+        ) {
+            const itemEl = ctrl.contentEl.ownerDocument.getElementById(
+                api.itemId(api.highlightedValue),
+            );
+            if (itemEl && typeof itemEl.scrollIntoView === "function") {
+                itemEl.scrollIntoView({ block: "nearest" });
+            }
+        }
+    }
 
     const maybeNavigate = (
         itemValue: string,

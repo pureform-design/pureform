@@ -261,6 +261,172 @@ export function createListCollection<T>(
     };
 }
 
+export interface GridCollectionOptions<T> extends CollectionOptions<T> {
+    readonly columnCount: number;
+}
+
+export interface GridCollection<T = unknown> extends ListCollection<T> {
+    readonly columnCount: number;
+    getRowCount(): number;
+    getNextRowValue(value: string | null, loop?: boolean): string | null;
+    getPreviousRowValue(value: string | null, loop?: boolean): string | null;
+    getFirstInRow(value: string | null): string | null;
+    getLastInRow(value: string | null): string | null;
+    filter(
+        predicate: (itemString: string, index: number, item: T) => boolean,
+    ): GridCollection<T>;
+}
+
+export function createGridCollection<T>(
+    options: GridCollectionOptions<T>,
+): GridCollection<T> {
+    const base = createListCollection(options);
+    const columnCount = Math.max(1, Math.floor(options.columnCount));
+    const items = base.items;
+
+    const getRowCount = (): number => Math.ceil(items.length / columnCount);
+
+    const getNextRowValue = (
+        value: string | null,
+        loop = false,
+    ): string | null => {
+        if (items.length === 0) return null;
+        if (value == null) return base.firstValue;
+        const idx = base.indexOf(value);
+        if (idx === -1) return base.firstValue;
+
+        const col = idx % columnCount;
+        let nextIdx = idx + columnCount;
+        while (nextIdx < items.length) {
+            const item = items[nextIdx]!;
+            if (!base.getItemDisabled(item)) {
+                return base.getItemValue(item);
+            }
+            nextIdx += columnCount;
+        }
+        if (loop) {
+            let wrapIdx = col;
+            while (wrapIdx < idx && wrapIdx < items.length) {
+                const item = items[wrapIdx]!;
+                if (!base.getItemDisabled(item)) {
+                    return base.getItemValue(item);
+                }
+                wrapIdx += columnCount;
+            }
+        }
+        return null;
+    };
+
+    const getPreviousRowValue = (
+        value: string | null,
+        loop = false,
+    ): string | null => {
+        if (items.length === 0) return null;
+        if (value == null) return base.lastValue;
+        const idx = base.indexOf(value);
+        if (idx === -1) return base.lastValue;
+
+        const col = idx % columnCount;
+        let prevIdx = idx - columnCount;
+        while (prevIdx >= 0) {
+            const item = items[prevIdx]!;
+            if (!base.getItemDisabled(item)) {
+                return base.getItemValue(item);
+            }
+            prevIdx -= columnCount;
+        }
+        if (loop) {
+            const lastRow = getRowCount() - 1;
+            let wrapIdx = lastRow * columnCount + col;
+            if (wrapIdx >= items.length) {
+                wrapIdx -= columnCount;
+            }
+            while (wrapIdx > idx) {
+                const item = items[wrapIdx]!;
+                if (!base.getItemDisabled(item)) {
+                    return base.getItemValue(item);
+                }
+                wrapIdx -= columnCount;
+            }
+        }
+        return null;
+    };
+
+    const getFirstInRow = (value: string | null): string | null => {
+        if (items.length === 0) return null;
+        if (value == null) return base.firstValue;
+        const idx = base.indexOf(value);
+        if (idx === -1) return base.firstValue;
+        const rowStart = Math.floor(idx / columnCount) * columnCount;
+        const rowEnd = Math.min(rowStart + columnCount - 1, items.length - 1);
+        for (let i = rowStart; i <= rowEnd; i++) {
+            const item = items[i]!;
+            if (!base.getItemDisabled(item)) {
+                return base.getItemValue(item);
+            }
+        }
+        return null;
+    };
+
+    const getLastInRow = (value: string | null): string | null => {
+        if (items.length === 0) return null;
+        if (value == null) return base.lastValue;
+        const idx = base.indexOf(value);
+        if (idx === -1) return base.lastValue;
+        const rowStart = Math.floor(idx / columnCount) * columnCount;
+        const rowEnd = Math.min(rowStart + columnCount - 1, items.length - 1);
+        for (let i = rowEnd; i >= rowStart; i--) {
+            const item = items[i]!;
+            if (!base.getItemDisabled(item)) {
+                return base.getItemValue(item);
+            }
+        }
+        return null;
+    };
+
+    return {
+        ...base,
+        get firstValue() {
+            return base.firstValue;
+        },
+        get lastValue() {
+            return base.lastValue;
+        },
+        columnCount,
+        getRowCount,
+        getNextRowValue,
+        getPreviousRowValue,
+        getFirstInRow,
+        getLastInRow,
+        filter(predicate) {
+            const filtered = items.filter((item, index) =>
+                predicate(base.stringifyItem(item) ?? "", index, item),
+            );
+            return createGridCollection({
+                ...options,
+                items: filtered,
+                columnCount,
+            });
+        },
+    };
+}
+
+export const gridCollection = createGridCollection;
+
+export function isGridCollection<T = unknown>(
+    collection: ListCollection<T> | null | undefined,
+): collection is GridCollection<T> {
+    return (
+        collection != null &&
+        typeof (collection as Partial<GridCollection<T>>).columnCount ===
+            "number" &&
+        typeof (collection as Partial<GridCollection<T>>).getNextRowValue ===
+            "function" &&
+        typeof (collection as Partial<GridCollection<T>>)
+            .getPreviousRowValue === "function"
+    );
+}
+
 /** Non-reactive selection item memory: keeps resolved item objects by value so selected
  *  labels survive collection filtering without triggering reactive watch/set cascades. */
 export interface SelectionMemory<T> {

@@ -4,7 +4,7 @@
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import { pointerKind, tryClaimEvent } from "@pureform/fsm-web";
 import { allocatePressId } from "@pureform/machines/interaction";
-import { createApi } from "@pureform/machines/selection-list";
+import { createApi, isGridCollection } from "@pureform/machines/selection-list";
 import type {
     SelectionListApi,
     SelectionListItemProps,
@@ -154,7 +154,11 @@ export function connectSelectionListWeb<T = unknown>(
 
     if (api.highlightedValue !== tracker.lastScrolledHighlight) {
         tracker.lastScrolledHighlight = api.highlightedValue;
-        if (api.highlightedValue !== null && tracker.contentEl) {
+        if (
+            !service.prop("scrollToIndexFn") &&
+            api.highlightedValue !== null &&
+            tracker.contentEl
+        ) {
             const itemEl = tracker.contentEl.ownerDocument.getElementById(
                 api.ids.item(api.highlightedValue),
             );
@@ -198,14 +202,16 @@ export function connectSelectionListWeb<T = unknown>(
         },
 
         getContentProps() {
+            const isGrid = isGridCollection(api.collection);
             const horizontal = api.orientation === "horizontal";
+            const rtl = api.dir === "rtl";
             const nextKey = horizontal
-                ? api.dir === "rtl"
+                ? rtl
                     ? "ArrowLeft"
                     : "ArrowRight"
                 : "ArrowDown";
             const prevKey = horizontal
-                ? api.dir === "rtl"
+                ? rtl
                     ? "ArrowRight"
                     : "ArrowLeft"
                 : "ArrowUp";
@@ -236,15 +242,40 @@ export function connectSelectionListWeb<T = unknown>(
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (api.disabled) return;
-                    if (event.key === nextKey) {
-                        event.preventDefault();
-                        service.send({ type: "HIGHLIGHT.NEXT" });
-                        return;
-                    }
-                    if (event.key === prevKey) {
-                        event.preventDefault();
-                        service.send({ type: "HIGHLIGHT.PREV" });
-                        return;
+                    if (isGrid) {
+                        const rightKey = rtl ? "ArrowLeft" : "ArrowRight";
+                        const leftKey = rtl ? "ArrowRight" : "ArrowLeft";
+                        if (event.key === rightKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.NEXT" });
+                            return;
+                        }
+                        if (event.key === leftKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.PREV" });
+                            return;
+                        }
+                        if (event.key === "ArrowDown") {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.NEXT_ROW" });
+                            return;
+                        }
+                        if (event.key === "ArrowUp") {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.PREV_ROW" });
+                            return;
+                        }
+                    } else {
+                        if (event.key === nextKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.NEXT" });
+                            return;
+                        }
+                        if (event.key === prevKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.PREV" });
+                            return;
+                        }
                     }
                     if (event.key === "Home") {
                         event.preventDefault();

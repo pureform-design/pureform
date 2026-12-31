@@ -234,4 +234,475 @@ describe("tree-view machine", () => {
         t.service.stop();
         expect(onStop).toHaveBeenCalledTimes(1);
     });
+
+    describe("S3 — core ergonomics", () => {
+        it("supports focus(), selectParent(), expandParent(), getVisibleNodes(), and translations", () => {
+            const deepItems: Node[] = [
+                {
+                    value: "a",
+                    label: "A",
+                    children: [
+                        {
+                            value: "a/b",
+                            label: "B",
+                            children: [{ value: "a/b/c", label: "C" }],
+                        },
+                    ],
+                },
+                { value: "d", label: "D", disabled: true },
+            ];
+            const col = collection<Node>({
+                rootNode: { value: "", label: "", children: deepItems },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+                isNodeDisabled: (n) => Boolean(n.disabled),
+            });
+
+            const translations = { treeLabel: "Project files" };
+            const t = createTestMachine(machine, {
+                id: "s3",
+                collection: col,
+                translations,
+            });
+
+            expect(connect(t.service).translations).toEqual(translations);
+            expect(
+                connect(t.service)
+                    .getVisibleNodes()
+                    .map((n) => n.value),
+            ).toEqual(["a", "d"]);
+
+            // focus() with no args focuses first non-disabled visible node
+            connect(t.service).focus();
+            expect(connect(t.service).focusedValue).toBe("a");
+
+            // focus(disabled) is ignored
+            connect(t.service).focus("d");
+            expect(connect(t.service).focusedValue).toBe("a");
+
+            // expandParent("a/b/c") expands all ancestors ("a" and "a/b")
+            connect(t.service).expandParent("a/b/c");
+            expect(connect(t.service).expandedValue).toEqual(
+                expect.arrayContaining(["a", "a/b"]),
+            );
+            expect(
+                connect(t.service)
+                    .getVisibleNodes()
+                    .map((n) => n.value),
+            ).toEqual(["a", "a/b", "a/b/c", "d"]);
+
+            // focus("a/b/c") focuses specific node
+            connect(t.service).focus("a/b/c");
+            expect(connect(t.service).focusedValue).toBe("a/b/c");
+
+            // selectParent("a/b/c") selects "a/b"
+            connect(t.service).selectParent("a/b/c");
+            expect(connect(t.service).selectedValue).toEqual(["a/b"]);
+
+            // selectParent on top-level node is a no-op
+            connect(t.service).selectParent("a");
+            expect(connect(t.service).selectedValue).toEqual(["a/b"]);
+
+            t.service.stop();
+        });
+    });
+
+    describe("S4 — async lazy loading", () => {
+        const makeAsyncCollection = () =>
+            collection<Node>({
+                rootNode: {
+                    value: "",
+                    label: "",
+                    children: [
+                        { value: "remote", label: "Remote", children: [] },
+                        { value: "local", label: "Local" },
+                    ],
+                },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+                isNodeDisabled: (n) => Boolean(n.disabled),
+            });
+
+        const deferred = <T>() => {
+            let resolve!: (value: T) => void;
+            let reject!: (reason?: unknown) => void;
+            const promise = new Promise<T>((res, rej) => {
+                resolve = res;
+                reject = rej;
+            });
+            return { promise, resolve, reject };
+        };
+
+        it("loads children on expand, updates loading state, and resolves children into collection", async () => {
+            const def = deferred<Node[]>();
+            let receivedSignal: AbortSignal | undefined;
+            const loadChildren = vi.fn((details) => {
+                receivedSignal = details.signal;
+                return def.promise;
+            });
+            const onLoadChildrenComplete = vi.fn();
+
+            const col = makeAsyncCollection();
+            const remoteNode = col.getNodeChildren(col.rootNode)[0]!;
+            const t = createTestMachine(machine, {
+                id: "async-happy",
+                collection: col,
+                loadChildren,
+                onLoadChildrenComplete,
+            });
+
+            connect(t.service).expand(["remote"]);
+            expect(loadChildren).toHaveBeenCalledTimes(1);
+            expect(receivedSignal?.aborted).toBe(false);
+            expect(connect(t.service).loadingValues).toEqual(["remote"]);
+            expect(connect(t.service).getLoadingStatus("remote")).toBe(
+                "loading",
+            );
+            expect(
+                connect(t.service).getNodeState({
+                    node: remoteNode,
+                    indexPath: [0],
+                }).loading,
+            ).toBe(true);
+
+            const loaded: Node[] = [
+                { value: "remote/a", label: "a.ts" },
+                { value: "remote/b", label: "b.ts" },
+            ];
+            def.resolve(loaded);
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(connect(t.service).loadingValues).toEqual([]);
+            expect(connect(t.service).getLoadingStatus("remote")).toBe(
+                "loaded",
+            );
+            expect(
+                connect(t.service).getNodeState({
+                    node: remoteNode,
+                    indexPath: [0],
+                }).loading,
+            ).toBe(false);
+            expect(onLoadChildrenComplete).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    value: "remote",
+                    indexPath: [0],
+                    children: loaded,
+                }),
+            );
+            expect(
+                connect(t.service)
+                    .getVisibleNodes()
+                    .map((n) => n.value),
+            ).toEqual(["remote", "remote/a", "remote/b", "local"]);
+
+            // Collapsing and re-expanding does not re-trigger loadChildren
+            connect(t.service).collapse(["remote"]);
+            connect(t.service).expand(["remote"]);
+            expect(loadChildren).toHaveBeenCalledTimes(1);
+
+            t.service.stop();
+        });
+
+        it("aborts in-flight loadChildren on collapse and ignores stale resolution", async () => {
+            const def = deferred<Node[]>();
+            let signal!: AbortSignal;
+            const loadChildren = vi.fn((details) => {
+                signal = details.signal;
+                return def.promise;
+            });
+            const onLoadChildrenComplete = vi.fn();
+
+            const t = createTestMachine(machine, {
+                id: "async-collapse",
+                collection: makeAsyncCollection(),
+                loadChildren,
+                onLoadChildrenComplete,
+            });
+
+            connect(t.service).expand(["remote"]);
+            expect(signal.aborted).toBe(false);
+
+            connect(t.service).collapse(["remote"]);
+            expect(signal.aborted).toBe(true);
+            expect(connect(t.service).loadingValues).toEqual([]);
+            expect(connect(t.service).getLoadingStatus("remote")).toBe("idle");
+
+            // Stale resolution must be ignored
+            def.resolve([{ value: "remote/stale", label: "stale.ts" }]);
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(onLoadChildrenComplete).not.toHaveBeenCalled();
+            expect(
+                connect(t.service)
+                    .getVisibleNodes()
+                    .map((n) => n.value),
+            ).toEqual(["remote", "local"]);
+
+            t.service.stop();
+        });
+
+        it("aborts in-flight loadChildren on re-trigger and ignores stale first promise", async () => {
+            const first = deferred<Node[]>();
+            const second = deferred<Node[]>();
+            const signals: AbortSignal[] = [];
+            const loadChildren = vi
+                .fn()
+                .mockImplementationOnce((details) => {
+                    signals.push(details.signal);
+                    return first.promise;
+                })
+                .mockImplementationOnce((details) => {
+                    signals.push(details.signal);
+                    return second.promise;
+                });
+            const onLoadChildrenComplete = vi.fn();
+
+            const t = createTestMachine(machine, {
+                id: "async-retrigger",
+                collection: makeAsyncCollection(),
+                loadChildren,
+                onLoadChildrenComplete,
+            });
+
+            connect(t.service).expand(["remote"]);
+            connect(t.service).expand(["remote"]);
+
+            expect(signals).toHaveLength(2);
+            expect(signals[0]!.aborted).toBe(true);
+            expect(signals[1]!.aborted).toBe(false);
+
+            first.resolve([{ value: "remote/old", label: "old.ts" }]);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onLoadChildrenComplete).not.toHaveBeenCalled();
+
+            second.resolve([{ value: "remote/new", label: "new.ts" }]);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onLoadChildrenComplete).toHaveBeenCalledTimes(1);
+            expect(
+                connect(t.service)
+                    .getVisibleNodes()
+                    .map((n) => n.value),
+            ).toEqual(["remote", "remote/new", "local"]);
+
+            t.service.stop();
+        });
+
+        it("aborts in-flight loadChildren on service stop/unmount and ignores stale rejection", async () => {
+            const def = deferred<Node[]>();
+            let signal!: AbortSignal;
+            const loadChildren = vi.fn((details) => {
+                signal = details.signal;
+                return def.promise;
+            });
+            const onLoadChildrenError = vi.fn();
+
+            const t = createTestMachine(machine, {
+                id: "async-stop",
+                collection: makeAsyncCollection(),
+                loadChildren,
+                onLoadChildrenError,
+            });
+
+            connect(t.service).expand(["remote"]);
+            expect(signal.aborted).toBe(false);
+
+            t.service.stop();
+            expect(signal.aborted).toBe(true);
+
+            def.reject(new Error("network cancelled"));
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(onLoadChildrenError).not.toHaveBeenCalled();
+        });
+
+        it("fires onLoadChildrenError and clears loading on rejection", async () => {
+            const def = deferred<Node[]>();
+            const onLoadChildrenError = vi.fn();
+            const t = createTestMachine(machine, {
+                id: "async-error",
+                collection: makeAsyncCollection(),
+                loadChildren: () => def.promise,
+                onLoadChildrenError,
+            });
+
+            connect(t.service).expand(["remote"]);
+            const err = new Error("boom");
+            def.reject(err);
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(connect(t.service).loadingValues).toEqual([]);
+            expect(connect(t.service).getLoadingStatus("remote")).toBe("error");
+            expect(onLoadChildrenError).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    value: "remote",
+                    indexPath: [0],
+                    error: err,
+                }),
+            );
+
+            t.service.stop();
+        });
+    });
+
+    describe("S5 — tri-state checkboxes", () => {
+        it("propagates checked state down skipping disabled descendants and up as indeterminate", () => {
+            const onCheckedChange = vi.fn();
+            const t = createTestMachine(machine, {
+                id: "tri-state",
+                collection: makeCollection(),
+                onCheckedChange,
+            });
+
+            // Checking branch checks all non-disabled descendants
+            connect(t.service).toggleChecked("src");
+            expect(connect(t.service).getCheckedMap()).toEqual({
+                src: true,
+                "src/index.ts": true,
+                "src/disabled.ts": false,
+                "src/app.ts": true,
+                readme: false,
+            });
+            expect(onCheckedChange).toHaveBeenCalledTimes(1);
+
+            // Unchecking one child turns parent indeterminate
+            connect(t.service).toggleChecked("src/index.ts");
+            expect(connect(t.service).getCheckedMap()).toEqual({
+                src: "indeterminate",
+                "src/index.ts": false,
+                "src/disabled.ts": false,
+                "src/app.ts": true,
+                readme: false,
+            });
+
+            // Toggling indeterminate parent checks all non-disabled descendants again
+            connect(t.service).toggleChecked("src");
+            expect(connect(t.service).getCheckedMap()).toEqual({
+                src: true,
+                "src/index.ts": true,
+                "src/disabled.ts": false,
+                "src/app.ts": true,
+                readme: false,
+            });
+
+            // Toggling fully-checked parent unchecks everything under it
+            connect(t.service).toggleChecked("src");
+            expect(connect(t.service).getCheckedMap()).toEqual({
+                src: false,
+                "src/index.ts": false,
+                "src/disabled.ts": false,
+                "src/app.ts": false,
+                readme: false,
+            });
+
+            t.service.stop();
+        });
+
+        it("marks unloaded async branch checked without triggering loadChildren (Q2)", () => {
+            const loadChildren = vi.fn(async () => [
+                { value: "remote/x", label: "x.ts" },
+            ]);
+            const col = collection<Node>({
+                rootNode: {
+                    value: "",
+                    label: "",
+                    children: [
+                        { value: "remote", label: "Remote", children: [] },
+                    ],
+                },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+
+            const t = createTestMachine(machine, {
+                id: "tri-async",
+                collection: col,
+                loadChildren,
+            });
+
+            connect(t.service).toggleChecked("remote");
+            expect(loadChildren).not.toHaveBeenCalled();
+            expect(connect(t.service).checkedValue).toEqual(["remote"]);
+            expect(connect(t.service).getCheckedMap()).toEqual({
+                remote: true,
+            });
+
+            t.service.stop();
+        });
+    });
+
+    describe("S6 — inline renaming", () => {
+        it("supports startRenaming, onBeforeRename veto, submitRenaming, and cancelRenaming", () => {
+            const onRenameStart = vi.fn();
+            const onBeforeRename = vi.fn<
+                (details: {
+                    value: string;
+                    indexPath: number[];
+                    label: string;
+                }) => boolean | void
+            >(() => true);
+            const onRenameComplete = vi.fn();
+
+            const t = createTestMachine(machine, {
+                id: "rename",
+                collection: makeCollection(),
+                canRename: (node) => !node.disabled,
+                onRenameStart,
+                onBeforeRename,
+                onRenameComplete,
+            });
+
+            // Disabled node cannot be renamed
+            connect(t.service).startRenaming("src/disabled.ts");
+            expect(connect(t.service).renaming).toBe(false);
+            expect(onRenameStart).not.toHaveBeenCalled();
+
+            // Valid node enters renaming state
+            connect(t.service).startRenaming("readme");
+            expect(connect(t.service).renaming).toBe(true);
+            expect(connect(t.service).renamingValue).toBe("readme");
+            expect(onRenameStart).toHaveBeenCalledWith({
+                value: "readme",
+                indexPath: [1],
+            });
+
+            // Cancel exits renaming without calling onBeforeRename/onRenameComplete
+            connect(t.service).cancelRenaming();
+            expect(connect(t.service).renaming).toBe(false);
+            expect(connect(t.service).renamingValue).toBeNull();
+            expect(onBeforeRename).not.toHaveBeenCalled();
+            expect(onRenameComplete).not.toHaveBeenCalled();
+
+            // Vetoed submit via onBeforeRename returning false
+            onBeforeRename.mockReturnValueOnce(false);
+            connect(t.service).startRenaming("readme");
+            connect(t.service).submitRenaming("readme", "");
+            expect(connect(t.service).renaming).toBe(false);
+            expect(onBeforeRename).toHaveBeenCalledWith({
+                value: "readme",
+                indexPath: [1],
+                label: "",
+            });
+            expect(onRenameComplete).not.toHaveBeenCalled();
+
+            // Accepted submit calls onRenameComplete
+            connect(t.service).startRenaming("readme");
+            connect(t.service).submitRenaming("readme", "CHANGELOG.md");
+            expect(connect(t.service).renaming).toBe(false);
+            expect(onRenameComplete).toHaveBeenCalledWith({
+                value: "readme",
+                indexPath: [1],
+                label: "CHANGELOG.md",
+            });
+
+            t.service.stop();
+        });
+    });
 });

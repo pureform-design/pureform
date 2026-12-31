@@ -287,11 +287,18 @@ export const machine = createMachine<SelectSchema>({
                 value: prop("highlightedValue"),
                 onChange(highlightedValue) {
                     const collection = prop("collection");
+                    const highlightedIndex =
+                        collection.indexOf(highlightedValue);
                     prop("onHighlightChange")?.({
                         highlightedValue,
                         highlightedItem: collection.find(highlightedValue),
-                        highlightedIndex: collection.indexOf(highlightedValue),
+                        highlightedIndex,
                     });
+                    if (highlightedIndex >= 0) {
+                        prop("scrollToIndexFn")?.({
+                            index: highlightedIndex,
+                        });
+                    }
                 },
             })),
             fieldsetDisabled: bindable<boolean>(() => ({
