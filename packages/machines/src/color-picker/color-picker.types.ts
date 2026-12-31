@@ -45,7 +45,7 @@ export type InteractOutsideHandlers = {
     readonly onFocusOutside?: ((event: DismissEvent) => void) | undefined;
     readonly onInteractOutside?: ((event: DismissEvent) => void) | undefined;
     readonly onRequestDismiss?: ((event: DismissEvent) => void) | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
 };
 
 export type AreaProps = {

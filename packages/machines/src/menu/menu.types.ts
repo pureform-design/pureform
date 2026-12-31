@@ -37,7 +37,7 @@ export interface MenuTriggerValueChangeDetails {
 
 export interface MenuNavigateDetails {
     readonly value: string;
-    readonly node: HTMLElement;
+    readonly node: unknown;
     readonly href: string;
 }
 
@@ -156,7 +156,7 @@ export type MenuProps = {
         | ((event: MenuDismissEvent) => void)
         | undefined;
     readonly onRequestDismiss?: ((event: MenuDismissEvent) => void) | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
     readonly closeOnSelect?: boolean | undefined;
     readonly loopFocus?: boolean | undefined;
     readonly typeahead?: boolean | undefined;

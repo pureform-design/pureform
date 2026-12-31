@@ -164,7 +164,7 @@ export interface OverlayLayerConfig {
     readonly getContent: () => Element | null;
     readonly getExcludeElements?: () => readonly (Element | null)[];
     readonly getPersistentElements?:
-        | (() => readonly (() => Element | null)[] | undefined)
+        | (() => readonly (() => unknown)[] | undefined)
         | undefined;
     readonly closeOnEscape: () => boolean;
     readonly closeOnInteractOutside: () => boolean;
@@ -194,7 +194,10 @@ function getAllExcludedElements(
     const out: (Element | null)[] = [...base];
     for (const fn of persistentFns) {
         try {
-            out.push(fn());
+            const el = fn();
+            if (typeof Element !== "undefined" && el instanceof Element) {
+                out.push(el);
+            }
         } catch {
             // ignore faulty persistent element getter
         }

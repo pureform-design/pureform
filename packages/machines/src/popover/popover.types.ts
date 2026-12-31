@@ -89,7 +89,7 @@ export type PopoverProps = {
     readonly onRequestDismiss?:
         | ((event: PopoverDismissEvent) => void)
         | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
 };
 
 export type ResolvedPopoverProps = PopoverProps & {

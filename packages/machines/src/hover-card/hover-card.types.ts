@@ -77,7 +77,7 @@ export type HoverCardProps = {
     readonly onRequestDismiss?:
         | ((event: HoverCardDismissEvent) => void)
         | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
     readonly "aria-label"?: string | undefined;
 };
 

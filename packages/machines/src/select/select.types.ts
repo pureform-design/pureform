@@ -56,7 +56,7 @@ export type InteractOutsideHandlers = {
     readonly onRequestDismiss?:
         | ((event: SelectDismissEvent) => void)
         | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
 };
 
 export interface SelectTranslations {

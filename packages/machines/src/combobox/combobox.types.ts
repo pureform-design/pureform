@@ -41,7 +41,7 @@ export type ComboboxInteractOutsideHandlers = {
     readonly onRequestDismiss?:
         | ((event: ComboboxDismissEvent) => void)
         | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
 };
 
 export interface ComboboxTranslations {
@@ -53,7 +53,7 @@ export interface ComboboxTranslations {
 
 export interface ComboboxNavigateDetails {
     readonly value: string;
-    readonly node: HTMLElement;
+    readonly node: unknown;
     readonly href: string;
 }
 

@@ -64,7 +64,7 @@ export type DialogProps = {
     readonly onRequestDismiss?:
         | ((event: DialogDismissEvent) => void)
         | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
     readonly initialFocusEl?: (() => unknown) | undefined;
     readonly finalFocusEl?: (() => unknown) | undefined;
     readonly "aria-label"?: string | undefined;
