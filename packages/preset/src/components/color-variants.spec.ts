@@ -22,6 +22,7 @@ import { createTabs } from "./tabs";
 import { createTagsInput } from "./tags-input";
 import { createTextArea } from "./text-area";
 import { createTextField } from "./text-field";
+import { createTree } from "./tree";
 
 const GROUPS = ["primary", "secondary", "tertiary", "brand"];
 
@@ -47,6 +48,7 @@ describe.each([
     ["circularProgress", "color", createCircularProgress, "primary"],
     ["navigationBar", "color", createNavigationBar, "secondary"],
     ["navigationRail", "color", createNavigationRail, "secondary"],
+    ["tree", "selectedColor", createTree, "secondary"],
 ] as const)("%s %s", (_, variant, create, defaultGroup) => {
     const spec = (create as (groups: string[]) => SlottedComponentSpec)(GROUPS);
 
@@ -65,14 +67,18 @@ describe.each([
                 Object.keys(slot as object),
             ),
         ).toEqual([]);
-        const brand = JSON.stringify([
-            variants.brand,
-            spec.recipe.compoundVariants?.filter(
-                (c) => c.match[variant] === "brand",
-            ),
-        ]);
-        expect(brand).toContain('"brand');
-        expect(brand).not.toContain('"tertiary');
+        for (const group of GROUPS.filter((g) => g !== defaultGroup)) {
+            const serialized = JSON.stringify([
+                variants[group],
+                spec.recipe.compoundVariants?.filter(
+                    (c) => c.match[variant] === group,
+                ),
+            ]);
+            expect(serialized).toContain(`"${group}`);
+            for (const other of GROUPS.filter((g) => g !== group)) {
+                expect(serialized).not.toContain(`"${other}`);
+            }
+        }
     });
 });
 

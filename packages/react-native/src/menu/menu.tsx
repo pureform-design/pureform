@@ -494,10 +494,26 @@ function DrillSize(props: {
     const { width: windowWidth } = useWindowDimensions();
     // oxlint-disable-next-line react/refs -- an Animated value held in a ref for the component's life; it is never reassigned
     const size = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+    const innerRef = useRef<ComponentRef<typeof View>>(null);
     const natural = useRef({ width: 0, height: 0 });
     const pending = useRef(false);
     const [moving, setMoving] = useState(false);
     const first = useRef(true);
+    const commitSize = (width: number, height: number) => {
+        if (!pending.current) return;
+        pending.current = false;
+        const prev = natural.current;
+        natural.current = { width, height };
+        if (!spring || (width === prev.width && height === prev.height)) {
+            setMoving(false);
+            return;
+        }
+        springing(size, { x: width, y: height }, spring).start(
+            ({ finished }) => {
+                if (finished) setMoving(false);
+            },
+        );
+    };
     useLayoutEffect(() => {
         if (first.current) {
             first.current = false;
@@ -510,6 +526,35 @@ function DrillSize(props: {
         setMoving(true);
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs once per level or opening; the spring and Animated values are read as it runs
     }, [props.level]);
+    // If the new level has the exact same frame as the previous level, `onLayout` does not fire;
+    // measure after the frame commits so `moving` still clears and never leaves the wrapper clipped.
+    useEffect(() => {
+        if (!moving) return;
+        let cancelled = false;
+        const frame = requestAnimationFrame(() => {
+            if (cancelled || !pending.current) return;
+            const node = innerRef.current;
+            if (node && typeof node.measure === "function") {
+                node.measure((_, __, width, height) => {
+                    if (cancelled || !pending.current) return;
+                    if (width > 0 || height > 0) {
+                        commitSize(width, height);
+                    } else {
+                        pending.current = false;
+                        setMoving(false);
+                    }
+                });
+            } else {
+                pending.current = false;
+                setMoving(false);
+            }
+        });
+        return () => {
+            cancelled = true;
+            cancelAnimationFrame(frame);
+        };
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs whenever a drill transition enters `moving`
+    }, [moving, props.level]);
     useEffect(() => () => size.stopAnimation(), [size]);
     return (
         <Animated.View
@@ -535,6 +580,7 @@ function DrillSize(props: {
                 }
             >
                 <View
+                    ref={innerRef}
                     collapsable={false}
                     style={
                         moving
@@ -551,14 +597,7 @@ function DrillSize(props: {
                             if (!moving) natural.current = { width, height };
                             return;
                         }
-                        if (!spring) return;
-                        pending.current = false;
-                        natural.current = { width, height };
-                        springing(size, { x: width, y: height }, spring).start(
-                            ({ finished }) => {
-                                if (finished) setMoving(false);
-                            },
-                        );
+                        commitSize(width, height);
                     }}
                 >
                     {props.children}
