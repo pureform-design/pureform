@@ -75,6 +75,7 @@ interface DatePickerDomController {
     inputEl: HTMLInputElement | null;
     inputEls: Map<number, HTMLInputElement>;
     inputRefCallbacks: Map<number, (node: unknown) => void>;
+    lastSyncedValues: readonly datePicker.DateValue[];
     triggerEl: HTMLElement | null;
     positionerEl: HTMLElement | null;
     contentEl: HTMLElement | null;
@@ -83,6 +84,7 @@ interface DatePickerDomController {
     cleanupOverlay: (() => void) | null;
     cleanupPosition: (() => void) | null;
     sync(): void;
+    syncInputs(format: (d: datePicker.DateValue) => string): void;
     setControlEl: (node: unknown) => void;
     setInputEl: (node: unknown) => void;
     getInputRef: (index: number) => (node: unknown) => void;
@@ -122,6 +124,7 @@ function getController(service: datePicker.Service): DatePickerDomController {
         inputEl: null,
         inputEls: new Map(),
         inputRefCallbacks: new Map(),
+        lastSyncedValues: [...service.context.get("value")],
         triggerEl: null,
         positionerEl: null,
         contentEl: null,
@@ -225,6 +228,25 @@ function getController(service: datePicker.Service): DatePickerDomController {
             if (ctrl!.contentEl === el) return;
             ctrl!.contentEl = el;
             ctrl!.sync();
+        },
+        syncInputs(format: (d: datePicker.DateValue) => string) {
+            const prevValues = ctrl!.lastSyncedValues;
+            const nextValues = ctrl!.service.context.get("value");
+            for (const [idx, el] of ctrl!.inputEls) {
+                const prevVal = prevValues[idx];
+                const nextVal = nextValues[idx];
+                const endpointChanged =
+                    prevVal === undefined
+                        ? nextVal !== undefined
+                        : nextVal === undefined ||
+                          prevVal.compare(nextVal) !== 0;
+                if (!endpointChanged) continue;
+                const formatted = nextVal ? format(nextVal) : "";
+                if (el.value !== formatted) {
+                    el.value = formatted;
+                }
+            }
+            ctrl!.lastSyncedValues = [...nextValues];
         },
         sync() {
             const svc = ctrl!.service;
@@ -351,6 +373,7 @@ export function connectDatePickerWeb(
     const maxView = service.prop("maxView") ?? "year";
 
     ctrl.sync();
+    ctrl.syncInputs(api.format);
 
     return {
         ...api,
@@ -400,13 +423,13 @@ export function connectDatePickerWeb(
                 fixOnBlur?: boolean,
             ) => {
                 if (api.disabled || api.readOnly) return;
-                const prevValues = [...service.context.get("value")];
                 service.send({
                     type: "INPUT.CHANGE",
                     value: target.value,
                     index,
                 });
                 service.send({ type: "INPUT.COMMIT", index, fixOnBlur });
+                ctrl.syncInputs(api.format);
                 const nextValues = service.context.get("value");
                 const nextText = service.refs.get("preservedInvalidInput")
                     ? index === 0
@@ -418,21 +441,6 @@ export function connectDatePickerWeb(
                       })();
                 if (target.value !== nextText) {
                     target.value = nextText;
-                }
-                for (const [otherIndex, otherEl] of ctrl.inputEls) {
-                    if (otherIndex === index) continue;
-                    const prevVal = prevValues[otherIndex];
-                    const nextVal = nextValues[otherIndex];
-                    const endpointChanged =
-                        prevVal === undefined
-                            ? nextVal !== undefined
-                            : nextVal === undefined ||
-                              prevVal.compare(nextVal) !== 0;
-                    if (!endpointChanged) continue;
-                    const formatted = nextVal ? api.format(nextVal) : "";
-                    if (otherEl.value !== formatted) {
-                        otherEl.value = formatted;
-                    }
                 }
             };
             return normalize({
@@ -523,6 +531,7 @@ export function connectDatePickerWeb(
                 onClick() {
                     if (!interactive) return;
                     api.clearValue();
+                    ctrl.syncInputs(api.format);
                 },
             });
         },
@@ -576,6 +585,7 @@ export function connectDatePickerWeb(
                     );
                     if (invalidPreset) return;
                     api.setValue(resolved);
+                    ctrl.syncInputs(api.format);
                     if (resolved[0]) {
                         api.setFocusedValue(resolved[0]);
                     }

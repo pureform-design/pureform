@@ -600,5 +600,65 @@ describe("date-picker machine", () => {
             new CalendarDateTime(2026, 8, 17, 15, 0),
         ]);
         dedupeMultiple.service.stop();
+
+        // setTime rejects out-of-capacity indices and maxSelectedDates overflow
+        const cappedTime = createTestMachine(machine, {
+            id: "dp-capped-time",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "multiple",
+            maxSelectedDates: 1,
+            defaultValue: [parse("2026-08-17")],
+        });
+        connect(cappedTime.service).setTime({ hour: 12, minute: 0 }, 1);
+        connect(cappedTime.service).setTime({ hour: 12, minute: 0 }, 3);
+        expect(connect(cappedTime.service).value).toHaveLength(1);
+        cappedTime.service.stop();
+
+        // Terminal month/year selection notifies onFocusChange
+        const onFocusChange = vi.fn();
+        const termMonth = createTestMachine(machine, {
+            id: "dp-term-focus",
+            locale: "en-US",
+            inline: true,
+            minView: "month",
+            view: "month",
+            defaultFocusedValue: parse("2026-08-01"),
+            onFocusChange,
+        });
+        termMonth.service.send({ type: "MONTH.SELECT", month: 10 });
+        expect(onFocusChange).toHaveBeenCalledWith(
+            expect.objectContaining({ view: "month" }),
+        );
+        termMonth.service.stop();
+
+        // Multiple-mode empty input commit removes only the indexed date
+        const clearMultiple = createTestMachine(machine, {
+            id: "dp-clear-multiple",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "multiple",
+            defaultValue: [parse("2026-08-10"), parse("2026-08-17")],
+        });
+        clearMultiple.service.send({
+            type: "INPUT.CHANGE",
+            value: "",
+            index: 2,
+        });
+        clearMultiple.service.send({ type: "INPUT.COMMIT", index: 2 });
+        expect(connect(clearMultiple.service).value.map(toISO)).toEqual([
+            "2026-08-10",
+            "2026-08-17",
+        ]);
+        clearMultiple.service.send({
+            type: "INPUT.CHANGE",
+            value: "",
+            index: 1,
+        });
+        clearMultiple.service.send({ type: "INPUT.COMMIT", index: 1 });
+        expect(connect(clearMultiple.service).value.map(toISO)).toEqual([
+            "2026-08-10",
+        ]);
+        clearMultiple.service.stop();
     });
 });

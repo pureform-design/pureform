@@ -11,6 +11,7 @@ import {
     formatValueAsString,
     hasTime,
     hasZone,
+    resolveCurrentFields,
     resolveHourCycle,
 } from "./date-input.machine";
 import type {
@@ -145,9 +146,22 @@ export function connect(service: DateInputService): DateInputApi {
 
     const displayValues: readonly (DateValue | undefined)[] = Array.from(
         { length: groupCount },
-        (_, index) =>
-            value[index] ??
-            applyPartialToPlaceholder(placeholderValue, partials[index]),
+        (_, index) => {
+            const committed = value[index];
+            const partial = partials[index];
+            if (committed && (granularity === "day" || hasTime(committed))) {
+                return committed;
+            }
+            if (committed && !partial) {
+                return committed;
+            }
+            const resolved = resolveCurrentFields(
+                committed,
+                partial,
+                granularity,
+            );
+            return applyPartialToPlaceholder(placeholderValue, resolved);
+        },
     );
 
     const valueAsDate: readonly (Date | undefined)[] = value.map((v) => {

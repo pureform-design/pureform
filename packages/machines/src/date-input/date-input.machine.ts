@@ -204,6 +204,7 @@ const buildDate = (
         59,
         Math.max(0, fields.second ?? refTime?.second ?? 0),
     );
+    const clampedMillisecond = refTime?.millisecond ?? 0;
     const dt = new CalendarDateTime(
         fields.year,
         fields.month,
@@ -211,6 +212,7 @@ const buildDate = (
         clampedHour,
         clampedMinute,
         clampedSecond,
+        clampedMillisecond,
     );
 
     if (tz) {
@@ -334,7 +336,7 @@ export interface ComputeSegmentsOptions {
     readonly translations?: IntlTranslations | undefined;
 }
 
-const resolveCurrentFields = (
+export const resolveCurrentFields = (
     existing: DateValue | undefined,
     partial: PartialDateFields | undefined,
     granularity: DateInputGranularity,

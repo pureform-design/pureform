@@ -260,18 +260,26 @@ export function isDateOutOfBounds(
         const cmp =
             "hour" in min
                 ? date.compare(min)
-                : new CalendarDate(date.year, date.month, date.day).compare(
-                      min,
-                  );
+                : new CalendarDate(
+                      date.calendar,
+                      date.era,
+                      date.year,
+                      date.month,
+                      date.day,
+                  ).compare(min);
         if (cmp < 0) return true;
     }
     if (max) {
         const cmp =
             "hour" in max
                 ? date.compare(max)
-                : new CalendarDate(date.year, date.month, date.day).compare(
-                      max,
-                  );
+                : new CalendarDate(
+                      date.calendar,
+                      date.era,
+                      date.year,
+                      date.month,
+                      date.day,
+                  ).compare(max);
         if (cmp > 0) return true;
     }
     return false;
@@ -799,10 +807,24 @@ export const machine = createMachine<DatePickerSchema>({
             setTime({ context, prop, event }) {
                 if (event.type !== "TIME.SET") return;
                 const index = event.index ?? 0;
+                if (!Number.isInteger(index) || index < 0) return;
+                const mode = prop("selectionMode") ?? "single";
+                if (mode === "single" && index > 0) return;
+                if (mode === "range" && index > 1) return;
                 const locale = prop("locale") ?? "en-US";
                 const timeZone = prop("timeZone") ?? getLocalTimeZone();
                 const customFormat = prop("format");
                 const prev = [...context.get("value")];
+                if (index > prev.length) return;
+                if (index === prev.length && mode === "multiple") {
+                    const maxSelectedDates = prop("maxSelectedDates");
+                    if (
+                        maxSelectedDates !== undefined &&
+                        prev.length >= maxSelectedDates
+                    ) {
+                        return;
+                    }
+                }
                 const base = prev[index] ?? context.get("focusedValue");
                 const {
                     hour,
@@ -828,12 +850,7 @@ export const machine = createMachine<DatePickerSchema>({
                 ) {
                     return;
                 }
-                if (index > 0 && prev.length === 0) {
-                    prev[0] = updated;
-                } else {
-                    prev[index] = updated;
-                }
-                const mode = prop("selectionMode") ?? "single";
+                prev[index] = updated;
                 if (mode === "range" && prev.length === 2) {
                     const [first, second] = prev;
                     if (first && second && first.compare(second) > 0) {
@@ -950,6 +967,11 @@ export const machine = createMachine<DatePickerSchema>({
                         ),
                         view: "month",
                     });
+                    prop("onFocusChange")?.({
+                        focusedValue: next,
+                        view: "month",
+                        value: nextValue,
+                    });
                     if (
                         shouldClose &&
                         !prop("inline") &&
@@ -1048,6 +1070,11 @@ export const machine = createMachine<DatePickerSchema>({
                         ),
                         view: "year",
                     });
+                    prop("onFocusChange")?.({
+                        focusedValue: next,
+                        view: "year",
+                        value: nextValue,
+                    });
                     if (
                         shouldClose &&
                         !prop("inline") &&
@@ -1113,10 +1140,15 @@ export const machine = createMachine<DatePickerSchema>({
                     const prev = context.get("value");
                     if (prev.length > 0) {
                         const mode = prop("selectionMode") ?? "single";
+                        if (mode === "multiple" && index >= prev.length) {
+                            return;
+                        }
                         const next =
-                            mode === "range" && index === 1 && prev[0]
-                                ? [prev[0]]
-                                : [];
+                            mode === "multiple"
+                                ? prev.filter((_, i) => i !== index)
+                                : mode === "range" && index === 1 && prev[0]
+                                  ? [prev[0]]
+                                  : [];
                         context.set("value", next);
                         syncInputValuesFromDates(
                             context,

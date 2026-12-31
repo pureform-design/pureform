@@ -640,6 +640,9 @@ describe("date-input machine", () => {
                 .getSegments()
                 .find((s) => s.type === "hour")?.isPlaceholder,
         ).toBe(false);
+        expect(connect(draftMachine.service).displayValues[0]).toBeInstanceOf(
+            CalendarDateTime,
+        );
         draftMachine.service.send({
             type: "SEGMENT.STEP",
             index: 0,
@@ -650,5 +653,22 @@ describe("date-input machine", () => {
             /^2026-08-17T\d{2}:\d{2}:00$/,
         );
         draftMachine.service.stop();
+
+        const msStep = createTestMachine(machine, {
+            id: "di-preserve-ms",
+            locale: "en-US",
+            granularity: "minute",
+            defaultValue: [new CalendarDateTime(2026, 8, 17, 10, 30, 15, 123)],
+        });
+        msStep.service.send({
+            type: "SEGMENT.STEP",
+            index: 0,
+            segmentType: "minute",
+            delta: 1,
+        });
+        expect(
+            (connect(msStep.service).value[0] as CalendarDateTime).millisecond,
+        ).toBe(123);
+        msStep.service.stop();
     });
 });

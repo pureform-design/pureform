@@ -1,3 +1,4 @@
+import { createService } from "@pureform/fsm-core";
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import * as datePicker from "@pureform/machines/date-picker";
 import { describe, expect, it } from "vitest";
@@ -183,5 +184,76 @@ describe("connectDatePickerWeb", () => {
             connectDatePickerWeb(singleMachine.service, normalize).value,
         ).toEqual([]);
         singleMachine.service.stop();
+    });
+
+    it("syncs registered inputs after clear, preset, and controlled value updates", () => {
+        const t = createTestMachine(datePicker.machine, {
+            id: "web-dp-clear-preset-sync",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "range",
+            defaultValue: [
+                datePicker.parse("2026-08-10"),
+                datePicker.parse("2026-08-20"),
+            ],
+        });
+
+        const input0 = document.createElement("input");
+        const input1 = document.createElement("input");
+        const api = connectDatePickerWeb(t.service, normalize);
+        (api.getInputProps({ index: 0 }).ref as (el: unknown) => void)(input0);
+        (api.getInputProps({ index: 1 }).ref as (el: unknown) => void)(input1);
+        input0.value = "08/10/2026";
+        input1.value = "08/20/2026";
+
+        (api.getClearTriggerProps().onClick as () => void)();
+        expect(input0.value).toBe("");
+        expect(input1.value).toBe("");
+
+        (
+            connectDatePickerWeb(t.service, normalize).getPresetTriggerProps({
+                value: [
+                    datePicker.parse("2026-09-01"),
+                    datePicker.parse("2026-09-05"),
+                ],
+            }).onClick as () => void
+        )();
+        expect(input0.value).toBe("09/01/2026");
+        expect(input1.value).toBe("09/05/2026");
+        t.service.stop();
+
+        let controlledValue = [
+            datePicker.parse("2026-08-10"),
+            datePicker.parse("2026-08-20"),
+        ];
+        const controlledService = createService(datePicker.machine, {
+            getProps: () =>
+                datePicker.machine.props!({
+                    props: {
+                        id: "web-dp-controlled-sync",
+                        locale: "en-US",
+                        inline: true,
+                        selectionMode: "range",
+                        value: controlledValue,
+                    },
+                }),
+        });
+        controlledService.start();
+        const c0 = document.createElement("input");
+        const c1 = document.createElement("input");
+        const cApi = connectDatePickerWeb(controlledService, normalize);
+        (cApi.getInputProps({ index: 0 }).ref as (el: unknown) => void)(c0);
+        (cApi.getInputProps({ index: 1 }).ref as (el: unknown) => void)(c1);
+        c0.value = "08/10/2026";
+        c1.value = "08/20/2026";
+
+        controlledValue = [
+            datePicker.parse("2026-08-05"),
+            datePicker.parse("2026-08-10"),
+        ];
+        connectDatePickerWeb(controlledService, normalize);
+        expect(c0.value).toBe("08/05/2026");
+        expect(c1.value).toBe("08/10/2026");
+        controlledService.stop();
     });
 });
