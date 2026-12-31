@@ -1,4 +1,5 @@
 import { testIds } from "@pureform/anatomy";
+import { createSignal } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -133,6 +134,67 @@ describe("ChipSet, ready-made", () => {
         await userEvent.keyboard("{ArrowLeft}");
         await settle();
         expect(document.activeElement).toBe(b);
+    });
+
+    it("keeps chips mounted with flat update cost when items and inline value arrays reallocate", async () => {
+        const [active, setActive] = createSignal("vegan");
+        const [override, setOverride] = createSignal(false);
+        const [tick, setTick] = createSignal(0);
+
+        withRegistry(() => (
+            <ChipSet
+                selectable="single"
+                value={[active()]}
+                onValueChange={(details) => {
+                    const next = details.value[0];
+                    if (next) setActive(next);
+                }}
+                items={[
+                    {
+                        value: "vegan",
+                        label: override() ? "Vegan•" : "Vegan",
+                        onClick: () => setTick((n) => n + 1),
+                    },
+                    { value: "nut-free", label: "Nut free" },
+                    { value: "dairy-free", label: "Dairy free" },
+                ]}
+            />
+        ));
+        await settle();
+        const initial = chips();
+        expect(initial[0]?.textContent).toBe("Vegan");
+
+        const mutationsPerCycle: number[] = [];
+        const observer = new MutationObserver((records) => {
+            mutationsPerCycle[mutationsPerCycle.length - 1] =
+                (mutationsPerCycle.at(-1) ?? 0) + records.length;
+        });
+        observer.observe(byTestId(testIds.chipSet.root), {
+            subtree: true,
+            attributes: true,
+            characterData: true,
+            childList: true,
+        });
+        try {
+            for (let i = 0; i < 12; i++) {
+                mutationsPerCycle.push(0);
+                setOverride((v) => !v);
+                setActive(i % 2 === 0 ? "nut-free" : "vegan");
+                await settle();
+            }
+        } finally {
+            observer.disconnect();
+        }
+        expect(chips()).toEqual(initial);
+        expect(initial[0]?.textContent).toBe("Vegan");
+        expect(initial[0]?.getAttribute("aria-pressed")).toBe("true");
+        expect(mutationsPerCycle.at(-1)).toBeLessThanOrEqual(
+            mutationsPerCycle[0]! + 2,
+        );
+
+        await userEvent.click(initial[0]!);
+        await settle();
+        expect(tick()).toBe(1);
     });
 });
 

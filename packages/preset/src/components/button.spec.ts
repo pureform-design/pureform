@@ -55,6 +55,25 @@ describe("button", () => {
         });
     });
 
+    it("uses the color group's accent tokens when an outlined toggle is selected", () => {
+        const compound = recipe().compoundVariants?.find(
+            (c) => c.variant === "outlined" && c.toggle === true,
+        );
+        const root = compound?.css?.root as Record<
+            string,
+            Record<string, string>
+        >;
+        const selectedKey = Object.keys(root.color!).find((k) =>
+            k.includes("aria-selected=true"),
+        )!;
+        expect(root.backgroundColor![selectedKey]).toBe(
+            "var(--components-button-accent, token(colors.primary))",
+        );
+        expect(root.color![selectedKey]).toBe(
+            "var(--components-button-onAccent, token(colors.onPrimary))",
+        );
+    });
+
     it("compiles to a stable Panda slot recipe", () => {
         expect(recipe()).toMatchSnapshot();
     });

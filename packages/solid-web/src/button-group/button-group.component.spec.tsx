@@ -1,4 +1,5 @@
 import { testIds } from "@pureform/anatomy";
+import { createSignal } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -142,6 +143,70 @@ describe("ButtonGroup, ready-made", () => {
         await userEvent.keyboard("{ArrowLeft}");
         await settle();
         expect(document.activeElement).toBe(b);
+    });
+
+    it("keeps buttons mounted and reactive when items and inline value arrays reallocate", async () => {
+        const [active, setActive] = createSignal("day");
+        const [override, setOverride] = createSignal(false);
+        const [tick, setTick] = createSignal(0);
+
+        withRegistry(() => (
+            <ButtonGroup
+                connected
+                selectable="single"
+                value={[active()]}
+                onValueChange={(details) => {
+                    const next = details.value[0];
+                    if (next) setActive(next);
+                }}
+                items={[
+                    {
+                        value: "day",
+                        label: override() ? "Day•" : "Day",
+                        onClick: () => setTick((n) => n + 1),
+                    },
+                    { value: "week", label: "Week" },
+                    { value: "month", label: "Month" },
+                ]}
+            />
+        ));
+        await settle();
+        const initial = buttons();
+        expect(initial[0]?.textContent).toBe("Day");
+
+        // Repeatedly reallocate both items and value arrays across sustained updates.
+        const mutationsPerCycle: number[] = [];
+        const observer = new MutationObserver((records) => {
+            mutationsPerCycle[mutationsPerCycle.length - 1] =
+                (mutationsPerCycle.at(-1) ?? 0) + records.length;
+        });
+        observer.observe(byTestId(testIds.buttonGroup.root), {
+            subtree: true,
+            attributes: true,
+            characterData: true,
+            childList: true,
+        });
+        try {
+            for (let i = 0; i < 12; i++) {
+                mutationsPerCycle.push(0);
+                setOverride((v) => !v);
+                setActive(i % 2 === 0 ? "week" : "day");
+                await settle();
+            }
+        } finally {
+            observer.disconnect();
+        }
+        expect(buttons()).toEqual(initial);
+        expect(initial[0]?.textContent).toBe("Day");
+        expect(initial[0]?.getAttribute("aria-pressed")).toBe("true");
+        // Sustained updates must stay flat rather than growing across cycles.
+        expect(mutationsPerCycle.at(-1)).toBeLessThanOrEqual(
+            mutationsPerCycle[0]! + 2,
+        );
+
+        await userEvent.click(initial[0]!);
+        await settle();
+        expect(tick()).toBe(1);
     });
 });
 

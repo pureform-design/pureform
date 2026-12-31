@@ -252,8 +252,8 @@ const toggleColors = (
                     content: sys("onSurfaceVariant"),
                 },
                 selected: {
-                    container: sys("inverseSurface"),
-                    content: sys("inverseOnSurface"),
+                    container: ref("accent"),
+                    content: ref("onAccent"),
                 },
             };
         case "text":

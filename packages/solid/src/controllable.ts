@@ -12,13 +12,33 @@ import type {
     Controllable,
     ControllableMachineProps,
 } from "@pureform/binding-core";
-import { type Accessor, createEffect, DEV, untrack } from "solid-js";
+import {
+    type Accessor,
+    createEffect,
+    createMemo,
+    DEV,
+    untrack,
+} from "solid-js";
 
 export type { ControllableMachineProps } from "@pureform/binding-core";
 
+const sameArray = (a: unknown, b: unknown): boolean => {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+        return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+        if (i in a !== i in b || !Object.is(a[i], b[i])) return false;
+    }
+    return true;
+};
+
+const sameValue = <T>(prev: T | undefined, next: T | undefined): boolean =>
+    Object.is(prev, next) || sameArray(prev, next);
+
 /** One controllable value of a component. */
 export interface ControllableState<N extends string, T, D extends object> {
-    /** The value prop as given; `undefined` when uncontrolled. */
+    /** The controlled value prop (retaining the previous reference for shallow-equal arrays);
+     *  `undefined` when uncontrolled. */
     readonly value: Accessor<T | undefined>;
     /** The `default*` prop, read once at creation. */
     readonly defaultValue: T | undefined;
@@ -49,7 +69,11 @@ export function useControllable<
 ): ControllableState<N, T, D> {
     const names = controllableNames(name);
     const source = props as unknown as Record<string, unknown>;
-    const value = () => source[names.value] as T | undefined;
+    // Shallow-equal arrays keep inline `value={[active()]}` props from invalidating downstream
+    // machine memos when the elements did not change.
+    const value = createMemo(() => source[names.value] as T | undefined, {
+        equals: sameValue,
+    });
     const defaultValue = untrack(
         () => source[names.defaultValue] as T | undefined,
     );

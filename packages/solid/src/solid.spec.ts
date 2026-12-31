@@ -1,6 +1,8 @@
 import {
     createComponent,
+    createEffect,
     createRoot,
+    createSignal,
     flush,
     type Element as SolidElement,
 } from "solid-js";
@@ -45,6 +47,49 @@ describe("@pureform/solid", () => {
             expect(changes).toEqual([{ checked: false, reason: "reset" }]);
             dispose();
         });
+    });
+
+    test("useControllable stabilizes structurally equal array values", () => {
+        const [raw, setRaw] = createSignal(["day"]);
+        let runs = 0;
+        let state!: ReturnType<typeof useControllable<"value", string[]>>;
+        const dispose = createRoot((d) => {
+            state = useControllable<"value", string[]>("ButtonGroup", "value", {
+                get value() {
+                    return raw();
+                },
+            });
+            createEffect(
+                () => state.value(),
+                () => {
+                    runs++;
+                },
+            );
+            return d;
+        });
+        flush();
+        expect(runs).toBe(1);
+
+        // Fresh array reference with identical elements must not invalidate observers.
+        setRaw(["day"]);
+        flush();
+        expect(runs).toBe(1);
+
+        setRaw(["week"]);
+        flush();
+        expect(runs).toBe(2);
+        expect(state.value()).toEqual(["week"]);
+
+        // Sparse arrays must not compare equal to dense arrays of the same length.
+        setRaw(new Array<string>(1));
+        flush();
+        expect(runs).toBe(3);
+
+        setRaw(["selected"]);
+        flush();
+        expect(runs).toBe(4);
+        expect(state.value()).toEqual(["selected"]);
+        dispose();
     });
 
     test("ProvidedTokens merges nested token maps per component", () => {

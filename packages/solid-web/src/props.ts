@@ -40,15 +40,23 @@ type BoundHandler = readonly [(data: unknown, event: unknown) => void, unknown];
 const isBound = (value: unknown): value is BoundHandler =>
     Array.isArray(value) && typeof value[0] === "function";
 
+/** Whether `value` is a Solid event handler (function or `[handler, data]` bound tuple). */
+export const isEventHandler = (value: unknown): boolean =>
+    typeof value === "function" || isBound(value);
+
+/** Invoke a Solid event handler, supporting both functions and `[handler, data]` bound tuples. */
+export const callEventHandler = (handler: unknown, event: unknown): void => {
+    if (isBound(handler)) handler[0](handler[1], event);
+    else if (typeof handler === "function")
+        (handler as (event: unknown) => void)(event);
+};
+
 const SOLID_RULES: CombineRules = {
     classKeys: ["class", "className"],
     joinClasses: (values) => (values.length === 1 ? values[0] : [...values]),
     joinStyles: mergeStyles,
-    isHandler: (value) => typeof value === "function" || isBound(value),
-    callHandler: (handler, event) => {
-        if (isBound(handler)) handler[0](handler[1], event);
-        else (handler as (event: unknown) => void)(event);
-    },
+    isHandler: isEventHandler,
+    callHandler: callEventHandler,
 };
 
 /** Props from several sources in one object, for one part: classes join (earlier sources first,

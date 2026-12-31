@@ -33,6 +33,7 @@ import {
     For,
     merge,
     omit,
+    untrack,
 } from "solid-js";
 
 import { Chip } from "../chip/chip";
@@ -41,6 +42,7 @@ import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
+import { callEventHandler, isEventHandler } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 
@@ -113,7 +115,20 @@ function SetChip(props: ChipSetChipProps): JSX.Element {
     const selection = () => {
         const one = item();
         if (!set.selectable || !one) return {};
-        return toggleGroupItemProps(api(), one);
+        const itemProps = toggleGroupItemProps(api(), one);
+        const ownClick = (props as { onClick?: unknown }).onClick;
+        const toggleClick = (itemProps as { onClick?: unknown }).onClick;
+        return {
+            ...itemProps,
+            ...(isEventHandler(ownClick) && isEventHandler(toggleClick)
+                ? {
+                      onClick: (event: unknown) => {
+                          callEventHandler(toggleClick, event);
+                          callEventHandler(ownClick, event);
+                      },
+                  }
+                : {}),
+        };
     };
     const merged = merge(
         omit(props, "value"),
@@ -171,6 +186,15 @@ const READY_MADE_PROPS = [
     ...CHIP_SET_CONTENT_PROPS,
 ] as const;
 
+const EMPTY_CUSTOM = {} as const;
+
+const hasCustom = (item: ChipSetEntry): boolean =>
+    item.class !== undefined ||
+    item.style !== undefined ||
+    item.slotProps !== undefined ||
+    item.unstyled !== undefined ||
+    item.tokens !== undefined;
+
 /** The ready-made set: a chip per item, a filter chip in a selectable set. */
 function ReadyMade(props: ChipSetProps): JSX.Element {
     // An entry per item, keyed by its value (else its index), so a chip follows its item's
@@ -181,31 +205,58 @@ function ReadyMade(props: ChipSetProps): JSX.Element {
             item,
         })),
     );
-    const one = (item: ChipSetEntry, index: number) => ({
-        ...overDefaults(props.chipProps, {
-            class: item.class,
-            style: item.style,
-            slotProps: item.slotProps,
-            unstyled: item.unstyled,
-            tokens: item.tokens,
-        } as InnerPropsOf<typeof chipAnatomy>),
-        value: item.value ?? (props.selectable ? String(index) : undefined),
-        label: item.label,
-        icon: item.icon,
-        trailingIcon: item.trailingIcon,
-        disabled: item.disabled,
-        onClick: item.onClick,
-        testId: item.testId ?? props.chipProps?.testId,
-        interactionSource: item.interactionSource,
-    });
     const root = createSlotProps(props)("root");
     const own = omit(props, ...READY_MADE_PROPS) as ChipSetRootProps;
     return (
         <Root {...own} {...(root as object)}>
             <For each={entries()} keyed={(entry) => entry.key}>
-                {(entry, index) => (
-                    <SetChip {...(one(entry().item, index()) as object)} />
-                )}
+                {(entry, index) => {
+                    const item = () => entry().item;
+                    const value = createMemo(
+                        () =>
+                            item().value ??
+                            (props.selectable ? String(index()) : undefined),
+                    );
+                    const hasOnClick = createMemo(
+                        () => item().onClick !== undefined,
+                    );
+                    const onClick = () => {
+                        untrack(item).onClick?.();
+                    };
+                    const custom = createMemo(() => {
+                        const current = item();
+                        const defaults = props.chipProps;
+                        if (!defaults && !hasCustom(current)) {
+                            return EMPTY_CUSTOM as InnerPropsOf<
+                                typeof chipAnatomy
+                            >;
+                        }
+                        return overDefaults(defaults, {
+                            class: current.class,
+                            style: current.style,
+                            slotProps: current.slotProps,
+                            unstyled: current.unstyled,
+                            tokens: current.tokens,
+                        } as InnerPropsOf<typeof chipAnatomy>);
+                    });
+                    return (
+                        <SetChip
+                            class={custom().class}
+                            style={custom().style}
+                            slotProps={custom().slotProps}
+                            unstyled={custom().unstyled}
+                            tokens={custom().tokens}
+                            testId={item().testId ?? props.chipProps?.testId}
+                            value={value()}
+                            label={item().label}
+                            icon={item().icon}
+                            trailingIcon={item().trailingIcon}
+                            disabled={item().disabled}
+                            onClick={hasOnClick() ? onClick : undefined}
+                            interactionSource={item().interactionSource}
+                        />
+                    );
+                }}
             </For>
         </Root>
     );

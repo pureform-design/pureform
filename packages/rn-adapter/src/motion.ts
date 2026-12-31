@@ -14,6 +14,123 @@ import type {
     Transition,
 } from "./values";
 
+export const LOGICAL_CORNER_RADII = [
+    "borderTopStartRadius",
+    "borderTopEndRadius",
+    "borderBottomStartRadius",
+    "borderBottomEndRadius",
+] as const;
+
+export const CORNER_RADII = [
+    ...LOGICAL_CORNER_RADII,
+    "borderTopLeftRadius",
+    "borderTopRightRadius",
+    "borderBottomLeftRadius",
+    "borderBottomRightRadius",
+] as const;
+
+const CORNER_COUNTERPART_LTR: Record<string, string> = {
+    borderTopLeftRadius: "borderTopStartRadius",
+    borderTopRightRadius: "borderTopEndRadius",
+    borderBottomLeftRadius: "borderBottomStartRadius",
+    borderBottomRightRadius: "borderBottomEndRadius",
+    borderTopStartRadius: "borderTopLeftRadius",
+    borderTopEndRadius: "borderTopRightRadius",
+    borderBottomStartRadius: "borderBottomLeftRadius",
+    borderBottomEndRadius: "borderBottomRightRadius",
+};
+
+const CORNER_COUNTERPART_RTL: Record<string, string> = {
+    borderTopLeftRadius: "borderTopEndRadius",
+    borderTopRightRadius: "borderTopStartRadius",
+    borderBottomLeftRadius: "borderBottomEndRadius",
+    borderBottomRightRadius: "borderBottomStartRadius",
+    borderTopStartRadius: "borderTopRightRadius",
+    borderTopEndRadius: "borderTopLeftRadius",
+    borderBottomStartRadius: "borderBottomRightRadius",
+    borderBottomEndRadius: "borderBottomLeftRadius",
+};
+
+/** Effective value for a corner property when omitted from `style`: its logical/physical
+ *  counterpart if present in `style`, otherwise the `borderRadius` shorthand (defaulting to `0`).
+ *  In RTL with `doLeftAndRightSwapInRTL` (RN's default), Left maps to Start and Right to End. */
+export const cornerCounterpart = (
+    corner: string,
+    rtl = false,
+    swapLeftRightInRtl = true,
+): string | undefined =>
+    (rtl && !swapLeftRightInRtl
+        ? CORNER_COUNTERPART_RTL
+        : CORNER_COUNTERPART_LTR
+    )[corner];
+
+export const cornerFallback = (
+    corner: string,
+    style: Readonly<Record<string, unknown>>,
+    shorthand: Concrete,
+    rtl = false,
+    swapLeftRightInRtl = true,
+): Concrete => {
+    const counterpart = cornerCounterpart(corner, rtl, swapLeftRightInRtl);
+    const mate = counterpart ? style[counterpart] : undefined;
+    if (typeof mate === "number" || typeof mate === "string") return mate;
+    return shorthand;
+};
+
+/** Expands CSS shorthand transitions (`borderRadius`) to any individual corner properties present
+ *  on the slot's style that don't already have their own transition, and maps an explicit corner
+ *  transition to its active logical/physical counterpart when the original corner is omitted. */
+export const expandTransitions = (
+    transitions: readonly Transition[],
+    style?: Readonly<Record<string, unknown>>,
+    rtl = false,
+    swapLeftRightInRtl = true,
+): readonly Transition[] => {
+    if (!style) return transitions;
+    // CSS/Reanimated use last-declaration-wins for duplicate property transitions.
+    const byProp = new Map<string, Transition>();
+    for (const transition of transitions) {
+        byProp.set(transition.property, transition);
+    }
+    const unique = [...byProp.values()];
+    const explicit = new Set(byProp.keys());
+    const expanded: Transition[] = [];
+    // Pass 1: resolve explicit transitions (including counterpart transfers when the
+    // counterpart doesn't already have its own explicit transition) before expanding
+    // `borderRadius` shorthand so declaration order cannot shadow explicit timing.
+    for (const transition of unique) {
+        if (
+            (CORNER_RADII as readonly string[]).includes(transition.property) &&
+            !(transition.property in style)
+        ) {
+            const mate = cornerCounterpart(
+                transition.property,
+                rtl,
+                swapLeftRightInRtl,
+            );
+            if (mate && mate in style) {
+                if (!explicit.has(mate)) {
+                    explicit.add(mate);
+                    expanded.push({ ...transition, property: mate });
+                }
+                continue;
+            }
+        }
+        expanded.push(transition);
+    }
+    // Pass 2: expand `borderRadius` shorthand to any present corner not already claimed.
+    for (const transition of unique) {
+        if (transition.property !== "borderRadius") continue;
+        for (const corner of CORNER_RADII) {
+            if (corner in style && !explicit.has(corner)) {
+                explicit.add(corner);
+                expanded.push({ ...transition, property: corner });
+            }
+        }
+    }
+    return expanded;
+};
+
 const EASINGS = {
     linear: [0, 0, 1, 1],
     ease: [0.25, 0.1, 0.25, 1],
