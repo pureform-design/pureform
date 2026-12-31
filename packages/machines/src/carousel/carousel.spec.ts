@@ -112,4 +112,111 @@ describe("carousel machine (pure FSM)", () => {
         });
         service.stop();
     });
+
+    it("supports slidesPerPage, slidesPerMove, progress helpers, translations, and refresh (S11)", () => {
+        const service = createService(carousel.machine, {
+            props: {
+                id: "c-multi",
+                slideCount: 6,
+                slidesPerPage: 2,
+                slidesPerMove: 2,
+                spacing: "16px",
+                snapType: "proximity",
+                autoSize: false,
+                translations: {
+                    progressText: (page, total) => `Slide ${page} of ${total}`,
+                },
+            },
+        });
+        service.start();
+
+        // maxPage = 6 - 2 = 4, totalPages = 5
+        expect(carousel.createApi(service).getProgress()).toBe(0);
+        expect(carousel.createApi(service).getProgressText()).toBe(
+            "Slide 1 of 5",
+        );
+
+        carousel.createApi(service).scrollNext();
+        expect(carousel.createApi(service).page).toBe(2);
+        expect(carousel.createApi(service).getProgress()).toBe(0.5);
+
+        carousel.createApi(service).scrollNext();
+        expect(carousel.createApi(service).page).toBe(4);
+        expect(carousel.createApi(service).getProgress()).toBe(1);
+        expect(carousel.createApi(service).canScrollNext).toBe(false);
+
+        carousel.createApi(service).scrollPrev();
+        expect(carousel.createApi(service).page).toBe(2);
+
+        // refresh clamps page when slideCount shrinks
+        service.updateProps({
+            id: "c-multi",
+            slideCount: 3,
+            slidesPerPage: 2,
+            slidesPerMove: "auto",
+        });
+        carousel.createApi(service).refresh();
+        expect(carousel.createApi(service).page).toBe(1);
+        service.stop();
+    });
+
+    it("supports autoplay play/pause/toggle, ticks, reducedMotion, and slidesInView (S12)", () => {
+        const onAutoplayStatusChange = vi.fn();
+        const service = createService(carousel.machine, {
+            props: {
+                id: "c-auto",
+                slideCount: 3,
+                autoplay: { delay: 1500 },
+                loop: false,
+                onAutoplayStatusChange,
+            },
+        });
+        service.start();
+
+        expect(carousel.createApi(service).isPlaying).toBe(true);
+        expect(carousel.createApi(service).autoplayDelay).toBe(1500);
+        expect(carousel.createApi(service).isInView(0)).toBe(true);
+        expect(carousel.createApi(service).isInView(1)).toBe(false);
+
+        service.send({ type: "AUTOPLAY.TICK" });
+        expect(carousel.createApi(service).page).toBe(1);
+        service.send({ type: "AUTOPLAY.TICK" });
+        expect(carousel.createApi(service).page).toBe(2);
+        // Without loop, next tick stops autoplay
+        service.send({ type: "AUTOPLAY.TICK" });
+        expect(carousel.createApi(service).isPlaying).toBe(false);
+        expect(onAutoplayStatusChange).toHaveBeenLastCalledWith({
+            isPlaying: false,
+        });
+
+        carousel.createApi(service).play();
+        expect(carousel.createApi(service).isPlaying).toBe(true);
+        expect(onAutoplayStatusChange).toHaveBeenLastCalledWith({
+            isPlaying: true,
+        });
+
+        carousel.createApi(service).pause();
+        expect(carousel.createApi(service).isPlaying).toBe(false);
+
+        carousel.createApi(service).setSlidesInView([1, 2]);
+        expect(carousel.createApi(service).slidesInView).toEqual([1, 2]);
+        expect(carousel.createApi(service).isInView(1)).toBe(true);
+        expect(carousel.createApi(service).isInView(0)).toBe(false);
+        service.stop();
+
+        // reducedMotion prevents autoplay from starting
+        const reduced = createService(carousel.machine, {
+            props: {
+                id: "c-reduced",
+                slideCount: 3,
+                autoplay: true,
+                reducedMotion: true,
+            },
+        });
+        reduced.start();
+        expect(carousel.createApi(reduced).isPlaying).toBe(false);
+        carousel.createApi(reduced).play();
+        expect(carousel.createApi(reduced).isPlaying).toBe(false);
+        reduced.stop();
+    });
 });

@@ -29,6 +29,12 @@ export interface SplitterPanelData {
     readonly minSize?: SplitterSize | undefined;
     /** The most room it takes. */
     readonly maxSize?: SplitterSize | undefined;
+    /** Whether this pane can collapse to `collapsedSize`. */
+    readonly collapsible?: boolean | undefined;
+    /** Size when collapsed (percent or px). @default 0 */
+    readonly collapsedSize?: SplitterSize | undefined;
+    /** Optional explicit layout order for sorting panes. */
+    readonly order?: number | undefined;
 }
 
 /** Where a divider snaps when a drag lets go of it, from the start of the panes before it:
@@ -252,10 +258,51 @@ export const splitterSnap = (options: {
     readonly anchors: readonly SplitterAnchor[];
     readonly limits: readonly { min: number; max: number }[];
     readonly velocity?: number | undefined;
+    readonly panels?: readonly SplitterPanelData[] | undefined;
 }): number[] => {
-    const { sizes, index, room, anchors, limits, velocity = 0 } = options;
+    const {
+        sizes,
+        index,
+        room,
+        anchors,
+        limits,
+        velocity = 0,
+        panels,
+    } = options;
     if (anchors.length === 0 || index < 0 || index + 1 >= sizes.length)
         return [...sizes];
+    // Q3: When either adjacent panel is collapsible and currently at or below its
+    // collapse threshold, the collapse threshold takes precedence over anchors.
+    if (panels) {
+        const before = panels[index];
+        const after = panels[index + 1];
+        if (before?.collapsible) {
+            const collapsed = splitterPercent(before.collapsedSize, room, 0);
+            const min = limits[index]?.min ?? 0;
+            const threshold =
+                min > collapsed ? collapsed + (min - collapsed) / 2 : collapsed;
+            if ((sizes[index] ?? 0) <= threshold + 0.01) {
+                const next = [...sizes];
+                const pair = (sizes[index] ?? 0) + (sizes[index + 1] ?? 0);
+                next[index] = collapsed;
+                next[index + 1] = Math.max(0, pair - collapsed);
+                return next;
+            }
+        }
+        if (after?.collapsible) {
+            const collapsed = splitterPercent(after.collapsedSize, room, 0);
+            const min = limits[index + 1]?.min ?? 0;
+            const threshold =
+                min > collapsed ? collapsed + (min - collapsed) / 2 : collapsed;
+            if ((sizes[index + 1] ?? 0) <= threshold + 0.01) {
+                const next = [...sizes];
+                const pair = (sizes[index] ?? 0) + (sizes[index + 1] ?? 0);
+                next[index + 1] = collapsed;
+                next[index] = Math.max(0, pair - collapsed);
+                return next;
+            }
+        }
+    }
     const range = dividerRange(sizes, index, limits);
     const at = range.start + sizes[index]!;
     const places = anchors

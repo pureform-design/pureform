@@ -152,4 +152,257 @@ describe("splitter machine", () => {
         expect(splitter.createApi(service).size).toEqual([30, 70]);
         service.stop();
     });
+
+    it("collapses and expands collapsible panels and fires callbacks (S9)", () => {
+        const onCollapse =
+            vi.fn<(details: splitter.ExpandCollapseDetails) => void>();
+        const onExpand =
+            vi.fn<(details: splitter.ExpandCollapseDetails) => void>();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "s-collapse",
+                panels: [
+                    {
+                        id: "sidebar",
+                        minSize: 20,
+                        collapsible: true,
+                        collapsedSize: 5,
+                    },
+                    { id: "main" },
+                ],
+                defaultSize: [30, 70],
+                onCollapse,
+                onExpand,
+            },
+        });
+        service.start();
+
+        expect(splitter.createApi(service).isPanelCollapsed("sidebar")).toBe(
+            false,
+        );
+        splitter.createApi(service).collapsePanel("sidebar");
+        expect(splitter.createApi(service).isPanelCollapsed("sidebar")).toBe(
+            true,
+        );
+        expect(splitter.createApi(service).size).toEqual([5, 95]);
+        expect(onCollapse).toHaveBeenCalledWith({
+            id: "sidebar",
+            index: 0,
+            size: 5,
+        });
+
+        splitter.createApi(service).expandPanel("sidebar");
+        expect(splitter.createApi(service).isPanelCollapsed("sidebar")).toBe(
+            false,
+        );
+        expect(splitter.createApi(service).size).toEqual([30, 70]);
+        expect(onExpand).toHaveBeenCalledWith({
+            id: "sidebar",
+            index: 0,
+            size: 30,
+        });
+        service.stop();
+    });
+
+    it("snaps to collapsedSize when dragged past collapse threshold (Q3)", () => {
+        const onCollapse = vi.fn();
+        const onExpand = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "s-drag-collapse",
+                panels: [
+                    {
+                        id: "left",
+                        minSize: 20,
+                        collapsible: true,
+                        collapsedSize: 0,
+                    },
+                    { id: "right" },
+                ],
+                defaultSize: [30, 70],
+                onCollapse,
+                onExpand,
+            },
+        });
+        service.start();
+
+        // Threshold is halfway between 0 and 20 = 10%.
+        splitter.createApi(service).startDrag("left:right", 1000);
+        splitter.createApi(service).moveDrag(-22, 1000); // rawBefore = 8 <= 10 -> collapses
+        expect(splitter.createApi(service).size).toEqual([0, 100]);
+        expect(splitter.createApi(service).isPanelCollapsed("left")).toBe(true);
+        expect(onCollapse).toHaveBeenCalledWith({
+            id: "left",
+            index: 0,
+            size: 0,
+        });
+
+        // Dragging back past threshold expands.
+        splitter.createApi(service).moveDrag(-5, 1000); // rawBefore = 25 > 10 -> expands
+        expect(splitter.createApi(service).size).toEqual([25, 75]);
+        expect(splitter.createApi(service).isPanelCollapsed("left")).toBe(
+            false,
+        );
+        expect(onExpand).toHaveBeenCalledWith({
+            id: "left",
+            index: 0,
+            size: 25,
+        });
+        splitter.createApi(service).endDrag();
+        service.stop();
+    });
+
+    it("supports resizePanel, resetSizes, getItems, getPanels, getPanelById, and getLayout (S9)", () => {
+        const service = createService(splitter.machine, {
+            props: {
+                id: "s-api",
+                panels: [
+                    { id: "a", minSize: 10, maxSize: 80 },
+                    { id: "b", minSize: 10 },
+                    { id: "c", minSize: 10 },
+                ],
+                defaultSize: [20, 50, 30],
+            },
+        });
+        service.start();
+        const api = splitter.createApi(service);
+        expect(api.getLayout()).toBe("a:b:c");
+        expect(api.getPanels().map((p) => p.id)).toEqual(["a", "b", "c"]);
+        expect(api.getPanelById("b")).toEqual({ id: "b", minSize: 10 });
+        expect(api.getPanelById("missing")).toBeUndefined();
+        expect(api.getItems().map((item) => `${item.type}:${item.id}`)).toEqual(
+            ["panel:a", "handle:a:b", "panel:b", "handle:b:c", "panel:c"],
+        );
+
+        api.resizePanel("a", 40);
+        expect(splitter.createApi(service).size).toEqual([40, 30, 30]);
+
+        splitter.createApi(service).resetSizes();
+        expect(splitter.createApi(service).size).toEqual([20, 50, 30]);
+        service.stop();
+    });
+
+    it("sorts panels by order prop and preserves pixel sizes when resizeBehavior is preserve-pixel-size (S10)", () => {
+        const service = createService(splitter.machine, {
+            props: {
+                id: "s-s10",
+                panels: [
+                    { id: "second", order: 2 },
+                    { id: "first", order: 1 },
+                ],
+                defaultSize: [20, 80],
+                resizeBehavior: "preserve-pixel-size",
+            },
+        });
+        service.start();
+        expect(splitter.createApi(service).getLayout()).toBe("first:second");
+
+        // Initial room 1000px -> first is 200px (20%), second is 800px (80%).
+        splitter.createApi(service).setRoom(1000);
+        splitter.createApi(service).setSize([20, 80]);
+
+        // Room doubles to 2000px -> first stays 200px (10%), second takes 90%.
+        splitter.createApi(service).setRoom(2000);
+        expect(splitter.createApi(service).size[0]).toBeCloseTo(10, 5);
+        expect(splitter.createApi(service).size[1]).toBeCloseTo(90, 5);
+
+        // Room halves to 500px -> first stays 200px (40%), second takes 60%.
+        splitter.createApi(service).setRoom(500);
+        expect(splitter.createApi(service).size[0]).toBeCloseTo(40, 5);
+        expect(splitter.createApi(service).size[1]).toBeCloseTo(60, 5);
+        service.stop();
+    });
+
+    it("tracks hover and hover:temp states on triggers (S10)", () => {
+        const service = createService(splitter.machine, {
+            props: { id: "s-hover", panels },
+        });
+        service.start();
+
+        splitter.createApi(service).hoverTrigger("list:detail");
+        expect(service.state.get()).toBe("hover");
+        expect(
+            splitter
+                .createApi(service)
+                .getResizeTriggerState({ id: "list:detail" }).hovered,
+        ).toBe(true);
+
+        splitter.createApi(service).hoverTrigger("list:detail", true);
+        expect(service.state.get()).toBe("hover:temp");
+        expect(
+            splitter
+                .createApi(service)
+                .getResizeTriggerState({ id: "list:detail" }).hoverTemp,
+        ).toBe(true);
+
+        splitter.createApi(service).unhoverTrigger("list:detail");
+        expect(service.state.get()).toBe("idle");
+        service.stop();
+    });
+});
+
+describe("createSplitterRegistry (S21)", () => {
+    it("hit-tests orthogonal triggers with fine/coarse margins and coordinates 2D drag", () => {
+        const registry = splitter.createSplitterRegistry({
+            hitAreaMargins: { fine: 5, coarse: 20 },
+        });
+
+        const hStart = vi.fn();
+        const hMove = vi.fn();
+        const hEnd = vi.fn();
+        const vStart = vi.fn();
+        const vMove = vi.fn();
+        const vEnd = vi.fn();
+
+        const unregH = registry.register({
+            id: "h:a:b",
+            orientation: "horizontal",
+            getRect: () => ({ x: 100, y: 0, width: 4, height: 200 }),
+            onDragStart: hStart,
+            onDragMove: hMove,
+            onDragEnd: hEnd,
+        });
+        registry.register({
+            id: "v:top:bottom",
+            orientation: "vertical",
+            getRect: () => ({ x: 0, y: 100, width: 200, height: 4 }),
+            onDragStart: vStart,
+            onDragMove: vMove,
+            onDragEnd: vEnd,
+        });
+
+        // Intersection at (102, 102)
+        expect(registry.isIntersection({ x: 102, y: 102 }, "mouse")).toBe(true);
+        expect(registry.hitTest({ x: 102, y: 102 }, "mouse")).toHaveLength(2);
+
+        // Only horizontal trigger at (102, 20)
+        expect(registry.isIntersection({ x: 102, y: 20 }, "mouse")).toBe(false);
+        expect(registry.hitTest({ x: 102, y: 20 }, "mouse")).toHaveLength(1);
+
+        // Coarse touch margin reaches (115, 115) while fine mouse margin does not
+        expect(registry.isIntersection({ x: 115, y: 115 }, "mouse")).toBe(
+            false,
+        );
+        expect(registry.isIntersection({ x: 115, y: 115 }, "touch")).toBe(true);
+
+        // Start, move, and end 2D drag
+        const active = registry.startDrag({ x: 102, y: 102 }, "mouse");
+        expect(active).toHaveLength(2);
+        expect(hStart).toHaveBeenCalledWith({ x: 102, y: 102 });
+        expect(vStart).toHaveBeenCalledWith({ x: 102, y: 102 });
+
+        registry.moveDrag({ x: 120, y: 130 });
+        expect(hMove).toHaveBeenCalledWith({ x: 120, y: 130 });
+        expect(vMove).toHaveBeenCalledWith({ x: 120, y: 130 });
+
+        registry.endDrag();
+        expect(hEnd).toHaveBeenCalledTimes(1);
+        expect(vEnd).toHaveBeenCalledTimes(1);
+        expect(registry.getActiveTriggers()).toHaveLength(0);
+
+        unregH();
+        expect(registry.getEntries()).toHaveLength(1);
+        registry.clear();
+        expect(registry.getEntries()).toHaveLength(0);
+    });
 });

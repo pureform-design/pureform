@@ -4,16 +4,69 @@ import {
     splitterMoveBy,
     splitterPercent,
 } from "@pureform/binding-core";
-import type { SplitterPanelData, SplitterSize } from "@pureform/binding-core";
+import type { SplitterSize } from "@pureform/binding-core";
 import { createMachine } from "@pureform/fsm-core";
 
-import type { SplitterMachine, SplitterSchema } from "./splitter.types";
+import type {
+    PanelData,
+    SplitterMachine,
+    SplitterSchema,
+} from "./splitter.types";
+
+const EPSILON = 0.01;
 
 const sizesEqual = (a: readonly number[], b: readonly number[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
 
+export const sortPanels = (
+    panels: readonly PanelData[],
+): readonly PanelData[] => {
+    if (!panels.some((p) => p.order !== undefined)) return panels;
+    return panels
+        .map((panel, index) => ({ panel, index }))
+        .sort(
+            (a, b) =>
+                (a.panel.order ?? a.index) - (b.panel.order ?? b.index) ||
+                a.index - b.index,
+        )
+        .map((entry) => entry.panel);
+};
+
+const collapsedPercent = (panel: PanelData, room: number): number =>
+    splitterPercent(panel.collapsedSize, room, 0);
+
+const collapseThreshold = (
+    panel: PanelData,
+    minPct: number,
+    room: number,
+): number => {
+    const collapsed = collapsedPercent(panel, room);
+    return minPct > collapsed
+        ? collapsed + (minPct - collapsed) / 2
+        : collapsed;
+};
+
+const initialCollapsedMap = (
+    panels: readonly PanelData[],
+    sizes: readonly number[],
+    room: number,
+): Record<string, number> => {
+    const map: Record<string, number> = {};
+    for (let i = 0; i < panels.length; i++) {
+        const panel = panels[i]!;
+        if (!panel.collapsible) continue;
+        const cPct = collapsedPercent(panel, room);
+        const cur = sizes[i] ?? 0;
+        if (cur <= cPct + EPSILON) {
+            const minPct = splitterPercent(panel.minSize, room, 0);
+            map[panel.id] = minPct > cPct ? minPct : Math.max(cPct, 10);
+        }
+    }
+    return map;
+};
+
 const resolveSizes = (
-    panels: readonly SplitterPanelData[],
+    panels: readonly PanelData[],
     sizes: readonly SplitterSize[] | undefined,
     room: number,
 ): number[] => {
@@ -23,7 +76,7 @@ const resolveSizes = (
 };
 
 const triggerIndex = (
-    panels: readonly SplitterPanelData[],
+    panels: readonly PanelData[],
     triggerId: string,
 ): number => {
     const beforeId = triggerId.split(":")[0];
@@ -33,7 +86,7 @@ const triggerIndex = (
 const reconcileResizedPanels = (
     prevIds: readonly string[],
     prevSizes: readonly number[],
-    nextPanels: readonly SplitterPanelData[],
+    nextPanels: readonly PanelData[],
     defaultSize: readonly SplitterSize[] | undefined,
     room: number,
 ): number[] => {
@@ -63,6 +116,60 @@ const reconcileResizedPanels = (
     );
 };
 
+const preservePixelSizes = (
+    current: readonly number[],
+    panels: readonly PanelData[],
+    prevRoom: number,
+    nextRoom: number,
+): number[] => {
+    if (panels.length === 0 || prevRoom <= 0 || nextRoom <= 0) {
+        return [...current];
+    }
+    if (panels.length === 1) return [100];
+    const limits = splitterLimits(panels, nextRoom);
+    const next = new Array<number>(panels.length).fill(0);
+    let allocated = 0;
+    for (let i = 0; i < panels.length - 1; i++) {
+        const panel = panels[i]!;
+        const px = ((current[i] ?? 0) / 100) * prevRoom;
+        const rawPct = (px / nextRoom) * 100;
+        const minBound = panel.collapsible
+            ? Math.min(limits[i]!.min, collapsedPercent(panel, nextRoom))
+            : limits[i]!.min;
+        const maxBound = limits[i]!.max;
+        const clamped = Math.min(maxBound, Math.max(minBound, rawPct));
+        next[i] = clamped;
+        allocated += clamped;
+    }
+    const lastIdx = panels.length - 1;
+    const lastPanel = panels[lastIdx]!;
+    const lastMin = lastPanel.collapsible
+        ? Math.min(limits[lastIdx]!.min, collapsedPercent(lastPanel, nextRoom))
+        : limits[lastIdx]!.min;
+    const lastMax = limits[lastIdx]!.max;
+    const remaining = 100 - allocated;
+    const lastClamped = Math.min(lastMax, Math.max(lastMin, remaining));
+    next[lastIdx] = lastClamped;
+    const diff = 100 - (allocated + lastClamped);
+    if (Math.abs(diff) > 1e-6 && lastIdx > 0) {
+        // Absorb overflow/underflow into the preceding panel within its bounds.
+        const prevIdx = lastIdx - 1;
+        const prevPanel = panels[prevIdx]!;
+        const prevMin = prevPanel.collapsible
+            ? Math.min(
+                  limits[prevIdx]!.min,
+                  collapsedPercent(prevPanel, nextRoom),
+              )
+            : limits[prevIdx]!.min;
+        const prevMax = limits[prevIdx]!.max;
+        next[prevIdx] = Math.min(
+            prevMax,
+            Math.max(prevMin, next[prevIdx]! + diff),
+        );
+    }
+    return next;
+};
+
 export const machine: SplitterMachine = createMachine<SplitterSchema>({
     props({ props }) {
         return {
@@ -74,15 +181,22 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
             size: props.size,
             defaultSize: props.defaultSize,
             keyboardResizeBy: props.keyboardResizeBy ?? 1,
+            resizeBehavior: props.resizeBehavior ?? "preserve-relative-size",
+            nonce: props.nonce,
+            registry: props.registry,
             onResize: props.onResize,
             onResizeStart: props.onResizeStart,
             onResizeEnd: props.onResizeEnd,
+            onCollapse: props.onCollapse,
+            onExpand: props.onExpand,
         };
     },
 
     initialState() {
         return "idle";
     },
+
+    exit: ["dispose"],
 
     context({ prop, bindable }) {
         const room = bindable<number>(() => ({
@@ -91,9 +205,15 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
         const userResized = bindable<boolean>(() => ({
             defaultValue: false,
         }));
+        const ordered = sortPanels(prop("panels"));
+        const initSizes = splitterInitialSizes(
+            ordered,
+            prop("defaultSize"),
+            room.get(),
+        );
         return {
             size: bindable<number[]>(() => {
-                const panels = prop("panels");
+                const panels = sortPanels(prop("panels"));
                 const controlled = prop("size");
                 const currentRoom = room.get();
                 return {
@@ -115,6 +235,19 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
             focusedId: bindable<string | null>(() => ({
                 defaultValue: null,
             })),
+            hoveredId: bindable<string | null>(() => ({
+                defaultValue: null,
+            })),
+            hoverTempId: bindable<string | null>(() => ({
+                defaultValue: null,
+            })),
+            collapsedPanels: bindable<Record<string, number>>(() => ({
+                defaultValue: initialCollapsedMap(
+                    ordered,
+                    initSizes,
+                    room.get(),
+                ),
+            })),
             room,
             userResized,
             dragStartSizes: bindable<number[]>(() => ({
@@ -126,23 +259,25 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
     computed: {
         isHorizontal: ({ prop }) => prop("orientation") === "horizontal",
         isRtl: ({ prop }) => prop("dir") === "rtl",
+        orderedPanels: ({ prop }) => sortPanels(prop("panels")),
     },
 
     refs({ prop }) {
         return {
-            panelIds: prop("panels").map((p) => p.id),
+            panelIds: sortPanels(prop("panels")).map((p) => p.id),
+            onDispose: null,
         };
     },
 
     watch({ track, context, prop, refs }) {
         track(
             () => [
-                prop("panels")
-                    .map((p) => p.id)
+                sortPanels(prop("panels"))
+                    .map((p) => `${p.id}:${p.order ?? ""}`)
                     .join("\0"),
             ],
             () => {
-                const panels = prop("panels");
+                const panels = sortPanels(prop("panels"));
                 const prevIds = refs.get("panelIds");
                 refs.set(
                     "panelIds",
@@ -179,11 +314,80 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
         "SIZE.SET": { actions: ["setSize"] },
         "ROOM.SET": { actions: ["setRoom"] },
         "KEYBOARD.MOVE": { actions: ["keyboardMove"] },
+        "PANEL.COLLAPSE": { actions: ["collapsePanel"] },
+        "PANEL.EXPAND": { actions: ["expandPanel"] },
+        "PANEL.RESIZE": { actions: ["resizePanel"] },
+        "SIZES.RESET": { actions: ["resetSizes"] },
     },
 
     states: {
         idle: {
             on: {
+                "POINTER.OVER": [
+                    {
+                        guard: "isHoverTemp",
+                        target: "hover:temp",
+                        actions: ["hoverTrigger"],
+                    },
+                    {
+                        target: "hover",
+                        actions: ["hoverTrigger"],
+                    },
+                ],
+                "POINTER.DOWN": {
+                    target: "dragging",
+                    actions: ["startDrag"],
+                },
+                FOCUS: {
+                    target: "focused",
+                    actions: ["focusTrigger"],
+                },
+            },
+        },
+
+        hover: {
+            on: {
+                "POINTER.OVER": [
+                    {
+                        guard: "isHoverTemp",
+                        target: "hover:temp",
+                        actions: ["hoverTrigger"],
+                    },
+                    {
+                        actions: ["hoverTrigger"],
+                    },
+                ],
+                "POINTER.LEAVE": {
+                    target: "idle",
+                    actions: ["unhoverTrigger"],
+                },
+                "POINTER.DOWN": {
+                    target: "dragging",
+                    actions: ["startDrag"],
+                },
+                FOCUS: {
+                    target: "focused",
+                    actions: ["focusTrigger"],
+                },
+            },
+        },
+
+        "hover:temp": {
+            on: {
+                "POINTER.OVER": [
+                    {
+                        guard: "isNotHoverTemp",
+                        target: "hover",
+                        actions: ["hoverTrigger"],
+                    },
+                    {
+                        actions: ["hoverTrigger"],
+                    },
+                ],
+                "POINTER.LEAVE": {
+                    target: "idle",
+                    actions: ["unhoverTrigger"],
+                },
                 "POINTER.DOWN": {
                     target: "dragging",
                     actions: ["startDrag"],
@@ -197,6 +401,12 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
 
         focused: {
             on: {
+                "POINTER.OVER": {
+                    actions: ["hoverTrigger"],
+                },
+                "POINTER.LEAVE": {
+                    actions: ["unhoverTrigger"],
+                },
                 "POINTER.DOWN": {
                     target: "dragging",
                     actions: ["startDrag"],
@@ -204,10 +414,22 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 FOCUS: {
                     actions: ["focusTrigger"],
                 },
-                BLUR: {
-                    target: "idle",
-                    actions: ["blurTrigger"],
-                },
+                BLUR: [
+                    {
+                        guard: "hasHovered",
+                        target: "hover",
+                        actions: ["blurTrigger"],
+                    },
+                    {
+                        guard: "hasHoverTemp",
+                        target: "hover:temp",
+                        actions: ["blurTrigger"],
+                    },
+                    {
+                        target: "idle",
+                        actions: ["blurTrigger"],
+                    },
+                ],
             },
         },
 
@@ -223,6 +445,9 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                     target: "focused",
                     actions: ["endDrag"],
                 },
+                "POINTER.LEAVE": {
+                    actions: ["unhoverTrigger"],
+                },
                 BLUR: {
                     actions: ["blurTrigger"],
                 },
@@ -231,9 +456,56 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
     },
 
     implementations: {
+        guards: {
+            isHoverTemp({ event }) {
+                return event.type === "POINTER.OVER" && Boolean(event.temp);
+            },
+            isNotHoverTemp({ event }) {
+                return event.type === "POINTER.OVER" && !event.temp;
+            },
+            hasHovered({ context }) {
+                return context.get("hoveredId") !== null;
+            },
+            hasHoverTemp({ context }) {
+                return context.get("hoverTempId") !== null;
+            },
+        },
+
         actions: {
+            dispose({ refs }) {
+                refs.get("onDispose")?.();
+            },
+
+            hoverTrigger({ context, event }) {
+                if (event.type !== "POINTER.OVER") return;
+                if (event.temp) {
+                    context.set("hoverTempId", event.id);
+                    context.set("hoveredId", null);
+                } else {
+                    context.set("hoveredId", event.id);
+                    context.set("hoverTempId", null);
+                }
+            },
+
+            unhoverTrigger({ context, event }) {
+                if (event.type !== "POINTER.LEAVE") return;
+                if (
+                    event.id === undefined ||
+                    context.get("hoveredId") === event.id
+                ) {
+                    context.set("hoveredId", null);
+                }
+                if (
+                    event.id === undefined ||
+                    context.get("hoverTempId") === event.id
+                ) {
+                    context.set("hoverTempId", null);
+                }
+            },
+
             startDrag({ context, event, prop }) {
                 if (event.type !== "POINTER.DOWN") return;
+                const panels = sortPanels(prop("panels"));
                 if (event.room !== undefined && event.room > 0) {
                     const prevRoom = context.get("room");
                     context.set("room", event.room);
@@ -244,7 +516,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         prop("defaultSize") !== undefined
                     ) {
                         const resolved = splitterInitialSizes(
-                            prop("panels"),
+                            panels,
                             prop("defaultSize"),
                             event.room,
                         );
@@ -263,6 +535,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                 if (event.type !== "POINTER.MOVE") return;
                 const id = context.get("activeResizeId");
                 if (id === null) return;
+                const panels = sortPanels(prop("panels"));
                 const room =
                     event.room !== undefined ? event.room : context.get("room");
                 if (event.room !== undefined && event.room > 0) {
@@ -275,7 +548,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         prop("defaultSize") !== undefined
                     ) {
                         const resolved = splitterInitialSizes(
-                            prop("panels"),
+                            panels,
                             prop("defaultSize"),
                             event.room,
                         );
@@ -285,21 +558,123 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         context.set("dragStartSizes", [...resolved]);
                     }
                 }
-                const panels = prop("panels");
                 const index = triggerIndex(panels, id);
-                if (index < 0) return;
+                if (index < 0 || index + 1 >= panels.length) return;
                 const startSizes = context.get("dragStartSizes");
                 const limits = splitterLimits(panels, room);
-                const next = splitterMoveBy(
+                let next = splitterMoveBy(
                     startSizes,
                     index,
                     event.deltaPercent,
                     limits,
                 );
-                if (sizesEqual(context.get("size"), next)) return;
+
+                // Q3: Collapsible panel threshold takes precedence during drag.
+                const beforePanel = panels[index]!;
+                const afterPanel = panels[index + 1]!;
+                const pairTotal =
+                    (startSizes[index] ?? 0) + (startSizes[index + 1] ?? 0);
+                const collapsedMap = { ...context.get("collapsedPanels") };
+                const collapseEvents: {
+                    id: string;
+                    index: number;
+                    size: number;
+                }[] = [];
+                const expandEvents: {
+                    id: string;
+                    index: number;
+                    size: number;
+                }[] = [];
+
+                if (beforePanel.collapsible) {
+                    const rawBefore =
+                        (startSizes[index] ?? 0) + event.deltaPercent;
+                    const cPct = collapsedPercent(beforePanel, room);
+                    const threshold = collapseThreshold(
+                        beforePanel,
+                        limits[index]!.min,
+                        room,
+                    );
+                    const wasCollapsed = beforePanel.id in collapsedMap;
+                    if (rawBefore <= threshold) {
+                        next = [...startSizes];
+                        next[index] = cPct;
+                        next[index + 1] = Math.max(0, pairTotal - cPct);
+                        if (!wasCollapsed) {
+                            const prevSize = startSizes[index] ?? 0;
+                            collapsedMap[beforePanel.id] =
+                                prevSize > cPct
+                                    ? prevSize
+                                    : Math.max(limits[index]!.min, cPct);
+                            collapseEvents.push({
+                                id: beforePanel.id,
+                                index,
+                                size: cPct,
+                            });
+                        }
+                    } else if (wasCollapsed) {
+                        delete collapsedMap[beforePanel.id];
+                        expandEvents.push({
+                            id: beforePanel.id,
+                            index,
+                            size: next[index]!,
+                        });
+                    }
+                }
+
+                if (afterPanel.collapsible) {
+                    const rawAfter =
+                        (startSizes[index + 1] ?? 0) - event.deltaPercent;
+                    const cPct = collapsedPercent(afterPanel, room);
+                    const threshold = collapseThreshold(
+                        afterPanel,
+                        limits[index + 1]!.min,
+                        room,
+                    );
+                    const wasCollapsed = afterPanel.id in collapsedMap;
+                    if (rawAfter <= threshold) {
+                        next = [...startSizes];
+                        next[index + 1] = cPct;
+                        next[index] = Math.max(0, pairTotal - cPct);
+                        if (!wasCollapsed) {
+                            const prevSize = startSizes[index + 1] ?? 0;
+                            collapsedMap[afterPanel.id] =
+                                prevSize > cPct
+                                    ? prevSize
+                                    : Math.max(limits[index + 1]!.min, cPct);
+                            collapseEvents.push({
+                                id: afterPanel.id,
+                                index: index + 1,
+                                size: cPct,
+                            });
+                        }
+                    } else if (wasCollapsed) {
+                        delete collapsedMap[afterPanel.id];
+                        expandEvents.push({
+                            id: afterPanel.id,
+                            index: index + 1,
+                            size: next[index + 1]!,
+                        });
+                    }
+                }
+
+                if (
+                    sizesEqual(context.get("size"), next) &&
+                    collapseEvents.length === 0 &&
+                    expandEvents.length === 0
+                ) {
+                    return;
+                }
+                context.set("collapsedPanels", collapsedMap);
                 context.set("userResized", true);
                 context.set("size", next);
                 prop("onResize")?.({ size: next, resizeTriggerId: id });
+                for (const details of collapseEvents) {
+                    prop("onCollapse")?.(details);
+                }
+                for (const details of expandEvents) {
+                    prop("onExpand")?.(details);
+                }
             },
 
             endDrag({ context, prop }) {
@@ -321,6 +696,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
 
             keyboardMove({ context, event, prop }) {
                 if (event.type !== "KEYBOARD.MOVE") return;
+                const panels = sortPanels(prop("panels"));
                 const room =
                     event.room !== undefined ? event.room : context.get("room");
                 if (event.room !== undefined && event.room > 0) {
@@ -333,7 +709,7 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         prop("defaultSize") !== undefined
                     ) {
                         const resolved = splitterInitialSizes(
-                            prop("panels"),
+                            panels,
                             prop("defaultSize"),
                             event.room,
                         );
@@ -342,7 +718,6 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
                         }
                     }
                 }
-                const panels = prop("panels");
                 const index = triggerIndex(panels, event.id);
                 if (index < 0) return;
                 const current = context.get("size");
@@ -373,22 +748,231 @@ export const machine: SplitterMachine = createMachine<SplitterSchema>({
 
             setRoom({ context, event, prop }) {
                 if (event.type !== "ROOM.SET") return;
-                if (context.get("room") === event.room) return;
+                const prevRoom = context.get("room");
+                if (prevRoom === event.room) return;
                 context.set("room", event.room);
+                const panels = sortPanels(prop("panels"));
                 if (
+                    prevRoom <= 0 &&
                     prop("size") === undefined &&
                     !context.get("userResized") &&
                     prop("defaultSize") !== undefined
                 ) {
                     const next = splitterInitialSizes(
-                        prop("panels"),
+                        panels,
                         prop("defaultSize"),
                         event.room,
                     );
                     if (!sizesEqual(context.get("size"), next)) {
                         context.set("size", next);
                     }
+                    return;
                 }
+                if (
+                    prop("size") === undefined &&
+                    prop("resizeBehavior") === "preserve-pixel-size" &&
+                    prevRoom > 0 &&
+                    event.room > 0
+                ) {
+                    const next = preservePixelSizes(
+                        context.get("size"),
+                        panels,
+                        prevRoom,
+                        event.room,
+                    );
+                    if (!sizesEqual(context.get("size"), next)) {
+                        context.set("size", next);
+                        prop("onResize")?.({
+                            size: next,
+                            resizeTriggerId: null,
+                        });
+                    }
+                }
+            },
+
+            collapsePanel({ context, event, prop }) {
+                if (event.type !== "PANEL.COLLAPSE") return;
+                const panels = sortPanels(prop("panels"));
+                const index = panels.findIndex((p) => p.id === event.id);
+                if (index < 0) return;
+                const panel = panels[index]!;
+                if (!panel.collapsible) return;
+
+                const room = context.get("room");
+                const current = context.get("size");
+                const curSize = current[index] ?? 0;
+                const cPct = collapsedPercent(panel, room);
+                const collapsedMap = context.get("collapsedPanels");
+                if (event.id in collapsedMap && curSize <= cPct + EPSILON) {
+                    return;
+                }
+
+                const siblingIndex =
+                    index + 1 < panels.length ? index + 1 : index - 1;
+                if (siblingIndex < 0) return;
+
+                const freed = curSize - cPct;
+                const next = [...current];
+                next[index] = cPct;
+                next[siblingIndex] = Math.max(
+                    0,
+                    (current[siblingIndex] ?? 0) + freed,
+                );
+
+                const minPct = splitterPercent(panel.minSize, room, 0);
+                const nextCollapsed = {
+                    ...collapsedMap,
+                    [event.id]: curSize > cPct ? curSize : Math.max(minPct, 10),
+                };
+                context.set("collapsedPanels", nextCollapsed);
+                context.set("userResized", true);
+                context.set("size", next);
+                prop("onResize")?.({ size: next, resizeTriggerId: null });
+                prop("onCollapse")?.({ id: event.id, index, size: cPct });
+            },
+
+            expandPanel({ context, event, prop }) {
+                if (event.type !== "PANEL.EXPAND") return;
+                const panels = sortPanels(prop("panels"));
+                const index = panels.findIndex((p) => p.id === event.id);
+                if (index < 0) return;
+                const panel = panels[index]!;
+                if (!panel.collapsible) return;
+
+                const room = context.get("room");
+                const current = context.get("size");
+                const curSize = current[index] ?? 0;
+                const cPct = collapsedPercent(panel, room);
+                const collapsedMap = context.get("collapsedPanels");
+                const isCollapsed =
+                    event.id in collapsedMap || curSize <= cPct + EPSILON;
+                if (!isCollapsed) return;
+
+                const siblingIndex =
+                    index + 1 < panels.length ? index + 1 : index - 1;
+                if (siblingIndex < 0) return;
+
+                const limits = splitterLimits(panels, room);
+                const minPct = event.minSize ?? limits[index]!.min;
+                const maxPct = limits[index]!.max;
+                const saved = collapsedMap[event.id];
+                let target = Math.max(minPct, saved ?? minPct);
+                if (target <= cPct + EPSILON) {
+                    target = Math.min(maxPct, Math.max(minPct, 10));
+                }
+                target = Math.min(maxPct, target);
+
+                const siblingLimit = limits[siblingIndex]!;
+                const siblingSize = current[siblingIndex] ?? 0;
+                const maxTake = Math.max(0, siblingSize - siblingLimit.min);
+                const actualDelta = Math.min(target - curSize, maxTake);
+                const expandedSize = curSize + actualDelta;
+
+                const next = [...current];
+                next[index] = expandedSize;
+                next[siblingIndex] = siblingSize - actualDelta;
+
+                const nextCollapsed = { ...collapsedMap };
+                delete nextCollapsed[event.id];
+                context.set("collapsedPanels", nextCollapsed);
+                context.set("userResized", true);
+                context.set("size", next);
+                prop("onResize")?.({ size: next, resizeTriggerId: null });
+                prop("onExpand")?.({
+                    id: event.id,
+                    index,
+                    size: expandedSize,
+                });
+            },
+
+            resizePanel({ context, event, prop }) {
+                if (event.type !== "PANEL.RESIZE") return;
+                const panels = sortPanels(prop("panels"));
+                const index = panels.findIndex((p) => p.id === event.id);
+                if (index < 0) return;
+                const panel = panels[index]!;
+                const siblingIndex =
+                    index + 1 < panels.length ? index + 1 : index - 1;
+                if (siblingIndex < 0) return;
+
+                const room = context.get("room");
+                const current = context.get("size");
+                const limits = splitterLimits(panels, room);
+                const cPct = collapsedPercent(panel, room);
+                const minBound = panel.collapsible
+                    ? Math.min(limits[index]!.min, cPct)
+                    : limits[index]!.min;
+                const maxBound = limits[index]!.max;
+                const desired = Math.min(
+                    maxBound,
+                    Math.max(minBound, event.size),
+                );
+                const curSize = current[index] ?? 0;
+                const siblingSize = current[siblingIndex] ?? 0;
+                const siblingLimit = limits[siblingIndex]!;
+                const rawDelta = desired - curSize;
+                const clampedSibling = Math.min(
+                    siblingLimit.max,
+                    Math.max(siblingLimit.min, siblingSize - rawDelta),
+                );
+                const actualDelta = siblingSize - clampedSibling;
+                const next = [...current];
+                next[index] = curSize + actualDelta;
+                next[siblingIndex] = clampedSibling;
+
+                if (sizesEqual(current, next)) return;
+
+                const collapsedMap = { ...context.get("collapsedPanels") };
+                let collapsedNow = false;
+                let expandedNow = false;
+                if (panel.collapsible) {
+                    const wasCollapsed =
+                        event.id in collapsedMap || curSize <= cPct + EPSILON;
+                    const isNowCollapsed = next[index]! <= cPct + EPSILON;
+                    if (!wasCollapsed && isNowCollapsed) {
+                        collapsedMap[event.id] = curSize;
+                        collapsedNow = true;
+                    } else if (wasCollapsed && !isNowCollapsed) {
+                        delete collapsedMap[event.id];
+                        expandedNow = true;
+                    }
+                }
+
+                context.set("collapsedPanels", collapsedMap);
+                context.set("userResized", true);
+                context.set("size", next);
+                prop("onResize")?.({ size: next, resizeTriggerId: null });
+                if (collapsedNow) {
+                    prop("onCollapse")?.({
+                        id: event.id,
+                        index,
+                        size: next[index]!,
+                    });
+                } else if (expandedNow) {
+                    prop("onExpand")?.({
+                        id: event.id,
+                        index,
+                        size: next[index]!,
+                    });
+                }
+            },
+
+            resetSizes({ context, prop }) {
+                const panels = sortPanels(prop("panels"));
+                const room = context.get("room");
+                const next = splitterInitialSizes(
+                    panels,
+                    prop("defaultSize"),
+                    room,
+                );
+                context.set("userResized", false);
+                context.set(
+                    "collapsedPanels",
+                    initialCollapsedMap(panels, next, room),
+                );
+                if (sizesEqual(context.get("size"), next)) return;
+                context.set("size", next);
+                prop("onResize")?.({ size: next, resizeTriggerId: null });
             },
         },
     },

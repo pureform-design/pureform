@@ -2,8 +2,21 @@ const toKebab = (s: string) =>
     s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
 // The carousel's parts: `root`, `itemGroup` (the scrolling row), `item` (an item's place in the
-// row), `mask` (the rounded and clipped item people see), and `content`.
-const KEYS = ["root", "itemGroup", "item", "mask", "content"] as const;
+// row), `mask` (the rounded and clipped item people see), `content`, and additive control /
+// indicator / autoplay parts.
+const KEYS = [
+    "root",
+    "itemGroup",
+    "item",
+    "mask",
+    "content",
+    "control",
+    "prevTrigger",
+    "nextTrigger",
+    "indicatorGroup",
+    "indicator",
+    "autoplayTrigger",
+] as const;
 
 export const anatomy = {
     keys: (): string[] => [...KEYS],
