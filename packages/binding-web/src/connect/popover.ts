@@ -73,7 +73,7 @@ function isRenderedVisible(el: HTMLElement, win: Window | null): boolean {
 }
 
 function getTabbableElements(root: ParentNode): HTMLElement[] {
-    const out: HTMLElement[] = [];
+    const candidates: HTMLElement[] = [];
     const doc =
         root instanceof Document ? root : (root.ownerDocument ?? undefined);
     const win = doc?.defaultView ?? null;
@@ -87,9 +87,46 @@ function getTabbableElements(root: ParentNode): HTMLElement[] {
         ) {
             continue;
         }
-        out.push(el);
+        candidates.push(el);
     }
-    return out;
+    const radioTabStop = new Map<string, HTMLInputElement>();
+    const scopeIds = new WeakMap<object, number>();
+    let nextScopeId = 1;
+    const radioGroupKey = (radio: HTMLInputElement): string => {
+        const scope: object = radio.form ?? root;
+        let id = scopeIds.get(scope);
+        if (id === undefined) {
+            id = nextScopeId++;
+            scopeIds.set(scope, id);
+        }
+        return `${id}:${radio.name}`;
+    };
+    const activeEl = doc?.activeElement ?? null;
+    for (const el of candidates) {
+        if (
+            typeof HTMLInputElement !== "undefined" &&
+            el instanceof HTMLInputElement &&
+            el.type === "radio" &&
+            el.name
+        ) {
+            const key = radioGroupKey(el);
+            const prev = radioTabStop.get(key);
+            if (!prev || el.checked || (el === activeEl && !prev.checked)) {
+                radioTabStop.set(key, el);
+            }
+        }
+    }
+    return candidates.filter((el) => {
+        if (
+            typeof HTMLInputElement !== "undefined" &&
+            el instanceof HTMLInputElement &&
+            el.type === "radio" &&
+            el.name
+        ) {
+            return radioTabStop.get(radioGroupKey(el)) === el;
+        }
+        return true;
+    });
 }
 
 interface PortalledTabProxyEntry {
@@ -475,6 +512,7 @@ function getController(service: PopoverService): PopoverController {
                                 restoreFocus: false,
                             });
                         } else {
+                            ctrl!.skipRestoreFocusOnce = false;
                             ctrl!.service.send({ type: "CLOSE" });
                         }
                         ctrl!.sync();

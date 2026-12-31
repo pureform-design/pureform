@@ -61,7 +61,7 @@ interface ComboboxDomController {
     positionerEl: HTMLElement | null;
     contentEl: HTMLElement | null;
     liveRegionEl: HTMLElement | null;
-    lastAnnouncedCount: number | null;
+    lastAnnouncement: string | null;
     stopPositioning: (() => void) | null;
     stopLayer: (() => void) | null;
     setControlEl: (el: HTMLElement | null) => void;
@@ -98,7 +98,7 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 ctrl!.liveRegionEl.remove();
                 ctrl!.liveRegionEl = null;
             }
-            ctrl!.lastAnnouncedCount = null;
+            ctrl!.lastAnnouncement = null;
         };
 
         const teardownOverlay = () => {
@@ -181,7 +181,11 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 return;
             }
             const count = srv.prop("collection").size;
-            if (ctrl!.lastAnnouncedCount === count && ctrl!.liveRegionEl) {
+            const announcement = formatCountAnnouncement(
+                count,
+                srv.prop("translations"),
+            );
+            if (ctrl!.lastAnnouncement === announcement && ctrl!.liveRegionEl) {
                 return;
             }
             if (!ctrl!.liveRegionEl) {
@@ -205,11 +209,8 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 doc.body.appendChild(region);
                 ctrl!.liveRegionEl = region;
             }
-            ctrl!.lastAnnouncedCount = count;
-            ctrl!.liveRegionEl.textContent = formatCountAnnouncement(
-                count,
-                srv.prop("translations"),
-            );
+            ctrl!.lastAnnouncement = announcement;
+            ctrl!.liveRegionEl.textContent = announcement;
         };
 
         const sync = () => {
@@ -294,7 +295,7 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
             positionerEl: null,
             contentEl: null,
             liveRegionEl: null,
-            lastAnnouncedCount: null,
+            lastAnnouncement: null,
             stopPositioning: null,
             stopLayer: null,
             setControlEl(el) {

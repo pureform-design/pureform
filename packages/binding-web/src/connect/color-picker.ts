@@ -133,6 +133,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
 
     let lastPositioningKey: string | null = null;
     let positioningOverrides: Partial<PositioningOptions> | undefined;
+    let closingByFocusOutside = false;
 
     const startPositioning = (overrides?: Partial<PositioningOptions>) => {
         const svc = ctrl!.service;
@@ -329,9 +330,11 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
                         ctrl!.service.prop("onInteractOutside")?.(event),
                     onRequestDismiss: (event) =>
                         ctrl!.service.prop("onRequestDismiss")?.(event),
-                    onDismiss: () => {
+                    onDismiss: (reason) => {
+                        closingByFocusOutside = reason === "focus-outside";
                         ctrl!.service.send({ type: "CLOSE" });
                         ctrl!.sync();
+                        closingByFocusOutside = false;
                     },
                 }),
             );
@@ -341,7 +344,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
                     trap: false,
                     autoFocus: svc.prop("openAutoFocus") ?? true,
                     initialFocusEl: svc.prop("initialFocusEl"),
-                    shouldRestoreFocus: () => true,
+                    shouldRestoreFocus: () => !closingByFocusOutside,
                     fallbackRestoreEl: () => ctrl!.triggerEl,
                 }),
             );
@@ -399,9 +402,12 @@ const STRICT_FUNC_SPACE_COLOR_RE = new RegExp(
 );
 const STRICT_CHANNEL_NUM_RE = new RegExp(`^${STRICT_NUM_TOKEN}[°%]?$`);
 
+const STRICT_NAMED_COLOR_RE = /^[a-z]+$/i;
+
 function isStrictCssColorSyntax(raw: string): boolean {
     return (
         STRICT_HEX_RE.test(raw) ||
+        STRICT_NAMED_COLOR_RE.test(raw) ||
         STRICT_FUNC_COMMA_COLOR_RE.test(raw) ||
         STRICT_FUNC_SPACE_COLOR_RE.test(raw)
     );
@@ -1127,6 +1133,18 @@ export function connectColorPickerWeb(
                     const target =
                         event.currentTarget as HTMLInputElement | null;
                     if (event.key === "Enter") {
+                        const nativeEvent = (
+                            event as KeyboardEvent & {
+                                nativeEvent?: KeyboardEvent;
+                            }
+                        ).nativeEvent;
+                        if (
+                            event.isComposing ||
+                            nativeEvent?.isComposing ||
+                            event.keyCode === 229
+                        ) {
+                            return;
+                        }
                         if (target) {
                             commitOrRevert(target);
                         }
@@ -1151,6 +1169,13 @@ export function connectColorPickerWeb(
                         value: nextVal,
                         settle: true,
                     });
+                    ctrl.dirtyChannels.delete(channel);
+                    if (target) {
+                        target.value = formatChannelInputValue(
+                            colorPicker.connect(service),
+                            channel,
+                        );
+                    }
                 },
             });
         },

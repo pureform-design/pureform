@@ -40,6 +40,7 @@ interface HoverCardController {
     contentEl: HTMLElement | null;
     arrowEl: HTMLElement | null;
     pointerDown: boolean;
+    handledBlurTarget: HTMLElement | null;
     activeCleanup: (() => void) | null;
     positionCleanup: (() => void) | null;
     readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
@@ -136,6 +137,7 @@ function getController(service: HoverCardService): HoverCardController {
         contentEl: null,
         arrowEl: null,
         pointerDown: false,
+        handledBlurTarget: null,
         activeCleanup: null,
         positionCleanup: null,
         setTriggerEl(el, value) {
@@ -247,6 +249,7 @@ function getController(service: HoverCardService): HoverCardController {
                 getContent: () => ctrl!.contentEl,
                 getExcludeElements: () => [
                     ctrl!.triggerEl,
+                    ctrl!.handledBlurTarget,
                     ...ctrl!.triggerEls.values(),
                 ],
                 getPersistentElements: () =>
@@ -361,7 +364,19 @@ export function connectHoverCardWeb(
                 },
                 onBlur(event: FocusEvent) {
                     ctrl.pointerDown = false;
-                    if (ctrl.isInside(event?.relatedTarget ?? null)) return;
+                    const related = event?.relatedTarget ?? null;
+                    if (ctrl.isInside(related)) return;
+                    if (
+                        typeof HTMLElement !== "undefined" &&
+                        related instanceof HTMLElement
+                    ) {
+                        ctrl.handledBlurTarget = related;
+                        queueMicrotask(() => {
+                            if (ctrl.handledBlurTarget === related) {
+                                ctrl.handledBlurTarget = null;
+                            }
+                        });
+                    }
                     if (!service.prop("closeOnInteractOutside")) return;
                     let prevented = false;
                     const dismissEvent = {
@@ -426,7 +441,19 @@ export function connectHoverCardWeb(
                     ctrl.sync();
                 },
                 onBlur(event: FocusEvent) {
-                    if (ctrl.isInside(event?.relatedTarget ?? null)) return;
+                    const related = event?.relatedTarget ?? null;
+                    if (ctrl.isInside(related)) return;
+                    if (
+                        typeof HTMLElement !== "undefined" &&
+                        related instanceof HTMLElement
+                    ) {
+                        ctrl.handledBlurTarget = related;
+                        queueMicrotask(() => {
+                            if (ctrl.handledBlurTarget === related) {
+                                ctrl.handledBlurTarget = null;
+                            }
+                        });
+                    }
                     if (!service.prop("closeOnInteractOutside")) return;
                     let prevented = false;
                     const dismissEvent = {

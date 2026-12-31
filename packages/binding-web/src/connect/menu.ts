@@ -657,7 +657,15 @@ export function connectMenuWeb(
     const isMovingTowardSubmenu = (event: PointerEvent): boolean => {
         const polygon = ctrl.intentPolygon;
         const submenu = ctrl.intentSubmenu;
-        if (!polygon || !submenu || !submenu.state.hasTag("open")) {
+        const submenuContent = submenu
+            ? controllers.get(submenu.refs)?.contentEl
+            : null;
+        if (
+            !polygon ||
+            !submenu ||
+            !submenu.state.hasTag("open") ||
+            !submenuContent?.isConnected
+        ) {
             ctrl.intentPolygon = null;
             ctrl.intentSubmenu = null;
             return false;

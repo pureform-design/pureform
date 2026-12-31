@@ -143,7 +143,7 @@ export const machine = createMachine<ColorPickerSchema>({
                 },
                 "CHANNEL.SET": {
                     guard: "isInteractive",
-                    actions: ["applyChannelValue", "notifyValueChangeEnd"],
+                    actions: ["applyChannelValue"],
                 },
             },
         },
