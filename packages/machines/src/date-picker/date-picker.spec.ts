@@ -1,3 +1,4 @@
+import { CalendarDateTime } from "@internationalized/date";
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -458,5 +459,89 @@ describe("date-picker machine", () => {
         t.service.send({ type: "INPUT.COMMIT", index: 1, fixOnBlur: false });
         expect(t.service.context.get("inputValues")[1]).toBe("bad-date");
         t.service.stop();
+    });
+
+    it("validates setTime against min, max, and isDateUnavailable", () => {
+        const onValueChange = vi.fn();
+        const initial = new CalendarDateTime(2026, 8, 17, 16, 0);
+        const t = createTestMachine(machine, {
+            id: "dp-time-bounds",
+            locale: "en-US",
+            inline: true,
+            defaultValue: [initial],
+            defaultFocusedValue: initial,
+            min: new CalendarDateTime(2026, 8, 17, 9, 0),
+            max: new CalendarDateTime(2026, 8, 17, 17, 0),
+            isDateUnavailable: (d) => "hour" in d && d.hour === 13,
+            onValueChange,
+        });
+
+        connect(t.service).setTime({ hour: 18, minute: 0 });
+        connect(t.service).setTime({ hour: 8, minute: 0 });
+        connect(t.service).setTime({ hour: 13, minute: 0 });
+        expect(connect(t.service).value).toEqual([initial]);
+        expect(connect(t.service).focusedValue).toEqual(initial);
+        expect(onValueChange).not.toHaveBeenCalled();
+
+        connect(t.service).setTime({ hour: 15, minute: 30 });
+        expect(connect(t.service).value).toEqual([
+            new CalendarDateTime(2026, 8, 17, 15, 30),
+        ]);
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        t.service.stop();
+    });
+
+    it("preserves selectionMode for terminal month and year commits", () => {
+        const monthRange = createTestMachine(machine, {
+            id: "dp-month-range",
+            locale: "en-US",
+            minView: "month",
+            view: "month",
+            selectionMode: "range",
+            closeOnSelect: true,
+            defaultOpen: true,
+            defaultFocusedValue: parse("2026-08-01"),
+        });
+
+        monthRange.service.send({ type: "MONTH.SELECT", month: 9 });
+        expect(connect(monthRange.service).value.map(toISO)).toEqual([
+            "2026-09-01",
+        ]);
+        expect(connect(monthRange.service).open).toBe(true);
+
+        monthRange.service.send({ type: "MONTH.SELECT", month: 7 });
+        expect(connect(monthRange.service).value.map(toISO)).toEqual([
+            "2026-07-01",
+            "2026-09-01",
+        ]);
+        expect(connect(monthRange.service).open).toBe(false);
+        monthRange.service.stop();
+
+        const yearMultiple = createTestMachine(machine, {
+            id: "dp-year-multiple",
+            locale: "en-US",
+            minView: "year",
+            view: "year",
+            selectionMode: "multiple",
+            maxSelectedDates: 2,
+            closeOnSelect: true,
+            defaultOpen: true,
+            defaultFocusedValue: parse("2026-01-01"),
+        });
+
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2025 });
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2026 });
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2027 });
+        expect(connect(yearMultiple.service).value.map(toISO)).toEqual([
+            "2025-01-01",
+            "2026-01-01",
+        ]);
+        expect(connect(yearMultiple.service).open).toBe(true);
+
+        yearMultiple.service.send({ type: "YEAR.SELECT", year: 2025 });
+        expect(connect(yearMultiple.service).value.map(toISO)).toEqual([
+            "2026-01-01",
+        ]);
+        yearMultiple.service.stop();
     });
 });

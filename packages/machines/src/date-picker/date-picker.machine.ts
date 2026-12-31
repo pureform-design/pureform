@@ -806,6 +806,12 @@ export const machine = createMachine<DatePickerSchema>({
                               second,
                               millisecond,
                           );
+                if (
+                    isDateOutOfBounds(updated, prop("min"), prop("max")) ||
+                    prop("isDateUnavailable")?.(updated)
+                ) {
+                    return;
+                }
                 if (index > 0 && prev.length === 0) {
                     prev[0] = updated;
                 } else {
@@ -859,28 +865,80 @@ export const machine = createMachine<DatePickerSchema>({
                     ) {
                         return;
                     }
-                    context.set("value", [selected]);
+                    const mode = prop("selectionMode") ?? "single";
+                    const maxSelectedDates = prop("maxSelectedDates");
+                    const prev = context.get("value");
+                    let nextValue: DateValue[];
+                    let shouldClose = false;
+
+                    if (mode === "range") {
+                        if (prev.length === 1) {
+                            const [start] = prev;
+                            nextValue =
+                                selected.compare(start!) < 0
+                                    ? [selected, start!]
+                                    : [start!, selected];
+                            shouldClose = true;
+                        } else {
+                            nextValue = [selected];
+                        }
+                    } else if (mode === "multiple") {
+                        const exists = prev.some(
+                            (d) =>
+                                d.year === selected.year &&
+                                d.month === selected.month,
+                        );
+                        if (exists) {
+                            nextValue = prev.filter(
+                                (d) =>
+                                    !(
+                                        d.year === selected.year &&
+                                        d.month === selected.month
+                                    ),
+                            );
+                        } else {
+                            if (
+                                maxSelectedDates !== undefined &&
+                                prev.length >= maxSelectedDates
+                            ) {
+                                return;
+                            }
+                            nextValue = [...prev, selected];
+                        }
+                    } else {
+                        nextValue = [selected];
+                        shouldClose = true;
+                    }
+
+                    context.set("value", nextValue);
+                    if (shouldClose) {
+                        context.set("hoveredValue", null);
+                    }
                     syncInputValuesFromDates(
                         context,
                         prop("onInputValueChange"),
-                        [selected],
+                        nextValue,
                         locale,
                         timeZone,
                         customFormat,
                     );
                     prop("onValueChange")?.({
-                        value: [selected],
-                        valueAsString: [
+                        value: nextValue,
+                        valueAsString: nextValue.map((d) =>
                             formatDateWithProp(
-                                selected,
+                                d,
                                 locale,
                                 timeZone,
                                 customFormat,
                             ),
-                        ],
+                        ),
                         view: "month",
                     });
-                    if (!prop("inline") && prop("closeOnSelect")) {
+                    if (
+                        shouldClose &&
+                        !prop("inline") &&
+                        prop("closeOnSelect")
+                    ) {
                         send({ type: "CLOSE", restoreFocus: true });
                     }
                     return;
@@ -911,28 +969,74 @@ export const machine = createMachine<DatePickerSchema>({
                     ) {
                         return;
                     }
-                    context.set("value", [selected]);
+                    const mode = prop("selectionMode") ?? "single";
+                    const maxSelectedDates = prop("maxSelectedDates");
+                    const prev = context.get("value");
+                    let nextValue: DateValue[];
+                    let shouldClose = false;
+
+                    if (mode === "range") {
+                        if (prev.length === 1) {
+                            const [start] = prev;
+                            nextValue =
+                                selected.compare(start!) < 0
+                                    ? [selected, start!]
+                                    : [start!, selected];
+                            shouldClose = true;
+                        } else {
+                            nextValue = [selected];
+                        }
+                    } else if (mode === "multiple") {
+                        const exists = prev.some(
+                            (d) => d.year === selected.year,
+                        );
+                        if (exists) {
+                            nextValue = prev.filter(
+                                (d) => d.year !== selected.year,
+                            );
+                        } else {
+                            if (
+                                maxSelectedDates !== undefined &&
+                                prev.length >= maxSelectedDates
+                            ) {
+                                return;
+                            }
+                            nextValue = [...prev, selected];
+                        }
+                    } else {
+                        nextValue = [selected];
+                        shouldClose = true;
+                    }
+
+                    context.set("value", nextValue);
+                    if (shouldClose) {
+                        context.set("hoveredValue", null);
+                    }
                     syncInputValuesFromDates(
                         context,
                         prop("onInputValueChange"),
-                        [selected],
+                        nextValue,
                         locale,
                         timeZone,
                         customFormat,
                     );
                     prop("onValueChange")?.({
-                        value: [selected],
-                        valueAsString: [
+                        value: nextValue,
+                        valueAsString: nextValue.map((d) =>
                             formatDateWithProp(
-                                selected,
+                                d,
                                 locale,
                                 timeZone,
                                 customFormat,
                             ),
-                        ],
+                        ),
                         view: "year",
                     });
-                    if (!prop("inline") && prop("closeOnSelect")) {
+                    if (
+                        shouldClose &&
+                        !prop("inline") &&
+                        prop("closeOnSelect")
+                    ) {
                         send({ type: "CLOSE", restoreFocus: true });
                     }
                     return;
