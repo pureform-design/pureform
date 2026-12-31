@@ -562,15 +562,83 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         expect(content.scrollTop).toBe(0);
 
         // Now mount options and invoke item ref for highlighted opt-8
+        let targetEl: HTMLElement | null = null;
         for (const item of items) {
             const props = api.getItemProps({ item });
             const el = document.createElement("div");
             el.id = props["id"] as string;
             el.style.height = "30px";
             content.appendChild(el);
+            if (item.value === "opt-8") {
+                targetEl = el;
+            }
             (props["ref"] as (el: HTMLElement | null) => void)(el);
         }
         expect(content.scrollTop).toBeGreaterThan(0);
+        const contentRect = content.getBoundingClientRect();
+        const visibleTop = contentRect.top + content.clientTop;
+        const visibleBottom = visibleTop + content.clientHeight;
+        const itemRect = targetEl!.getBoundingClientRect();
+        expect(itemRect.top).toBeGreaterThanOrEqual(visibleTop);
+        expect(itemRect.bottom).toBeLessThanOrEqual(visibleBottom);
+    });
+
+    it("selection-list reveals highlighted item via scrolling ancestor when listbox has natural height", () => {
+        const items = Array.from({ length: 12 }, (_, i) => ({
+            value: `row-${i}`,
+            label: `Row ${i}`,
+        }));
+        const col = createSelectionListCollection({
+            items,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+        });
+        const service = createService(selectionListMachine, {
+            props: {
+                id: "list-ancestor-scroll",
+                collection: col,
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const panel = document.createElement("div");
+        panel.style.height = "90px";
+        panel.style.overflow = "auto";
+        const content = document.createElement("div");
+        panel.appendChild(content);
+        document.body.appendChild(panel);
+
+        const initialApi = connectSelectionListWeb(service, (p) => p);
+        (
+            initialApi.getContentProps()["ref"] as (
+                el: HTMLElement | null,
+            ) => void
+        )(content);
+        let targetEl: HTMLElement | null = null;
+        for (const item of items) {
+            const props = initialApi.getItemProps({ item });
+            const el = document.createElement("div");
+            el.id = props["id"] as string;
+            el.style.height = "30px";
+            content.appendChild(el);
+            if (item.value === "row-10") {
+                targetEl = el;
+            }
+            (props["ref"] as (el: HTMLElement | null) => void)(el);
+        }
+        expect(panel.scrollTop).toBe(0);
+
+        service.send({ type: "HIGHLIGHT.SET", value: "row-10" });
+        connectSelectionListWeb(service, (p) => p);
+
+        expect(panel.scrollTop).toBeGreaterThan(0);
+        const panelRect = panel.getBoundingClientRect();
+        const visibleTop = panelRect.top + panel.clientTop;
+        const visibleBottom = visibleTop + panel.clientHeight;
+        const itemRect = targetEl!.getBoundingClientRect();
+        expect(itemRect.top).toBeGreaterThanOrEqual(visibleTop);
+        expect(itemRect.bottom).toBeLessThanOrEqual(visibleBottom);
     });
 
     it("selection-list consumes pending scroll on item mount and clears stale pending target", () => {

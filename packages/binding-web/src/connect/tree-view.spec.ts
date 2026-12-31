@@ -262,6 +262,10 @@ describe("connectTreeViewWeb", () => {
         connectTreeViewWeb(t.service, normalize).cancelRenaming();
 
         // Checkbox is keyboard focusable, syncs focus/blur, and toggles on Space/Enter
+        t.service.send({ type: "FOCUSED.SET", value: "src" });
+        expect(connectTreeViewWeb(t.service, normalize).focusedValue).toBe(
+            "src",
+        );
         const cbProps = connectTreeViewWeb(
             t.service,
             normalize,

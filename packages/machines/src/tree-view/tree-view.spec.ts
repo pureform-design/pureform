@@ -1062,5 +1062,53 @@ describe("tree-view machine", () => {
             ).toBe(true);
             expect(statusAfterStop["__proto__"]).toBe("idle");
         });
+
+        it("does not start descendant loads when onLoadChildrenComplete stops the service", async () => {
+            const calls: string[] = [];
+            const loadChildren = vi.fn(async ({ value }: { value: string }) => {
+                calls.push(value);
+                if (value === "remote") {
+                    return [
+                        {
+                            value: "nested",
+                            label: "nested",
+                            childrenCount: 1,
+                        },
+                    ];
+                }
+                return [];
+            });
+            const root: Node = {
+                value: "root",
+                label: "root",
+                children: [
+                    { value: "remote", label: "remote", childrenCount: 1 },
+                ],
+            };
+            const svc = createService(machine, {
+                props: {
+                    id: "stop-in-load-complete",
+                    collection: collection<Node>({
+                        rootNode: root,
+                        nodeToValue: (n) => n.value,
+                        nodeToString: (n) => n.label,
+                        nodeToChildren: (n) => n.children,
+                        nodeToChildrenCount: (n) => n.childrenCount,
+                    }),
+                    defaultExpandedValue: ["remote", "nested"],
+                    loadChildren,
+                    onLoadChildrenComplete: () => {
+                        svc.stop();
+                    },
+                },
+            });
+            svc.start();
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(calls).toEqual(["remote"]);
+            expect(svc.context.get("loadingValues")).toEqual([]);
+        });
     });
 });

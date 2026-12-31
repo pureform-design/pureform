@@ -185,6 +185,7 @@ function maybeLoadChildrenForNode(
     value: string,
     { context, prop, refs, send }: ActionHelpers,
 ) {
+    if (refs.get("stopped")) return;
     const loadChildren = prop("loadChildren");
     if (!loadChildren) return;
 
@@ -1289,6 +1290,7 @@ export const machine = createMachine<TreeViewSchema>({
                     node: event.node,
                     children: event.children,
                 });
+                if (refs.get("stopped")) return;
 
                 const effectiveCollection = getEffectiveCollection(
                     prop("collection"),

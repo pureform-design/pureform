@@ -81,21 +81,39 @@ function scrollSelectionListItemIntoView(
     if (!container) return false;
     const item = container.ownerDocument.getElementById(itemId);
     if (!item || !container.contains(item)) return false;
+    const style =
+        container.ownerDocument.defaultView?.getComputedStyle(container);
+    const isScrollOverflow = (overflow: string | undefined) =>
+        overflow === "auto" || overflow === "scroll" || overflow === "overlay";
+    const canScrollY =
+        container.scrollHeight > container.clientHeight &&
+        isScrollOverflow(style?.overflowY);
+    const canScrollX =
+        container.scrollWidth > container.clientWidth &&
+        isScrollOverflow(style?.overflowX);
+    if (!canScrollY && !canScrollX) {
+        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return true;
+    }
     const containerRect = container.getBoundingClientRect();
     const itemRect = item.getBoundingClientRect();
     const visibleTop = containerRect.top + container.clientTop;
     const visibleBottom = visibleTop + container.clientHeight;
     const visibleLeft = containerRect.left + container.clientLeft;
     const visibleRight = visibleLeft + container.clientWidth;
-    if (itemRect.top < visibleTop) {
-        container.scrollTop -= visibleTop - itemRect.top;
-    } else if (itemRect.bottom > visibleBottom) {
-        container.scrollTop += itemRect.bottom - visibleBottom;
+    if (canScrollY) {
+        if (itemRect.top < visibleTop) {
+            container.scrollTop -= visibleTop - itemRect.top;
+        } else if (itemRect.bottom > visibleBottom) {
+            container.scrollTop += itemRect.bottom - visibleBottom;
+        }
     }
-    if (itemRect.left < visibleLeft) {
-        container.scrollLeft -= visibleLeft - itemRect.left;
-    } else if (itemRect.right > visibleRight) {
-        container.scrollLeft += itemRect.right - visibleRight;
+    if (canScrollX) {
+        if (itemRect.left < visibleLeft) {
+            container.scrollLeft -= visibleLeft - itemRect.left;
+        } else if (itemRect.right > visibleRight) {
+            container.scrollLeft += itemRect.right - visibleRight;
+        }
     }
     return true;
 }
