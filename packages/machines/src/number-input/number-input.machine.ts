@@ -285,6 +285,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         ],
                     },
                 ],
+                "SCRUBBER.START": {
+                    guard: "isInteractive",
+                    target: "scrubbing",
+                    actions: ["markIdleBeforeSpin", "notifyScrubStart"],
+                },
             },
         },
 
@@ -318,6 +323,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         ],
                     },
                 ],
+                "SCRUBBER.START": {
+                    guard: "isInteractive",
+                    target: "scrubbing",
+                    actions: ["markFocusedBeforeSpin", "notifyScrubStart"],
+                },
             },
         },
 
@@ -378,6 +388,35 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         "clearHint",
                         "clampAndFormat",
                         "notifyCommit",
+                        "notifyBlur",
+                    ],
+                },
+            },
+        },
+
+        scrubbing: {
+            on: {
+                "SCRUBBER.MOVE": {
+                    guard: "isInteractive",
+                    actions: ["scrubValue"],
+                },
+                "SCRUBBER.END": [
+                    {
+                        guard: "shouldReturnToFocused",
+                        target: "focused",
+                        actions: ["notifyCommit", "notifyScrubEnd"],
+                    },
+                    {
+                        target: "idle",
+                        actions: ["notifyCommit", "notifyScrubEnd"],
+                    },
+                ],
+                "INPUT.BLUR": {
+                    target: "idle",
+                    actions: [
+                        "clampAndFormat",
+                        "notifyCommit",
+                        "notifyScrubEnd",
                         "notifyBlur",
                     ],
                 },
@@ -642,6 +681,51 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     allowOverflow,
                 );
                 context.set("value", formatNumber(next, locale, formatOptions));
+            },
+            scrubValue({ context, prop, event }) {
+                if (event.type !== "SCRUBBER.MOVE") return;
+                if (event.delta === 0 || !Number.isFinite(event.delta)) return;
+                const direction = event.delta > 0 ? 1 : -1;
+                const locale = prop("locale") ?? "en-US";
+                const formatOptions = prop("formatOptions");
+                const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
+                const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
+                const baseStep =
+                    event.step ?? prop("step") ?? defaultStepFor(formatOptions);
+                const totalStep = baseStep * Math.abs(event.delta);
+                const allowOverflow = Boolean(prop("allowOverflow"));
+                const current = parseNumber(
+                    context.get("value"),
+                    locale,
+                    formatOptions,
+                );
+                const next = stepNumber(
+                    current,
+                    direction,
+                    totalStep,
+                    min,
+                    max,
+                    allowOverflow,
+                );
+                context.set("value", formatNumber(next, locale, formatOptions));
+            },
+            notifyScrubStart({ context, prop }) {
+                const value = context.get("value");
+                const valueAsNumber = parseNumber(
+                    value,
+                    prop("locale"),
+                    prop("formatOptions"),
+                );
+                prop("onScrubStart")?.({ value, valueAsNumber });
+            },
+            notifyScrubEnd({ context, prop }) {
+                const value = context.get("value");
+                const valueAsNumber = parseNumber(
+                    value,
+                    prop("locale"),
+                    prop("formatOptions"),
+                );
+                prop("onScrubEnd")?.({ value, valueAsNumber });
             },
             setToMin({ context, prop }) {
                 const min = prop("min") ?? Number.MIN_SAFE_INTEGER;

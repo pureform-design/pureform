@@ -31,6 +31,7 @@ export interface ElementIds {
     readonly valueText?: string | undefined;
     readonly incrementTrigger?: string | undefined;
     readonly decrementTrigger?: string | undefined;
+    readonly scrubber?: string | undefined;
 }
 
 export type NumberInputProps = {
@@ -72,6 +73,8 @@ export type NumberInputProps = {
     readonly onFocusChange?:
         | ((details: FocusChangeDetails) => void)
         | undefined;
+    readonly onScrubStart?: ((details: ValueChangeDetails) => void) | undefined;
+    readonly onScrubEnd?: ((details: ValueChangeDetails) => void) | undefined;
 };
 
 export type NumberInputContext = {
@@ -86,7 +89,12 @@ export type NumberInputRefs = {
     committedValue: string | null;
 };
 
-export type NumberInputState = "idle" | "focused" | "before:spin" | "spinning";
+export type NumberInputState =
+    | "idle"
+    | "focused"
+    | "before:spin"
+    | "spinning"
+    | "scrubbing";
 
 export type NumberInputEvent =
     | { type: "FOCUS" }
@@ -110,6 +118,13 @@ export type NumberInputEvent =
           pointerType?: string | undefined;
       }
     | { type: "SPIN.START" }
+    | { type: "SCRUBBER.START" }
+    | {
+          type: "SCRUBBER.MOVE";
+          delta: number;
+          step?: number | undefined;
+      }
+    | { type: "SCRUBBER.END" }
     | { type: "VALUE.SET"; value: string | number }
     | { type: "VALUE.CLEAR" }
     | { type: "FIELDSET.DISABLED_CHANGE"; disabled: boolean }
@@ -131,6 +146,7 @@ export type NumberInputService = Service<NumberInputSchema>;
 
 export interface NumberInputApi {
     readonly focused: boolean;
+    readonly scrubbing: boolean;
     readonly invalid: boolean;
     readonly empty: boolean;
     readonly disabled: boolean;
@@ -156,6 +172,7 @@ export interface NumberInputApi {
     readonly valueTextId: string;
     readonly incrementTriggerId: string;
     readonly decrementTriggerId: string;
+    readonly scrubberId: string;
     readonly focus: () => void;
     readonly setValue: (value: number | string) => void;
     readonly clearValue: () => void;

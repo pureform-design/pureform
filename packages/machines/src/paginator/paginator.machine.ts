@@ -1,6 +1,7 @@
 import { createMachine } from "@pureform/fsm-core";
 
 import type {
+    PageItem,
     PaginatorMachine,
     PaginatorSchema,
     ResolvedIntlTranslations,
@@ -12,6 +13,74 @@ const DEFAULT_TRANSLATIONS: ResolvedIntlTranslations = {
     prevTriggerLabel: "Previous page",
     nextTriggerLabel: "Next page",
     lastTriggerLabel: "Last page",
+    itemLabel: ({ page }) => `Page ${page}`,
+};
+
+const range = (start: number, end: number): number[] => {
+    if (end < start) return [];
+    const length = end - start + 1;
+    return Array.from({ length }, (_, index) => start + index);
+};
+
+export const computePages = (
+    page: number,
+    totalPages: number,
+    siblingCount: number,
+    boundaryCount: number,
+): PageItem[] => {
+    if (totalPages <= 0) return [];
+    const siblings = Math.max(0, Math.floor(siblingCount));
+    const boundaries = Math.max(0, Math.floor(boundaryCount));
+    const clampedPage = Math.min(Math.max(1, Math.floor(page)), totalPages);
+
+    if (totalPages <= boundaries * 2 + siblings * 2 + 3) {
+        return range(1, totalPages).map((value) => ({ type: "page", value }));
+    }
+
+    const startPages = range(1, Math.min(boundaries, totalPages));
+    const endPages = range(
+        Math.max(totalPages - boundaries + 1, boundaries + 1),
+        totalPages,
+    );
+
+    const siblingsStart = Math.max(
+        Math.min(
+            clampedPage - siblings,
+            totalPages - boundaries - siblings * 2 - 1,
+        ),
+        boundaries + 2,
+    );
+    const siblingsEnd = Math.min(
+        Math.max(clampedPage + siblings, boundaries + siblings * 2 + 2),
+        endPages.length > 0 ? endPages[0]! - 2 : totalPages - 1,
+    );
+
+    const items: PageItem[] = [];
+    for (const value of startPages) {
+        items.push({ type: "page", value });
+    }
+
+    if (siblingsStart > boundaries + 2) {
+        items.push({ type: "ellipsis" });
+    } else if (boundaries + 1 < totalPages - boundaries) {
+        items.push({ type: "page", value: boundaries + 1 });
+    }
+
+    for (const value of range(siblingsStart, siblingsEnd)) {
+        items.push({ type: "page", value });
+    }
+
+    if (siblingsEnd < totalPages - boundaries - 1) {
+        items.push({ type: "ellipsis" });
+    } else if (totalPages - boundaries > boundaries) {
+        items.push({ type: "page", value: totalPages - boundaries });
+    }
+
+    for (const value of endPages) {
+        items.push({ type: "page", value });
+    }
+
+    return items;
 };
 
 /** The page that keeps the first item of the current page on screen at a new page size. */
@@ -43,7 +112,10 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
             defaultPage: Math.max(1, props.defaultPage ?? 1),
             pageSize: props.pageSize,
             defaultPageSize: Math.max(1, props.defaultPageSize ?? 10),
-            siblingCount: props.siblingCount ?? 1,
+            siblingCount: Math.max(0, Math.floor(props.siblingCount ?? 1)),
+            boundaryCount: Math.max(0, Math.floor(props.boundaryCount ?? 1)),
+            type: props.type ?? "button",
+            getPageUrl: props.getPageUrl,
             onPageChange: props.onPageChange,
             onPageSizeChange: props.onPageSizeChange,
             translations: {
@@ -61,6 +133,8 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
                 lastTriggerLabel:
                     translations?.lastTriggerLabel ??
                     DEFAULT_TRANSLATIONS.lastTriggerLabel,
+                itemLabel:
+                    translations?.itemLabel ?? DEFAULT_TRANSLATIONS.itemLabel,
             },
         };
     },
@@ -113,6 +187,14 @@ export const machine: PaginatorMachine = createMachine<PaginatorSchema>({
             const page = context.get("page");
             const total = computed("totalPages");
             return page >= total ? null : page + 1;
+        },
+        pages({ context, computed, prop }) {
+            return computePages(
+                context.get("page"),
+                computed("totalPages"),
+                prop("siblingCount"),
+                prop("boundaryCount"),
+            );
         },
     },
 

@@ -74,6 +74,18 @@
             "types": "./dist/presence.d.ts",
             "import": "./dist/presence.mjs"
         },
+        "./progress": {
+            "types": "./dist/progress/index.d.ts",
+            "import": "./dist/progress.mjs"
+        },
+        "./collapsible": {
+            "types": "./dist/collapsible/index.d.ts",
+            "import": "./dist/collapsible.mjs"
+        },
+        "./scroll-area": {
+            "types": "./dist/scroll-area/index.d.ts",
+            "import": "./dist/scroll-area.mjs"
+        },
         "./tabs": {
             "types": "./dist/tabs.d.ts",
             "import": "./dist/tabs.mjs"

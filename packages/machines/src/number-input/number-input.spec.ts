@@ -437,4 +437,62 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("supports pointer scrubbing via SCRUBBER.START/MOVE/END with callbacks and range clamping", () => {
+        const onScrubStart = vi.fn();
+        const onScrubEnd = vi.fn();
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-scrub",
+            defaultValue: "10",
+            min: 0,
+            max: 20,
+            step: 1,
+            onScrubStart,
+            onScrubEnd,
+            onValueCommit,
+        });
+
+        expect(connect(t.service).scrubbing).toBe(false);
+        expect(connect(t.service).scrubberId).toBe(
+            "number-input:ni-scrub:scrubber",
+        );
+
+        t.service.send({ type: "SCRUBBER.START" });
+        expect(connect(t.service).scrubbing).toBe(true);
+        expect(onScrubStart).toHaveBeenCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 3 });
+        expect(connect(t.service).value).toBe("13");
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: -5, step: 2 });
+        expect(connect(t.service).value).toBe("3");
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 100 });
+        expect(connect(t.service).value).toBe("20");
+
+        t.service.send({ type: "SCRUBBER.END" });
+        expect(connect(t.service).scrubbing).toBe(false);
+        expect(t.service.state.get()).toBe("idle");
+        expect(onScrubEnd).toHaveBeenCalledWith({
+            value: "20",
+            valueAsNumber: 20,
+        });
+        expect(onValueCommit).toHaveBeenCalledWith({
+            value: "20",
+            valueAsNumber: 20,
+        });
+
+        // When started from focused, SCRUBBER.END returns to focused
+        t.service.send({ type: "INPUT.FOCUS" });
+        t.service.send({ type: "SCRUBBER.START" });
+        expect(connect(t.service).scrubbing).toBe(true);
+        t.service.send({ type: "SCRUBBER.END" });
+        expect(t.service.state.get()).toBe("focused");
+
+        t.service.stop();
+    });
 });

@@ -264,6 +264,7 @@ export const machine: ToastItemMachine = createMachine<ToastItemSchema>({
             duration: props.duration ?? 5000,
             removeDelay: props.removeDelay ?? 200,
             closable: props.closable ?? true,
+            priority: props.priority ?? 5,
             createdAt: props.createdAt ?? Date.now(),
             index: props.index ?? 0,
             parent: props.parent!,

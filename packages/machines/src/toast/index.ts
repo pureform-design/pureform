@@ -43,6 +43,7 @@ export type {
     ToastOptions,
     ToastOptions as Options,
     ToastPlacement,
+    ToastPriority,
     ToastPromiseOptions,
     ToastRecord,
     ToastRecord as Props,

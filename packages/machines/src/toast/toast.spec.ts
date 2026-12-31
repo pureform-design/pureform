@@ -383,4 +383,55 @@ describe("toast store and machines (headless)", () => {
 
         group.stop();
     });
+
+    it("promotes queued toasts by priority (8 highest, 1 lowest) with FIFO for ties", () => {
+        const store = toast.createStore({ max: 1 });
+        const initial = store.info({ id: "init", title: "Init", priority: 8 });
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([initial]);
+
+        store.info({ id: "low", title: "Low", priority: 2 });
+        store.info({ id: "high-a", title: "High A", priority: 7 });
+        store.info({ id: "default", title: "Default" }); // priority 5
+        store.info({ id: "high-b", title: "High B", priority: 7 });
+
+        // Remove init -> high-a promoted first (priority 7, arrived before high-b)
+        store.remove("init");
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual(["high-a"]);
+
+        // Remove high-a -> high-b promoted next (FIFO among equal priority 7)
+        store.remove("high-a");
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual(["high-b"]);
+
+        // Remove high-b -> default (priority 5) promoted before low (priority 2)
+        store.remove("high-b");
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual(["default"]);
+
+        store.remove("default");
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual(["low"]);
+    });
+
+    it("preempts lowest-priority visible toast when a strictly higher-priority toast arrives at max", () => {
+        const store = toast.createStore({ max: 2 });
+        store.info({ id: "low", title: "Low", priority: 2 });
+        store.info({ id: "med", title: "Med", priority: 5 });
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([
+            "med",
+            "low",
+        ]);
+
+        // Urgent toast (8) preempts "low" (2) and moves "low" back to the queue
+        store.error({ id: "urgent", title: "Urgent", priority: 8 });
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([
+            "urgent",
+            "med",
+        ]);
+        expect(store.isVisible("low")).toBe(false);
+
+        // Removing urgent promotes "low" back from the queue
+        store.remove("urgent");
+        expect(store.getVisibleToasts().map((t) => t.id)).toEqual([
+            "low",
+            "med",
+        ]);
+    });
 });

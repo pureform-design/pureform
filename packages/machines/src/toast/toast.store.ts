@@ -1,12 +1,40 @@
 import type {
     ToastOptions,
     ToastPlacement,
+    ToastPriority,
     ToastPromiseOptions,
     ToastRecord,
     ToastStore,
     ToastStoreProps,
     ToastType,
 } from "./toast.types";
+
+const DEFAULT_PRIORITY: ToastPriority = 5;
+
+function normalizePriority(priority?: number): ToastPriority {
+    if (priority === undefined || !Number.isFinite(priority)) {
+        return DEFAULT_PRIORITY;
+    }
+    const clamped = Math.min(8, Math.max(1, Math.round(priority)));
+    return clamped as ToastPriority;
+}
+
+/** Inserts `record` into `queue` keeping descending priority and FIFO order for equal priorities. */
+function enqueueByPriority<T>(
+    queue: ToastRecord<T>[],
+    record: ToastRecord<T>,
+): ToastRecord<T>[] {
+    const next = [...queue];
+    let insertAt = next.length;
+    for (let i = 0; i < next.length; i++) {
+        if (record.priority > next[i]!.priority) {
+            insertAt = i;
+            break;
+        }
+    }
+    next.splice(insertAt, 0, record);
+    return next;
+}
 
 let nextToastId = 0;
 
@@ -84,6 +112,7 @@ export function createStore<T = unknown>(
         }
         dismissedIds.delete(id);
         const type: ToastType = options.type ?? "info";
+        const priority = normalizePriority(options.priority);
         const record: ToastRecord<T> = {
             ...options,
             id,
@@ -91,12 +120,34 @@ export function createStore<T = unknown>(
             duration: options.duration ?? defaultDuration(type, attrs.duration),
             removeDelay: options.removeDelay ?? attrs.removeDelay,
             closable: options.closable ?? true,
+            priority,
             createdAt: Date.now(),
             dismissing: false,
             paused: storePaused,
         };
         if (toasts.length >= attrs.max) {
-            queue = [...queue, record];
+            // Find the lowest-priority (and oldest among ties) non-dismissing visible toast.
+            let lowestIdx = -1;
+            let lowestPriority = record.priority;
+            for (let i = toasts.length - 1; i >= 0; i--) {
+                const candidate = toasts[i]!;
+                if (candidate.dismissing) continue;
+                if (candidate.priority < lowestPriority) {
+                    lowestPriority = candidate.priority;
+                    lowestIdx = i;
+                }
+            }
+            if (lowestIdx !== -1) {
+                const evicted = toasts[lowestIdx]!;
+                toasts = [
+                    record,
+                    ...toasts.filter((_, index) => index !== lowestIdx),
+                ];
+                queue = enqueueByPriority(queue, evicted);
+                record.onStatusChange?.({ status: "visible" });
+            } else {
+                queue = enqueueByPriority(queue, record);
+            }
         } else {
             toasts = [record, ...toasts];
             record.onStatusChange?.({ status: "visible" });
@@ -125,6 +176,10 @@ export function createStore<T = unknown>(
             duration: nextDuration,
             removeDelay: options.removeDelay ?? prev.removeDelay,
             closable: options.closable ?? prev.closable,
+            priority:
+                options.priority !== undefined
+                    ? normalizePriority(options.priority)
+                    : prev.priority,
         };
     };
 
@@ -154,7 +209,12 @@ export function createStore<T = unknown>(
                     ? optionsOrFn(prev)
                     : optionsOrFn;
             const next = applyUpdate(prev, id, options);
-            queue = queue.map((item, i) => (i === qIdx ? next : item));
+            if (next.priority !== prev.priority) {
+                const without = queue.filter((_, i) => i !== qIdx);
+                queue = enqueueByPriority(without, next);
+            } else {
+                queue = queue.map((item, i) => (i === qIdx ? next : item));
+            }
             notify();
         }
     };

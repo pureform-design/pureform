@@ -18,6 +18,7 @@ export interface NumberInputWebApi extends numberInput.Api {
     readonly getInputProps: () => Record<string, unknown>;
     readonly getIncrementTriggerProps: () => Record<string, unknown>;
     readonly getDecrementTriggerProps: () => Record<string, unknown>;
+    readonly getScrubberProps: () => Record<string, unknown>;
 }
 
 interface NumberInputDomController {
@@ -26,9 +27,11 @@ interface NumberInputDomController {
     stopFormControl: (() => void) | null;
     stopWheel: (() => void) | null;
     stopRelease: (() => void) | null;
+    stopScrub: (() => void) | null;
     pressedByPointer: boolean;
     readonly setInputEl: (el: HTMLElement | null) => void;
     readonly cleanupRelease: () => void;
+    readonly cleanupScrub: () => void;
 }
 
 const controllers = new WeakMap<object, NumberInputDomController>();
@@ -55,19 +58,30 @@ function getController(service: numberInput.Service): NumberInputDomController {
         if (ctrl) ctrl.stopRelease = null;
     };
 
+    const cleanupScrub = () => {
+        ctrl?.stopScrub?.();
+        if (ctrl) ctrl.stopScrub = null;
+    };
+
     ctrl = {
         service,
         inputEl: null,
         stopFormControl: null,
         stopWheel: null,
         stopRelease: null,
+        stopScrub: null,
         pressedByPointer: false,
         cleanupRelease,
+        cleanupScrub,
         setInputEl(el) {
             const input = el as HTMLInputElement | null;
             if (ctrl!.inputEl === input) return;
             cleanupForm();
             cleanupWheel();
+            if (!input) {
+                cleanupRelease();
+                cleanupScrub();
+            }
             ctrl!.inputEl = input;
             if (input) {
                 ctrl!.stopFormControl = trackFormControl(input, {
@@ -375,6 +389,108 @@ export function connectNumberInputWeb(
                 api.canDecrement,
                 "decrease value",
             );
+        },
+        getScrubberProps() {
+            const interactive = !api.disabled && !api.readOnly;
+            return normalize({
+                id: api.scrubberId,
+                dir: api.dir,
+                role: "presentation",
+                "data-scope": "number-input",
+                "data-part": "scrubber",
+                "data-disabled": dataAttr(api.disabled),
+                "data-scrubbing": dataAttr(api.scrubbing),
+                style: {
+                    cursor: interactive ? "ew-resize" : undefined,
+                    userSelect: "none",
+                    touchAction: "none",
+                },
+                onPointerDown(event: PointerEvent) {
+                    if (!interactive || event.button !== 0) return;
+                    event.preventDefault();
+                    ctrl.cleanupScrub();
+                    const target = event.currentTarget as HTMLElement | null;
+                    const doc =
+                        target?.ownerDocument ??
+                        (typeof document !== "undefined" ? document : null);
+                    service.send({ type: "SCRUBBER.START" });
+                    if (
+                        target &&
+                        typeof target.requestPointerLock === "function"
+                    ) {
+                        try {
+                            const result = target.requestPointerLock() as
+                                | Promise<void>
+                                | undefined;
+                            result?.catch?.(() => {});
+                        } catch {
+                            // Ignore pointer lock rejection in headless/jsdom environments.
+                        }
+                    }
+                    if (!doc) return;
+                    let lastX = event.clientX;
+                    const onPointerMove = (moveEvent: PointerEvent) => {
+                        const locked =
+                            target !== null &&
+                            doc.pointerLockElement === target;
+                        const rawDelta =
+                            locked && typeof moveEvent.movementX === "number"
+                                ? moveEvent.movementX
+                                : moveEvent.clientX - lastX;
+                        lastX = moveEvent.clientX;
+                        const delta = api.dir === "rtl" ? -rawDelta : rawDelta;
+                        if (delta === 0) return;
+                        const step = moveEvent.shiftKey
+                            ? api.largeStep
+                            : moveEvent.altKey
+                              ? api.smallStep
+                              : undefined;
+                        service.send({
+                            type: "SCRUBBER.MOVE",
+                            delta,
+                            step,
+                        });
+                    };
+                    const exitLock = () => {
+                        if (
+                            target !== null &&
+                            doc.pointerLockElement === target &&
+                            typeof doc.exitPointerLock === "function"
+                        ) {
+                            try {
+                                doc.exitPointerLock();
+                            } catch {
+                                // Ignore exitPointerLock errors in restricted environments.
+                            }
+                        }
+                    };
+                    const onPointerEnd = () => {
+                        ctrl.cleanupScrub();
+                        service.send({ type: "SCRUBBER.END" });
+                    };
+                    doc.addEventListener("pointermove", onPointerMove, true);
+                    doc.addEventListener("pointerup", onPointerEnd, true);
+                    doc.addEventListener("pointercancel", onPointerEnd, true);
+                    ctrl.stopScrub = () => {
+                        doc.removeEventListener(
+                            "pointermove",
+                            onPointerMove,
+                            true,
+                        );
+                        doc.removeEventListener(
+                            "pointerup",
+                            onPointerEnd,
+                            true,
+                        );
+                        doc.removeEventListener(
+                            "pointercancel",
+                            onPointerEnd,
+                            true,
+                        );
+                        exitLock();
+                    };
+                },
+            });
         },
     };
 }
