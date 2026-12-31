@@ -99,7 +99,6 @@ const itemTransition = motionTransition(
 const indicatorTransition = motionTransition(
     ...STATE_TWEENS,
     tween("width", { spring: spring("spatialDefault") }),
-    tween("height", { spring: spring("spatialDefault") }),
 );
 const offsetTransition = springTweens("spatialDefault", ["marginInlineStart"]);
 const labelTransition = springTweens(

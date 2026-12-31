@@ -2525,7 +2525,7 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
       "position": "relative",
       "transition": {
         "_motionReduce": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard)",
-        "base": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard), width token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), height token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+        "base": "background-color token(durations.short3) token(easings.standard), color token(durations.short3) token(easings.standard), border-color token(durations.short3) token(easings.standard), outline-color token(durations.short3) token(easings.standard), box-shadow token(durations.medium1) token(easings.standard), width token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
       },
       "width": "var(--components-navigationRail-indicatorWidth, 56px)",
     },
