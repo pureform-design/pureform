@@ -62,12 +62,6 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
                             highlightedValue: next,
                             highlightedItem: collection.find(next),
                         });
-                        if (next !== null) {
-                            const index = collection.indexOf(next);
-                            if (index >= 0) {
-                                prop("scrollToIndexFn")?.({ index });
-                            }
-                        }
                     },
                 })),
                 focused: bindable<boolean>(() => ({
@@ -101,6 +95,18 @@ export const machine: SelectionListMachine = createMachine<SelectionListSchema>(
         },
 
         watch({ track, context, prop }) {
+            track(
+                () => [context.get("highlightedValue")],
+                () => {
+                    const highlightedValue = context.get("highlightedValue");
+                    const scrollToIndexFn = prop("scrollToIndexFn");
+                    if (highlightedValue === null || !scrollToIndexFn) return;
+                    const index = prop("collection").indexOf(highlightedValue);
+                    if (index >= 0) {
+                        scrollToIndexFn({ index });
+                    }
+                },
+            );
             track(
                 () => [prop("collection")],
                 () => {

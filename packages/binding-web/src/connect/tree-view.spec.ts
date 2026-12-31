@@ -233,6 +233,53 @@ describe("connectTreeViewWeb", () => {
             label: "DOCS.md",
         });
 
+        // IME composition Enter/Escape are ignored and ref focuses input when renaming
+        connectTreeViewWeb(t.service, normalize).startRenaming("readme");
+        inputProps = connectTreeViewWeb(
+            t.service,
+            normalize,
+        ).getNodeRenameInputProps(readmeProps);
+        const focusMock = vi.fn();
+        const selectMock = vi.fn();
+        (inputProps["ref"] as (el: unknown) => void)({
+            ownerDocument: { activeElement: null },
+            focus: focusMock,
+            select: selectMock,
+        });
+        expect(focusMock).toHaveBeenCalledTimes(1);
+        expect(selectMock).toHaveBeenCalledTimes(1);
+
+        const imePreventDefault = vi.fn();
+        (inputProps["onKeyDown"] as (e: unknown) => void)({
+            key: "Enter",
+            isComposing: true,
+            stopPropagation: vi.fn(),
+            preventDefault: imePreventDefault,
+            currentTarget: { value: "IME.md", ownerDocument: null },
+        });
+        expect(imePreventDefault).not.toHaveBeenCalled();
+        expect(onRenameComplete).toHaveBeenCalledTimes(2);
+        connectTreeViewWeb(t.service, normalize).cancelRenaming();
+
+        // Checkbox is keyboard focusable and toggles on Space/Enter
+        const cbProps = connectTreeViewWeb(
+            t.service,
+            normalize,
+        ).getNodeCheckboxProps(readmeProps);
+        expect(cbProps["tabIndex"]).toBe(0);
+        const cbPrevent = vi.fn();
+        const cbStop = vi.fn();
+        (cbProps["onKeyDown"] as (e: unknown) => void)({
+            key: " ",
+            preventDefault: cbPrevent,
+            stopPropagation: cbStop,
+        });
+        expect(cbPrevent).toHaveBeenCalledTimes(1);
+        expect(cbStop).toHaveBeenCalledTimes(1);
+        expect(connectTreeViewWeb(t.service, normalize).checkedValue).toContain(
+            "readme",
+        );
+
         t.service.stop();
     });
 });

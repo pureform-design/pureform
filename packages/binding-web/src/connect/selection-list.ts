@@ -41,6 +41,10 @@ export interface SelectionListWebApi<T = unknown> extends SelectionListApi<T> {
 interface HighlightTracker {
     contentEl: HTMLElement | null;
     lastScrolledHighlight: string | null;
+    pendingScrollHighlight: {
+        readonly value: string;
+        readonly itemId: string;
+    } | null;
     hoveredValue: string | null;
     hoveredSource: MutableInteractionSource | undefined;
     keyPress:
@@ -70,6 +74,28 @@ function cancelAllPointerPresses(tracker: HighlightTracker): void {
     }
 }
 
+function scrollSelectionListItemIntoView(
+    container: HTMLElement | null,
+    itemId: string,
+): boolean {
+    if (!container) return false;
+    const item = container.ownerDocument.getElementById(itemId);
+    if (!item || !container.contains(item)) return false;
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    if (itemRect.top < containerRect.top) {
+        container.scrollTop -= containerRect.top - itemRect.top;
+    } else if (itemRect.bottom > containerRect.bottom) {
+        container.scrollTop += itemRect.bottom - containerRect.bottom;
+    }
+    if (itemRect.left < containerRect.left) {
+        container.scrollLeft -= containerRect.left - itemRect.left;
+    } else if (itemRect.right > containerRect.right) {
+        container.scrollLeft += itemRect.right - containerRect.right;
+    }
+    return true;
+}
+
 function getTracker(service: object): HighlightTracker {
     const key = (service as { readonly refs?: object }).refs ?? service;
     let tracker = trackersByService.get(key);
@@ -77,6 +103,7 @@ function getTracker(service: object): HighlightTracker {
         const entry: HighlightTracker = {
             contentEl: null,
             lastScrolledHighlight: null,
+            pendingScrollHighlight: null,
             hoveredValue: null,
             hoveredSource: undefined,
             keyPress: undefined,
@@ -93,6 +120,12 @@ function getTracker(service: object): HighlightTracker {
                     endKeyPress(entry, "cancel", undefined);
                     cancelAllPointerPresses(entry);
                     syncHighlightHover(entry, null, undefined);
+                } else if (entry.pendingScrollHighlight) {
+                    const { value, itemId } = entry.pendingScrollHighlight;
+                    if (scrollSelectionListItemIntoView(el, itemId)) {
+                        entry.lastScrolledHighlight = value;
+                        entry.pendingScrollHighlight = null;
+                    }
                 }
             },
         };
@@ -152,18 +185,23 @@ export function connectSelectionListWeb<T = unknown>(
         api.focused && !api.disabled ? api.highlightedValue : null;
     syncHighlightHover(tracker, activeHighlight, getSource);
 
-    if (api.highlightedValue !== tracker.lastScrolledHighlight) {
-        tracker.lastScrolledHighlight = api.highlightedValue;
-        if (
-            !service.prop("scrollToIndexFn") &&
-            api.highlightedValue !== null &&
-            tracker.contentEl
-        ) {
-            const itemEl = tracker.contentEl.ownerDocument.getElementById(
-                api.ids.item(api.highlightedValue),
-            );
-            if (itemEl && typeof itemEl.scrollIntoView === "function") {
-                itemEl.scrollIntoView({ block: "nearest" });
+    if (api.highlightedValue === null) {
+        tracker.lastScrolledHighlight = null;
+        tracker.pendingScrollHighlight = null;
+    } else if (api.highlightedValue !== tracker.lastScrolledHighlight) {
+        if (service.prop("scrollToIndexFn")) {
+            tracker.lastScrolledHighlight = api.highlightedValue;
+            tracker.pendingScrollHighlight = null;
+        } else {
+            const itemId = api.ids.item(api.highlightedValue);
+            if (scrollSelectionListItemIntoView(tracker.contentEl, itemId)) {
+                tracker.lastScrolledHighlight = api.highlightedValue;
+                tracker.pendingScrollHighlight = null;
+            } else {
+                tracker.pendingScrollHighlight = {
+                    value: api.highlightedValue,
+                    itemId,
+                };
             }
         }
     }

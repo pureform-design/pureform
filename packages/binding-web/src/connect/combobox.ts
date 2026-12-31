@@ -350,6 +350,27 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                     endItemInteractions(ctrl!.service.refs);
                 }
                 sync();
+                if (el !== null) {
+                    const svc = ctrl!.service;
+                    const highlighted = svc.context.get("highlightedValue");
+                    if (
+                        !svc.prop("scrollToIndexFn") &&
+                        svc.state.hasTag("open") &&
+                        highlighted !== null &&
+                        comboboxLastScrolledHighlight.get(svc.refs) !==
+                            highlighted
+                    ) {
+                        const itemId = combobox
+                            .createApi(svc)
+                            .itemId(highlighted);
+                        if (scrollItemWithinContainer(el, itemId)) {
+                            comboboxLastScrolledHighlight.set(
+                                svc.refs,
+                                highlighted,
+                            );
+                        }
+                    }
+                }
             },
             reposition(overrides) {
                 positioningOverrides = overrides;
@@ -362,6 +383,28 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
     ctrl.service = service as combobox.Service<unknown>;
     ctrl.sync();
     return ctrl;
+}
+
+function scrollItemWithinContainer(
+    container: HTMLElement | null,
+    itemId: string,
+): boolean {
+    if (!container) return false;
+    const item = container.ownerDocument.getElementById(itemId);
+    if (!item || !container.contains(item)) return false;
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    if (itemRect.top < containerRect.top) {
+        container.scrollTop -= containerRect.top - itemRect.top;
+    } else if (itemRect.bottom > containerRect.bottom) {
+        container.scrollTop += itemRect.bottom - containerRect.bottom;
+    }
+    if (itemRect.left < containerRect.left) {
+        container.scrollLeft -= containerRect.left - itemRect.left;
+    } else if (itemRect.right > containerRect.right) {
+        container.scrollLeft += itemRect.right - containerRect.right;
+    }
+    return true;
 }
 
 function emitKeyboardPress<T>(
@@ -399,23 +442,25 @@ export function connectComboboxWeb<T = unknown>(
     const lastScrolledKey = service.refs;
     const lastScrolled =
         comboboxLastScrolledHighlight.get(lastScrolledKey) ?? null;
-    if (api.highlightedValue !== lastScrolled) {
-        comboboxLastScrolledHighlight.set(
-            lastScrolledKey,
-            api.highlightedValue,
-        );
-        if (
-            !service.prop("scrollToIndexFn") &&
-            api.open &&
-            api.highlightedValue !== null &&
-            ctrl.contentEl
-        ) {
-            const itemEl = ctrl.contentEl.ownerDocument.getElementById(
-                api.itemId(api.highlightedValue),
+    if (api.highlightedValue === null) {
+        comboboxLastScrolledHighlight.set(lastScrolledKey, null);
+    } else if (api.highlightedValue !== lastScrolled) {
+        if (service.prop("scrollToIndexFn")) {
+            comboboxLastScrolledHighlight.set(
+                lastScrolledKey,
+                api.highlightedValue,
             );
-            if (itemEl && typeof itemEl.scrollIntoView === "function") {
-                itemEl.scrollIntoView({ block: "nearest" });
-            }
+        } else if (
+            api.open &&
+            scrollItemWithinContainer(
+                ctrl.contentEl,
+                api.itemId(api.highlightedValue),
+            )
+        ) {
+            comboboxLastScrolledHighlight.set(
+                lastScrolledKey,
+                api.highlightedValue,
+            );
         }
     }
 

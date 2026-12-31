@@ -646,7 +646,7 @@ export function connectTreeViewWeb<T = unknown>(
                       : "unchecked";
             return normalize({
                 role: "checkbox",
-                tabIndex: -1,
+                tabIndex: state.disabled ? -1 : 0,
                 "aria-checked": ariaChecked,
                 "aria-disabled": ariaAttr(state.disabled),
                 "aria-label": translations?.nodeCheckboxLabel?.(label),
@@ -662,6 +662,14 @@ export function connectTreeViewWeb<T = unknown>(
                     event.stopPropagation();
                     api.toggleChecked(state.value);
                 },
+                onKeyDown(event: KeyboardEvent) {
+                    if (state.disabled) return;
+                    if (event.key === " " || event.key === "Enter") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        api.toggleChecked(state.value);
+                    }
+                },
             });
         },
         getNodeRenameInputProps(props: treeView.NodeProps<T>) {
@@ -670,6 +678,16 @@ export function connectTreeViewWeb<T = unknown>(
             return normalize({
                 type: "text",
                 defaultValue: label,
+                ref(el: HTMLInputElement | null) {
+                    if (
+                        el &&
+                        state.renaming &&
+                        el.ownerDocument.activeElement !== el
+                    ) {
+                        el.focus();
+                        el.select?.();
+                    }
+                },
                 "aria-label":
                     translations?.renameInputLabel?.(label) ??
                     `Rename ${label}`,
@@ -679,6 +697,7 @@ export function connectTreeViewWeb<T = unknown>(
                 "data-renaming": dataAttr(state.renaming),
                 onKeyDown(event: KeyboardEvent) {
                     event.stopPropagation();
+                    if (event.isComposing || event.keyCode === 229) return;
                     if (event.key === "Enter") {
                         event.preventDefault();
                         const target =

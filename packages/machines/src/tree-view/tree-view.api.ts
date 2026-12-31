@@ -42,7 +42,9 @@ export function connect<T = unknown>(
         ids?.node?.(value) ?? `tree:${id}:node:${value}`;
 
     const getLoadingStatus = (value: string): LoadingStatus =>
-        loadingStatus[value] ?? "idle";
+        Object.prototype.hasOwnProperty.call(loadingStatus, value)
+            ? loadingStatus[value]!
+            : "idle";
 
     return {
         collection,

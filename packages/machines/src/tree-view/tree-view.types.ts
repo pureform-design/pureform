@@ -63,9 +63,20 @@ export type CheckedChangeDetails = {
 
 export type TreeViewAbortSignal = {
     readonly aborted: boolean;
-    readonly reason?: unknown;
-    addEventListener(type: "abort", listener: () => void): void;
-    removeEventListener(type: "abort", listener: () => void): void;
+    readonly reason: any;
+    onabort: ((this: TreeViewAbortSignal, ev: any) => any) | null;
+    throwIfAborted(): void;
+    addEventListener(
+        type: string,
+        listener: (...args: any[]) => any,
+        options?: any,
+    ): void;
+    removeEventListener(
+        type: string,
+        listener: (...args: any[]) => any,
+        options?: any,
+    ): void;
+    dispatchEvent(event: any): boolean;
 };
 
 export type TreeViewAbortController = {
@@ -190,6 +201,7 @@ export type TreeViewRefs = {
     typeaheadBuffer: string;
     typeaheadTimer: ReturnType<typeof setTimeout> | null;
     abortControllers: Map<string, TreeViewAbortController>;
+    lastExpanded: string[];
     stopped: boolean;
     onStop: (() => void) | null;
 };

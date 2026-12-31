@@ -294,11 +294,6 @@ export const machine = createMachine<SelectSchema>({
                         highlightedItem: collection.find(highlightedValue),
                         highlightedIndex,
                     });
-                    if (highlightedIndex >= 0) {
-                        prop("scrollToIndexFn")?.({
-                            index: highlightedIndex,
-                        });
-                    }
                 },
             })),
             fieldsetDisabled: bindable<boolean>(() => ({
@@ -352,6 +347,18 @@ export const machine = createMachine<SelectSchema>({
     },
 
     watch({ track, prop, context, computed, refs, state, host, send }) {
+        track(
+            () => [context.get("highlightedValue")],
+            () => {
+                const highlightedValue = context.get("highlightedValue");
+                const scrollToIndexFn = prop("scrollToIndexFn");
+                if (highlightedValue === null || !scrollToIndexFn) return;
+                const index = prop("collection").indexOf(highlightedValue);
+                if (index >= 0) {
+                    scrollToIndexFn({ index });
+                }
+            },
+        );
         track(
             () => [context.get("value"), prop("collection")],
             () => {

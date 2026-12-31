@@ -702,7 +702,115 @@ describe("tree-view machine", () => {
                 label: "CHANGELOG.md",
             });
 
+            // Submitting a removed/missing node clears renaming without firing callbacks
+            onBeforeRename.mockClear();
+            onRenameComplete.mockClear();
+            connect(t.service).startRenaming("readme");
+            connect(t.service).submitRenaming("missing-node", "Nope");
+            expect(connect(t.service).renaming).toBe(false);
+            expect(onBeforeRename).not.toHaveBeenCalled();
+            expect(onRenameComplete).not.toHaveBeenCalled();
+
             t.service.stop();
+        });
+
+        it("preserves unloaded and disabled checked values when toggling another node", () => {
+            const t = createTestMachine(machine, {
+                id: "checked-preserve",
+                collection: makeCollection(),
+                defaultCheckedValue: ["unloaded-child", "src/disabled.ts"],
+            });
+
+            connect(t.service).toggleChecked("readme");
+            const checked = connect(t.service).checkedValue;
+            expect(checked).toContain("readme");
+            expect(checked).toContain("unloaded-child");
+            expect(checked).toContain("src/disabled.ts");
+
+            t.service.stop();
+        });
+
+        it("ignores prototype keys in getLoadingStatus and triggers initial/retry loads cleanly", async () => {
+            let attempt = 0;
+            const loadChildren = vi.fn(async (): Promise<Node[]> => {
+                attempt += 1;
+                if (attempt === 1) throw new Error("fail once");
+                return [{ value: "lazy/child", label: "child.ts" }];
+            });
+            const lazyCollection = collection<Node>({
+                rootNode: {
+                    value: "root",
+                    label: "root",
+                    children: [{ value: "lazy", label: "lazy", children: [] }],
+                },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+
+            const t = createTestMachine(machine, {
+                id: "lazy-init-retry",
+                collection: lazyCollection,
+                defaultExpandedValue: ["lazy"],
+                loadChildren,
+            });
+
+            expect(connect(t.service).getLoadingStatus("toString")).toBe(
+                "idle",
+            );
+            expect(loadChildren).toHaveBeenCalledTimes(1);
+
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(connect(t.service).getLoadingStatus("lazy")).toBe("error");
+
+            // Retrying expand on already-expanded errored branch re-runs loadChildren
+            connect(t.service).expand(["lazy"]);
+            expect(loadChildren).toHaveBeenCalledTimes(2);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(connect(t.service).getLoadingStatus("lazy")).toBe("loaded");
+
+            t.service.stop();
+        });
+
+        it("clears in-flight loading state on stop and avoids loading on rejected controlled expand", () => {
+            const loadChildren = vi.fn(() => new Promise<Node[]>(() => {}));
+            const lazyCollection = collection<Node>({
+                rootNode: {
+                    value: "root",
+                    label: "root",
+                    children: [{ value: "lazy", label: "lazy", children: [] }],
+                },
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+
+            const controlled = createTestMachine(machine, {
+                id: "controlled-lazy",
+                collection: lazyCollection,
+                expandedValue: [],
+                loadChildren,
+            });
+            connect(controlled.service).expand(["lazy"]);
+            expect(loadChildren).not.toHaveBeenCalled();
+            controlled.service.stop();
+
+            const uncontrolled = createTestMachine(machine, {
+                id: "stop-cleanup",
+                collection: lazyCollection,
+                loadChildren,
+            });
+            connect(uncontrolled.service).expand(["lazy"]);
+            expect(connect(uncontrolled.service).loadingValues).toEqual([
+                "lazy",
+            ]);
+            uncontrolled.service.stop();
+            expect(connect(uncontrolled.service).loadingValues).toEqual([]);
+            expect(connect(uncontrolled.service).getLoadingStatus("lazy")).toBe(
+                "idle",
+            );
         });
     });
 });

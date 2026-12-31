@@ -23,7 +23,7 @@ function createAbortController(): TreeViewAbortController {
     }
     let aborted = false;
     let reason: unknown;
-    const listeners = new Set<() => void>();
+    const listeners = new Set<(...args: any[]) => any>();
     const signal: TreeViewAbortController["signal"] = {
         get aborted() {
             return aborted;
@@ -31,11 +31,24 @@ function createAbortController(): TreeViewAbortController {
         get reason() {
             return reason;
         },
+        onabort: null,
+        throwIfAborted() {
+            if (aborted) {
+                throw reason ?? new Error("Aborted");
+            }
+        },
         addEventListener(_type, listener) {
             listeners.add(listener);
         },
         removeEventListener(_type, listener) {
             listeners.delete(listener);
+        },
+        dispatchEvent(event) {
+            signal.onabort?.call(signal, event);
+            for (const listener of [...listeners]) {
+                listener(event);
+            }
+            return true;
         },
     };
     return {
@@ -44,9 +57,7 @@ function createAbortController(): TreeViewAbortController {
             if (aborted) return;
             aborted = true;
             reason = nextReason;
-            for (const listener of [...listeners]) {
-                listener();
-            }
+            signal.dispatchEvent({ type: "abort" });
             listeners.clear();
         },
     };
@@ -72,7 +83,7 @@ export function computeCheckedMap<T>(
     checkedValue: readonly string[],
 ): Record<string, CheckedState> {
     const checkedSet = new Set(checkedValue);
-    const map: Record<string, CheckedState> = {};
+    const map: Record<string, CheckedState> = Object.create(null);
 
     const walk = (parent: T, ancestorChecked: boolean): void => {
         for (const child of collection.getNodeChildren(parent)) {
@@ -260,15 +271,27 @@ function maybeLoadChildrenForNode(
     );
 }
 
+function reconcileExpandedLoads(helpers: ActionHelpers) {
+    const prevExpanded = helpers.refs.get("lastExpanded");
+    const nextExpanded = helpers.context.get("expandedValue");
+    const added = nextExpanded.filter((v) => !prevExpanded.includes(v));
+    const removed = prevExpanded.filter((v) => !nextExpanded.includes(v));
+    helpers.refs.set("lastExpanded", [...nextExpanded]);
+
+    for (const val of removed) {
+        abortLoadForNode(val, helpers);
+    }
+    for (const val of added) {
+        maybeLoadChildrenForNode(val, helpers);
+    }
+}
+
 function applyExpandedTransition(
     helpers: ActionHelpers,
     prevExpanded: readonly string[],
     nextExpanded: string[],
     focusedValue: string | null,
 ) {
-    const added = nextExpanded.filter((v) => !prevExpanded.includes(v));
-    const removed = prevExpanded.filter((v) => !nextExpanded.includes(v));
-
     if (!sameArray(prevExpanded, nextExpanded)) {
         helpers.context.set("expandedValue", nextExpanded);
         helpers.prop("onExpandedChange")?.({
@@ -277,12 +300,7 @@ function applyExpandedTransition(
         });
     }
 
-    for (const val of removed) {
-        abortLoadForNode(val, helpers);
-    }
-    for (const val of added) {
-        maybeLoadChildrenForNode(val, helpers);
-    }
+    reconcileExpandedLoads(helpers);
 }
 
 export const machine = createMachine<TreeViewSchema>({
@@ -304,6 +322,7 @@ export const machine = createMachine<TreeViewSchema>({
             typeaheadBuffer: "",
             typeaheadTimer: null,
             abortControllers: new Map<string, TreeViewAbortController>(),
+            lastExpanded: [],
             stopped: false,
             onStop: null,
         };
@@ -311,7 +330,28 @@ export const machine = createMachine<TreeViewSchema>({
 
     effects: ["cleanupOnStop"],
 
-    watch({ track, context, prop }) {
+    watch({ track, context, prop, refs, send }) {
+        track(
+            () => [prop("collection").rootNode],
+            () => {
+                const controllers = refs.get("abortControllers");
+                for (const controller of controllers.values()) {
+                    controller.abort();
+                }
+                controllers.clear();
+                context.set("loadedChildren", {});
+                context.set("loadingValues", []);
+                context.set("loadingStatus", {});
+                refs.set("lastExpanded", []);
+                reconcileExpandedLoads({ context, prop, refs, send });
+            },
+        );
+        track(
+            () => [context.get("expandedValue")],
+            () => {
+                reconcileExpandedLoads({ context, prop, refs, send });
+            },
+        );
         track(
             () => [context.get("focusedValue")],
             () => {
@@ -438,8 +478,9 @@ export const machine = createMachine<TreeViewSchema>({
 
     implementations: {
         effects: {
-            cleanupOnStop({ refs }) {
+            cleanupOnStop({ context, prop, refs, send }) {
                 refs.set("stopped", false);
+                reconcileExpandedLoads({ context, prop, refs, send });
                 return () => {
                     refs.set("stopped", true);
                     const timer = refs.get("typeaheadTimer");
@@ -453,6 +494,24 @@ export const machine = createMachine<TreeViewSchema>({
                         controller.abort();
                     }
                     controllers.clear();
+                    refs.set("lastExpanded", []);
+                    if (context.get("loadingValues").length > 0) {
+                        context.set("loadingValues", []);
+                    }
+                    const prevStatus = context.get("loadingStatus");
+                    let hasLoading = false;
+                    const nextStatus: Record<string, LoadingStatus> = {};
+                    for (const [k, v] of Object.entries(prevStatus)) {
+                        if (v === "loading") {
+                            nextStatus[k] = "idle";
+                            hasLoading = true;
+                        } else {
+                            nextStatus[k] = v;
+                        }
+                    }
+                    if (hasLoading) {
+                        context.set("loadingStatus", nextStatus);
+                    }
                     refs.get("onStop")?.();
                 };
             },
@@ -941,15 +1000,21 @@ export const machine = createMachine<TreeViewSchema>({
                 const entry = collection.findNode(event.value);
                 if (!entry || entry.disabled) return;
 
-                const currentMap = computeCheckedMap(
-                    collection,
-                    context.get("checkedValue"),
-                );
+                const prevChecked = context.get("checkedValue");
+                const currentMap = computeCheckedMap(collection, prevChecked);
                 const shouldCheck = currentMap[event.value] !== true;
 
                 const nextSet = new Set<string>();
                 for (const [k, v] of Object.entries(currentMap)) {
                     if (v === true) nextSet.add(k);
+                }
+                for (const v of prevChecked) {
+                    if (
+                        !Object.prototype.hasOwnProperty.call(currentMap, v) ||
+                        collection.findNode(v)?.disabled
+                    ) {
+                        nextSet.add(v);
+                    }
                 }
 
                 const descendants = collection.getDescendantValues(
@@ -1023,7 +1088,11 @@ export const machine = createMachine<TreeViewSchema>({
                     context.get("loadedChildren"),
                 );
                 const entry = collection.findNode(event.value);
-                const indexPath = entry?.indexPath ?? [];
+                if (!entry) {
+                    context.set("renamingValue", null);
+                    return;
+                }
+                const indexPath = entry.indexPath;
                 const allowed = prop("onBeforeRename")?.({
                     value: event.value,
                     indexPath,
@@ -1060,9 +1129,8 @@ export const machine = createMachine<TreeViewSchema>({
                 const prev = context.get("expandedValue");
                 const targets = event.value ?? collection.getBranchValues();
                 const next = unique([...prev, ...targets]);
-                const retriggered = targets.filter(
-                    (v) =>
-                        prev.includes(v) && refs.get("abortControllers").has(v),
+                const alreadyExpandedTargets = targets.filter((v) =>
+                    prev.includes(v),
                 );
                 applyExpandedTransition(
                     { context, prop, refs, send },
@@ -1070,13 +1138,16 @@ export const machine = createMachine<TreeViewSchema>({
                     next,
                     context.get("focusedValue"),
                 );
-                for (const val of retriggered) {
-                    maybeLoadChildrenForNode(val, {
-                        context,
-                        prop,
-                        refs,
-                        send,
-                    });
+                const committedExpanded = context.get("expandedValue");
+                for (const val of alreadyExpandedTargets) {
+                    if (committedExpanded.includes(val)) {
+                        maybeLoadChildrenForNode(val, {
+                            context,
+                            prop,
+                            refs,
+                            send,
+                        });
+                    }
                 }
             },
 
