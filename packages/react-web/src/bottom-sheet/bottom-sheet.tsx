@@ -19,6 +19,7 @@ import {
     BOTTOM_SHEET_ROOT_PROPS,
     bottomSheetSelection,
     isPresent,
+    sheetContentDraggable,
     sheetDragHandleLabel,
     sheetModal,
     sheetOpeningRest,
@@ -196,6 +197,7 @@ function Content(props: BottomSheetPartProps): ReactNode {
             asker,
             {
                 handle: () => handleRef.current,
+                surface: () => sheetContentDraggable(latestRoot.current),
                 partial: () => sheetPartiallyExpandable(latestRoot.current),
                 opening: () => sheetOpeningRest(latestRoot.current),
                 spring,

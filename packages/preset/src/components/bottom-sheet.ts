@@ -68,7 +68,11 @@ export const bottomSheet = pf.slotComponent({
                 marginInlineEnd: auto,
             },
             // The drag handle component, centered at the top.
-            dragHandle: { marginInlineStart: auto, marginInlineEnd: auto },
+            dragHandle: {
+                flexShrink: unitless(0),
+                marginInlineStart: auto,
+                marginInlineEnd: auto,
+            },
             content: {
                 textStyle: textStyle("bodyMedium"),
                 color: ref("content"),

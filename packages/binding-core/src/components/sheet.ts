@@ -98,6 +98,19 @@ export const SHEET_VELOCITY_THRESHOLD = 0.125;
 /** How much of the screen's height a sheet resting partly open shows, as Compose's
  *  `PartiallyExpanded` anchor (half the layout's height). */
 export const SHEET_PARTIAL_SHARE = 0.5;
+/** Vertical movement (px) on the drag handle before a press becomes a drag. */
+export const SHEET_HANDLE_SLOP = 4;
+/** Vertical movement (px) on the sheet surface before a gesture claims the drag. */
+export const SHEET_SURFACE_SLOP = 8;
+
+/** Whether a vertical drag `dy` (positive = down) on the sheet's content surface may move the
+ *  sheet: upward drags only expand a partly open sheet (`restOffset > 0`), and downward drags
+ *  only claim when the scroll container is at its top (`atTop`). */
+export const sheetCanDragSurface = (
+    dy: number,
+    restOffset: number,
+    atTop: boolean,
+): boolean => (dy < 0 ? restOffset > 0 : dy > 0 ? atTop : false);
 
 /** How far down a sheet `height` tall rests partly open on a screen `container` tall: where its
  *  top is at half the screen. 0 when it's no taller than that, so it rests fully open. */
@@ -298,6 +311,10 @@ export interface BottomSheetRestProps {
     /** Whether it opens fully (`true`) or partly (`false`) each time, uncontrolled.
      *  @default false */
     readonly defaultExpanded?: boolean | undefined;
+    /** Whether touch drags on the sheet's content move it, or only the drag handle does. Set
+     *  `false` to restrict dragging to the drag handle. @default true
+     *  @control */
+    readonly contentDraggable?: boolean | undefined;
     /** Called when it comes to rest partly open (`expanded: false`) or fully open (`true`) from
      *  a drag or a press on the drag handle; not when it opens at a rest, nor for a move
      *  `expanded` itself causes. */
@@ -311,12 +328,17 @@ export const BOTTOM_SHEET_REST_PROPS = [
     "partiallyExpandable",
     "expanded",
     "defaultExpanded",
+    "contentDraggable",
     "onExpandedChange",
 ] as const satisfies readonly (keyof BottomSheetRestProps)[];
 
 /** Whether a bottom sheet can rest partly open: unless `partiallyExpandable` is `false`. */
 export const sheetPartiallyExpandable = (props: BottomSheetRestProps) =>
     props.partiallyExpandable !== false;
+
+/** Whether touch drags on the sheet's content move it: unless `contentDraggable` is `false`. */
+export const sheetContentDraggable = (props: BottomSheetRestProps) =>
+    props.contentDraggable !== false;
 
 /** Where a bottom sheet that can rest partly open rests as it opens: as `expanded` says when
  *  controlled, else as `defaultExpanded` does (partly open unless it's `true`). */

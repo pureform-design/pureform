@@ -1568,6 +1568,15 @@ describe("the sheets", () => {
         const body = document.querySelector<HTMLElement>(
             '[data-testid="pf-bottom-sheet-body"]',
         )!;
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        expect(handle.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+            48,
+        );
+        expect(handle.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            body.getBoundingClientRect().top + 1,
+        );
         const scroller = [...body.querySelectorAll<HTMLElement>("*")].find(
             (el) => el.scrollHeight > el.clientHeight,
         );
@@ -1616,6 +1625,38 @@ describe("the sheets", () => {
                 return oy === "auto" || oy === "scroll";
             }),
         ).toBeUndefined();
+    });
+
+    it("restricts dragging to the handle when contentDraggable is false", async () => {
+        const asked: boolean[] = [];
+        await render(
+            <BottomSheet
+                defaultOpen
+                contentDraggable={false}
+                aria-label="Share"
+                onOpenChange={(details) => asked.push(details.open)}
+                body="Share to"
+            />,
+        );
+        await settle(600);
+        const root = sheet("bottom-sheet")!;
+        const body = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-body"]',
+        )!;
+        const start = root.getBoundingClientRect().top;
+        const releaseBody = await dragDown(body, [20, 100, 200]);
+        expect(root.getBoundingClientRect().top).toBe(start);
+        await releaseBody();
+        expect(asked).toEqual([]);
+
+        const handle = document.querySelector<HTMLElement>(
+            '[data-testid="pf-bottom-sheet-drag-handle"]',
+        )!;
+        const releaseHandle = await dragDown(handle, [20, 100, 200, 300]);
+        expect(root.getBoundingClientRect().top).toBeGreaterThan(start + 100);
+        await releaseHandle();
+        await until(() => sheet("bottom-sheet") === null);
+        expect(asked).toEqual([false]);
     });
 
     it("asks onClose before Escape, the scrim, or the drag handle's press closes a modal bottom sheet", async () => {

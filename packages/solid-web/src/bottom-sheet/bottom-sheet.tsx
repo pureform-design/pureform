@@ -19,6 +19,7 @@ import {
     BOTTOM_SHEET_CONTENT_PROPS,
     BOTTOM_SHEET_ROOT_PROPS,
     bottomSheetSelection,
+    sheetContentDraggable,
     sheetDragHandleLabel,
     sheetModal,
     sheetOpeningRest,
@@ -193,6 +194,7 @@ function Content(props: BottomSheetPartProps): JSX.Element {
             asker,
             {
                 handle: () => handleEl,
+                surface: () => sheetContentDraggable(root),
                 partial: () => sheetPartiallyExpandable(root),
                 opening: () => sheetOpeningRest(root),
                 spring: untrack(() =>

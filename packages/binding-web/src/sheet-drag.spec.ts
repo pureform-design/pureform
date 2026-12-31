@@ -824,4 +824,41 @@ describe("dragToDismiss on sheet surface", () => {
         expect(sheet.style.translate).toBe("0px");
         handle.dispatchEvent(pointer("pointerup", 290, 100));
     });
+
+    it("restricts dragging to the handle when surface() returns false", () => {
+        const sheet = document.createElement("div");
+        const handle = document.createElement("button");
+        const body = document.createElement("div");
+        sheet.append(handle, body);
+        document.body.append(sheet);
+        const dismiss = vi.fn<() => void>();
+        vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue(
+            new DOMRect(0, 400, 400, 300),
+        );
+        const stop = dragToDismiss(
+            sheet,
+            () => sheet,
+            dismiss,
+            undefined,
+            undefined,
+            { handle: () => handle, surface: () => false },
+        );
+        try {
+            // Touch drag on content does not move or dismiss the sheet.
+            body.dispatchEvent(touchPointer("pointerdown", 100, 100, 0));
+            body.dispatchEvent(touchPointer("pointermove", 100, 350, 100));
+            expect(sheet.style.translate).toBe("");
+            body.dispatchEvent(touchPointer("pointerup", 100, 350, 200));
+            expect(dismiss).not.toHaveBeenCalled();
+
+            // Dragging the handle still dismisses the sheet.
+            handle.dispatchEvent(pointer("pointerdown", 100, 1000));
+            handle.dispatchEvent(pointer("pointermove", 350, 1100));
+            handle.dispatchEvent(pointer("pointerup", 350, 1200));
+            expect(dismiss).toHaveBeenCalledTimes(1);
+        } finally {
+            stop();
+            sheet.remove();
+        }
+    });
 });

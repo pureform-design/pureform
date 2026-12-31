@@ -13,6 +13,7 @@ exports[`bottomSheet > compiles to a stable Panda slot recipe 1`] = `
       "textStyle": "bodyMedium",
     },
     "dragHandle": {
+      "flexShrink": "0",
       "marginInlineEnd": "auto",
       "marginInlineStart": "auto",
     },

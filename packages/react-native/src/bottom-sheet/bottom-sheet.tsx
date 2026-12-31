@@ -24,6 +24,10 @@ import type { PartName, TestIdOverride } from "@pureform/anatomy";
 import {
     bottomSheetSelection,
     closeAsker,
+    SHEET_HANDLE_SLOP,
+    SHEET_SURFACE_SLOP,
+    sheetCanDragSurface,
+    sheetContentDraggable,
     sheetDragHandleLabel,
     sheetModal,
     sheetOpeningRest,
@@ -236,6 +240,9 @@ function BottomSheetImpl(
     const latestScrollable = useRef(props.scrollable !== false);
     // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
     latestScrollable.current = props.scrollable !== false;
+    const latestContentDraggable = useRef(sheetContentDraggable(props));
+    // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render
+    latestContentDraggable.current = sheetContentDraggable(props);
     const latestPlace = useStableCallback(() => {
         placing.current = false;
         latestSetRest(
@@ -365,7 +372,7 @@ function BottomSheetImpl(
             // oxlint-disable-next-line react/refs -- the handler reads the ref when it runs, after render
             handlePan: PanResponder.create({
                 onMoveShouldSetPanResponder: (_, gesture) =>
-                    Math.abs(gesture.dy) > 4 &&
+                    Math.abs(gesture.dy) > SHEET_HANDLE_SLOP &&
                     Math.abs(gesture.dy) > Math.abs(gesture.dx),
                 ...callbacks,
             }),
@@ -373,18 +380,21 @@ function BottomSheetImpl(
             surfacePan: PanResponder.create({
                 onMoveShouldSetPanResponderCapture: (_, gesture) => {
                     // A drag in progress (such as `handlePan`) keeps its responder.
-                    if (dragging.current) return false;
+                    if (dragging.current || !latestContentDraggable.current)
+                        return false;
                     if (
-                        Math.abs(gesture.dy) <= 8 ||
+                        Math.abs(gesture.dy) <= SHEET_SURFACE_SLOP ||
                         Math.abs(gesture.dy) <= Math.abs(gesture.dx)
                     )
                         return false;
-                    // Dragging up only expands a partly open sheet; otherwise let ScrollView scroll.
-                    if (gesture.dy < 0) return latestRestOffset() > 0;
                     // Capture downward drags only when the built-in ScrollView is at its top;
                     // when `scrollable={false}`, the sheet cannot know a custom scroll container's
                     // offset, so downward drags stay with the child and the drag handle still drags.
-                    return latestScrollable.current && scrollY.current <= 0;
+                    return sheetCanDragSurface(
+                        gesture.dy,
+                        latestRestOffset(),
+                        latestScrollable.current && scrollY.current <= 0,
+                    );
                 },
                 ...callbacks,
             }),
@@ -469,10 +479,7 @@ function BottomSheetImpl(
                     typeof content === "string" ? (
                         <v.content.Text
                             {...slot.props("content")}
-                            style={slot.style("content", {
-                                ...s.content,
-                                flexShrink: 1,
-                            })}
+                            style={slot.style("content", s.content)}
                             testID={id("content")}
                         >
                             {content}
@@ -480,10 +487,7 @@ function BottomSheetImpl(
                     ) : (
                         <v.content.View
                             {...slot.props("content")}
-                            style={slot.style("content", {
-                                ...s.content,
-                                flexShrink: 1,
-                            })}
+                            style={slot.style("content", s.content)}
                             testID={id("content")}
                         >
                             {props.scrollable === false ? (
