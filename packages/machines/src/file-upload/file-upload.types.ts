@@ -117,6 +117,8 @@ export type FileUploadRefs = {
     initialFiles: File[];
     onDispose: (() => void) | null;
     transformGeneration: number;
+    pendingTransforms: number;
+    transformChain: Promise<void> | null;
 };
 
 export type FileUploadState = "idle" | "focused" | "dragging";

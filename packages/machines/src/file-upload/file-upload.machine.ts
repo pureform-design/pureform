@@ -166,6 +166,8 @@ export const machine = createMachine<FileUploadSchema>({
             initialFiles: prop("defaultAcceptedFiles") ?? [],
             onDispose: null,
             transformGeneration: 0,
+            pendingTransforms: 0,
+            transformChain: null,
         };
     },
 
@@ -288,12 +290,23 @@ export const machine = createMachine<FileUploadSchema>({
         actions: {
             setFiles({ context, prop, refs, send, event }) {
                 if (event.type !== "FILES.SET") return;
+                const generation = refs.get("transformGeneration") + 1;
+                refs.set("transformGeneration", generation);
+                refs.set("pendingTransforms", 0);
+                refs.set("transformChain", null);
+                context.set("transforming", false);
+
                 const transformFiles = prop("transformFiles");
                 if (transformFiles && event.files.length > 0) {
-                    const generation = refs.get("transformGeneration") + 1;
-                    refs.set("transformGeneration", generation);
+                    refs.set("pendingTransforms", 1);
                     context.set("transforming", true);
-                    void transformFiles(event.files).then(
+                    let rawWork: Promise<File[]>;
+                    try {
+                        rawWork = Promise.resolve(transformFiles(event.files));
+                    } catch (error) {
+                        rawWork = Promise.reject(error);
+                    }
+                    const nextChain = rawWork.then(
                         (files) => {
                             send({
                                 type: "FILES.TRANSFORM.COMPLETE",
@@ -309,6 +322,7 @@ export const machine = createMachine<FileUploadSchema>({
                             });
                         },
                     );
+                    refs.set("transformChain", nextChain);
                     return;
                 }
                 const prevAccepted = context.get("acceptedFiles");
@@ -359,6 +373,8 @@ export const machine = createMachine<FileUploadSchema>({
                     "transformGeneration",
                     refs.get("transformGeneration") + 1,
                 );
+                refs.set("pendingTransforms", 0);
+                refs.set("transformChain", null);
                 context.set("transforming", false);
                 const prevAccepted = context.get("acceptedFiles");
                 const prevRejected = context.get("rejectedFiles");
@@ -387,25 +403,60 @@ export const machine = createMachine<FileUploadSchema>({
                 }
                 const transformFiles = prop("transformFiles");
                 if (transformFiles && event.files.length > 0) {
-                    const generation = refs.get("transformGeneration") + 1;
-                    refs.set("transformGeneration", generation);
-                    context.set("transforming", true);
-                    void transformFiles(event.files).then(
-                        (files) => {
-                            send({
-                                type: "FILES.TRANSFORM.COMPLETE",
-                                files,
-                                mode: "add",
-                                generation,
-                            });
-                        },
-                        () => {
-                            send({
-                                type: "FILES.TRANSFORM.ERROR",
-                                generation,
-                            });
-                        },
+                    const generation = refs.get("transformGeneration");
+                    refs.set(
+                        "pendingTransforms",
+                        refs.get("pendingTransforms") + 1,
                     );
+                    context.set("transforming", true);
+                    let rawWork: Promise<File[]>;
+                    try {
+                        rawWork = Promise.resolve(transformFiles(event.files));
+                    } catch (error) {
+                        rawWork = Promise.reject(error);
+                    }
+                    const prevChain = refs.get("transformChain");
+                    const nextChain = prevChain
+                        ? (() => {
+                              const settled = rawWork.then(
+                                  (files) => ({ ok: true as const, files }),
+                                  () => ({ ok: false as const }),
+                              );
+                              return prevChain
+                                  .then(() => settled)
+                                  .then((outcome) => {
+                                      if (outcome.ok) {
+                                          send({
+                                              type: "FILES.TRANSFORM.COMPLETE",
+                                              files: outcome.files,
+                                              mode: "add",
+                                              generation,
+                                          });
+                                      } else {
+                                          send({
+                                              type: "FILES.TRANSFORM.ERROR",
+                                              generation,
+                                          });
+                                      }
+                                  });
+                          })()
+                        : rawWork.then(
+                              (files) => {
+                                  send({
+                                      type: "FILES.TRANSFORM.COMPLETE",
+                                      files,
+                                      mode: "add",
+                                      generation,
+                                  });
+                              },
+                              () => {
+                                  send({
+                                      type: "FILES.TRANSFORM.ERROR",
+                                      generation,
+                                  });
+                              },
+                          );
+                    refs.set("transformChain", nextChain);
                     return;
                 }
                 const maxFiles = prop("maxFiles") ?? 1;
@@ -443,7 +494,15 @@ export const machine = createMachine<FileUploadSchema>({
                 if (event.generation !== refs.get("transformGeneration")) {
                     return;
                 }
-                context.set("transforming", false);
+                const remaining = Math.max(
+                    0,
+                    refs.get("pendingTransforms") - 1,
+                );
+                refs.set("pendingTransforms", remaining);
+                if (remaining === 0) {
+                    refs.set("transformChain", null);
+                    context.set("transforming", false);
+                }
                 const maxFiles = prop("maxFiles") ?? 1;
                 const baseAccepted =
                     event.mode === "set" ? [] : context.get("acceptedFiles");
@@ -483,7 +542,15 @@ export const machine = createMachine<FileUploadSchema>({
                 if (event.generation !== refs.get("transformGeneration")) {
                     return;
                 }
-                context.set("transforming", false);
+                const remaining = Math.max(
+                    0,
+                    refs.get("pendingTransforms") - 1,
+                );
+                refs.set("pendingTransforms", remaining);
+                if (remaining === 0) {
+                    refs.set("transformChain", null);
+                    context.set("transforming", false);
+                }
             },
 
             clearFiles({ context, prop, refs }) {
@@ -491,6 +558,8 @@ export const machine = createMachine<FileUploadSchema>({
                     "transformGeneration",
                     refs.get("transformGeneration") + 1,
                 );
+                refs.set("pendingTransforms", 0);
+                refs.set("transformChain", null);
                 context.set("transforming", false);
                 context.set("acceptedFiles", []);
                 context.set("rejectedFiles", []);

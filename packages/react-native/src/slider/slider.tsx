@@ -338,9 +338,13 @@ function SliderImpl(props: SliderProps): ReactNode {
         );
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the measure's fields, not the object's identity
     }, [measured?.size, measured?.padding, measured?.clearance]);
-    // A thumb moved to `next`, kept between its neighbours.
-    const moveThumb = (index: number, next: number) =>
-        api.setThumbValue(index, next);
+    // Route user-initiated interactions through the machine's guarded events so
+    // `readOnly` is enforced and `focusedIndex` follows swapped thumbs across moves.
+    const interactive = api.interactive;
+    const syncActiveFromMachine = () => {
+        const nextActive = service.context.get("focusedIndex");
+        if (nextActive >= 0) setActive(nextActive);
+    };
     const pointValue = (event: GestureResponderEvent) => {
         if (!track.current) return undefined;
         const { start, length } = track.current;
@@ -349,15 +353,23 @@ function SliderImpl(props: SliderProps): ReactNode {
         if (vertical || rtl) ratio = 1 - ratio;
         return min + ratio * (max - min);
     };
-    const move = (event: GestureResponderEvent, index = active) => {
+    const move = (event: GestureResponderEvent) => {
+        if (!interactive) return;
         const next = pointValue(event);
-        if (next !== undefined) moveThumb(index, next);
+        if (next === undefined) return;
+        service.send({ type: "POINTER.MOVE", value: next });
+        syncActiveFromMachine();
     };
     const end = (cancelled: boolean) => {
         track.current = undefined;
         interaction.dragStop();
-        if (cancelled) interaction.cancel();
-        else interaction.release();
+        if (cancelled) {
+            service.send({ type: "POINTER.CANCEL" });
+            interaction.cancel();
+        } else {
+            service.send({ type: "POINTER.UP" });
+            interaction.release();
+        }
     };
     const id = (part: SliderPart) =>
         testIdOf(sliderAnatomy, part, props.testId);
@@ -366,15 +378,30 @@ function SliderImpl(props: SliderProps): ReactNode {
     // Home and End.
     const forward = rtl ? "ArrowLeft" : "ArrowRight";
     const backward = forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
-    const stepBy = (by: number) =>
-        moveThumb(active, (values[active] ?? min) + by * step);
+    const stepBy = (by: number) => {
+        if (!interactive) return;
+        service.send({ type: "FOCUS", index: active });
+        service.send({
+            type: by >= 0 ? "INCREMENT" : "DECREMENT",
+            index: active,
+            step: Math.abs(by) * step,
+        });
+        syncActiveFromMachine();
+    };
     const onKeyDown = (event: { nativeEvent: { key?: string } }) => {
-        if (props.disabled) return;
+        if (!interactive) return;
         const key = event.nativeEvent.key;
         if (key === forward || key === "ArrowUp") stepBy(1);
         else if (key === backward || key === "ArrowDown") stepBy(-1);
-        else if (key === "Home") moveThumb(active, min);
-        else if (key === "End") moveThumb(active, max);
+        else if (key === "Home") {
+            service.send({ type: "FOCUS", index: active });
+            service.send({ type: "HOME", index: active });
+            syncActiveFromMachine();
+        } else if (key === "End") {
+            service.send({ type: "FOCUS", index: active });
+            service.send({ type: "END", index: active });
+            syncActiveFromMachine();
+        }
     };
     const stops = sliderStops(props.stops, props);
     return (
@@ -389,6 +416,7 @@ function SliderImpl(props: SliderProps): ReactNode {
             aria-valuemin={min}
             aria-valuemax={max}
             aria-disabled={props.disabled}
+            aria-readonly={props.readOnly}
             aria-orientation={vertical ? "vertical" : "horizontal"}
             focusable={!props.disabled}
             accessibilityActions={ADJUSTABLE}
@@ -416,12 +444,12 @@ function SliderImpl(props: SliderProps): ReactNode {
             onStartShouldSetResponder={slot.on(
                 "root",
                 "onStartShouldSetResponder",
-                () => !props.disabled,
+                () => interactive,
             )}
             onMoveShouldSetResponder={slot.on(
                 "root",
                 "onMoveShouldSetResponder",
-                () => !props.disabled,
+                () => interactive,
             )}
             onResponderTerminationRequest={(event: GestureResponderEvent) => {
                 (
@@ -438,6 +466,7 @@ function SliderImpl(props: SliderProps): ReactNode {
                 "onResponderGrant",
                 // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                 (event: GestureResponderEvent) => {
+                    if (!interactive) return;
                     interaction.press(event);
                     interaction.dragStart();
                     const { pageX, pageY } = event.nativeEvent;
@@ -457,8 +486,12 @@ function SliderImpl(props: SliderProps): ReactNode {
                             )
                                 nearest = index;
                         });
-                        setActive(nearest);
-                        move(at, nearest);
+                        service.send({
+                            type: "POINTER.DOWN",
+                            value: point,
+                            index: nearest,
+                        });
+                        syncActiveFromMachine();
                     };
                     // At once from the DOM on the web, so the first moves don't wait on measure,
                     // which answers a turn later; through measure on a device.

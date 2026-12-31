@@ -116,6 +116,21 @@ function maybeAutoSubmit(dom: PinInputDomState): void {
     const anchor = dom.hiddenInput ?? dom.inputs.get(0);
     const form = getFormOf(anchor);
     if (!form) return;
+    // Synchronize DOM form controls before submission so constraint validation
+    // and FormData observe the completed PIN even before a framework re-render.
+    if (dom.hiddenInput) {
+        const valueAsString = dom.service.computed("valueAsString");
+        if (dom.hiddenInput.value !== valueAsString) {
+            dom.hiddenInput.value = valueAsString;
+        }
+    }
+    const normalized = dom.service.computed("normalizedValue");
+    for (const [idx, input] of dom.inputs) {
+        const cellValue = normalized[idx] ?? "";
+        if (input.value !== cellValue) {
+            input.value = cellValue;
+        }
+    }
     if (typeof form.requestSubmit === "function") {
         form.requestSubmit();
     } else {

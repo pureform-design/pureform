@@ -83,6 +83,7 @@ export type NumberInputContext = {
 export type NumberInputRefs = {
     initialValue: string;
     focusedBeforeSpin: boolean;
+    committedValue: string | null;
 };
 
 export type NumberInputState = "idle" | "focused" | "before:spin" | "spinning";

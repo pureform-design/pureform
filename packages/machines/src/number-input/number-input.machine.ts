@@ -184,6 +184,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
         return {
             initialValue: prop("value") ?? prop("defaultValue") ?? "",
             focusedBeforeSpin: false,
+            committedValue: null,
         };
     },
 
@@ -623,9 +624,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatted);
             },
-            clampAndFormat({ context, prop }) {
+            clampAndFormat({ context, prop, refs }) {
                 const raw = context.get("value");
                 if (raw.trim() === "") {
+                    refs.set("committedValue", "");
                     if (raw !== "") context.set("value", "");
                     return;
                 }
@@ -633,6 +635,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 const formatOptions = prop("formatOptions");
                 const parsed = parseNumber(raw, locale, formatOptions);
                 if (Number.isNaN(parsed)) {
+                    refs.set("committedValue", "");
                     context.set("value", "");
                     return;
                 }
@@ -645,6 +648,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     ? clampNumber(parsed, min, max)
                     : parsed;
                 const formatted = formatNumber(finalNum, locale, formatOptions);
+                refs.set("committedValue", formatted);
                 if (formatted !== raw) {
                     context.set("value", formatted);
                 }
@@ -662,8 +666,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     });
                 }
             },
-            notifyCommit({ context, prop }) {
-                const value = context.get("value");
+            notifyCommit({ context, prop, refs }) {
+                const pending = refs.get("committedValue");
+                refs.set("committedValue", null);
+                const value = pending ?? context.get("value");
                 prop("onValueCommit")?.({
                     value,
                     valueAsNumber: parseNumber(

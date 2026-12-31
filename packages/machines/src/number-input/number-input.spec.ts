@@ -339,4 +339,30 @@ describe("number-input machine", () => {
         t.service.stop();
         tDefault.service.stop();
     });
+
+    it("reports the normalized value to onValueCommit for a controlled input", () => {
+        const onValueChange = vi.fn();
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-controlled-commit",
+            value: "99",
+            max: 10,
+            onValueChange,
+            onValueCommit,
+        });
+
+        t.service.send({ type: "INPUT.COMMIT" });
+        expect(onValueChange).toHaveBeenCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+        expect(onValueCommit).toHaveBeenCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+        // Controlled value remains unchanged until the owner updates the prop.
+        expect(connect(t.service).value).toBe("99");
+
+        t.service.stop();
+    });
 });

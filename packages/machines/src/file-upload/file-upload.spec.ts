@@ -263,4 +263,50 @@ describe("file-upload machine", () => {
 
         t.service.stop();
     });
+
+    it("preserves overlapping additive transformFiles batches and cancels on clear", async () => {
+        const resolvers: ((files: File[]) => void)[] = [];
+        const transformFiles = vi.fn(
+            () =>
+                new Promise<File[]>((resolve) => {
+                    resolvers.push(resolve);
+                }),
+        );
+        const t = createTestMachine(machine, {
+            id: "fu-transform-overlap",
+            maxFiles: 3,
+            transformFiles,
+        });
+
+        const fileA = makeFile("a.txt", 10);
+        const fileB = makeFile("b.txt", 20);
+        const fileC = makeFile("c.txt", 30);
+
+        t.service.send({ type: "FILES.ADD", files: [fileA] });
+        t.service.send({ type: "FILES.ADD", files: [fileB] });
+        expect(connect(t.service).transforming).toBe(true);
+
+        // Resolve second batch before first; FIFO chaining preserves [A, B]
+        // and keeps transforming true until both settle.
+        resolvers[1]!([fileB]);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(connect(t.service).transforming).toBe(true);
+
+        resolvers[0]!([fileA]);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(connect(t.service).transforming).toBe(false);
+        expect(connect(t.service).acceptedFiles).toEqual([fileA, fileB]);
+
+        // Pending transform is cancelled when clearFiles runs.
+        t.service.send({ type: "FILES.ADD", files: [fileC] });
+        expect(connect(t.service).transforming).toBe(true);
+        connect(t.service).clearFiles();
+        expect(connect(t.service).transforming).toBe(false);
+        resolvers[2]!([fileC]);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(connect(t.service).acceptedFiles).toEqual([]);
+
+        t.service.stop();
+    });
 });

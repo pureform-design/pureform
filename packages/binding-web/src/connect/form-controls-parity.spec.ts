@@ -109,6 +109,7 @@ describe("Slice 3 form-control web connectors", () => {
         const service = createService(pinInput.machine, {
             props: {
                 id: "otp",
+                name: "pin",
                 count: 2,
                 defaultValue: ["1", ""],
                 pattern: "^[0-9]$",
@@ -119,7 +120,11 @@ describe("Slice 3 form-control web connectors", () => {
         service.start();
 
         const form = document.createElement("form");
-        const onSubmit = vi.fn((e: Event) => e.preventDefault());
+        const submittedPins: (FormDataEntryValue | null)[] = [];
+        const onSubmit = vi.fn((e: Event) => {
+            e.preventDefault();
+            submittedPins.push(new FormData(form).get("pin"));
+        });
         form.addEventListener("submit", onSubmit);
         const fieldset = document.createElement("fieldset");
         const hiddenInput = document.createElement("input");
@@ -135,7 +140,21 @@ describe("Slice 3 form-control web connectors", () => {
 
             const hiddenProps = api.getHiddenInputProps() as {
                 ref?: (el: HTMLInputElement | null) => void;
+                name?: string;
+                value?: string;
+                pattern?: string;
+                minLength?: number;
+                maxLength?: number;
             };
+            hiddenInput.name = hiddenProps.name ?? "";
+            hiddenInput.value = hiddenProps.value ?? "";
+            if (hiddenProps.pattern) hiddenInput.pattern = hiddenProps.pattern;
+            if (hiddenProps.minLength !== undefined) {
+                hiddenInput.minLength = hiddenProps.minLength;
+            }
+            if (hiddenProps.maxLength !== undefined) {
+                hiddenInput.maxLength = hiddenProps.maxLength;
+            }
             hiddenProps.ref?.(hiddenInput);
 
             const p0 = api.getInputProps({ index: 0 }) as {
@@ -155,6 +174,7 @@ describe("Slice 3 form-control web connectors", () => {
             p1.onChange?.({ currentTarget: input1 });
             expect(connectPinInputWeb(service).valueAsString).toBe("12");
             expect(onSubmit).toHaveBeenCalledTimes(1);
+            expect(submittedPins).toEqual(["12"]);
 
             form.reset();
             await new Promise((r) => setTimeout(r, 10));
