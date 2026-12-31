@@ -27,7 +27,7 @@ export interface IntlTranslations {
 
 export interface NavigateDetails {
     readonly value: string;
-    readonly node: HTMLElement;
+    readonly node: unknown;
     readonly href: string;
 }
 

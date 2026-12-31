@@ -60,7 +60,7 @@ export type TagsInputInteractOutsideHandlers = {
     readonly onRequestDismiss?:
         | ((event: TagsInputDismissEvent) => void)
         | undefined;
-    readonly persistentElements?: readonly (() => Element | null)[] | undefined;
+    readonly persistentElements?: readonly (() => unknown)[] | undefined;
 };
 
 export interface TagsInputTranslations {

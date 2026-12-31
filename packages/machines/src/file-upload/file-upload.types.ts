@@ -155,6 +155,16 @@ export interface FileUploadSchema extends MachineSchema {
 export type FileUploadMachine = Machine<FileUploadSchema>;
 export type FileUploadService = Service<FileUploadSchema>;
 
+export interface ClipboardDataTransferItem {
+    readonly kind: string;
+    getAsFile(): File | null;
+}
+
+export interface ClipboardDataTransfer {
+    readonly items?: ArrayLike<ClipboardDataTransferItem> | null | undefined;
+    readonly files?: ArrayLike<File> | null | undefined;
+}
+
 export interface FileUploadApi {
     readonly dragging: boolean;
     readonly focused: boolean;
@@ -171,7 +181,7 @@ export interface FileUploadApi {
     readonly acceptedFiles: File[];
     readonly rejectedFiles: FileRejection[];
     readonly setFiles: (files: File[]) => void;
-    readonly setClipboardFiles: (dt: DataTransfer) => boolean;
+    readonly setClipboardFiles: (dt: ClipboardDataTransfer) => boolean;
     readonly resetFiles: (files: File[]) => void;
     readonly clearFiles: () => void;
     readonly clearRejectedFiles: () => void;

@@ -1,5 +1,6 @@
 import { formatFileSize, normalizeAcceptAttr } from "./file-upload.machine";
 import type {
+    ClipboardDataTransfer,
     FileUploadApi,
     FileUploadService,
     ItemType,
@@ -34,7 +35,7 @@ export function connect(service: FileUploadService): FileUploadApi {
         setFiles(files: File[]) {
             send({ type: "FILES.SET", files });
         },
-        setClipboardFiles(dt: DataTransfer): boolean {
+        setClipboardFiles(dt: ClipboardDataTransfer): boolean {
             if (!dt) return false;
             const files: File[] = [];
             if (dt.items && dt.items.length > 0) {
