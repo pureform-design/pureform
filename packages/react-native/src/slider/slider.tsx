@@ -80,6 +80,12 @@ export interface SliderProps<V extends SliderValue = SliderValue>
     readonly max?: number | undefined;
     /** Default 1. */
     readonly step?: number | undefined;
+    /** The step of Page Up, Page Down, and a Shift-arrow. */
+    readonly largeStep?: number | undefined;
+    /** A range's least distance between its thumbs, in steps. */
+    readonly minStepsBetweenThumbs?: number | undefined;
+    /** How range thumbs behave when dragged past each other. */
+    readonly thumbCollisionBehavior?: "none" | "push" | "swap" | undefined;
     /** The active track runs from the middle of the range to the value. */
     readonly centered?: boolean | undefined;
     /** Stop indicators: one at every step (`true`), or at the given values. */
@@ -89,6 +95,8 @@ export interface SliderProps<V extends SliderValue = SliderValue>
     /** An icon inside the active track, at its start; drawn at sizes `medium` and up. */
     readonly insetIcon?: ReactNode;
     readonly disabled?: boolean | undefined;
+    /** Shows the value but takes no change. */
+    readonly readOnly?: boolean | undefined;
     /** What the slider sets, for assistive technology. */
     readonly "aria-label"?: string | undefined;
     readonly testId?: TestIdOverride<SliderPart> | undefined;
@@ -264,9 +272,13 @@ function SliderImpl(props: SliderProps): ReactNode {
         min,
         max,
         step,
+        largeStep: props.largeStep,
+        minStepsBetweenThumbs: props.minStepsBetweenThumbs,
+        thumbCollisionBehavior: props.thumbCollisionBehavior,
         orientation: vertical ? "vertical" : "horizontal",
         dir: rtl ? "rtl" : "ltr",
         disabled: props.disabled,
+        readOnly: props.readOnly,
         onValueChange: (details) =>
             props.onValueChange?.({
                 value: sliderValueShape(details.value, given),

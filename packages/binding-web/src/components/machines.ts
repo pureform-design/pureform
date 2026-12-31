@@ -134,6 +134,7 @@ export const sliderMachineProps = (
         step: props.step,
         largeStep: props.largeStep,
         minStepsBetweenThumbs: props.minStepsBetweenThumbs,
+        thumbCollisionBehavior: props.thumbCollisionBehavior,
         origin: props.centered ? ("center" as const) : ("start" as const),
         orientation: (props.orientation === "vertical"
             ? "vertical"
