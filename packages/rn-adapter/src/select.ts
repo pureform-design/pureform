@@ -419,6 +419,24 @@ export const selectWithTransitions = (
                 }
                 return "";
             };
+            const normalizeZAxis = (
+                value: Value,
+                targetAxis: string,
+            ): Value => {
+                if (typeof value !== "string" || value === "none") return value;
+                const parts = value.trim().split(/\s+/).filter(Boolean);
+                if (
+                    targetAxis === "" &&
+                    parts.length === 2 &&
+                    parts[0]!.toLowerCase() === "z"
+                ) {
+                    return parts[1]!;
+                }
+                if (targetAxis === "z" && parts.length === 1) {
+                    return `z ${parts[0]!}`;
+                }
+                return value;
+            };
             const isActiveIndividual = (value: unknown): boolean =>
                 value !== undefined && value !== "none";
             const twoAxisScale =
@@ -449,6 +467,14 @@ export const selectWithTransitions = (
             const frameRotateAxis = anim.frames
                 .map((f) => rotateAxisOf(f.style[ROTATE]))
                 .find((axis) => axis !== undefined);
+            const rawBaseRotateAxis = rotateAxisOf(style[ROTATE]);
+            // Treat 2D `rotate: <angle>` and 3D `rotate: z <angle>` as the same Z axis.
+            const equivalentZAxis =
+                (rawBaseRotateAxis === "z" && frameRotateAxis === "") ||
+                (rawBaseRotateAxis === "" && frameRotateAxis === "z");
+            if (equivalentZAxis && style[ROTATE] !== undefined) {
+                style[ROTATE] = normalizeZAxis(style[ROTATE], frameRotateAxis!);
+            }
             const baseRotateAxis = rotateAxisOf(style[ROTATE]);
             const rotateAxis = frameRotateAxis ?? baseRotateAxis ?? "";
             const rotateAxisMismatch =
@@ -458,6 +484,20 @@ export const selectWithTransitions = (
             const identityRotate: Value = rotateAxis
                 ? `${rotateAxis} 0deg`
                 : "0deg";
+            const baseIdentityRotate: Value = baseRotateAxis
+                ? `${baseRotateAxis} 0deg`
+                : "0deg";
+            // When base and frames rotate on different axes AND an endpoint/frame omits `rotate`,
+            // represent both axes as two aligned transform ops (`[baseAxis, frameAxis]`) so
+            // implicit endpoints preserve the base orientation while animating smoothly to the
+            // frame's target axis.
+            const hasImplicitRotate =
+                rotateAxisMismatch &&
+                (anim.frames[0]?.offset !== 0 ||
+                    anim.frames.at(-1)?.offset !== 1 ||
+                    anim.frames.some((f) => f.style[ROTATE] === undefined));
+            const dualRotate = rotateAxisMismatch && hasImplicitRotate;
+            const baseRotateValue = style[ROTATE];
             if (hasFrameTransform) {
                 if (
                     needTranslate &&
@@ -481,7 +521,7 @@ export const selectWithTransitions = (
                 }
             }
             const rawFrames = [...anim.frames];
-            if (rotateAxisMismatch) {
+            if (dualRotate) {
                 if (rawFrames[0]?.offset !== 0) {
                     rawFrames.unshift({ offset: 0, style: {} });
                 }
@@ -489,12 +529,32 @@ export const selectWithTransitions = (
                     rawFrames.push({ offset: 1, style: {} });
                 }
             }
+            const rotateIndexOffset = needTranslate ? 2 : 0;
+            const opForRotate = (value: Value): Record<string, Value> => {
+                const probe: Record<string, Value> = { [ROTATE]: value };
+                composeIndividualTransforms(probe);
+                const list = probe.transform as
+                    | readonly Record<string, Value>[]
+                    | undefined;
+                return list?.[0] ?? { rotate: "0deg" };
+            };
+            const baseRotateOp =
+                dualRotate && baseRotateValue !== undefined
+                    ? opForRotate(baseRotateValue)
+                    : undefined;
+            const baseIdentityOp = dualRotate
+                ? opForRotate(baseIdentityRotate)
+                : undefined;
+            const frameIdentityOp = dualRotate
+                ? opForRotate(identityRotate)
+                : undefined;
             animations[slot] = {
                 ...anim,
                 frames: rawFrames.map((frame) => {
                     const frameStyle = {
                         ...frame.style,
                     } as Record<string, Value>;
+                    const rawFrameRotate = frameStyle[ROTATE];
                     if (hasFrameTransform) {
                         if (needTranslate) {
                             if (frameStyle[TRANSLATE] === "none") {
@@ -507,7 +567,9 @@ export const selectWithTransitions = (
                             }
                         }
                         if (needRotate) {
-                            if (frameStyle[ROTATE] === "none") {
+                            if (dualRotate) {
+                                delete frameStyle[ROTATE];
+                            } else if (frameStyle[ROTATE] === "none") {
                                 frameStyle[ROTATE] = identityRotate;
                             } else if (
                                 frameStyle[ROTATE] === undefined &&
@@ -516,6 +578,14 @@ export const selectWithTransitions = (
                                 frameStyle[ROTATE] = rotateAxisMismatch
                                     ? identityRotate
                                     : style[ROTATE];
+                            } else if (
+                                equivalentZAxis &&
+                                frameStyle[ROTATE] !== undefined
+                            ) {
+                                frameStyle[ROTATE] = normalizeZAxis(
+                                    frameStyle[ROTATE],
+                                    frameRotateAxis!,
+                                );
                             }
                         }
                         if (needScale) {
@@ -541,12 +611,63 @@ export const selectWithTransitions = (
                         );
                     }
                     composeIndividualTransforms(frameStyle);
+                    if (
+                        dualRotate &&
+                        baseRotateOp &&
+                        baseIdentityOp &&
+                        frameIdentityOp
+                    ) {
+                        const ops = [
+                            ...((frameStyle.transform as
+                                | readonly Record<string, Value>[]
+                                | undefined) ?? []),
+                        ];
+                        let pair: [
+                            Record<string, Value>,
+                            Record<string, Value>,
+                        ];
+                        if (rawFrameRotate === undefined) {
+                            pair = [baseRotateOp, frameIdentityOp];
+                        } else if (rawFrameRotate === "none") {
+                            pair = [baseIdentityOp, frameIdentityOp];
+                        } else if (
+                            rotateAxisOf(rawFrameRotate) === baseRotateAxis
+                        ) {
+                            pair = [
+                                opForRotate(rawFrameRotate),
+                                frameIdentityOp,
+                            ];
+                        } else {
+                            pair = [
+                                baseIdentityOp,
+                                opForRotate(rawFrameRotate),
+                            ];
+                        }
+                        ops.splice(rotateIndexOffset, 0, ...pair);
+                        frameStyle.transform = ops as unknown as Value;
+                    }
                     return {
                         ...frame,
                         style: frameStyle as Animation["frames"][number]["style"],
                     };
                 }),
             };
+            if (dualRotate && baseRotateOp && frameIdentityOp) {
+                delete style[ROTATE];
+                composeIndividualTransforms(style);
+                const baseOps = [
+                    ...((style.transform as
+                        | readonly Record<string, Value>[]
+                        | undefined) ?? []),
+                ];
+                baseOps.splice(
+                    rotateIndexOffset,
+                    0,
+                    baseRotateOp,
+                    frameIdentityOp,
+                );
+                style.transform = baseOps as unknown as Value;
+            }
         }
         transitions[slot] = Array.isArray(own)
             ? (own as unknown as Transition[])

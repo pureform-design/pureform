@@ -1656,6 +1656,7 @@ describe("the sheets", () => {
         expect(root.getBoundingClientRect().top).toBeGreaterThan(start + 100);
         await releaseHandle();
         await until(() => sheet("bottom-sheet") === null);
+        expect(sheet("bottom-sheet")).toBeNull();
         expect(asked).toEqual([false]);
     });
 

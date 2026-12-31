@@ -63,6 +63,7 @@ import {
     Animated,
     Platform,
     Pressable,
+    StyleSheet,
     useWindowDimensions,
     View,
 } from "react-native";
@@ -497,6 +498,7 @@ function DrillSize(props: {
     const innerRef = useRef<ComponentRef<typeof View>>(null);
     const natural = useRef({ width: 0, height: 0 });
     const pending = useRef(false);
+    const generation = useRef(0);
     const [moving, setMoving] = useState(false);
     const first = useRef(true);
     const commitSize = (width: number, height: number) => {
@@ -519,6 +521,7 @@ function DrillSize(props: {
             first.current = false;
             return;
         }
+        generation.current += 1;
         if (!spring || natural.current.height <= 0) return;
         size.stopAnimation();
         size.setValue({ x: natural.current.width, y: natural.current.height });
@@ -531,12 +534,19 @@ function DrillSize(props: {
     useEffect(() => {
         if (!moving) return;
         let cancelled = false;
+        const gen = generation.current;
         const frame = requestAnimationFrame(() => {
-            if (cancelled || !pending.current) return;
+            if (cancelled || !pending.current || generation.current !== gen)
+                return;
             const node = innerRef.current;
             if (node && typeof node.measure === "function") {
                 node.measure((_, __, width, height) => {
-                    if (cancelled || !pending.current) return;
+                    if (
+                        cancelled ||
+                        !pending.current ||
+                        generation.current !== gen
+                    )
+                        return;
                     if (width > 0 || height > 0) {
                         commitSize(width, height);
                     } else {
@@ -1021,25 +1031,30 @@ function MenuImpl(
     );
     // A menu that may drill springs its height from level to level.
     const drills = (rows: ReactNode) =>
-        props.bare || props.submenu === "cascade" ? (
-            rows
-        ) : (
-            <DrillSize
-                level={path.join("\u0000")}
-                minWidth={
-                    typeof s.root?.minWidth === "number"
-                        ? s.root.minWidth
-                        : undefined
-                }
-                maxWidth={
-                    typeof s.root?.maxWidth === "number"
-                        ? s.root.maxWidth
-                        : undefined
-                }
-            >
-                {rows}
-            </DrillSize>
-        );
+        props.bare || props.submenu === "cascade"
+            ? rows
+            : (() => {
+                  const effectiveRoot = StyleSheet.flatten(
+                      slot.style("root", props.bare ? undefined : s.root),
+                  );
+                  return (
+                      <DrillSize
+                          level={path.join("\u0000")}
+                          minWidth={
+                              typeof effectiveRoot?.minWidth === "number"
+                                  ? effectiveRoot.minWidth
+                                  : undefined
+                          }
+                          maxWidth={
+                              typeof effectiveRoot?.maxWidth === "number"
+                                  ? effectiveRoot.maxWidth
+                                  : undefined
+                          }
+                      >
+                          {rows}
+                      </DrillSize>
+                  );
+              })();
     const backNode = submenu
         ? item(
               {

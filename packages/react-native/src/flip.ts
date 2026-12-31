@@ -58,6 +58,32 @@ export interface UseFlipOptions {
     readonly anchor?: FlipAnchor;
 }
 
+type LocalMeasurable = MeasurableNode & {
+    measure?(
+        callback: (
+            x: number,
+            y: number,
+            width: number,
+            height: number,
+            pageX: number,
+            pageY: number,
+        ) => void,
+    ): void;
+};
+
+const measureLocalRect = (
+    node: LocalMeasurable | null | undefined,
+): Promise<Rect | null> =>
+    new Promise((resolve) => {
+        if (!node || typeof node.measure !== "function") {
+            resolve(null);
+            return;
+        }
+        node.measure((x, y, width, height) => {
+            resolve(width > 0 && height > 0 ? { x, y, width, height } : null);
+        });
+    });
+
 /** GPU-composited (`useNativeDriver: true`) FLIP hook for React Native containers whose bounds
  *  change when `key` changes (e.g. `NavigationRail`, `ButtonGroup`, extended `Fab`). */
 export function useFlip<T extends MeasurableNode = MeasurableNode>(
@@ -68,6 +94,7 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
     const reducedMotion = useReducedMotion();
     const ref = useRef<T | null>(null);
     const lastRect = useRef<Rect | null>(null);
+    const lastLocalRect = useRef<Rect | null>(null);
     const explicitlyCaptured = useRef(false);
 
     const [values] = useState(() => ({
@@ -79,11 +106,15 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
     const { tx, ty, sx, sy } = values;
 
     const capture = useCallback(async () => {
-        const rect = await measureRect(ref.current);
+        const [rect, local] = await Promise.all([
+            measureRect(ref.current),
+            measureLocalRect(ref.current as LocalMeasurable | null),
+        ]);
         if (rect) {
             lastRect.current = rect;
             explicitlyCaptured.current = true;
         }
+        if (local) lastLocalRect.current = local;
         return rect;
     }, []);
 
@@ -98,28 +129,52 @@ export function useFlip<T extends MeasurableNode = MeasurableNode>(
         sx.setValue(1);
         sy.setValue(1);
 
-        const prev = lastRect.current;
+        const prevWindow = lastRect.current;
+        const prevLocal = lastLocalRect.current;
         const hadCapture = explicitlyCaptured.current;
         explicitlyCaptured.current = false;
-        void measureRect(ref.current).then((to) => {
-            if (cancelled || !to) return;
-            lastRect.current = to;
-            if (!prev) return;
+        void Promise.all([
+            measureRect(ref.current),
+            measureLocalRect(ref.current as LocalMeasurable | null),
+        ]).then(([windowTo, localTo]) => {
+            if (cancelled) return;
+            if (windowTo) lastRect.current = windowTo;
+            if (localTo) lastLocalRect.current = localTo;
 
-            // Without an explicit pre-change `capture()`, `prev.x`/`prev.y` may be stale from
-            // earlier scrolling or layout shifts; anchor the previous dimensions at the current
-            // window position so bounds morph in place instead of flying from an old position.
-            const anchor = options.anchor ?? "center";
-            const from: Rect = hadCapture
-                ? prev
-                : anchor === "top-left"
-                  ? { x: to.x, y: to.y, width: prev.width, height: prev.height }
-                  : {
-                        x: to.x + (to.width - prev.width) / 2,
-                        y: to.y + (to.height - prev.height) / 2,
-                        width: prev.width,
-                        height: prev.height,
-                    };
+            // With an explicit pre-change `capture()`, use window coordinates. Otherwise prefer
+            // parent-relative `measure()` coordinates so fixed-edge expansions keep their prior
+            // edge while remaining immune to ancestor ScrollView scrolling.
+            let from: Rect | null = null;
+            let to: Rect | null = null;
+            if (hadCapture && prevWindow && windowTo) {
+                from = prevWindow;
+                to = windowTo;
+            } else if (prevLocal && localTo) {
+                from = prevLocal;
+                to = localTo;
+            } else if (prevWindow && windowTo) {
+                const anchor = options.anchor ?? "center";
+                from =
+                    anchor === "top-left"
+                        ? {
+                              x: windowTo.x,
+                              y: windowTo.y,
+                              width: prevWindow.width,
+                              height: prevWindow.height,
+                          }
+                        : {
+                              x:
+                                  windowTo.x +
+                                  (windowTo.width - prevWindow.width) / 2,
+                              y:
+                                  windowTo.y +
+                                  (windowTo.height - prevWindow.height) / 2,
+                              width: prevWindow.width,
+                              height: prevWindow.height,
+                          };
+                to = windowTo;
+            }
+            if (!from || !to) return;
 
             const spring = resolveNativeSpring(
                 tokens,

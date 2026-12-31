@@ -425,7 +425,7 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
         ]);
     });
 
-    it("materializes missing endpoints on frame axis when base rotate uses a different axis", () => {
+    it("preserves base orientation at implicit endpoints when base and frame rotate use different axes", () => {
         const config = configWith(
             {
                 translate: px(16),
@@ -450,6 +450,12 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
         );
         const selected = selectWithTransitions(resolved.box!, {}, {});
 
+        expect(selected.styles[""]?.transform).toEqual([
+            { translateX: 16 },
+            { translateY: 0 },
+            { rotateY: "180deg" },
+            { rotate: "0deg" },
+        ]);
         expect(selected.animations[""]?.frames).toEqual([
             {
                 offset: 0,
@@ -457,6 +463,7 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
                     transform: [
                         { translateX: 16 },
                         { translateY: 0 },
+                        { rotateY: "180deg" },
                         { rotate: "0deg" },
                     ],
                 },
@@ -467,6 +474,7 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
                     transform: [
                         { translateX: 16 },
                         { translateY: 0 },
+                        { rotateY: "0deg" },
                         { rotate: "90deg" },
                     ],
                 },
@@ -485,13 +493,15 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
                 [0, 0],
             ],
             [
-                [2, "rotate"],
+                [2, "rotateY"],
+                ["180deg", "0deg"],
+            ],
+            [
+                [3, "rotate"],
                 ["0deg", "90deg"],
             ],
         ]);
 
-        // Verify the final merged transform array produced by `useKeyframes` replaces the
-        // base `rotateY` entry with `rotate` and keeps exactly one key per transform object.
         const merged = (baseStyle.transform as Record<string, unknown>[]).map(
             (op) => ({ ...op }),
         );
@@ -505,7 +515,43 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
         expect(merged.map((op) => Object.keys(op)[0])).toEqual([
             "translateX",
             "translateY",
+            "rotateY",
             "rotate",
+        ]);
+    });
+
+    it("normalizes equivalent Z-axis rotate forms so implicit endpoints keep the base angle", () => {
+        const config = configWith(
+            {
+                rotate: literal("z 45deg"),
+                animation: animation({
+                    name: "turnTo90",
+                    duration: numeric(200, "ms"),
+                }),
+            },
+            {
+                keyframes: {
+                    turnTo90: {
+                        to: { rotate: literal("90deg") },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        const baseStyle = selected.styles[""]!;
+        expect(baseStyle.transform).toEqual([{ rotate: "45deg" }]);
+        const ch = channels(selected.animations[""]!.frames, baseStyle);
+        expect(ch.map((c) => [c.step, c.outputRange])).toEqual([
+            [
+                [0, "rotate"],
+                ["45deg", "90deg"],
+            ],
         ]);
     });
 });

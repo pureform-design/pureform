@@ -122,4 +122,56 @@ describe("binding-web flip helpers", () => {
         // Must animate from the pre-collapse visual width (140px) to 80px, not 56px to 80px
         expect(retarget?.delta.sx).toBeCloseTo(140 / 80);
     });
+
+    it("accounts for ancestor scrolling when retargeting an active FLIP animation", () => {
+        const scroller = {
+            scrollLeft: 0,
+            scrollTop: 0,
+            parentElement: null,
+        };
+        let layout = { left: 0, top: 300, width: 80, height: 56 };
+        let activeScaleX = 1;
+        const style = { transform: "none", transformOrigin: "" };
+        const animate = vi.fn<() => Animation>(
+            () =>
+                ({
+                    finished: new Promise<void>(() => {}),
+                    cancel: () => {
+                        activeScaleX = 1;
+                        style.transform = "none";
+                    },
+                }) as unknown as Animation,
+        );
+        const el = {
+            style,
+            parentElement: scroller,
+            getBoundingClientRect: () => ({
+                left: layout.left - scroller.scrollLeft,
+                top: layout.top - scroller.scrollTop,
+                width: layout.width * activeScaleX,
+                height: layout.height,
+            }),
+            animate,
+        } as unknown as HTMLElement;
+
+        const tracker = createFlipTracker({
+            role: "spatialDefault",
+            anchor: "top-left",
+        });
+
+        tracker.capture(el);
+        layout = { left: 0, top: 300, width: 200, height: 56 };
+        tracker.play(el);
+
+        // Scroll ancestor by 100px while the width animation is mid-flight
+        scroller.scrollTop = 100;
+        activeScaleX = 0.7;
+        style.transform = "matrix(0.7, 0, 0, 1, 0, 0)";
+        layout = { left: 0, top: 300, width: 80, height: 56 };
+
+        const retarget = tracker.play(el);
+
+        expect(retarget?.delta.dy).toBeCloseTo(0);
+        expect(retarget?.delta.sx).toBeCloseTo(140 / 80);
+    });
 });

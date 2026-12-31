@@ -135,12 +135,34 @@ const applyTransformToRect = (
     };
 };
 
+const readScrollOffset = (
+    element: Element,
+): { readonly x: number; readonly y: number } => {
+    const fixed =
+        typeof Element !== "undefined" &&
+        element instanceof Element &&
+        typeof getComputedStyle === "function" &&
+        getComputedStyle(element).position === "fixed";
+    let x = fixed || typeof window === "undefined" ? 0 : window.scrollX;
+    let y = fixed || typeof window === "undefined" ? 0 : window.scrollY;
+    if (!fixed) {
+        let node = element.parentElement;
+        while (node) {
+            x += node.scrollLeft;
+            y += node.scrollTop;
+            node = node.parentElement;
+        }
+    }
+    return { x, y };
+};
+
 /** Stateful FLIP tracker for container bounds changes (e.g. `NavigationRail`, `ButtonGroup`,
  *  extended `Fab`). Shared by React Web and Solid Web bindings. */
 export const createFlipTracker = (
     defaults: FlipTrackerOptions = {},
 ): FlipTracker => {
     let lastRect: Rect | null = null;
+    let lastScroll: { readonly x: number; readonly y: number } | null = null;
     let active: FlipHandle | null = null;
     let activeAnchor: FlipAnchor = defaults.anchor ?? "center";
     let running = false;
@@ -149,22 +171,33 @@ export const createFlipTracker = (
         capture(element) {
             if (!element) {
                 lastRect = null;
+                lastScroll = null;
                 return null;
             }
             lastRect = measureRect(element);
+            lastScroll = readScrollOffset(element);
             return lastRect;
         },
         play(element, overrides) {
             if (!element || !lastRect) return null;
-            // Reconstruct the pre-layout-change visual rect from the previous resting geometry
-            // and the running animation's current transform, instead of measuring the already
-            // mutated layout combined with the previous animation's transform.
-            let from = lastRect;
+            const currentScroll = readScrollOffset(element);
+            const prevRect: Rect = lastScroll
+                ? {
+                      x: lastRect.x - (currentScroll.x - lastScroll.x),
+                      y: lastRect.y - (currentScroll.y - lastScroll.y),
+                      width: lastRect.width,
+                      height: lastRect.height,
+                  }
+                : lastRect;
+            // Reconstruct the pre-layout-change visual rect from the scroll-adjusted previous
+            // resting geometry and the running animation's current transform, instead of measuring
+            // the already mutated layout combined with the previous animation's transform.
+            let from = prevRect;
             if (running) {
                 const currentTransform = readActiveTransform(element);
                 if (currentTransform) {
                     from = applyTransformToRect(
-                        lastRect,
+                        prevRect,
                         currentTransform,
                         activeAnchor,
                     );
@@ -173,6 +206,7 @@ export const createFlipTracker = (
             active?.cancel();
             running = false;
             lastRect = measureRect(element);
+            lastScroll = currentScroll;
             const opts = { ...defaults, ...overrides };
             const anchor = opts.anchor ?? "center";
             const spring = resolveThemeSpring(
@@ -201,6 +235,7 @@ export const createFlipTracker = (
             active = null;
             running = false;
             lastRect = null;
+            lastScroll = null;
         },
     };
 };
