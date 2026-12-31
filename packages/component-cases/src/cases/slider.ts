@@ -49,6 +49,17 @@ export const slider: ComponentCase = {
         },
         "from 1 to 5": { min: 1, max: 5, defaultValue: 3 },
         range: { defaultValue: [20, 60], "aria-label": ["From", "To"] },
+        "range (push)": {
+            defaultValue: [30, 50],
+            minStepsBetweenThumbs: 10,
+            thumbCollisionBehavior: "push",
+            "aria-label": ["From", "To"],
+        },
+        "range (swap)": {
+            defaultValue: [30, 50],
+            thumbCollisionBehavior: "swap",
+            "aria-label": ["From", "To"],
+        },
         centered: { defaultValue: 30, centered: true },
         stops: { min: 0, max: 10, defaultValue: 4, stops: true },
         "value indicator": { defaultValue: 40, valueIndicator: true },

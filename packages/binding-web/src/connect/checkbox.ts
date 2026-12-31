@@ -16,6 +16,7 @@ export interface CheckboxWebApi extends checkbox.Api {
     readonly getRootProps: () => Record<string, unknown>;
     readonly getControlProps: () => Record<string, unknown>;
     readonly getIndicatorProps: () => Record<string, unknown>;
+    readonly getLabelProps: () => Record<string, unknown>;
     readonly getHiddenInputProps: () => Record<string, unknown>;
 }
 
@@ -35,6 +36,7 @@ export function connectCheckboxWeb(
     const rootId = ids?.root ?? `checkbox:${id}`;
     const inputId = ids?.hiddenInput ?? `checkbox:${id}:input`;
     const controlId = ids?.control ?? `checkbox:${id}:control`;
+    const labelId = ids?.label ?? `checkbox:${id}:label`;
 
     const state = api.indeterminate
         ? "indeterminate"
@@ -101,6 +103,14 @@ export function connectCheckboxWeb(
             return normalize({
                 ...sharedStateAttrs,
                 "data-part": "indicator",
+            });
+        },
+
+        getLabelProps() {
+            return normalize({
+                ...sharedStateAttrs,
+                "data-part": "label",
+                id: labelId,
             });
         },
 

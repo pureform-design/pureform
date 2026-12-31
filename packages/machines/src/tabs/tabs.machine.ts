@@ -16,6 +16,8 @@ export const machine: TabsMachine = createMachine<TabsSchema>({
             loopFocus: props.loopFocus ?? true,
             deselectable: props.deselectable ?? false,
             composite: props.composite ?? true,
+            translations: props.translations,
+            navigate: props.navigate,
             onValueChange: props.onValueChange,
             onFocusChange: props.onFocusChange,
             itemInteractionSource: props.itemInteractionSource,
@@ -48,8 +50,18 @@ export const machine: TabsMachine = createMachine<TabsSchema>({
         idle: {
             on: {
                 "TAB.CLICK": { actions: ["clickTab"] },
-                "TAB.FOCUS": { actions: ["focusTab"] },
+                "TAB.FOCUS": { target: "focused", actions: ["focusTab"] },
                 "TAB.BLUR": { actions: ["blurTab"] },
+                "VALUE.SET": { actions: ["setValue"] },
+                "VALUE.CLEAR": { actions: ["clearValue"] },
+                "FOCUS.SET": { actions: ["setFocusedValue"] },
+            },
+        },
+        focused: {
+            on: {
+                "TAB.CLICK": { actions: ["clickTab"] },
+                "TAB.FOCUS": { actions: ["focusTab"] },
+                "TAB.BLUR": { target: "idle", actions: ["blurTab"] },
                 "VALUE.SET": { actions: ["setValue"] },
                 "VALUE.CLEAR": { actions: ["clearValue"] },
                 "FOCUS.SET": { actions: ["setFocusedValue"] },

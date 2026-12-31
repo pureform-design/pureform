@@ -53,6 +53,7 @@ export function createRatingGroupApi(
         allowHalf,
         hovering,
         disabled,
+        invalid: prop("invalid"),
         readOnly,
         required: prop("required"),
         interactive,

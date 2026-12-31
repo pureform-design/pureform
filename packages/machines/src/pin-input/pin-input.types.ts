@@ -1,7 +1,13 @@
 import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
+import type { FormControl } from "@pureform/fsm-host";
 
 export type Direction = "ltr" | "rtl";
 export type PinInputType = "numeric" | "alphanumeric" | "alphabetic";
+export type PinInputPart = "root" | "hiddenInput";
+export type PinInputEffect = "trackFormControl";
+export type PinInputHost = {
+    readonly formControl?: FormControl;
+};
 
 export interface PinInputElementIds {
     readonly root?: string | undefined;
@@ -44,8 +50,12 @@ export type PinInputProps = {
         | ((details: PinInputValueInvalidDetails) => void)
         | undefined;
     readonly type?: PinInputType | undefined;
+    readonly pattern?: string | undefined;
+    readonly sanitizeValue?: ((value: string) => string) | undefined;
     readonly otp?: boolean | undefined;
     readonly mask?: boolean | undefined;
+    readonly autoFocus?: boolean | undefined;
+    readonly autoSubmit?: boolean | undefined;
     readonly blurOnComplete?: boolean | undefined;
     readonly selectOnFocus?: boolean | undefined;
     readonly placeholder?: string | undefined;
@@ -64,6 +74,8 @@ export type ResolvedPinInputProps = PinInputProps & {
     readonly type: PinInputType;
     readonly otp: boolean;
     readonly mask: boolean;
+    readonly autoFocus: boolean;
+    readonly autoSubmit: boolean;
     readonly blurOnComplete: boolean;
     readonly selectOnFocus: boolean;
     readonly placeholder: string;
@@ -76,6 +88,7 @@ export type ResolvedPinInputProps = PinInputProps & {
 export type PinInputContext = {
     value: readonly string[];
     focusedIndex: number;
+    fieldsetDisabled: boolean;
 };
 
 export type PinInputComputed = {
@@ -84,6 +97,7 @@ export type PinInputComputed = {
     readonly valueAsString: string;
     readonly isValueComplete: boolean;
     readonly filledValueLength: number;
+    readonly isDisabled: boolean;
 };
 
 export type PinInputState = "idle" | "focused";
@@ -114,7 +128,12 @@ export type PinInputEvent =
           readonly value: string;
       }
     | { readonly type: "VALUE.CLEAR" }
-    | { readonly type: "FOCUS" };
+    | { readonly type: "FOCUS" }
+    | {
+          readonly type: "FIELDSET.DISABLED_CHANGE";
+          readonly disabled: boolean;
+      }
+    | { readonly type: "FORM.RESET" };
 
 export interface PinInputSchema extends MachineSchema {
     readonly props: ResolvedPinInputProps;
@@ -122,6 +141,9 @@ export interface PinInputSchema extends MachineSchema {
     readonly context: PinInputContext;
     readonly computed: PinInputComputed;
     readonly event: PinInputEvent;
+    readonly part: PinInputPart;
+    readonly effect: PinInputEffect;
+    readonly host: PinInputHost;
     readonly action: string;
     readonly guard: string;
 }
@@ -138,8 +160,11 @@ export interface PinInputApi {
     readonly count: number;
     readonly dir: Direction;
     readonly type: PinInputType;
+    readonly pattern: string | undefined;
     readonly otp: boolean;
     readonly mask: boolean;
+    readonly autoFocus: boolean;
+    readonly autoSubmit: boolean;
     readonly selectOnFocus: boolean;
     readonly blurOnComplete: boolean;
     readonly placeholder: string;

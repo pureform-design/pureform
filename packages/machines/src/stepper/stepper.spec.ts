@@ -88,6 +88,40 @@ describe("stepper machine", () => {
         service.stop();
     });
 
+    it("skips skippable steps in goToNextStep and goToPrevStep and exposes item state helpers", () => {
+        const service = createService(stepper.machine, {
+            props: {
+                id: "s-skip-nav",
+                count: 4,
+                linear: true,
+                isStepValid: (step) => step !== 2,
+                isStepSkippable: (step) => step === 1,
+            },
+        });
+        service.start();
+
+        const api0 = stepper.createApi(service);
+        expect(api0.isStepSkippable(1)).toBe(true);
+        expect(api0.isStepSkippable(0)).toBe(false);
+        expect(api0.isStepValid(2)).toBe(false);
+        expect(api0.isStepValid(0)).toBe(true);
+
+        const item1 = api0.getItemState({ index: 1 });
+        expect(item1.skippable).toBe(true);
+        expect(item1.isValid).toBe(true);
+        expect(item1.triggerId).toBe("steps:s-skip-nav:trigger:1");
+        expect(item1.contentId).toBe("steps:s-skip-nav:content:1");
+
+        // From step 0, goToNextStep skips skippable step 1 and lands on 2
+        api0.goToNextStep();
+        expect(stepper.createApi(service).value).toBe(2);
+
+        // From step 2, goToPrevStep skips skippable step 1 and lands back on 0
+        stepper.createApi(service).goToPrevStep();
+        expect(stepper.createApi(service).value).toBe(0);
+        service.stop();
+    });
+
     it("gives the label and caption their parts", () => {
         expect(stepper.anatomy.keys()).toEqual(
             expect.arrayContaining([

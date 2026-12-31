@@ -224,4 +224,49 @@ describe("tags-input machine (headless)", () => {
         expect(t.state()).toBe("focused:input");
         t.stop();
     });
+
+    it("supports atMax, allowOverflow, sanitizeValue, focus(), single-tag clearValue(id), and form/fieldset tracking", () => {
+        const t = createTestService(tagsInput.machine, {
+            id: "tags-parity",
+            defaultValue: ["alpha", "beta"],
+            max: 2,
+            allowOverflow: true,
+            sanitizeValue: (v) => v.trim().toLowerCase(),
+        });
+        const api = () => tagsInput.createApi(t.service);
+
+        expect(api().atMax).toBe(true);
+
+        // focus() transitions to focused:input
+        api().focus();
+        expect(api().focused).toBe(true);
+        expect(t.state()).toBe("focused:input");
+
+        // allowOverflow permits adding past max; sanitizeValue normalizes tag
+        api().addValue("  GAMMA  ");
+        expect(api().value).toEqual(["alpha", "beta", "gamma"]);
+        expect(api().atMax).toBe(true);
+
+        // single-tag clearValue(id) removes only the targeted tag
+        const betaId = api().getItemState({ index: 1, value: "beta" }).id;
+        api().clearValue(betaId);
+        expect(api().value).toEqual(["alpha", "gamma"]);
+
+        // clearValue() without id clears all tags
+        api().clearValue();
+        expect(api().value).toEqual([]);
+        expect(api().atMax).toBe(false);
+
+        // FORM.RESET restores initial defaultValue
+        t.send({ type: "FORM.RESET" });
+        expect(api().value).toEqual(["alpha", "beta"]);
+
+        // FIELDSET.DISABLED_CHANGE disables interactions
+        t.send({ type: "FIELDSET.DISABLED_CHANGE", disabled: true });
+        expect(api().disabled).toBe(true);
+        api().addValue("delta");
+        expect(api().value).toEqual(["alpha", "beta"]);
+
+        t.stop();
+    });
 });

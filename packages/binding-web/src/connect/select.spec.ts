@@ -149,4 +149,50 @@ describe("connectSelectWeb", () => {
         stop();
         container.remove();
     });
+
+    it("exposes clearTrigger, valueText, list props, translations, ids, and persistFocus", () => {
+        const collection = select.collection({
+            items: [{ value: "a", label: "Alpha" }],
+        });
+        const service = createService(select.machine, {
+            props: {
+                id: "sel-parts",
+                collection,
+                defaultValue: ["a"],
+                ids: { clearTrigger: "custom-clear" },
+                translations: { clearTriggerLabel: "Reset selection" },
+            },
+        });
+        service.start();
+
+        const api = connectSelectWeb(service, identity);
+        const clearProps = api.getClearTriggerProps();
+        expect(clearProps.id).toBe("custom-clear");
+        expect(clearProps["aria-label"]).toBe("Reset selection");
+        expect(clearProps.hidden).toBe(false);
+        (clearProps.onClick as (e: Record<string, unknown>) => void)({});
+        expect(service.context.get("value")).toEqual([]);
+
+        const valueTextProps = api.getValueTextProps();
+        expect(valueTextProps["data-part"]).toBe("value-text");
+
+        const listProps = api.getListProps();
+        expect(listProps["data-part"]).toBe("list");
+        expect(listProps.role).toBe("listbox");
+
+        const preventDefault = () => {
+            prevented = true;
+        };
+        let prevented = false;
+        const itemProps = api.getItemProps({
+            item: { value: "a", label: "Alpha" },
+            persistFocus: false,
+        });
+        (itemProps.onPointerDown as (e: Record<string, unknown>) => void)({
+            button: 0,
+            preventDefault,
+        });
+        expect(prevented).toBe(false);
+        service.stop();
+    });
 });

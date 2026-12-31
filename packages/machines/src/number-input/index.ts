@@ -19,5 +19,6 @@ export type {
     NumberInputState as State,
     NumberInputTranslations as Translations,
     ValueChangeDetails,
+    ValueChangeDetails as NumberInputValueChangeDetails,
     ValueInvalidDetails,
 } from "./number-input.types";

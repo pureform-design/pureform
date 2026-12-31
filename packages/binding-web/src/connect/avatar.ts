@@ -52,6 +52,22 @@ export function connectAvatarWeb(
     return {
         ...api,
 
+        setSrc(src: string | undefined) {
+            api.setSrc(src);
+            if (typeof document !== "undefined") {
+                const img = document.getElementById(
+                    imageId,
+                ) as HTMLImageElement | null;
+                if (img) {
+                    if (src === undefined) {
+                        img.removeAttribute("src");
+                    } else {
+                        img.src = src;
+                    }
+                }
+            }
+        },
+
         getRootProps() {
             return normalize({
                 id: rootId,

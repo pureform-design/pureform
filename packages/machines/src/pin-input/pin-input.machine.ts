@@ -12,8 +12,16 @@ const REGEX: Record<PinInputType, RegExp> = {
     alphanumeric: /^[a-zA-Z0-9]$/,
 };
 
-function isValidChar(char: string, type: PinInputType): boolean {
-    return char.length === 1 && REGEX[type].test(char);
+function isValidChar(
+    char: string,
+    type: PinInputType,
+    pattern?: string | undefined,
+): boolean {
+    if (char.length !== 1) return false;
+    if (pattern) {
+        return new RegExp(pattern).test(char);
+    }
+    return REGEX[type].test(char);
 }
 
 function normalizeValue(raw: readonly string[], count: number): string[] {
@@ -50,6 +58,8 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
             type: props.type ?? "numeric",
             otp: props.otp ?? false,
             mask: props.mask ?? false,
+            autoFocus: props.autoFocus ?? false,
+            autoSubmit: props.autoSubmit ?? false,
             blurOnComplete: props.blurOnComplete ?? false,
             selectOnFocus: props.selectOnFocus ?? false,
             placeholder: props.placeholder ?? "○",
@@ -87,6 +97,9 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
             })),
             focusedIndex: bindable<number>(() => ({
                 defaultValue: -1,
+            })),
+            fieldsetDisabled: bindable<boolean>(() => ({
+                defaultValue: false,
             })),
         };
     },
@@ -129,7 +142,12 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
         isValueComplete({ computed, prop }) {
             return computed("filledValueLength") === prop("count");
         },
+        isDisabled({ prop, context }) {
+            return prop("disabled") || context.get("fieldsetDisabled");
+        },
     },
+
+    effects: ["trackFormControl"],
 
     on: {
         "VALUE.SET": {
@@ -145,6 +163,12 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
             guard: "isNotDisabled",
             target: "focused",
             actions: ["focusFirstEmpty"],
+        },
+        "FIELDSET.DISABLED_CHANGE": {
+            actions: ["syncFieldsetDisabled"],
+        },
+        "FORM.RESET": {
+            actions: ["resetValue"],
         },
     },
 
@@ -209,12 +233,26 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
     },
 
     implementations: {
-        guards: {
-            isNotDisabled({ prop }) {
-                return !prop("disabled");
+        effects: {
+            trackFormControl({ host, send }) {
+                return host.formControl?.track({
+                    part: "hiddenInput",
+                    onFieldsetDisabledChange(disabled) {
+                        send({ type: "FIELDSET.DISABLED_CHANGE", disabled });
+                    },
+                    onReset() {
+                        send({ type: "FORM.RESET" });
+                    },
+                });
             },
-            isInteractive({ prop }) {
-                return !prop("disabled") && !prop("readOnly");
+        },
+
+        guards: {
+            isNotDisabled({ computed }) {
+                return !computed("isDisabled");
+            },
+            isInteractive({ computed, prop }) {
+                return !computed("isDisabled") && !prop("readOnly");
             },
         },
 
@@ -264,18 +302,29 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                 if (event.type !== "INPUT.CHANGE") return;
                 const count = prop("count");
                 const type = prop("type");
+                const pattern = prop("pattern");
+                const sanitize = prop("sanitizeValue");
                 const current = [...computed("normalizedValue")];
-                const raw = event.value;
 
-                if (raw === "") {
+                if (event.value === "") {
                     current[event.index] = "";
                     context.set("value", current);
                     return;
                 }
 
+                const raw = sanitize ? sanitize(event.value) : event.value;
+
+                if (raw === "") {
+                    prop("onValueInvalid")?.({
+                        value: event.value,
+                        index: event.index,
+                    });
+                    return;
+                }
+
                 if (raw.length > 1) {
                     const chars = Array.from(raw).filter((ch) =>
-                        isValidChar(ch, type),
+                        isValidChar(ch, type, pattern),
                     );
                     if (chars.length === 0) {
                         prop("onValueInvalid")?.({
@@ -306,7 +355,7 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                     return;
                 }
 
-                if (!isValidChar(raw, type)) {
+                if (!isValidChar(raw, type, pattern)) {
                     prop("onValueInvalid")?.({
                         value: raw,
                         index: event.index,
@@ -326,8 +375,13 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                 if (event.type !== "INPUT.PASTE") return;
                 const count = prop("count");
                 const type = prop("type");
-                const chars = Array.from(event.value.trim()).filter((ch) =>
-                    isValidChar(ch, type),
+                const pattern = prop("pattern");
+                const sanitize = prop("sanitizeValue");
+                const sanitized = sanitize
+                    ? sanitize(event.value)
+                    : event.value;
+                const chars = Array.from(sanitized.trim()).filter((ch) =>
+                    isValidChar(ch, type, pattern),
                 );
                 if (chars.length === 0) {
                     prop("onValueInvalid")?.({
@@ -398,6 +452,16 @@ export const machine: PinInputMachine = createMachine<PinInputSchema>({
                 if (context.get("focusedIndex") >= 0) {
                     context.set("focusedIndex", 0);
                 }
+            },
+            syncFieldsetDisabled({ context, event }) {
+                if (event.type !== "FIELDSET.DISABLED_CHANGE") return;
+                context.set("fieldsetDisabled", event.disabled);
+            },
+            resetValue({ context, prop }) {
+                context.set(
+                    "value",
+                    normalizeValue(prop("defaultValue") ?? [], prop("count")),
+                );
             },
         },
     },

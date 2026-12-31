@@ -22,7 +22,9 @@ export interface FileUploadWebApi extends fileUpload.Api {
     ) => Record<string, unknown>;
     readonly getTriggerProps: () => Record<string, unknown>;
     readonly getHiddenInputProps: () => Record<string, unknown>;
-    readonly getItemGroupProps: () => Record<string, unknown>;
+    readonly getItemGroupProps: (
+        props?: fileUpload.ItemGroupProps,
+    ) => Record<string, unknown>;
     readonly getItemProps: (
         props: fileUpload.ItemProps,
     ) => Record<string, unknown>;
@@ -305,10 +307,11 @@ export function connectFileUploadWeb(
                 },
             });
         },
-        getItemGroupProps() {
+        getItemGroupProps(props: fileUpload.ItemGroupProps = {}) {
             return normalize({
                 "data-scope": "file-upload",
                 "data-part": "item-group",
+                "data-type": props.type ?? "accepted",
                 "data-disabled": dataAttr(api.disabled),
             });
         },
@@ -366,6 +369,7 @@ export function connectFileUploadWeb(
         getItemDeleteTriggerProps(props: fileUpload.ItemProps) {
             const itemType = props.type ?? "accepted";
             return normalize({
+                id: api.getItemDeleteTriggerId(props.file),
                 type: "button",
                 disabled: api.disabled,
                 "aria-label":

@@ -5,12 +5,21 @@ export interface ValueChangeDetails {
     readonly value: string;
 }
 
+export interface VisibilityChangeDetails {
+    readonly visible: boolean;
+}
+
+export interface TextFieldTranslations {
+    readonly visibilityTrigger?: ((visible: boolean) => string) | undefined;
+}
+
 export interface ElementIds {
     readonly root?: string | undefined;
     readonly input?: string | undefined;
     readonly label?: string | undefined;
     readonly supportingText?: string | undefined;
     readonly counter?: string | undefined;
+    readonly visibilityTrigger?: string | undefined;
 }
 
 /** How the field decides it's invalid besides `invalid` and `error`: `"native"` lets the input's
@@ -54,6 +63,22 @@ export type TextFieldProps = {
     readonly counterMax?: number | undefined;
     /** A secure (password) field: the text is hidden until the visibility toggle reveals it. */
     readonly secure?: boolean | undefined;
+    /** Whether the secure field's text is visible (controlled). */
+    readonly visible?: boolean | undefined;
+    /** Initial visibility for a secure field when uncontrolled. @default false */
+    readonly defaultVisible?: boolean | undefined;
+    /** Called when visibility changes for a secure field. */
+    readonly onVisibilityChange?:
+        | ((details: VisibilityChangeDetails) => void)
+        | undefined;
+    /** When true, ensures a secure field starts masked on mount (even if `defaultVisible` is true). */
+    readonly maskedForMount?: boolean | undefined;
+    /** When true, emits password-manager ignore attributes on the input. */
+    readonly ignorePasswordManagers?: boolean | undefined;
+    /** The input's `autoComplete` attribute. Defaults to `"current-password"` when `secure` is true. */
+    readonly autoComplete?: string | undefined;
+    /** Localized labels for interactive parts. */
+    readonly translations?: TextFieldTranslations | undefined;
     /** The visibility toggle's accessible name. @default "Show password" */
     readonly revealLabel?: string | undefined;
 };
@@ -61,6 +86,7 @@ export type TextFieldProps = {
 export type ResolvedTextFieldProps = TextFieldProps & {
     readonly id: string;
     readonly defaultValue: string;
+    readonly defaultVisible: boolean;
     readonly placeholder: string;
     readonly revealLabel: string;
 };
@@ -70,6 +96,7 @@ export type TextFieldEvent =
     | { readonly type: "BLUR" }
     | { readonly type: "VALUE.SET"; readonly value: string }
     | { readonly type: "REVEALED.SET"; readonly revealed: boolean }
+    | { readonly type: "VISIBILITY.TOGGLE" }
     | { readonly type: "RESET"; readonly value: string }
     | { readonly type: "COMMIT" }
     | { readonly type: "INVALID" }
@@ -102,11 +129,12 @@ export type TextFieldHost = {
 export type TextFieldAction =
     | "setValue"
     | "setRevealed"
+    | "toggleVisible"
     | "markInteracted"
     | "clearInteracted"
     | "setValidationMessage";
 
-export type TextFieldEffect = "trackFormControl";
+export type TextFieldEffect = "trackFormControl" | "enforceMaskedForMount";
 
 export interface TextFieldSchema extends MachineSchema {
     readonly state: "idle" | "focused";
@@ -141,7 +169,11 @@ export interface TextFieldApi {
     readonly overflow: boolean;
     /** A secure field shows its text. */
     readonly revealed: boolean;
+    /** Alias of `revealed`: whether a secure field's text is visible. */
+    readonly visible: boolean;
     readonly setRevealed: (revealed: boolean) => void;
+    readonly setVisible: (visible: boolean) => void;
+    readonly toggleVisible: () => void;
     readonly setValue: (value: string) => void;
     /** Puts the value back after a form reset, and forgets the user's interaction. */
     readonly reset: (value: string) => void;

@@ -45,6 +45,8 @@ export type ButtonGroupProps = {
     readonly loopFocus?: boolean | undefined;
     /** Layout orientation for arrow-key navigation. @default "horizontal" */
     readonly orientation?: "horizontal" | "vertical" | undefined;
+    /** Whether the button group is rendered inside a toolbar (delegating roving tabindex to the toolbar). @default false */
+    readonly isWithinToolbar?: boolean | undefined;
 };
 
 export type ResolvedButtonGroupProps = ButtonGroupProps & {
@@ -57,6 +59,7 @@ export type ResolvedButtonGroupProps = ButtonGroupProps & {
     readonly rovingFocus: boolean;
     readonly loopFocus: boolean;
     readonly orientation: "horizontal" | "vertical";
+    readonly isWithinToolbar: boolean;
 };
 
 export type ButtonGroupEvent =
@@ -108,6 +111,7 @@ export interface ButtonGroupApi {
     readonly orientation: "horizontal" | "vertical";
     readonly rovingFocus: boolean;
     readonly loopFocus: boolean;
+    readonly isWithinToolbar: boolean;
     readonly focusedValue: string | null;
     readonly setValue: (value: string[]) => void;
     readonly toggleValue: (value: string, disabled?: boolean) => void;

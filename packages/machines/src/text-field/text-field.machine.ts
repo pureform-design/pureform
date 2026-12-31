@@ -16,6 +16,7 @@ export const machine: TextFieldMachine = createMachine<TextFieldSchema>({
             ...props,
             id: props.id ?? "text-field",
             defaultValue: props.defaultValue ?? "",
+            defaultVisible: props.defaultVisible ?? false,
             placeholder: props.placeholder ?? " ",
             revealLabel: props.revealLabel ?? "Show password",
         };
@@ -37,7 +38,15 @@ export const machine: TextFieldMachine = createMachine<TextFieldSchema>({
             })),
             interacted: bindable<boolean>(() => ({ defaultValue: false })),
             validationMessage: bindable<string>(() => ({ defaultValue: "" })),
-            revealed: bindable<boolean>(() => ({ defaultValue: false })),
+            revealed: bindable<boolean>(() => ({
+                defaultValue: prop("maskedForMount")
+                    ? false
+                    : prop("defaultVisible"),
+                value: prop("visible"),
+                onChange(visible) {
+                    prop("onVisibilityChange")?.({ visible });
+                },
+            })),
         };
     },
 
@@ -63,11 +72,12 @@ export const machine: TextFieldMachine = createMachine<TextFieldSchema>({
             computed("overflow"),
     },
 
-    effects: ["trackFormControl"],
+    effects: ["trackFormControl", "enforceMaskedForMount"],
 
     on: {
         "VALUE.SET": { actions: ["setValue"] },
         "REVEALED.SET": { actions: ["setRevealed"] },
+        "VISIBILITY.TOGGLE": { actions: ["toggleVisible"] },
         RESET: { actions: ["clearInteracted", "setValue"] },
         COMMIT: { actions: ["markInteracted"] },
         INVALID: { actions: ["markInteracted"] },
@@ -93,6 +103,15 @@ export const machine: TextFieldMachine = createMachine<TextFieldSchema>({
                     },
                 });
             },
+            enforceMaskedForMount({ context, prop }) {
+                if (
+                    prop("maskedForMount") &&
+                    prop("visible") === undefined &&
+                    context.get("revealed")
+                ) {
+                    context.set("revealed", false);
+                }
+            },
         },
 
         actions: {
@@ -105,6 +124,9 @@ export const machine: TextFieldMachine = createMachine<TextFieldSchema>({
             setRevealed({ context, event }) {
                 if (event.type !== "REVEALED.SET") return;
                 context.set("revealed", Boolean(event.revealed));
+            },
+            toggleVisible({ context }) {
+                context.set("revealed", !context.get("revealed"));
             },
             markInteracted({ context }) {
                 context.set("interacted", true);

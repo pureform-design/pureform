@@ -25,6 +25,7 @@ export type {
     CopyErrorDetails,
     CopyStatusDetails,
     ElementIds,
+    IndicatorProps,
     IntlTranslations,
     ResolvedClipboardProps,
 } from "./clipboard.types";

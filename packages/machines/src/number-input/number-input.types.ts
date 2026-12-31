@@ -20,6 +20,7 @@ export interface FocusChangeDetails {
 export interface NumberInputTranslations {
     readonly incrementLabel?: string | undefined;
     readonly decrementLabel?: string | undefined;
+    readonly valueText?: ((value: string) => string) | undefined;
 }
 
 export interface ElementIds {
@@ -27,6 +28,7 @@ export interface ElementIds {
     readonly label?: string | undefined;
     readonly input?: string | undefined;
     readonly control?: string | undefined;
+    readonly valueText?: string | undefined;
     readonly incrementTrigger?: string | undefined;
     readonly decrementTrigger?: string | undefined;
 }
@@ -42,11 +44,13 @@ export type NumberInputProps = {
     readonly min?: number | undefined;
     readonly max?: number | undefined;
     readonly step?: number | undefined;
+    readonly smallStep?: number | undefined;
     readonly largeStep?: number | undefined;
     readonly allowOverflow?: boolean | undefined;
     readonly clampValueOnBlur?: boolean | undefined;
     readonly allowMouseWheel?: boolean | undefined;
     readonly spinOnPress?: boolean | undefined;
+    readonly focusInputOnChange?: boolean | undefined;
     readonly disabled?: boolean | undefined;
     readonly invalid?: boolean | undefined;
     readonly required?: boolean | undefined;
@@ -57,6 +61,9 @@ export type NumberInputProps = {
     readonly pattern?: string | undefined;
     readonly translations?: NumberInputTranslations | undefined;
     readonly onValueChange?:
+        | ((details: ValueChangeDetails) => void)
+        | undefined;
+    readonly onValueCommit?:
         | ((details: ValueChangeDetails) => void)
         | undefined;
     readonly onValueInvalid?:
@@ -76,13 +83,16 @@ export type NumberInputContext = {
 export type NumberInputRefs = {
     initialValue: string;
     focusedBeforeSpin: boolean;
+    committedValue: string | null;
 };
 
 export type NumberInputState = "idle" | "focused" | "before:spin" | "spinning";
 
 export type NumberInputEvent =
+    | { type: "FOCUS" }
     | { type: "INPUT.FOCUS" }
     | { type: "INPUT.BLUR" }
+    | { type: "INPUT.COMMIT" }
     | { type: "INPUT.CHANGE"; value: string }
     | { type: "INPUT.INCREMENT"; step?: number | undefined }
     | { type: "INPUT.DECREMENT"; step?: number | undefined }
@@ -128,9 +138,11 @@ export interface NumberInputApi {
     readonly required: boolean;
     readonly value: string;
     readonly valueAsNumber: number;
+    readonly valueText: string | undefined;
     readonly min: number;
     readonly max: number;
     readonly step: number;
+    readonly smallStep: number;
     readonly largeStep: number;
     readonly isOutOfRange: boolean;
     readonly canIncrement: boolean;
@@ -141,8 +153,10 @@ export interface NumberInputApi {
     readonly labelId: string;
     readonly controlId: string;
     readonly inputId: string;
+    readonly valueTextId: string;
     readonly incrementTriggerId: string;
     readonly decrementTriggerId: string;
+    readonly focus: () => void;
     readonly setValue: (value: number | string) => void;
     readonly clearValue: () => void;
     readonly increment: (step?: number) => void;

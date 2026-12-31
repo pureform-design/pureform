@@ -20,5 +20,9 @@ export function createAvatarApi(service: Service<AvatarSchema>): AvatarApi {
         setSrcChange() {
             service.send({ type: "SRC.CHANGE" });
         },
+
+        setSrc(src: string | undefined) {
+            service.send({ type: "SRC.SET", src });
+        },
     };
 }

@@ -152,6 +152,7 @@ function stepNumber(
 
 export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     props({ props }) {
+        const step = props.step ?? defaultStepFor(props.formatOptions);
         return {
             ...props,
             id: props.id ?? "number-input",
@@ -159,12 +160,14 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             locale: props.locale ?? "en-US",
             min: props.min ?? Number.MIN_SAFE_INTEGER,
             max: props.max ?? Number.MAX_SAFE_INTEGER,
-            step: props.step ?? defaultStepFor(props.formatOptions),
+            step,
+            smallStep: props.smallStep ?? step / 10,
             largeStep: props.largeStep ?? 10,
             allowOverflow: Boolean(props.allowOverflow),
             clampValueOnBlur: props.clampValueOnBlur ?? true,
             allowMouseWheel: Boolean(props.allowMouseWheel),
             spinOnPress: props.spinOnPress ?? true,
+            focusInputOnChange: props.focusInputOnChange ?? true,
             disabled: Boolean(props.disabled),
             invalid: Boolean(props.invalid),
             required: Boolean(props.required),
@@ -181,6 +184,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
         return {
             initialValue: prop("value") ?? prop("defaultValue") ?? "",
             focusedBeforeSpin: false,
+            committedValue: null,
         };
     },
 
@@ -221,6 +225,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             guard: "isInteractive",
             actions: ["setInputValue"],
         },
+        "INPUT.COMMIT": {
+            guard: "isInteractive",
+            actions: ["clampAndFormat", "notifyCommit"],
+        },
         "INPUT.INCREMENT": {
             guard: "isInteractive",
             actions: ["increment"],
@@ -248,6 +256,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     states: {
         idle: {
             on: {
+                FOCUS: {
+                    guard: "isNotDisabled",
+                    target: "focused",
+                    actions: ["notifyFocus"],
+                },
                 "INPUT.FOCUS": {
                     target: "focused",
                     actions: ["notifyFocus"],
@@ -264,7 +277,12 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     },
                     {
                         guard: "isInteractive",
-                        actions: ["setHint", "stepByHint", "clearHint"],
+                        actions: [
+                            "setHint",
+                            "stepByHintForCommit",
+                            "clearHint",
+                            "notifyCommit",
+                        ],
                     },
                 ],
             },
@@ -274,7 +292,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             on: {
                 "INPUT.BLUR": {
                     target: "idle",
-                    actions: ["clampAndFormat", "notifyBlur"],
+                    actions: ["clampAndFormat", "notifyCommit", "notifyBlur"],
                 },
                 "INPUT.WHEEL": {
                     guard: "canWheel",
@@ -292,7 +310,12 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     },
                     {
                         guard: "isInteractive",
-                        actions: ["setHint", "stepByHint", "clearHint"],
+                        actions: [
+                            "setHint",
+                            "stepByHintForCommit",
+                            "clearHint",
+                            "notifyCommit",
+                        ],
                     },
                 ],
             },
@@ -312,16 +335,21 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     {
                         guard: "shouldReturnToFocused",
                         target: "focused",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                     {
                         target: "idle",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                 ],
                 "INPUT.BLUR": {
                     target: "idle",
-                    actions: ["clearHint", "clampAndFormat", "notifyBlur"],
+                    actions: [
+                        "clearHint",
+                        "clampAndFormat",
+                        "notifyCommit",
+                        "notifyBlur",
+                    ],
                 },
             },
         },
@@ -337,16 +365,21 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     {
                         guard: "shouldReturnToFocused",
                         target: "focused",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                     {
                         target: "idle",
-                        actions: ["clearHint"],
+                        actions: ["clearHint", "notifyCommit"],
                     },
                 ],
                 "INPUT.BLUR": {
                     target: "idle",
-                    actions: ["clearHint", "clampAndFormat", "notifyBlur"],
+                    actions: [
+                        "clearHint",
+                        "clampAndFormat",
+                        "notifyCommit",
+                        "notifyBlur",
+                    ],
                 },
             },
         },
@@ -354,6 +387,9 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
 
     implementations: {
         guards: {
+            isNotDisabled({ prop, context }) {
+                return !prop("disabled") && !context.get("fieldsetDisabled");
+            },
             isInteractive({ prop, context }) {
                 return (
                     !prop("disabled") &&
@@ -474,6 +510,35 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 const formatted = formatNumber(next, locale, formatOptions);
                 context.set("value", formatted);
+            },
+            stepByHintForCommit({ context, prop, refs, event }) {
+                const hint =
+                    event.type === "TRIGGER.PRESS_DOWN"
+                        ? event.hint
+                        : context.get("hint");
+                if (!hint) return;
+                const locale = prop("locale") ?? "en-US";
+                const formatOptions = prop("formatOptions");
+                const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
+                const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
+                const step = prop("step") ?? defaultStepFor(formatOptions);
+                const allowOverflow = Boolean(prop("allowOverflow"));
+                const current = parseNumber(
+                    context.get("value"),
+                    locale,
+                    formatOptions,
+                );
+                const next = stepNumber(
+                    current,
+                    hint === "increment" ? 1 : -1,
+                    step,
+                    min,
+                    max,
+                    allowOverflow,
+                );
+                const formatted = formatNumber(next, locale, formatOptions);
+                context.set("value", formatted);
+                refs.set("committedValue", formatted);
             },
             setInputValue({ context, event }) {
                 if (event.type === "INPUT.CHANGE") {
@@ -598,9 +663,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatted);
             },
-            clampAndFormat({ context, prop }) {
+            clampAndFormat({ context, prop, refs }) {
                 const raw = context.get("value");
                 if (raw.trim() === "") {
+                    refs.set("committedValue", "");
                     if (raw !== "") context.set("value", "");
                     return;
                 }
@@ -608,6 +674,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 const formatOptions = prop("formatOptions");
                 const parsed = parseNumber(raw, locale, formatOptions);
                 if (Number.isNaN(parsed)) {
+                    refs.set("committedValue", "");
                     context.set("value", "");
                     return;
                 }
@@ -620,6 +687,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     ? clampNumber(parsed, min, max)
                     : parsed;
                 const formatted = formatNumber(finalNum, locale, formatOptions);
+                refs.set("committedValue", formatted);
                 if (formatted !== raw) {
                     context.set("value", formatted);
                 }
@@ -636,6 +704,19 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         valueAsNumber: finalNum,
                     });
                 }
+            },
+            notifyCommit({ context, prop, refs }) {
+                const pending = refs.get("committedValue");
+                refs.set("committedValue", null);
+                const value = pending ?? context.get("value");
+                prop("onValueCommit")?.({
+                    value,
+                    valueAsNumber: parseNumber(
+                        value,
+                        prop("locale"),
+                        prop("formatOptions"),
+                    ),
+                });
             },
             notifyFocus({ context, prop }) {
                 const value = context.get("value");

@@ -40,12 +40,14 @@ export type SwitchProps = {
     readonly required?: boolean | undefined;
     /** Whether the switch is read-only. */
     readonly readOnly?: boolean | undefined;
+    /** Accessible label for the switch when no visible label is rendered. */
+    readonly label?: string | undefined;
     /** The name of the input field in a switch. */
     readonly name?: string | undefined;
     /** The id of the form that the switch belongs to. */
     readonly form?: string | undefined;
     /** The value of the switch input. @default "on" */
-    readonly value?: string | undefined;
+    readonly value?: string | number | undefined;
     /** Shared interaction source for ripples and state layers. */
     readonly interactionSource?: MutableInteractionSource | undefined;
 };
@@ -53,7 +55,7 @@ export type SwitchProps = {
 export type ResolvedSwitchProps = SwitchProps & {
     readonly id: string;
     readonly defaultChecked: boolean;
-    readonly value: string;
+    readonly value: string | number;
 };
 
 export type PressSource = "pointer" | "keyboard";

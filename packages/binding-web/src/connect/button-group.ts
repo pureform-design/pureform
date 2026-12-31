@@ -68,6 +68,7 @@ export function connectButtonGroupWeb(
                 "data-part": "root",
                 "data-orientation": api.orientation,
                 "data-disabled": dataAttr(api.disabled),
+                "data-toolbar": dataAttr(api.isWithinToolbar),
             });
         },
 
@@ -116,13 +117,19 @@ export function connectButtonGroupWeb(
                 id: state.id,
                 type: "button",
                 disabled: state.disabled,
-                tabIndex: state.disabled ? undefined : isTabbable ? 0 : -1,
+                tabIndex:
+                    state.disabled || api.isWithinToolbar
+                        ? undefined
+                        : isTabbable
+                          ? 0
+                          : -1,
                 "aria-pressed": state.pressed,
                 "data-scope": "toggle-group",
                 "data-part": "item",
                 "data-value": item.value,
                 "data-state": state.pressed ? "on" : "off",
                 "data-pressed": dataAttr(state.pressed),
+                "data-focus": dataAttr(state.focused),
                 "data-disabled": dataAttr(state.disabled),
                 "data-orientation": api.orientation,
                 onClick(event: MouseEvent) {
@@ -139,6 +146,7 @@ export function connectButtonGroupWeb(
                 onKeyDown(event: KeyboardEvent) {
                     if (
                         !api.rovingFocus ||
+                        api.isWithinToolbar ||
                         state.disabled ||
                         event.defaultPrevented
                     ) {

@@ -57,4 +57,32 @@ describe("tabs machine", () => {
         expect(createApi(service).value).toBeNull();
         service.stop();
     });
+
+    it("transitions between idle and focused states and exposes composite/focus API", () => {
+        const service = createService(machine, {
+            props: {
+                id: "tabs-focus",
+                defaultValue: "a",
+                composite: false,
+                translations: { listLabel: "Sections" },
+            },
+        });
+        service.start();
+
+        expect(service.state.get()).toBe("idle");
+        expect(createApi(service).focused).toBe(false);
+        expect(createApi(service).composite).toBe(false);
+
+        createApi(service).focus();
+        expect(service.state.get()).toBe("focused");
+        expect(createApi(service).focused).toBe(true);
+        expect(createApi(service).focusedValue).toBe("a");
+
+        service.send({ type: "TAB.BLUR" });
+        expect(service.state.get()).toBe("idle");
+        expect(createApi(service).focused).toBe(false);
+        expect(createApi(service).focusedValue).toBeNull();
+
+        service.stop();
+    });
 });

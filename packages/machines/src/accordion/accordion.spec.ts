@@ -66,4 +66,26 @@ describe("accordion machine", () => {
         expect(createApi(disabled).value).toEqual([]);
         disabled.stop();
     });
+
+    it("transitions between idle and focused FSM states on trigger focus and blur", () => {
+        const service = createService(machine, {
+            props: { id: "acc-focus" },
+        });
+        service.start();
+
+        expect(service.state.get()).toBe("idle");
+        expect(createApi(service).focused).toBe(false);
+
+        service.send({ type: "TRIGGER.FOCUS", value: "a" });
+        expect(service.state.get()).toBe("focused");
+        expect(createApi(service).focused).toBe(true);
+        expect(createApi(service).focusedValue).toBe("a");
+
+        service.send({ type: "TRIGGER.BLUR" });
+        expect(service.state.get()).toBe("idle");
+        expect(createApi(service).focused).toBe(false);
+        expect(createApi(service).focusedValue).toBeNull();
+
+        service.stop();
+    });
 });

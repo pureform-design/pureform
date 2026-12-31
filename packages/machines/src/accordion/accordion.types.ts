@@ -79,7 +79,7 @@ export type AccordionEvent =
     | { readonly type: "TRIGGER.BLUR" }
     | { readonly type: "VALUE.SET"; readonly value: readonly string[] };
 
-export type AccordionState = "idle";
+export type AccordionState = "idle" | "focused";
 
 export type AccordionAction =
     | "toggleItem"
@@ -107,6 +107,7 @@ export type AccordionService = Service<AccordionSchema>;
 export interface AccordionApi {
     readonly value: readonly string[];
     readonly focusedValue: string | null;
+    readonly focused: boolean;
     readonly multiple: boolean;
     readonly collapsible: boolean;
     readonly disabled: boolean;

@@ -21,10 +21,12 @@ export function createTabsApi(service: TabsService): TabsApi {
     return {
         value,
         focusedValue,
+        focused: service.state.matches("focused"),
         orientation: prop("orientation"),
         activationMode: prop("activationMode"),
         loopFocus: prop("loopFocus"),
         deselectable: prop("deselectable"),
+        composite: prop("composite"),
         dir: prop("dir"),
         ids: {
             root: customIds.root ?? `tabs:${id}`,
@@ -34,6 +36,21 @@ export function createTabsApi(service: TabsService): TabsApi {
                 customIds.trigger?.(val) ?? `tabs:${id}:trigger:${val}`,
             content: (val: string) =>
                 customIds.content?.(val) ?? `tabs:${id}:content:${val}`,
+        },
+        focus() {
+            const target = focusedValue ?? value;
+            if (target !== null) {
+                send({ type: "TAB.FOCUS", value: target });
+            }
+        },
+        selectNext() {
+            // DOM-backed navigation is provided by platform connectors (e.g. connectTabsWeb).
+        },
+        selectPrev() {
+            // DOM-backed navigation is provided by platform connectors (e.g. connectTabsWeb).
+        },
+        syncTabIndex() {
+            // DOM-backed tabindex sync is provided by platform connectors (e.g. connectTabsWeb).
         },
         setValue(nextValue) {
             send({ type: "VALUE.SET", value: nextValue });

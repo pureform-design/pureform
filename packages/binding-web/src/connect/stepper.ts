@@ -26,6 +26,7 @@ export interface StepperWebApi extends stepper.Api {
     ) => Record<string, unknown>;
     readonly getNextTriggerProps: () => Record<string, unknown>;
     readonly getPrevTriggerProps: () => Record<string, unknown>;
+    readonly getProgressProps: () => Record<string, unknown>;
 }
 
 const TRIGGER_SELECTOR =
@@ -267,6 +268,20 @@ export function connectStepperWeb(
                 onClick() {
                     api.goToPrevStep();
                 },
+            });
+        },
+
+        getProgressProps() {
+            return normalize({
+                role: "progressbar",
+                dir,
+                "aria-valuemin": 0,
+                "aria-valuemax": api.count,
+                "aria-valuenow": api.value,
+                "aria-valuetext": `${api.percent}%`,
+                "data-scope": "steps",
+                "data-part": "progress",
+                "data-complete": dataAttr(api.isCompleted),
             });
         },
     };

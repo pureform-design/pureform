@@ -61,7 +61,13 @@ export async function copyTextWeb(text: string): Promise<void> {
 
 export interface ClipboardWebApi extends clipboard.Api {
     readonly getRootProps: () => Record<string, unknown>;
+    readonly getLabelProps: () => Record<string, unknown>;
+    readonly getControlProps: () => Record<string, unknown>;
+    readonly getInputProps: () => Record<string, unknown>;
     readonly getTriggerProps: () => Record<string, unknown>;
+    readonly getIndicatorProps: (
+        props: clipboard.IndicatorProps,
+    ) => Record<string, unknown>;
 }
 
 /** Connects a running clipboard FSM service to Web DOM attribute/event props. */
@@ -75,6 +81,8 @@ export function connectClipboardWeb(
     const translations = service.prop("translations");
 
     const rootId = ids?.root ?? `clipboard:${id}`;
+    const labelId = ids?.label ?? `clipboard:${id}:label`;
+    const inputId = ids?.input ?? `clipboard:${id}:input`;
     const triggerId = ids?.trigger ?? `clipboard:${id}:trigger`;
 
     return {
@@ -86,6 +94,44 @@ export function connectClipboardWeb(
                 "data-scope": "clipboard",
                 "data-part": "root",
                 "data-copied": dataAttr(api.copied),
+            });
+        },
+
+        getLabelProps() {
+            return normalize({
+                id: labelId,
+                htmlFor: inputId,
+                "data-scope": "clipboard",
+                "data-part": "label",
+                "data-copied": dataAttr(api.copied),
+            });
+        },
+
+        getControlProps() {
+            return normalize({
+                "data-scope": "clipboard",
+                "data-part": "control",
+                "data-copied": dataAttr(api.copied),
+            });
+        },
+
+        getInputProps() {
+            return normalize({
+                id: inputId,
+                readOnly: true,
+                value: api.value,
+                "data-scope": "clipboard",
+                "data-part": "input",
+                "data-copied": dataAttr(api.copied),
+                "data-readonly": "",
+                onFocus(event: FocusEvent) {
+                    const target =
+                        event.currentTarget as HTMLInputElement | null;
+                    target?.select?.();
+                },
+                onCopy() {
+                    service.send({ type: "COPY.WRITTEN" });
+                },
             });
         },
 
@@ -101,6 +147,15 @@ export function connectClipboardWeb(
                     if (event.defaultPrevented) return;
                     api.copy();
                 },
+            });
+        },
+
+        getIndicatorProps(props) {
+            return normalize({
+                hidden: props.copied !== api.copied,
+                "data-scope": "clipboard",
+                "data-part": "indicator",
+                "data-copied": dataAttr(api.copied),
             });
         },
     };

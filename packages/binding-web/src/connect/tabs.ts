@@ -9,8 +9,13 @@ import { chainHandler, itemInteractionHandlers } from "./item-interaction";
 const identityNormalize: WebNormalizeProps = (props) => props;
 const disabledTabsByService = new WeakMap<object, Set<string>>();
 const pointerFocusByService = new WeakMap<object, string | null>();
+const indicatorStateByService = new WeakMap<
+    object,
+    { lastValue: string | null; hasMeasured: boolean }
+>();
 
 export interface TabsWebApi extends tabs.Api {
+    readonly indicatorRect: tabs.IndicatorRect | null;
     readonly getRootProps: () => Record<string, unknown>;
     readonly getListProps: () => Record<string, unknown>;
     readonly getTriggerProps: (
@@ -19,6 +24,7 @@ export interface TabsWebApi extends tabs.Api {
     readonly getContentProps: (
         item: tabs.ContentProps,
     ) => Record<string, unknown>;
+    readonly getIndicatorProps: () => Record<string, unknown>;
 }
 
 const TRIGGER_SELECTOR =
@@ -33,14 +39,87 @@ export function connectTabsWeb(
     const id = service.prop("id");
     const ids = service.prop("ids");
     const dir = service.prop("dir");
+    const translations = service.prop("translations");
+    const navigate = service.prop("navigate");
     const itemInteractionSource = service.prop("itemInteractionSource");
 
     const rootId = ids?.root ?? `tabs:${id}`;
     const listId = ids?.list ?? `tabs:${id}:list`;
+    const indicatorId = ids?.indicator ?? `tabs:${id}:indicator`;
     const triggerId = (value: string) =>
         ids?.trigger?.(value) ?? `tabs:${id}:trigger:${value}`;
     const contentId = (value: string) =>
         ids?.content?.(value) ?? `tabs:${id}:content:${value}`;
+
+    const getEnabledTriggers = (list: HTMLElement | null): HTMLElement[] => {
+        if (!list) return [];
+        return [...list.querySelectorAll<HTMLElement>(TRIGGER_SELECTOR)];
+    };
+
+    const getListEl = (): HTMLElement | null =>
+        typeof document !== "undefined"
+            ? document.getElementById(listId)
+            : null;
+
+    const measureIndicatorRect = (): {
+        rect: tabs.IndicatorRect | null;
+        animate: boolean;
+    } => {
+        const owner = service.refs;
+        let state = indicatorStateByService.get(owner);
+        if (!state) {
+            state = { lastValue: null, hasMeasured: false };
+            indicatorStateByService.set(owner, state);
+        }
+        if (api.value === null || typeof document === "undefined") {
+            return { rect: null, animate: false };
+        }
+        const triggerEl = document.getElementById(triggerId(api.value));
+        if (!triggerEl) {
+            return { rect: null, animate: false };
+        }
+        const rect: tabs.IndicatorRect = {
+            left: triggerEl.offsetLeft,
+            top: triggerEl.offsetTop,
+            width: triggerEl.offsetWidth,
+            height: triggerEl.offsetHeight,
+        };
+        const animate = state.hasMeasured && state.lastValue !== api.value;
+        state.hasMeasured = true;
+        state.lastValue = api.value;
+        return { rect, animate };
+    };
+
+    const selectAdjacent = (delta: 1 | -1, fromValue?: string) => {
+        const triggers = getEnabledTriggers(getListEl());
+        if (triggers.length === 0) return;
+        const baseValue = fromValue ?? api.value;
+        const currentIndex =
+            baseValue === null
+                ? -1
+                : triggers.findIndex(
+                      (el) => el.getAttribute("data-value") === baseValue,
+                  );
+        let nextIndex: number;
+        if (currentIndex === -1) {
+            nextIndex = delta === 1 ? 0 : triggers.length - 1;
+        } else {
+            const candidate = currentIndex + delta;
+            if (api.loopFocus) {
+                nextIndex = (candidate + triggers.length) % triggers.length;
+            } else {
+                nextIndex = Math.max(
+                    0,
+                    Math.min(triggers.length - 1, candidate),
+                );
+            }
+        }
+        const nextEl = triggers[nextIndex];
+        const nextValue = nextEl?.getAttribute("data-value");
+        if (nextValue != null) {
+            api.setValue(nextValue);
+        }
+    };
 
     const moveFocus = (
         list: HTMLElement | null,
@@ -48,9 +127,7 @@ export function connectTabsWeb(
         step: "next" | "prev" | "first" | "last",
     ) => {
         if (!list) return;
-        const triggers = [
-            ...list.querySelectorAll<HTMLElement>(TRIGGER_SELECTOR),
-        ];
+        const triggers = getEnabledTriggers(list);
         if (triggers.length === 0) return;
         let nextIndex: number;
         if (step === "first") {
@@ -74,8 +151,64 @@ export function connectTabsWeb(
         triggers[nextIndex]?.focus();
     };
 
+    const { rect: indicatorRect, animate: animateIndicator } =
+        measureIndicatorRect();
+
     return {
         ...api,
+        indicatorRect,
+
+        focus() {
+            if (typeof document === "undefined") {
+                api.focus();
+                return;
+            }
+            const targetValue = api.focusedValue ?? api.value;
+            const targetEl =
+                targetValue !== null
+                    ? document.getElementById(triggerId(targetValue))
+                    : null;
+            if (
+                targetEl &&
+                !targetEl.hasAttribute("disabled") &&
+                !targetEl.hasAttribute("data-disabled")
+            ) {
+                targetEl.focus();
+                return;
+            }
+            const first = getEnabledTriggers(getListEl())[0];
+            first?.focus();
+        },
+
+        selectNext(fromValue?: string) {
+            selectAdjacent(1, fromValue);
+        },
+
+        selectPrev(fromValue?: string) {
+            selectAdjacent(-1, fromValue);
+        },
+
+        syncTabIndex() {
+            const triggers = getEnabledTriggers(getListEl());
+            if (triggers.length === 0) return;
+            if (!api.composite) {
+                for (const el of triggers) {
+                    el.removeAttribute("tabindex");
+                }
+                return;
+            }
+            const activeValue = api.focusedValue ?? api.value;
+            const hasActive =
+                activeValue !== null &&
+                triggers.some(
+                    (el) => el.getAttribute("data-value") === activeValue,
+                );
+            triggers.forEach((el, index) => {
+                const val = el.getAttribute("data-value");
+                const tabbable = hasActive ? val === activeValue : index === 0;
+                el.tabIndex = tabbable ? 0 : -1;
+            });
+        },
 
         getRootProps() {
             return normalize({
@@ -93,6 +226,7 @@ export function connectTabsWeb(
                 role: "tablist",
                 dir,
                 "aria-orientation": api.orientation,
+                "aria-label": translations?.listLabel,
                 "data-scope": "tabs",
                 "data-part": "list",
                 "data-orientation": api.orientation,
@@ -166,9 +300,15 @@ export function connectTabsWeb(
 
             const onClick = chainHandler(
                 interaction.onClick as ((e: MouseEvent) => void) | undefined,
-                () => {
+                (event: MouseEvent) => {
                     pointerFocusByService.delete(owner);
                     if (state.disabled) return;
+                    const current = event.currentTarget as HTMLElement | null;
+                    const href = current?.getAttribute("href");
+                    if (href && navigate && current) {
+                        event.preventDefault();
+                        navigate({ value: item.value, node: current, href });
+                    }
                     service.send({ type: "TAB.CLICK", value: item.value });
                 },
             );
@@ -200,7 +340,7 @@ export function connectTabsWeb(
                     | ((e: KeyboardEvent) => void)
                     | undefined,
                 (event: KeyboardEvent) => {
-                    if (state.disabled) return;
+                    if (state.disabled || !api.composite) return;
                     const current = event.currentTarget as HTMLElement | null;
                     if (!current) return;
                     const list =
@@ -237,7 +377,12 @@ export function connectTabsWeb(
                 role: "tab",
                 dir,
                 disabled: state.disabled,
-                tabIndex: state.disabled ? undefined : isTabbable ? 0 : -1,
+                tabIndex:
+                    state.disabled || !api.composite
+                        ? undefined
+                        : isTabbable
+                          ? 0
+                          : -1,
                 "aria-selected": state.selected,
                 "aria-disabled": state.disabled ? true : undefined,
                 "aria-controls": contentId(item.value),
@@ -270,6 +415,34 @@ export function connectTabsWeb(
                 "data-value": item.value,
                 "data-orientation": api.orientation,
                 "data-selected": dataAttr(selected),
+            });
+        },
+
+        getIndicatorProps() {
+            const hasRect = indicatorRect !== null;
+            return normalize({
+                id: indicatorId,
+                dir,
+                "aria-hidden": true,
+                "data-scope": "tabs",
+                "data-part": "indicator",
+                "data-orientation": api.orientation,
+                hidden: !hasRect,
+                style: hasRect
+                    ? {
+                          "--left": `${indicatorRect.left}px`,
+                          "--top": `${indicatorRect.top}px`,
+                          "--width": `${indicatorRect.width}px`,
+                          "--height": `${indicatorRect.height}px`,
+                          left: `${indicatorRect.left}px`,
+                          top: `${indicatorRect.top}px`,
+                          width: `${indicatorRect.width}px`,
+                          height: `${indicatorRect.height}px`,
+                          transitionProperty: animateIndicator
+                              ? "left, top, width, height"
+                              : "none",
+                      }
+                    : undefined,
             });
         },
     };

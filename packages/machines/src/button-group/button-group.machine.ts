@@ -42,6 +42,7 @@ export const machine = createMachine<ButtonGroupSchema>({
             rovingFocus: raw.rovingFocus ?? true,
             loopFocus: raw.loopFocus ?? true,
             orientation: raw.orientation ?? "horizontal",
+            isWithinToolbar: Boolean(raw.isWithinToolbar),
         };
     },
 

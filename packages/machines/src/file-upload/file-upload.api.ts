@@ -1,5 +1,6 @@
 import { formatFileSize, normalizeAcceptAttr } from "./file-upload.machine";
 import type {
+    ClipboardDataTransfer,
     FileUploadApi,
     FileUploadService,
     ItemType,
@@ -13,21 +14,43 @@ export function connect(service: FileUploadService): FileUploadApi {
     const id = prop("id");
     const ids = prop("ids");
     const maxFiles = prop("maxFiles") ?? 1;
+    const acceptedFiles = context.get("acceptedFiles");
+    const rejectedFiles = context.get("rejectedFiles");
 
     return {
         dragging: state.matches("dragging"),
         focused: state.matches("focused"),
+        transforming: context.get("transforming"),
         disabled: Boolean(prop("disabled")),
         readOnly: Boolean(prop("readOnly")),
         required: Boolean(prop("required")),
         invalid: Boolean(prop("invalid")),
         maxFiles,
+        maxFilesReached: acceptedFiles.length >= maxFiles,
+        remainingFiles: Math.max(0, maxFiles - acceptedFiles.length),
         multiple: maxFiles > 1,
         acceptAttr: normalizeAcceptAttr(prop("accept")),
-        acceptedFiles: context.get("acceptedFiles"),
-        rejectedFiles: context.get("rejectedFiles"),
+        acceptedFiles,
+        rejectedFiles,
         setFiles(files: File[]) {
             send({ type: "FILES.SET", files });
+        },
+        setClipboardFiles(dt: ClipboardDataTransfer): boolean {
+            if (!dt) return false;
+            const files: File[] = [];
+            if (dt.items && dt.items.length > 0) {
+                for (const item of Array.from(dt.items)) {
+                    if (item.kind === "file") {
+                        const file = item.getAsFile();
+                        if (file) files.push(file);
+                    }
+                }
+            } else if (dt.files && dt.files.length > 0) {
+                files.push(...Array.from(dt.files));
+            }
+            if (files.length === 0) return false;
+            send({ type: "FILES.ADD", files });
+            return true;
         },
         resetFiles(files: File[]) {
             send({ type: "FILES.RESET", files });
@@ -69,6 +92,13 @@ export function connect(service: FileUploadService): FileUploadApi {
             return (
                 ids?.itemPreview?.(key) ??
                 `file-upload:${id}:item-preview:${key}`
+            );
+        },
+        getItemDeleteTriggerId(file: File) {
+            const key = fileKey(file);
+            return (
+                ids?.itemDeleteTrigger?.(key) ??
+                `file-upload:${id}:item-delete:${key}`
             );
         },
     };

@@ -14,6 +14,7 @@ export function createApi(service: SliderService): SliderApi {
     const max = prop("max");
     const step = prop("step");
     const minStepsBetweenThumbs = prop("minStepsBetweenThumbs");
+    const collisionBehavior = prop("thumbCollisionBehavior");
 
     const percentOf = (v: number): number =>
         max > min
@@ -21,6 +22,12 @@ export function createApi(service: SliderService): SliderApi {
             : 0;
 
     const percents = value.map(percentOf);
+
+    const getPercentValue = (percent: number): number => {
+        const clamped = Math.min(100, Math.max(0, percent));
+        const raw = min + (clamped / 100) * (max - min);
+        return snapSliderValue(raw, min, max, step);
+    };
 
     return {
         value,
@@ -32,21 +39,37 @@ export function createApi(service: SliderService): SliderApi {
         percents,
         percentOf,
         getThumbPercent: (index) => percents[index] ?? 0,
-        getPercentValue: (percent) => {
-            const clamped = Math.min(100, Math.max(0, percent));
-            const raw = min + (clamped / 100) * (max - min);
-            return snapSliderValue(raw, min, max, step);
-        },
+        getPercentValue,
         getThumbMin: (index) =>
-            thumbBounds(value, index, min, max, step, minStepsBetweenThumbs)
-                .low,
+            thumbBounds(
+                value,
+                index,
+                min,
+                max,
+                step,
+                minStepsBetweenThumbs,
+                collisionBehavior,
+            ).low,
         getThumbMax: (index) =>
-            thumbBounds(value, index, min, max, step, minStepsBetweenThumbs)
-                .high,
+            thumbBounds(
+                value,
+                index,
+                min,
+                max,
+                step,
+                minStepsBetweenThumbs,
+                collisionBehavior,
+            ).high,
         getThumbValue: (index) => value[index] ?? min,
         setValue: (next) => send({ type: "VALUE.SET", value: next }),
         setThumbValue: (index, next) =>
             send({ type: "THUMB_VALUE.SET", index, value: next }),
+        setThumbPercent: (index, percent) =>
+            send({
+                type: "THUMB_VALUE.SET",
+                index,
+                value: getPercentValue(percent),
+            }),
         increment: (index, delta) =>
             send({ type: "INCREMENT", index, step: delta }),
         decrement: (index, delta) =>

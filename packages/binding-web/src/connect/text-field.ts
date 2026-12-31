@@ -125,6 +125,12 @@ export function connectTextFieldWeb(
     const dir = service.prop("dir");
     const readOnly = Boolean(service.prop("readOnly"));
     const secure = Boolean(service.prop("secure"));
+    const ignorePasswordManagers = Boolean(
+        service.prop("ignorePasswordManagers"),
+    );
+    const autoComplete =
+        service.prop("autoComplete") ??
+        (secure ? "current-password" : undefined);
 
     const rootId = ids?.root ?? `text-field:${id}`;
     const inputId = ids?.input ?? `text-field:${id}:input`;
@@ -132,6 +138,8 @@ export function connectTextFieldWeb(
     const supportingTextId =
         ids?.supportingText ?? `text-field:${id}:supporting-text`;
     const counterId = ids?.counter ?? `text-field:${id}:counter`;
+    const visibilityTriggerId =
+        ids?.visibilityTrigger ?? `text-field:${id}:visibility-trigger`;
 
     const dataAttrs = {
         "data-disabled": dataAttr(api.disabled),
@@ -150,7 +158,16 @@ export function connectTextFieldWeb(
         form: service.prop("form"),
         defaultValue: api.value,
         placeholder: service.prop("placeholder"),
-        ...(secure ? { type: api.revealed ? "text" : "password" } : {}),
+        autoComplete,
+        ...(secure ? { type: api.visible ? "text" : "password" } : {}),
+        ...(ignorePasswordManagers
+            ? {
+                  "data-1p-ignore": "",
+                  "data-lpignore": "true",
+                  "data-bwignore": "",
+                  "data-form-type": "other",
+              }
+            : {}),
         disabled: api.disabled,
         readOnly,
         required: service.prop("required"),
@@ -243,19 +260,24 @@ export function connectTextFieldWeb(
         },
 
         getVisibilityTriggerProps() {
+            const translations = service.prop("translations");
+            const ariaLabel =
+                translations?.visibilityTrigger?.(api.visible) ??
+                service.prop("revealLabel");
             return normalize({
                 "data-scope": "text-field",
                 "data-part": "trailing-icon",
                 ...dataAttrs,
+                id: visibilityTriggerId,
                 type: "button",
                 dir,
                 disabled: api.disabled,
-                "aria-label": service.prop("revealLabel"),
-                "aria-pressed": api.revealed,
+                "aria-label": ariaLabel,
+                "aria-pressed": api.visible,
                 "aria-controls": inputId,
                 onClick() {
                     if (api.disabled) return;
-                    api.setRevealed(!api.revealed);
+                    api.toggleVisible();
                 },
             });
         },

@@ -98,10 +98,56 @@ describe("text-field machine (platform-agnostic FSM)", () => {
     });
 
     it("toggles password reveal state", () => {
-        const { api, stop } = start({ secure: true });
-        expect(api().revealed).toBe(false);
+        const onVisibilityChange = vi.fn();
+        const { api, stop } = start({
+            secure: true,
+            defaultVisible: true,
+            onVisibilityChange,
+        });
+        expect(api().revealed).toBe(true);
+        expect(api().visible).toBe(true);
+        api().toggleVisible();
+        expect(api().visible).toBe(false);
+        expect(onVisibilityChange).toHaveBeenCalledExactlyOnceWith({
+            visible: false,
+        });
         api().setRevealed(true);
         expect(api().revealed).toBe(true);
+        expect(onVisibilityChange).toHaveBeenLastCalledWith({ visible: true });
         stop();
+    });
+
+    it("supports controlled visible and maskedForMount", () => {
+        const onVisibilityChange = vi.fn();
+        const controlled = start({
+            secure: true,
+            visible: false,
+            onVisibilityChange,
+        });
+        controlled.api().toggleVisible();
+        expect(onVisibilityChange).toHaveBeenCalledExactlyOnceWith({
+            visible: true,
+        });
+        expect(controlled.api().visible).toBe(false);
+        controlled.update({
+            secure: true,
+            visible: true,
+            onVisibilityChange,
+        });
+        expect(controlled.api().visible).toBe(true);
+        controlled.stop();
+
+        const masked = start({
+            secure: true,
+            defaultVisible: true,
+            maskedForMount: true,
+        });
+        expect(masked.api().visible).toBe(false);
+        masked.api().toggleVisible();
+        expect(masked.api().visible).toBe(true);
+        masked.service.stop();
+        masked.service.start();
+        expect(masked.api().visible).toBe(false);
+        masked.stop();
     });
 });

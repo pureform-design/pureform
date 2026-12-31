@@ -16,6 +16,10 @@ export type FileRejection = {
 
 export type ItemType = "accepted" | "rejected";
 
+export type ItemGroupProps = {
+    readonly type?: ItemType | undefined;
+};
+
 export type ItemProps = {
     readonly file: File;
     readonly type?: ItemType | undefined;
@@ -70,6 +74,7 @@ export type ElementIds = {
     readonly itemName?: ((id: string) => string) | undefined;
     readonly itemSizeText?: ((id: string) => string) | undefined;
     readonly itemPreview?: ((id: string) => string) | undefined;
+    readonly itemDeleteTrigger?: ((id: string) => string) | undefined;
 };
 
 export type FileUploadProps = {
@@ -95,6 +100,7 @@ export type FileUploadProps = {
     readonly validate?:
         | ((file: File, details: FileValidateDetails) => FileError[] | null)
         | undefined;
+    readonly transformFiles?: ((files: File[]) => Promise<File[]>) | undefined;
     readonly translations?: FileUploadTranslations | undefined;
     readonly onFileChange?: ((details: FileChangeDetails) => void) | undefined;
     readonly onFileAccept?: ((details: FileAcceptDetails) => void) | undefined;
@@ -104,11 +110,15 @@ export type FileUploadProps = {
 export type FileUploadContext = {
     acceptedFiles: File[];
     rejectedFiles: FileRejection[];
+    transforming: boolean;
 };
 
 export type FileUploadRefs = {
     initialFiles: File[];
     onDispose: (() => void) | null;
+    transformGeneration: number;
+    pendingTransforms: number;
+    transformChain: Promise<void> | null;
 };
 
 export type FileUploadState = "idle" | "focused" | "dragging";
@@ -117,6 +127,13 @@ export type FileUploadEvent =
     | { type: "FILES.SET"; files: File[] }
     | { type: "FILES.RESET"; files: File[] }
     | { type: "FILES.ADD"; files: File[] }
+    | {
+          type: "FILES.TRANSFORM.COMPLETE";
+          files: File[];
+          mode: "add" | "set";
+          generation: number;
+      }
+    | { type: "FILES.TRANSFORM.ERROR"; generation: number }
     | { type: "FILES.CLEAR" }
     | { type: "REJECTED_FILES.CLEAR" }
     | { type: "FILE.DELETE"; file: File; itemType?: ItemType | undefined }
@@ -140,19 +157,33 @@ export interface FileUploadSchema extends MachineSchema {
 export type FileUploadMachine = Machine<FileUploadSchema>;
 export type FileUploadService = Service<FileUploadSchema>;
 
+export interface ClipboardDataTransferItem {
+    readonly kind: string;
+    getAsFile(): File | null;
+}
+
+export interface ClipboardDataTransfer {
+    readonly items?: ArrayLike<ClipboardDataTransferItem> | null | undefined;
+    readonly files?: ArrayLike<File> | null | undefined;
+}
+
 export interface FileUploadApi {
     readonly dragging: boolean;
     readonly focused: boolean;
+    readonly transforming: boolean;
     readonly disabled: boolean;
     readonly readOnly: boolean;
     readonly required: boolean;
     readonly invalid: boolean;
     readonly maxFiles: number;
+    readonly maxFilesReached: boolean;
+    readonly remainingFiles: number;
     readonly multiple: boolean;
     readonly acceptAttr: string | undefined;
     readonly acceptedFiles: File[];
     readonly rejectedFiles: FileRejection[];
     readonly setFiles: (files: File[]) => void;
+    readonly setClipboardFiles: (dt: ClipboardDataTransfer) => boolean;
     readonly resetFiles: (files: File[]) => void;
     readonly clearFiles: () => void;
     readonly clearRejectedFiles: () => void;
@@ -168,4 +199,5 @@ export interface FileUploadApi {
     readonly getItemNameId: (file: File) => string;
     readonly getItemSizeTextId: (file: File) => string;
     readonly getItemPreviewId: (file: File) => string;
+    readonly getItemDeleteTriggerId: (file: File) => string;
 }

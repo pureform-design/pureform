@@ -1,6 +1,6 @@
 // Web DOM connector for the pure @pureform/machines/rating-group state machine.
 
-import { dataAttr } from "@pureform/fsm-web";
+import { dataAttr, trackFormControl } from "@pureform/fsm-web";
 import * as ratingGroup from "@pureform/machines/rating-group";
 
 import type { WebNormalizeProps } from "./button";
@@ -15,6 +15,93 @@ export interface RatingGroupWebApi extends ratingGroup.Api {
     readonly getItemProps: (
         item: ratingGroup.ItemProps,
     ) => Record<string, unknown>;
+}
+
+interface RatingGroupDomController {
+    service: ratingGroup.Service;
+    hiddenInputEl: HTMLInputElement | null;
+    stopFormControl: (() => void) | null;
+    autoFocused: boolean;
+    readonly itemRefs: Map<number, (el: HTMLElement | null) => void>;
+    readonly setHiddenInputEl: (el: HTMLInputElement | null) => void;
+    readonly getItemRef: (
+        index: number,
+        isActive: boolean,
+    ) => (el: HTMLElement | null) => void;
+}
+
+const controllers = new WeakMap<object, RatingGroupDomController>();
+
+function getController(service: ratingGroup.Service): RatingGroupDomController {
+    const key = (service as { readonly refs?: object }).refs ?? service;
+    let ctrl = controllers.get(key);
+    if (ctrl) {
+        ctrl.service = service;
+        return ctrl;
+    }
+
+    const cleanupForm = () => {
+        ctrl?.stopFormControl?.();
+        if (ctrl) ctrl.stopFormControl = null;
+    };
+
+    const activeIndexByRef = new Map<number, boolean>();
+
+    ctrl = {
+        service,
+        hiddenInputEl: null,
+        stopFormControl: null,
+        autoFocused: false,
+        itemRefs: new Map(),
+        setHiddenInputEl(el) {
+            if (ctrl!.hiddenInputEl === el) return;
+            cleanupForm();
+            ctrl!.hiddenInputEl = el;
+            if (el) {
+                ctrl!.stopFormControl = trackFormControl(el, {
+                    onFieldsetDisabledChange(disabled) {
+                        ctrl!.service.send({
+                            type: "FIELDSET.DISABLED_CHANGE",
+                            disabled,
+                        });
+                    },
+                    onFormReset() {
+                        ctrl!.service.send({ type: "FORM.RESET" });
+                    },
+                });
+            }
+        },
+        getItemRef(index, isActive) {
+            activeIndexByRef.set(index, isActive);
+            let ref = ctrl!.itemRefs.get(index);
+            if (!ref) {
+                ref = (el: HTMLElement | null) => {
+                    if (
+                        !el ||
+                        ctrl!.autoFocused ||
+                        !activeIndexByRef.get(index) ||
+                        !ctrl!.service.prop("autoFocus") ||
+                        ctrl!.service.computed("isDisabled")
+                    ) {
+                        return;
+                    }
+                    ctrl!.autoFocused = true;
+                    if (el.isConnected) {
+                        el.focus();
+                    } else {
+                        queueMicrotask(() => {
+                            if (el.isConnected) el.focus();
+                        });
+                    }
+                };
+                ctrl!.itemRefs.set(index, ref);
+            }
+            return ref;
+        },
+    };
+
+    controllers.set(key, ctrl);
+    return ctrl;
 }
 
 const visuallyHiddenStyle = {
@@ -36,6 +123,7 @@ export function connectRatingGroupWeb(
     normalize: WebNormalizeProps = identityNormalize,
 ): RatingGroupWebApi {
     const api = ratingGroup.createApi(service);
+    const ctrl = getController(service);
     const dir = service.prop("dir");
     const name = service.prop("name");
     const form = service.prop("form");
@@ -85,6 +173,7 @@ export function connectRatingGroupWeb(
                 "data-scope": "rating-group",
                 "data-part": "root",
                 "data-disabled": dataAttr(api.disabled),
+                "data-invalid": dataAttr(api.invalid),
                 "data-readonly": dataAttr(api.readOnly),
             });
         },
@@ -97,6 +186,7 @@ export function connectRatingGroupWeb(
                 "data-scope": "rating-group",
                 "data-part": "label",
                 "data-disabled": dataAttr(api.disabled),
+                "data-invalid": dataAttr(api.invalid),
                 "data-readonly": dataAttr(api.readOnly),
                 onClick(event: MouseEvent) {
                     if (!api.interactive) return;
@@ -115,9 +205,11 @@ export function connectRatingGroupWeb(
                 "aria-labelledby": labelId,
                 "aria-readonly": api.readOnly ? true : undefined,
                 "aria-disabled": api.disabled ? true : undefined,
+                "aria-invalid": api.invalid ? true : undefined,
                 "data-scope": "rating-group",
                 "data-part": "control",
                 "data-disabled": dataAttr(api.disabled),
+                "data-invalid": dataAttr(api.invalid),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-hover": dataAttr(api.hovering),
                 onPointerLeave() {
@@ -129,6 +221,7 @@ export function connectRatingGroupWeb(
 
         getHiddenInputProps() {
             return normalize({
+                ref: ctrl.setHiddenInputEl,
                 id: hiddenInputId,
                 type: "text",
                 hidden: true,
@@ -140,6 +233,7 @@ export function connectRatingGroupWeb(
                 value: api.value,
                 tabIndex: -1,
                 "aria-hidden": true,
+                "aria-invalid": api.invalid ? true : undefined,
                 style: visuallyHiddenStyle,
             });
         },
@@ -150,6 +244,7 @@ export function connectRatingGroupWeb(
             const valueText = api.translations.ratingValueText(item.index);
 
             return normalize({
+                ref: ctrl.getItemRef(item.index, isTabbable),
                 id: itemId(item.index),
                 role: "radio",
                 dir,
@@ -166,6 +261,7 @@ export function connectRatingGroupWeb(
                 "data-checked": dataAttr(state.checked),
                 "data-half": dataAttr(state.half),
                 "data-disabled": dataAttr(api.disabled),
+                "data-invalid": dataAttr(api.invalid),
                 "data-readonly": dataAttr(api.readOnly),
                 onPointerMove(event: PointerEvent) {
                     if (!api.interactive || event.pointerType === "touch") {

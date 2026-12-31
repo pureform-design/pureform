@@ -29,6 +29,7 @@ export function connectSwitchWeb(
     const id = service.prop("id");
     const ids = service.prop("ids");
     const dir = service.prop("dir");
+    const label = service.prop("label");
     const name = service.prop("name");
     const form = service.prop("form");
     const value = service.prop("value");
@@ -120,10 +121,11 @@ export function connectSwitchWeb(
                 role: "switch",
                 name,
                 form,
-                value,
+                value: value !== undefined ? String(value) : undefined,
                 disabled: api.disabled,
                 required: api.required,
                 defaultChecked: api.checked,
+                "aria-label": label,
                 "aria-invalid": api.invalid ? true : undefined,
                 "aria-required": api.required ? true : undefined,
                 "aria-readonly": api.readOnly ? true : undefined,

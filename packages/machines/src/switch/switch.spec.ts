@@ -114,4 +114,18 @@ describe("switch machine", () => {
 
         service.stop();
     });
+
+    it("accepts label and numeric value props", () => {
+        const service = createService(machine, {
+            props: {
+                id: "sw-num",
+                label: "Enable alerts",
+                value: 1,
+            },
+        });
+        service.start();
+        expect(service.prop("label")).toBe("Enable alerts");
+        expect(service.prop("value")).toBe(1);
+        service.stop();
+    });
 });

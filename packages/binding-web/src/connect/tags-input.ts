@@ -2,7 +2,7 @@
 // Zero Zag imports.
 
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
-import { dataAttr } from "@pureform/fsm-web";
+import { dataAttr, trackFormControl } from "@pureform/fsm-web";
 import { createApi } from "@pureform/machines/tags-input";
 import type {
     ChipProps,
@@ -16,6 +16,7 @@ import {
     endItemInteractions,
     itemInteractionHandlers,
 } from "./item-interaction";
+import { registerOverlayLayer } from "./overlay-dom";
 
 export interface TagsInputWebOptions {
     readonly itemInteractionSource?:
@@ -30,48 +31,232 @@ export interface TagsInputWebApi extends TagsInputApi {
     getContainerProps(): Record<string, unknown>;
     getInputProps(): Record<string, unknown>;
     getHiddenInputProps(): Record<string, unknown>;
+    getClearTriggerProps(): Record<string, unknown>;
     getChipItemProps(props: ChipProps): Record<string, unknown>;
     getChipProps(props: ChipProps): Record<string, unknown>;
+    getItemInputProps(props: ChipProps): Record<string, unknown>;
     getChipLabelProps(props: ChipProps): Record<string, unknown>;
     getChipRemoveProps(props: ChipProps): Record<string, unknown>;
     getChipDecorationProps(): Record<string, unknown>;
 }
 
 interface TagsInputDomState {
+    service: TagsInputService;
     rootEl: HTMLElement | null;
     inputEl: HTMLInputElement | null;
+    autoFocusedEl: HTMLInputElement | null;
     hoveredTagId: string | null;
     hoveredSource: MutableInteractionSource | undefined;
+    stopFormControl: (() => void) | null;
+    stopOverlayLayer: (() => void) | null;
+    liveRegionEl: HTMLElement | null;
+    initializedAnnouncements: boolean;
+    prevValue: readonly string[];
+    prevHighlightedTagId: string | null;
+    focusedEditId: string | null;
     readonly rootRef: (el: HTMLElement | null) => void;
     readonly inputRef: (el: HTMLInputElement | null) => void;
+    readonly cleanupOverlay: () => void;
+    readonly cleanupLiveRegion: () => void;
+    readonly announce: (message: string) => void;
 }
 
 const domByService = new WeakMap<object, TagsInputDomState>();
 
-function getDomState(service: object): TagsInputDomState {
-    const key = (service as { readonly refs?: object }).refs ?? service;
+function createLiveRegion(doc: Document): HTMLElement {
+    const el = doc.createElement("div");
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.setAttribute("aria-atomic", "true");
+    el.setAttribute("data-scope", "tags-input");
+    el.setAttribute("data-part", "live-region");
+    el.style.position = "absolute";
+    el.style.width = "1px";
+    el.style.height = "1px";
+    el.style.overflow = "hidden";
+    el.style.clip = "rect(0 0 0 0)";
+    el.style.whiteSpace = "nowrap";
+    el.style.border = "0";
+    el.style.padding = "0";
+    el.style.margin = "-1px";
+    doc.body?.appendChild(el);
+    return el;
+}
+
+function getDomState(service: TagsInputService): TagsInputDomState {
+    const key = service.refs as object;
     let state = domByService.get(key);
     if (!state) {
+        const cleanupFormControl = () => {
+            entry.stopFormControl?.();
+            entry.stopFormControl = null;
+        };
+        const cleanupOverlay = () => {
+            entry.stopOverlayLayer?.();
+            entry.stopOverlayLayer = null;
+        };
+        const cleanupLiveRegion = () => {
+            entry.liveRegionEl?.remove();
+            entry.liveRegionEl = null;
+        };
         const entry: TagsInputDomState = {
+            service,
             rootEl: null,
             inputEl: null,
+            autoFocusedEl: null,
             hoveredTagId: null,
             hoveredSource: undefined,
+            stopFormControl: null,
+            stopOverlayLayer: null,
+            liveRegionEl: null,
+            initializedAnnouncements: false,
+            prevValue: [],
+            prevHighlightedTagId: null,
+            focusedEditId: null,
+            cleanupOverlay,
+            cleanupLiveRegion,
+            announce(message: string) {
+                if (!message) return;
+                const doc =
+                    entry.rootEl?.ownerDocument ?? entry.inputEl?.ownerDocument;
+                if (!doc) return;
+                if (!entry.liveRegionEl || !entry.liveRegionEl.isConnected) {
+                    entry.liveRegionEl = createLiveRegion(doc);
+                }
+                entry.liveRegionEl.textContent = "";
+                entry.liveRegionEl.textContent = message;
+            },
             rootRef(el: HTMLElement | null) {
                 entry.rootEl = el;
                 if (el === null) {
+                    cleanupOverlay();
+                    cleanupLiveRegion();
                     syncHighlightHover(entry, null, undefined);
                     endItemInteractions(service);
                 }
             },
             inputRef(el: HTMLInputElement | null) {
+                if (entry.inputEl === el) return;
+                cleanupFormControl();
                 entry.inputEl = el;
+                if (el) {
+                    entry.stopFormControl = trackFormControl(el, {
+                        onFieldsetDisabledChange(disabled) {
+                            const svc = entry.service;
+                            svc.send({
+                                type: "FIELDSET.DISABLED_CHANGE",
+                                disabled,
+                            });
+                            if (
+                                svc.context.get("fieldsetDisabled") !== disabled
+                            ) {
+                                setTimeout(() => {
+                                    entry.service.send({
+                                        type: "FIELDSET.DISABLED_CHANGE",
+                                        disabled,
+                                    });
+                                }, 0);
+                            }
+                        },
+                        onFormReset() {
+                            entry.service.send({ type: "FORM.RESET" });
+                        },
+                    });
+                    if (
+                        entry.service.prop("autoFocus") &&
+                        !entry.service.prop("disabled") &&
+                        !entry.service.context.get("fieldsetDisabled") &&
+                        entry.autoFocusedEl !== el
+                    ) {
+                        entry.autoFocusedEl = el;
+                        if (el.isConnected) {
+                            el.focus();
+                        } else {
+                            queueMicrotask(() => {
+                                if (entry.inputEl === el && el.isConnected) {
+                                    el.focus();
+                                }
+                            });
+                        }
+                    }
+                } else {
+                    entry.autoFocusedEl = null;
+                }
             },
         };
         state = entry;
         domByService.set(key, state);
+    } else {
+        state.service = service;
     }
     return state;
+}
+
+function syncAnnouncements(
+    dom: TagsInputDomState,
+    api: TagsInputApi,
+    service: TagsInputService,
+): void {
+    const translations = service.prop("translations");
+    if (!dom.initializedAnnouncements) {
+        dom.initializedAnnouncements = true;
+        dom.prevValue = [...api.value];
+        dom.prevHighlightedTagId = api.highlightedTagId;
+        return;
+    }
+
+    const prev = dom.prevValue;
+    const next = api.value;
+    if (prev.length !== next.length || prev.some((v, i) => v !== next[i])) {
+        if (next.length === prev.length + 1) {
+            const added = next[next.length - 1]!;
+            dom.announce(
+                translations?.tagAdded?.(added) ?? `Added tag ${added}`,
+            );
+        } else if (next.length > prev.length + 1) {
+            const addedItems = [...next.slice(prev.length)];
+            dom.announce(
+                translations?.tagsPasted?.(addedItems) ??
+                    `Pasted ${addedItems.length} tags`,
+            );
+        } else if (next.length === 0 && prev.length > 0) {
+            dom.announce(translations?.noTagsSelected ?? "No tags selected");
+        } else if (next.length === prev.length - 1) {
+            const removed =
+                prev.find((v, i) => next[i] !== v) ?? prev[prev.length - 1]!;
+            dom.announce(
+                translations?.tagDeleted?.(removed) ?? `Deleted tag ${removed}`,
+            );
+        } else if (next.length === prev.length) {
+            const updatedIdx = next.findIndex((v, i) => v !== prev[i]);
+            if (updatedIdx !== -1) {
+                const updated = next[updatedIdx]!;
+                dom.announce(
+                    translations?.tagUpdated?.(updated) ??
+                        `Updated tag to ${updated}`,
+                );
+            }
+        }
+        dom.prevValue = [...next];
+    }
+
+    if (dom.prevHighlightedTagId !== api.highlightedTagId) {
+        dom.prevHighlightedTagId = api.highlightedTagId;
+        if (api.highlightedTagId !== null) {
+            const idx = api.value.findIndex(
+                (v, i) =>
+                    api.ids.item({ value: v, index: i }) ===
+                    api.highlightedTagId,
+            );
+            if (idx !== -1) {
+                const selected = api.value[idx]!;
+                dom.announce(
+                    translations?.tagSelected?.(selected) ??
+                        `Selected tag ${selected}`,
+                );
+            }
+        }
+    }
 }
 
 function syncHighlightHover(
@@ -103,12 +288,42 @@ export function connectTagsInputWeb(
     const api = createApi(service);
     const dom = getDomState(service);
     const getSource = options?.itemInteractionSource;
+    const translations = service.prop("translations");
 
     syncHighlightHover(
         dom,
         api.disabled ? null : api.highlightedTagId,
         getSource,
     );
+    syncAnnouncements(dom, api, service);
+
+    if (api.focused && dom.rootEl) {
+        if (!dom.stopOverlayLayer) {
+            const doc = dom.rootEl.ownerDocument;
+            dom.stopOverlayLayer = registerOverlayLayer(doc, {
+                getContent: () => dom.rootEl,
+                getPersistentElements: () =>
+                    dom.service.prop("persistentElements"),
+                closeOnEscape: () => false,
+                closeOnInteractOutside: () => true,
+                onPointerDownOutside: (event) =>
+                    dom.service.prop("onPointerDownOutside")?.(event),
+                onFocusOutside: (event) =>
+                    dom.service.prop("onFocusOutside")?.(event),
+                onInteractOutside: (event) =>
+                    dom.service.prop("onInteractOutside")?.(event),
+                onRequestDismiss: (event) =>
+                    dom.service.prop("onRequestDismiss")?.(event),
+                onDismiss: () => dom.service.send({ type: "ROOT.BLUR" }),
+            });
+        }
+    } else if (dom.stopOverlayLayer) {
+        dom.cleanupOverlay();
+    }
+
+    if (!api.editing) {
+        dom.focusedEditId = null;
+    }
 
     const commonData = {
         "data-disabled": dataAttr(api.disabled),
@@ -136,6 +351,14 @@ export function connectTagsInputWeb(
 
     return {
         ...api,
+
+        focus() {
+            if (dom.inputEl) {
+                dom.inputEl.focus();
+            } else {
+                api.focus();
+            }
+        },
 
         getRootProps() {
             return normalize({
@@ -182,6 +405,7 @@ export function connectTagsInputWeb(
                 "aria-required": api.required ? "true" : undefined,
                 maxLength: api.maxLength,
                 "aria-invalid": api.invalid ? "true" : undefined,
+                "aria-label": translations?.inputLabel?.(api.count),
                 "data-scope": "tags-input",
                 "data-part": "input",
                 ...commonData,
@@ -304,6 +528,30 @@ export function connectTagsInputWeb(
             });
         },
 
+        getClearTriggerProps() {
+            const triggerDisabled = api.disabled || api.readOnly;
+            return normalize({
+                id: api.ids.clearBtn,
+                type: "button",
+                dir: api.dir,
+                hidden: api.empty,
+                disabled: triggerDisabled,
+                "aria-label":
+                    translations?.clearTriggerLabel ?? "Clear all tags",
+                "data-scope": "tags-input",
+                "data-part": "clear-trigger",
+                ...commonData,
+                onPointerDown(event: PointerEvent) {
+                    event.preventDefault();
+                },
+                onClick() {
+                    if (triggerDisabled) return;
+                    api.clearValue();
+                    dom.inputEl?.focus();
+                },
+            });
+        },
+
         getChipItemProps(props: ChipProps) {
             const state = api.getItemState(props);
             return normalize({
@@ -347,6 +595,64 @@ export function connectTagsInputWeb(
                         id: state.id,
                         value: props.value,
                     });
+                },
+            });
+        },
+
+        getItemInputProps(props: ChipProps) {
+            const state = api.getItemState(props);
+            return normalize({
+                id: api.ids.itemInput(props),
+                type: "text",
+                dir: api.dir,
+                tabIndex: -1,
+                hidden: !state.editing,
+                value: state.editing ? api.editedTagValue : props.value,
+                disabled: state.disabled,
+                readOnly: api.readOnly,
+                "aria-label": translations?.tagEdited?.(props.value),
+                "data-scope": "tags-input",
+                "data-part": "item-input",
+                "data-value": props.value,
+                "data-disabled": dataAttr(state.disabled),
+                "data-editing": dataAttr(state.editing),
+                ref(el: HTMLInputElement | null) {
+                    if (el && state.editing && dom.focusedEditId !== state.id) {
+                        dom.focusedEditId = state.id;
+                        el.focus();
+                        el.select();
+                    }
+                },
+                onInput(event: InputEvent) {
+                    const target = event.currentTarget as HTMLInputElement;
+                    service.send({
+                        type: "TAG.INPUT.CHANGE",
+                        value: target.value,
+                    });
+                },
+                onChange(event: { currentTarget: HTMLInputElement }) {
+                    service.send({
+                        type: "TAG.INPUT.CHANGE",
+                        value: event.currentTarget.value,
+                    });
+                },
+                onKeyDown(event: KeyboardEvent) {
+                    if (event.isComposing) return;
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        service.send({ type: "TAG.INPUT.COMMIT" });
+                        dom.inputEl?.focus();
+                    } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        service.send({ type: "TAG.INPUT.CANCEL" });
+                        dom.inputEl?.focus();
+                    }
+                },
+                onBlur(event: FocusEvent) {
+                    const related = event.relatedTarget as Node | null;
+                    if (related && dom.rootEl?.contains(related)) {
+                        service.send({ type: "TAG.INPUT.COMMIT" });
+                    }
                 },
             });
         },

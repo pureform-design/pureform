@@ -86,6 +86,8 @@ export interface SliderBehaviorProps<
     readonly largeStep?: number | undefined;
     /** A range's least distance between its thumbs, in steps. @default 0 @control */
     readonly minStepsBetweenThumbs?: number | undefined;
+    /** How range thumbs behave when dragged past each other. @default "none" @control */
+    readonly thumbCollisionBehavior?: "none" | "push" | "swap" | undefined;
     /** The active track runs from the middle of the range to the value (M3's centered slider). @control */
     readonly centered?: boolean | undefined;
     /** Stop indicators: one at every step (`true`), or at the given values. */
@@ -128,6 +130,7 @@ export const SLIDER_ROOT_PROPS = [
     "step",
     "largeStep",
     "minStepsBetweenThumbs",
+    "thumbCollisionBehavior",
     "centered",
     "stops",
     "valueIndicator",

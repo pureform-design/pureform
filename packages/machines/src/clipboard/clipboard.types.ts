@@ -17,6 +17,12 @@ export interface IntlTranslations {
 export interface ElementIds {
     readonly root?: string | undefined;
     readonly trigger?: string | undefined;
+    readonly input?: string | undefined;
+    readonly label?: string | undefined;
+}
+
+export interface IndicatorProps {
+    readonly copied: boolean;
 }
 
 export type ClipboardProps = {
@@ -74,7 +80,13 @@ export type ClipboardHost = {
     readonly timer?: Timer;
 };
 
-export type ClipboardPart = "root" | "trigger";
+export type ClipboardPart =
+    | "root"
+    | "control"
+    | "trigger"
+    | "indicator"
+    | "input"
+    | "label";
 
 export type ClipboardAction =
     | "performCopy"

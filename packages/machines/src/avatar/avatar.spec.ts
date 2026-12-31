@@ -31,6 +31,17 @@ describe("avatar machine", () => {
         expect(createApi(service).loaded).toBe(false);
         expect(onStatusChange).toHaveBeenLastCalledWith({ status: "error" });
 
+        createApi(service).setSrc("https://example.com/avatar.png");
+        expect(createApi(service).status).toBe("loading");
+        expect(createApi(service).loaded).toBe(false);
+
+        createApi(service).setLoaded();
+        expect(createApi(service).status).toBe("loaded");
+
+        createApi(service).setSrc(undefined);
+        expect(createApi(service).status).toBe("loading");
+        expect(createApi(service).loaded).toBe(false);
+
         service.stop();
     });
 });

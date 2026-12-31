@@ -23,7 +23,13 @@ import {
 import type { PinInputWebApi } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as pinInput from "@pureform/machines/pin-input";
-import { type ElementType, type ReactNode, useId, useState } from "react";
+import {
+    type ElementType,
+    type ReactNode,
+    useCallback,
+    useId,
+    useState,
+} from "react";
 
 import { useControllable } from "../controllable";
 import { renderErrorSupportingText } from "../error-supporting-text";
@@ -86,6 +92,17 @@ function Root(props: CodeFieldRootProps): ReactNode {
         ...value.machineProps,
     } as pinInput.PinInputProps);
     const api = connectPinInputWeb(service);
+    const hiddenInputProps = api.getHiddenInputProps();
+    const connectorHiddenRef = hiddenInputProps.ref as
+        | ((el: HTMLInputElement | null) => void)
+        | undefined;
+    const setHiddenInput = useCallback(
+        (el: HTMLInputElement | null) => {
+            setHidden(el);
+            connectorHiddenRef?.(el);
+        },
+        [connectorHiddenRef],
+    );
     const scope = useComponent(codeFieldAnatomy, {
         selection: codeFieldSelection(props),
         testId: props.testId,
@@ -103,10 +120,7 @@ function Root(props: CodeFieldRootProps): ReactNode {
                     children: (
                         <>
                             {children}
-                            <input
-                                {...api.getHiddenInputProps()}
-                                ref={setHidden}
-                            />
+                            <input {...hiddenInputProps} ref={setHiddenInput} />
                         </>
                     ),
                 },
