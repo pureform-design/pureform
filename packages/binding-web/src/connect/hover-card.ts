@@ -13,6 +13,8 @@ import { connect as createHoverCardApi } from "@pureform/machines/hover-card";
 import type { OverlayPlacement } from "./overlay-dom";
 import {
     getArrowTipStyle,
+    isNodeInDismissableBranch,
+    isTargetInPersistentElements,
     registerOverlayLayer,
     trackFloatingPosition,
 } from "./overlay-dom";
@@ -173,7 +175,7 @@ function getController(service: HoverCardService): HoverCardController {
             ctrl!.arrowEl = el;
             const state = ctrl!.service.state.get();
             if (el && (state === "open" || state === "closing")) {
-                ctrl!.reposition();
+                startPositioning(positioningOverrides);
             }
         },
         isInside(target) {
@@ -182,6 +184,23 @@ function getController(service: HoverCardService): HoverCardController {
             if (ctrl!.triggerEl?.contains(target)) return true;
             for (const el of ctrl!.triggerEls.values()) {
                 if (el.contains(target)) return true;
+            }
+            const doc =
+                target.ownerDocument ??
+                ctrl!.contentEl?.ownerDocument ??
+                ctrl!.triggerEl?.ownerDocument ??
+                null;
+            if (doc) {
+                if (isNodeInDismissableBranch(doc, target)) return true;
+                if (
+                    isTargetInPersistentElements(
+                        doc,
+                        target,
+                        ctrl!.service.prop("persistentElements"),
+                    )
+                ) {
+                    return true;
+                }
             }
             return false;
         },
@@ -235,8 +254,9 @@ function getController(service: HoverCardService): HoverCardController {
                 closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                 closeOnInteractOutside: () =>
                     ctrl!.service.prop("closeOnInteractOutside"),
-                onEscapeKeyDown: (event) =>
-                    ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                get onEscapeKeyDown() {
+                    return ctrl!.service.prop("onEscapeKeyDown");
+                },
                 onPointerDownOutside: (event) =>
                     ctrl!.service.prop("onPointerDownOutside")?.(event),
                 onFocusOutside: (event) =>
@@ -327,7 +347,7 @@ export function connectHoverCardWeb(
                 onClick() {
                     if (
                         service.prop("closeOnClick") &&
-                        service.state.hasTag("open")
+                        service.state.get() !== "closed"
                     ) {
                         service.send({ type: "CLOSE" });
                         ctrl.sync();

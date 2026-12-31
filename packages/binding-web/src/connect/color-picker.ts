@@ -84,6 +84,8 @@ interface ColorPickerDomController {
     activeCleanup: (() => void) | null;
     positionCleanup: (() => void) | null;
     connectRetryScheduled: boolean;
+    channelInputs: Map<ExtendedColorChannel, HTMLInputElement>;
+    dirtyChannels: Set<ExtendedColorChannel>;
     setHiddenInputEl: (node: unknown) => void;
     setTriggerEl: (node: unknown) => void;
     setPositionerEl: (node: unknown) => void;
@@ -183,6 +185,8 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
         ctrl!.triggerEl = null;
         ctrl!.positionerEl = null;
         ctrl!.contentEl = null;
+        ctrl!.channelInputs.clear();
+        ctrl!.dirtyChannels.clear();
     };
 
     ctrl = {
@@ -196,6 +200,8 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
         activeCleanup: null,
         positionCleanup: null,
         connectRetryScheduled: false,
+        channelInputs: new Map(),
+        dirtyChannels: new Set(),
         setHiddenInputEl(node: unknown) {
             const el =
                 typeof HTMLInputElement !== "undefined" &&
@@ -312,8 +318,9 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
                         ctrl!.service.prop("closeOnEscape") ?? true,
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside") ?? true,
-                    onEscapeKeyDown: (event) =>
-                        ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    get onEscapeKeyDown() {
+                        return ctrl!.service.prop("onEscapeKeyDown");
+                    },
                     onPointerDownOutside: (event) =>
                         ctrl!.service.prop("onPointerDownOutside")?.(event),
                     onFocusOutside: (event) =>
@@ -380,19 +387,39 @@ function formatChannelInputValue(
     return String(Math.round(raw));
 }
 
+const STRICT_HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const STRICT_NUM_TOKEN = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)`;
+const STRICT_FUNC_COMMA_COLOR_RE = new RegExp(
+    `^(?:rgba?|hsla?|hsba?)\\(\\s*${STRICT_NUM_TOKEN}(?:deg|rad|grad|turn|%)?(?:\\s*,\\s*${STRICT_NUM_TOKEN}%?){2}(?:\\s*,\\s*${STRICT_NUM_TOKEN}%?)?\\s*\\)$`,
+    "i",
+);
+const STRICT_FUNC_SPACE_COLOR_RE = new RegExp(
+    `^(?:rgba?|hsla?|hsba?)\\(\\s*${STRICT_NUM_TOKEN}(?:deg|rad|grad|turn|%)?\\s+${STRICT_NUM_TOKEN}%?\\s+${STRICT_NUM_TOKEN}%?(?:\\s*/\\s*${STRICT_NUM_TOKEN}%?)?\\s*\\)$`,
+    "i",
+);
+const STRICT_CHANNEL_NUM_RE = new RegExp(`^${STRICT_NUM_TOKEN}[°%]?$`);
+
+function isStrictCssColorSyntax(raw: string): boolean {
+    return (
+        STRICT_HEX_RE.test(raw) ||
+        STRICT_FUNC_COMMA_COLOR_RE.test(raw) ||
+        STRICT_FUNC_SPACE_COLOR_RE.test(raw)
+    );
+}
+
 function parseChannelNumericInput(
     channel: ColorChannel,
     raw: string,
 ): number | null {
     const trimmed = raw.trim();
-    if (!trimmed) return null;
+    if (!trimmed || !STRICT_CHANNEL_NUM_RE.test(trimmed)) return null;
     if (channel === "alpha" && trimmed.endsWith("%")) {
         const pct = Number.parseFloat(trimmed.slice(0, -1));
-        return Number.isNaN(pct) ? null : pct / 100;
+        return Number.isFinite(pct) ? pct / 100 : null;
     }
     const cleaned = trimmed.replace(/[°%]$/, "");
     const parsed = Number.parseFloat(cleaned);
-    return Number.isNaN(parsed) ? null : parsed;
+    return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function connectColorPickerWeb(
@@ -449,9 +476,8 @@ export function connectColorPickerWeb(
         if (channel === "hex") {
             const normalized = trimmed.startsWith("#")
                 ? trimmed
-                : /^[0-9a-f]{3,8}$/i.test(trimmed)
-                  ? `#${trimmed}`
-                  : trimmed;
+                : `#${trimmed}`;
+            if (!STRICT_HEX_RE.test(normalized)) return false;
             try {
                 const parsed = colorPicker.parse(normalized);
                 service.send({
@@ -465,6 +491,7 @@ export function connectColorPickerWeb(
             }
         }
         if (channel === "css") {
+            if (!isStrictCssColorSyntax(trimmed)) return false;
             try {
                 const parsed = colorPicker.parse(trimmed);
                 const rgba = parsed.toFormat("rgba");
@@ -1023,6 +1050,28 @@ export function connectColorPickerWeb(
             const { channel, orientation } = props;
             const formattedValue = formatChannelInputValue(api, channel);
             const isTextChannel = channel === "hex" || channel === "css";
+            const trackedInput = ctrl.channelInputs.get(channel);
+            if (
+                trackedInput &&
+                !ctrl.dirtyChannels.has(channel) &&
+                trackedInput.value !== formattedValue
+            ) {
+                trackedInput.value = formattedValue;
+            }
+            const commitOrRevert = (target: HTMLInputElement) => {
+                const isEdited =
+                    ctrl.dirtyChannels.has(channel) ||
+                    target.value !== formattedValue;
+                ctrl.dirtyChannels.delete(channel);
+                if (!isEdited) return;
+                const ok = commitChannelInput(channel, target.value, true);
+                if (!ok) {
+                    target.value = formatChannelInputValue(
+                        colorPicker.connect(service),
+                        channel,
+                    );
+                }
+            };
             return normalize({
                 ...parts.channelInput.attrs,
                 id: api.getChannelInputId(channel),
@@ -1035,30 +1084,43 @@ export function connectColorPickerWeb(
                 disabled: api.disabled,
                 readOnly: api.readOnly,
                 required: api.required,
-                value: formattedValue,
+                defaultValue: formattedValue,
                 "aria-label": channel,
                 "data-channel": channel,
                 "data-orientation": orientation,
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
+                ref(node: unknown) {
+                    const el =
+                        typeof HTMLInputElement !== "undefined" &&
+                        node instanceof HTMLInputElement
+                            ? node
+                            : null;
+                    if (el) {
+                        ctrl.channelInputs.set(channel, el);
+                        if (
+                            !ctrl.dirtyChannels.has(channel) &&
+                            el.value !== formattedValue
+                        ) {
+                            el.value = formattedValue;
+                        }
+                    } else {
+                        ctrl.channelInputs.delete(channel);
+                    }
+                },
                 onChange(event: Event) {
                     const target =
                         event.currentTarget as HTMLInputElement | null;
                     if (!target) return;
+                    ctrl.dirtyChannels.add(channel);
                     commitChannelInput(channel, target.value, false);
                 },
                 onBlur(event: FocusEvent) {
                     const target =
                         event.currentTarget as HTMLInputElement | null;
                     if (!target) return;
-                    const ok = commitChannelInput(channel, target.value, true);
-                    if (!ok) {
-                        target.value = formatChannelInputValue(
-                            colorPicker.connect(service),
-                            channel,
-                        );
-                    }
+                    commitOrRevert(target);
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (!interactive) return;
@@ -1066,7 +1128,7 @@ export function connectColorPickerWeb(
                         event.currentTarget as HTMLInputElement | null;
                     if (event.key === "Enter") {
                         if (target) {
-                            commitChannelInput(channel, target.value, true);
+                            commitOrRevert(target);
                         }
                         return;
                     }

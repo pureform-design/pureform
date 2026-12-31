@@ -111,7 +111,7 @@ describe("connectColorPickerWeb", () => {
 
         const api = connectColorPickerWeb(service, identity);
         const hexProps = api.getChannelInputProps({ channel: "hex" });
-        expect(hexProps.value).toBe("#ff0000");
+        expect(hexProps.defaultValue).toBe("#ff0000");
 
         const hexInput = document.createElement("input");
         hexInput.value = "00ff00";

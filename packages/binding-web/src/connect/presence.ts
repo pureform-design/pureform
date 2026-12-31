@@ -211,7 +211,6 @@ function attachExitTracking(
         return;
     }
 
-    const unmountAnimationName = currentAnim;
     const ended = new Set<string>();
     const prevFillMode = node.style.animationFillMode;
     node.style.animationFillMode = "forwards";
@@ -227,14 +226,18 @@ function attachExitTracking(
         exitNames.includes(event.animationName);
 
     const onEnd = (event: AnimationEvent) => {
-        if (
-            !isExitingAnimation(event) ||
-            getAnimationName(node) !== unmountAnimationName
-        ) {
+        if (!isExitingAnimation(event)) {
+            return;
+        }
+        const currentNames = splitAnimationNames(getAnimationName(node));
+        if (!currentNames.includes(event.animationName)) {
             return;
         }
         ended.add(event.animationName);
-        if (exitNames.every((name) => ended.has(name))) {
+        if (
+            exitNames.every((name) => ended.has(name)) ||
+            currentNames.every((name) => ended.has(name))
+        ) {
             finishExit();
         }
     };

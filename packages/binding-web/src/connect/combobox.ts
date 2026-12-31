@@ -393,7 +393,11 @@ export function connectComboboxWeb<T = unknown>(
     const translations = service.prop("translations");
     const inputBehavior = service.prop("inputBehavior");
 
-    const maybeNavigate = (itemValue: string, target?: Element | null) => {
+    const maybeNavigate = (
+        itemValue: string,
+        target?: Element | null,
+        event?: Event,
+    ) => {
         const navigate = service.prop("navigate");
         if (!navigate) return;
         const node =
@@ -405,6 +409,7 @@ export function connectComboboxWeb<T = unknown>(
         if (!node) return;
         const href = node.getAttribute("href");
         if (href) {
+            event?.preventDefault();
             navigate({ value: itemValue, node, href });
         }
     };
@@ -815,6 +820,7 @@ export function connectComboboxWeb<T = unknown>(
                     maybeNavigate(
                         state.value,
                         event.currentTarget as Element | null,
+                        event,
                     );
                     service.send({ type: "ITEM.SELECT", value: state.value });
                     ctrl.sync();

@@ -163,8 +163,9 @@ function getController(service: DialogService): DialogController {
                     closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside"),
-                    onEscapeKeyDown: (event) =>
-                        ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    get onEscapeKeyDown() {
+                        return ctrl!.service.prop("onEscapeKeyDown");
+                    },
                     onPointerDownOutside: (event) =>
                         ctrl!.service.prop("onPointerDownOutside")?.(event),
                     onFocusOutside: (event) =>

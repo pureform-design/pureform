@@ -452,7 +452,9 @@ function getController(service: menu.Service): MenuController {
         setArrowEl(el) {
             if (ctrl!.arrowEl === el) return;
             ctrl!.arrowEl = el;
-            if (el && ctrl!.service.state.hasTag("open")) ctrl!.reposition();
+            if (el && ctrl!.service.state.hasTag("open")) {
+                startPositioning(positioningOverrides);
+            }
         },
         reposition(overrides) {
             positioningOverrides = overrides;
@@ -550,8 +552,9 @@ function getController(service: menu.Service): MenuController {
                     closeOnEscape: () => true,
                     closeOnInteractOutside: () => true,
                     blockOutsidePointer: () => false,
-                    onEscapeKeyDown: (event) =>
-                        ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    get onEscapeKeyDown() {
+                        return ctrl!.service.prop("onEscapeKeyDown");
+                    },
                     onPointerDownOutside: (event) =>
                         ctrl!.service.prop("onPointerDownOutside")?.(event),
                     onFocusOutside: (event) =>
@@ -735,10 +738,7 @@ export function connectMenuWeb(
 
         getTriggerProps(props?: menu.TriggerProps) {
             const value = props?.value;
-            const current =
-                value === undefined
-                    ? api.open
-                    : api.open && api.triggerValue === value;
+            const current = api.open && api.triggerValue === (value ?? null);
             return normalize({
                 id: resolveTriggerId(value),
                 type: "button",

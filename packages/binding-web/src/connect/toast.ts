@@ -125,8 +125,9 @@ function getGroupController<T>(
             if (!el) return;
             const doc = el.ownerDocument;
             if (doc.activeElement && el.contains(doc.activeElement)) {
-                const remaining = entry.service.context
-                    .get("toasts")
+                const remaining = entry.service
+                    .prop("store")
+                    .getVisibleToasts()
                     .filter((t) => !t.dismissing);
                 if (
                     remaining.length === 0 &&

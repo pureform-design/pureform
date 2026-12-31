@@ -210,10 +210,6 @@ export const machine = createMachine<ColorPickerSchema>({
                         actions: ["applyChannelValue"],
                     },
                     {
-                        guard: "isInteractiveSettling",
-                        actions: ["applyChannelValue", "notifyValueChangeEnd"],
-                    },
-                    {
                         guard: "isInteractive",
                         actions: ["applyChannelValue"],
                     },
@@ -301,17 +297,6 @@ export const machine = createMachine<ColorPickerSchema>({
                     !context.get("fieldsetDisabled") &&
                     !prop("readOnly")
                 );
-            },
-            isInteractiveSettling({ prop, context, event }) {
-                const interactive =
-                    !prop("disabled") &&
-                    !context.get("fieldsetDisabled") &&
-                    !prop("readOnly");
-                if (!interactive) return false;
-                if (event.type === "CHANNEL.SET") {
-                    return event.settle !== false;
-                }
-                return true;
             },
             isInteractiveDragging({ prop, context, event }) {
                 const interactive =
@@ -450,21 +435,38 @@ export const machine = createMachine<ColorPickerSchema>({
                 });
             },
 
-            applyChannelValue({ context, refs, prop, event }) {
+            applyChannelValue({ context, refs, prop, state, event }) {
                 if (event.type !== "CHANNEL.SET") return;
-                const current = context
-                    .get("value")
-                    .toFormat(context.get("format"));
+                const prev = context.get("value");
+                const current = prev.toFormat(context.get("format"));
                 const next = current.withChannelValue(
                     event.channel,
                     event.value,
                 );
-                refs.set("pendingValue", next);
+                const shouldSettle =
+                    !state.matches("dragging") &&
+                    !event.dragging &&
+                    event.settle !== false;
+                if (isSameColorValue(prev, next)) {
+                    if (shouldSettle && refs.get("pendingValue") !== null) {
+                        refs.set("pendingValue", null);
+                        prop("onValueChangeEnd")?.({
+                            value: prev,
+                            valueAsString: prev.toString("css"),
+                        });
+                    }
+                    return;
+                }
+                refs.set("pendingValue", shouldSettle ? null : next);
                 context.set("value", next);
-                prop("onValueChange")?.({
+                const details = {
                     value: next,
                     valueAsString: next.toString("css"),
-                });
+                };
+                prop("onValueChange")?.(details);
+                if (shouldSettle) {
+                    prop("onValueChangeEnd")?.(details);
+                }
             },
 
             notifyValueChangeEnd({ context, refs, prop }) {

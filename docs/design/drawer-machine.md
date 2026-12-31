@@ -54,7 +54,7 @@ To avoid per-frame framework re-renders during drag:
 - **Continuous frame offsets bypass framework state:**
   - **Web (`connectDrawerWeb`):** Pointer drag writes `--drawer-translate` and `--drawer-swipe-progress` directly to `contentEl.style` (and mirrors `-offset` onto `positionerEl.style[marginProperty]` when `coplanar: true`). On `DRAG.END`, the FSM computes the target (`snapPoint` or `"closed"` / `"confirming-close"`) using `resolveSnapRelease({ offset, velocity, snapPoints, velocityThreshold, closeThreshold, snapToSequentialPoints })`, and the web connector runs `settleTransition` carrying the release velocity.
   - **React Native:** `PanResponder` drives `Animated.Value` directly at 60fps. On release, it dispatches `DRAG.END({ offset, velocity })` to the FSM; the FSM transitions to the target `snapPoint` or `closing`/`confirming-close`, and RN runs `Animated.spring` with the release velocity.
-- `api.getOpenPercentage()` computes `0..1` from the visible extent (`(contentSize - offset) / contentSize`, clamped to `0..1`) based on the current active offset (or snap point offset when idle).
+- `api.getOpenPercentage()` returns `0` when closed, and otherwise computes `0..1` from the visible extent (`(contentSize - offset) / contentSize`, clamped to `0..1`) based on the current active offset (or snap point offset when idle).
 
 ### 4. Nested `DrawerStack`
 

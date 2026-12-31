@@ -52,31 +52,40 @@ const PORTALLED_TABBABLE_SELECTOR = [
     "[contenteditable='true']",
 ].join(",");
 
+function isRenderedVisible(el: HTMLElement, win: Window | null): boolean {
+    let current: HTMLElement | null = el;
+    while (current) {
+        if (current.hidden || current.hasAttribute("inert")) return false;
+        if (win) {
+            const style = win.getComputedStyle(current);
+            if (style.display === "none") return false;
+            if (
+                current === el &&
+                (style.visibility === "hidden" ||
+                    style.visibility === "collapse")
+            ) {
+                return false;
+            }
+        }
+        current = current.parentElement;
+    }
+    return true;
+}
+
 function getTabbableElements(root: ParentNode): HTMLElement[] {
     const out: HTMLElement[] = [];
     const doc =
         root instanceof Document ? root : (root.ownerDocument ?? undefined);
-    const win = doc?.defaultView;
+    const win = doc?.defaultView ?? null;
     for (const el of root.querySelectorAll<HTMLElement>(
         PORTALLED_TABBABLE_SELECTOR,
     )) {
         if (
-            el.hidden ||
-            el.hasAttribute("inert") ||
             el.tabIndex < 0 ||
-            el.closest("[hidden], [inert], fieldset:disabled")
+            el.closest("[hidden], [inert], fieldset:disabled") ||
+            !isRenderedVisible(el, win)
         ) {
             continue;
-        }
-        if (win) {
-            const style = win.getComputedStyle(el);
-            if (
-                style.display === "none" ||
-                style.visibility === "hidden" ||
-                style.visibility === "collapse"
-            ) {
-                continue;
-            }
         }
         out.push(el);
     }
@@ -111,15 +120,27 @@ function attachPortalledTabProxy(
         if (!active) return false;
         const current = portalledTabProxyStacks.get(doc);
         if (!current) return true;
+        // Prefer any open popover whose trigger currently holds focus,
+        // regardless of mount/registration order.
         for (let i = current.length - 1; i >= 0; i--) {
             const candidate = current[i]!;
-            const t = candidate.getTrigger();
-            const c = candidate.getContent();
-            if (active === t || (c !== null && c.contains(active))) {
+            if (active === candidate.getTrigger()) {
                 return candidate === entry;
             }
         }
-        return false;
+        // Otherwise choose the deepest popover content containing active.
+        let owner: PortalledTabProxyEntry | null = null;
+        let ownerContent: HTMLElement | null = null;
+        for (let i = current.length - 1; i >= 0; i--) {
+            const candidate = current[i]!;
+            const c = candidate.getContent();
+            if (!c || !c.contains(active)) continue;
+            if (!owner || (ownerContent && ownerContent.contains(c))) {
+                owner = candidate;
+                ownerContent = c;
+            }
+        }
+        return owner === entry;
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -435,8 +456,9 @@ function getController(service: PopoverService): PopoverController {
                     closeOnInteractOutside: () =>
                         ctrl!.service.prop("closeOnInteractOutside"),
                     blockOutsidePointer: () => ctrl!.service.prop("modal"),
-                    onEscapeKeyDown: (event) =>
-                        ctrl!.service.prop("onEscapeKeyDown")?.(event),
+                    get onEscapeKeyDown() {
+                        return ctrl!.service.prop("onEscapeKeyDown");
+                    },
                     onPointerDownOutside: (event) =>
                         ctrl!.service.prop("onPointerDownOutside")?.(event),
                     onFocusOutside: (event) =>

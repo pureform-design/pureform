@@ -65,6 +65,19 @@ export function isInsideDismissableBranch(
     return false;
 }
 
+export function isNodeInDismissableBranch(
+    doc: Document,
+    target: Node | null,
+): boolean {
+    if (!target) return false;
+    const branches = dismissableBranches.get(doc);
+    if (!branches || branches.size === 0) return false;
+    for (const branch of branches) {
+        if (branch.contains(target)) return true;
+    }
+    return false;
+}
+
 function isInsideLayer(entry: LayerEntry, event: Event): boolean {
     if (entry.options.isInside) {
         return entry.options.isInside(event);
