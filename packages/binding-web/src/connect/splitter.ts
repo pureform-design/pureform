@@ -6,8 +6,17 @@ import type { WebNormalizeProps } from "./button";
 
 const identityNormalize: WebNormalizeProps = (props) => props;
 
+interface SplitterTriggerRegConfig {
+    registry: splitter.SplitterRegistry | undefined;
+    orientation: "horizontal" | "vertical";
+    dir: "ltr" | "rtl";
+    rootId: string;
+    disabled: boolean;
+}
+
 interface SplitterTriggerRefEntry {
     el: HTMLElement | null;
+    config: SplitterTriggerRegConfig;
     onUpdate: (el: HTMLElement | null) => void;
     ref: (el: HTMLElement | null) => void;
 }
@@ -129,6 +138,7 @@ export function connectSplitterWeb(
     const registerTriggerElement = (
         triggerKey: string,
         el: HTMLElement | null,
+        disabled: boolean,
     ) => {
         let regMap = splitterRegistryCleanups.get(key);
         const existing = regMap?.get(triggerKey);
@@ -136,7 +146,7 @@ export function connectSplitterWeb(
             existing();
             regMap?.delete(triggerKey);
         }
-        if (!el || !registry) return;
+        if (!el || !registry || disabled) return;
         if (!regMap) {
             regMap = new Map();
             splitterRegistryCleanups.set(key, regMap);
@@ -177,17 +187,27 @@ export function connectSplitterWeb(
 
     const getTriggerRef = (
         triggerKey: string,
+        disabled: boolean,
     ): ((el: HTMLElement | null) => void) => {
         let refMap = splitterTriggerRefs.get(key);
         if (!refMap) {
             refMap = new Map();
             splitterTriggerRefs.set(key, refMap);
         }
+        const nextConfig: SplitterTriggerRegConfig = {
+            registry,
+            orientation,
+            dir,
+            rootId,
+            disabled,
+        };
         let entry = refMap.get(triggerKey);
         if (!entry) {
             const created: SplitterTriggerRefEntry = {
                 el: null,
-                onUpdate: (el) => registerTriggerElement(triggerKey, el),
+                config: nextConfig,
+                onUpdate: (el) =>
+                    registerTriggerElement(triggerKey, el, disabled),
                 ref(el: HTMLElement | null) {
                     if (created.el === el) return;
                     created.el = el;
@@ -197,7 +217,19 @@ export function connectSplitterWeb(
             entry = created;
             refMap.set(triggerKey, entry);
         } else {
-            entry.onUpdate = (el) => registerTriggerElement(triggerKey, el);
+            const prev = entry.config;
+            const changed =
+                prev.registry !== nextConfig.registry ||
+                prev.orientation !== nextConfig.orientation ||
+                prev.dir !== nextConfig.dir ||
+                prev.rootId !== nextConfig.rootId ||
+                prev.disabled !== nextConfig.disabled;
+            entry.config = nextConfig;
+            entry.onUpdate = (el) =>
+                registerTriggerElement(triggerKey, el, disabled);
+            if (changed && entry.el !== null) {
+                entry.onUpdate(entry.el);
+            }
         }
         return entry.ref;
     };
@@ -296,7 +328,10 @@ export function connectSplitterWeb(
                           ? "col-resize"
                           : "row-resize",
                 },
-                ref: registry ? getTriggerRef(props.id) : undefined,
+                ref:
+                    registry || splitterTriggerRefs.get(key)?.has(props.id)
+                        ? getTriggerRef(props.id, state.disabled)
+                        : undefined,
                 onPointerEnter() {
                     if (state.disabled) return;
                     api.hoverTrigger(props.id);
@@ -350,6 +385,7 @@ export function connectSplitterWeb(
                                 y: moveEvent.clientY,
                             });
                         };
+                        let ended = false;
                         const detach = () => {
                             win.removeEventListener(
                                 "pointermove",
@@ -366,10 +402,13 @@ export function connectSplitterWeb(
                             if (splitterDragCleanups.get(key) === detach) {
                                 splitterDragCleanups.delete(key);
                             }
+                            if (!ended) {
+                                ended = true;
+                                registry.endDrag();
+                            }
                         };
                         const onUp = () => {
                             detach();
-                            registry.endDrag();
                         };
                         splitterDragCleanups.set(key, detach);
                         win.addEventListener("pointermove", onMove, true);
@@ -428,10 +467,20 @@ export function connectSplitterWeb(
                               : undefined;
                         if (targetPanel) {
                             event.preventDefault();
-                            if (api.isPanelCollapsed(targetPanel.id)) {
-                                api.expandPanel(targetPanel.id);
+                            const target =
+                                event.currentTarget as HTMLElement | null;
+                            const room = splitterRoom(
+                                findRoot(target),
+                                horizontal,
+                            );
+                            if (room > 0) {
+                                api.setRoom(room);
+                            }
+                            const freshApi = splitter.createApi(service);
+                            if (freshApi.isPanelCollapsed(targetPanel.id)) {
+                                freshApi.expandPanel(targetPanel.id);
                             } else {
-                                api.collapsePanel(targetPanel.id);
+                                freshApi.collapsePanel(targetPanel.id);
                             }
                         }
                         return;

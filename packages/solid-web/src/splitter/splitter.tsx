@@ -128,7 +128,7 @@ function Root(props: SplitterRootProps): JSX.Element {
                 horizontal: horizontal(),
                 trigger,
                 sizes: details.size,
-                panels: props.panels,
+                panels: service.computed("orderedPanels"),
                 anchors: props.anchors,
                 velocity: drag.velocity.velocity(),
             });

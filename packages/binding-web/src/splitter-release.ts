@@ -28,6 +28,20 @@ export const splitterRoom = (
     return room;
 };
 
+const sortPanels = (
+    panels: readonly SplitterPanelData[],
+): readonly SplitterPanelData[] => {
+    if (!panels.some((panel) => panel.order !== undefined)) return panels;
+    return panels
+        .map((panel, index) => ({ panel, index }))
+        .sort(
+            (a, b) =>
+                (a.panel.order ?? a.index) - (b.panel.order ?? b.index) ||
+                a.index - b.index,
+        )
+        .map((entry) => entry.panel);
+};
+
 /** Where the panes go once the divider `trigger` (`"list:detail"`) is let go at `sizes`, with
  *  the drag's `velocity` (px/ms toward the end). When the snap moves them, the two panes beside
  *  the divider start settling there and it returns the snapped sizes, for the machine's
@@ -43,7 +57,8 @@ export const splitterRelease = (options: {
 }):
     | { readonly sizes: number[]; readonly stopSettle: () => void }
     | undefined => {
-    const { root, sizes, panels, velocity } = options;
+    const { root, sizes, velocity } = options;
+    const panels = sortPanels(options.panels);
     const index = panels.findIndex(
         (panel) => panel.id === options.trigger.split(":")[0],
     );
@@ -54,6 +69,7 @@ export const splitterRelease = (options: {
         room,
         anchors: options.anchors ?? SPLITTER_ANCHORS,
         limits: splitterLimits(panels, room),
+        panels,
         velocity,
     });
     if (snapped.every((size, at) => size === sizes[at])) return undefined;

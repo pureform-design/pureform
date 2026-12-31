@@ -405,4 +405,170 @@ describe("createSplitterRegistry (S21)", () => {
         registry.clear();
         expect(registry.getEntries()).toHaveLength(0);
     });
+
+    it("notifies active triggers onDragEnd when unregistered or cleared during an active drag", () => {
+        const registry = splitter.createSplitterRegistry();
+        const hEnd = vi.fn();
+        const vEnd = vi.fn();
+
+        registry.register({
+            id: "h:a:b",
+            orientation: "horizontal",
+            getRect: () => ({ x: 100, y: 0, width: 4, height: 200 }),
+            onDragEnd: hEnd,
+        });
+        registry.register({
+            id: "v:top:bottom",
+            orientation: "vertical",
+            getRect: () => ({ x: 0, y: 100, width: 200, height: 4 }),
+            onDragEnd: vEnd,
+        });
+
+        registry.startDrag({ x: 102, y: 102 }, "mouse");
+        registry.unregister("h:a:b");
+        expect(hEnd).toHaveBeenCalledTimes(1);
+        expect(vEnd).toHaveBeenCalledTimes(0);
+
+        registry.clear();
+        expect(vEnd).toHaveBeenCalledTimes(1);
+        // Subsequent endDrag does not double-notify
+        registry.endDrag();
+        expect(hEnd).toHaveBeenCalledTimes(1);
+        expect(vEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps collapsed state consistent across resizeBy/setSize, prototype keys, and respects sibling bounds", () => {
+        const onExpand = vi.fn();
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-reconcile",
+                panels: [
+                    {
+                        id: "toString",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "main", minSize: 20, maxSize: 80 },
+                    { id: "extra", minSize: 10, maxSize: 50 },
+                ],
+                defaultSize: [30, 50, 20],
+                onExpand,
+            },
+        });
+        service.start();
+
+        expect(splitter.createApi(service).isPanelCollapsed("toString")).toBe(
+            false,
+        );
+        splitter.createApi(service).collapsePanel("toString");
+        expect(splitter.createApi(service).isPanelCollapsed("toString")).toBe(
+            true,
+        );
+        expect(splitter.createApi(service).size).toEqual([0, 80, 20]);
+
+        // setSize away from collapsed clears collapsed state and emits onExpand
+        splitter.createApi(service).setSize([25, 55, 20]);
+        expect(splitter.createApi(service).isPanelCollapsed("toString")).toBe(
+            false,
+        );
+        expect(onExpand).toHaveBeenCalledTimes(1);
+        service.stop();
+
+        // expandPanel stays collapsed when sibling cannot give minSize
+        const onExpandBlocked = vi.fn();
+        const blocked = createService(splitter.machine, {
+            props: {
+                id: "sp-expand-blocked",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 30,
+                    },
+                    { id: "b", minSize: 80 },
+                ],
+                defaultSize: [0, 100],
+                onExpand: onExpandBlocked,
+            },
+        });
+        blocked.start();
+        splitter.createApi(blocked).expandPanel("a");
+        expect(splitter.createApi(blocked).isPanelCollapsed("a")).toBe(true);
+        expect(splitter.createApi(blocked).size).toEqual([0, 100]);
+        expect(onExpandBlocked).not.toHaveBeenCalled();
+        blocked.stop();
+
+        // collapsePanel rejects collapse when sibling + others cannot absorb freed space
+        const capped = createService(splitter.machine, {
+            props: {
+                id: "sp-collapse-capped",
+                panels: [
+                    {
+                        id: "a",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 20,
+                    },
+                    { id: "b", minSize: 20, maxSize: 70 },
+                ],
+                defaultSize: [40, 60],
+            },
+        });
+        capped.start();
+        splitter.createApi(capped).collapsePanel("a");
+        expect(splitter.createApi(capped).size).toEqual([40, 60]);
+        expect(splitter.createApi(capped).isPanelCollapsed("a")).toBe(false);
+        capped.stop();
+
+        // resizePanel preserves collapsed sibling and respects target bounds
+        const resizeSvc = createService(splitter.machine, {
+            props: {
+                id: "sp-resize-bounds",
+                panels: [
+                    { id: "a", minSize: 20, maxSize: 100 },
+                    {
+                        id: "b",
+                        collapsible: true,
+                        collapsedSize: 0,
+                        minSize: 30,
+                        maxSize: 60,
+                    },
+                ],
+                defaultSize: [100, 0],
+            },
+        });
+        resizeSvc.start();
+        // Attempting to shrink a to 95 should not force collapsed b up to 30
+        splitter.createApi(resizeSvc).resizePanel("a", 95);
+        expect(splitter.createApi(resizeSvc).size).toEqual([95, 5]);
+        resizeSvc.stop();
+    });
+
+    it("distributes preserve-pixel-size overflow across all eligible panels", () => {
+        const service = createService(splitter.machine, {
+            props: {
+                id: "sp-px-dist",
+                resizeBehavior: "preserve-pixel-size",
+                panels: [
+                    { id: "a", minSize: 10, maxSize: 80 },
+                    { id: "b", minSize: 10, maxSize: 20 },
+                    { id: "c", minSize: 10, maxSize: 40 },
+                ],
+                defaultSize: [40, 20, 40],
+            },
+        });
+        service.start();
+        splitter.createApi(service).setRoom(1000);
+        // Double container width so pixel sizes shrink as percentages and require distribution
+        splitter.createApi(service).setRoom(2000);
+        const sizes = splitter.createApi(service).size;
+        const total = sizes.reduce((sum, v) => sum + v, 0);
+        expect(total).toBeCloseTo(100, 4);
+        expect(sizes[0]).toBeLessThanOrEqual(80);
+        expect(sizes[1]).toBeLessThanOrEqual(20);
+        expect(sizes[2]).toBeLessThanOrEqual(40);
+        service.stop();
+    });
 });

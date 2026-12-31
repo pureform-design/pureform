@@ -16,7 +16,6 @@ export function createApi(service: SplitterService): SplitterApi {
     const focusedId = service.context.get("focusedId");
     const hoveredId = service.context.get("hoveredId");
     const hoverTempId = service.context.get("hoverTempId");
-    const collapsedPanels = service.context.get("collapsedPanels");
     const room = service.context.get("room");
     const panels = service.computed("orderedPanels");
     const limits = splitterLimits(panels, room);
@@ -67,9 +66,7 @@ export function createApi(service: SplitterService): SplitterApi {
             const panel = panels[index]!;
             if (!panel.collapsible) return false;
             const cPct = splitterPercent(panel.collapsedSize, room, 0);
-            return (
-                id in collapsedPanels || (size[index] ?? 0) <= cPct + EPSILON
-            );
+            return (size[index] ?? 0) <= cPct + EPSILON;
         },
 
         collapsePanel(id) {

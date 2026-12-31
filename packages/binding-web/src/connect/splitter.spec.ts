@@ -242,4 +242,74 @@ describe("connectSplitterWeb", () => {
         expect(registry.getEntries()).toHaveLength(0);
         hService.stop();
     });
+
+    it("excludes disabled triggers from registry, reconciles config changes, and ends intersection drag on dispose", () => {
+        const registry = splitter.createSplitterRegistry();
+        const hService = createService(splitter.machine, {
+            props: {
+                id: "sp-cfg-h",
+                orientation: "horizontal",
+                panels: [{ id: "a" }, { id: "b" }],
+                defaultSize: [50, 50],
+                registry,
+            },
+        });
+        const vService = createService(splitter.machine, {
+            props: {
+                id: "sp-cfg-v",
+                orientation: "vertical",
+                panels: [{ id: "top" }, { id: "bottom" }],
+                defaultSize: [50, 50],
+                registry,
+            },
+        });
+        hService.start();
+        vService.start();
+
+        const hTrigger = document.createElement("div");
+        hTrigger.getBoundingClientRect = () =>
+            ({ left: 98, top: 0, width: 4, height: 200 }) as DOMRect;
+        const vTrigger = document.createElement("div");
+        vTrigger.getBoundingClientRect = () =>
+            ({ left: 0, top: 98, width: 200, height: 4 }) as DOMRect;
+
+        // Disabled trigger is excluded from registry
+        const disabledProps = connectSplitterWeb(
+            hService,
+        ).getResizeTriggerProps({
+            id: "a:b",
+            disabled: true,
+        });
+        const hRef = disabledProps.ref as (el: HTMLElement | null) => void;
+        hRef(hTrigger);
+        expect(registry.getEntries()).toHaveLength(0);
+
+        // Enabling trigger reconciles mounted ref and registers it
+        const enabledProps = connectSplitterWeb(hService).getResizeTriggerProps(
+            { id: "a:b", disabled: false },
+        );
+        expect(registry.getEntries()).toHaveLength(1);
+
+        // Register vertical trigger and start intersection drag
+        const vProps = connectSplitterWeb(vService).getResizeTriggerProps({
+            id: "top:bottom",
+        });
+        (vProps.ref as (el: HTMLElement | null) => void)(vTrigger);
+        expect(registry.getEntries()).toHaveLength(2);
+
+        (enabledProps.onPointerDown as (e: PointerEvent) => void)({
+            button: 0,
+            clientX: 100,
+            clientY: 100,
+            pointerType: "mouse",
+            currentTarget: hTrigger,
+        } as unknown as PointerEvent);
+        expect(vService.state.matches("dragging")).toBe(true);
+
+        // Disposing owner ends coordinated drag on peer splitter
+        hService.stop();
+        expect(vService.state.matches("dragging")).toBe(false);
+        expect(registry.getActiveTriggers()).toHaveLength(0);
+        vService.stop();
+    });
 });

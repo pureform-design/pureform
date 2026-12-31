@@ -55,9 +55,22 @@ interface CarouselDomState {
     focused: boolean;
     intersectionObserver: IntersectionObserver | null;
     observedGroup: HTMLElement | null;
+    observedThreshold: number | readonly number[] | null;
+    observedItems: Set<HTMLElement>;
     visibleSet: Set<number>;
     observeGroupFn: ((group: HTMLElement | null) => void) | null;
     itemGroupRef: (el: HTMLElement | null) => void;
+}
+
+function thresholdsEqual(
+    a: number | readonly number[] | null,
+    b: number | readonly number[] | null,
+): boolean {
+    if (a === b) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+    return false;
 }
 
 const domStateByService = new WeakMap<object, CarouselDomState>();
@@ -83,6 +96,8 @@ function getDomState(service: object): CarouselDomState {
             focused: false,
             intersectionObserver: null,
             observedGroup: null,
+            observedThreshold: null,
+            observedItems: new Set<HTMLElement>(),
             visibleSet: new Set<number>(),
             observeGroupFn: null,
             itemGroupRef(el: HTMLElement | null) {
@@ -265,6 +280,10 @@ export function connectCarouselWeb(
     };
 
     const syncAutoplay = () => {
+        if (typeof window === "undefined" || typeof document === "undefined") {
+            stopAutoplayTimer();
+            return;
+        }
         const shouldRun =
             service.context.get("isPlaying") &&
             !drag.hovered &&
@@ -314,6 +333,8 @@ export function connectCarouselWeb(
             drag.intersectionObserver.disconnect();
             drag.intersectionObserver = null;
             drag.observedGroup = null;
+            drag.observedThreshold = null;
+            drag.observedItems.clear();
         }
     };
 
@@ -323,11 +344,42 @@ export function connectCarouselWeb(
             return;
         }
         if (typeof IntersectionObserver === "undefined") return;
+        const threshold = service.prop("inViewThreshold");
         if (
             !force &&
             drag.observedGroup === group &&
-            drag.intersectionObserver
+            drag.intersectionObserver &&
+            thresholdsEqual(drag.observedThreshold, threshold)
         ) {
+            const currentItems = new Set(
+                group.querySelectorAll<HTMLElement>(ITEM_SELECTOR),
+            );
+            let visibleChanged = false;
+            for (const item of [...drag.observedItems]) {
+                if (!currentItems.has(item)) {
+                    drag.intersectionObserver.unobserve(item);
+                    drag.observedItems.delete(item);
+                    const idxAttr = item.dataset.index;
+                    if (idxAttr !== undefined) {
+                        const idx = Number.parseInt(idxAttr, 10);
+                        if (!Number.isNaN(idx) && drag.visibleSet.delete(idx)) {
+                            visibleChanged = true;
+                        }
+                    }
+                }
+            }
+            for (const item of currentItems) {
+                if (!drag.observedItems.has(item)) {
+                    drag.intersectionObserver.observe(item);
+                    drag.observedItems.add(item);
+                }
+            }
+            if (visibleChanged) {
+                service.send({
+                    type: "IN_VIEW.SET",
+                    slides: [...drag.visibleSet],
+                });
+            }
             return;
         }
         disconnectObserver();
@@ -352,19 +404,26 @@ export function connectCarouselWeb(
             },
             {
                 root: group,
-                threshold: service.prop("inViewThreshold"),
+                threshold,
             },
         );
         const items = group.querySelectorAll<HTMLElement>(ITEM_SELECTOR);
         for (const item of items) {
             observer.observe(item);
+            drag.observedItems.add(item);
         }
         drag.intersectionObserver = observer;
         drag.observedGroup = group;
+        drag.observedThreshold = Array.isArray(threshold)
+            ? [...threshold]
+            : threshold;
     };
     drag.observeGroupFn = (el) => {
         observeGroup(el);
     };
+    if (drag.observedGroup) {
+        observeGroup(drag.observedGroup);
+    }
 
     syncAutoplay();
 
@@ -798,6 +857,7 @@ export function connectCarouselWeb(
                 ...carousel.parts.indicatorGroup.attrs,
                 id: api.indicatorGroupId,
                 role: "tablist",
+                "aria-orientation": api.orientation,
                 "data-orientation": api.orientation,
             });
         },
@@ -812,6 +872,7 @@ export function connectCarouselWeb(
                 id: api.indicatorId(index),
                 type: "button",
                 role: "tab",
+                tabIndex: current ? 0 : -1,
                 "aria-label":
                     translations?.indicator?.(index) ??
                     `Go to slide ${index + 1}`,
@@ -824,6 +885,47 @@ export function connectCarouselWeb(
                 onClick() {
                     if (readOnly) return;
                     scrollTo(index);
+                },
+                onKeyDown(event: KeyboardEvent) {
+                    if (event.defaultPrevented) return;
+                    const target = event.currentTarget as HTMLElement | null;
+                    const group = target?.closest<HTMLElement>(
+                        '[data-part="indicator-group"]',
+                    );
+                    const tabs = group
+                        ? [
+                              ...group.querySelectorAll<HTMLElement>(
+                                  '[data-part="indicator"]',
+                              ),
+                          ]
+                        : [];
+                    const count =
+                        tabs.length > 0
+                            ? tabs.length
+                            : service.computed("totalPages");
+                    const currentPos = target ? tabs.indexOf(target) : -1;
+                    const from = currentPos >= 0 ? currentPos : index;
+                    const next = rovingIndex(event.key, from, count, {
+                        vertical: !isHorizontal,
+                        rtl: api.dir === "rtl",
+                        loop: true,
+                    });
+                    if (next === undefined || next === from) return;
+                    event.preventDefault();
+                    const nextTab = tabs[next];
+                    nextTab?.focus();
+                    const nextReadOnly =
+                        nextTab !== undefined
+                            ? nextTab.hasAttribute("data-readonly")
+                            : readOnly;
+                    if (!nextReadOnly) {
+                        const rawIdx = nextTab?.dataset.index;
+                        const parsed =
+                            rawIdx !== undefined
+                                ? Number.parseInt(rawIdx, 10)
+                                : next;
+                        scrollTo(Number.isNaN(parsed) ? next : parsed);
+                    }
                 },
             });
         },

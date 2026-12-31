@@ -207,11 +207,15 @@ export const machine = createMachine<CarouselSchema>({
             },
         );
         track(
-            () => [prop("reducedMotion")],
+            () => [isAutoplayEnabled(prop("autoplay"), prop("reducedMotion"))],
             () => {
-                if (prop("reducedMotion") && context.get("isPlaying")) {
-                    context.set("isPlaying", false);
-                    prop("onAutoplayStatusChange")?.({ isPlaying: false });
+                const enabled = isAutoplayEnabled(
+                    prop("autoplay"),
+                    prop("reducedMotion"),
+                );
+                if (enabled !== context.get("isPlaying")) {
+                    context.set("isPlaying", enabled);
+                    prop("onAutoplayStatusChange")?.({ isPlaying: enabled });
                 }
             },
         );

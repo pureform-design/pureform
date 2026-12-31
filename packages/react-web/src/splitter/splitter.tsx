@@ -121,7 +121,7 @@ function Root(props: SplitterRootProps): ReactNode {
                 horizontal: horizontal,
                 trigger,
                 sizes: details.size,
-                panels: current.panels,
+                panels: serviceRef.current.computed("orderedPanels"),
                 anchors: current.anchors,
                 velocity: drag.velocity.velocity(),
             });

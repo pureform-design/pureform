@@ -240,4 +240,45 @@ describe("connectCarouselWeb", () => {
             globalThis.IntersectionObserver = originalIO;
         }
     });
+
+    it("supports roving tabIndex and arrow-key navigation on indicator tabs", () => {
+        const service = createService(carousel.machine, {
+            props: {
+                id: "car-tabs",
+                slideCount: 3,
+                orientation: "horizontal",
+            },
+        });
+        service.start();
+
+        const group = document.createElement("div");
+        group.setAttribute("data-part", "indicator-group");
+        const buttons = [0, 1, 2].map((index) => {
+            const btn = document.createElement("button");
+            btn.setAttribute("data-part", "indicator");
+            btn.dataset.index = String(index);
+            group.appendChild(btn);
+            return btn;
+        });
+        document.body.appendChild(group);
+
+        const api = connectCarouselWeb(service);
+        const tab0 = api.getIndicatorProps({ index: 0 });
+        const tab1 = api.getIndicatorProps({ index: 1 });
+        expect(tab0.tabIndex).toBe(0);
+        expect(tab1.tabIndex).toBe(-1);
+
+        const preventDefault = vi.fn();
+        (tab0.onKeyDown as (e: KeyboardEvent) => void)({
+            key: "ArrowRight",
+            defaultPrevented: false,
+            preventDefault,
+            currentTarget: buttons[0],
+        } as unknown as KeyboardEvent);
+
+        expect(preventDefault).toHaveBeenCalledTimes(1);
+        expect(connectCarouselWeb(service).page).toBe(1);
+        expect(document.activeElement).toBe(buttons[1]);
+        service.stop();
+    });
 });

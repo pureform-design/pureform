@@ -127,7 +127,19 @@ export function createSplitterRegistry(
 
     const unregister = (id: string) => {
         entries.delete(id);
-        activeTriggers = activeTriggers.filter((entry) => entry.id !== id);
+        const ending: RegisteredTrigger[] = [];
+        const remaining: RegisteredTrigger[] = [];
+        for (const entry of activeTriggers) {
+            if (entry.id === id) {
+                ending.push(entry);
+            } else {
+                remaining.push(entry);
+            }
+        }
+        activeTriggers = remaining;
+        for (const trigger of ending) {
+            trigger.onDragEnd?.();
+        }
     };
 
     return {
@@ -169,8 +181,12 @@ export function createSplitterRegistry(
             return [...activeTriggers];
         },
         clear() {
+            const ending = activeTriggers;
             entries.clear();
             activeTriggers = [];
+            for (const trigger of ending) {
+                trigger.onDragEnd?.();
+            }
         },
     };
 }

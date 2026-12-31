@@ -218,5 +218,36 @@ describe("carousel machine (pure FSM)", () => {
         carousel.createApi(reduced).play();
         expect(carousel.createApi(reduced).isPlaying).toBe(false);
         reduced.stop();
+
+        // Live autoplay prop updates toggle isPlaying and emit onAutoplayStatusChange
+        const onStatus = vi.fn();
+        const live = createService(carousel.machine, {
+            props: {
+                id: "c-live-auto",
+                slideCount: 3,
+                autoplay: false,
+                onAutoplayStatusChange: onStatus,
+            },
+        });
+        live.start();
+        expect(carousel.createApi(live).isPlaying).toBe(false);
+        live.updateProps({
+            id: "c-live-auto",
+            slideCount: 3,
+            autoplay: { delay: 1000 },
+            onAutoplayStatusChange: onStatus,
+        });
+        expect(carousel.createApi(live).isPlaying).toBe(true);
+        expect(onStatus).toHaveBeenLastCalledWith({ isPlaying: true });
+
+        live.updateProps({
+            id: "c-live-auto",
+            slideCount: 3,
+            autoplay: false,
+            onAutoplayStatusChange: onStatus,
+        });
+        expect(carousel.createApi(live).isPlaying).toBe(false);
+        expect(onStatus).toHaveBeenLastCalledWith({ isPlaying: false });
+        live.stop();
     });
 });
