@@ -3,6 +3,7 @@ import * as dateInput from "@pureform/machines/date-input";
 import type {
     EditableSegmentType,
     HiddenInputProps,
+    IntlTranslations,
     SegmentGroupProps,
     SegmentProps,
 } from "@pureform/machines/date-input";
@@ -11,6 +12,16 @@ import type { WebNormalizeProps } from "./button";
 
 const dataAttr = (condition: boolean | undefined): "" | undefined =>
     condition ? "" : undefined;
+
+const resolveSegmentLabel = (
+    segmentType: EditableSegmentType,
+    translations?: IntlTranslations,
+): string => {
+    const label = translations?.segmentLabel;
+    if (typeof label === "function") return label(segmentType);
+    if (label && label[segmentType]) return label[segmentType];
+    return segmentType;
+};
 
 export interface DateInputWebApi extends dateInput.Api {
     readonly getRootProps: () => Record<string, unknown>;
@@ -37,6 +48,7 @@ interface DateInputDomController {
         index: number,
         segmentType: EditableSegmentType,
     ) => (node: unknown) => void;
+    focusFirstSegment: (index: number) => boolean;
 }
 
 const controllers = new WeakMap<object, DateInputDomController>();
@@ -55,6 +67,16 @@ function getController(service: dateInput.Service): DateInputDomController {
         segmentEls: new Map(),
         segmentCleanups: new Map(),
         segmentRefs: new Map(),
+        focusFirstSegment(index: number) {
+            const prefix = `${index}:`;
+            for (const [segKey, el] of ctrl!.segmentEls.entries()) {
+                if (segKey.startsWith(prefix)) {
+                    el.focus();
+                    return true;
+                }
+            }
+            return false;
+        },
         setHiddenInputEl(node: unknown) {
             const el =
                 typeof HTMLInputElement !== "undefined" &&
@@ -132,28 +154,49 @@ function getController(service: dateInput.Service): DateInputDomController {
                         });
                         return;
                     }
-                    if (event.data) {
-                        for (const ch of event.data) {
-                            if (/^[0-9]$/.test(ch)) {
-                                svc.send({
-                                    type: "SEGMENT.TYPE_DIGIT",
-                                    index,
+                    if (!event.data) return;
+                    if (segmentType === "dayPeriod") {
+                        const lower = event.data.trim().toLowerCase();
+                        if (lower.startsWith("a")) {
+                            svc.send({
+                                type: "SEGMENT.SET_DAY_PERIOD",
+                                index,
+                                dayPeriod: "AM",
+                            });
+                        } else if (lower.startsWith("p")) {
+                            svc.send({
+                                type: "SEGMENT.SET_DAY_PERIOD",
+                                index,
+                                dayPeriod: "PM",
+                            });
+                        }
+                        return;
+                    }
+                    const hourCycle = dateInput.resolveHourCycle(
+                        svc.prop("locale") ?? "en-US",
+                        svc.prop("hourCycle"),
+                    );
+                    for (const ch of event.data) {
+                        if (/^[0-9]$/.test(ch)) {
+                            svc.send({
+                                type: "SEGMENT.TYPE_DIGIT",
+                                index,
+                                segmentType,
+                                digit: ch,
+                            });
+                            const buf = svc.context.get("digitBuffer");
+                            const fields =
+                                svc.context.get("partials")[index] ?? {};
+                            if (
+                                dateInput.shouldAutoAdvance(
                                     segmentType,
-                                    digit: ch,
-                                });
-                                const buf = svc.context.get("digitBuffer");
-                                const fields =
-                                    svc.context.get("partials")[index] ?? {};
-                                if (
-                                    dateInput.shouldAutoAdvance(
-                                        segmentType,
-                                        buf,
-                                        fields,
-                                    )
-                                ) {
-                                    moveSegmentFocus(el, 1);
-                                    break;
-                                }
+                                    buf,
+                                    fields,
+                                    hourCycle,
+                                )
+                            ) {
+                                moveSegmentFocus(el, 1);
+                                break;
                             }
                         }
                     }
@@ -192,15 +235,25 @@ export function connectDateInputWeb(
     const { parts } = dateInput;
     const isRtl = api.dir === "rtl";
     const interactive = !api.disabled && !api.readOnly;
+    const ids = service.prop("ids");
+    const translations = service.prop("translations");
+    const emptyValueText = translations?.emptyValueText ?? "Empty";
 
     return {
         ...api,
+
+        focus(index = 0) {
+            if (!ctrl.focusFirstSegment(index)) {
+                api.focus(index);
+            }
+        },
 
         getRootProps() {
             return normalize({
                 ...parts.root.attrs,
                 id: api.rootId,
                 dir: api.dir,
+                "data-focus": dataAttr(api.focused),
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
@@ -224,6 +277,7 @@ export function connectDateInputWeb(
                 ...parts.control.attrs,
                 id: api.controlId,
                 dir: api.dir,
+                "data-focus": dataAttr(api.focused),
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
@@ -232,12 +286,19 @@ export function connectDateInputWeb(
 
         getSegmentGroupProps(props: SegmentGroupProps = {}) {
             const index = props.index ?? 0;
+            const groupId =
+                typeof ids?.segmentGroup === "function"
+                    ? ids.segmentGroup(index)
+                    : (ids?.segmentGroup ??
+                      `date-input:${service.prop("id")}:segment-group:${index}`);
             return normalize({
                 ...parts.segmentGroup.attrs,
-                id: `date-input:${service.prop("id")}:segment-group:${index}`,
+                id: groupId,
                 dir: api.dir,
                 role: "group",
+                "aria-labelledby": api.labelId,
                 "data-index": index,
+                "data-focus": dataAttr(api.focused),
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
@@ -246,9 +307,15 @@ export function connectDateInputWeb(
 
         getSegmentProps(props: SegmentProps) {
             const { segment, index = 0 } = props;
+            const segId =
+                typeof ids?.segment === "function"
+                    ? ids.segment(segment.type, index)
+                    : ids?.segment;
+
             if (!segment.isEditable) {
                 return normalize({
                     ...parts.segment.attrs,
+                    id: segId,
                     dir: api.dir,
                     "aria-hidden": true,
                     "data-type": segment.type,
@@ -259,6 +326,7 @@ export function connectDateInputWeb(
             }
 
             const segmentType = segment.type as EditableSegmentType;
+            const segState = api.getSegmentState(props);
             const handleDigit = (el: HTMLElement, digit: string): boolean => {
                 service.send({
                     type: "SEGMENT.TYPE_DIGIT",
@@ -268,7 +336,14 @@ export function connectDateInputWeb(
                 });
                 const buf = service.context.get("digitBuffer");
                 const fields = service.context.get("partials")[index] ?? {};
-                if (dateInput.shouldAutoAdvance(segmentType, buf, fields)) {
+                if (
+                    dateInput.shouldAutoAdvance(
+                        segmentType,
+                        buf,
+                        fields,
+                        api.hourCycle,
+                    )
+                ) {
                     moveSegmentFocus(el, 1);
                     return true;
                 }
@@ -276,26 +351,28 @@ export function connectDateInputWeb(
             };
             return normalize({
                 ...parts.segment.attrs,
+                id: segId,
                 dir: api.dir,
                 role: "spinbutton",
                 tabIndex: api.disabled ? undefined : 0,
                 contentEditable: interactive || undefined,
                 suppressContentEditableWarning: true,
-                inputMode: "numeric",
+                inputMode: segmentType === "dayPeriod" ? "text" : "numeric",
                 spellCheck: false,
                 autoCorrect: "off",
-                "aria-label": segmentType,
+                "aria-label": resolveSegmentLabel(segmentType, translations),
                 "aria-valuemin": segment.minValue,
                 "aria-valuemax": segment.maxValue,
                 "aria-valuenow": segment.value,
                 "aria-valuetext": segment.isPlaceholder
-                    ? "Empty"
+                    ? emptyValueText
                     : segment.text,
                 "aria-disabled": api.disabled || undefined,
                 "aria-readonly": api.readOnly || undefined,
                 "aria-required": api.required || undefined,
                 "aria-invalid": api.invalid || undefined,
                 "data-type": segmentType,
+                "data-focus": dataAttr(segState.focused),
                 "data-placeholder-shown": dataAttr(segment.isPlaceholder),
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
@@ -378,6 +455,28 @@ export function connectDateInputWeb(
                         });
                         return;
                     }
+                    if (segmentType === "dayPeriod") {
+                        const lower = event.key.toLowerCase();
+                        if (lower === "a") {
+                            event.preventDefault();
+                            service.send({
+                                type: "SEGMENT.SET_DAY_PERIOD",
+                                index,
+                                dayPeriod: "AM",
+                            });
+                            return;
+                        }
+                        if (lower === "p") {
+                            event.preventDefault();
+                            service.send({
+                                type: "SEGMENT.SET_DAY_PERIOD",
+                                index,
+                                dayPeriod: "PM",
+                            });
+                            return;
+                        }
+                        return;
+                    }
                     if (/^[0-9]$/.test(event.key)) {
                         event.preventDefault();
                         handleDigit(el, event.key);
@@ -388,8 +487,13 @@ export function connectDateInputWeb(
 
         getHiddenInputProps(props: HiddenInputProps = {}) {
             const index = props.index ?? 0;
+            const hiddenId =
+                typeof ids?.hiddenInput === "function"
+                    ? ids.hiddenInput(index)
+                    : ids?.hiddenInput;
             return normalize({
                 ...parts.hiddenInput.attrs,
+                id: hiddenId,
                 ref: index === 0 ? ctrl.setHiddenInputEl : undefined,
                 type: "hidden",
                 name: props.name ?? service.prop("name"),

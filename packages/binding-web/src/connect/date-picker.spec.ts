@@ -1,0 +1,128 @@
+import { createTestMachine } from "@pureform/fsm-core/testing";
+import * as datePicker from "@pureform/machines/date-picker";
+import { describe, expect, it } from "vitest";
+
+import { connectDatePickerWeb } from "./date-picker";
+
+const normalize = (props: Record<string, unknown>) => props;
+
+describe("connectDatePickerWeb", () => {
+    it("wires clearTrigger, presetTrigger, hover range attrs, live region, and translations", () => {
+        const t = createTestMachine(datePicker.machine, {
+            id: "web-dp",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "range",
+            defaultFocusedValue: datePicker.parse("2026-08-17"),
+            translations: {
+                clearTrigger: "Reset dates",
+                trigger: (open) => (open ? "Hide" : "Show"),
+                monthSelect: "Choose month",
+                yearSelect: "Choose year",
+            },
+        });
+
+        let api = connectDatePickerWeb(t.service, normalize);
+        expect(api.getClearTriggerProps().hidden).toBe(true);
+        expect(api.getClearTriggerProps()["aria-label"]).toBe("Reset dates");
+        expect(api.getTriggerProps()["aria-label"]).toBe("Hide");
+        expect(api.getLiveRegionProps().role).toBe("status");
+        expect(api.getLiveRegionProps()["aria-live"]).toBe("polite");
+
+        // Preset trigger sets range value
+        const presetProps = api.getPresetTriggerProps({
+            value: [
+                datePicker.parse("2026-08-10"),
+                datePicker.parse("2026-08-15"),
+            ],
+        });
+        (presetProps.onClick as () => void)();
+
+        api = connectDatePickerWeb(t.service, normalize);
+        expect(api.value.map(datePicker.toISO)).toEqual([
+            "2026-08-10",
+            "2026-08-15",
+        ]);
+        expect(api.getClearTriggerProps().hidden).toBe(false);
+
+        // Clear trigger clears selection
+        (api.getClearTriggerProps().onClick as () => void)();
+        expect(connectDatePickerWeb(t.service, normalize).value).toEqual([]);
+
+        // Range hover data attributes & pointer leave clearing
+        t.service.send({
+            type: "DAY.SELECT",
+            value: datePicker.parse("2026-08-10"),
+        });
+        t.service.send({
+            type: "HOVER.SET",
+            value: datePicker.parse("2026-08-14"),
+        });
+        api = connectDatePickerWeb(t.service, normalize);
+        const midTrigger = api.getDayTableCellTriggerProps({
+            value: datePicker.parse("2026-08-12"),
+        });
+        expect(midTrigger["data-in-hover-range"]).toBe("");
+
+        (api.getTableProps().onPointerLeave as () => void)();
+        expect(
+            connectDatePickerWeb(t.service, normalize).hoveredValue,
+        ).toBeNull();
+        t.service.stop();
+    });
+
+    it("wires monthSelect, yearSelect, minView/maxView view trigger, and multi-input index", () => {
+        const t = createTestMachine(datePicker.machine, {
+            id: "web-dp-s8",
+            locale: "en-US",
+            inline: true,
+            selectionMode: "range",
+            minView: "day",
+            maxView: "month",
+            defaultFocusedValue: datePicker.parse("2026-08-17"),
+        });
+
+        let api = connectDatePickerWeb(t.service, normalize);
+        const monthSelect = api.getMonthSelectProps();
+        expect(monthSelect.value).toBe(8);
+        (monthSelect.onChange as (e: Event) => void)({
+            currentTarget: { value: "11" },
+        } as unknown as Event);
+        expect(
+            connectDatePickerWeb(t.service, normalize).focusedValue.month,
+        ).toBe(11);
+
+        const yearSelect = connectDatePickerWeb(
+            t.service,
+            normalize,
+        ).getYearSelectProps();
+        (yearSelect.onChange as (e: Event) => void)({
+            currentTarget: { value: "2028" },
+        } as unknown as Event);
+        expect(
+            connectDatePickerWeb(t.service, normalize).focusedValue.year,
+        ).toBe(2028);
+
+        // View trigger respects maxView: "month" (day -> month -> day)
+        api = connectDatePickerWeb(t.service, normalize);
+        (api.getViewTriggerProps().onClick as () => void)();
+        expect(connectDatePickerWeb(t.service, normalize).view).toBe("month");
+        (
+            connectDatePickerWeb(t.service, normalize).getViewTriggerProps()
+                .onClick as () => void
+        )();
+        expect(connectDatePickerWeb(t.service, normalize).view).toBe("day");
+
+        // Multi-input index props
+        const input0 = connectDatePickerWeb(t.service, normalize).getInputProps(
+            { index: 0 },
+        );
+        const input1 = connectDatePickerWeb(t.service, normalize).getInputProps(
+            { index: 1 },
+        );
+        expect(input0.id).toBe("date-picker:web-dp-s8:input");
+        expect(input1.id).toBe("date-picker:web-dp-s8:input:1");
+        expect(input1["data-index"]).toBe(1);
+        t.service.stop();
+    });
+});

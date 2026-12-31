@@ -1,45 +1,222 @@
-import { computeSegments } from "./date-input.machine";
+import {
+    CalendarDate,
+    CalendarDateTime,
+    getLocalTimeZone,
+    toZoned,
+} from "@internationalized/date";
+
+import {
+    computeSegments,
+    createDateFormatter,
+    formatValueAsString,
+    hasTime,
+    hasZone,
+    resolveHourCycle,
+} from "./date-input.machine";
 import type {
     DateInputApi,
     DateInputService,
+    DateSegment,
     DateValue,
+    PartialDateFields,
     SegmentGroupProps,
+    SegmentProps,
+    SegmentState,
 } from "./date-input.types";
+
+const applyPartialToPlaceholder = (
+    placeholder: DateValue,
+    partial: PartialDateFields | undefined,
+): DateValue => {
+    if (!partial) return placeholder;
+    const year = partial.year ?? placeholder.year;
+    const month = partial.month ?? placeholder.month;
+    const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const day = Math.min(partial.day ?? placeholder.day, maxDay);
+    if (hasTime(placeholder)) {
+        const hour = partial.hour ?? placeholder.hour;
+        const minute = partial.minute ?? placeholder.minute;
+        const second = partial.second ?? placeholder.second;
+        const dt = new CalendarDateTime(year, month, day, hour, minute, second);
+        if (hasZone(placeholder)) {
+            return toZoned(dt, placeholder.timeZone);
+        }
+        return dt;
+    }
+    return new CalendarDate(year, month, day);
+};
 
 export function connect(service: DateInputService): DateInputApi {
     const { context, prop, send } = service;
     const id = prop("id");
+    const ids = prop("ids");
     const locale = prop("locale") ?? "en-US";
+    const granularity = prop("granularity") ?? "day";
+    const hourCycle = resolveHourCycle(locale, prop("hourCycle"));
+    const hideTimeZone = Boolean(prop("hideTimeZone"));
+    const shouldForceLeadingZeros = prop("shouldForceLeadingZeros");
+    const selectionMode = prop("selectionMode") ?? "single";
     const value = context.get("value");
+    const placeholderValue = context.get("placeholderValue");
     const partials = context.get("partials");
+    const activeSegment = context.get("activeSegment");
     const disabled =
         Boolean(prop("disabled")) || context.get("fieldsetDisabled");
+    const readOnly = Boolean(prop("readOnly"));
+    const invalid = Boolean(prop("invalid"));
+    const focused = service.state.get() === "focused";
+    const timeZone = prop("timeZone") ?? getLocalTimeZone();
+
+    const firstZoned = value.find((v): v is DateValue =>
+        Boolean(v && hasZone(v)),
+    );
+    const displayTz =
+        (firstZoned && hasZone(firstZoned) ? firstZoned.timeZone : undefined) ??
+        (hasZone(placeholderValue) ? placeholderValue.timeZone : undefined);
+    const showTimeZone = Boolean(
+        displayTz && !hideTimeZone && granularity !== "day",
+    );
+
+    const formatter = createDateFormatter({
+        locale,
+        granularity,
+        hourCycle,
+        hideTimeZone,
+        shouldForceLeadingZeros,
+        timeZone: showTimeZone ? displayTz : "UTC",
+        showTimeZone,
+    });
+
+    const getSegments = (props?: SegmentGroupProps): readonly DateSegment[] => {
+        const index = props?.index ?? 0;
+        return computeSegments(
+            locale,
+            value[index],
+            partials[index],
+            {
+                index,
+                activeSegment,
+                digitBuffer: context.get("digitBuffer"),
+            },
+            {
+                granularity,
+                hourCycle,
+                hideTimeZone,
+                shouldForceLeadingZeros,
+                timeZone: prop("timeZone"),
+                placeholderValue,
+                translations: prop("translations"),
+            },
+        );
+    };
+
+    const groupCount =
+        selectionMode === "range"
+            ? Math.max(2, value.length, partials.length)
+            : Math.max(1, value.length, partials.length);
+
+    const allSegments = Array.from({ length: groupCount }, (_, index) =>
+        getSegments({ index }),
+    );
+
+    const displayValues: readonly (DateValue | undefined)[] = Array.from(
+        { length: groupCount },
+        (_, index) =>
+            value[index] ??
+            applyPartialToPlaceholder(placeholderValue, partials[index]),
+    );
+
+    const valueAsDate: readonly (Date | undefined)[] = value.map((v) => {
+        if (!v) return undefined;
+        return hasZone(v) ? v.toDate() : v.toDate(timeZone);
+    });
 
     return {
         value: value as readonly DateValue[],
-        valueAsString: value.map((v) => (v ? v.toString().slice(0, 10) : "")),
+        valueAsString: value.map((v) => formatValueAsString(v)),
+        valueAsDate,
+        placeholderValue,
+        displayValues,
+        focused,
         disabled,
-        readOnly: Boolean(prop("readOnly")),
+        readOnly,
         required: Boolean(prop("required")),
-        invalid: Boolean(prop("invalid")),
+        invalid,
         dir: prop("dir") ?? "ltr",
         locale,
-        rootId: `date-input:${id}`,
-        labelId: `date-input:${id}:label`,
-        controlId: `date-input:${id}:control`,
-        getSegments(props?: SegmentGroupProps) {
-            const index = props?.index ?? 0;
-            return computeSegments(locale, value[index], partials[index], {
-                index,
-                activeSegment: context.get("activeSegment"),
-                digitBuffer: context.get("digitBuffer"),
-            });
+        granularity,
+        hourCycle,
+        formatter,
+        allSegments,
+        rootId: ids?.root ?? `date-input:${id}`,
+        labelId: ids?.label ?? `date-input:${id}:label`,
+        controlId: ids?.control ?? `date-input:${id}:control`,
+        format(date: DateValue, opts?: Intl.DateTimeFormatOptions): string {
+            if (opts) {
+                const fmt = new Intl.DateTimeFormat(locale, {
+                    calendar: "gregory",
+                    timeZone: hasZone(date) ? date.timeZone : "UTC",
+                    ...opts,
+                });
+                const jsDate = hasZone(date)
+                    ? date.toDate()
+                    : hasTime(date)
+                      ? new Date(
+                            Date.UTC(
+                                date.year,
+                                date.month - 1,
+                                date.day,
+                                date.hour,
+                                date.minute,
+                                date.second,
+                            ),
+                        )
+                      : new Date(Date.UTC(date.year, date.month - 1, date.day));
+                return fmt.format(jsDate);
+            }
+            const jsDate = hasZone(date)
+                ? date.toDate()
+                : hasTime(date)
+                  ? new Date(
+                        Date.UTC(
+                            date.year,
+                            date.month - 1,
+                            date.day,
+                            date.hour,
+                            date.minute,
+                            date.second,
+                        ),
+                    )
+                  : new Date(Date.UTC(date.year, date.month - 1, date.day));
+            return formatter.format(jsDate);
+        },
+        getSegments,
+        getSegmentState(props: SegmentProps): SegmentState {
+            const index = props.index ?? 0;
+            const seg = props.segment;
+            return {
+                editable: seg.isEditable,
+                focused: activeSegment === `${index}:${seg.type}`,
+                placeholder: seg.isPlaceholder,
+                disabled,
+                readOnly,
+                invalid,
+                type: seg.type,
+                value: seg.value,
+                text: seg.text,
+            };
         },
         setValue(next) {
             send({ type: "VALUE.SET", value: next });
         },
         clearValue() {
             send({ type: "VALUE.SET", value: [] });
+        },
+        setPlaceholderValue(next) {
+            send({ type: "PLACEHOLDER.SET", value: next });
+        },
+        focus(index?: number) {
+            send({ type: "FOCUS", index });
         },
     };
 }

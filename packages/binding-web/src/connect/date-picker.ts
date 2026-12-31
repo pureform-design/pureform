@@ -3,6 +3,8 @@ import * as datePicker from "@pureform/machines/date-picker";
 import type {
     DateView,
     DayTableCellProps,
+    InputProps,
+    PresetTriggerProps,
     TableCellProps,
     TableProps,
     ViewProps,
@@ -14,12 +16,21 @@ import { registerOverlayLayer, trackFloatingPosition } from "./overlay-dom";
 const dataAttr = (condition: boolean | undefined): "" | undefined =>
     condition ? "" : undefined;
 
+const VIEW_ORDER: readonly DateView[] = ["day", "month", "year"];
+
 export interface DatePickerWebApi extends datePicker.Api {
     readonly getRootProps: () => Record<string, unknown>;
     readonly getLabelProps: () => Record<string, unknown>;
     readonly getControlProps: () => Record<string, unknown>;
-    readonly getInputProps: () => Record<string, unknown>;
+    readonly getInputProps: (props?: InputProps) => Record<string, unknown>;
     readonly getTriggerProps: () => Record<string, unknown>;
+    readonly getClearTriggerProps: () => Record<string, unknown>;
+    readonly getPresetTriggerProps: (
+        props: PresetTriggerProps,
+    ) => Record<string, unknown>;
+    readonly getMonthSelectProps: () => Record<string, unknown>;
+    readonly getYearSelectProps: () => Record<string, unknown>;
+    readonly getLiveRegionProps: () => Record<string, unknown>;
     readonly getPositionerProps: () => Record<string, unknown>;
     readonly getContentProps: () => Record<string, unknown>;
     readonly getTitleProps: () => Record<string, unknown>;
@@ -308,6 +319,9 @@ export function connectDatePickerWeb(
     const isRtl = api.dir === "rtl";
     const interactive = !api.disabled && !api.readOnly;
     const id = service.prop("id");
+    const translations = service.prop("translations");
+    const minView = service.prop("minView") ?? "day";
+    const maxView = service.prop("maxView") ?? "year";
 
     ctrl.sync();
 
@@ -350,25 +364,28 @@ export function connectDatePickerWeb(
             });
         },
 
-        getInputProps() {
-            const commitAndSync = (target: HTMLInputElement) => {
+        getInputProps(props: InputProps = {}) {
+            const index = props.index ?? 0;
+            const inputId =
+                index === 0 ? api.inputId : `${api.inputId}:${index}`;
+            const commitAndSync = (
+                target: HTMLInputElement,
+                fixOnBlur?: boolean,
+            ) => {
                 if (api.disabled || api.readOnly) return;
                 service.send({
                     type: "INPUT.CHANGE",
                     value: target.value,
+                    index,
                 });
-                service.send({ type: "INPUT.COMMIT" });
+                service.send({ type: "INPUT.COMMIT", index, fixOnBlur });
                 const nextText = service.refs.get("preservedInvalidInput")
-                    ? service.context.get("inputValue")
+                    ? index === 0
+                        ? service.context.get("inputValue")
+                        : (service.context.get("inputValues")[index] ?? "")
                     : (() => {
-                          const committed = service.context.get("value")[0];
-                          const locale = service.prop("locale") ?? "en-US";
-                          return committed
-                              ? datePicker.formatDateForLocale(
-                                    committed,
-                                    locale,
-                                )
-                              : "";
+                          const committed = service.context.get("value")[index];
+                          return committed ? api.format(committed) : "";
                       })();
                 if (target.value !== nextText) {
                     target.value = nextText;
@@ -376,8 +393,8 @@ export function connectDatePickerWeb(
             };
             return normalize({
                 ...parts.input.attrs,
-                id: api.inputId,
-                ref: ctrl.setInputEl,
+                id: inputId,
+                ref: index === 0 ? ctrl.setInputEl : undefined,
                 dir: api.dir,
                 type: "text",
                 autoComplete: "off",
@@ -390,24 +407,32 @@ export function connectDatePickerWeb(
                 readOnly: api.readOnly,
                 required: api.required,
                 "aria-invalid": api.invalid || undefined,
+                "data-index": index,
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
                 "data-state": api.open ? "open" : "closed",
-                defaultValue: api.valueAsString[0] ?? "",
+                defaultValue: api.valueAsString[index] ?? "",
                 onInput(event: Event) {
                     const target = event.currentTarget as HTMLInputElement;
                     service.send({
                         type: "INPUT.CHANGE",
                         value: target.value,
+                        index,
                     });
                 },
                 onBlur(event: Event) {
-                    commitAndSync(event.currentTarget as HTMLInputElement);
+                    commitAndSync(
+                        event.currentTarget as HTMLInputElement,
+                        props.fixOnBlur,
+                    );
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (event.key === "Enter") {
-                        commitAndSync(event.currentTarget as HTMLInputElement);
+                        commitAndSync(
+                            event.currentTarget as HTMLInputElement,
+                            props.fixOnBlur,
+                        );
                     } else if (event.key === "Escape" && api.open) {
                         event.preventDefault();
                         service.send({ type: "CLOSE", restoreFocus: true });
@@ -424,7 +449,9 @@ export function connectDatePickerWeb(
                 type: "button",
                 dir: api.dir,
                 disabled: api.disabled,
-                "aria-label": api.open ? "Close calendar" : "Open calendar",
+                "aria-label":
+                    translations?.trigger?.(api.open) ??
+                    (api.open ? "Close calendar" : "Open calendar"),
                 "aria-controls": api.contentId,
                 "aria-expanded": api.open,
                 "aria-haspopup": "grid",
@@ -434,6 +461,123 @@ export function connectDatePickerWeb(
                 onClick() {
                     if (!interactive) return;
                     service.send({ type: "TOGGLE" });
+                },
+            });
+        },
+
+        getClearTriggerProps() {
+            return normalize({
+                ...parts.clearTrigger.attrs,
+                id: api.clearTriggerId,
+                type: "button",
+                dir: api.dir,
+                hidden: api.value.length === 0,
+                disabled: api.disabled,
+                "aria-label": translations?.clearTrigger ?? "Clear value",
+                "data-disabled": dataAttr(api.disabled),
+                "data-readonly": dataAttr(api.readOnly),
+                onClick() {
+                    if (!interactive) return;
+                    api.clearValue();
+                },
+            });
+        },
+
+        getPresetTriggerProps(props: PresetTriggerProps) {
+            const dates = Array.isArray(props.value)
+                ? props.value
+                : api.getRangePresetValue(
+                      props.value as datePicker.DateRangePreset,
+                  );
+            const valueStr = dates.map((d) => datePicker.toISO(d));
+            return normalize({
+                ...parts.presetTrigger.attrs,
+                type: "button",
+                dir: api.dir,
+                disabled: api.disabled,
+                "aria-label":
+                    translations?.presetTrigger?.(valueStr) ??
+                    `Select ${valueStr.join(" to ")}`,
+                "data-value": Array.isArray(props.value)
+                    ? valueStr.join(",")
+                    : props.value,
+                "data-disabled": dataAttr(api.disabled),
+                onClick() {
+                    if (!interactive) return;
+                    const resolved = Array.isArray(props.value)
+                        ? props.value
+                        : api.getRangePresetValue(
+                              props.value as datePicker.DateRangePreset,
+                          );
+                    api.setValue(resolved);
+                    if (resolved[0]) {
+                        api.setFocusedValue(resolved[0]);
+                    }
+                    if (
+                        !service.prop("inline") &&
+                        service.prop("closeOnSelect")
+                    ) {
+                        service.send({ type: "CLOSE", restoreFocus: true });
+                    }
+                },
+            });
+        },
+
+        getMonthSelectProps() {
+            return normalize({
+                ...parts.monthSelect.attrs,
+                id: api.monthSelectId,
+                dir: api.dir,
+                disabled: api.disabled,
+                "aria-label": translations?.monthSelect ?? "Select month",
+                "data-disabled": dataAttr(api.disabled),
+                value: api.focusedValue.month,
+                onChange(event: Event) {
+                    if (api.disabled) return;
+                    const target = event.currentTarget as HTMLSelectElement;
+                    const month = Number(target.value);
+                    if (month >= 1 && month <= 12) {
+                        api.setFocusedValue(api.focusedValue.set({ month }));
+                    }
+                },
+            });
+        },
+
+        getYearSelectProps() {
+            return normalize({
+                ...parts.yearSelect.attrs,
+                id: api.yearSelectId,
+                dir: api.dir,
+                disabled: api.disabled,
+                "aria-label": translations?.yearSelect ?? "Select year",
+                "data-disabled": dataAttr(api.disabled),
+                value: api.focusedValue.year,
+                onChange(event: Event) {
+                    if (api.disabled) return;
+                    const target = event.currentTarget as HTMLSelectElement;
+                    const year = Number(target.value);
+                    if (!Number.isNaN(year) && year > 0) {
+                        api.setFocusedValue(api.focusedValue.set({ year }));
+                    }
+                },
+            });
+        },
+
+        getLiveRegionProps() {
+            return normalize({
+                role: "status",
+                "aria-live": "polite",
+                "aria-atomic": true,
+                style: {
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    padding: "0",
+                    margin: "-1px",
+                    overflow: "hidden",
+                    clip: "rect(0, 0, 0, 0)",
+                    whiteSpace: "nowrap",
+                    border: "0",
                 },
             });
         },
@@ -461,6 +605,7 @@ export function connectDatePickerWeb(
                 ref: ctrl.setContentEl,
                 dir: api.dir,
                 role: "application",
+                "aria-label": translations?.content ?? "Calendar",
                 hidden: !api.open,
                 "data-state": api.open ? "open" : "closed",
                 "data-disabled": dataAttr(api.disabled),
@@ -478,39 +623,43 @@ export function connectDatePickerWeb(
 
         getViewTriggerProps(props: ViewProps = {}) {
             const view: DateView = props.view ?? api.view;
+            const minIdx = VIEW_ORDER.indexOf(minView);
+            const maxIdx = Math.max(minIdx, VIEW_ORDER.indexOf(maxView));
+            const curIdx = VIEW_ORDER.indexOf(view);
+            const cannotSwitch = minIdx === maxIdx;
             return normalize({
                 ...parts.viewTrigger.attrs,
                 type: "button",
                 dir: api.dir,
-                disabled: api.disabled,
+                disabled: api.disabled || cannotSwitch,
+                "aria-label": translations?.viewTrigger?.(view),
                 "data-view": view,
-                "data-disabled": dataAttr(api.disabled),
+                "data-disabled": dataAttr(api.disabled || cannotSwitch),
                 onClick() {
-                    if (api.disabled) return;
-                    const next: DateView =
-                        view === "day"
-                            ? "month"
-                            : view === "month"
-                              ? "year"
-                              : "day";
-                    service.send({ type: "VIEW.SET", view: next });
+                    if (api.disabled || cannotSwitch) return;
+                    const nextIdx = curIdx < maxIdx ? curIdx + 1 : minIdx;
+                    service.send({
+                        type: "VIEW.SET",
+                        view: VIEW_ORDER[nextIdx]!,
+                    });
                 },
             });
         },
 
         getPrevTriggerProps(props: ViewProps = {}) {
             const view: DateView = props.view ?? api.view;
+            const defaultLabel =
+                view === "year"
+                    ? "Previous decade"
+                    : view === "month"
+                      ? "Previous year"
+                      : "Previous month";
             return normalize({
                 ...parts.prevTrigger.attrs,
                 type: "button",
                 dir: api.dir,
                 disabled: api.disabled,
-                "aria-label":
-                    view === "year"
-                        ? "Previous decade"
-                        : view === "month"
-                          ? "Previous year"
-                          : "Previous month",
+                "aria-label": translations?.prevTrigger?.(view) ?? defaultLabel,
                 "data-view": view,
                 "data-disabled": dataAttr(api.disabled),
                 onClick() {
@@ -522,17 +671,18 @@ export function connectDatePickerWeb(
 
         getNextTriggerProps(props: ViewProps = {}) {
             const view: DateView = props.view ?? api.view;
+            const defaultLabel =
+                view === "year"
+                    ? "Next decade"
+                    : view === "month"
+                      ? "Next year"
+                      : "Next month";
             return normalize({
                 ...parts.nextTrigger.attrs,
                 type: "button",
                 dir: api.dir,
                 disabled: api.disabled,
-                "aria-label":
-                    view === "year"
-                        ? "Next decade"
-                        : view === "month"
-                          ? "Next year"
-                          : "Next month",
+                "aria-label": translations?.nextTrigger?.(view) ?? defaultLabel,
                 "data-view": view,
                 "data-disabled": dataAttr(api.disabled),
                 onClick() {
@@ -555,6 +705,11 @@ export function connectDatePickerWeb(
                     api.selectionMode !== "single" || undefined,
                 "data-view": view,
                 "data-columns": props.columns,
+                onPointerLeave() {
+                    if (api.selectionMode === "range") {
+                        service.send({ type: "HOVER.SET", value: null });
+                    }
+                },
             });
         },
 
@@ -617,6 +772,9 @@ export function connectDatePickerWeb(
                 "data-in-range": dataAttr(state.inRange),
                 "data-range-start": dataAttr(state.firstInRange),
                 "data-range-end": dataAttr(state.lastInRange),
+                "data-in-hover-range": dataAttr(state.inHoveredRange),
+                "data-hover-range-start": dataAttr(state.firstInHoveredRange),
+                "data-hover-range-end": dataAttr(state.lastInHoveredRange),
                 "data-unavailable": dataAttr(state.unavailable),
                 "data-weekend": dataAttr(state.weekend),
                 onClick() {

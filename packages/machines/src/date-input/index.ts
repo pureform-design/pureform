@@ -2,14 +2,18 @@ export { anatomy, parts } from "./date-input.anatomy";
 export { connect, connect as createApi } from "./date-input.api";
 export {
     computeSegments,
+    createDateFormatter,
     machine,
+    resolveHourCycle,
     shouldAutoAdvance,
 } from "./date-input.machine";
 export type {
     CalendarDate,
+    CalendarDateTime,
     DateInputApi as Api,
     DateInputContext as Context,
     DateInputEvent as Event,
+    DateInputGranularity,
     DateInputMachine as Machine,
     DateInputProps as Props,
     DateInputRefs as Refs,
@@ -20,9 +24,15 @@ export type {
     DateSegmentType,
     DateValue,
     EditableSegmentType,
+    ElementIds,
+    FocusChangeDetails,
     HiddenInputProps,
+    IntlTranslations,
     PartialDateFields,
+    PlaceholderChangeDetails,
     SegmentGroupProps,
     SegmentProps,
+    SegmentState,
     ValueChangeDetails,
+    ZonedDateTime,
 } from "./date-input.types";
