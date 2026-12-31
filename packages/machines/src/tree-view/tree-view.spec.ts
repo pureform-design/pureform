@@ -876,6 +876,50 @@ describe("tree-view machine", () => {
             expect(visible).toContain("remote/new");
             expect(visible).not.toContain("remote/stale");
 
+            // Repeated renders with the same collection reference preserve loadedChildren and do not re-trigger loads
+            svc.send({ type: "FOCUSED.SET", value: "remote/new" });
+            svc.send({ type: "FOCUSED.SET", value: "remote" });
+            expect(loadChildren).toHaveBeenCalledTimes(2);
+            expect(
+                connect(svc)
+                    .getVisibleNodes()
+                    .map((n) => n.value),
+            ).toContain("remote/new");
+
+            // Replacing collection when no loads or cached children exist does not emit spurious context updates
+            const emptyRoot: Node = {
+                value: "empty-root",
+                label: "empty-root",
+                children: [{ value: "leaf", label: "leaf" }],
+            };
+            let emptyCollection = collection<Node>({
+                rootNode: emptyRoot,
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+            const svc2 = createService(machine, {
+                getProps: () => ({
+                    id: "replace-empty-no-loop",
+                    collection: emptyCollection,
+                }),
+            });
+            svc2.start();
+            const prevLoaded = svc2.context.get("loadedChildren");
+            const prevLoadingValues = svc2.context.get("loadingValues");
+            const prevLoadingStatus = svc2.context.get("loadingStatus");
+            emptyCollection = collection<Node>({
+                rootNode: emptyRoot,
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+            svc2.flushWatch();
+            expect(svc2.context.get("loadedChildren")).toBe(prevLoaded);
+            expect(svc2.context.get("loadingValues")).toBe(prevLoadingValues);
+            expect(svc2.context.get("loadingStatus")).toBe(prevLoadingStatus);
+            svc2.stop();
+
             svc.stop();
         });
     });

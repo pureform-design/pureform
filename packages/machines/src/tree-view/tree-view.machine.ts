@@ -339,9 +339,15 @@ export const machine = createMachine<TreeViewSchema>({
                     controller.abort();
                 }
                 controllers.clear();
-                context.set("loadedChildren", {});
-                context.set("loadingValues", []);
-                context.set("loadingStatus", {});
+                if (Object.keys(context.get("loadedChildren")).length > 0) {
+                    context.set("loadedChildren", {});
+                }
+                if (context.get("loadingValues").length > 0) {
+                    context.set("loadingValues", []);
+                }
+                if (Object.keys(context.get("loadingStatus")).length > 0) {
+                    context.set("loadingStatus", {});
+                }
                 refs.set("lastExpanded", []);
                 reconcileExpandedLoads({ context, prop, refs, send });
             },

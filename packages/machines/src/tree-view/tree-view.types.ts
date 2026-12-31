@@ -134,6 +134,11 @@ export type TreeViewProps<T = any> = {
     readonly dir?: "ltr" | "rtl" | undefined;
     readonly ids?: ElementIds | undefined;
     readonly translations?: TreeViewTranslations | undefined;
+    /**
+     * Tree collection backing the view. Keep the collection reference stable
+     * (e.g. memoized across renders) when using `loadChildren`: replacing
+     * `collection` aborts in-flight loads and clears cached `loadedChildren`.
+     */
     readonly collection: TreeCollection<T>;
     readonly selectionMode?: SelectionMode | undefined;
     readonly expandOnClick?: boolean | undefined;
