@@ -279,7 +279,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         guard: "isInteractive",
                         actions: [
                             "setHint",
-                            "stepByHint",
+                            "stepByHintForCommit",
                             "clearHint",
                             "notifyCommit",
                         ],
@@ -312,7 +312,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         guard: "isInteractive",
                         actions: [
                             "setHint",
-                            "stepByHint",
+                            "stepByHintForCommit",
                             "clearHint",
                             "notifyCommit",
                         ],
@@ -510,6 +510,35 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 const formatted = formatNumber(next, locale, formatOptions);
                 context.set("value", formatted);
+            },
+            stepByHintForCommit({ context, prop, refs, event }) {
+                const hint =
+                    event.type === "TRIGGER.PRESS_DOWN"
+                        ? event.hint
+                        : context.get("hint");
+                if (!hint) return;
+                const locale = prop("locale") ?? "en-US";
+                const formatOptions = prop("formatOptions");
+                const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
+                const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
+                const step = prop("step") ?? defaultStepFor(formatOptions);
+                const allowOverflow = Boolean(prop("allowOverflow"));
+                const current = parseNumber(
+                    context.get("value"),
+                    locale,
+                    formatOptions,
+                );
+                const next = stepNumber(
+                    current,
+                    hint === "increment" ? 1 : -1,
+                    step,
+                    min,
+                    max,
+                    allowOverflow,
+                );
+                const formatted = formatNumber(next, locale, formatOptions);
+                context.set("value", formatted);
+                refs.set("committedValue", formatted);
             },
             setInputValue({ context, event }) {
                 if (event.type === "INPUT.CHANGE") {

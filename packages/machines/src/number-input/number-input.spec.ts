@@ -399,4 +399,42 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("commits the stepped value for controlled one-shot triggers without mutating controlled state", () => {
+        const onValueChange = vi.fn();
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-controlled-no-spin-commit",
+            value: "4",
+            spinOnPress: false,
+            focusInputOnChange: false,
+            onValueChange,
+            onValueCommit,
+        });
+
+        t.service.send({ type: "TRIGGER.PRESS_DOWN", hint: "increment" });
+        expect(onValueChange).toHaveBeenLastCalledWith({
+            value: "5",
+            valueAsNumber: 5,
+        });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "5",
+            valueAsNumber: 5,
+        });
+        expect(connect(t.service).value).toBe("4");
+
+        t.service.send({ type: "INPUT.FOCUS" });
+        t.service.send({ type: "TRIGGER.PRESS_DOWN", hint: "decrement" });
+        expect(onValueChange).toHaveBeenLastCalledWith({
+            value: "3",
+            valueAsNumber: 3,
+        });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "3",
+            valueAsNumber: 3,
+        });
+        expect(connect(t.service).value).toBe("4");
+
+        t.service.stop();
+    });
 });

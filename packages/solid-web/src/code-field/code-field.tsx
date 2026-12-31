@@ -37,6 +37,7 @@ import {
     For,
     merge,
     omit,
+    onCleanup,
     Show,
 } from "solid-js";
 
@@ -114,12 +115,26 @@ function Root(props: CodeFieldRootProps): JSX.Element {
         testId: () => props.testId,
         unstyled: () => props.unstyled,
     });
+    let connectorHiddenRef:
+        | ((node: HTMLInputElement | null) => void)
+        | undefined;
+    const setHiddenInput = (el: HTMLInputElement) => {
+        setHidden(el);
+        connectorHiddenRef = api().getHiddenInputProps().ref as
+            | ((node: HTMLInputElement | null) => void)
+            | undefined;
+        connectorHiddenRef?.(el);
+    };
+    onCleanup(() => connectorHiddenRef?.(null));
     const merged = merge(omit(props, "as", ...CODE_FIELD_ROOT_PROPS), {
         get children() {
             return (
                 <>
                     {props.children}
-                    <input {...api().getHiddenInputProps()} ref={setHidden} />
+                    <input
+                        {...api().getHiddenInputProps()}
+                        ref={setHiddenInput}
+                    />
                 </>
             );
         },
