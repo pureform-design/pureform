@@ -276,6 +276,8 @@ export const card = pf.slotComponent({
                 ...focusRing(ref),
                 transition: stateTransition,
                 position: relative,
+                alignItems: stretch,
+                textAlign: start,
                 color: content,
                 borderRadius: ref("radius"),
                 paddingBlockStart: ref("padding"),

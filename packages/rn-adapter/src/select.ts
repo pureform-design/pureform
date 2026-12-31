@@ -449,8 +449,12 @@ export const selectWithTransitions = (
             const frameRotateAxis = anim.frames
                 .map((f) => rotateAxisOf(f.style[ROTATE]))
                 .find((axis) => axis !== undefined);
-            const rotateAxis =
-                frameRotateAxis ?? rotateAxisOf(style[ROTATE]) ?? "";
+            const baseRotateAxis = rotateAxisOf(style[ROTATE]);
+            const rotateAxis = frameRotateAxis ?? baseRotateAxis ?? "";
+            const rotateAxisMismatch =
+                frameRotateAxis !== undefined &&
+                baseRotateAxis !== undefined &&
+                frameRotateAxis !== baseRotateAxis;
             const identityRotate: Value = rotateAxis
                 ? `${rotateAxis} 0deg`
                 : "0deg";
@@ -476,9 +480,18 @@ export const selectWithTransitions = (
                     }
                 }
             }
+            const rawFrames = [...anim.frames];
+            if (rotateAxisMismatch) {
+                if (rawFrames[0]?.offset !== 0) {
+                    rawFrames.unshift({ offset: 0, style: {} });
+                }
+                if (rawFrames.at(-1)?.offset !== 1) {
+                    rawFrames.push({ offset: 1, style: {} });
+                }
+            }
             animations[slot] = {
                 ...anim,
-                frames: anim.frames.map((frame) => {
+                frames: rawFrames.map((frame) => {
                     const frameStyle = {
                         ...frame.style,
                     } as Record<string, Value>;
@@ -500,7 +513,9 @@ export const selectWithTransitions = (
                                 frameStyle[ROTATE] === undefined &&
                                 style[ROTATE] !== undefined
                             ) {
-                                frameStyle[ROTATE] = style[ROTATE];
+                                frameStyle[ROTATE] = rotateAxisMismatch
+                                    ? identityRotate
+                                    : style[ROTATE];
                             }
                         }
                         if (needScale) {

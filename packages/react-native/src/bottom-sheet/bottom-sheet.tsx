@@ -51,6 +51,7 @@ import type { ReactNode } from "react";
 import {
     Animated,
     PanResponder,
+    Platform,
     ScrollView,
     StyleSheet,
     useWindowDimensions,
@@ -234,8 +235,49 @@ function BottomSheetImpl(
     const placing = useRef(false);
     const dragging = useRef(false);
     const scrollY = useRef(0);
+    const stopScrollFocus = useRef<() => void>(() => {});
     const scrollRef = useCallback((node: unknown) => {
-        if (!node) scrollY.current = 0;
+        stopScrollFocus.current();
+        stopScrollFocus.current = () => {};
+        if (!node) {
+            scrollY.current = 0;
+            return;
+        }
+        if (Platform.OS !== "web" || typeof ResizeObserver === "undefined")
+            return;
+        const element =
+            typeof (node as { getScrollableNode?: () => unknown })
+                .getScrollableNode === "function"
+                ? (
+                      node as { getScrollableNode: () => unknown }
+                  ).getScrollableNode()
+                : node;
+        if (!(element instanceof HTMLElement)) return;
+        let set = false;
+        const update = () => {
+            const overflows =
+                element.scrollHeight > element.clientHeight + 1 ||
+                element.scrollWidth > element.clientWidth + 1;
+            if (overflows === set) return;
+            set = overflows;
+            if (overflows) element.setAttribute("tabindex", "0");
+            else element.removeAttribute("tabindex");
+        };
+        const sizes = new ResizeObserver(update);
+        const observe = () => {
+            sizes.disconnect();
+            sizes.observe(element);
+            for (const child of element.children) sizes.observe(child);
+            update();
+        };
+        const children = new MutationObserver(observe);
+        children.observe(element, { childList: true });
+        observe();
+        stopScrollFocus.current = () => {
+            sizes.disconnect();
+            children.disconnect();
+            if (set) element.removeAttribute("tabindex");
+        };
     }, []);
     const latestScrollable = useRef(props.scrollable !== false);
     // oxlint-disable-next-line react/refs -- the latest value for gestures that run after render

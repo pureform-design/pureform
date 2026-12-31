@@ -424,4 +424,88 @@ describe("individual transform properties and transformOrigin in rn-adapter", ()
             },
         ]);
     });
+
+    it("materializes missing endpoints on frame axis when base rotate uses a different axis", () => {
+        const config = configWith(
+            {
+                translate: px(16),
+                rotate: literal("y 180deg"),
+                animation: animation({
+                    name: "spinTo90",
+                    duration: numeric(200, "ms"),
+                }),
+            },
+            {
+                keyframes: {
+                    spinTo90: {
+                        to: { rotate: literal("90deg") },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    transform: [
+                        { translateX: 16 },
+                        { translateY: 0 },
+                        { rotate: "0deg" },
+                    ],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    transform: [
+                        { translateX: 16 },
+                        { translateY: 0 },
+                        { rotate: "90deg" },
+                    ],
+                },
+            },
+        ]);
+
+        const baseStyle = selected.styles[""]!;
+        const ch = channels(selected.animations[""]!.frames, baseStyle);
+        expect(ch.map((c) => [c.step, c.outputRange])).toEqual([
+            [
+                [0, "translateX"],
+                [16, 16],
+            ],
+            [
+                [1, "translateY"],
+                [0, 0],
+            ],
+            [
+                [2, "rotate"],
+                ["0deg", "90deg"],
+            ],
+        ]);
+
+        // Verify the final merged transform array produced by `useKeyframes` replaces the
+        // base `rotateY` entry with `rotate` and keeps exactly one key per transform object.
+        const merged = (baseStyle.transform as Record<string, unknown>[]).map(
+            (op) => ({ ...op }),
+        );
+        for (const c of ch) {
+            if (c.step) {
+                const [index, name] = c.step;
+                merged[index] = { [name]: c.outputRange };
+            }
+        }
+        expect(merged.every((op) => Object.keys(op).length === 1)).toBe(true);
+        expect(merged.map((op) => Object.keys(op)[0])).toEqual([
+            "translateX",
+            "translateY",
+            "rotate",
+        ]);
+    });
 });
