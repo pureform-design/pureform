@@ -85,6 +85,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { itemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import {
     createIconSlot,
@@ -300,11 +301,12 @@ function Root(props: SearchViewRootProps): JSX.Element {
             return followTriggerWidth(trigger, positioner);
         },
     );
+    const reducedMotion = useReducedMotion();
     // Morph the surface from the search bar trigger on open using M3 Expressive springs.
     createEffect(
-        () => viewApi().open,
-        (open) => {
-            if (!open || !trigger || !surface) return;
+        () => [viewApi().open, reducedMotion(), state().registry] as const,
+        ([open, reduced, registry]) => {
+            if (!open || reduced || !trigger || !surface) return;
             const rect = trigger.getBoundingClientRect();
             const animation = playContainerTransform({
                 from: {
@@ -314,8 +316,10 @@ function Root(props: SearchViewRootProps): JSX.Element {
                     height: rect.height,
                 },
                 target: surface,
-                registry: state().registry,
+                registry,
                 role: "spatialDefault",
+                fade: false,
+                reducedMotion: reduced,
             });
             return () => animation.cancel();
         },

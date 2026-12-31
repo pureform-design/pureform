@@ -31,6 +31,7 @@ import {
     untrack,
 } from "solid-js";
 
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -72,6 +73,7 @@ function Root(props: FabRootProps): JSX.Element {
         fabMachineProps(props),
     );
     const state = usePureform();
+    const reducedMotion = useReducedMotion();
     const flip = createFlipTracker({ role: "spatialDefault" });
     let rootEl: HTMLElement | undefined;
     let initialized = false;
@@ -83,7 +85,11 @@ function Root(props: FabRootProps): JSX.Element {
                 if (rootEl) flip.capture(rootEl);
                 return;
             }
-            if (rootEl) flip.play(rootEl, { registry: state().registry });
+            if (rootEl)
+                flip.play(rootEl, {
+                    registry: untrack(() => state().registry),
+                    reducedMotion: untrack(reducedMotion),
+                });
         },
     );
     onCleanup(() => flip.reset());

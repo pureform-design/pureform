@@ -130,6 +130,7 @@ export interface WebContainerTransformOptions {
     readonly role?: SpringRoleName;
     readonly anchor?: FlipAnchor;
     readonly reducedMotion?: boolean;
+    readonly fade?: boolean;
 }
 
 /** Run an M3 Expressive GPU-composited container transform on the web using the active theme's
@@ -151,6 +152,6 @@ export const playContainerTransform = (
         ...(options.reducedMotion === undefined
             ? {}
             : { reducedMotion: options.reducedMotion }),
-        fade: true,
+        fade: options.fade ?? true,
     });
 };

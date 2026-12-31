@@ -81,6 +81,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { useItemInteractionSources } from "../interaction";
 import type { ItemInteractionSources } from "../interaction";
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type {
@@ -301,9 +302,10 @@ function Root(props: SearchViewRootProps): ReactNode {
             ? followTriggerWidth(trigger, placed)
             : undefined;
     }, [dropped, presence.present]);
+    const reducedMotion = useReducedMotion();
     // Morph the surface from the search bar trigger on open using M3 Expressive springs.
     useLayoutEffect(() => {
-        if (!viewApi.open) return;
+        if (!viewApi.open || reducedMotion) return;
         const from = triggerRef.current;
         const target = surfaceRef.current;
         if (!from || !target) return;
@@ -318,9 +320,11 @@ function Root(props: SearchViewRootProps): ReactNode {
             target,
             registry,
             role: "spatialDefault",
+            fade: false,
+            reducedMotion,
         });
         return () => animation.cancel();
-    }, [viewApi.open, registry]);
+    }, [viewApi.open, registry, reducedMotion]);
     const scope = useComponent(searchViewOverlayAnatomy, {
         selection: searchViewSelection(props),
         testId: props.testId as TestIdOverride<PartName<Anatomy>> | undefined,

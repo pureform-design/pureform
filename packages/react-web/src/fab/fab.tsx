@@ -28,6 +28,7 @@ import {
 } from "react";
 
 import { isDev } from "../env";
+import { useReducedMotion } from "../motion";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
@@ -84,13 +85,14 @@ function Root(props: FabRootProps): ReactNode {
         [rootRef, flip],
     );
     const { registry } = useComponentState();
+    const reducedMotion = useReducedMotion();
     const prevExtended = useRef(props.extended);
     useLayoutEffect(() => {
         if (prevExtended.current === props.extended) return;
         prevExtended.current = props.extended;
         const node = elementRef.current;
-        if (node) flip.play(node, { registry });
-    }, [props.extended, flip, registry]);
+        if (node) flip.play(node, { registry, reducedMotion });
+    }, [props.extended, flip, registry, reducedMotion]);
     useLayoutEffect(() => () => flip.reset(), [flip]);
     const scope = useComponent(fabAnatomy, {
         selection: fabSelection(props),

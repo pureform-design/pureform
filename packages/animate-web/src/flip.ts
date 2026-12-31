@@ -41,7 +41,7 @@ export interface ContainerTransformOptions extends FlipRunOptions {
     readonly content?: HTMLElement | null;
 }
 
-const activeFlip = new WeakMap<HTMLElement, Animation>();
+const activeFlip = new WeakMap<HTMLElement, () => void>();
 
 const formatLinear = (points: readonly LinearEasingPoint[]): string =>
     `linear(${points
@@ -65,25 +65,30 @@ const runAnimation = (
     keyframes: Keyframe[],
     timing: KeyframeAnimationOptions,
     delta: FlipDelta,
+    origin?: string,
 ): FlipHandle => {
-    activeFlip.get(element)?.cancel();
+    activeFlip.get(element)?.();
     if (typeof element.animate !== "function") return settledHandle(delta);
+    const hasOrigin = origin !== undefined && element.style !== undefined;
+    const prevOrigin = hasOrigin ? element.style.transformOrigin : "";
+    if (hasOrigin) element.style.transformOrigin = origin;
     const animation = element.animate(keyframes, timing);
-    activeFlip.set(element, animation);
+    let cleaned = false;
     const cleanup = () => {
-        if (activeFlip.get(element) === animation) {
+        if (cleaned) return;
+        cleaned = true;
+        if (activeFlip.get(element) === cancel) {
             activeFlip.delete(element);
         }
+        if (hasOrigin) element.style.transformOrigin = prevOrigin;
     };
+    const cancel = () => {
+        animation.cancel();
+        cleanup();
+    };
+    activeFlip.set(element, cancel);
     const finished = animation.finished.then(cleanup, cleanup);
-    return {
-        delta,
-        finished,
-        cancel: () => {
-            animation.cancel();
-            cleanup();
-        },
-    };
+    return { delta, finished, cancel };
 };
 
 const prefersReducedMotion = (element: Element): boolean =>
@@ -98,11 +103,7 @@ export const runFlip = (
     from: Rect,
     options: FlipRunOptions,
 ): FlipHandle => {
-    const prev = activeFlip.get(element);
-    if (prev) {
-        prev.cancel();
-        activeFlip.delete(element);
-    }
+    activeFlip.get(element)?.();
 
     const reducedMotion =
         options.reducedMotion ?? prefersReducedMotion(element);
@@ -140,13 +141,11 @@ export const runFlip = (
     const origin = anchor === "top-left" ? "0 0" : "50% 50%";
     const startFrame: Keyframe = {
         transform: fromTransform,
-        transformOrigin: origin,
         willChange: options.fade ? "transform, opacity" : "transform",
         ...(options.fade ? { opacity: 0 } : {}),
     };
     const endFrame: Keyframe = {
         transform: "translate3d(0px, 0px, 0) scale(1, 1)",
-        transformOrigin: origin,
         willChange: options.fade ? "transform, opacity" : "transform",
         ...(options.fade ? { opacity: 1 } : {}),
     };
@@ -156,6 +155,7 @@ export const runFlip = (
         [startFrame, endFrame],
         { duration, easing },
         delta,
+        origin,
     );
 };
 
@@ -187,17 +187,16 @@ export const runContainerTransform = (
         [
             {
                 transform: `scale(${inv.sx}, ${inv.sy})`,
-                transformOrigin: origin,
                 willChange: "transform",
             },
             {
                 transform: "scale(1, 1)",
-                transformOrigin: origin,
                 willChange: "transform",
             },
         ],
         { duration, easing: formatLinear(points) },
         outer.delta,
+        origin,
     );
 
     return {
