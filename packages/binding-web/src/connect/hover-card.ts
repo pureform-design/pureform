@@ -40,7 +40,7 @@ interface HoverCardController {
     contentEl: HTMLElement | null;
     arrowEl: HTMLElement | null;
     pointerDown: boolean;
-    handledBlurTarget: HTMLElement | null;
+    handledBlurTarget: Element | null;
     activeCleanup: (() => void) | null;
     positionCleanup: (() => void) | null;
     readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
@@ -367,8 +367,8 @@ export function connectHoverCardWeb(
                     const related = event?.relatedTarget ?? null;
                     if (ctrl.isInside(related)) return;
                     if (
-                        typeof HTMLElement !== "undefined" &&
-                        related instanceof HTMLElement
+                        typeof Element !== "undefined" &&
+                        related instanceof Element
                     ) {
                         ctrl.handledBlurTarget = related;
                         queueMicrotask(() => {
@@ -444,8 +444,8 @@ export function connectHoverCardWeb(
                     const related = event?.relatedTarget ?? null;
                     if (ctrl.isInside(related)) return;
                     if (
-                        typeof HTMLElement !== "undefined" &&
-                        related instanceof HTMLElement
+                        typeof Element !== "undefined" &&
+                        related instanceof Element
                     ) {
                         ctrl.handledBlurTarget = related;
                         queueMicrotask(() => {

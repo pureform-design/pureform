@@ -82,6 +82,7 @@ function getTabbableElements(root: ParentNode): HTMLElement[] {
     )) {
         if (
             el.tabIndex < 0 ||
+            el.matches(":disabled") ||
             el.closest("[hidden], [inert], fieldset:disabled") ||
             !isRenderedVisible(el, win)
         ) {

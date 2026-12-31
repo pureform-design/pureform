@@ -244,20 +244,19 @@ function beginPointerDismissGuard(doc: Document): void {
         doc.addEventListener(type, scheduleClear, true);
     }
     doc.addEventListener("keydown", onKeyDown, true);
+    const win = doc.defaultView;
+    const onWindowBlur = () => {
+        clearPointerDismissGuard(doc);
+    };
+    win?.addEventListener("blur", onWindowBlur);
 
     guard.cleanupListeners = () => {
         for (const type of endEvents) {
             doc.removeEventListener(type, scheduleClear, true);
         }
         doc.removeEventListener("keydown", onKeyDown, true);
+        win?.removeEventListener("blur", onWindowBlur);
     };
-
-    // Safety fallback if a synthetic pointerdown never dispatches pointerup.
-    guard.timer = setTimeout(() => {
-        if (docPointerDismissGuards.get(doc) === guard) {
-            clearPointerDismissGuard(doc);
-        }
-    }, 500);
 
     docPointerDismissGuards.set(doc, guard);
 }

@@ -347,4 +347,119 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
             ),
         ).toBeNull();
     });
+
+    it("lets Escape reach a parent dialog when a nested popover has closeOnEscape: false", () => {
+        const dialogSvc = createService(dialogMachine, {
+            props: { id: "nested-dlg", defaultOpen: true },
+        });
+        dialogSvc.start();
+        cleanups.push(() => dialogSvc.stop());
+
+        const dialogContent = document.createElement("div");
+        const popoverTrigger = document.createElement("button");
+        const popoverContent = document.createElement("div");
+        dialogContent.append(popoverTrigger, popoverContent);
+        document.body.appendChild(dialogContent);
+
+        const dialogApi = connectDialogWeb(dialogSvc);
+        (
+            dialogApi.getContentProps().ref as
+                | ((el: HTMLElement | null) => void)
+                | undefined
+        )?.(dialogContent);
+
+        const popoverSvc = createService(popoverMachine, {
+            props: {
+                id: "nested-pop",
+                defaultOpen: true,
+                closeOnEscape: false,
+            },
+        });
+        popoverSvc.start();
+        cleanups.push(() => popoverSvc.stop());
+
+        const popoverApi = connectPopoverWeb(popoverSvc);
+        (
+            popoverApi.getTriggerProps().ref as
+                | ((el: HTMLElement | null) => void)
+                | undefined
+        )?.(popoverTrigger);
+        (
+            popoverApi.getContentProps().ref as
+                | ((el: HTMLElement | null) => void)
+                | undefined
+        )?.(popoverContent);
+
+        document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "Escape",
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+
+        expect(connectPopoverWeb(popoverSvc).open).toBe(true);
+        expect(connectDialogWeb(dialogSvc).open).toBe(false);
+    });
+
+    it("keeps pointer-dismiss guard active across a press longer than 500ms", () => {
+        vi.useFakeTimers();
+        try {
+            const parentDismiss = vi.fn();
+            let unregisterChild: (() => void) | null = null;
+            const childDismiss = vi.fn(() => {
+                unregisterChild?.();
+                unregisterChild = null;
+            });
+
+            const parentEl = document.createElement("div");
+            const childEl = document.createElement("div");
+            const outsideBtn = document.createElement("button");
+            parentEl.appendChild(childEl);
+            document.body.append(parentEl, outsideBtn);
+
+            cleanups.push(
+                registerOverlayLayer(document, {
+                    getContent: () => parentEl,
+                    closeOnEscape: () => true,
+                    closeOnInteractOutside: () => true,
+                    onDismiss: parentDismiss,
+                }),
+            );
+            unregisterChild = registerOverlayLayer(document, {
+                getContent: () => childEl,
+                closeOnEscape: () => true,
+                closeOnInteractOutside: () => true,
+                onDismiss: childDismiss,
+            });
+            cleanups.push(() => unregisterChild?.());
+
+            outsideBtn.dispatchEvent(
+                new PointerEvent("pointerdown", {
+                    bubbles: true,
+                    pointerType: "touch",
+                }),
+            );
+            expect(childDismiss).toHaveBeenCalledTimes(1);
+            expect(parentDismiss).not.toHaveBeenCalled();
+
+            // Hold press > 500ms before releasing.
+            vi.advanceTimersByTime(700);
+            outsideBtn.dispatchEvent(
+                new FocusEvent("focusin", { bubbles: true }),
+            );
+            expect(parentDismiss).not.toHaveBeenCalled();
+
+            // Release press and let microtask/0ms guard clear.
+            outsideBtn.dispatchEvent(
+                new PointerEvent("pointerup", {
+                    bubbles: true,
+                    pointerType: "touch",
+                }),
+            );
+            vi.advanceTimersByTime(10);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
