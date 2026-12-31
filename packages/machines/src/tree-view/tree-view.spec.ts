@@ -812,5 +812,71 @@ describe("tree-view machine", () => {
                 "idle",
             );
         });
+
+        it("aborts pending loads and clears loadedChildren when collection is replaced with the same rootNode", async () => {
+            const sharedRoot: Node = {
+                value: "root",
+                label: "root",
+                children: [{ value: "remote", label: "remote", children: [] }],
+            };
+            const abortedSignals: TreeViewAbortSignal[] = [];
+            let resolveFirst: ((children: Node[]) => void) | undefined;
+            const loadChildren = vi.fn(({ signal }) => {
+                abortedSignals.push(signal);
+                return new Promise<Node[]>((resolve) => {
+                    if (!resolveFirst) {
+                        resolveFirst = resolve;
+                    } else {
+                        resolve([{ value: "remote/new", label: "new.ts" }]);
+                    }
+                });
+            });
+
+            let currentCollection = collection<Node>({
+                rootNode: sharedRoot,
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) => n.children,
+            });
+
+            const { createService } = await import("@pureform/fsm-core");
+            const svc = createService(machine, {
+                getProps: () => ({
+                    id: "replace-same-root",
+                    collection: currentCollection,
+                    loadChildren,
+                }),
+            });
+            svc.start();
+
+            connect(svc).expand(["remote"]);
+            expect(abortedSignals).toHaveLength(1);
+            expect(abortedSignals[0]?.aborted).toBe(false);
+
+            // Replace collection reusing sharedRoot with a different nodeToChildren callback
+            currentCollection = collection<Node>({
+                rootNode: sharedRoot,
+                nodeToValue: (n) => n.value,
+                nodeToString: (n) => n.label,
+                nodeToChildren: (n) =>
+                    n.children ? [...n.children] : undefined,
+            });
+            svc.send({ type: "FOCUSED.SET", value: "remote" });
+
+            expect(abortedSignals[0]?.aborted).toBe(true);
+            expect(abortedSignals).toHaveLength(2);
+
+            resolveFirst?.([{ value: "remote/stale", label: "stale.ts" }]);
+            await Promise.resolve();
+            await Promise.resolve();
+
+            const visible = connect(svc)
+                .getVisibleNodes()
+                .map((n) => n.value);
+            expect(visible).toContain("remote/new");
+            expect(visible).not.toContain("remote/stale");
+
+            svc.stop();
+        });
     });
 });

@@ -348,6 +348,60 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         ).toBeNull();
     });
 
+    it("retries combobox highlight scroll when the highlighted item mounts after content", () => {
+        const items = createComboboxCollection({
+            items: [
+                { value: "a", label: "Alpha" },
+                { value: "b", label: "Beta" },
+                { value: "c", label: "Gamma" },
+            ],
+        });
+        const svc = createService(comboboxMachine, {
+            props: {
+                id: "cb-late-item-scroll",
+                collection: items,
+                defaultOpen: true,
+                defaultHighlightedValue: "c",
+            },
+        });
+        svc.start();
+        cleanups.push(() => svc.stop());
+
+        const content = document.createElement("div");
+        content.style.overflow = "auto";
+        content.style.height = "40px";
+        content.style.position = "relative";
+        document.body.appendChild(content);
+
+        const callRef = (
+            props: Record<string, unknown>,
+            el: Element | null,
+        ) => {
+            (props.ref as ((node: Element | null) => void) | undefined)?.(el);
+        };
+
+        // Mount content before any items exist in the DOM
+        const api = connectComboboxWeb(svc);
+        callRef(api.getContentProps(), content);
+        expect(content.scrollTop).toBe(0);
+
+        // Now mount items later, with highlighted item "c" below the scroll viewport
+        const spacer = document.createElement("div");
+        spacer.style.height = "120px";
+        content.appendChild(spacer);
+
+        const itemEl = document.createElement("div");
+        const itemProps = api.getItemProps({
+            item: { value: "c", label: "Gamma" },
+        });
+        itemEl.id = itemProps.id as string;
+        itemEl.style.height = "30px";
+        content.appendChild(itemEl);
+
+        callRef(itemProps, itemEl);
+        expect(content.scrollTop).toBeGreaterThan(0);
+    });
+
     it("lets Escape reach a parent dialog when a nested popover has closeOnEscape: false", () => {
         const dialogSvc = createService(dialogMachine, {
             props: { id: "nested-dlg", defaultOpen: true },

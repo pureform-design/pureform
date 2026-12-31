@@ -863,6 +863,26 @@ export function connectComboboxWeb<T = unknown>(
                 "data-value": state.value,
                 "data-scope": "combobox",
                 "data-part": "item",
+                ref(el: HTMLElement | null) {
+                    if (
+                        el !== null &&
+                        !service.prop("scrollToIndexFn") &&
+                        service.state.hasTag("open") &&
+                        service.context.get("highlightedValue") ===
+                            state.value &&
+                        comboboxLastScrolledHighlight.get(service.refs) !==
+                            state.value &&
+                        scrollItemWithinContainer(
+                            ctrl.contentEl,
+                            api.itemId(state.value),
+                        )
+                    ) {
+                        comboboxLastScrolledHighlight.set(
+                            service.refs,
+                            state.value,
+                        );
+                    }
+                },
                 ...handlers,
                 onPointerDown(event: PointerEvent) {
                     event.preventDefault();

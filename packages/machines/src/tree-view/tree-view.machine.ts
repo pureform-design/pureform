@@ -332,7 +332,7 @@ export const machine = createMachine<TreeViewSchema>({
 
     watch({ track, context, prop, refs, send }) {
         track(
-            () => [prop("collection").rootNode],
+            () => [prop("collection")],
             () => {
                 const controllers = refs.get("abortControllers");
                 for (const controller of controllers.values()) {
