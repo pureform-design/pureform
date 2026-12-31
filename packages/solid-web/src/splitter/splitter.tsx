@@ -128,7 +128,7 @@ function Root(props: SplitterRootProps): JSX.Element {
                 horizontal: horizontal(),
                 trigger,
                 sizes: details.size,
-                panels: props.panels,
+                panels: service.computed("orderedPanels"),
                 anchors: props.anchors,
                 velocity: drag.velocity.velocity(),
             });
@@ -274,15 +274,21 @@ function ReadyMade(props: SplitterProps): JSX.Element {
     const panels = createMemo(() =>
         props.panes.map(({ content: _content, ...panel }) => panel),
     );
+    const orderedPanes = createMemo(() =>
+        props.panes
+            .map((pane, idx) => ({ pane, idx }))
+            .sort((a, b) => (a.pane.order ?? a.idx) - (b.pane.order ?? b.idx))
+            .map((entry) => entry.pane),
+    );
     return (
         <Root {...own} {...(slots("root") as object)} panels={panels()}>
-            <For each={props.panes} keyed={false}>
+            <For each={orderedPanes()} keyed={false}>
                 {(pane: Accessor<SplitterPane<JSX.Element>>, index) => (
                     <>
                         <Panel {...(slots("panel") as object)} id={pane().id}>
                             {pane().content}
                         </Panel>
-                        <Show when={props.panes[index + 1]}>
+                        <Show when={orderedPanes()[index + 1]}>
                             {(next: Accessor<SplitterPane<JSX.Element>>) => (
                                 <ResizeTrigger
                                     {...(slots("resizeTrigger") as object)}

@@ -32,34 +32,118 @@ export interface CarouselWebApi extends Omit<
     readonly getContentProps: (
         props: carousel.ItemProps,
     ) => Record<string, unknown>;
+    readonly getControlProps: () => Record<string, unknown>;
+    readonly getPrevTriggerProps: () => Record<string, unknown>;
+    readonly getNextTriggerProps: () => Record<string, unknown>;
+    readonly getIndicatorGroupProps: () => Record<string, unknown>;
+    readonly getIndicatorProps: (
+        props: carousel.IndicatorProps,
+    ) => Record<string, unknown>;
+    readonly getAutoplayTriggerProps: () => Record<string, unknown>;
 }
 
-interface CarouselDragState {
+interface CarouselDomState {
     start: number;
     scrollStart: number;
     pointerId: number | null;
     lastSyncedPage: number | null;
     programmatic: boolean;
     programmaticTimer: ReturnType<typeof setTimeout> | null;
+    autoplayTimer: ReturnType<typeof setInterval> | null;
+    autoplayDelay: number | null;
+    autoplayTick: (() => void) | null;
+    hovered: boolean;
+    focused: boolean;
+    intersectionObserver: IntersectionObserver | null;
+    observedGroup: HTMLElement | null;
+    observedThreshold: number | readonly number[] | null;
+    observedItems: Set<HTMLElement>;
+    visibleSet: Set<number>;
+    observeGroupFn: ((group: HTMLElement | null) => void) | null;
+    itemGroupRef: (el: HTMLElement | null) => void;
 }
 
-const dragStateByService = new WeakMap<object, CarouselDragState>();
+function thresholdsEqual(
+    a: number | readonly number[] | null,
+    b: number | readonly number[] | null,
+): boolean {
+    if (a === b) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+    return false;
+}
 
-function getDragState(service: object): CarouselDragState {
-    const owner = (service as { readonly refs?: object }).refs ?? service;
-    let state = dragStateByService.get(owner);
+const domStateByService = new WeakMap<object, CarouselDomState>();
+
+function carouselServiceKey(service: object): object {
+    return (service as { readonly refs?: object }).refs ?? service;
+}
+
+function getDomState(service: object): CarouselDomState {
+    const owner = carouselServiceKey(service);
+    let state = domStateByService.get(owner);
     if (!state) {
-        state = {
+        const entry: CarouselDomState = {
             start: 0,
             scrollStart: 0,
             pointerId: null,
             lastSyncedPage: null,
             programmatic: false,
             programmaticTimer: null,
+            autoplayTimer: null,
+            autoplayDelay: null,
+            autoplayTick: null,
+            hovered: false,
+            focused: false,
+            intersectionObserver: null,
+            observedGroup: null,
+            observedThreshold: null,
+            observedItems: new Set<HTMLElement>(),
+            visibleSet: new Set<number>(),
+            observeGroupFn: null,
+            itemGroupRef(el: HTMLElement | null) {
+                entry.observeGroupFn?.(el);
+            },
         };
-        dragStateByService.set(owner, state);
+        state = entry;
+        domStateByService.set(owner, state);
     }
     return state;
+}
+
+function prefersReducedMotion(): boolean {
+    if (
+        typeof window === "undefined" ||
+        typeof window.matchMedia !== "function"
+    ) {
+        return false;
+    }
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Cleans up autoplay timers, IntersectionObserver, and programmatic scroll timers for a carousel service. */
+export function endCarouselInteractions(owner: object): void {
+    const key = carouselServiceKey(owner);
+    const state = domStateByService.get(key);
+    if (!state) return;
+    if (state.programmaticTimer !== null) {
+        clearTimeout(state.programmaticTimer);
+        state.programmaticTimer = null;
+    }
+    state.programmatic = false;
+    if (state.autoplayTimer !== null) {
+        clearInterval(state.autoplayTimer);
+        state.autoplayTimer = null;
+        state.autoplayDelay = null;
+    }
+    state.autoplayTick = null;
+    if (state.intersectionObserver) {
+        state.intersectionObserver.disconnect();
+        state.intersectionObserver = null;
+        state.observedGroup = null;
+    }
+    state.visibleSet.clear();
 }
 
 function nearestGroupIndex(
@@ -138,7 +222,12 @@ export function connectCarouselWeb(
     const api = carousel.createApi(service);
     const itemInteractionSource = service.prop("itemInteractionSource");
     const isHorizontal = api.orientation === "horizontal";
-    const drag = getDragState(service);
+    const drag = getDomState(service);
+    const translations = api.translations;
+
+    service.refs.set("onDispose", () => {
+        endCarouselInteractions(service);
+    });
 
     const getGroup = (): HTMLElement | null =>
         typeof document === "undefined"
@@ -185,6 +274,167 @@ export function connectCarouselWeb(
 
     const isControlled = () => service.prop("page") !== undefined;
 
+    const stopAutoplayTimer = () => {
+        if (drag.autoplayTimer !== null) {
+            clearInterval(drag.autoplayTimer);
+            drag.autoplayTimer = null;
+            drag.autoplayDelay = null;
+        }
+    };
+
+    const runAutoplayTick = () => {
+        if (
+            !service.context.get("isPlaying") ||
+            drag.hovered ||
+            drag.focused ||
+            service.prop("reducedMotion") ||
+            prefersReducedMotion()
+        ) {
+            stopAutoplayTimer();
+            return;
+        }
+        service.send({ type: "AUTOPLAY.TICK" });
+        const nextPage = service.context.get("page");
+        if (!isControlled()) {
+            programmaticScroll(
+                getGroup(),
+                nextPage,
+                service.prop("reducedMotion"),
+            );
+        }
+        if (!service.context.get("isPlaying")) {
+            stopAutoplayTimer();
+        }
+    };
+
+    const syncAutoplay = () => {
+        if (typeof window === "undefined" || typeof document === "undefined") {
+            stopAutoplayTimer();
+            return;
+        }
+        const shouldRun =
+            service.context.get("isPlaying") &&
+            !drag.hovered &&
+            !drag.focused &&
+            !service.prop("reducedMotion") &&
+            !prefersReducedMotion();
+
+        if (!shouldRun) {
+            stopAutoplayTimer();
+            return;
+        }
+
+        drag.autoplayTick = runAutoplayTick;
+        const delay = service.computed("autoplayDelay");
+        if (drag.autoplayTimer !== null && drag.autoplayDelay === delay) {
+            return;
+        }
+        stopAutoplayTimer();
+        drag.autoplayDelay = delay;
+        drag.autoplayTimer = setInterval(() => {
+            drag.autoplayTick?.();
+        }, delay);
+    };
+
+    const disconnectObserver = () => {
+        if (drag.intersectionObserver) {
+            drag.intersectionObserver.disconnect();
+            drag.intersectionObserver = null;
+            drag.observedGroup = null;
+            drag.observedThreshold = null;
+            drag.observedItems.clear();
+        }
+    };
+
+    const observeGroup = (group: HTMLElement | null, force = false) => {
+        if (!group) {
+            disconnectObserver();
+            return;
+        }
+        if (typeof IntersectionObserver === "undefined") return;
+        const threshold = service.prop("inViewThreshold");
+        if (
+            !force &&
+            drag.observedGroup === group &&
+            drag.intersectionObserver &&
+            thresholdsEqual(drag.observedThreshold, threshold)
+        ) {
+            const currentItems = new Set(
+                group.querySelectorAll<HTMLElement>(ITEM_SELECTOR),
+            );
+            let visibleChanged = false;
+            for (const item of [...drag.observedItems]) {
+                if (!currentItems.has(item)) {
+                    drag.intersectionObserver.unobserve(item);
+                    drag.observedItems.delete(item);
+                    const idxAttr = item.dataset.index;
+                    if (idxAttr !== undefined) {
+                        const idx = Number.parseInt(idxAttr, 10);
+                        if (!Number.isNaN(idx) && drag.visibleSet.delete(idx)) {
+                            visibleChanged = true;
+                        }
+                    }
+                }
+            }
+            for (const item of currentItems) {
+                if (!drag.observedItems.has(item)) {
+                    drag.intersectionObserver.observe(item);
+                    drag.observedItems.add(item);
+                }
+            }
+            if (visibleChanged) {
+                service.send({
+                    type: "IN_VIEW.SET",
+                    slides: [...drag.visibleSet],
+                });
+            }
+            return;
+        }
+        disconnectObserver();
+        drag.visibleSet.clear();
+        const observer = new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    const idxAttr = (entry.target as HTMLElement).dataset.index;
+                    if (idxAttr === undefined) continue;
+                    const idx = Number.parseInt(idxAttr, 10);
+                    if (Number.isNaN(idx)) continue;
+                    if (entry.isIntersecting) {
+                        drag.visibleSet.add(idx);
+                    } else {
+                        drag.visibleSet.delete(idx);
+                    }
+                }
+                service.send({
+                    type: "IN_VIEW.SET",
+                    slides: [...drag.visibleSet],
+                });
+            },
+            {
+                root: group,
+                threshold,
+            },
+        );
+        const items = group.querySelectorAll<HTMLElement>(ITEM_SELECTOR);
+        for (const item of items) {
+            observer.observe(item);
+            drag.observedItems.add(item);
+        }
+        drag.intersectionObserver = observer;
+        drag.observedGroup = group;
+        drag.observedThreshold = Array.isArray(threshold)
+            ? [...threshold]
+            : threshold;
+    };
+    drag.observeGroupFn = (el) => {
+        observeGroup(el);
+    };
+    if (drag.observedGroup) {
+        observeGroup(drag.observedGroup);
+    }
+
+    syncAutoplay();
+
     const restoreIfRejected = (group: HTMLElement | null, landed: number) => {
         if (!isControlled()) return;
         queueMicrotask(() => {
@@ -211,10 +461,8 @@ export function connectCarouselWeb(
     };
 
     const scrollTo = (page: number, instant?: boolean) => {
-        const clamped = Math.min(
-            Math.max(Math.round(page), 0),
-            Math.max(0, api.slideCount - 1),
-        );
+        const max = service.computed("maxPage");
+        const clamped = Math.min(Math.max(Math.round(page), 0), max);
         api.scrollTo(clamped);
         if (!isControlled()) {
             programmaticScroll(
@@ -226,11 +474,15 @@ export function connectCarouselWeb(
     };
 
     const scrollNext = (instant?: boolean) => {
-        const count = api.slideCount;
-        if (count <= 1) return;
-        const max = count - 1;
+        const max = service.computed("maxPage");
+        if (max <= 0) return;
+        const step = service.computed("moveStep");
         const next =
-            api.page < max ? api.page + 1 : service.prop("loop") ? 0 : max;
+            api.page < max
+                ? Math.min(max, api.page + step)
+                : service.prop("loop")
+                  ? 0
+                  : max;
         api.scrollNext();
         if (!isControlled()) {
             programmaticScroll(getGroup(), next, instant ?? api.reducedMotion);
@@ -238,19 +490,48 @@ export function connectCarouselWeb(
     };
 
     const scrollPrev = (instant?: boolean) => {
-        const count = api.slideCount;
-        if (count <= 1) return;
-        const max = count - 1;
+        const max = service.computed("maxPage");
+        if (max <= 0) return;
+        const step = service.computed("moveStep");
         const next =
-            api.page > 0 ? api.page - 1 : service.prop("loop") ? max : 0;
+            api.page > 0
+                ? Math.max(0, api.page - step)
+                : service.prop("loop")
+                  ? max
+                  : 0;
         api.scrollPrev();
         if (!isControlled()) {
             programmaticScroll(getGroup(), next, instant ?? api.reducedMotion);
         }
     };
 
+    const play = () => {
+        api.play();
+        syncAutoplay();
+    };
+
+    const pause = () => {
+        api.pause();
+        syncAutoplay();
+    };
+
+    const toggleAutoplay = () => {
+        api.toggleAutoplay();
+        syncAutoplay();
+    };
+
+    const refresh = () => {
+        api.refresh();
+        observeGroup(getGroup(), true);
+        syncAutoplay();
+    };
+
     return {
         ...api,
+        play,
+        pause,
+        toggleAutoplay,
+        refresh,
         scrollTo,
         scrollToIndex: scrollTo,
         scrollNext,
@@ -263,20 +544,42 @@ export function connectCarouselWeb(
                 id: api.rootId,
                 role: "region",
                 "aria-roledescription": "carousel",
+                "aria-label": translations?.root,
                 dir: api.dir,
                 "data-orientation": api.orientation,
+                onPointerEnter() {
+                    drag.hovered = true;
+                    syncAutoplay();
+                },
+                onPointerLeave() {
+                    drag.hovered = false;
+                    syncAutoplay();
+                },
+                onFocus() {
+                    drag.focused = true;
+                    syncAutoplay();
+                },
+                onBlur(event: FocusEvent) {
+                    const root = event.currentTarget as HTMLElement | null;
+                    const related = event.relatedTarget as Node | null;
+                    if (root && related && root.contains(related)) return;
+                    drag.focused = false;
+                    syncAutoplay();
+                },
             });
         },
 
         getItemGroupProps() {
+            const snapType = api.snapType;
             const style: Record<string, unknown> = {
                 display: "flex",
                 flexDirection: isHorizontal ? "row" : "column",
                 scrollbarWidth: "none",
+                ...(api.spacing !== undefined ? { gap: api.spacing } : {}),
                 ...(isHorizontal
                     ? {
                           overflowX: "auto",
-                          scrollSnapType: "x mandatory",
+                          scrollSnapType: `x ${snapType}`,
                           ...(api.padding !== undefined
                               ? {
                                     paddingInline: api.padding,
@@ -286,7 +589,7 @@ export function connectCarouselWeb(
                       }
                     : {
                           overflowY: "auto",
-                          scrollSnapType: "y mandatory",
+                          scrollSnapType: `y ${snapType}`,
                           ...(api.padding !== undefined
                               ? {
                                     paddingBlock: api.padding,
@@ -303,6 +606,7 @@ export function connectCarouselWeb(
                 "data-dragging": dataAttr(api.isDragging),
                 tabIndex: api.slideCount > 0 ? -1 : 0,
                 style,
+                ref: drag.itemGroupRef,
                 onKeyDown(event: KeyboardEvent) {
                     if (event.defaultPrevented) return;
                     const group = event.currentTarget as HTMLElement | null;
@@ -458,19 +762,30 @@ export function connectCarouselWeb(
             });
         },
 
-        getItemProps({ index }: carousel.ItemProps) {
+        getItemProps({ index, snapAlign = "start" }: carousel.ItemProps) {
+            const inView = api.isInView(index);
+            const style: Record<string, unknown> = {
+                flexShrink: 0,
+                scrollSnapAlign: snapAlign,
+            };
+            if (!api.autoSize && api.slidesPerPage > 1) {
+                style.flex =
+                    api.spacing !== undefined
+                        ? `0 0 calc((100% - ${api.spacing} * ${api.slidesPerPage - 1}) / ${api.slidesPerPage})`
+                        : `0 0 ${100 / api.slidesPerPage}%`;
+            }
             return normalize({
                 ...carousel.parts.item.attrs,
                 id: api.itemId(index),
                 role: "group",
                 "aria-roledescription": "slide",
-                "aria-label": `${index + 1} of ${api.slideCount}`,
+                "aria-label":
+                    translations?.item?.(index, api.slideCount) ??
+                    `${index + 1} of ${api.slideCount}`,
                 "data-index": index,
+                "data-inview": dataAttr(inView),
                 "data-orientation": api.orientation,
-                style: {
-                    flexShrink: 0,
-                    scrollSnapAlign: "start",
-                },
+                style,
             });
         },
 
@@ -498,6 +813,146 @@ export function connectCarouselWeb(
             return normalize({
                 ...carousel.parts.content.attrs,
                 "data-index": index,
+            });
+        },
+
+        getControlProps() {
+            return normalize({
+                ...carousel.parts.control.attrs,
+                id: api.controlId,
+                "data-orientation": api.orientation,
+            });
+        },
+
+        getPrevTriggerProps() {
+            const disabled = !api.canScrollPrev;
+            return normalize({
+                ...carousel.parts.prevTrigger.attrs,
+                id: api.prevTriggerId,
+                type: "button",
+                disabled,
+                "aria-label": translations?.prevTrigger ?? "Previous slide",
+                "aria-controls": api.itemGroupId,
+                "data-orientation": api.orientation,
+                "data-disabled": dataAttr(disabled),
+                onClick() {
+                    if (disabled) return;
+                    scrollPrev();
+                },
+            });
+        },
+
+        getNextTriggerProps() {
+            const disabled = !api.canScrollNext;
+            return normalize({
+                ...carousel.parts.nextTrigger.attrs,
+                id: api.nextTriggerId,
+                type: "button",
+                disabled,
+                "aria-label": translations?.nextTrigger ?? "Next slide",
+                "aria-controls": api.itemGroupId,
+                "data-orientation": api.orientation,
+                "data-disabled": dataAttr(disabled),
+                onClick() {
+                    if (disabled) return;
+                    scrollNext();
+                },
+            });
+        },
+
+        getIndicatorGroupProps() {
+            return normalize({
+                ...carousel.parts.indicatorGroup.attrs,
+                id: api.indicatorGroupId,
+                role: "tablist",
+                "aria-orientation": api.orientation,
+                "data-orientation": api.orientation,
+            });
+        },
+
+        getIndicatorProps({
+            index,
+            readOnly = false,
+        }: carousel.IndicatorProps) {
+            const current = index === api.page;
+            return normalize({
+                ...carousel.parts.indicator.attrs,
+                id: api.indicatorId(index),
+                type: "button",
+                role: "tab",
+                tabIndex: current ? 0 : -1,
+                "aria-label":
+                    translations?.indicator?.(index) ??
+                    `Go to slide ${index + 1}`,
+                "aria-selected": current,
+                "aria-current": current ? "true" : undefined,
+                "data-index": index,
+                "data-current": dataAttr(current),
+                "data-readonly": dataAttr(readOnly),
+                "data-orientation": api.orientation,
+                onClick() {
+                    if (readOnly) return;
+                    scrollTo(index);
+                },
+                onKeyDown(event: KeyboardEvent) {
+                    if (event.defaultPrevented) return;
+                    const target = event.currentTarget as HTMLElement | null;
+                    const group = target?.closest<HTMLElement>(
+                        '[data-part="indicator-group"]',
+                    );
+                    const tabs = group
+                        ? [
+                              ...group.querySelectorAll<HTMLElement>(
+                                  '[data-part="indicator"]',
+                              ),
+                          ]
+                        : [];
+                    const count =
+                        tabs.length > 0
+                            ? tabs.length
+                            : service.computed("totalPages");
+                    const currentPos = target ? tabs.indexOf(target) : -1;
+                    const from = currentPos >= 0 ? currentPos : index;
+                    const next = rovingIndex(event.key, from, count, {
+                        vertical: !isHorizontal,
+                        rtl: api.dir === "rtl",
+                        loop: true,
+                    });
+                    if (next === undefined || next === from) return;
+                    event.preventDefault();
+                    const nextTab = tabs[next];
+                    nextTab?.focus();
+                    const nextReadOnly =
+                        nextTab !== undefined
+                            ? nextTab.hasAttribute("data-readonly")
+                            : readOnly;
+                    if (!nextReadOnly) {
+                        const rawIdx = nextTab?.dataset.index;
+                        const parsed =
+                            rawIdx !== undefined
+                                ? Number.parseInt(rawIdx, 10)
+                                : next;
+                        scrollTo(Number.isNaN(parsed) ? next : parsed);
+                    }
+                },
+            });
+        },
+
+        getAutoplayTriggerProps() {
+            const pressed = api.isPlaying;
+            return normalize({
+                ...carousel.parts.autoplayTrigger.attrs,
+                id: api.autoplayTriggerId,
+                type: "button",
+                "aria-pressed": pressed,
+                "aria-label": pressed
+                    ? (translations?.autoplayStop ?? "Stop slide rotation")
+                    : (translations?.autoplayStart ?? "Start slide rotation"),
+                "data-orientation": api.orientation,
+                "data-pressed": dataAttr(pressed),
+                onClick() {
+                    toggleAutoplay();
+                },
             });
         },
     };

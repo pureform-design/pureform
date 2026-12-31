@@ -5,10 +5,22 @@
 export { anatomy, parts } from "./splitter.anatomy";
 export { createApi } from "./splitter.api";
 export { machine } from "./splitter.machine";
+export { createSplitterRegistry } from "./splitter.registry";
+export type {
+    HitAreaMargins,
+    RegisteredTrigger,
+    SplitterPoint,
+    SplitterRect,
+    SplitterRegistry,
+    SplitterRegistryOptions,
+} from "./splitter.registry";
 export type {
     Direction,
     ElementIds,
+    ExpandCollapseDetails,
     Orientation,
+    PanelData,
+    ResizeBehavior,
     ResizeDetails,
     ResizeTriggerProps,
     ResizeTriggerState,
@@ -17,6 +29,7 @@ export type {
     SplitterComputed as Computed,
     SplitterContext as Context,
     SplitterEvent as Event,
+    SplitterItem,
     SplitterMachine as Machine,
     SplitterProps as Props,
     SplitterResolvedProps as ResolvedProps,

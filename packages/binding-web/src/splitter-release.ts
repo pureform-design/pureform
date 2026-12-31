@@ -29,9 +29,10 @@ export const splitterRoom = (
 };
 
 /** Where the panes go once the divider `trigger` (`"list:detail"`) is let go at `sizes`, with
- *  the drag's `velocity` (px/ms toward the end). When the snap moves them, the two panes beside
- *  the divider start settling there and it returns the snapped sizes, for the machine's
- *  `SIZE.SET`, and what stops the settle; otherwise `undefined`. */
+ *  the drag's `velocity` (px/ms toward the end). Expects `panels` in the machine's ordered
+ *  panel sequence (e.g. `service.computed("orderedPanels")`). When the snap moves them, the
+ *  two panes beside the divider start settling there and it returns the snapped sizes, for the
+ *  machine's `SIZE.SET`, and what stops the settle; otherwise `undefined`. */
 export const splitterRelease = (options: {
     readonly root: HTMLElement | null | undefined;
     readonly horizontal: boolean;
@@ -54,14 +55,25 @@ export const splitterRelease = (options: {
         room,
         anchors: options.anchors ?? SPLITTER_ANCHORS,
         limits: splitterLimits(panels, room),
+        panels,
         velocity,
     });
     if (snapped.every((size, at) => size === sizes[at])) return undefined;
     const panes = [...(root?.children ?? [])].filter(
         (child) => child.getAttribute("data-part") === "panel",
     ) as HTMLElement[];
+    const hasPanelIds = panes.some((el) => el.hasAttribute("data-id"));
+    const targets = hasPanelIds
+        ? [panels[index]?.id, panels[index + 1]?.id]
+              .map((id) =>
+                  id !== undefined
+                      ? panes.find((el) => el.getAttribute("data-id") === id)
+                      : undefined,
+              )
+              .filter((el): el is HTMLElement => el !== undefined)
+        : panes.slice(index, index + 2);
     const stopSettle = settleOnSpring(
-        panes.slice(index, index + 2),
+        targets,
         "flex-grow",
         SPLITTER_SETTLE,
         ((snapped[index]! - sizes[index]!) / 100) * room,
