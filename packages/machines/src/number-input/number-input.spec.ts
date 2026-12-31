@@ -365,4 +365,38 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("commits one-shot trigger clicks when spinOnPress is false without duplicating on release", () => {
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-no-spin-commit",
+            defaultValue: "4",
+            spinOnPress: false,
+            focusInputOnChange: false,
+            onValueCommit,
+        });
+
+        // Unfocused one-shot increment
+        t.service.send({ type: "TRIGGER.PRESS_DOWN", hint: "increment" });
+        t.service.send({ type: "TRIGGER.PRESS_UP", hint: "increment" });
+        expect(connect(t.service).value).toBe("5");
+        expect(onValueCommit).toHaveBeenCalledTimes(1);
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "5",
+            valueAsNumber: 5,
+        });
+
+        // Focused one-shot decrement
+        t.service.send({ type: "INPUT.FOCUS" });
+        t.service.send({ type: "TRIGGER.PRESS_DOWN", hint: "decrement" });
+        t.service.send({ type: "TRIGGER.PRESS_UP", hint: "decrement" });
+        expect(connect(t.service).value).toBe("4");
+        expect(onValueCommit).toHaveBeenCalledTimes(2);
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "4",
+            valueAsNumber: 4,
+        });
+
+        t.service.stop();
+    });
 });

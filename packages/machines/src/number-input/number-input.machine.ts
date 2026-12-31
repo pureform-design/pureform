@@ -277,7 +277,12 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     },
                     {
                         guard: "isInteractive",
-                        actions: ["setHint", "stepByHint", "clearHint"],
+                        actions: [
+                            "setHint",
+                            "stepByHint",
+                            "clearHint",
+                            "notifyCommit",
+                        ],
                     },
                 ],
             },
@@ -305,7 +310,12 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     },
                     {
                         guard: "isInteractive",
-                        actions: ["setHint", "stepByHint", "clearHint"],
+                        actions: [
+                            "setHint",
+                            "stepByHint",
+                            "clearHint",
+                            "notifyCommit",
+                        ],
                     },
                 ],
             },

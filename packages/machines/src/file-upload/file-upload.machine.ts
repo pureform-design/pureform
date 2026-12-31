@@ -306,20 +306,32 @@ export const machine = createMachine<FileUploadSchema>({
                     } catch (error) {
                         rawWork = Promise.reject(error);
                     }
-                    const nextChain = rawWork.then(
+                    let done!: () => void;
+                    const nextChain = new Promise<void>((resolve) => {
+                        done = resolve;
+                    });
+                    void rawWork.then(
                         (files) => {
-                            send({
-                                type: "FILES.TRANSFORM.COMPLETE",
-                                files,
-                                mode: "set",
-                                generation,
-                            });
+                            try {
+                                send({
+                                    type: "FILES.TRANSFORM.COMPLETE",
+                                    files,
+                                    mode: "set",
+                                    generation,
+                                });
+                            } finally {
+                                done();
+                            }
                         },
                         () => {
-                            send({
-                                type: "FILES.TRANSFORM.ERROR",
-                                generation,
-                            });
+                            try {
+                                send({
+                                    type: "FILES.TRANSFORM.ERROR",
+                                    generation,
+                                });
+                            } finally {
+                                done();
+                            }
                         },
                     );
                     refs.set("transformChain", nextChain);
@@ -415,47 +427,63 @@ export const machine = createMachine<FileUploadSchema>({
                     } catch (error) {
                         rawWork = Promise.reject(error);
                     }
+                    let done!: () => void;
+                    const nextChain = new Promise<void>((resolve) => {
+                        done = resolve;
+                    });
                     const prevChain = refs.get("transformChain");
-                    const nextChain = prevChain
-                        ? (() => {
-                              const settled = rawWork.then(
-                                  (files) => ({ ok: true as const, files }),
-                                  () => ({ ok: false as const }),
-                              );
-                              return prevChain
-                                  .then(() => settled)
-                                  .then((outcome) => {
-                                      if (outcome.ok) {
-                                          send({
-                                              type: "FILES.TRANSFORM.COMPLETE",
-                                              files: outcome.files,
-                                              mode: "add",
-                                              generation,
-                                          });
-                                      } else {
-                                          send({
-                                              type: "FILES.TRANSFORM.ERROR",
-                                              generation,
-                                          });
-                                      }
-                                  });
-                          })()
-                        : rawWork.then(
-                              (files) => {
-                                  send({
-                                      type: "FILES.TRANSFORM.COMPLETE",
-                                      files,
-                                      mode: "add",
-                                      generation,
-                                  });
-                              },
-                              () => {
-                                  send({
-                                      type: "FILES.TRANSFORM.ERROR",
-                                      generation,
-                                  });
-                              },
-                          );
+                    if (prevChain) {
+                        const settled = rawWork.then(
+                            (files) => ({ ok: true as const, files }),
+                            () => ({ ok: false as const }),
+                        );
+                        void prevChain
+                            .then(() => settled)
+                            .then((outcome) => {
+                                try {
+                                    if (outcome.ok) {
+                                        send({
+                                            type: "FILES.TRANSFORM.COMPLETE",
+                                            files: outcome.files,
+                                            mode: "add",
+                                            generation,
+                                        });
+                                    } else {
+                                        send({
+                                            type: "FILES.TRANSFORM.ERROR",
+                                            generation,
+                                        });
+                                    }
+                                } finally {
+                                    done();
+                                }
+                            });
+                    } else {
+                        void rawWork.then(
+                            (files) => {
+                                try {
+                                    send({
+                                        type: "FILES.TRANSFORM.COMPLETE",
+                                        files,
+                                        mode: "add",
+                                        generation,
+                                    });
+                                } finally {
+                                    done();
+                                }
+                            },
+                            () => {
+                                try {
+                                    send({
+                                        type: "FILES.TRANSFORM.ERROR",
+                                        generation,
+                                    });
+                                } finally {
+                                    done();
+                                }
+                            },
+                        );
+                    }
                     refs.set("transformChain", nextChain);
                     return;
                 }
@@ -596,11 +624,14 @@ export const machine = createMachine<FileUploadSchema>({
                 prop("onFileChange")?.({ acceptedFiles, rejectedFiles });
             },
 
-            dispose({ refs }) {
+            dispose({ context, refs }) {
                 refs.set(
                     "transformGeneration",
                     refs.get("transformGeneration") + 1,
                 );
+                refs.set("pendingTransforms", 0);
+                refs.set("transformChain", null);
+                context.set("transforming", false);
                 refs.get("onDispose")?.();
             },
         },

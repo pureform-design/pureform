@@ -28,6 +28,7 @@ interface PinInputDomState {
     lastFocusedIndex: number;
     autoFocused: boolean;
     wasComplete: boolean;
+    suppressResetAutoSubmit: boolean;
 }
 
 const domByService = new WeakMap<object, PinInputDomState>();
@@ -49,6 +50,7 @@ function getDomState(service: PinInputService): PinInputDomState {
             lastFocusedIndex: -1,
             autoFocused: false,
             wasComplete: service.computed("isValueComplete"),
+            suppressResetAutoSubmit: false,
             setHiddenInputEl(el) {
                 if (state!.hiddenInput === el) return;
                 cleanupForm();
@@ -62,7 +64,12 @@ function getDomState(service: PinInputService): PinInputDomState {
                             });
                         },
                         onFormReset() {
+                            state!.suppressResetAutoSubmit = true;
                             state!.service.send({ type: "FORM.RESET" });
+                            if (state!.service.computed("isValueComplete")) {
+                                state!.wasComplete = true;
+                                state!.suppressResetAutoSubmit = false;
+                            }
                         },
                     });
                 }
@@ -112,6 +119,12 @@ function maybeAutoSubmit(dom: PinInputDomState): void {
     const complete = dom.service.computed("isValueComplete");
     const justCompleted = complete && !dom.wasComplete;
     dom.wasComplete = complete;
+    if (dom.suppressResetAutoSubmit) {
+        if (complete) {
+            dom.suppressResetAutoSubmit = false;
+        }
+        return;
+    }
     if (!justCompleted || !dom.service.prop("autoSubmit")) return;
     const anchor = dom.hiddenInput ?? dom.inputs.get(0);
     const form = getFormOf(anchor);
@@ -289,6 +302,7 @@ export function connectPinInputWeb(
                     service.send({ type: "INPUT.BLUR" });
                 },
                 onChange(event: { currentTarget: HTMLInputElement }) {
+                    dom.suppressResetAutoSubmit = false;
                     const input = event.currentTarget;
                     const raw = input.value;
                     const current =
@@ -313,6 +327,7 @@ export function connectPinInputWeb(
                 },
                 onPaste(event: ClipboardEvent) {
                     event.preventDefault();
+                    dom.suppressResetAutoSubmit = false;
                     const text =
                         event.clipboardData?.getData("text/plain") ?? "";
                     service.send({ type: "INPUT.PASTE", index, value: text });

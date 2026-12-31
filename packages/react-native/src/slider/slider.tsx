@@ -290,7 +290,21 @@ function SliderImpl(props: SliderProps): ReactNode {
     const [active, setActive] = useState(values.length - 1);
     // Where the track sits on the page, read when a drag starts; until then, none.
     const track = useRef<Track>(undefined);
+    // Tracks ownership of async native `measure()` callbacks across gesture grants/ends.
+    const gesture = useRef<{
+        id: number;
+        status: "active" | "released" | "cancelled";
+    }>({ id: 0, status: "cancelled" });
     const root = useRef<Measurable>(null);
+    useEffect(
+        () => () => {
+            gesture.current = {
+                id: gesture.current.id + 1,
+                status: "cancelled",
+            };
+        },
+        [],
+    );
     const percentOf = api.percentOf;
     const percents = [...api.percents];
     const indication = useSurfaceIndication(INDICATION!, {
@@ -361,6 +375,10 @@ function SliderImpl(props: SliderProps): ReactNode {
         syncActiveFromMachine();
     };
     const end = (cancelled: boolean) => {
+        gesture.current = {
+            id: gesture.current.id,
+            status: cancelled ? "cancelled" : "released",
+        };
         track.current = undefined;
         interaction.dragStop();
         if (cancelled) {
@@ -467,10 +485,19 @@ function SliderImpl(props: SliderProps): ReactNode {
                 // oxlint-disable-next-line react/refs -- slot.on wraps a handler that runs on the event, reading its refs then, not during render
                 (event: GestureResponderEvent) => {
                     if (!interactive) return;
+                    const gestureId = gesture.current.id + 1;
+                    gesture.current = { id: gestureId, status: "active" };
                     interaction.press(event);
                     interaction.dragStart();
                     const { pageX, pageY } = event.nativeEvent;
                     const start = (from: number, length: number) => {
+                        const current = gesture.current;
+                        if (
+                            current.id !== gestureId ||
+                            current.status === "cancelled"
+                        ) {
+                            return;
+                        }
                         track.current = { start: from, length };
                         const at = {
                             nativeEvent: { pageX, pageY },
@@ -492,6 +519,10 @@ function SliderImpl(props: SliderProps): ReactNode {
                             index: nearest,
                         });
                         syncActiveFromMachine();
+                        if (current.status === "released") {
+                            track.current = undefined;
+                            service.send({ type: "POINTER.UP" });
+                        }
                     };
                     // At once from the DOM on the web, so the first moves don't wait on measure,
                     // which answers a turn later; through measure on a device.

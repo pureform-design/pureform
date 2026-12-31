@@ -309,4 +309,114 @@ describe("file-upload machine", () => {
 
         t.service.stop();
     });
+
+    it("clears transform tracking on stop/restart so new batches do not wait on discarded work", async () => {
+        const resolvers: ((files: File[]) => void)[] = [];
+        const transformFiles = vi.fn(
+            () =>
+                new Promise<File[]>((resolve) => {
+                    resolvers.push(resolve);
+                }),
+        );
+        const t = createTestMachine(machine, {
+            id: "fu-transform-restart",
+            maxFiles: 2,
+            transformFiles,
+        });
+
+        const fileA = makeFile("a.txt", 10);
+        const fileB = makeFile("b.txt", 20);
+
+        t.service.send({ type: "FILES.ADD", files: [fileA] });
+        expect(connect(t.service).transforming).toBe(true);
+
+        // Stop and restart while A is still pending.
+        t.service.stop();
+        expect(connect(t.service).transforming).toBe(false);
+        t.service.start();
+
+        t.service.send({ type: "FILES.ADD", files: [fileB] });
+        expect(connect(t.service).transforming).toBe(true);
+
+        // B resolves while A is still pending -> B must complete immediately.
+        resolvers[1]!([fileB]);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(connect(t.service).transforming).toBe(false);
+        expect(connect(t.service).acceptedFiles).toEqual([fileB]);
+
+        // Late resolution of A is ignored.
+        resolvers[0]!([fileA]);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(connect(t.service).transforming).toBe(false);
+        expect(connect(t.service).acceptedFiles).toEqual([fileB]);
+
+        t.service.stop();
+    });
+
+    it("keeps later transform batches runnable when onFileAccept throws", async () => {
+        const resolvers: ((files: File[]) => void)[] = [];
+        const transformFiles = vi.fn(
+            () =>
+                new Promise<File[]>((resolve) => {
+                    resolvers.push(resolve);
+                }),
+        );
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown) => {
+            unhandled.push(reason);
+        };
+        const proc = (
+            globalThis as {
+                process?: {
+                    on(event: string, cb: (reason: unknown) => void): void;
+                    off(event: string, cb: (reason: unknown) => void): void;
+                };
+            }
+        ).process;
+        proc?.on("unhandledRejection", onUnhandled);
+
+        let throwOnce = true;
+        const t = createTestMachine(machine, {
+            id: "fu-transform-throw",
+            maxFiles: 3,
+            transformFiles,
+            onFileAccept() {
+                if (throwOnce) {
+                    throwOnce = false;
+                    throw new Error("boom");
+                }
+            },
+        });
+
+        try {
+            const fileA = makeFile("a.txt", 10);
+            const fileB = makeFile("b.txt", 20);
+            const fileC = makeFile("c.txt", 30);
+
+            t.service.send({ type: "FILES.ADD", files: [fileA] });
+            t.service.send({ type: "FILES.ADD", files: [fileB] });
+
+            resolvers[0]!([fileA]);
+            resolvers[1]!([fileB]);
+            await new Promise((r) => setTimeout(r, 10));
+
+            expect(unhandled).toHaveLength(1);
+            expect((unhandled[0] as Error).message).toBe("boom");
+            expect(connect(t.service).transforming).toBe(false);
+            expect(connect(t.service).acceptedFiles).toEqual([fileA, fileB]);
+
+            t.service.send({ type: "FILES.ADD", files: [fileC] });
+            resolvers[2]!([fileC]);
+            await new Promise((r) => setTimeout(r, 10));
+            expect(connect(t.service).transforming).toBe(false);
+            expect(connect(t.service).acceptedFiles).toEqual([
+                fileA,
+                fileB,
+                fileC,
+            ]);
+        } finally {
+            proc?.off("unhandledRejection", onUnhandled);
+            t.service.stop();
+        }
+    });
 });

@@ -191,6 +191,141 @@ describe("Slice 3 form-control web connectors", () => {
         }
     });
 
+    it("pin-input does not autoSubmit on form reset to a complete defaultValue, including controlled resets", async () => {
+        // Uncontrolled: complete defaultValue, clear cell, reset -> no submit; user re-entry -> submits once.
+        const onSubmit = vi.fn((e: Event) => e.preventDefault());
+        const form = document.createElement("form");
+        form.addEventListener("submit", onSubmit);
+        const hiddenInput = document.createElement("input");
+        const input0 = document.createElement("input");
+        const input1 = document.createElement("input");
+        form.append(hiddenInput, input0, input1);
+        document.body.append(form);
+
+        const service = createService(pinInput.machine, {
+            props: {
+                id: "pin-reset-complete",
+                count: 2,
+                defaultValue: ["1", "2"],
+                autoSubmit: true,
+            },
+        });
+        service.start();
+
+        try {
+            const api = connectPinInputWeb(service);
+            (
+                api.getHiddenInputProps() as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(hiddenInput);
+            (
+                api.getInputProps({ index: 0 }) as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(input0);
+            const p1 = api.getInputProps({ index: 1 }) as {
+                ref?: (el: HTMLInputElement | null) => void;
+                onFocus?: (e: FocusEvent) => void;
+                onChange?: (e: { currentTarget: HTMLInputElement }) => void;
+            };
+            p1.ref?.(input1);
+
+            // Clear cell 1 -> incomplete
+            p1.onFocus?.({ currentTarget: input1 } as unknown as FocusEvent);
+            input1.value = "";
+            p1.onChange?.({ currentTarget: input1 });
+            expect(connectPinInputWeb(service).complete).toBe(false);
+            expect(onSubmit).toHaveBeenCalledTimes(0);
+
+            // Reset restores ["1", "2"] -> must NOT auto-submit
+            form.reset();
+            await new Promise((r) => setTimeout(r, 10));
+            expect(connectPinInputWeb(service).value).toEqual(["1", "2"]);
+            expect(onSubmit).toHaveBeenCalledTimes(0);
+
+            // Subsequent user edit still auto-submits once
+            p1.onFocus?.({ currentTarget: input1 } as unknown as FocusEvent);
+            input1.value = "";
+            p1.onChange?.({ currentTarget: input1 });
+            input1.value = "9";
+            p1.onChange?.({ currentTarget: input1 });
+            expect(connectPinInputWeb(service).valueAsString).toBe("19");
+            expect(onSubmit).toHaveBeenCalledTimes(1);
+
+            (
+                api.getHiddenInputProps() as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(null);
+        } finally {
+            form.remove();
+            service.stop();
+        }
+
+        // Controlled: reset value arrives on a later render -> must NOT auto-submit.
+        const onControlledSubmit = vi.fn((e: Event) => e.preventDefault());
+        const controlledForm = document.createElement("form");
+        controlledForm.addEventListener("submit", onControlledSubmit);
+        const cHidden = document.createElement("input");
+        const cInput0 = document.createElement("input");
+        const cInput1 = document.createElement("input");
+        controlledForm.append(cHidden, cInput0, cInput1);
+        document.body.append(controlledForm);
+
+        const cService = createService(pinInput.machine, {
+            props: {
+                id: "pin-reset-controlled",
+                count: 2,
+                defaultValue: ["1", "2"],
+                value: ["1", ""],
+                autoSubmit: true,
+            },
+        });
+        cService.start();
+
+        try {
+            const cApi = connectPinInputWeb(cService);
+            (
+                cApi.getHiddenInputProps() as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(cHidden);
+            (
+                cApi.getInputProps({ index: 0 }) as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(cInput0);
+            (
+                cApi.getInputProps({ index: 1 }) as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(cInput1);
+
+            controlledForm.reset();
+            await new Promise((r) => setTimeout(r, 10));
+            // Owner applies reset state on a later render
+            cService.updateProps({
+                id: "pin-reset-controlled",
+                count: 2,
+                defaultValue: ["1", "2"],
+                value: ["1", "2"],
+                autoSubmit: true,
+            });
+            expect(connectPinInputWeb(cService).complete).toBe(true);
+            expect(onControlledSubmit).toHaveBeenCalledTimes(0);
+
+            (
+                cApi.getHiddenInputProps() as {
+                    ref?: (el: HTMLInputElement | null) => void;
+                }
+            ).ref?.(null);
+        } finally {
+            controlledForm.remove();
+            cService.stop();
+        }
+    });
+
     it("text-field supports ignorePasswordManagers, autoComplete default, ids.visibilityTrigger, and dynamic translations", () => {
         const service = createService(textField.machine, {
             props: {
