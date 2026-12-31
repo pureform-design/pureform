@@ -16,6 +16,8 @@ const KEYS = [
     "itemIndicator",
     "itemText",
     "node",
+    "nodeCheckbox",
+    "nodeRenameInput",
     "leading",
     "content",
     "text",

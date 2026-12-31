@@ -287,10 +287,12 @@ export const machine = createMachine<SelectSchema>({
                 value: prop("highlightedValue"),
                 onChange(highlightedValue) {
                     const collection = prop("collection");
+                    const highlightedIndex =
+                        collection.indexOf(highlightedValue);
                     prop("onHighlightChange")?.({
                         highlightedValue,
                         highlightedItem: collection.find(highlightedValue),
-                        highlightedIndex: collection.indexOf(highlightedValue),
+                        highlightedIndex,
                     });
                 },
             })),
@@ -345,6 +347,18 @@ export const machine = createMachine<SelectSchema>({
     },
 
     watch({ track, prop, context, computed, refs, state, host, send }) {
+        track(
+            () => [context.get("highlightedValue")],
+            () => {
+                const highlightedValue = context.get("highlightedValue");
+                const scrollToIndexFn = prop("scrollToIndexFn");
+                if (highlightedValue === null || !scrollToIndexFn) return;
+                const index = prop("collection").indexOf(highlightedValue);
+                if (index >= 0) {
+                    scrollToIndexFn({ index });
+                }
+            },
+        );
         track(
             () => [context.get("value"), prop("collection")],
             () => {

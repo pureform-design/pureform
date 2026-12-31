@@ -6,6 +6,14 @@ import {
 import { machine as dialogMachine } from "@pureform/machines/dialog";
 import { machine as popoverMachine } from "@pureform/machines/popover";
 import {
+    collection as createSelectCollection,
+    machine as selectMachine,
+} from "@pureform/machines/select";
+import {
+    collection as createSelectionListCollection,
+    machine as selectionListMachine,
+} from "@pureform/machines/selection-list";
+import {
     createStore as createToastStore,
     groupMachine as toastGroupMachine,
 } from "@pureform/machines/toast";
@@ -16,6 +24,8 @@ import { connectComboboxWeb } from "./combobox";
 import { connectDialogWeb } from "./dialog";
 import { registerOverlayLayer } from "./overlay-dom";
 import { connectPopoverWeb } from "./popover";
+import { connectSelectWeb } from "./select";
+import { connectSelectionListWeb } from "./selection-list";
 import { connectToastGroupWeb } from "./toast";
 import { connectTooltipWeb } from "./tooltip";
 
@@ -348,6 +358,60 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         ).toBeNull();
     });
 
+    it("retries combobox highlight scroll when the highlighted item mounts after content", () => {
+        const items = createComboboxCollection({
+            items: [
+                { value: "a", label: "Alpha" },
+                { value: "b", label: "Beta" },
+                { value: "c", label: "Gamma" },
+            ],
+        });
+        const svc = createService(comboboxMachine, {
+            props: {
+                id: "cb-late-item-scroll",
+                collection: items,
+                defaultOpen: true,
+                defaultHighlightedValue: "c",
+            },
+        });
+        svc.start();
+        cleanups.push(() => svc.stop());
+
+        const content = document.createElement("div");
+        content.style.overflow = "auto";
+        content.style.height = "40px";
+        content.style.position = "relative";
+        document.body.appendChild(content);
+
+        const callRef = (
+            props: Record<string, unknown>,
+            el: Element | null,
+        ) => {
+            (props.ref as ((node: Element | null) => void) | undefined)?.(el);
+        };
+
+        // Mount content before any items exist in the DOM
+        const api = connectComboboxWeb(svc);
+        callRef(api.getContentProps(), content);
+        expect(content.scrollTop).toBe(0);
+
+        // Now mount items later, with highlighted item "c" below the scroll viewport
+        const spacer = document.createElement("div");
+        spacer.style.height = "120px";
+        content.appendChild(spacer);
+
+        const itemEl = document.createElement("div");
+        const itemProps = api.getItemProps({
+            item: { value: "c", label: "Gamma" },
+        });
+        itemEl.id = itemProps.id as string;
+        itemEl.style.height = "30px";
+        content.appendChild(itemEl);
+
+        callRef(itemProps, itemEl);
+        expect(content.scrollTop).toBeGreaterThan(0);
+    });
+
     it("lets Escape reach a parent dialog when a nested popover has closeOnEscape: false", () => {
         const dialogSvc = createService(dialogMachine, {
             props: { id: "nested-dlg", defaultOpen: true },
@@ -461,5 +525,166 @@ describe("Slice 2 overlay-dom & multi-trigger parity", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it("select retries scroll when highlighted option mounts and uses client scrollport", () => {
+        const items = Array.from({ length: 10 }, (_, i) => ({
+            value: `opt-${i}`,
+            label: `Option ${i}`,
+        }));
+        const col = createSelectCollection({
+            items,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+        });
+        const service = createService(selectMachine, {
+            props: {
+                id: "select-scroll-retry",
+                collection: col,
+                defaultOpen: true,
+                defaultHighlightedValue: "opt-8",
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const content = document.createElement("div");
+        content.style.height = "60px";
+        content.style.overflow = "auto";
+        content.style.border = "10px solid transparent";
+        document.body.appendChild(content);
+
+        // Attach content before options mount
+        const api = connectSelectWeb(service, (p) => p);
+        (api.getContentProps()["ref"] as (el: HTMLElement | null) => void)(
+            content,
+        );
+        expect(content.scrollTop).toBe(0);
+
+        // Now mount options and invoke item ref for highlighted opt-8
+        let targetEl: HTMLElement | null = null;
+        for (const item of items) {
+            const props = api.getItemProps({ item });
+            const el = document.createElement("div");
+            el.id = props["id"] as string;
+            el.style.height = "30px";
+            content.appendChild(el);
+            if (item.value === "opt-8") {
+                targetEl = el;
+            }
+            (props["ref"] as (el: HTMLElement | null) => void)(el);
+        }
+        expect(content.scrollTop).toBeGreaterThan(0);
+        const contentRect = content.getBoundingClientRect();
+        const visibleTop = contentRect.top + content.clientTop;
+        const visibleBottom = visibleTop + content.clientHeight;
+        const itemRect = targetEl!.getBoundingClientRect();
+        expect(itemRect.top).toBeGreaterThanOrEqual(visibleTop);
+        expect(itemRect.bottom).toBeLessThanOrEqual(visibleBottom);
+    });
+
+    it("selection-list reveals highlighted item via scrolling ancestor when listbox has natural height", () => {
+        const items = Array.from({ length: 12 }, (_, i) => ({
+            value: `row-${i}`,
+            label: `Row ${i}`,
+        }));
+        const col = createSelectionListCollection({
+            items,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+        });
+        const service = createService(selectionListMachine, {
+            props: {
+                id: "list-ancestor-scroll",
+                collection: col,
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const panel = document.createElement("div");
+        panel.style.height = "90px";
+        panel.style.overflow = "auto";
+        const content = document.createElement("div");
+        panel.appendChild(content);
+        document.body.appendChild(panel);
+
+        const initialApi = connectSelectionListWeb(service, (p) => p);
+        (
+            initialApi.getContentProps()["ref"] as (
+                el: HTMLElement | null,
+            ) => void
+        )(content);
+        let targetEl: HTMLElement | null = null;
+        for (const item of items) {
+            const props = initialApi.getItemProps({ item });
+            const el = document.createElement("div");
+            el.id = props["id"] as string;
+            el.style.height = "30px";
+            content.appendChild(el);
+            if (item.value === "row-10") {
+                targetEl = el;
+            }
+            (props["ref"] as (el: HTMLElement | null) => void)(el);
+        }
+        expect(panel.scrollTop).toBe(0);
+
+        service.send({ type: "HIGHLIGHT.SET", value: "row-10" });
+        connectSelectionListWeb(service, (p) => p);
+
+        expect(panel.scrollTop).toBeGreaterThan(0);
+        const panelRect = panel.getBoundingClientRect();
+        const visibleTop = panelRect.top + panel.clientTop;
+        const visibleBottom = visibleTop + panel.clientHeight;
+        const itemRect = targetEl!.getBoundingClientRect();
+        expect(itemRect.top).toBeGreaterThanOrEqual(visibleTop);
+        expect(itemRect.bottom).toBeLessThanOrEqual(visibleBottom);
+    });
+
+    it("selection-list consumes pending scroll on item mount and clears stale pending target", () => {
+        const items = Array.from({ length: 10 }, (_, i) => ({
+            value: `item-${i}`,
+            label: `Item ${i}`,
+        }));
+        const col = createSelectionListCollection({
+            items,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+        });
+        const service = createService(selectionListMachine, {
+            props: {
+                id: "list-scroll-retry",
+                collection: col,
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const content = document.createElement("div");
+        content.style.height = "60px";
+        content.style.overflow = "auto";
+        content.style.border = "10px solid transparent";
+        document.body.appendChild(content);
+
+        const firstApi = connectSelectionListWeb(service, (p) => p);
+        (firstApi.getContentProps()["ref"] as (el: HTMLElement | null) => void)(
+            content,
+        );
+
+        // Highlight item-8 before it mounts -> records pendingScrollHighlight
+        service.send({ type: "HIGHLIGHT.SET", value: "item-8" });
+        const secondApi = connectSelectionListWeb(service, (p) => p);
+        expect(content.scrollTop).toBe(0);
+
+        // Mount all items and call item refs -> item-8 scrolls into view
+        for (const item of items) {
+            const props = secondApi.getItemProps({ item });
+            const el = document.createElement("div");
+            el.id = props["id"] as string;
+            el.style.height = "30px";
+            content.appendChild(el);
+            (props["ref"] as (el: HTMLElement | null) => void)(el);
+        }
+        expect(content.scrollTop).toBeGreaterThan(0);
     });
 });

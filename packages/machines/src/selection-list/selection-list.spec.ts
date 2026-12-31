@@ -90,4 +90,51 @@ describe("selection-list machine parity", () => {
         expect(api().highlightedValue).toBe("archive");
         t.service.stop();
     });
+
+    it("supports 2D grid navigation when backed by a GridCollection", () => {
+        const gridItems: Option[] = [
+            { value: "r0c0", label: "0,0" },
+            { value: "r0c1", label: "0,1" },
+            { value: "r0c2", label: "0,2" },
+            { value: "r1c0", label: "1,0" },
+            { value: "r1c1", label: "1,1", disabled: true },
+            { value: "r1c2", label: "1,2" },
+            { value: "r2c0", label: "2,0" },
+            { value: "r2c1", label: "2,1" },
+        ];
+        const grid = selectionList.gridCollection<Option>({
+            items: gridItems,
+            columnCount: 3,
+            itemToValue: (item) => item.value,
+            itemToString: (item) => item.label,
+            isItemDisabled: (item) => Boolean(item.disabled),
+        });
+        const t = createTestMachine(selectionList.machine, {
+            id: "sl-grid",
+            collection: grid,
+            loopFocus: true,
+        });
+        const api = () => selectionList.createApi(t.service);
+
+        api().highlightFirst();
+        expect(api().highlightedValue).toBe("r0c0");
+
+        api().highlightNextRow();
+        expect(api().highlightedValue).toBe("r1c0");
+
+        api().highlightNext(); // skips disabled r1c1 -> r1c2
+        expect(api().highlightedValue).toBe("r1c2");
+
+        api().highlightPreviousRow();
+        expect(api().highlightedValue).toBe("r0c2");
+
+        api().highlightValue("r0c1");
+        api().highlightNextRow(); // skips disabled r1c1 -> r2c1
+        expect(api().highlightedValue).toBe("r2c1");
+
+        api().highlightNextRow(); // loops back to r0c1
+        expect(api().highlightedValue).toBe("r0c1");
+
+        t.service.stop();
+    });
 });

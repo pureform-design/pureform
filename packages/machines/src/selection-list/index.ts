@@ -1,4 +1,8 @@
-export { createListCollection as collection } from "@pureform/fsm-collections";
+export {
+    createGridCollection as gridCollection,
+    createListCollection as collection,
+    isGridCollection,
+} from "@pureform/fsm-collections";
 export {
     createSelectionListApi,
     createSelectionListApi as createApi,

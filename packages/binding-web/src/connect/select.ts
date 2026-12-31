@@ -240,6 +240,29 @@ function getSelectController<T>(
                     ctrl!.stopLayer = null;
                 }
                 sync();
+                if (el !== null) {
+                    const svc = ctrl!.service;
+                    const highlighted = svc.context.get("highlightedValue");
+                    if (
+                        !svc.prop("scrollToIndexFn") &&
+                        svc.state.hasTag("open") &&
+                        highlighted !== null &&
+                        selectLastScrolledHighlight.get(svc.refs) !==
+                            highlighted
+                    ) {
+                        const ids = svc.prop("ids");
+                        const id = svc.prop("id");
+                        const itemId =
+                            ids?.item?.(highlighted) ??
+                            `select:${id}:option:${highlighted}`;
+                        if (scrollSelectItemWithinContainer(el, itemId)) {
+                            selectLastScrolledHighlight.set(
+                                svc.refs,
+                                highlighted,
+                            );
+                        }
+                    }
+                }
             },
             reposition: startPositioning,
             sync,
@@ -249,6 +272,34 @@ function getSelectController<T>(
     ctrl.service = service as select.Service<unknown>;
     ctrl.sync();
     return ctrl;
+}
+
+const selectLastScrolledHighlight = new WeakMap<object, string | null>();
+
+function scrollSelectItemWithinContainer(
+    container: HTMLElement | null,
+    itemId: string,
+): boolean {
+    if (!container) return false;
+    const item = container.ownerDocument.getElementById(itemId);
+    if (!item || !container.contains(item)) return false;
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const visibleTop = containerRect.top + container.clientTop;
+    const visibleBottom = visibleTop + container.clientHeight;
+    const visibleLeft = containerRect.left + container.clientLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    if (itemRect.top < visibleTop) {
+        container.scrollTop -= visibleTop - itemRect.top;
+    } else if (itemRect.bottom > visibleBottom) {
+        container.scrollTop += itemRect.bottom - visibleBottom;
+    }
+    if (itemRect.left < visibleLeft) {
+        container.scrollLeft -= visibleLeft - itemRect.left;
+    } else if (itemRect.right > visibleRight) {
+        container.scrollLeft += itemRect.right - visibleRight;
+    }
+    return true;
 }
 
 /** Connects a running select service to web DOM/ARIA prop getters. */
@@ -279,6 +330,31 @@ export function connectSelectWeb<T = unknown>(
     const itemGroupLabelId = (groupId: string) =>
         ids?.itemGroupLabel?.(groupId) ??
         `select:${id}:optgroup-label:${groupId}`;
+
+    const lastScrolledKey = service.refs;
+    const lastScrolled =
+        selectLastScrolledHighlight.get(lastScrolledKey) ?? null;
+    if (api.highlightedValue === null) {
+        selectLastScrolledHighlight.set(lastScrolledKey, null);
+    } else if (api.highlightedValue !== lastScrolled) {
+        if (service.prop("scrollToIndexFn")) {
+            selectLastScrolledHighlight.set(
+                lastScrolledKey,
+                api.highlightedValue,
+            );
+        } else if (
+            api.open &&
+            scrollSelectItemWithinContainer(
+                ctrl.contentEl,
+                itemId(api.highlightedValue),
+            )
+        ) {
+            selectLastScrolledHighlight.set(
+                lastScrolledKey,
+                api.highlightedValue,
+            );
+        }
+    }
 
     const dataAttr = (cond: boolean) => (cond ? "" : undefined);
 
@@ -681,6 +757,26 @@ export function connectSelectWeb<T = unknown>(
                 "data-state": state.selected ? "checked" : "unchecked",
                 "data-highlighted": dataAttr(state.highlighted),
                 "data-disabled": dataAttr(state.disabled),
+                ref(el: HTMLElement | null) {
+                    if (
+                        el !== null &&
+                        !service.prop("scrollToIndexFn") &&
+                        service.state.hasTag("open") &&
+                        service.context.get("highlightedValue") ===
+                            state.value &&
+                        selectLastScrolledHighlight.get(service.refs) !==
+                            state.value &&
+                        scrollSelectItemWithinContainer(
+                            ctrl.contentEl,
+                            itemId(state.value),
+                        )
+                    ) {
+                        selectLastScrolledHighlight.set(
+                            service.refs,
+                            state.value,
+                        );
+                    }
+                },
                 onPointerMove() {
                     if (state.disabled) return;
                     service.send({

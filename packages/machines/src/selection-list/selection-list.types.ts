@@ -1,6 +1,12 @@
 import type { ListCollection } from "@pureform/fsm-collections";
 import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 
+import type { ScrollToIndexFn } from "../shared/scroll-to-index";
+export type {
+    ScrollToIndexDetails,
+    ScrollToIndexFn,
+} from "../shared/scroll-to-index";
+
 export type Direction = "ltr" | "rtl";
 export type SelectionMode = "single" | "multiple" | "extended" | "none";
 export type Orientation = "horizontal" | "vertical";
@@ -45,6 +51,7 @@ export type SelectionListProps<T = unknown> = {
     readonly onHighlightChange?:
         | ((details: HighlightChangeDetails<T>) => void)
         | undefined;
+    readonly scrollToIndexFn?: ScrollToIndexFn | undefined;
     readonly selectionMode?: SelectionMode | undefined;
     readonly deselectable?: boolean | undefined;
     readonly loopFocus?: boolean | undefined;
@@ -91,6 +98,8 @@ export type SelectionListEvent =
     | { readonly type: "CONTENT.BLUR" }
     | { readonly type: "HIGHLIGHT.NEXT" }
     | { readonly type: "HIGHLIGHT.PREV" }
+    | { readonly type: "HIGHLIGHT.NEXT_ROW" }
+    | { readonly type: "HIGHLIGHT.PREV_ROW" }
     | { readonly type: "HIGHLIGHT.FIRST" }
     | { readonly type: "HIGHLIGHT.LAST" }
     | { readonly type: "HIGHLIGHT.SET"; readonly value: string | null }
@@ -167,6 +176,8 @@ export interface SelectionListApi<T = unknown> {
     highlightLast(): void;
     highlightNext(): void;
     highlightPrevious(): void;
+    highlightNextRow(): void;
+    highlightPreviousRow(): void;
     clearHighlightedValue(): void;
     getItemState(props: SelectionListItemProps<T>): SelectionListItemState;
 }

@@ -350,6 +350,27 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                     endItemInteractions(ctrl!.service.refs);
                 }
                 sync();
+                if (el !== null) {
+                    const svc = ctrl!.service;
+                    const highlighted = svc.context.get("highlightedValue");
+                    if (
+                        !svc.prop("scrollToIndexFn") &&
+                        svc.state.hasTag("open") &&
+                        highlighted !== null &&
+                        comboboxLastScrolledHighlight.get(svc.refs) !==
+                            highlighted
+                    ) {
+                        const itemId = combobox
+                            .createApi(svc)
+                            .itemId(highlighted);
+                        if (scrollItemWithinContainer(el, itemId)) {
+                            comboboxLastScrolledHighlight.set(
+                                svc.refs,
+                                highlighted,
+                            );
+                        }
+                    }
+                }
             },
             reposition(overrides) {
                 positioningOverrides = overrides;
@@ -362,6 +383,32 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
     ctrl.service = service as combobox.Service<unknown>;
     ctrl.sync();
     return ctrl;
+}
+
+function scrollItemWithinContainer(
+    container: HTMLElement | null,
+    itemId: string,
+): boolean {
+    if (!container) return false;
+    const item = container.ownerDocument.getElementById(itemId);
+    if (!item || !container.contains(item)) return false;
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const visibleTop = containerRect.top + container.clientTop;
+    const visibleBottom = visibleTop + container.clientHeight;
+    const visibleLeft = containerRect.left + container.clientLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    if (itemRect.top < visibleTop) {
+        container.scrollTop -= visibleTop - itemRect.top;
+    } else if (itemRect.bottom > visibleBottom) {
+        container.scrollTop += itemRect.bottom - visibleBottom;
+    }
+    if (itemRect.left < visibleLeft) {
+        container.scrollLeft -= visibleLeft - itemRect.left;
+    } else if (itemRect.right > visibleRight) {
+        container.scrollLeft += itemRect.right - visibleRight;
+    }
+    return true;
 }
 
 function emitKeyboardPress<T>(
@@ -380,6 +427,8 @@ function emitKeyboardPress<T>(
     source.emit({ type: "release", id });
 }
 
+const comboboxLastScrolledHighlight = new WeakMap<object, string | null>();
+
 /** Connects a running `@pureform/machines/combobox` service to web DOM/ARIA props. */
 export function connectComboboxWeb<T = unknown>(
     service: combobox.Service<T>,
@@ -393,6 +442,31 @@ export function connectComboboxWeb<T = unknown>(
     const itemInteractionSource = service.prop("itemInteractionSource");
     const translations = service.prop("translations");
     const inputBehavior = service.prop("inputBehavior");
+
+    const lastScrolledKey = service.refs;
+    const lastScrolled =
+        comboboxLastScrolledHighlight.get(lastScrolledKey) ?? null;
+    if (api.highlightedValue === null) {
+        comboboxLastScrolledHighlight.set(lastScrolledKey, null);
+    } else if (api.highlightedValue !== lastScrolled) {
+        if (service.prop("scrollToIndexFn")) {
+            comboboxLastScrolledHighlight.set(
+                lastScrolledKey,
+                api.highlightedValue,
+            );
+        } else if (
+            api.open &&
+            scrollItemWithinContainer(
+                ctrl.contentEl,
+                api.itemId(api.highlightedValue),
+            )
+        ) {
+            comboboxLastScrolledHighlight.set(
+                lastScrolledKey,
+                api.highlightedValue,
+            );
+        }
+    }
 
     const maybeNavigate = (
         itemValue: string,
@@ -793,6 +867,26 @@ export function connectComboboxWeb<T = unknown>(
                 "data-value": state.value,
                 "data-scope": "combobox",
                 "data-part": "item",
+                ref(el: HTMLElement | null) {
+                    if (
+                        el !== null &&
+                        !service.prop("scrollToIndexFn") &&
+                        service.state.hasTag("open") &&
+                        service.context.get("highlightedValue") ===
+                            state.value &&
+                        comboboxLastScrolledHighlight.get(service.refs) !==
+                            state.value &&
+                        scrollItemWithinContainer(
+                            ctrl.contentEl,
+                            api.itemId(state.value),
+                        )
+                    ) {
+                        comboboxLastScrolledHighlight.set(
+                            service.refs,
+                            state.value,
+                        );
+                    }
+                },
                 ...handlers,
                 onPointerDown(event: PointerEvent) {
                     event.preventDefault();

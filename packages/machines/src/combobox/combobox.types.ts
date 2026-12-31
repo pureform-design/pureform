@@ -3,6 +3,12 @@ import type { ListCollection } from "@pureform/fsm-collections";
 import type { Machine, MachineSchema, Service } from "@pureform/fsm-core";
 import type { Placement, PositionOptions } from "@pureform/fsm-host";
 
+import type { ScrollToIndexFn } from "../shared/scroll-to-index";
+export type {
+    ScrollToIndexDetails,
+    ScrollToIndexFn,
+} from "../shared/scroll-to-index";
+
 export type InputValueChangeReason =
     | "input-change"
     | "item-select"
@@ -147,6 +153,7 @@ export type ComboboxProps<T = unknown> = ComboboxInteractOutsideHandlers & {
     readonly onHighlightChange?:
         | ((details: ComboboxHighlightChangeDetails<T>) => void)
         | undefined;
+    readonly scrollToIndexFn?: ScrollToIndexFn | undefined;
     readonly onSelect?:
         | ((details: ComboboxSelectionDetails) => void)
         | undefined;

@@ -4,7 +4,7 @@
 import type { MutableInteractionSource } from "@pureform/binding-core/interaction";
 import { pointerKind, tryClaimEvent } from "@pureform/fsm-web";
 import { allocatePressId } from "@pureform/machines/interaction";
-import { createApi } from "@pureform/machines/selection-list";
+import { createApi, isGridCollection } from "@pureform/machines/selection-list";
 import type {
     SelectionListApi,
     SelectionListItemProps,
@@ -41,6 +41,10 @@ export interface SelectionListWebApi<T = unknown> extends SelectionListApi<T> {
 interface HighlightTracker {
     contentEl: HTMLElement | null;
     lastScrolledHighlight: string | null;
+    pendingScrollHighlight: {
+        readonly value: string;
+        readonly itemId: string;
+    } | null;
     hoveredValue: string | null;
     hoveredSource: MutableInteractionSource | undefined;
     keyPress:
@@ -70,6 +74,50 @@ function cancelAllPointerPresses(tracker: HighlightTracker): void {
     }
 }
 
+function scrollSelectionListItemIntoView(
+    container: HTMLElement | null,
+    itemId: string,
+): boolean {
+    if (!container) return false;
+    const item = container.ownerDocument.getElementById(itemId);
+    if (!item || !container.contains(item)) return false;
+    const style =
+        container.ownerDocument.defaultView?.getComputedStyle(container);
+    const isScrollOverflow = (overflow: string | undefined) =>
+        overflow === "auto" || overflow === "scroll" || overflow === "overlay";
+    const canScrollY =
+        container.scrollHeight > container.clientHeight &&
+        isScrollOverflow(style?.overflowY);
+    const canScrollX =
+        container.scrollWidth > container.clientWidth &&
+        isScrollOverflow(style?.overflowX);
+    if (!canScrollY && !canScrollX) {
+        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return true;
+    }
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const visibleTop = containerRect.top + container.clientTop;
+    const visibleBottom = visibleTop + container.clientHeight;
+    const visibleLeft = containerRect.left + container.clientLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    if (canScrollY) {
+        if (itemRect.top < visibleTop) {
+            container.scrollTop -= visibleTop - itemRect.top;
+        } else if (itemRect.bottom > visibleBottom) {
+            container.scrollTop += itemRect.bottom - visibleBottom;
+        }
+    }
+    if (canScrollX) {
+        if (itemRect.left < visibleLeft) {
+            container.scrollLeft -= visibleLeft - itemRect.left;
+        } else if (itemRect.right > visibleRight) {
+            container.scrollLeft += itemRect.right - visibleRight;
+        }
+    }
+    return true;
+}
+
 function getTracker(service: object): HighlightTracker {
     const key = (service as { readonly refs?: object }).refs ?? service;
     let tracker = trackersByService.get(key);
@@ -77,6 +125,7 @@ function getTracker(service: object): HighlightTracker {
         const entry: HighlightTracker = {
             contentEl: null,
             lastScrolledHighlight: null,
+            pendingScrollHighlight: null,
             hoveredValue: null,
             hoveredSource: undefined,
             keyPress: undefined,
@@ -93,6 +142,12 @@ function getTracker(service: object): HighlightTracker {
                     endKeyPress(entry, "cancel", undefined);
                     cancelAllPointerPresses(entry);
                     syncHighlightHover(entry, null, undefined);
+                } else if (entry.pendingScrollHighlight) {
+                    const { value, itemId } = entry.pendingScrollHighlight;
+                    if (scrollSelectionListItemIntoView(el, itemId)) {
+                        entry.lastScrolledHighlight = value;
+                        entry.pendingScrollHighlight = null;
+                    }
                 }
             },
         };
@@ -152,14 +207,30 @@ export function connectSelectionListWeb<T = unknown>(
         api.focused && !api.disabled ? api.highlightedValue : null;
     syncHighlightHover(tracker, activeHighlight, getSource);
 
-    if (api.highlightedValue !== tracker.lastScrolledHighlight) {
-        tracker.lastScrolledHighlight = api.highlightedValue;
-        if (api.highlightedValue !== null && tracker.contentEl) {
-            const itemEl = tracker.contentEl.ownerDocument.getElementById(
-                api.ids.item(api.highlightedValue),
-            );
-            if (itemEl && typeof itemEl.scrollIntoView === "function") {
-                itemEl.scrollIntoView({ block: "nearest" });
+    if (
+        tracker.pendingScrollHighlight &&
+        tracker.pendingScrollHighlight.value !== api.highlightedValue
+    ) {
+        tracker.pendingScrollHighlight = null;
+    }
+
+    if (api.highlightedValue === null) {
+        tracker.lastScrolledHighlight = null;
+        tracker.pendingScrollHighlight = null;
+    } else if (api.highlightedValue !== tracker.lastScrolledHighlight) {
+        if (service.prop("scrollToIndexFn")) {
+            tracker.lastScrolledHighlight = api.highlightedValue;
+            tracker.pendingScrollHighlight = null;
+        } else {
+            const itemId = api.ids.item(api.highlightedValue);
+            if (scrollSelectionListItemIntoView(tracker.contentEl, itemId)) {
+                tracker.lastScrolledHighlight = api.highlightedValue;
+                tracker.pendingScrollHighlight = null;
+            } else {
+                tracker.pendingScrollHighlight = {
+                    value: api.highlightedValue,
+                    itemId,
+                };
             }
         }
     }
@@ -198,14 +269,16 @@ export function connectSelectionListWeb<T = unknown>(
         },
 
         getContentProps() {
+            const isGrid = isGridCollection(api.collection);
             const horizontal = api.orientation === "horizontal";
+            const rtl = api.dir === "rtl";
             const nextKey = horizontal
-                ? api.dir === "rtl"
+                ? rtl
                     ? "ArrowLeft"
                     : "ArrowRight"
                 : "ArrowDown";
             const prevKey = horizontal
-                ? api.dir === "rtl"
+                ? rtl
                     ? "ArrowRight"
                     : "ArrowLeft"
                 : "ArrowUp";
@@ -236,15 +309,40 @@ export function connectSelectionListWeb<T = unknown>(
                 },
                 onKeyDown(event: KeyboardEvent) {
                     if (api.disabled) return;
-                    if (event.key === nextKey) {
-                        event.preventDefault();
-                        service.send({ type: "HIGHLIGHT.NEXT" });
-                        return;
-                    }
-                    if (event.key === prevKey) {
-                        event.preventDefault();
-                        service.send({ type: "HIGHLIGHT.PREV" });
-                        return;
+                    if (isGrid) {
+                        const rightKey = rtl ? "ArrowLeft" : "ArrowRight";
+                        const leftKey = rtl ? "ArrowRight" : "ArrowLeft";
+                        if (event.key === rightKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.NEXT" });
+                            return;
+                        }
+                        if (event.key === leftKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.PREV" });
+                            return;
+                        }
+                        if (event.key === "ArrowDown") {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.NEXT_ROW" });
+                            return;
+                        }
+                        if (event.key === "ArrowUp") {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.PREV_ROW" });
+                            return;
+                        }
+                    } else {
+                        if (event.key === nextKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.NEXT" });
+                            return;
+                        }
+                        if (event.key === prevKey) {
+                            event.preventDefault();
+                            service.send({ type: "HIGHLIGHT.PREV" });
+                            return;
+                        }
                     }
                     if (event.key === "Home") {
                         event.preventDefault();
@@ -336,6 +434,27 @@ export function connectSelectionListWeb<T = unknown>(
                 "data-highlighted": state.highlighted ? "" : undefined,
                 "data-selected": state.selected ? "" : undefined,
                 "data-disabled": state.disabled ? "" : undefined,
+                ref(el: HTMLElement | null) {
+                    if (
+                        el !== null &&
+                        !service.prop("scrollToIndexFn") &&
+                        service.context.get("highlightedValue") ===
+                            state.value &&
+                        tracker.lastScrolledHighlight !== state.value &&
+                        scrollSelectionListItemIntoView(
+                            tracker.contentEl,
+                            api.ids.item(state.value),
+                        )
+                    ) {
+                        tracker.lastScrolledHighlight = state.value;
+                        if (
+                            tracker.pendingScrollHighlight?.value ===
+                            state.value
+                        ) {
+                            tracker.pendingScrollHighlight = null;
+                        }
+                    }
+                },
                 onPointerMove() {
                     if (state.disabled) return;
                     const shouldHighlight =
