@@ -17,8 +17,15 @@ import type {
     IconOnlyName,
 } from "@pureform/binding-core";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { fabMachineProps } from "@pureform/binding-web";
-import type { ElementType, ReactNode } from "react";
+import { createFlipTracker, fabMachineProps } from "@pureform/binding-web";
+import {
+    type ElementType,
+    type ReactNode,
+    useCallback,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from "react";
 
 import { isDev } from "../env";
 import { createPartContext } from "../part-context";
@@ -63,6 +70,26 @@ function Root(props: FabRootProps): ReactNode {
         { interactionSource: props.interactionSource },
         fabMachineProps(props),
     );
+    const [flip] = useState(() =>
+        createFlipTracker({ role: "spatialDefault" }),
+    );
+    const elementRef = useRef<HTMLElement | null>(null);
+    const attachRoot = useCallback(
+        (node: HTMLElement | null) => {
+            elementRef.current = node;
+            rootRef(node);
+            if (node) flip.capture(node);
+        },
+        [rootRef, flip],
+    );
+    const prevExtended = useRef(props.extended);
+    useLayoutEffect(() => {
+        if (prevExtended.current === props.extended) return;
+        prevExtended.current = props.extended;
+        const node = elementRef.current;
+        if (node) flip.play(node);
+    }, [props.extended, flip]);
+    useLayoutEffect(() => () => flip.reset(), [flip]);
     const scope = useComponent(fabAnatomy, {
         selection: fabSelection(props),
         testId: props.testId,
@@ -76,7 +103,7 @@ function Root(props: FabRootProps): ReactNode {
             {scope.render("root", {
                 element: "button",
                 as,
-                ref: rootRef,
+                ref: attachRoot,
                 machine: api.getRootProps(),
                 states: { pressed: api.pressed },
                 props: rest,

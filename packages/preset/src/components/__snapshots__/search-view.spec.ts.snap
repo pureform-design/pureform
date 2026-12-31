@@ -159,8 +159,8 @@ exports[`searchView > compiles to a stable Panda slot recipe 1`] = `
         "leading": {
           "animation": {
             "_motionReduce": "none",
-            "_rtl": "token(durations.medium2) token(easings.emphasizedDecelerate) searchViewFromStart",
-            "base": "token(durations.medium2) token(easings.emphasizedDecelerate) searchViewFromEnd",
+            "_rtl": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) searchViewFromStart",
+            "base": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) searchViewFromEnd",
           },
         },
         "root": {
@@ -186,8 +186,8 @@ exports[`searchView > compiles to a stable Panda slot recipe 1`] = `
         "trailing": {
           "animation": {
             "_motionReduce": "none",
-            "_rtl": "token(durations.medium2) token(easings.emphasizedDecelerate) searchViewFromEnd",
-            "base": "token(durations.medium2) token(easings.emphasizedDecelerate) searchViewFromStart",
+            "_rtl": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) searchViewFromEnd",
+            "base": "token(springs.spatialDefault.duration) token(springs.spatialDefault.easing) searchViewFromStart",
           },
         },
       },

@@ -42,6 +42,7 @@ import type {
 } from "@pureform/binding-core";
 import {
     markMenuGroupEdges,
+    playContainerTransform,
     presentProps,
     SEARCH_VIEW_ROOT_STYLE,
     followTriggerWidth,
@@ -140,6 +141,7 @@ interface SearchViewContextValue {
     readonly presence: Presence;
     readonly sources: ItemInteractionSources;
     readonly setPositioner: (element: HTMLElement) => void;
+    readonly setSurface: (element: HTMLElement) => void;
     readonly label: Accessor<string>;
     readonly disabled: Accessor<boolean | undefined>;
     readonly setInput: (element: HTMLInputElement) => void;
@@ -280,10 +282,30 @@ function Root(props: SearchViewRootProps): JSX.Element {
     };
     let positioner: HTMLElement | undefined;
     let trigger: HTMLElement | undefined;
+    let surface: HTMLElement | undefined;
     const presence = usePresence(
         () => viewApi().open,
-        (surface) =>
-            positioner ? stackPositioner(positioner, surface) : undefined,
+        (surfaceEl) =>
+            positioner ? stackPositioner(positioner, surfaceEl) : undefined,
+    );
+    // Morph the surface from the search bar trigger on open using M3 Expressive springs.
+    createEffect(
+        () => viewApi().open,
+        (open) => {
+            if (!open || !trigger || !surface) return;
+            const rect = trigger.getBoundingClientRect();
+            const animation = playContainerTransform({
+                from: {
+                    x: rect.left,
+                    y: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                },
+                target: surface,
+                role: "spatialDefault",
+            });
+            return () => animation.cancel();
+        },
     );
     // A dropped view is as wide as the bar, which may stop short of Root.
     createEffect(
@@ -330,6 +352,9 @@ function Root(props: SearchViewRootProps): JSX.Element {
                 },
                 setTrigger: (element) => {
                     trigger = element;
+                },
+                setSurface: (element) => {
+                    surface = element;
                 },
                 label: () => searchViewLabel(props),
                 disabled: () => props.disabled,
@@ -411,11 +436,14 @@ function Positioner(props: SearchViewPartProps): JSX.Element {
 
 /** The view's surface, a modal dialog. It stays while its exit animation runs. */
 function Surface(props: SearchViewPartProps): JSX.Element {
-    const { scope, view, presence } = context.use("Surface");
+    const { scope, view, presence, setSurface } = context.use("Surface");
     const rest = omit(props, "unstyled");
     return scope.render("surface", {
         element: "div",
-        ref: presence.ref,
+        ref: (element) => {
+            setSurface(element);
+            presence.ref(element);
+        },
         machine: () =>
             presentProps(view().getContentProps(), presence.present()),
         unstyled: () => props.unstyled,

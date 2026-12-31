@@ -11,7 +11,9 @@ import type {
     InteractiveProps,
 } from "@pureform/binding-core";
 import type { ReactNode } from "react";
+import { Animated } from "react-native";
 
+import { useFlip } from "../flip";
 import { IconSlot, iconSlot } from "../icon-style";
 import { useSurfaceIndication } from "../indication";
 import { testIdOf, withEngine } from "../parts";
@@ -57,6 +59,8 @@ function FabImpl(props: FabProps): ReactNode {
         interactionSource: props.interactionSource,
         disabled: props.disabled,
     });
+    const extended = props.extended ?? present(props.label);
+    const flip = useFlip(extended, { role: "spatialDefault" });
     const {
         styles: s,
         selected,
@@ -66,7 +70,7 @@ function FabImpl(props: FabProps): ReactNode {
         indication.select(
             fabSelection({
                 ...props,
-                extended: props.extended ?? present(props.label),
+                extended,
             }),
         ),
         indication.states({
@@ -98,35 +102,44 @@ function FabImpl(props: FabProps): ReactNode {
                 style={slot.style("touchTarget", s.touchTarget)}
                 testID={id("touchTarget")}
             />
-            <v.container.View
-                {...slot.props("container")}
-                style={slot.style("container", s.container)}
-                testID={id("container")}
+            <Animated.View
+                ref={flip.ref as never}
+                collapsable={false}
+                style={flip.animatedStyle}
             >
-                {Drawing ? (
-                    <Drawing drawing={selected.drawings.container} />
-                ) : null}
-                <v.icon.View
-                    {...slot.props("icon")}
-                    style={slot.style("icon", s.icon)}
-                    testID={id("icon")}
+                <v.container.View
+                    {...slot.props("container")}
+                    style={slot.style("container", s.container)}
+                    testID={id("container")}
                 >
-                    <IconSlot {...iconSlot(selected, "icon")} motion={s.icon}>
-                        {props.icon}
-                    </IconSlot>
-                </v.icon.View>
-                {present(props.label) ? (
-                    <v.label.Text
-                        {...slot.props("label")}
-                        selectable={false}
-                        style={slot.style("label", s.label)}
-                        testID={id("label")}
+                    {Drawing ? (
+                        <Drawing drawing={selected.drawings.container} />
+                    ) : null}
+                    <v.icon.View
+                        {...slot.props("icon")}
+                        style={slot.style("icon", s.icon)}
+                        testID={id("icon")}
                     >
-                        {props.label}
-                    </v.label.Text>
-                ) : null}
-                {indication.layer(selected)}
-            </v.container.View>
+                        <IconSlot
+                            {...iconSlot(selected, "icon")}
+                            motion={s.icon}
+                        >
+                            {props.icon}
+                        </IconSlot>
+                    </v.icon.View>
+                    {present(props.label) ? (
+                        <v.label.Text
+                            {...slot.props("label")}
+                            selectable={false}
+                            style={slot.style("label", s.label)}
+                            testID={id("label")}
+                        >
+                            {props.label}
+                        </v.label.Text>
+                    ) : null}
+                    {indication.layer(selected)}
+                </v.container.View>
+            </Animated.View>
         </v.root.Pressable>
     );
 }

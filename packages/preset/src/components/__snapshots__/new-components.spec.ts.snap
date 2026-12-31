@@ -2113,24 +2113,23 @@ exports[`navigationBar > compiles to a stable Panda slot recipe 1`] = `
       },
       "borderRadius": "token(radii.full)",
       "bottom": "0px",
-      "insetInlineEnd": {
-        ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "0px",
-        "base": "50%",
-      },
-      "insetInlineStart": {
-        ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "0px",
-        "base": "50%",
-      },
+      "insetInlineEnd": "0px",
+      "insetInlineStart": "0px",
       "opacity": {
         ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "1",
         "base": "0",
       },
       "pointerEvents": "none",
       "position": "absolute",
+      "scale": {
+        ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "1 1",
+        "base": "0 1",
+      },
       "top": "0px",
+      "transformOrigin": "center",
       "transition": {
         "_motionReduce": "opacity token(springs.effectsDefault.duration) token(springs.effectsDefault.easing), background-color token(durations.short3) token(easings.standard)",
-        "base": "inset-inline-start token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), inset-inline-end token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), opacity token(springs.effectsDefault.duration) token(springs.effectsDefault.easing), background-color token(durations.short3) token(easings.standard)",
+        "base": "scale token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), opacity token(springs.effectsDefault.duration) token(springs.effectsDefault.easing), background-color token(durations.short3) token(easings.standard)",
       },
     },
     "icon": {
@@ -2454,24 +2453,23 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
       },
       "borderRadius": "token(radii.full)",
       "bottom": "0px",
-      "insetInlineEnd": {
-        ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "0px",
-        "base": "50%",
-      },
-      "insetInlineStart": {
-        ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "0px",
-        "base": "50%",
-      },
+      "insetInlineEnd": "0px",
+      "insetInlineStart": "0px",
       "opacity": {
         ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "1",
         "base": "0",
       },
       "pointerEvents": "none",
       "position": "absolute",
+      "scale": {
+        ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "1 1",
+        "base": "0 1",
+      },
       "top": "0px",
+      "transformOrigin": "center",
       "transition": {
         "_motionReduce": "opacity token(springs.effectsDefault.duration) token(springs.effectsDefault.easing), background-color token(durations.short3) token(easings.standard)",
-        "base": "inset-inline-start token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), inset-inline-end token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), opacity token(springs.effectsDefault.duration) token(springs.effectsDefault.easing), background-color token(durations.short3) token(easings.standard)",
+        "base": "scale token(springs.spatialDefault.duration) token(springs.spatialDefault.easing), opacity token(springs.effectsDefault.duration) token(springs.effectsDefault.easing), background-color token(durations.short3) token(easings.standard)",
       },
     },
     "header": {

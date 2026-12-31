@@ -16,6 +16,7 @@ import {
     colorMix,
     column,
     flex,
+    literal,
     start,
     none,
     pct,
@@ -178,16 +179,15 @@ export const navLabelTokens = (group: {
     },
 });
 
-// The active indicator grows from the pill's center: both insets move from 50% to 0, so it
-// grows the same way in either writing direction.
-const grow = when().on(CURRENT, px(0)).else(pct(50));
+// The active indicator grows from the pill's center on the GPU compositor (`scaleX` 0 → 1),
+// so it grows identically in either writing direction without triggering layout.
+const growScale = when().on(CURRENT, literal("1 1")).else(literal("0 1"));
 
 // It grows on the `spatialDefault` spring and fades in on `effectsDefault`, as Compose's
 // navigation items animate their indicator (`DefaultSpatial`; their colors `DefaultEffects`).
 // Under reduced motion it appears at its full size, fading in.
 const growTransition = motionTransition(
-    tween("insetInlineStart", { spring: spring("spatialDefault") }),
-    tween("insetInlineEnd", { spring: spring("spatialDefault") }),
+    tween("scale", { spring: spring("spatialDefault") }),
     tween("opacity", { spring: spring("effectsDefault") }),
     tween("backgroundColor", duration("short3"), easing("standard")),
 );
@@ -237,8 +237,10 @@ export const navParts = (
             position: absolute,
             top: px(0),
             bottom: px(0),
-            insetInlineStart: grow,
-            insetInlineEnd: grow,
+            insetInlineStart: px(0),
+            insetInlineEnd: px(0),
+            scale: growScale,
+            transformOrigin: literal("center"),
             opacity: when().on(CURRENT, unitless(1)).else(unitless(0)),
             borderRadius: radius("full"),
             pointerEvents: none,

@@ -8,6 +8,7 @@
 import { dropShadows } from "./geometry";
 import type { ComponentStyles } from "./lower";
 import { compositeOver, formatColor, parseColor } from "./rgba";
+import { composeIndividualTransforms } from "./transform";
 import {
     ANIMATION,
     DROP_SHADOW,
@@ -223,6 +224,9 @@ const settle = (style: Style, svg: boolean): Style => {
     ) {
         style.zIndex = 1;
     }
+    // Compose individual CSS transform properties (`translate`, `rotate`, `scale`) into
+    // React Native's `transform` array in CSS spec order before `transform`.
+    composeIndividualTransforms(style);
     return style;
 };
 
@@ -380,7 +384,15 @@ export const selectWithTransitions = (
             animation !== null &&
             !Array.isArray(animation)
         ) {
-            animations[slot] = animation as unknown as Animation;
+            const anim = animation as unknown as Animation;
+            animations[slot] = {
+                ...anim,
+                frames: anim.frames.map((frame) => {
+                    const frameStyle = { ...frame.style };
+                    composeIndividualTransforms(frameStyle);
+                    return { ...frame, style: frameStyle };
+                }),
+            };
         }
         transitions[slot] = Array.isArray(own)
             ? (own as unknown as Transition[])

@@ -18,10 +18,18 @@ import type {
     IconOnlyName,
 } from "@pureform/binding-core";
 import type { ButtonWebApi } from "@pureform/binding-web";
-import { fabMachineProps } from "@pureform/binding-web";
+import { createFlipTracker, fabMachineProps } from "@pureform/binding-web";
 import { isDev } from "@solidjs/web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Accessor, createMemo, omit, Show, untrack } from "solid-js";
+import {
+    type Accessor,
+    createEffect,
+    createMemo,
+    omit,
+    onCleanup,
+    Show,
+    untrack,
+} from "solid-js";
 
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
@@ -62,6 +70,20 @@ function Root(props: FabRootProps): JSX.Element {
     const { api, source, rootRef } = usePressable("Fab", props, () =>
         fabMachineProps(props),
     );
+    const flip = createFlipTracker({ role: "spatialDefault" });
+    let rootEl: HTMLElement | undefined;
+    let initialized = false;
+    createEffect(
+        () => props.extended,
+        () => {
+            if (!initialized) {
+                initialized = true;
+                return;
+            }
+            if (rootEl) flip.play(rootEl);
+        },
+    );
+    onCleanup(() => flip.reset());
     const scope = useComponent(fabAnatomy, {
         selection: () => fabSelection(props),
         testId: () => props.testId,
@@ -75,7 +97,11 @@ function Root(props: FabRootProps): JSX.Element {
             {scope.render("root", {
                 element: "button",
                 as: () => props.as,
-                ref: rootRef,
+                ref: (el) => {
+                    rootEl = el;
+                    rootRef(el);
+                    flip.capture(el);
+                },
                 machine: () => api().getRootProps(),
                 states: () => ({ pressed: api().pressed }),
                 props: rest,

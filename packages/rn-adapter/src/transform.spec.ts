@@ -1,0 +1,210 @@
+import { defineComponent } from "@pureform/core";
+import {
+    alias,
+    animation,
+    literal,
+    numeric,
+    px,
+    scale as scaleOp,
+    transform,
+    transition,
+    translateX,
+    tween,
+    unitless,
+} from "@pureform/core/ast";
+import type { StyleMap } from "@pureform/core/ast";
+import type { CoreConfig } from "@pureform/core/types";
+import { describe, expect, it } from "vitest";
+
+import { lowerRn } from "./lower";
+import { resolve } from "./resolve";
+import { selectWithTransitions } from "./select";
+import { resolveTheme } from "./theme";
+
+const configWith = (base: StyleMap, extra: Partial<CoreConfig> = {}) =>
+    ({
+        tokens: {},
+        semanticTokens: {},
+        components: {
+            box: defineComponent({ name: "box", recipe: { base } }),
+        },
+        ...extra,
+    }) as unknown as CoreConfig;
+
+describe("individual transform properties and transformOrigin in rn-adapter", () => {
+    it("composes translate, rotate, scale, and transform in CSS spec order", () => {
+        const lowered = lowerRn(
+            configWith({
+                translate: literal("12px 24px"),
+                rotate: numeric(0.5, "turn"),
+                scale: literal("0.8 1.2"),
+                transform: transform(translateX(px(4)), scaleOp(unitless(2))),
+                transformOrigin: literal("top left"),
+            }),
+        );
+        expect(lowered.diagnostics).toEqual([]);
+        const selected = selectWithTransitions(lowered.components.box!, {}, {});
+
+        expect(selected.styles[""]).toEqual({
+            transformOrigin: "top left",
+            transform: [
+                { translateX: 12 },
+                { translateY: 24 },
+                { rotate: "180deg" },
+                { scaleX: 0.8 },
+                { scaleY: 1.2 },
+                { translateX: 4 },
+                { scale: 2 },
+            ],
+        });
+    });
+
+    it("lowers scale, translate, and rotate inside keyframes and transitions", () => {
+        const lowered = lowerRn(
+            configWith(
+                {
+                    transition: transition(
+                        tween("translate", numeric(200, "ms")),
+                        tween("rotate", numeric(150, "ms")),
+                        tween("scale", numeric(100, "ms")),
+                    ),
+                    animation: animation({
+                        name: "popIn",
+                        duration: numeric(180, "ms"),
+                    }),
+                },
+                {
+                    keyframes: {
+                        popIn: {
+                            from: {
+                                translate: literal("0px 6px"),
+                                scale: unitless(0.94),
+                                opacity: unitless(0),
+                            },
+                            to: {
+                                translate: literal("0px 0px"),
+                                scale: unitless(1),
+                                opacity: unitless(1),
+                            },
+                        },
+                    },
+                },
+            ),
+        );
+        expect(lowered.diagnostics).toEqual([]);
+        const selected = selectWithTransitions(lowered.components.box!, {}, {});
+
+        expect(selected.transitions[""]?.map((t) => t.property)).toEqual([
+            "transform",
+            "transform",
+            "transform",
+        ]);
+
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    opacity: 0,
+                    transform: [
+                        { translateX: 0 },
+                        { translateY: 6 },
+                        { scale: 0.94 },
+                    ],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    opacity: 1,
+                    transform: [
+                        { translateX: 0 },
+                        { translateY: 0 },
+                        { scale: 1 },
+                    ],
+                },
+            },
+        ]);
+    });
+
+    it("skips CSS var() transformOrigin values without emitting invalid RN strings", () => {
+        const lowered = lowerRn(
+            configWith({
+                transformOrigin: literal("var(--transform-origin)"),
+                scale: unitless(1),
+            }),
+        );
+        const selected = selectWithTransitions(lowered.components.box!, {}, {});
+
+        expect(selected.styles[""]?.transformOrigin).toBeUndefined();
+        expect(selected.styles[""]?.transform).toEqual([{ scale: 1 }]);
+    });
+
+    it("normalizes 1-value translate, rem units, axis rotate, and resolves keyframe tokens before composing", () => {
+        const config = configWith(
+            {
+                translate: literal("1rem"),
+                rotate: literal("y 180deg"),
+                animation: animation({
+                    name: "tokenPop",
+                    duration: numeric(180, "ms"),
+                }),
+            },
+            {
+                tokens: {
+                    spacing: {
+                        "4": px(16),
+                    },
+                },
+                keyframes: {
+                    tokenPop: {
+                        from: {
+                            translate: literal("0px 16px"),
+                            rotate: literal("0"),
+                        },
+                        to: {
+                            translate: alias("tokens", "spacing", "4"),
+                            rotate: literal("0.25turn"),
+                        },
+                    },
+                },
+            },
+        );
+        const lowered = lowerRn(config);
+        const resolved = resolve(
+            lowered.components,
+            resolveTheme(config, { scheme: "light" }),
+        );
+        const selected = selectWithTransitions(resolved.box!, {}, {});
+
+        expect(selected.styles[""]?.transform).toEqual([
+            { translateX: 16 },
+            { translateY: 0 },
+            { rotateY: "180deg" },
+        ]);
+
+        // Both keyframe stops have identical transform array shape (translateX, translateY, rotate)
+        // so RN's keyframe channel interpolator can animate them.
+        expect(selected.animations[""]?.frames).toEqual([
+            {
+                offset: 0,
+                style: {
+                    transform: [
+                        { translateX: 0 },
+                        { translateY: 16 },
+                        { rotate: "0deg" },
+                    ],
+                },
+            },
+            {
+                offset: 1,
+                style: {
+                    transform: [
+                        { translateX: 16 },
+                        { translateY: 0 },
+                        { rotate: "90deg" },
+                    ],
+                },
+            },
+        ]);
+    });
+});

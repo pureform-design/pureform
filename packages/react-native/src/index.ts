@@ -71,6 +71,12 @@ export { FOCUS_AFTER_PRESS_MS, focusFollowsPress } from "./interaction";
 export type { PressableEvent, PressableHandlers } from "./interaction";
 export { useLayer } from "./layer";
 export type { StackingLayer } from "./layer";
+export { resolveNativeSpring, useContainerTransform, useFlip } from "./flip";
+export type {
+    NativeSpringRole,
+    UseContainerTransformOptions,
+    UseFlipOptions,
+} from "./flip";
 export { dismissTopOverlay, placeOverlay, useDismiss } from "./overlay";
 export type { PlaceOptions, Placed } from "./overlay";
 export { testIdOf, unselectable, useControllable, withEngine } from "./parts";

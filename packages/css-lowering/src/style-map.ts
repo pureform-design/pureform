@@ -13,6 +13,7 @@ import { compileValue, conditionKey } from "./conditions";
 import type { LowerCtx } from "./context";
 import { varName } from "./css";
 import { isSpringValue, springTokenVars } from "./spring";
+import { inferWillChange } from "./will-change";
 
 type ApplyArg = string | ValueNode | Record<string, ValueNode> | ValueNode[];
 
@@ -72,6 +73,13 @@ export const compileStyleMap = (
         )
             continue;
         out[key] = compileValue(value as ValueNode, ctx);
+    }
+
+    if (!("willChange" in out)) {
+        const willChange = inferWillChange(map, ctx);
+        if (willChange) {
+            out.willChange = compileValue(willChange, ctx);
+        }
     }
 
     // A token set here is its custom property, which the styles reading it, here and in every

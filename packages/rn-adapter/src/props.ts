@@ -82,6 +82,7 @@ const SAME: readonly RnStyleKey[] = [
     "textTransform",
     "top",
     "transform",
+    "transformOrigin",
     "userSelect",
     "width",
     "zIndex",
