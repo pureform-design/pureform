@@ -3,9 +3,10 @@
 // easing each step between two frames, as CSS's timing function does.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, I18nManager, Platform } from "react-native";
 
-import { channels } from "../motion";
+import { resolveLayoutRtl } from "../direction";
+import { CORNER_RADII, channels, cornerCounterpart } from "../motion";
 import type { Style } from "../select";
 import type { Animation } from "../values";
 import { curve } from "./curve";
@@ -123,6 +124,8 @@ export const useKeyframes = () => {
                   >[]
               ).map((step) => ({ ...step }))
             : [];
+        let borderRadiusValue: unknown;
+        const animatedCorners = new Map<string, unknown>();
         for (const channel of channels(loop.animation.frames, style)) {
             const value = loop.progress.interpolate({
                 inputRange: channel.inputRange,
@@ -134,6 +137,35 @@ export const useKeyframes = () => {
                 transform[index] = { [name]: value };
             } else {
                 animated[channel.property] = value;
+                if (channel.property === "borderRadius") {
+                    borderRadiusValue = value;
+                } else if (
+                    (CORNER_RADII as readonly string[]).includes(
+                        channel.property,
+                    )
+                ) {
+                    animatedCorners.set(channel.property, value);
+                }
+            }
+        }
+        if (borderRadiusValue !== undefined || animatedCorners.size > 0) {
+            const rtl = resolveLayoutRtl(style);
+            const swapLeftRightInRtl =
+                Platform.OS !== "web" &&
+                (I18nManager.doLeftAndRightSwapInRTL ?? true);
+            for (const corner of CORNER_RADII) {
+                if (!(corner in animated) || animatedCorners.has(corner)) {
+                    continue;
+                }
+                const mate = cornerCounterpart(corner, rtl, swapLeftRightInRtl);
+                if (mate !== undefined && animatedCorners.has(mate)) {
+                    // Only mirror onto a releasing synthetic corner, never an authored one.
+                    if (!(corner in style)) {
+                        animated[corner] = animatedCorners.get(mate);
+                    }
+                } else if (borderRadiusValue !== undefined) {
+                    animated[corner] = borderRadiusValue;
+                }
             }
         }
         if (transform.length > 0) animated.transform = transform;

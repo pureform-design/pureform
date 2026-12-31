@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cssMotion } from "./css-motion";
+import { cornerFallback } from "./motion";
 import { LINEAR } from "./values";
 import type { Easing } from "./values";
 
@@ -94,5 +95,106 @@ describe("cssMotion", () => {
             "0%": { opacity: 0 },
             "100%": { opacity: 1 },
         });
+    });
+
+    it("expands borderRadius transitions to individual corner radii present in the slot style", () => {
+        expect(
+            cssMotion(
+                [
+                    {
+                        property: "borderRadius",
+                        duration: 200,
+                        easing: bezier,
+                        delay: 0,
+                    },
+                ],
+                undefined,
+                undefined,
+                {
+                    borderRadius: 20,
+                    borderTopStartRadius: 20,
+                    borderTopEndRadius: 8,
+                    borderBottomStartRadius: 20,
+                    borderBottomEndRadius: 8,
+                },
+            ),
+        ).toEqual({
+            transitionProperty: [
+                "borderRadius",
+                "borderTopStartRadius",
+                "borderTopEndRadius",
+                "borderBottomStartRadius",
+                "borderBottomEndRadius",
+            ],
+            transitionDuration: [200, 200, 200, 200, 200],
+            transitionTimingFunction: [bezier, bezier, bezier, bezier, bezier],
+            transitionDelay: [0, 0, 0, 0, 0],
+        });
+    });
+
+    it("preserves explicit corner transitions without duplicating them when expanding borderRadius", () => {
+        expect(
+            cssMotion(
+                [
+                    {
+                        property: "borderRadius",
+                        duration: 200,
+                        easing: bezier,
+                        delay: 0,
+                    },
+                    {
+                        property: "borderTopEndRadius",
+                        duration: 100,
+                        easing: LINEAR,
+                        delay: 10,
+                    },
+                ],
+                undefined,
+                undefined,
+                {
+                    borderTopStartRadius: 20,
+                    borderTopEndRadius: 8,
+                },
+            ),
+        ).toEqual({
+            transitionProperty: [
+                "borderRadius",
+                "borderTopEndRadius",
+                "borderTopStartRadius",
+            ],
+            transitionDuration: [200, 100, 200],
+            transitionTimingFunction: [bezier, LINEAR, bezier],
+            transitionDelay: [0, 10, 0],
+        });
+    });
+
+    it("resolves cornerFallback via logical/physical counterpart in LTR and RTL before shorthand", () => {
+        expect(
+            cornerFallback(
+                "borderTopLeftRadius",
+                { borderTopStartRadius: 8, borderTopEndRadius: 12 },
+                20,
+                false,
+            ),
+        ).toBe(8);
+        expect(
+            cornerFallback(
+                "borderTopLeftRadius",
+                { borderTopStartRadius: 8, borderTopEndRadius: 12 },
+                20,
+                true,
+                true,
+            ),
+        ).toBe(8);
+        expect(
+            cornerFallback(
+                "borderTopLeftRadius",
+                { borderTopStartRadius: 8, borderTopEndRadius: 12 },
+                20,
+                true,
+                false,
+            ),
+        ).toBe(12);
+        expect(cornerFallback("borderTopLeftRadius", {}, 20, false)).toBe(20);
     });
 });

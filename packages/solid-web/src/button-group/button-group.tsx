@@ -36,6 +36,7 @@ import {
     merge,
     omit,
     Show,
+    untrack,
 } from "solid-js";
 
 import { Button } from "../button/button";
@@ -46,6 +47,7 @@ import type { IconButtonProps } from "../icon-button/icon-button";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
+import { callEventHandler, isEventHandler } from "../props";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 
@@ -142,7 +144,21 @@ const useGrouped = <
     const selection = () => {
         const one = item();
         if (!selectable() || !one) return {};
-        return { ...toggleGroupItemProps(api(), one), toggle: true };
+        const itemProps = toggleGroupItemProps(api(), one);
+        const ownClick = (props as { onClick?: unknown }).onClick;
+        const toggleClick = (itemProps as { onClick?: unknown }).onClick;
+        return {
+            ...itemProps,
+            toggle: true,
+            ...(isEventHandler(ownClick) && isEventHandler(toggleClick)
+                ? {
+                      onClick: (event: unknown) => {
+                          callEventHandler(toggleClick, event);
+                          callEventHandler(ownClick, event);
+                      },
+                  }
+                : {}),
+        };
     };
     return merge(
         omit(props, "value"),
@@ -234,6 +250,15 @@ const READY_MADE_PROPS = [
     ...BUTTON_GROUP_CONTENT_PROPS,
 ] as const;
 
+const EMPTY_CUSTOM = {} as const;
+
+const hasCustom = (item: ButtonGroupEntry): boolean =>
+    item.class !== undefined ||
+    item.style !== undefined ||
+    item.slotProps !== undefined ||
+    item.unstyled !== undefined ||
+    item.tokens !== undefined;
+
 /** The ready-made group: a button per item with a label, an icon button per icon-only item, each
  *  placed by its index. */
 function ReadyMade(props: ButtonGroupProps): JSX.Element {
@@ -245,71 +270,109 @@ function ReadyMade(props: ButtonGroupProps): JSX.Element {
             item,
         })),
     );
-    const position = (index: number) =>
-        buttonGroupPosition(index, entries().length, props.connected);
-    const one = (
-        item: ButtonGroupEntry,
-        index: number,
-        defaults: { readonly testId?: unknown } | undefined,
-    ) => ({
-        testId: item.testId ?? defaults?.testId,
-        value: item.value ?? (props.selectable ? String(index) : undefined),
-        position: position(index),
-        disabled: item.disabled,
-        onClick: item.onClick,
-        "aria-label": item["aria-label"],
-        interactionSource: item.interactionSource,
-    });
-    const customOf = (item: ButtonGroupEntry) => ({
-        class: item.class,
-        style: item.style,
-        slotProps: item.slotProps,
-        unstyled: item.unstyled,
-        tokens: item.tokens,
-    });
+    const count = createMemo(() => entries().length);
     const root = createSlotProps(props)("root");
     const own = omit(props, ...READY_MADE_PROPS) as ButtonGroupRootProps;
     return (
         <Root {...own} {...(root as object)}>
             <For each={entries()} keyed={(entry) => entry.key}>
-                {(entry, index) => (
-                    <Show
-                        when={entry().item.label !== undefined}
-                        fallback={
-                            <GroupIconButton
-                                {...(overDefaults(
-                                    props.iconButtonProps,
-                                    customOf(entry().item) as InnerPropsOf<
-                                        typeof iconButtonAnatomy
-                                    >,
-                                ) as object)}
-                                {...(one(
-                                    entry().item,
-                                    index(),
-                                    props.iconButtonProps,
-                                ) as object)}
-                                icon={entry().item.icon}
-                                width={entry().item.width}
-                            />
+                {(entry, index) => {
+                    const item = () => entry().item;
+                    const hasLabel = createMemo(
+                        () => item().label !== undefined,
+                    );
+                    const position = createMemo(() =>
+                        buttonGroupPosition(index(), count(), props.connected),
+                    );
+                    const value = createMemo(
+                        () =>
+                            item().value ??
+                            (props.selectable ? String(index()) : undefined),
+                    );
+                    const hasOnClick = createMemo(
+                        () => item().onClick !== undefined,
+                    );
+                    const onClick = () => {
+                        untrack(item).onClick?.();
+                    };
+                    const customButton = createMemo(() => {
+                        const current = item();
+                        const defaults = props.buttonProps;
+                        if (!defaults && !hasCustom(current)) {
+                            return EMPTY_CUSTOM as InnerPropsOf<
+                                typeof buttonAnatomy
+                            >;
                         }
-                    >
-                        <GroupButton
-                            {...(overDefaults(
-                                props.buttonProps,
-                                customOf(entry().item) as InnerPropsOf<
-                                    typeof buttonAnatomy
-                                >,
-                            ) as object)}
-                            {...(one(
-                                entry().item,
-                                index(),
-                                props.buttonProps,
-                            ) as object)}
-                            label={entry().item.label}
-                            icon={entry().item.icon}
-                        />
-                    </Show>
-                )}
+                        return overDefaults(defaults, {
+                            class: current.class,
+                            style: current.style,
+                            slotProps: current.slotProps,
+                            unstyled: current.unstyled,
+                            tokens: current.tokens,
+                        } as InnerPropsOf<typeof buttonAnatomy>);
+                    });
+                    const customIconButton = createMemo(() => {
+                        const current = item();
+                        const defaults = props.iconButtonProps;
+                        if (!defaults && !hasCustom(current)) {
+                            return EMPTY_CUSTOM as InnerPropsOf<
+                                typeof iconButtonAnatomy
+                            >;
+                        }
+                        return overDefaults(defaults, {
+                            class: current.class,
+                            style: current.style,
+                            slotProps: current.slotProps,
+                            unstyled: current.unstyled,
+                            tokens: current.tokens,
+                        } as InnerPropsOf<typeof iconButtonAnatomy>);
+                    });
+                    return (
+                        <Show
+                            when={hasLabel()}
+                            fallback={
+                                <GroupIconButton
+                                    class={customIconButton().class}
+                                    style={customIconButton().style}
+                                    slotProps={customIconButton().slotProps}
+                                    unstyled={customIconButton().unstyled}
+                                    tokens={customIconButton().tokens}
+                                    testId={
+                                        item().testId ??
+                                        props.iconButtonProps?.testId
+                                    }
+                                    value={value()}
+                                    position={position()}
+                                    disabled={item().disabled}
+                                    onClick={hasOnClick() ? onClick : undefined}
+                                    aria-label={item()["aria-label"]}
+                                    interactionSource={item().interactionSource}
+                                    icon={item().icon}
+                                    width={item().width}
+                                />
+                            }
+                        >
+                            <GroupButton
+                                class={customButton().class}
+                                style={customButton().style}
+                                slotProps={customButton().slotProps}
+                                unstyled={customButton().unstyled}
+                                tokens={customButton().tokens}
+                                testId={
+                                    item().testId ?? props.buttonProps?.testId
+                                }
+                                value={value()}
+                                position={position()}
+                                disabled={item().disabled}
+                                onClick={hasOnClick() ? onClick : undefined}
+                                aria-label={item()["aria-label"]}
+                                interactionSource={item().interactionSource}
+                                label={item().label}
+                                icon={item().icon}
+                            />
+                        </Show>
+                    );
+                }}
             </For>
         </Root>
     );

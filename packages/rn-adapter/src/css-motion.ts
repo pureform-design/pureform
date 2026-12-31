@@ -2,6 +2,7 @@
 // takes on a view's style and runs on the UI thread. Kept apart from Reanimated, so it's plain
 // data: the Reanimated entry turns the curves into its easing objects.
 
+import { expandTransitions } from "./motion";
 import { TOKEN } from "./values";
 import type { Animation, Easing, Transition } from "./values";
 
@@ -36,10 +37,16 @@ export const cssMotion = (
     transitions: readonly Transition[],
     animation?: Animation,
     drawn: ReadonlySet<string> = new Set(["clipPath"]),
+    style?: Readonly<Record<string, unknown>>,
+    rtl = false,
+    swapLeftRightInRtl = true,
 ): CssMotion => {
-    const own = transitions.filter(
-        (t) => !drawn.has(t.property) && !t.property.startsWith(TOKEN),
-    );
+    const own = expandTransitions(
+        transitions,
+        style,
+        rtl,
+        swapLeftRightInRtl,
+    ).filter((t) => !drawn.has(t.property) && !t.property.startsWith(TOKEN));
     return {
         ...(own.length > 0
             ? {

@@ -2,12 +2,20 @@
 // CSS's animation properties, which Reanimated runs on the UI thread. Put the styles on
 // Reanimated's views (`Animated.View` from react-native-reanimated).
 
-import { useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { I18nManager, Platform } from "react-native";
 import { cubicBezier, linear } from "react-native-reanimated";
 
 import { cssMotion } from "./css-motion";
-import { easingPoints, presenceFrames, slideFrames } from "./motion";
+import { resolveLayoutRtl } from "./direction";
+import {
+    CORNER_RADII,
+    cornerCounterpart,
+    cornerFallback,
+    easingPoints,
+    presenceFrames,
+    slideFrames,
+} from "./motion";
 import type {
     PresenceDriver,
     PresencePhase,
@@ -72,10 +80,173 @@ const PHYSICAL: Record<string, readonly [ltr: string, rtl: string]> = {
     ],
 };
 
-const onPage = (property: string) => {
+const onPage = (property: string, rtl = resolveLayoutRtl()) => {
     const sides = Platform.OS === "web" ? PHYSICAL[property] : undefined;
-    return sides ? sides[I18nManager.isRTL ? 1 : 0] : property;
+    return sides ? sides[rtl ? 1 : 0] : property;
 };
+
+/** @internal */
+export function materializeReanimatedCorners(
+    style: Record<string, unknown>,
+    slotTransitions: readonly { property: string }[],
+    seen: Set<string>,
+    rtl = false,
+    swapLeftRightInRtl = true,
+    prevStyle?: Readonly<Record<string, unknown>>,
+    seeded?: Set<string>,
+): Record<string, unknown> {
+    const hasRadiusTransition = slotTransitions.some(
+        (t) =>
+            t.property === "borderRadius" ||
+            (CORNER_RADII as readonly string[]).includes(t.property),
+    );
+    if (!hasRadiusTransition) return style;
+    const newlyAdded = new Set<string>();
+    for (const corner of CORNER_RADII) {
+        if (corner in style) {
+            if (!seen.has(corner) && prevStyle !== undefined) {
+                newlyAdded.add(corner);
+            }
+            seen.add(corner);
+        }
+    }
+    // Only materialize corners on slots that actually use individual corner overrides,
+    // so consumer `borderRadius` overrides on ordinary components are never masked.
+    if (seen.size === 0) return style;
+    const shorthand =
+        typeof style.borderRadius === "number" ||
+        typeof style.borderRadius === "string"
+            ? style.borderRadius
+            : 0;
+    const prevShorthand =
+        typeof prevStyle?.borderRadius === "number" ||
+        typeof prevStyle?.borderRadius === "string"
+            ? prevStyle.borderRadius
+            : 0;
+    const normalized: Record<string, unknown> = { ...style };
+    for (const corner of [...seen]) {
+        if (!(corner in style)) {
+            const mate = cornerCounterpart(corner, rtl, swapLeftRightInRtl);
+            // Clean switch from `corner` to its counterpart (counterpart was not previously
+            // authored): drop the removed key immediately so `expandTransitions` transfers
+            // any explicit transition from `corner` to `mate` without the old key masking it.
+            if (mate && mate in style && !(prevStyle && mate in prevStyle)) {
+                seen.delete(corner);
+                continue;
+            }
+        }
+        const nextVal =
+            corner in style
+                ? style[corner]
+                : cornerFallback(
+                      corner,
+                      style,
+                      shorthand,
+                      rtl,
+                      swapLeftRightInRtl,
+                  );
+        // When a corner is first added after mount, emit its prior effective value (usually the
+        // previous `borderRadius`, or an existing corner value if transitions were just enabled)
+        // for one layout commit so Reanimated starts from that value instead of `0`.
+        if (newlyAdded.has(corner) && prevStyle !== undefined) {
+            const prevVal =
+                corner in prevStyle
+                    ? prevStyle[corner]
+                    : cornerFallback(
+                          corner,
+                          prevStyle,
+                          prevShorthand,
+                          rtl,
+                          swapLeftRightInRtl,
+                      );
+            if (!Object.is(prevVal, nextVal)) {
+                normalized[corner] = prevVal;
+                seeded?.add(corner);
+                continue;
+            }
+        }
+        normalized[corner] = nextVal;
+    }
+    return normalized;
+}
+
+/** @internal */
+export function normalizeCornerKeyframes<
+    T extends {
+        readonly frames: readonly { readonly style: Record<string, unknown> }[];
+    },
+>(
+    animation: T | undefined,
+    rtl = false,
+    platform: string = Platform.OS,
+    swapLeftRightInRtl = platform !== "web",
+): T | undefined {
+    if (!animation) return animation;
+    const hasCornerFrame = animation.frames.some(
+        (f) =>
+            "borderRadius" in f.style ||
+            (CORNER_RADII as readonly string[]).some((c) => c in f.style),
+    );
+    if (!hasCornerFrame) return animation;
+    const toTarget = (corner: string) =>
+        platform === "web"
+            ? (PHYSICAL[corner]?.[rtl ? 1 : 0] ?? corner)
+            : corner;
+    const authoredCorners = new Set<string>();
+    for (const frame of animation.frames) {
+        for (const key of Object.keys(frame.style)) {
+            if ((CORNER_RADII as readonly string[]).includes(key)) {
+                authoredCorners.add(toTarget(key));
+            }
+        }
+    }
+    return {
+        ...animation,
+        frames: animation.frames.map((frame) => {
+            const expanded: Record<string, unknown> = {};
+            for (const [key, value] of Object.entries(frame.style)) {
+                if ((CORNER_RADII as readonly string[]).includes(key)) {
+                    const target = toTarget(key);
+                    // On web, React Native Web gives physical corners precedence over logical
+                    // counterparts regardless of object key order.
+                    if (
+                        platform === "web" &&
+                        target !== key &&
+                        target in frame.style
+                    ) {
+                        continue;
+                    }
+                    expanded[target] = value;
+                } else {
+                    expanded[key] = value;
+                }
+            }
+            if ("borderRadius" in frame.style) {
+                const authoredKeys = new Set(Object.keys(expanded));
+                for (const corner of CORNER_RADII) {
+                    const key = toTarget(corner);
+                    const mate = cornerCounterpart(
+                        key,
+                        rtl,
+                        swapLeftRightInRtl,
+                    );
+                    if (
+                        !authoredKeys.has(key) &&
+                        !(
+                            mate &&
+                            (authoredKeys.has(mate) ||
+                                (!authoredCorners.has(key) &&
+                                    authoredCorners.has(mate)))
+                        )
+                    ) {
+                        expanded[key] = frame.style.borderRadius;
+                    }
+                }
+            }
+            return { ...frame, style: expanded };
+        }),
+    };
+}
 
 /** A component's styles per slot, as `useComponentStyles` gives them, each with its
  *  transitions and keyframe animation for Reanimated to run. `tokens` gives this instance its
@@ -95,48 +266,224 @@ export const useReanimatedComponentStyles = (
         tokens,
         velocities,
     );
-    return useMemo(
-        () =>
-            Object.fromEntries(
-                Object.entries(styles).map(([slot, style]) => {
-                    const motion = cssMotion(
-                        transitions[slot] ?? [],
-                        options?.keyframes === false
-                            ? undefined
-                            : animations[slot],
-                    );
-                    return [
-                        slot,
-                        {
-                            ...style,
-                            ...motion,
-                            ...(motion.transitionProperty
-                                ? {
-                                      transitionProperty:
-                                          motion.transitionProperty.map(onPage),
-                                  }
-                                : {}),
-                            ...(motion.transitionTimingFunction
-                                ? {
-                                      transitionTimingFunction:
-                                          motion.transitionTimingFunction.map(
-                                              cssEasing,
-                                          ),
-                                  }
-                                : {}),
-                            ...(motion.animationTimingFunction
-                                ? {
-                                      animationTimingFunction: cssEasing(
-                                          motion.animationTimingFunction,
-                                      ),
-                                  }
-                                : {}),
-                        },
-                    ];
-                }),
-            ),
-        [styles, transitions, animations, options?.keyframes],
+    const [releaseTick, setReleaseTick] = useState(0);
+    const seenCorners = useRef(new Map<string, Set<string>>());
+    const lastStyles = useRef(new Map<string, Record<string, unknown>>());
+    const releaseTimers = useRef(
+        new Map<
+            string,
+            {
+                timer: ReturnType<typeof setTimeout>;
+                target: unknown;
+                ms: number;
+            }
+        >(),
     );
+    const result = useMemo(() => {
+        void releaseTick;
+        let needsSeedFlush = false;
+        const nextSeen = new Map<string, Set<string>>();
+        const nextStyles = new Map<string, Record<string, unknown>>();
+        const pendingRelease = new Map<
+            string,
+            { slot: string; corner: string; target: unknown; ms: number }
+        >();
+        const built = Object.fromEntries(
+            Object.entries(styles).map(([slot, style]) => {
+                const slotTransitions = transitions[slot] ?? [];
+                const seen = new Set(seenCorners.current.get(slot));
+                const rtl = resolveLayoutRtl(style);
+                const swapLeftRightInRtl =
+                    Platform.OS !== "web" &&
+                    (I18nManager.doLeftAndRightSwapInRTL ?? true);
+                const seeded = new Set<string>();
+                const prevStyle = lastStyles.current.get(slot);
+                const effectiveStyle = materializeReanimatedCorners(
+                    style,
+                    slotTransitions,
+                    seen,
+                    rtl,
+                    swapLeftRightInRtl,
+                    prevStyle,
+                    seeded,
+                );
+                nextSeen.set(slot, seen);
+                nextStyles.set(slot, style);
+                if (seeded.size > 0) needsSeedFlush = true;
+                const rawAnimation =
+                    options?.keyframes === false ? undefined : animations[slot];
+                const slotAnimation = normalizeCornerKeyframes(
+                    rawAnimation,
+                    rtl,
+                    Platform.OS,
+                    swapLeftRightInRtl,
+                );
+                const drawn =
+                    seeded.size > 0
+                        ? new Set(["clipPath", ...seeded])
+                        : undefined;
+                const motion = cssMotion(
+                    slotTransitions,
+                    slotAnimation,
+                    drawn,
+                    effectiveStyle,
+                    rtl,
+                    swapLeftRightInRtl,
+                );
+                const mappedMotion = (() => {
+                    if (!motion.transitionProperty) return motion;
+                    const explicitProps = new Set(
+                        slotTransitions.map((t) => t.property),
+                    );
+                    // On web, logical and physical corners map to the same CSS property.
+                    // Explicit declarations outrank shorthand expansions, and physical
+                    // declarations outrank logical ones regardless of order.
+                    const rank = (prop: string) =>
+                        (explicitProps.has(prop) ? 2 : 0) +
+                        (prop.includes("Start") || prop.includes("End")
+                            ? 0
+                            : 1);
+                    const winners = new Map<
+                        string,
+                        { index: number; score: number }
+                    >();
+                    for (let i = 0; i < motion.transitionProperty.length; i++) {
+                        const raw = motion.transitionProperty[i]!;
+                        const mapped = onPage(raw, rtl);
+                        const score = rank(raw);
+                        const prev = winners.get(mapped);
+                        if (!prev || score >= prev.score) {
+                            winners.set(mapped, { index: i, score });
+                        }
+                    }
+                    const entries = [...winners.entries()];
+                    const kept = entries.map(([, w]) => w.index);
+                    const mappedProps = entries.map(([prop]) => prop);
+                    return {
+                        ...motion,
+                        transitionProperty: mappedProps,
+                        ...(motion.transitionDuration
+                            ? {
+                                  transitionDuration: kept.map(
+                                      (i) => motion.transitionDuration![i]!,
+                                  ),
+                              }
+                            : {}),
+                        ...(motion.transitionDelay
+                            ? {
+                                  transitionDelay: kept.map(
+                                      (i) => motion.transitionDelay![i]!,
+                                  ),
+                              }
+                            : {}),
+                        ...(motion.transitionTimingFunction
+                            ? {
+                                  transitionTimingFunction: kept.map((i) =>
+                                      cssEasing(
+                                          motion.transitionTimingFunction![i]!,
+                                      ),
+                                  ),
+                              }
+                            : {}),
+                    };
+                })();
+                const propMs = (prop: string | undefined) => {
+                    if (!prop) return 0;
+                    const idx =
+                        mappedMotion.transitionProperty?.indexOf(
+                            onPage(prop, rtl),
+                        ) ?? -1;
+                    return idx >= 0
+                        ? (mappedMotion.transitionDuration?.[idx] ?? 0) +
+                              (mappedMotion.transitionDelay?.[idx] ?? 0)
+                        : 0;
+                };
+                const shorthandMs = propMs("borderRadius");
+                // Schedule release of removed synthetic corners once the corner's own
+                // transition, its counterpart's transition, and any `borderRadius`
+                // transition have all settled.
+                for (const corner of seen) {
+                    if (corner in style) continue;
+                    const mate = cornerCounterpart(
+                        corner,
+                        rtl,
+                        swapLeftRightInRtl,
+                    );
+                    pendingRelease.set(`${slot}.${corner}`, {
+                        slot,
+                        corner,
+                        target: effectiveStyle[corner],
+                        ms: Math.max(propMs(corner), propMs(mate), shorthandMs),
+                    });
+                }
+                return [
+                    slot,
+                    {
+                        ...effectiveStyle,
+                        ...mappedMotion,
+                        ...(motion.animationTimingFunction
+                            ? {
+                                  animationTimingFunction: cssEasing(
+                                      motion.animationTimingFunction,
+                                  ),
+                              }
+                            : {}),
+                    },
+                ];
+            }),
+        );
+        return { built, pendingRelease, needsSeedFlush, nextSeen, nextStyles };
+    }, [styles, transitions, animations, options?.keyframes, releaseTick]);
+
+    useLayoutEffect(() => {
+        seenCorners.current = result.nextSeen;
+        lastStyles.current = result.nextStyles;
+        if (result.needsSeedFlush) {
+            setReleaseTick((n) => n + 1);
+        }
+    }, [result]);
+
+    useEffect(() => {
+        const timers = releaseTimers.current;
+        // Cancel timers for corners that became active again or were already released.
+        for (const [key, entry] of timers) {
+            if (!result.pendingRelease.has(key)) {
+                clearTimeout(entry.timer);
+                timers.delete(key);
+            }
+        }
+        // Start timers for newly removed corners, or restart if the fallback target/timing changed.
+        for (const [
+            key,
+            { slot, corner, target, ms },
+        ] of result.pendingRelease) {
+            const existing = timers.get(key);
+            if (existing) {
+                if (existing.target === target && existing.ms === ms) continue;
+                clearTimeout(existing.timer);
+            }
+            const timer = setTimeout(() => {
+                timers.delete(key);
+                const seen = seenCorners.current.get(slot);
+                if (seen?.delete(corner)) {
+                    setReleaseTick((n) => n + 1);
+                }
+            }, ms);
+            timers.set(key, { timer, target, ms });
+        }
+    }, [result.pendingRelease]);
+
+    useEffect(
+        () => () => {
+            for (const entry of releaseTimers.current.values()) {
+                clearTimeout(entry.timer);
+            }
+            releaseTimers.current.clear();
+        },
+        [],
+    );
+
+    return result.built;
 };
 
 /** An overlay's enter and exit as Reanimated's CSS animations on the UI thread: each step a
