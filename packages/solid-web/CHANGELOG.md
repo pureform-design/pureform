@@ -1,3 +1,11 @@
+## [v0.1.0-rc.20] - 2027-01-01
+
+#### Bug Fixes
+- (**solid-web**) avoid eagerly evaluating props.children in Splitter.Root (#161) - (7b1c09c) - Clarence Delmacio Manuel
+
+#### Features
+- (**web**) add theme-preserving Portal and portal ready-made overlays by default (#160) - (b16a900) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.19] - 2027-01-01
 
 ## [v0.1.0-rc.18] - 2027-01-01
