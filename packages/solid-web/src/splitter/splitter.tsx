@@ -117,7 +117,12 @@ function Root(props: SplitterRootProps): JSX.Element {
     >("Splitter", "size", props);
     const service = useMachine(splitter.machine, () => ({
         dir: dir(),
-        ...splitterMachineProps({ ...props, id: props.id ?? generated }),
+        ...splitterMachineProps({
+            id: props.id ?? generated,
+            orientation: props.orientation,
+            panels: props.panels,
+            keyboardResizeBy: props.keyboardResizeBy,
+        }),
         ...splitterSizeProps(size.machineProps(), props.panels),
         onResizeEnd: (details: { size: number[] }) => {
             const trigger = drag.trigger;
