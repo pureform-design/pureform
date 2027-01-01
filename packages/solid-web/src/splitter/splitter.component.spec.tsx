@@ -224,4 +224,28 @@ describe("Splitter", () => {
         const panel = all(testIds.splitter.panel)[0]!;
         await until(() => expect(width(panel)).toBeCloseTo(300, -1));
     });
+
+    it("does not evaluate composed children before providing Splitter context", async () => {
+        let childrenEvaluations = 0;
+        const rootProps = {
+            panels: [{ id: "a" }, { id: "b" }],
+            defaultSize: [50, 50] as const,
+            get children() {
+                childrenEvaluations += 1;
+                return (
+                    <>
+                        <Splitter.Panel id="a">A</Splitter.Panel>
+                        <Splitter.ResizeTrigger id="a:b" />
+                        <Splitter.Panel id="b">B</Splitter.Panel>
+                    </>
+                );
+            },
+        };
+        withRegistry(() => <Splitter.Root {...rootProps} />);
+        await settle();
+        expect(childrenEvaluations).toBeGreaterThan(0);
+        expect(
+            all(testIds.splitter.panel).map((panel) => panel.textContent),
+        ).toEqual(["A", "B"]);
+    });
 });
