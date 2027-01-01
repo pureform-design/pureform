@@ -27,10 +27,10 @@ const mount = async () => {
         provider: { motion: "full" },
     });
     await settlePlaced();
-    const content = host.querySelector<HTMLElement>(
+    const content = document.querySelector<HTMLElement>(
         `[data-testid="${ids.content}"]`,
     )!;
-    const handle = host.querySelector<HTMLElement>(
+    const handle = document.querySelector<HTMLElement>(
         `[data-testid="${ids.dragHandle}"]`,
     )!;
     return { host, content, handle };
@@ -89,14 +89,14 @@ describe("BottomSheet without a drag handle", () => {
             host,
         });
         await settlePlaced();
-        const content = host.querySelector<HTMLElement>(
+        const content = document.querySelector<HTMLElement>(
             `[data-testid="${ids.content}"]`,
         )!;
-        const body = host.querySelector<HTMLElement>(
+        const body = document.querySelector<HTMLElement>(
             `[data-testid="${ids.body}"]`,
         )!;
         expect(
-            host.querySelector(`[data-testid="${ids.dragHandle}"]`),
+            document.querySelector(`[data-testid="${ids.dragHandle}"]`),
         ).toBeNull();
         expect(getComputedStyle(body).paddingTop).toBe("24px");
         expect(getComputedStyle(body).overscrollBehaviorY).toBe("contain");
@@ -113,10 +113,10 @@ describe("BottomSheet without a drag handle", () => {
             host,
         });
         await settlePlaced();
-        const content = host.querySelector<HTMLElement>(
+        const content = document.querySelector<HTMLElement>(
             `[data-testid="${ids.content}"]`,
         )!;
-        const body = host.querySelector<HTMLElement>(
+        const body = document.querySelector<HTMLElement>(
             `[data-testid="${ids.body}"]`,
         )!;
         const rect = body.getBoundingClientRect();

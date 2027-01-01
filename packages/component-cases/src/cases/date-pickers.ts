@@ -32,9 +32,10 @@ const modalParts = overlayParts(modal, {
 
 /** The day the arrow keys start from: the one in the tab order. */
 const focusedDay = (host: HTMLElement) => {
-    const found = host.querySelector<HTMLElement>(
-        `[data-testid="${cell.trigger}"][tabindex="0"]`,
-    );
+    const selector = `[data-testid="${cell.trigger}"][tabindex="0"]`;
+    const found =
+        host.querySelector<HTMLElement>(selector) ??
+        host.ownerDocument.querySelector<HTMLElement>(selector);
     if (!found) throw new Error("no day in the tab order");
     return found;
 };
@@ -76,6 +77,7 @@ export const datePicker: ComponentCase = {
         to: true,
         act: modalParts.click,
         read: modalParts.read,
+        serverRendered: false,
     },
     overlay: modalParts.overlay({
         also: (host) => [

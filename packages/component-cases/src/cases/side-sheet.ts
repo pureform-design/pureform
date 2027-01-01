@@ -39,7 +39,14 @@ export const sideSheet: ComponentCase = {
         // In the page's layout, beside its content and as tall as the row: the story puts it in one.
         coplanar: { defaultOpen: true, modal: false, coplanar: true },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     overlay: overlay({
         also: (host) => [
             byTestId(

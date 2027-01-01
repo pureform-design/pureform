@@ -39,7 +39,14 @@ export const bottomSheet: ComponentCase = {
             body: "Send it to a friend, or copy the link. ".repeat(120),
         },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     overlay: overlay({
         also: (host) => [
             byTestId(

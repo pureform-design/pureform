@@ -24,6 +24,7 @@ import type {
     OwnedPartKeys,
     ProviderTheme,
     ThemeHydration,
+    ThemeOverrides,
 } from "@pureform/binding-web";
 import { resolveWebProvider, ROOT_WEB_PROVIDER } from "@pureform/binding-web";
 import { providerAttributes } from "@pureform/binding-web";
@@ -73,6 +74,13 @@ export type ComponentState = Omit<
 const ComponentContext = createContext<ComponentState>(ROOT_PROVIDER);
 
 const ThemeVarsContext = createContext<ThemeSchemeVars | undefined>(undefined);
+
+const PortalOverridesContext = createContext<ThemeOverrides | undefined>(
+    undefined,
+);
+
+export const usePortalOverrides = (): ThemeOverrides | undefined =>
+    useContext(PortalOverridesContext);
 
 /** What a provider's `slotProps` set for one part: the element's props, but not those the
  *  component owns (`id`, `aria-expanded`, `disabled`, …). */
@@ -164,6 +172,15 @@ export function PureformProvider({
         const message = trainVersionMismatch(registry);
         if (message) warnOnce(message);
     }, [registry]);
+    const parentPortalOverrides = useContext(PortalOverridesContext);
+    const portalOverrides = useMemo((): ThemeOverrides | undefined => {
+        const tokens = providerIndicationOverrides(indication);
+        const own = tokens ? { ...tokens, ...overrides } : overrides;
+        if (!own) return parentPortalOverrides;
+        return parentPortalOverrides
+            ? { ...parentPortalOverrides, ...own }
+            : own;
+    }, [parentPortalOverrides, indication, overrides]);
     const block = useThemeBlock(theme, state.registry, state.hydrate);
     const vars = useMemo(() => {
         // The indication's theme-level tokens, under the provider's own overrides.
@@ -175,33 +192,40 @@ export function PureformProvider({
     }, [indication, overrides, state.registry]);
     return (
         <PureformContext value={state}>
-            <ComponentContext value={components}>
-                <IconContext value={resolvedIcons}>
-                    <ThemeVarsContext
-                        value={theme === undefined ? parentVars : block?.vars}
-                    >
-                        {block?.css === undefined ? null : (
-                            <style
-                                href={block.scope}
-                                precedence={THEME_PRECEDENCE}
-                            >
-                                {block.css}
-                            </style>
-                        )}
-                        <div
-                            {...rest}
-                            {...providerAttributes({ motion, theme }, state)}
-                            style={{
-                                display: "contents",
-                                ...(vars as CSSProperties | undefined),
-                                ...style,
-                            }}
+            <PortalOverridesContext value={portalOverrides}>
+                <ComponentContext value={components}>
+                    <IconContext value={resolvedIcons}>
+                        <ThemeVarsContext
+                            value={
+                                theme === undefined ? parentVars : block?.vars
+                            }
                         >
-                            {children}
-                        </div>
-                    </ThemeVarsContext>
-                </IconContext>
-            </ComponentContext>
+                            {block?.css === undefined ? null : (
+                                <style
+                                    href={block.scope}
+                                    precedence={THEME_PRECEDENCE}
+                                >
+                                    {block.css}
+                                </style>
+                            )}
+                            <div
+                                {...rest}
+                                {...providerAttributes(
+                                    { motion, theme },
+                                    state,
+                                )}
+                                style={{
+                                    display: "contents",
+                                    ...(vars as CSSProperties | undefined),
+                                    ...style,
+                                }}
+                            >
+                                {children}
+                            </div>
+                        </ThemeVarsContext>
+                    </IconContext>
+                </ComponentContext>
+            </PortalOverridesContext>
         </PureformContext>
     );
 }

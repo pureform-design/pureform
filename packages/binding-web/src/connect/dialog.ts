@@ -154,10 +154,23 @@ function getController(service: DialogService): DialogController {
             cleanups.push(
                 registerOverlayLayer(doc, {
                     getContent: () => ctrl!.contentEl,
-                    getExcludeElements: () => [
-                        ctrl!.triggerEl,
-                        ...ctrl!.triggerEls.values(),
-                    ],
+                    getExcludeElements: () => {
+                        const parent = ctrl!.contentEl?.parentElement;
+                        const nestedPortals = parent?.hasAttribute(
+                            "data-pf-portal-host",
+                        )
+                            ? Array.from(
+                                  parent.querySelectorAll<HTMLElement>(
+                                      ":scope > [data-pf-portal]",
+                                  ),
+                              )
+                            : [];
+                        return [
+                            ctrl!.triggerEl,
+                            ...ctrl!.triggerEls.values(),
+                            ...nestedPortals,
+                        ];
+                    },
                     getPersistentElements: () =>
                         ctrl!.service.prop("persistentElements"),
                     closeOnEscape: () => ctrl!.service.prop("closeOnEscape"),
@@ -191,10 +204,16 @@ function getController(service: DialogService): DialogController {
                 cleanups.push(hideBackgroundElements(container));
             }
 
+            const focusScope = content.parentElement?.hasAttribute(
+                "data-pf-portal-host",
+            )
+                ? content.parentElement
+                : content;
             cleanups.push(
                 manageOverlayFocus(content, {
                     trap: modal && svc.prop("trapFocus"),
                     autoFocus: true,
+                    scopeContainer: focusScope,
                     initialFocusEl: svc.prop("initialFocusEl"),
                     finalFocusEl: svc.prop("finalFocusEl"),
                     shouldRestoreFocus: () =>

@@ -286,7 +286,9 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                 part={Trigger}
             />
             <Portal
-                disabled={!(portalled ?? !rootProps.coplanar)}
+                disabled={
+                    !(portalled ?? !sideSheetSelection(rootProps).coplanar)
+                }
                 container={portalContainer}
             >
                 <Backdrop {...slot("backdrop")} />

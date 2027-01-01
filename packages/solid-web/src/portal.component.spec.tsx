@@ -5,6 +5,7 @@ import { userEvent } from "vitest/browser";
 
 import { Portal, PureformProvider } from ".";
 import { button, overlaysRegistry } from "./__fixtures__/registry";
+import { Dialog } from "./dialog";
 import { RichTooltip } from "./rich-tooltip";
 import { byTestId, mount, settle, until } from "./testing/mount";
 import { Tooltip } from "./tooltip";
@@ -174,6 +175,23 @@ describe("Portal", () => {
                         <div data-testid="nested-static">Inside coplanar</div>
                     </Portal>
                 </div>
+                <div
+                    data-testid="outer-fixed-host"
+                    data-pf-portal-host=""
+                    style={{ position: "fixed" }}
+                >
+                    <div
+                        data-testid="inner-static-host"
+                        data-pf-portal-host=""
+                        style={{ position: "static" }}
+                    >
+                        <Portal>
+                            <div data-testid="nested-ancestor-fixed">
+                                Escaped inner static host
+                            </div>
+                        </Portal>
+                    </div>
+                </div>
             </PureformProvider>
         ));
         await settle();
@@ -185,5 +203,40 @@ describe("Portal", () => {
             byTestId("static-host").contains(byTestId("nested-static")),
         ).toBe(false);
         expect(document.body.contains(byTestId("nested-static"))).toBe(true);
+        expect(
+            byTestId("inner-static-host").contains(
+                byTestId("nested-ancestor-fixed"),
+            ),
+        ).toBe(false);
+        expect(
+            byTestId("outer-fixed-host").contains(
+                byTestId("nested-ancestor-fixed"),
+            ),
+        ).toBe(true);
+    });
+
+    it("keeps focus on controls inside a nested portal mounted in a modal Dialog", async () => {
+        mount(() => (
+            <PureformProvider registry={overlaysRegistry()}>
+                <Dialog
+                    defaultOpen
+                    headline="Modal"
+                    body={
+                        <Portal>
+                            <button type="button" data-testid="nested-control">
+                                Nested action
+                            </button>
+                        </Portal>
+                    }
+                    actions={<button type="button">Close</button>}
+                />
+            </PureformProvider>
+        ));
+        await settle();
+
+        const nestedButton = byTestId("nested-control");
+        nestedButton.focus();
+        await settle();
+        expect(document.activeElement).toBe(nestedButton);
     });
 });

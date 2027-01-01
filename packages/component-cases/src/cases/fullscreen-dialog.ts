@@ -34,7 +34,14 @@ export const fullscreenDialog: ComponentCase = {
             confirmAction: undefined,
         },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     overlay: overlay(),
     keyboard: {
         // Focus moves to the first focusable element inside while it's open: the close trigger.

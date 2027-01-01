@@ -8,11 +8,16 @@
 // renders `null` (unless `disabled` is true), then mounts synchronously before paint via
 // `useLayoutEffect`.
 
-import { overrideVars, providerAttributes } from "@pureform/binding-web";
-import { providerIndicationOverrides } from "@pureform/binding-web/indication";
 import {
+    overrideVars,
+    providerAttributes,
+    refreshModalIsolation,
+} from "@pureform/binding-web";
+import {
+    createContext,
     type CSSProperties,
     type ReactNode,
+    useContext,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -22,7 +27,11 @@ import {
 import { createPortal } from "react-dom";
 
 import { isServer } from "./env";
-import { usePureform } from "./provider";
+import { usePortalOverrides, usePureform } from "./provider";
+
+export const PortalTokenStyleContext = createContext<
+    Readonly<Record<string, string>> | undefined
+>(undefined);
 
 const useIsomorphicLayoutEffect = isServer ? () => {} : useLayoutEffect;
 const emptySubscribe = () => () => {};
@@ -30,9 +39,14 @@ const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
 const findPortalHost = (anchor: HTMLElement | null): HTMLElement | null => {
-    const host = anchor?.closest<HTMLElement>("[data-pf-portal-host]") ?? null;
-    if (!host) return null;
-    return getComputedStyle(host).position === "fixed" ? host : null;
+    let current: HTMLElement | null = anchor?.parentElement ?? null;
+    while (current) {
+        const host = current.closest<HTMLElement>("[data-pf-portal-host]");
+        if (!host) return null;
+        if (getComputedStyle(host).position === "fixed") return host;
+        current = host.parentElement;
+    }
+    return null;
 };
 
 const NESTED_HOST_STYLE: CSSProperties = {
@@ -61,20 +75,40 @@ export function Portal({
     children,
 }: PortalProps): ReactNode {
     const state = usePureform();
+    const portalOverrides = usePortalOverrides();
+    const tokenStyle = useContext(PortalTokenStyleContext);
     const mounted = useSyncExternalStore(
         emptySubscribe,
         getClientSnapshot,
         getServerSnapshot,
     );
     const anchorRef = useRef<HTMLSpanElement | null>(null);
-    const [hostContainer, setHostContainer] = useState<HTMLElement | null>(
-        null,
-    );
+    // `undefined` means the automatic host has not yet been resolved for this mount.
+    const [resolvedHost, setResolvedHost] = useState<
+        HTMLElement | null | undefined
+    >(undefined);
     useIsomorphicLayoutEffect(() => {
-        if (disabled || container != null) return;
+        if (disabled || container != null) {
+            if (resolvedHost !== undefined) setResolvedHost(undefined);
+            return;
+        }
         const next = findPortalHost(anchorRef.current);
-        if (next !== hostContainer) setHostContainer(next);
-    }, [disabled, container, hostContainer]);
+        if (next !== resolvedHost) setResolvedHost(next);
+    }, [disabled, container, resolvedHost]);
+
+    const target =
+        disabled || !mounted
+            ? null
+            : container != null
+              ? container
+              : resolvedHost === undefined
+                ? null
+                : (resolvedHost ?? document.body);
+
+    useIsomorphicLayoutEffect(() => {
+        if (!target) return;
+        refreshModalIsolation(target.ownerDocument);
+    }, [target]);
 
     const attributes = useMemo(
         () =>
@@ -84,23 +118,19 @@ export function Portal({
             ),
         [state],
     );
-    const vars = useMemo(() => {
-        const indicationTokens = providerIndicationOverrides(state.indication);
-        const overrides = indicationTokens
-            ? { ...indicationTokens, ...state.overrides }
-            : state.overrides;
-        return overrideVars(overrides, state.registry);
-    }, [state.indication, state.overrides, state.registry]);
+    const vars = useMemo(
+        () => overrideVars(portalOverrides, state.registry),
+        [portalOverrides, state.registry],
+    );
 
     if (disabled) return children;
     const anchor =
         container == null ? (
             <span ref={anchorRef} data-pf-portal-anchor="" hidden />
         ) : null;
-    if (!mounted) return anchor;
-    const target = container ?? hostContainer ?? document.body;
+    if (!target) return anchor;
     const baseStyle: CSSProperties =
-        container == null && hostContainer != null
+        container == null && resolvedHost != null
             ? NESTED_HOST_STYLE
             : { display: "contents" };
     return (
@@ -113,6 +143,7 @@ export function Portal({
                     style={{
                         ...baseStyle,
                         ...(vars as CSSProperties | undefined),
+                        ...(tokenStyle as CSSProperties | undefined),
                     }}
                 >
                     {children}

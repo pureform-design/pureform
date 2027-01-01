@@ -32,16 +32,41 @@ export const followTriggerWidth = (
     trigger: HTMLElement,
     positioner: HTMLElement,
 ): (() => void) => {
+    const win = trigger.ownerDocument.defaultView;
     const place = () => {
-        positioner.style.left = `${trigger.offsetLeft}px`;
+        const offsetParent = positioner.offsetParent as HTMLElement | null;
+        if (offsetParent && offsetParent === trigger.offsetParent) {
+            positioner.style.top = "0";
+            positioner.style.left = `${trigger.offsetLeft}px`;
+        } else {
+            const triggerRect = trigger.getBoundingClientRect();
+            const doc = trigger.ownerDocument;
+            if (
+                offsetParent &&
+                offsetParent !== doc.body &&
+                offsetParent !== doc.documentElement
+            ) {
+                const parentRect = offsetParent.getBoundingClientRect();
+                positioner.style.top = `${triggerRect.top - parentRect.top + offsetParent.scrollTop}px`;
+                positioner.style.left = `${triggerRect.left - parentRect.left + offsetParent.scrollLeft}px`;
+            } else {
+                positioner.style.top = `${triggerRect.top + (win?.scrollY ?? 0)}px`;
+                positioner.style.left = `${triggerRect.left + (win?.scrollX ?? 0)}px`;
+            }
+        }
         positioner.style.right = "auto";
         positioner.style.width = `${trigger.offsetWidth}px`;
     };
     place();
     const observer = new ResizeObserver(place);
     observer.observe(trigger);
+    win?.addEventListener("scroll", place, true);
+    win?.addEventListener("resize", place);
     return () => {
         observer.disconnect();
+        win?.removeEventListener("scroll", place, true);
+        win?.removeEventListener("resize", place);
+        positioner.style.top = "0";
         positioner.style.left = "0";
         positioner.style.right = "0";
         positioner.style.width = "";

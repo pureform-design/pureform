@@ -5,21 +5,41 @@
 // inheritance matches inline rendering. On the server (`isServer`), Solid's `Portal` renders
 // nothing unless `disabled` is true.
 
-import { overrideVars, providerAttributes } from "@pureform/binding-web";
-import { providerIndicationOverrides } from "@pureform/binding-web/indication";
+import {
+    overrideVars,
+    providerAttributes,
+    refreshModalIsolation,
+} from "@pureform/binding-web";
 import { Portal as SolidPortal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import {
+    type Accessor,
+    createContext,
+    createEffect,
+    createMemo,
+    createSignal,
+    Show,
+    useContext,
+} from "solid-js";
 
 import { mergeStyles } from "./props";
-import { usePureform } from "./provider";
+import { usePortalOverrides, usePureform } from "./provider";
+
+export const PortalTokenStyleContext = createContext<
+    Accessor<Readonly<Record<string, string>> | undefined>
+>(() => undefined);
 
 const findPortalHost = (
     anchor: HTMLElement | undefined,
 ): HTMLElement | null => {
-    const host = anchor?.closest<HTMLElement>("[data-pf-portal-host]") ?? null;
-    if (!host) return null;
-    return getComputedStyle(host).position === "fixed" ? host : null;
+    let current: HTMLElement | null = anchor?.parentElement ?? null;
+    while (current) {
+        const host = current.closest<HTMLElement>("[data-pf-portal-host]");
+        if (!host) return null;
+        if (getComputedStyle(host).position === "fixed") return host;
+        current = host.parentElement;
+    }
+    return null;
 };
 
 const NESTED_HOST_STYLE = {
@@ -44,6 +64,8 @@ export interface PortalProps {
  *  setting, and token overrides. Pass `disabled` to render inline without duplicating JSX. */
 export function Portal(props: PortalProps): JSX.Element {
     const state = usePureform();
+    const portalOverrides = usePortalOverrides();
+    const tokenStyle = useContext(PortalTokenStyleContext);
     const [anchor, setAnchor] = createSignal<HTMLSpanElement | undefined>(
         undefined,
     );
@@ -61,6 +83,15 @@ export function Portal(props: PortalProps): JSX.Element {
         },
     );
 
+    const mountTarget = createMemo(() => props.container ?? hostContainer());
+    createEffect(
+        () => [props.disabled, mountTarget()] as const,
+        ([disabled, target]) => {
+            if (disabled || typeof document === "undefined") return;
+            refreshModalIsolation(target?.ownerDocument ?? document);
+        },
+    );
+
     const attributes = createMemo(() => {
         const current = state();
         return providerAttributes(
@@ -70,22 +101,17 @@ export function Portal(props: PortalProps): JSX.Element {
     });
     const style = createMemo(() => {
         const current = state();
-        const indicationTokens = providerIndicationOverrides(
-            current.indication,
-        );
-        const overrides = indicationTokens
-            ? { ...indicationTokens, ...current.overrides }
-            : current.overrides;
         return mergeStyles([
             props.container == null && hostContainer() != null
                 ? NESTED_HOST_STYLE
                 : { display: "contents" },
-            overrideVars(overrides, current.registry),
+            overrideVars(portalOverrides(), current.registry),
+            tokenStyle(),
         ]);
     });
 
     const mountProps = createMemo(() => {
-        const target = props.container ?? hostContainer();
+        const target = mountTarget();
         return target != null ? { mount: target } : {};
     });
 

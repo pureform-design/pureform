@@ -162,6 +162,13 @@ export function hideBackgroundElements(keepVisible: Element): () => void {
     };
 }
 
+/** Recomputes modal `aria-hidden` isolation after a portalled modal moves between containers. */
+export function refreshModalIsolation(doc: Document): void {
+    if (modalHideStacks.has(doc)) {
+        syncAriaHidden(doc);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // LIFO dismissable layer stack (shared with @pureform/fsm-web dismissLayer)
 // ---------------------------------------------------------------------------
@@ -555,6 +562,7 @@ function getFocusableElements(container: Element): HTMLElement[] {
 export interface OverlayFocusOptions {
     readonly trap: boolean;
     readonly autoFocus: boolean;
+    readonly scopeContainer?: HTMLElement | null | undefined;
     readonly initialFocusEl?: (() => unknown) | undefined;
     readonly finalFocusEl?: (() => unknown) | undefined;
     readonly shouldRestoreFocus: () => boolean;
@@ -578,10 +586,11 @@ export function manageOverlayFocus(
     options: OverlayFocusOptions,
 ): () => void {
     const doc = container.ownerDocument;
+    const scope = options.scopeContainer ?? container;
     const previouslyFocused = getDeepActiveElement(doc) as HTMLElement | null;
     const initialFallback = options.fallbackRestoreEl?.() ?? null;
     const trapEntry: FocusTrapEntry | null = options.trap
-        ? { container, doc }
+        ? { container: scope, doc }
         : null;
 
     if (trapEntry) {
@@ -617,7 +626,7 @@ export function manageOverlayFocus(
     const onKeyDown = (event: KeyboardEvent) => {
         if (!options.trap || event.key !== "Tab") return;
         if (topFocusTrap(doc) !== trapEntry) return;
-        const focusables = getFocusableElements(container);
+        const focusables = getFocusableElements(scope);
         if (focusables.length === 0) {
             event.preventDefault();
             container.focus({ preventScroll: true });
@@ -628,12 +637,12 @@ export function manageOverlayFocus(
         const active = getDeepActiveElement(doc);
 
         if (event.shiftKey) {
-            if (active === first || !isComposedDescendant(container, active)) {
+            if (active === first || !isComposedDescendant(scope, active)) {
                 event.preventDefault();
                 last.focus();
             }
         } else {
-            if (active === last || !isComposedDescendant(container, active)) {
+            if (active === last || !isComposedDescendant(scope, active)) {
                 event.preventDefault();
                 first.focus();
             }
@@ -643,10 +652,7 @@ export function manageOverlayFocus(
     const onFocusIn = (event: FocusEvent) => {
         if (!options.trap || topFocusTrap(doc) !== trapEntry) return;
         const target = event.target;
-        if (
-            target instanceof Node &&
-            !isComposedDescendant(container, target)
-        ) {
+        if (target instanceof Node && !isComposedDescendant(scope, target)) {
             const focusables = getFocusableElements(container);
             (focusables[0] ?? container).focus({ preventScroll: true });
         }

@@ -70,6 +70,13 @@ const ThemeVarsContext = createContext<Accessor<ThemeSchemeVars | undefined>>(
     () => undefined,
 );
 
+const PortalOverridesContext = createContext<
+    Accessor<ThemeOverrides | undefined>
+>(() => undefined);
+
+export const usePortalOverrides = (): Accessor<ThemeOverrides | undefined> =>
+    useContext(PortalOverridesContext);
+
 /** What a provider's `slotProps` set for one part: the element's props, but not those the
  *  component owns (`id`, `aria-expanded`, `disabled`, …). */
 export type ProviderPartProps = Omit<PartProps, OwnedPartKeys>;
@@ -107,6 +114,7 @@ export function PureformProvider(props: PureformProviderProps): JSX.Element {
     const parent = useContext(PureformContext);
     const parentIcons = useContext(IconContext);
     const parentVars = useContext(ThemeVarsContext);
+    const parentPortalOverrides = useContext(PortalOverridesContext);
     const resolvedIcons = createMemo(() =>
         mergeProviderIcons(parentIcons(), props.icons),
     );
@@ -180,29 +188,37 @@ export function PureformProvider(props: PureformProviderProps): JSX.Element {
     );
     const themeVars = (): ThemeSchemeVars | undefined =>
         props.theme === undefined ? parentVars() : themeBlock()?.vars;
+    const portalOverrides = createMemo((): ThemeOverrides | undefined => {
+        const inherited = parentPortalOverrides();
+        const own = withIndicationOverrides(props.indication, props.overrides);
+        if (!own) return inherited;
+        return inherited ? { ...inherited, ...own } : own;
+    });
     return (
         <PureformContext value={state}>
-            <IconContext value={resolvedIcons}>
-                <ThemeVarsContext value={themeVars}>
-                    <div
-                        {...rest}
-                        {...attributes()}
-                        style={mergeStyles([
-                            { display: "contents" },
-                            overrideVars(
-                                withIndicationOverrides(
-                                    props.indication,
-                                    props.overrides,
+            <PortalOverridesContext value={portalOverrides}>
+                <IconContext value={resolvedIcons}>
+                    <ThemeVarsContext value={themeVars}>
+                        <div
+                            {...rest}
+                            {...attributes()}
+                            style={mergeStyles([
+                                { display: "contents" },
+                                overrideVars(
+                                    withIndicationOverrides(
+                                        props.indication,
+                                        props.overrides,
+                                    ),
+                                    state().registry,
                                 ),
-                                state().registry,
-                            ),
-                            props.style,
-                        ])}
-                    >
-                        {props.children}
-                    </div>
-                </ThemeVarsContext>
-            </IconContext>
+                                props.style,
+                            ])}
+                        >
+                            {props.children}
+                        </div>
+                    </ThemeVarsContext>
+                </IconContext>
+            </PortalOverridesContext>
         </PureformContext>
     );
 }

@@ -43,6 +43,7 @@ interface HoverCardController {
     pointerDown: boolean;
     handledBlurTarget: Element | null;
     activeCleanup: (() => void) | null;
+    tabProxyCleanup: (() => void) | null;
     positionCleanup: (() => void) | null;
     readonly setTriggerEl: (el: HTMLElement | null, value?: string) => void;
     readonly getActiveTriggerEl: () => HTMLElement | null;
@@ -52,6 +53,28 @@ interface HoverCardController {
     readonly isInside: (target: EventTarget | null) => boolean;
     sync(): void;
     reposition(overrides?: Partial<HoverCardPositioningOptions>): void;
+}
+
+function dismissFromFocusExit(ctrl: HoverCardController): void {
+    const svc = ctrl.service;
+    if (!svc.prop("closeOnInteractOutside")) return;
+    let prevented = false;
+    const dismissEvent = {
+        get defaultPrevented() {
+            return prevented;
+        },
+        preventDefault() {
+            prevented = true;
+        },
+    };
+    svc.prop("onFocusOutside")?.(dismissEvent);
+    if (prevented) return;
+    svc.prop("onInteractOutside")?.(dismissEvent);
+    if (prevented) return;
+    svc.prop("onRequestDismiss")?.(dismissEvent);
+    if (prevented) return;
+    svc.send({ type: "BLUR" });
+    ctrl.sync();
 }
 
 const controllers = new WeakMap<object, HoverCardController>();
@@ -140,6 +163,7 @@ function getController(service: HoverCardService): HoverCardController {
         pointerDown: false,
         handledBlurTarget: null,
         activeCleanup: null,
+        tabProxyCleanup: null,
         positionCleanup: null,
         setTriggerEl(el, value) {
             if (value !== undefined) {
@@ -233,18 +257,38 @@ function getController(service: HoverCardService): HoverCardController {
             }
 
             if (!hasDismissLayer || (!activeTrigger && !ctrl!.contentEl)) {
+                ctrl!.tabProxyCleanup?.();
+                ctrl!.tabProxyCleanup = null;
                 ctrl!.activeCleanup?.();
                 ctrl!.activeCleanup = null;
                 return;
             }
-
-            if (ctrl!.activeCleanup) return;
 
             const doc =
                 ctrl!.contentEl?.ownerDocument ??
                 activeTrigger?.ownerDocument ??
                 (typeof document !== "undefined" ? document : null);
             if (!doc) return;
+
+            // Keep the portalled Tab proxy in sync even when detachment changes while open.
+            const isDetached =
+                !activeTrigger ||
+                !ctrl!.contentEl ||
+                !activeTrigger.parentElement?.contains(ctrl!.contentEl);
+            if (isDetached && !ctrl!.tabProxyCleanup) {
+                ctrl!.tabProxyCleanup = attachPortalledTabProxy(
+                    doc,
+                    () => ctrl!.getActiveTriggerEl(),
+                    () => ctrl!.contentEl,
+                    () => dismissFromFocusExit(ctrl!),
+                    { focusContentFallback: false },
+                );
+            } else if (!isDetached && ctrl!.tabProxyCleanup) {
+                ctrl!.tabProxyCleanup();
+                ctrl!.tabProxyCleanup = null;
+            }
+
+            if (ctrl!.activeCleanup) return;
 
             const unregisterLayer = registerOverlayLayer(doc, {
                 getContent: () => ctrl!.contentEl,
@@ -277,27 +321,9 @@ function getController(service: HoverCardService): HoverCardController {
                 },
             });
 
-            // When content is portalled outside the trigger's container, bridge Tab order
-            // between the trigger and any interactive actions inside the hover card.
-            const isDetached =
-                !activeTrigger ||
-                !ctrl!.contentEl ||
-                !activeTrigger.parentElement?.contains(ctrl!.contentEl);
-            const cleanupTabProxy = isDetached
-                ? attachPortalledTabProxy(
-                      doc,
-                      () => ctrl!.getActiveTriggerEl(),
-                      () => ctrl!.contentEl,
-                      () => {
-                          ctrl!.service.send({ type: "CLOSE" });
-                          ctrl!.sync();
-                      },
-                      { focusContentFallback: false },
-                  )
-                : undefined;
-
             ctrl!.activeCleanup = () => {
-                cleanupTabProxy?.();
+                ctrl!.tabProxyCleanup?.();
+                ctrl!.tabProxyCleanup = null;
                 unregisterLayer();
             };
         },
@@ -479,24 +505,7 @@ export function connectHoverCardWeb(
                             }
                         });
                     }
-                    if (!service.prop("closeOnInteractOutside")) return;
-                    let prevented = false;
-                    const dismissEvent = {
-                        get defaultPrevented() {
-                            return prevented;
-                        },
-                        preventDefault() {
-                            prevented = true;
-                        },
-                    };
-                    service.prop("onFocusOutside")?.(dismissEvent);
-                    if (prevented) return;
-                    service.prop("onInteractOutside")?.(dismissEvent);
-                    if (prevented) return;
-                    service.prop("onRequestDismiss")?.(dismissEvent);
-                    if (prevented) return;
-                    service.send({ type: "BLUR" });
-                    ctrl.sync();
+                    dismissFromFocusExit(ctrl);
                 },
                 ref: ctrl.setContentEl,
             };

@@ -20,9 +20,9 @@ const mount = async (example: Record<string, unknown>) => {
     document.body.append(host);
     mountCase(sheetCase, example, { host });
     await settlePlaced();
-    const content = host.querySelector<HTMLElement>(
-        `[data-testid="${ids.content}"]`,
-    )!;
+    const content =
+        host.querySelector<HTMLElement>(`[data-testid="${ids.content}"]`) ??
+        document.querySelector<HTMLElement>(`[data-testid="${ids.content}"]`)!;
     return { host, content };
 };
 

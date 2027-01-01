@@ -58,12 +58,14 @@ import {
     onCleanup,
     Show,
     untrack,
+    useContext,
 } from "solid-js";
 
 import { useClasses } from "./classes";
 import { IconPartContext } from "./icon-style";
 import { createIndicationScope, usePartIndication } from "./indication";
 import type { IndicationScope } from "./indication";
+import { PortalTokenStyleContext } from "./portal";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
 import { useProvidedTokens } from "./provided-tokens";
@@ -335,14 +337,36 @@ const createPartScope = <A extends ComponentAnatomy>(
             // Both branches are static setup choices. Only the optional branch's Show tracks
             // presence; an icon's content is evaluated inside its context in either case.
             const node = optional ? gated : draw(Tag!, () => user?.children);
-            // This branches on anatomy, never reactive state. Show would add an unnecessary
-            // lifetime boundary and change hydration ownership.
-            // eslint-disable-next-line solid/components-return-once
-            return icon ? (
-                <IconPartContext value={element!}>{node()}</IconPartContext>
-            ) : (
-                node()
-            );
+            const renderNode = () =>
+                icon ? (
+                    <IconPartContext value={element!}>{node()}</IconPartContext>
+                ) : (
+                    node()
+                );
+            if (
+                part === "root" &&
+                classes &&
+                (untrack(() => classes()?.root?.style !== undefined) ||
+                    "positioner" in anatomy.parts ||
+                    "backdrop" in anatomy.parts)
+            ) {
+                const parentTokens = useContext(PortalTokenStyleContext);
+                const rootTokens = () => {
+                    const own = classes()?.root?.style;
+                    const parent = parentTokens();
+                    if (!own) return parent;
+                    return parent ? { ...parent, ...own } : own;
+                };
+                // This branches on anatomy, never reactive state. Show would add an unnecessary
+                // lifetime boundary and change hydration ownership.
+                // eslint-disable-next-line solid/components-return-once
+                return (
+                    <PortalTokenStyleContext value={rootTokens}>
+                        {renderNode()}
+                    </PortalTokenStyleContext>
+                );
+            }
+            return renderNode();
         },
     };
     return scope;

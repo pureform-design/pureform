@@ -643,6 +643,7 @@ export { connectTooltipWeb } from "./connect/tooltip";
 export type { TooltipWebApi } from "./connect/tooltip";
 export { connectHoverCardWeb } from "./connect/hover-card";
 export type { HoverCardWebApi } from "./connect/hover-card";
+export { refreshModalIsolation } from "./connect/overlay-dom";
 export type { OverlayDismissEvent } from "./connect/overlay-dom";
 export { connectSelectionListWeb } from "./connect/selection-list";
 export type { SelectionListWebApi } from "./connect/selection-list";

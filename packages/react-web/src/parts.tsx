@@ -55,6 +55,7 @@ import {
     type Ref,
     type RefCallback,
     useCallback,
+    useContext,
     useMemo,
     useRef,
     useState,
@@ -69,6 +70,7 @@ import {
     withForwarded,
 } from "./indication";
 import type { IndicationScope, PartIndication } from "./indication";
+import { PortalTokenStyleContext } from "./portal";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
 import { useProvidedTokens } from "./provided-tokens";
@@ -393,8 +395,8 @@ const createPartScope = <A extends ComponentAnatomy>(
                     | { ref?: Ref<HTMLElement> | undefined }
                     | undefined
             )?.ref;
-            if (indication && roles.length > 0) {
-                return (
+            const element =
+                indication && roles.length > 0 ? (
                     <IndicatedPartElement
                         tag={tag}
                         render={renderFn}
@@ -416,25 +418,50 @@ const createPartScope = <A extends ComponentAnatomy>(
                     >
                         {user?.children}
                     </IndicatedPartElement>
+                ) : (
+                    <PartElement
+                        tag={tag}
+                        render={renderFn}
+                        props={scope.part(part, cleanOptions)}
+                        icon={isIconPart(anatomy, part)}
+                        ownRef={renderOptions.ref}
+                        machineRef={machineRef}
+                        userRef={user?.ref}
+                    >
+                        {user?.children}
+                    </PartElement>
+                );
+            if (part === "root" && classes?.root?.style) {
+                return (
+                    <RootTokenScope style={classes.root.style}>
+                        {element}
+                    </RootTokenScope>
                 );
             }
-            return (
-                <PartElement
-                    tag={tag}
-                    render={renderFn}
-                    props={scope.part(part, cleanOptions)}
-                    icon={isIconPart(anatomy, part)}
-                    ownRef={renderOptions.ref}
-                    machineRef={machineRef}
-                    userRef={user?.ref}
-                >
-                    {user?.children}
-                </PartElement>
-            );
+            return element;
         },
     };
     return scope;
 };
+
+function RootTokenScope({
+    style,
+    children,
+}: {
+    style: Readonly<Record<string, string>>;
+    children: ReactNode;
+}): ReactNode {
+    const parent = useContext(PortalTokenStyleContext);
+    const merged = useMemo(
+        () => (parent ? { ...parent, ...style } : style),
+        [parent, style],
+    );
+    return (
+        <PortalTokenStyleContext value={merged}>
+            {children}
+        </PortalTokenStyleContext>
+    );
+}
 
 /** Ties a component's anatomy to the registry, for Root to call once and share with its parts
  *  through context. */

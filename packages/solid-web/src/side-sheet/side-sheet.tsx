@@ -280,7 +280,9 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                 part={Trigger}
             />
             <Portal
-                disabled={!(props.portalled ?? !props.coplanar)}
+                disabled={
+                    !(props.portalled ?? !sideSheetSelection(props).coplanar)
+                }
                 container={props.portalContainer}
             >
                 <Backdrop {...backdrop} />

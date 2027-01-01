@@ -136,7 +136,14 @@ export const menu: ComponentCase = {
             ],
         },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     keyboard: {
         // The menu takes focus while it's open.
         focusable: (host) => (shown(host) ? content(host) : trigger(host)),
