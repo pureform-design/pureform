@@ -15,6 +15,7 @@ import {
     isPresent,
     pickerLocale,
     selectedDateText,
+    selectedTimeText,
 } from "@pureform/binding-core";
 import type {
     DateInputContentProps,
@@ -165,6 +166,8 @@ const Field = block("field", "Field");
 const Actions = block("actions", "Actions");
 /** The date typed so far, as the header writes it. */
 const SelectedDate = inline("selectedDate", "SelectedDate");
+/** The time typed so far, when time granularity is active. */
+const SelectedTime = inline("selectedTime", "SelectedTime");
 const field = affixFieldParts(context.use);
 
 /** Text before the segments. Turn on Root's `prefixText` with it. */
@@ -367,6 +370,10 @@ function DateInputCalendarIcon(): ReactNode {
 function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
     const { value, locale } = context.use("Root");
     const slot = useSlotProps(own);
+    const selectedTime = selectedTimeText(value, locale, {
+        granularity: own.granularity,
+        hourCycle: own.hourCycle,
+    });
     return (
         <>
             <Header {...slot("header")}>
@@ -374,10 +381,7 @@ function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
                     {own.headline ?? "Select date"}
                 </Headline>
                 <SelectedDate {...slot("selectedDate")}>
-                    {selectedDateText(value, locale, {
-                        granularity: own.granularity,
-                        hourCycle: own.hourCycle,
-                    }) ??
+                    {selectedDateText(value, locale, { granularity: "day" }) ??
                         own.placeholder ??
                         "Enter date"}
                 </SelectedDate>
@@ -389,6 +393,11 @@ function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
                         onClick={own.onModeToggle}
                         {...asRoot(slot("modeToggle"))}
                     />
+                ) : null}
+                {selectedTime ? (
+                    <SelectedTime {...slot("selectedTime")}>
+                        {selectedTime}
+                    </SelectedTime>
                 ) : null}
             </Header>
             <Divider {...slot("divider")} />
@@ -519,6 +528,7 @@ export const DateInput = Object.assign(ReadyMade, {
     Header,
     Headline,
     SelectedDate,
+    SelectedTime,
     ModeToggle,
     Divider,
     Field,

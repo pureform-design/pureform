@@ -365,6 +365,12 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
       "minWidth": "0px",
       "textStyle": "headlineLarge",
     },
+    "selectedTime": {
+      "color": "var(--components-dateInput-headlineColor, token(colors.onSurfaceVariant))",
+      "flexBasis": "100%",
+      "paddingBlockStart": "token(spacing.1)",
+      "textStyle": "titleMedium",
+    },
     "suffixText": {
       "alignItems": "center",
       "color": {
@@ -458,6 +464,7 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
     "selectedDate",
     "modeToggle",
     "divider",
+    "selectedTime",
     "field",
     "container",
     "leadingIcon",

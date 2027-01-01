@@ -479,6 +479,42 @@ const parseIsoTime = (
     return { hour, minute, second };
 };
 
+const formatTimeParts = (
+    timeParts: {
+        readonly hour: number;
+        readonly minute: number;
+        readonly second: number;
+    },
+    locale: string,
+    options?: SelectedDateTextOptions,
+): string => {
+    const timeGranularity = options?.granularity ?? "minute";
+    const timeOptions: Intl.DateTimeFormatOptions = {
+        hour: "numeric",
+        ...(timeGranularity === "minute" || timeGranularity === "second"
+            ? { minute: "2-digit" }
+            : {}),
+        ...(timeGranularity === "second" ? { second: "2-digit" } : {}),
+        ...(options?.hourCycle !== undefined
+            ? { hourCycle: options.hourCycle === 24 ? "h23" : "h12" }
+            : {}),
+    };
+    const date = new Date(
+        Date.UTC(
+            2026,
+            0,
+            1,
+            timeParts.hour,
+            timeParts.minute,
+            timeParts.second,
+        ),
+    );
+    return new Intl.DateTimeFormat(locale, {
+        ...timeOptions,
+        timeZone: "UTC",
+    }).format(date);
+};
+
 const formatSelectedEntry = (
     value: string,
     locale: string,
@@ -540,6 +576,31 @@ export const selectedDateText = (
     }
     const short = { month: "short", day: "numeric" } as const;
     return `${formatSelectedEntry(filled[0]!, locale, short, options)} – ${formatSelectedEntry(filled[1]!, locale, short, options)}`;
+};
+
+/** The header's secondary time text for chosen datetime values: one time ("2:30 PM" / "14:30:45"),
+ *  a range ("2:30 PM – 4:15 PM"), or nothing when `granularity` is `"day"` or no value carries a
+ *  time component. */
+export const selectedTimeText = (
+    value: readonly string[],
+    locale: string,
+    options?: SelectedDateTextOptions,
+): string | undefined => {
+    if (options?.granularity === "day") return undefined;
+    const filled = value.filter(Boolean);
+    if (filled.length === 0) return undefined;
+    const formatted = filled
+        .map((entry) => {
+            const timeParts = parseIsoTime(entry);
+            return timeParts
+                ? formatTimeParts(timeParts, locale, options)
+                : undefined;
+        })
+        .filter((entry): entry is string => entry !== undefined);
+    if (formatted.length === 0) return undefined;
+    return formatted.length === 1
+        ? formatted[0]
+        : `${formatted[0]} – ${formatted[1]}`;
 };
 
 /* The modal date picker. */

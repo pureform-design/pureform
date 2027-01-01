@@ -19,6 +19,7 @@ import {
     parseIsoDate,
     todayIso,
     selectedDateText,
+    selectedTimeText,
     weekdayLabels,
     weekStartOf,
 } from "@pureform/binding-core";
@@ -190,6 +191,29 @@ describe("text", () => {
         ).toBe("Wed, Dec 30");
         expect(selectedDateText(["2026-12-30"], "en-US")).toBe("Wed, Dec 30");
         expect(selectedDateText([], "en-US")).toBeUndefined();
+        expect(
+            selectedTimeText(["2026-12-30T00:23:43"], "en-US", {
+                granularity: "second",
+                hourCycle: 12,
+            }),
+        ).toBe("12:23:43 AM");
+        expect(
+            selectedTimeText(["2026-12-30T14:30:00"], "en-US", {
+                granularity: "minute",
+                hourCycle: 24,
+            }),
+        ).toBe("14:30");
+        expect(
+            selectedTimeText(["2026-12-30T00:23:43"], "en-US", {
+                granularity: "day",
+            }),
+        ).toBeUndefined();
+        expect(
+            selectedTimeText(["2026-12-30"], "en-US", {
+                granularity: "second",
+                hourCycle: 24,
+            }),
+        ).toBeUndefined();
         expect(dateFormatHint("en-US")).toBe("mm/dd/yyyy");
         expect(dateFormatHint("en-GB")).toBe("dd/mm/yyyy");
     });

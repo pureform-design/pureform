@@ -560,6 +560,7 @@ export {
     pickerLocale,
     pickerWeekStart,
     selectedDateText,
+    selectedTimeText,
     type SelectedDateTextOptions,
     todayIso,
     isCurrentCalendarPeriod,

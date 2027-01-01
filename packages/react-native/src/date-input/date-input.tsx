@@ -12,6 +12,7 @@ import {
     isSelectableDate,
     pickerLocale,
     selectedDateText,
+    selectedTimeText,
 } from "@pureform/binding-core";
 import type {
     DateInputContentProps,
@@ -255,6 +256,7 @@ export interface DateInputHosts {
     readonly header: "View";
     readonly headline: "Text";
     readonly selectedDate: "Text";
+    readonly selectedTime: "Text";
     readonly modeToggle: "View";
     readonly divider: "View";
     readonly field: "View";
@@ -563,10 +565,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                     style={slot.style("selectedDate", s.selectedDate)}
                     testID={id("selectedDate")}
                 >
-                    {selectedDateText(value, locale, {
-                        granularity: props.granularity,
-                        hourCycle: props.hourCycle,
-                    }) ??
+                    {selectedDateText(value, locale, { granularity: "day" }) ??
                         props.placeholder ??
                         "Enter date"}
                 </v.selectedDate.Text>
@@ -585,6 +584,21 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                         />
                     </v.modeToggle.View>
                 ) : null}
+                {(() => {
+                    const selectedTime = selectedTimeText(value, locale, {
+                        granularity: props.granularity,
+                        hourCycle: props.hourCycle,
+                    });
+                    return selectedTime ? (
+                        <v.selectedTime.Text
+                            {...slot.props("selectedTime")}
+                            style={slot.style("selectedTime", s.selectedTime)}
+                            testID={id("selectedTime")}
+                        >
+                            {selectedTime}
+                        </v.selectedTime.Text>
+                    ) : null;
+                })()}
             </v.header.View>
             <v.divider.View
                 {...slot.props("divider")}
