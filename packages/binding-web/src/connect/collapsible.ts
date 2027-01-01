@@ -233,26 +233,26 @@ function getController(service: collapsible.Service): CollapsibleDomController {
                 return;
             }
 
-            const expectedAnimNames = fallback?.animationNames ?? null;
+            const remainingAnimNames = new Set(fallback?.animationNames ?? []);
             const handleAnimEvent = (event: Event) => {
                 if (event.target !== el) return;
-                if (
-                    expectedAnimNames &&
-                    expectedAnimNames.size > 0 &&
-                    "animationName" in event &&
-                    typeof event.animationName === "string" &&
-                    !expectedAnimNames.has(event.animationName)
-                ) {
-                    return;
+                if (remainingAnimNames.size > 0) {
+                    const animName =
+                        "animationName" in event &&
+                        typeof event.animationName === "string"
+                            ? event.animationName
+                            : null;
+                    if (
+                        animName === null ||
+                        !remainingAnimNames.has(animName)
+                    ) {
+                        return;
+                    }
+                    remainingAnimNames.delete(animName);
+                    if (remainingAnimNames.size > 0) {
+                        return;
+                    }
                 }
-                const stillRunning = getRunningAnimations(el);
-                if (stillRunning !== null && stillRunning.length > 0) {
-                    return;
-                }
-                completeExit(token);
-            };
-            const handleTransitionEvent = (event: Event) => {
-                if (event.target !== el) return;
                 const stillRunning = getRunningAnimations(el);
                 if (stillRunning !== null && stillRunning.length > 0) {
                     return;
@@ -262,8 +262,6 @@ function getController(service: collapsible.Service): CollapsibleDomController {
 
             el.addEventListener("animationend", handleAnimEvent);
             el.addEventListener("animationcancel", handleAnimEvent);
-            el.addEventListener("transitionend", handleTransitionEvent);
-            el.addEventListener("transitioncancel", handleTransitionEvent);
             const fallbackTimer =
                 fallback && fallback.maxDurationMs > 0
                     ? setTimeout(() => {
@@ -274,11 +272,6 @@ function getController(service: collapsible.Service): CollapsibleDomController {
                 if (fallbackTimer !== null) clearTimeout(fallbackTimer);
                 el.removeEventListener("animationend", handleAnimEvent);
                 el.removeEventListener("animationcancel", handleAnimEvent);
-                el.removeEventListener("transitionend", handleTransitionEvent);
-                el.removeEventListener(
-                    "transitioncancel",
-                    handleTransitionEvent,
-                );
             };
         });
     };

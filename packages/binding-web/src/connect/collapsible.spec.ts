@@ -198,4 +198,53 @@ describe("connectCollapsibleWeb", () => {
         el.remove();
         svc.stop();
     });
+
+    it("waits for all fallback animation names and ignores unrelated transitionend when getAnimations() is unavailable", async () => {
+        const onExitComplete = vi.fn();
+        const svc = createService(collapsible.machine, {
+            props: {
+                id: "col-multi-fallback",
+                defaultOpen: true,
+                onExitComplete,
+            },
+        });
+        svc.start();
+
+        const el = document.createElement("div");
+        el.style.animationName = "fade-out, collapse-height";
+        el.style.animationDuration = "200ms, 300ms";
+        el.getAnimations = () => {
+            throw new Error("unsupported");
+        };
+        document.body.appendChild(el);
+
+        const api = connectCollapsibleWeb(svc);
+        (api.getContentProps().ref as (node: HTMLElement | null) => void)(el);
+
+        (api.getTriggerProps().onClick as () => void)();
+        await Promise.resolve();
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        // Unrelated transitionend does not complete exit
+        el.dispatchEvent(new Event("transitionend"));
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        // First animation completes -> still closing while second animation remains
+        const ev1 = new Event("animationend");
+        Object.defineProperty(ev1, "animationName", { value: "fade-out" });
+        el.dispatchEvent(ev1);
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        // Second animation completes -> now closed
+        const ev2 = new Event("animationend");
+        Object.defineProperty(ev2, "animationName", {
+            value: "collapse-height",
+        });
+        el.dispatchEvent(ev2);
+        expect(connectCollapsibleWeb(svc).state).toBe("closed");
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        el.remove();
+        svc.stop();
+    });
 });
