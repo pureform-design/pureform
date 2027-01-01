@@ -398,6 +398,7 @@ export const SplitterCollapsibleAndRegistry = {
                 '[data-testid="splitter-panel-nav"]',
             );
             expect(Number(navPanel?.style.flexGrow)).toBe(0);
+            expect(navPanel?.getBoundingClientRect().width).toBe(0);
         });
 
         // Press Enter on the nav:main divider to expand it back.
@@ -418,6 +419,7 @@ export const SplitterCollapsibleAndRegistry = {
                 '[data-testid="splitter-panel-nav"]',
             );
             expect(Number(navPanel?.style.flexGrow)).toBeGreaterThan(0);
+            expect(navPanel?.getBoundingClientRect().width).toBeGreaterThan(0);
         });
     },
 } satisfies StoryObj;
