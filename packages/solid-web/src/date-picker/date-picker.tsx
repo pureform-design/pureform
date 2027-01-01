@@ -220,7 +220,7 @@ function Picker(props: {
         ids: {
             content: (dialog().getContentProps() as { id?: string }).id,
         },
-        value: draft().map(parseDate),
+        value: draft().filter(Boolean).map(parseDate),
         onValueChange: (details: datePicker.ValueChangeDetails) =>
             setDraft(details.value.map(datePicker.toISO)),
         // Material's picker goes from the years straight back to the days.
@@ -242,11 +242,12 @@ function Picker(props: {
 
             setDraft(dates);
             api.setView("day");
-            if (dates[0]) api.setFocusedValue(parseDate(dates[0]));
+            const first = dates.find(Boolean);
+            if (first) api.setFocusedValue(parseDate(first));
         },
     );
     const confirm = () => {
-        const dates = draft();
+        const dates = draft().filter(Boolean);
         if (!value.controlled()) setOwn(dates);
         value.machineProps().onValueChange({ value: dates });
         dialog().setOpen(false);

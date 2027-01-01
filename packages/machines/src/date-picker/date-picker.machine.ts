@@ -505,6 +505,26 @@ export const machine = createMachine<DatePickerSchema>({
             : "closed";
     },
 
+    watch({ track, context, prop }) {
+        track(
+            () => [
+                prop("numOfMonths") ?? 1,
+                context.get("focusedValue").toString(),
+            ],
+            () => {
+                const current = context.get("startValue");
+                const aligned = alignStartValue(
+                    current,
+                    context.get("focusedValue"),
+                    prop("numOfMonths") ?? 1,
+                );
+                if (aligned.compare(current) !== 0) {
+                    context.set("startValue", aligned);
+                }
+            },
+        );
+    },
+
     on: {
         "FIELDSET.DISABLED_CHANGE": {
             actions: ["setFieldsetDisabled"],

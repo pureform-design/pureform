@@ -251,6 +251,8 @@ function CarouselImpl(props: CarouselProps): ReactNode {
     const api = carousel.createApi(service);
     const page = api.page;
     const setPage = (next: number) => api.scrollTo(next);
+    const serviceRef = useRef(service);
+    serviceRef.current = service;
     const autoplayDelay =
         typeof props.autoplay === "object"
             ? (props.autoplay.delay ?? 4000)
@@ -258,10 +260,10 @@ function CarouselImpl(props: CarouselProps): ReactNode {
     useEffect(() => {
         if (!api.isPlaying || reducedMotion) return;
         const timer = setInterval(() => {
-            service.send({ type: "AUTOPLAY.TICK" });
+            serviceRef.current.send({ type: "AUTOPLAY.TICK" });
         }, autoplayDelay);
         return () => clearInterval(timer);
-    }, [api.isPlaying, reducedMotion, autoplayDelay, service]);
+    }, [api.isPlaying, reducedMotion, autoplayDelay]);
     const [box, setBox] = useState<{ width: number; height: number }>();
     const [scroll, setScroll] = useState(0);
     const row = useRef<ScrollViewInstance>(null);
@@ -338,10 +340,13 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         );
     // Scroll to the page when it changes from outside the row or after a drag settles.
     const shown = useRef(page);
+    const handledSettleTick = useRef(0);
     const [settleTick, setSettleTick] = useState(0);
     useEffect(() => {
-        if (shown.current === page && settleTick === 0) return;
+        const settling = settleTick !== handledSettleTick.current;
+        if (shown.current === page && !settling) return;
         shown.current = page;
+        handledSettleTick.current = settleTick;
         row.current?.scrollTo({
             x: offsets[page] ?? 0,
             animated: !reducedMotion,

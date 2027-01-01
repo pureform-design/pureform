@@ -316,7 +316,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const isCompleteDate = (iso: string) =>
         iso !== "" &&
         Number(iso.slice(0, 4)) >= 1000 &&
-        isSelectableDate(iso, props);
+        isSelectableDate(iso.slice(0, 10), props);
     const service = useMachine(dateInput.machine, {
         id: generatedId,
         dir,

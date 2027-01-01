@@ -205,6 +205,9 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
         props.defaultMode ?? "calendar",
     );
     const currentMode: DatePickerMode = props.mode ?? localMode;
+    const [inputDraft, setInputDraft] = useState<readonly string[] | undefined>(
+        undefined,
+    );
     const tokens = useTokens();
     const { timeScale } = usePureform();
     const reduced = useReducedMotion();
@@ -362,8 +365,9 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                     {currentMode === "input" ? (
                         <DateInput
                             style={embeddedInputStyle}
-                            value={draft}
+                            value={inputDraft ?? draft}
                             onValueChange={(details) => {
+                                setInputDraft(details.value);
                                 const parsed =
                                     parseDates(details.value.filter(Boolean)) ??
                                     [];
@@ -394,15 +398,23 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                             cancelButtonProps={props.cancelButtonProps}
                             confirmButtonProps={props.confirmButtonProps}
                             onCancel={() => {
+                                setInputDraft(undefined);
                                 service.send({
                                     type: "VALUE.SET",
                                     value: committedDates,
                                 });
                                 props.onDismiss();
                             }}
-                            onConfirm={(dates) => props.onCommit(dates)}
+                            onConfirm={(dates) =>
+                                props.onCommit(dates.filter(Boolean))
+                            }
                             onModeToggle={
-                                canToggle ? handleModeToggle : undefined
+                                canToggle
+                                    ? () => {
+                                          setInputDraft(undefined);
+                                          handleModeToggle();
+                                      }
+                                    : undefined
                             }
                             modeToggleLabel={
                                 props.modeToggleLabel ?? "Switch to calendar"

@@ -204,8 +204,11 @@ function Calendar({
         if (open) setDraft(confirmed);
     }
     const draftKey = draft.join(",");
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the contents' key on purpose, not the array's identity
-    const zagValue = useMemo(() => draft.map(parseIso), [draftKey]);
+    const zagValue = useMemo(
+        () =>
+            draftKey ? draftKey.split(",").filter(Boolean).map(parseIso) : [],
+        [draftKey, parseIso],
+    );
     const service = useFsmMachine(datePicker.machine, {
         id,
         dir,
@@ -226,7 +229,7 @@ function Calendar({
     useEffect(() => {
         if (!open) return;
         picker.setView("day");
-        picker.setFocusedValue(parseIso(draft[0] ?? todayIso()));
+        picker.setFocusedValue(parseIso(draft.find(Boolean) ?? todayIso()));
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- only opening resets the view and the focused day
     }, [open]);
     const close = () => dialogApi.setOpen(false);
@@ -243,8 +246,9 @@ function Calendar({
                 dialog: dialogApi,
                 setDraft,
                 confirm: () => {
-                    if (!value.controlled) setOwn(draft);
-                    value.machineProps.onValueChange({ value: draft });
+                    const committed = draft.filter(Boolean);
+                    if (!value.controlled) setOwn(committed);
+                    value.machineProps.onValueChange({ value: committed });
                     close();
                 },
                 cancel: close,

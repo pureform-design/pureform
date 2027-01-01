@@ -224,12 +224,10 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                 wheelState.current;
             if (!isFocused || !isEditable) return;
             const wheelEvent = event as WheelEvent;
-            wheelEvent.preventDefault();
             service.send({
-                type:
-                    wheelEvent.deltaY < 0
-                        ? "INPUT.INCREMENT"
-                        : "INPUT.DECREMENT",
+                type: "INPUT.WHEEL",
+                deltaY: wheelEvent.deltaY,
+                preventDefault: () => wheelEvent.preventDefault(),
             });
         };
         node.addEventListener("wheel", onWheel, { passive: false });

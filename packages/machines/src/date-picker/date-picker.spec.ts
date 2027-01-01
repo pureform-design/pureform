@@ -1,4 +1,5 @@
 import { CalendarDateTime } from "@internationalized/date";
+import { createService } from "@pureform/fsm-core";
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -712,5 +713,36 @@ describe("date-picker machine", () => {
             "2029-05-31",
         );
         multi.service.stop();
+    });
+
+    it("synchronizes startValue when numOfMonths shrinks around focusedValue", () => {
+        let numOfMonths = 3;
+        const svc = createService(machine, {
+            getProps: () => ({
+                id: "dp-dynamic-months",
+                locale: "en-US",
+                inline: true,
+                numOfMonths,
+                defaultFocusedValue: parse("2026-08-01"),
+            }),
+        });
+        svc.start();
+        svc.send({
+            type: "FOCUS.SET",
+            value: parse("2026-10-05"),
+        });
+        expect(toISO(connect(svc).visibleRange.start)).toBe("2026-08-01");
+
+        numOfMonths = 2;
+        svc.flushWatch();
+        expect(toISO(connect(svc).visibleRange.start)).toBe("2026-09-01");
+        // Selecting a day in September (already visible) should not jump the visible range.
+        svc.send({
+            type: "DAY.SELECT",
+            value: parse("2026-09-10"),
+        });
+        expect(toISO(connect(svc).visibleRange.start)).toBe("2026-09-01");
+        expect(toISO(connect(svc).visibleRange.end)).toBe("2026-10-31");
+        svc.stop();
     });
 });

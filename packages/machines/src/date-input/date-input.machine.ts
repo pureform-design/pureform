@@ -99,12 +99,15 @@ const isDateAllowed = (
 };
 
 export const parse = (value: string): DateValue => {
-    const tIndex = value.indexOf("T");
+    const bracketIndex = value.indexOf("[");
+    const dateTimePart =
+        bracketIndex === -1 ? value : value.slice(0, bracketIndex);
+    const tIndex = dateTimePart.indexOf("T");
     if (tIndex !== -1) {
         // Validate the ISO calendar date prefix strictly (rejects e.g. day 00).
-        parseDate(value.slice(0, tIndex));
+        parseDate(dateTimePart.slice(0, tIndex));
     }
-    if (value.includes("[")) return parseZonedDateTime(value);
+    if (bracketIndex !== -1) return parseZonedDateTime(value);
     if (tIndex !== -1) return parseDateTime(value);
     return parseDate(value);
 };

@@ -690,5 +690,6 @@ describe("date-input machine", () => {
             RangeError,
         );
         expect(parse("2026-08-17T10:30:00")).toBeInstanceOf(CalendarDateTime);
+        expect(parse("2026-08-17[UTC]").toString()).toContain("2026-08-17");
     });
 });
