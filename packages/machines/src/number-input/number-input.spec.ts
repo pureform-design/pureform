@@ -549,6 +549,57 @@ describe("number-input machine", () => {
             valueAsNumber: 10,
         });
 
+        // Reversing back to the controlled prop still notifies onValueChange
+        onValueChange.mockClear();
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: -2 });
+        t.service.send({ type: "SCRUBBER.END" });
+
+        expect(onValueChange).toHaveBeenNthCalledWith(1, {
+            value: "12",
+            valueAsNumber: 12,
+        });
+        expect(onValueChange).toHaveBeenNthCalledWith(2, {
+            value: "10",
+            valueAsNumber: 10,
+        });
+
+        // INPUT.BLUR during controlled scrub normalizes pending scrub value for both callbacks
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        t.service.send({ type: "INPUT.BLUR" });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "12",
+            valueAsNumber: 12,
+        });
+        expect(onScrubEnd).toHaveBeenLastCalledWith({
+            value: "12",
+            valueAsNumber: 12,
+        });
+
+        t.service.stop();
+    });
+
+    it("reconciles keyboard increments during scrubbing before reusing the scrub cache", () => {
+        const t = createTestMachine(machine, {
+            id: "ni-scrub-kbd",
+            defaultValue: "10",
+            min: 0,
+            max: 20,
+            step: 1,
+        });
+
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        expect(connect(t.service).value).toBe("12");
+
+        t.service.send({ type: "INPUT.INCREMENT" });
+        expect(connect(t.service).value).toBe("13");
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 1 });
+        expect(connect(t.service).value).toBe("14");
+
         t.service.stop();
     });
 });

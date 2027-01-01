@@ -93,12 +93,12 @@ function detectFallbackAnimations(
             const duration = durations[i % Math.max(1, durations.length)] ?? 0;
             const delay = delays[i % Math.max(1, delays.length)] ?? 0;
             const iter = iterations[i % Math.max(1, iterations.length)] ?? "1";
-            if (duration > 0 && iter !== "infinite") {
+            if (duration >= 0 && iter !== "infinite") {
                 const count = Number.parseFloat(iter);
                 const resolvedCount =
                     Number.isFinite(count) && count >= 0 ? count : 1;
                 const total = delay + duration * resolvedCount;
-                if (resolvedCount > 0 && total > 0) {
+                if (total > 0) {
                     if (total > maxDurationMs) maxDurationMs = total;
                     animationCounts.set(
                         name,

@@ -286,4 +286,57 @@ describe("connectCollapsibleWeb", () => {
         el.remove();
         svc.stop();
     });
+
+    it("preserves positive animation delay for zero-duration and zero-iteration fallback animations", async () => {
+        for (const cfg of [
+            {
+                id: "col-zero-dur",
+                duration: "0ms",
+                delay: "300ms",
+                iterations: "1",
+            },
+            {
+                id: "col-zero-iter",
+                duration: "100ms",
+                delay: "300ms",
+                iterations: "0",
+            },
+        ]) {
+            const onExitComplete = vi.fn();
+            const svc = createService(collapsible.machine, {
+                props: { id: cfg.id, defaultOpen: true, onExitComplete },
+            });
+            svc.start();
+
+            const el = document.createElement("div");
+            el.style.animationName = "delayed-exit";
+            el.style.animationDuration = cfg.duration;
+            el.style.animationDelay = cfg.delay;
+            el.style.animationIterationCount = cfg.iterations;
+            el.getAnimations = () => {
+                throw new Error("unsupported");
+            };
+            document.body.appendChild(el);
+
+            const api = connectCollapsibleWeb(svc);
+            (api.getContentProps().ref as (node: HTMLElement | null) => void)(
+                el,
+            );
+
+            (api.getTriggerProps().onClick as () => void)();
+            await Promise.resolve();
+            expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+            const ev = new Event("animationend");
+            Object.defineProperty(ev, "animationName", {
+                value: "delayed-exit",
+            });
+            el.dispatchEvent(ev);
+            expect(connectCollapsibleWeb(svc).state).toBe("closed");
+            expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+            el.remove();
+            svc.stop();
+        }
+    });
 });
