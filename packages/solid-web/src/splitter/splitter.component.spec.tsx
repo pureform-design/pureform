@@ -248,4 +248,35 @@ describe("Splitter", () => {
             all(testIds.splitter.panel).map((panel) => panel.textContent),
         ).toEqual(["A", "B"]);
     });
+
+    it("evaluates ReadyMade props.panes and inline pane JSX only once", async () => {
+        let panesReads = 0;
+        let aMounts = 0;
+        let bMounts = 0;
+        const PaneA = () => {
+            aMounts += 1;
+            return <span>Palette</span>;
+        };
+        const PaneB = () => {
+            bMounts += 1;
+            return <span>Canvas</span>;
+        };
+        const splitterProps = {
+            get panes() {
+                panesReads += 1;
+                return [
+                    { id: "canvas", order: 2, content: <PaneB /> },
+                    { id: "palette", order: 1, content: <PaneA /> },
+                ];
+            },
+        };
+        withRegistry(() => <Splitter {...splitterProps} />);
+        await settle();
+        expect(panesReads).toBe(1);
+        expect(aMounts).toBe(1);
+        expect(bMounts).toBe(1);
+        expect(
+            all(testIds.splitter.panel).map((panel) => panel.textContent),
+        ).toEqual(["Palette", "Canvas"]);
+    });
 });
