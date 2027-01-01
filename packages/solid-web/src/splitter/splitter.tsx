@@ -276,11 +276,19 @@ function ReadyMade(props: SplitterProps): JSX.Element {
         SplitterRootProps,
         "panels"
     >;
+    const panes = createMemo(() => props.panes);
     const panels = createMemo(() =>
-        props.panes.map(({ content: _content, ...panel }) => panel),
+        panes().map((pane) => ({
+            id: pane.id,
+            minSize: pane.minSize,
+            maxSize: pane.maxSize,
+            collapsible: pane.collapsible,
+            collapsedSize: pane.collapsedSize,
+            order: pane.order,
+        })),
     );
     const orderedPanes = createMemo(() =>
-        props.panes
+        panes()
             .map((pane, idx) => ({ pane, idx }))
             .sort((a, b) => (a.pane.order ?? a.idx) - (b.pane.order ?? b.idx))
             .map((entry) => entry.pane),
