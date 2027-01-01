@@ -234,13 +234,13 @@ export const dateInput: ComponentCase = {
         "with time (12h)": {
             granularity: "minute",
             hourCycle: 12,
-            defaultValue: DATE,
+            defaultValue: ["2026-02-11T14:30:00"],
         },
         "with seconds (24h)": {
             granularity: "second",
             hourCycle: 24,
             shouldForceLeadingZeros: true,
-            defaultValue: DATE,
+            defaultValue: ["2026-02-11T14:30:45"],
         },
         "icons and affixes": {
             leadingIcon: "→",
