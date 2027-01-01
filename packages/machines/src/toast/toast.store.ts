@@ -1,12 +1,47 @@
 import type {
     ToastOptions,
     ToastPlacement,
+    ToastPriority,
     ToastPromiseOptions,
     ToastRecord,
     ToastStore,
     ToastStoreProps,
     ToastType,
 } from "./toast.types";
+
+const DEFAULT_PRIORITY: ToastPriority = 5;
+
+function normalizePriority(priority?: number): ToastPriority {
+    if (priority === undefined || !Number.isFinite(priority)) {
+        return DEFAULT_PRIORITY;
+    }
+    const clamped = Math.min(8, Math.max(1, Math.round(priority)));
+    return clamped as ToastPriority;
+}
+
+/** Inserts `record` into `queue` keeping descending priority and FIFO order for equal priorities. */
+function enqueueByPriority<T>(
+    queue: ToastRecord<T>[],
+    record: ToastRecord<T>,
+    arrivalSeq: ReadonlyMap<string, number>,
+): ToastRecord<T>[] {
+    const next = [...queue];
+    const recordSeq = arrivalSeq.get(record.id) ?? Number.POSITIVE_INFINITY;
+    let insertAt = next.length;
+    for (let i = 0; i < next.length; i++) {
+        const entry = next[i]!;
+        const entrySeq = arrivalSeq.get(entry.id) ?? Number.POSITIVE_INFINITY;
+        if (
+            record.priority > entry.priority ||
+            (record.priority === entry.priority && recordSeq < entrySeq)
+        ) {
+            insertAt = i;
+            break;
+        }
+    }
+    next.splice(insertAt, 0, record);
+    return next;
+}
 
 let nextToastId = 0;
 
@@ -57,6 +92,8 @@ export function createStore<T = unknown>(
     let storePaused = false;
     const pauseOwners = new Set<symbol>();
     const heights = new Map<string, number>();
+    const arrivalSeq = new Map<string, number>();
+    let nextArrivalSeq = 0;
     const dismissedIds = new Set<string>();
     const promiseOwners = new Map<string, symbol>();
     const listeners = new Set<() => void>();
@@ -83,7 +120,9 @@ export function createStore<T = unknown>(
             return id;
         }
         dismissedIds.delete(id);
+        arrivalSeq.set(id, ++nextArrivalSeq);
         const type: ToastType = options.type ?? "info";
+        const priority = normalizePriority(options.priority);
         const record: ToastRecord<T> = {
             ...options,
             id,
@@ -91,12 +130,34 @@ export function createStore<T = unknown>(
             duration: options.duration ?? defaultDuration(type, attrs.duration),
             removeDelay: options.removeDelay ?? attrs.removeDelay,
             closable: options.closable ?? true,
+            priority,
             createdAt: Date.now(),
             dismissing: false,
             paused: storePaused,
         };
         if (toasts.length >= attrs.max) {
-            queue = [...queue, record];
+            // Find the lowest-priority (and oldest among ties) non-dismissing visible toast.
+            let lowestIdx = -1;
+            let lowestPriority = record.priority;
+            for (let i = toasts.length - 1; i >= 0; i--) {
+                const candidate = toasts[i]!;
+                if (candidate.dismissing) continue;
+                if (candidate.priority < lowestPriority) {
+                    lowestPriority = candidate.priority;
+                    lowestIdx = i;
+                }
+            }
+            if (lowestIdx !== -1) {
+                const evicted = toasts[lowestIdx]!;
+                toasts = [
+                    record,
+                    ...toasts.filter((_, index) => index !== lowestIdx),
+                ];
+                queue = enqueueByPriority(queue, evicted, arrivalSeq);
+                record.onStatusChange?.({ status: "visible" });
+            } else {
+                queue = enqueueByPriority(queue, record, arrivalSeq);
+            }
         } else {
             toasts = [record, ...toasts];
             record.onStatusChange?.({ status: "visible" });
@@ -125,6 +186,10 @@ export function createStore<T = unknown>(
             duration: nextDuration,
             removeDelay: options.removeDelay ?? prev.removeDelay,
             closable: options.closable ?? prev.closable,
+            priority:
+                options.priority !== undefined
+                    ? normalizePriority(options.priority)
+                    : prev.priority,
         };
     };
 
@@ -154,7 +219,12 @@ export function createStore<T = unknown>(
                     ? optionsOrFn(prev)
                     : optionsOrFn;
             const next = applyUpdate(prev, id, options);
-            queue = queue.map((item, i) => (i === qIdx ? next : item));
+            if (next.priority !== prev.priority) {
+                const without = queue.filter((_, i) => i !== qIdx);
+                queue = enqueueByPriority(without, next, arrivalSeq);
+            } else {
+                queue = queue.map((item, i) => (i === qIdx ? next : item));
+            }
             notify();
         }
     };
@@ -191,6 +261,8 @@ export function createStore<T = unknown>(
                 changed = true;
                 for (const item of droppedRecords) {
                     dismissedIds.add(item.id);
+                    heights.delete(item.id);
+                    arrivalSeq.delete(item.id);
                     promiseOwners.delete(item.id);
                 }
             }
@@ -199,6 +271,8 @@ export function createStore<T = unknown>(
             if (queued) {
                 queue = queue.filter((t) => t.id !== id);
                 dismissedIds.add(id);
+                heights.delete(id);
+                arrivalSeq.delete(id);
                 promiseOwners.delete(id);
                 droppedRecords.push(queued);
                 changed = true;
@@ -222,6 +296,7 @@ export function createStore<T = unknown>(
             toasts = [];
             queue = [];
             heights.clear();
+            arrivalSeq.clear();
             promiseOwners.clear();
             for (const item of removed) {
                 item.onStatusChange?.({ status: "unmounted" });
@@ -233,6 +308,7 @@ export function createStore<T = unknown>(
         if (target) {
             toasts = toasts.filter((t) => t.id !== id);
             heights.delete(id);
+            arrivalSeq.delete(id);
             promiseOwners.delete(id);
             target.onStatusChange?.({ status: "unmounted" });
             promoteFromQueue();
@@ -242,6 +318,8 @@ export function createStore<T = unknown>(
         const queued = queue.find((t) => t.id === id);
         if (queued) {
             queue = queue.filter((t) => t.id !== id);
+            heights.delete(id);
+            arrivalSeq.delete(id);
             promiseOwners.delete(id);
             queued.onStatusChange?.({ status: "unmounted" });
             notify();

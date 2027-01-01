@@ -437,4 +437,169 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("supports pointer scrubbing via SCRUBBER.START/MOVE/END with callbacks and range clamping", () => {
+        const onScrubStart = vi.fn();
+        const onScrubEnd = vi.fn();
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-scrub",
+            defaultValue: "10",
+            min: 0,
+            max: 20,
+            step: 1,
+            onScrubStart,
+            onScrubEnd,
+            onValueCommit,
+        });
+
+        expect(connect(t.service).scrubbing).toBe(false);
+        expect(connect(t.service).scrubberId).toBe(
+            "number-input:ni-scrub:scrubber",
+        );
+
+        t.service.send({ type: "SCRUBBER.START" });
+        expect(connect(t.service).scrubbing).toBe(true);
+        expect(onScrubStart).toHaveBeenCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 3 });
+        expect(connect(t.service).value).toBe("13");
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: -5, step: 2 });
+        expect(connect(t.service).value).toBe("3");
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 100 });
+        expect(connect(t.service).value).toBe("20");
+
+        t.service.send({ type: "SCRUBBER.END" });
+        expect(connect(t.service).scrubbing).toBe(false);
+        expect(t.service.state.get()).toBe("idle");
+        expect(onScrubEnd).toHaveBeenCalledWith({
+            value: "20",
+            valueAsNumber: 20,
+        });
+        expect(onValueCommit).toHaveBeenCalledWith({
+            value: "20",
+            valueAsNumber: 20,
+        });
+
+        // When started from focused, SCRUBBER.END returns to focused
+        t.service.send({ type: "INPUT.FOCUS" });
+        t.service.send({ type: "SCRUBBER.START" });
+        expect(connect(t.service).scrubbing).toBe(true);
+        t.service.send({ type: "SCRUBBER.END" });
+        expect(t.service.state.get()).toBe("focused");
+
+        t.service.stop();
+    });
+
+    it("accumulates consecutive scrub moves while controlled updates are pending and invalidates caches on value replacement", () => {
+        const onValueChange = vi.fn();
+        const onScrubEnd = vi.fn();
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-controlled-scrub",
+            value: "10",
+            min: 0,
+            max: 20,
+            step: 1,
+            onValueChange,
+            onScrubEnd,
+            onValueCommit,
+        });
+
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 3 });
+        t.service.send({ type: "SCRUBBER.END" });
+
+        expect(onValueChange).toHaveBeenNthCalledWith(1, {
+            value: "12",
+            valueAsNumber: 12,
+        });
+        expect(onValueChange).toHaveBeenNthCalledWith(2, {
+            value: "15",
+            valueAsNumber: 15,
+        });
+        expect(onScrubEnd).toHaveBeenLastCalledWith({
+            value: "15",
+            valueAsNumber: 15,
+        });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "15",
+            valueAsNumber: 15,
+        });
+        expect(connect(t.service).value).toBe("10");
+
+        // Replacing the value mid-scrub via VALUE.SET invalidates the scrub cache
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 4 });
+        t.service.send({ type: "VALUE.SET", value: "2" });
+        t.service.send({ type: "SCRUBBER.END" });
+
+        expect(onScrubEnd).toHaveBeenLastCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+
+        // Reversing back to the controlled prop still notifies onValueChange
+        onValueChange.mockClear();
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: -2 });
+        t.service.send({ type: "SCRUBBER.END" });
+
+        expect(onValueChange).toHaveBeenNthCalledWith(1, {
+            value: "12",
+            valueAsNumber: 12,
+        });
+        expect(onValueChange).toHaveBeenNthCalledWith(2, {
+            value: "10",
+            valueAsNumber: 10,
+        });
+
+        // INPUT.BLUR during controlled scrub normalizes pending scrub value for both callbacks
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        t.service.send({ type: "INPUT.BLUR" });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "12",
+            valueAsNumber: 12,
+        });
+        expect(onScrubEnd).toHaveBeenLastCalledWith({
+            value: "12",
+            valueAsNumber: 12,
+        });
+
+        t.service.stop();
+    });
+
+    it("reconciles keyboard increments during scrubbing before reusing the scrub cache", () => {
+        const t = createTestMachine(machine, {
+            id: "ni-scrub-kbd",
+            defaultValue: "10",
+            min: 0,
+            max: 20,
+            step: 1,
+        });
+
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
+        expect(connect(t.service).value).toBe("12");
+
+        t.service.send({ type: "INPUT.INCREMENT" });
+        expect(connect(t.service).value).toBe("13");
+
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 1 });
+        expect(connect(t.service).value).toBe("14");
+
+        t.service.stop();
+    });
 });

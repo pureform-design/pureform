@@ -9,6 +9,12 @@ const identityNormalize: WebNormalizeProps = (props) => props;
 
 export interface PaginatorWebApi extends paginator.Api {
     readonly getRootProps: () => Record<string, unknown>;
+    readonly getItemProps: (
+        props: paginator.ItemProps,
+    ) => Record<string, unknown>;
+    readonly getEllipsisProps: (
+        props: paginator.EllipsisProps,
+    ) => Record<string, unknown>;
     readonly getPageSizeProps: () => Record<string, unknown>;
     readonly getPageSizeLabelProps: () => Record<string, unknown>;
     readonly getPageSizeSelectProps: () => Record<string, unknown>;
@@ -42,6 +48,67 @@ export function connectPaginatorWeb(
                 "aria-label": api.translations.rootLabel,
                 "data-scope": "paginator",
                 "data-part": "root",
+            });
+        },
+
+        getItemProps(itemProps: paginator.ItemProps) {
+            const isSelected = api.page === itemProps.value;
+            const isLink = api.type === "link";
+            const href = isLink
+                ? api.getPageUrl?.({
+                      page: itemProps.value,
+                      pageSize: api.pageSize,
+                  })
+                : undefined;
+            return normalize({
+                id: api.ids.item(itemProps.value),
+                type: isLink ? undefined : "button",
+                href,
+                dir,
+                "aria-label": api.translations.itemLabel({
+                    page: itemProps.value,
+                    totalPages: api.totalPages,
+                }),
+                "aria-current": isSelected ? "page" : undefined,
+                "data-scope": "paginator",
+                "data-part": "item",
+                "data-selected": dataAttr(isSelected),
+                onClick(event?: {
+                    defaultPrevented?: boolean;
+                    metaKey?: boolean;
+                    ctrlKey?: boolean;
+                    shiftKey?: boolean;
+                    altKey?: boolean;
+                    button?: number;
+                    preventDefault?: () => void;
+                }) {
+                    if (event?.defaultPrevented) return;
+                    if (
+                        isLink &&
+                        (event?.metaKey ||
+                            event?.ctrlKey ||
+                            event?.shiftKey ||
+                            event?.altKey ||
+                            (typeof event?.button === "number" &&
+                                event.button !== 0))
+                    ) {
+                        return;
+                    }
+                    if (isLink && !href) {
+                        event?.preventDefault?.();
+                    }
+                    api.setPage(itemProps.value);
+                },
+            });
+        },
+
+        getEllipsisProps(ellipsisProps: paginator.EllipsisProps) {
+            return normalize({
+                id: api.ids.ellipsis(ellipsisProps.index),
+                dir,
+                "aria-hidden": true,
+                "data-scope": "paginator",
+                "data-part": "ellipsis",
             });
         },
 

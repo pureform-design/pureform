@@ -2,12 +2,34 @@ import type { Machine, Service } from "@pureform/fsm-core";
 
 export type Direction = "ltr" | "rtl";
 
+export type PaginatorType = "button" | "link";
+
+export type PageItem =
+    | { readonly type: "page"; readonly value: number }
+    | { readonly type: "ellipsis" };
+
+export interface ItemProps {
+    readonly type: "page";
+    readonly value: number;
+}
+
+export interface EllipsisProps {
+    readonly index: number;
+}
+
+export interface PageUrlDetails {
+    readonly page: number;
+    readonly pageSize: number;
+}
+
 export interface ElementIds {
     readonly root?: string | undefined;
     readonly firstTrigger?: string | undefined;
     readonly prevTrigger?: string | undefined;
     readonly nextTrigger?: string | undefined;
     readonly lastTrigger?: string | undefined;
+    readonly item?: ((page: number) => string) | undefined;
+    readonly ellipsis?: ((index: number) => string) | undefined;
 }
 
 export interface IntlTranslations {
@@ -16,6 +38,12 @@ export interface IntlTranslations {
     readonly prevTriggerLabel?: string | undefined;
     readonly nextTriggerLabel?: string | undefined;
     readonly lastTriggerLabel?: string | undefined;
+    readonly itemLabel?:
+        | ((details: {
+              readonly page: number;
+              readonly totalPages: number;
+          }) => string)
+        | undefined;
 }
 
 export interface ResolvedIntlTranslations {
@@ -24,6 +52,10 @@ export interface ResolvedIntlTranslations {
     readonly prevTriggerLabel: string;
     readonly nextTriggerLabel: string;
     readonly lastTriggerLabel: string;
+    readonly itemLabel: (details: {
+        readonly page: number;
+        readonly totalPages: number;
+    }) => string;
 }
 
 export interface PageChangeDetails {
@@ -45,6 +77,9 @@ export type PaginatorProps = {
     readonly pageSize?: number | undefined;
     readonly defaultPageSize?: number | undefined;
     readonly siblingCount?: number | undefined;
+    readonly boundaryCount?: number | undefined;
+    readonly type?: PaginatorType | undefined;
+    readonly getPageUrl?: ((details: PageUrlDetails) => string) | undefined;
     readonly onPageChange?: ((details: PageChangeDetails) => void) | undefined;
     readonly onPageSizeChange?:
         | ((details: PageSizeChangeDetails) => void)
@@ -62,6 +97,9 @@ export type ResolvedPaginatorProps = {
     readonly pageSize: number | undefined;
     readonly defaultPageSize: number;
     readonly siblingCount: number;
+    readonly boundaryCount: number;
+    readonly type: PaginatorType;
+    readonly getPageUrl: ((details: PageUrlDetails) => string) | undefined;
     readonly onPageChange: ((details: PageChangeDetails) => void) | undefined;
     readonly onPageSizeChange:
         | ((details: PageSizeChangeDetails) => void)
@@ -80,6 +118,7 @@ export type PaginatorComputed = {
     pageRange: { readonly start: number; readonly end: number };
     previousPage: number | null;
     nextPage: number | null;
+    pages: readonly PageItem[];
 };
 
 export type PaginatorEvent =
@@ -120,6 +159,9 @@ export interface PaginatorApi {
     readonly count: number;
     readonly pageSize: number;
     readonly totalPages: number;
+    readonly pages: readonly PageItem[];
+    readonly type: PaginatorType;
+    readonly getPageUrl: ((details: PageUrlDetails) => string) | undefined;
     readonly pageRange: { readonly start: number; readonly end: number };
     readonly previousPage: number | null;
     readonly nextPage: number | null;
@@ -133,6 +175,8 @@ export interface PaginatorApi {
         readonly prevTrigger: string;
         readonly nextTrigger: string;
         readonly lastTrigger: string;
+        readonly item: (page: number) => string;
+        readonly ellipsis: (index: number) => string;
     };
     setPage(page: number): void;
     setPageSize(size: number): void;

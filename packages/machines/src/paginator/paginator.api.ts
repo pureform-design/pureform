@@ -10,6 +10,7 @@ const DEFAULT_TRANSLATIONS: ResolvedIntlTranslations = {
     prevTriggerLabel: "Previous page",
     nextTriggerLabel: "Next page",
     lastTriggerLabel: "Last page",
+    itemLabel: ({ page }) => `Page ${page}`,
 };
 
 export function createPaginatorApi(service: PaginatorService): PaginatorApi {
@@ -21,15 +22,20 @@ export function createPaginatorApi(service: PaginatorService): PaginatorApi {
     const pageSize = context.get("pageSize");
     const count = prop("count");
     const totalPages = computed("totalPages");
+    const pages = computed("pages");
     const pageRange = computed("pageRange");
     const previousPage = computed("previousPage");
     const nextPage = computed("nextPage");
+    const rootId = customIds.root ?? `pagination:${id}`;
 
     return {
         page,
         count,
         pageSize,
         totalPages,
+        pages,
+        type: prop("type"),
+        getPageUrl: prop("getPageUrl"),
         pageRange,
         previousPage,
         nextPage,
@@ -51,9 +57,11 @@ export function createPaginatorApi(service: PaginatorService): PaginatorApi {
             lastTriggerLabel:
                 customTranslations?.lastTriggerLabel ??
                 DEFAULT_TRANSLATIONS.lastTriggerLabel,
+            itemLabel:
+                customTranslations?.itemLabel ?? DEFAULT_TRANSLATIONS.itemLabel,
         },
         ids: {
-            root: customIds.root ?? `pagination:${id}`,
+            root: rootId,
             firstTrigger:
                 customIds.firstTrigger ?? `pagination:${id}:first-trigger`,
             prevTrigger:
@@ -62,6 +70,12 @@ export function createPaginatorApi(service: PaginatorService): PaginatorApi {
                 customIds.nextTrigger ?? `pagination:${id}:next-trigger`,
             lastTrigger:
                 customIds.lastTrigger ?? `pagination:${id}:last-trigger`,
+            item:
+                customIds.item ??
+                ((value: number) => `${rootId}:item:${value}`),
+            ellipsis:
+                customIds.ellipsis ??
+                ((index: number) => `${rootId}:ellipsis:${index}`),
         },
         setPage(nextPageValue) {
             send({ type: "SET_PAGE", page: nextPageValue });

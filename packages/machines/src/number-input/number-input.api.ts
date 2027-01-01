@@ -27,6 +27,7 @@ export function connect(service: NumberInputService): NumberInputApi {
         (valueAsNumber < min || valueAsNumber > max);
     const invalid = Boolean(service.prop("invalid")) || isOutOfRange;
     const focused = !service.state.matches("idle");
+    const scrubbing = service.state.matches("scrubbing");
     const canIncrement =
         !disabled &&
         !readOnly &&
@@ -42,6 +43,7 @@ export function connect(service: NumberInputService): NumberInputApi {
 
     return {
         focused,
+        scrubbing,
         invalid,
         empty,
         disabled,
@@ -67,6 +69,7 @@ export function connect(service: NumberInputService): NumberInputApi {
         valueTextId: ids?.valueText ?? `number-input:${id}:value-text`,
         incrementTriggerId: ids?.incrementTrigger ?? `number-input:${id}:inc`,
         decrementTriggerId: ids?.decrementTrigger ?? `number-input:${id}:dec`,
+        scrubberId: ids?.scrubber ?? `number-input:${id}:scrubber`,
         focus() {
             service.send({ type: "FOCUS" });
         },

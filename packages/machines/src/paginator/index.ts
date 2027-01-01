@@ -4,12 +4,16 @@ export {
     createPaginatorApi as createApi,
     createPaginatorApi as connect,
 } from "./paginator.api";
-export { machine, pageAfterSize } from "./paginator.machine";
+export { computePages, machine, pageAfterSize } from "./paginator.machine";
 export type {
     ElementIds,
+    EllipsisProps,
     IntlTranslations,
+    ItemProps,
     PageChangeDetails,
+    PageItem,
     PageSizeChangeDetails,
+    PageUrlDetails,
     PaginatorAction,
     PaginatorApi,
     PaginatorApi as Api,
@@ -23,6 +27,7 @@ export type {
     PaginatorService,
     PaginatorService as Service,
     PaginatorState,
+    PaginatorType,
     ResolvedIntlTranslations,
     ResolvedPaginatorProps,
 } from "./paginator.types";

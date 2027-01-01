@@ -109,4 +109,107 @@ describe("paginator machine", () => {
         expect(paginator.pageAfterSize(6, 10, 5)).toBe(11);
         expect(paginator.pageAfterSize(3, 10, 10)).toBe(3);
     });
+
+    it("computes numbered pages with ellipses for siblingCount and boundaryCount", () => {
+        const service = createService(paginator.machine, {
+            props: {
+                id: "p-pages",
+                count: 100,
+                defaultPageSize: 10,
+                defaultPage: 5,
+                siblingCount: 1,
+                boundaryCount: 1,
+            },
+        });
+        service.start();
+        const apiMid = paginator.createApi(service);
+        expect(apiMid.pages).toEqual([
+            { type: "page", value: 1 },
+            { type: "ellipsis" },
+            { type: "page", value: 4 },
+            { type: "page", value: 5 },
+            { type: "page", value: 6 },
+            { type: "ellipsis" },
+            { type: "page", value: 10 },
+        ]);
+
+        apiMid.setPage(1);
+        expect(paginator.createApi(service).pages).toEqual([
+            { type: "page", value: 1 },
+            { type: "page", value: 2 },
+            { type: "page", value: 3 },
+            { type: "page", value: 4 },
+            { type: "page", value: 5 },
+            { type: "ellipsis" },
+            { type: "page", value: 10 },
+        ]);
+
+        apiMid.setPage(10);
+        expect(paginator.createApi(service).pages).toEqual([
+            { type: "page", value: 1 },
+            { type: "ellipsis" },
+            { type: "page", value: 6 },
+            { type: "page", value: 7 },
+            { type: "page", value: 8 },
+            { type: "page", value: 9 },
+            { type: "page", value: 10 },
+        ]);
+        service.stop();
+    });
+
+    it("returns all pages without ellipses when totalPages fits, and empty when count is 0", () => {
+        expect(paginator.computePages(1, 0, 1, 1)).toEqual([]);
+        expect(paginator.computePages(4, 7, 1, 1)).toEqual([
+            { type: "page", value: 1 },
+            { type: "page", value: 2 },
+            { type: "page", value: 3 },
+            { type: "page", value: 4 },
+            { type: "page", value: 5 },
+            { type: "page", value: 6 },
+            { type: "page", value: 7 },
+        ]);
+        expect(paginator.computePages(5, 10, 1, 2)).toEqual([
+            { type: "page", value: 1 },
+            { type: "page", value: 2 },
+            { type: "page", value: 3 },
+            { type: "page", value: 4 },
+            { type: "page", value: 5 },
+            { type: "page", value: 6 },
+            { type: "ellipsis" },
+            { type: "page", value: 9 },
+            { type: "page", value: 10 },
+        ]);
+        expect(paginator.computePages(6, 12, 1, 2)).toEqual([
+            { type: "page", value: 1 },
+            { type: "page", value: 2 },
+            { type: "ellipsis" },
+            { type: "page", value: 5 },
+            { type: "page", value: 6 },
+            { type: "page", value: 7 },
+            { type: "ellipsis" },
+            { type: "page", value: 11 },
+            { type: "page", value: 12 },
+        ]);
+    });
+
+    it("exposes link type and getPageUrl on the API", () => {
+        const getPageUrl = ({ page, pageSize }: paginator.PageUrlDetails) =>
+            `?page=${page}&size=${pageSize}`;
+        const service = createService(paginator.machine, {
+            props: {
+                id: "p-link",
+                count: 50,
+                defaultPageSize: 10,
+                type: "link",
+                getPageUrl,
+            },
+        });
+        service.start();
+        const api = paginator.createApi(service);
+        expect(api.type).toBe("link");
+        expect(api.getPageUrl?.({ page: 2, pageSize: 10 })).toBe(
+            "?page=2&size=10",
+        );
+        service.stop();
+    });
 });

@@ -18,6 +18,7 @@ export interface NumberInputWebApi extends numberInput.Api {
     readonly getInputProps: () => Record<string, unknown>;
     readonly getIncrementTriggerProps: () => Record<string, unknown>;
     readonly getDecrementTriggerProps: () => Record<string, unknown>;
+    readonly getScrubberProps: () => Record<string, unknown>;
 }
 
 interface NumberInputDomController {
@@ -26,9 +27,16 @@ interface NumberInputDomController {
     stopFormControl: (() => void) | null;
     stopWheel: (() => void) | null;
     stopRelease: (() => void) | null;
+    stopScrub: (() => void) | null;
+    pendingLockCount: number;
+    lockDoc: Document | null;
+    lockTarget: HTMLElement | null;
+    lockAcquired: boolean;
+    stopLockWatch: (() => void) | null;
     pressedByPointer: boolean;
     readonly setInputEl: (el: HTMLElement | null) => void;
     readonly cleanupRelease: () => void;
+    readonly cleanupScrub: () => void;
 }
 
 const controllers = new WeakMap<object, NumberInputDomController>();
@@ -37,6 +45,7 @@ function getController(service: numberInput.Service): NumberInputDomController {
     const key = service.refs as object;
     let ctrl = controllers.get(key);
     if (ctrl) {
+        ctrl.service = service;
         return ctrl;
     }
 
@@ -55,19 +64,39 @@ function getController(service: numberInput.Service): NumberInputDomController {
         if (ctrl) ctrl.stopRelease = null;
     };
 
+    const cleanupScrub = () => {
+        const stop = ctrl?.stopScrub;
+        if (ctrl) ctrl.stopScrub = null;
+        stop?.();
+        if (stop && ctrl?.service.state.get() === "scrubbing") {
+            ctrl.service.send({ type: "SCRUBBER.END" });
+        }
+    };
+
     ctrl = {
         service,
         inputEl: null,
         stopFormControl: null,
         stopWheel: null,
         stopRelease: null,
+        stopScrub: null,
+        pendingLockCount: 0,
+        lockDoc: null,
+        lockTarget: null,
+        lockAcquired: false,
+        stopLockWatch: null,
         pressedByPointer: false,
         cleanupRelease,
+        cleanupScrub,
         setInputEl(el) {
             const input = el as HTMLInputElement | null;
             if (ctrl!.inputEl === input) return;
             cleanupForm();
             cleanupWheel();
+            if (!input) {
+                cleanupRelease();
+                cleanupScrub();
+            }
             ctrl!.inputEl = input;
             if (input) {
                 ctrl!.stopFormControl = trackFormControl(input, {
@@ -375,6 +404,244 @@ export function connectNumberInputWeb(
                 api.canDecrement,
                 "decrease value",
             );
+        },
+        getScrubberProps() {
+            const interactive = !api.disabled && !api.readOnly;
+            return normalize({
+                id: api.scrubberId,
+                dir: api.dir,
+                role: "presentation",
+                "data-scope": "number-input",
+                "data-part": "scrubber",
+                "data-disabled": dataAttr(api.disabled),
+                "data-scrubbing": dataAttr(api.scrubbing),
+                style: {
+                    cursor: interactive ? "ew-resize" : undefined,
+                    userSelect: "none",
+                    touchAction: "none",
+                },
+                onPointerDown(event: PointerEvent) {
+                    if (!interactive || event.button !== 0) return;
+                    if (ctrl.stopScrub) return;
+                    event.preventDefault();
+                    const activePointerId = event.pointerId;
+                    const target = event.currentTarget as HTMLElement | null;
+                    const doc =
+                        target?.ownerDocument ??
+                        (typeof document !== "undefined" ? document : null);
+                    const win =
+                        doc?.defaultView ??
+                        (typeof window !== "undefined" ? window : null);
+                    service.send({ type: "SCRUBBER.START" });
+
+                    const exitLockIfUnowned = () => {
+                        if (
+                            doc &&
+                            target !== null &&
+                            doc.pointerLockElement === target &&
+                            !ctrl.stopScrub &&
+                            typeof doc.exitPointerLock === "function"
+                        ) {
+                            try {
+                                doc.exitPointerLock();
+                            } catch {
+                                // Ignore exitPointerLock errors in restricted environments.
+                            }
+                        }
+                    };
+
+                    const maybeStopLockWatch = () => {
+                        if (ctrl.pendingLockCount <= 0 && !ctrl.stopScrub) {
+                            ctrl.stopLockWatch?.();
+                            ctrl.stopLockWatch = null;
+                            ctrl.lockDoc = null;
+                            ctrl.lockTarget = null;
+                            ctrl.lockAcquired = false;
+                        }
+                    };
+
+                    const ensureLockWatch = (
+                        watchDoc: Document,
+                        watchTarget: HTMLElement,
+                    ) => {
+                        if (
+                            ctrl.stopLockWatch &&
+                            ctrl.lockDoc === watchDoc &&
+                            ctrl.lockTarget === watchTarget
+                        ) {
+                            return;
+                        }
+                        ctrl.stopLockWatch?.();
+                        const onPointerLockChange = () => {
+                            if (watchDoc.pointerLockElement === watchTarget) {
+                                if (ctrl.pendingLockCount > 0) {
+                                    ctrl.pendingLockCount -= 1;
+                                }
+                                if (!ctrl.stopScrub) {
+                                    if (
+                                        typeof watchDoc.exitPointerLock ===
+                                        "function"
+                                    ) {
+                                        try {
+                                            watchDoc.exitPointerLock();
+                                        } catch {
+                                            // Ignore exitPointerLock errors.
+                                        }
+                                    }
+                                    maybeStopLockWatch();
+                                } else {
+                                    ctrl.lockAcquired = true;
+                                }
+                            } else if (ctrl.lockAcquired && ctrl.stopScrub) {
+                                ctrl.lockAcquired = false;
+                                ctrl.cleanupScrub();
+                            }
+                        };
+                        const onPointerLockError = () => {
+                            if (ctrl.pendingLockCount > 0) {
+                                ctrl.pendingLockCount -= 1;
+                            }
+                            maybeStopLockWatch();
+                        };
+                        watchDoc.addEventListener(
+                            "pointerlockchange",
+                            onPointerLockChange,
+                        );
+                        watchDoc.addEventListener(
+                            "pointerlockerror",
+                            onPointerLockError,
+                        );
+                        ctrl.lockDoc = watchDoc;
+                        ctrl.lockTarget = watchTarget;
+                        ctrl.stopLockWatch = () => {
+                            watchDoc.removeEventListener(
+                                "pointerlockchange",
+                                onPointerLockChange,
+                            );
+                            watchDoc.removeEventListener(
+                                "pointerlockerror",
+                                onPointerLockError,
+                            );
+                        };
+                    };
+
+                    if (
+                        target &&
+                        doc &&
+                        typeof target.requestPointerLock === "function"
+                    ) {
+                        ensureLockWatch(doc, target);
+                        ctrl.pendingLockCount += 1;
+                        let promiseSettled = false;
+                        try {
+                            const result = target.requestPointerLock() as
+                                | Promise<void>
+                                | undefined;
+                            if (result && typeof result.then === "function") {
+                                void result.then(
+                                    () => {
+                                        if (promiseSettled) return;
+                                        promiseSettled = true;
+                                        if (ctrl.pendingLockCount > 0) {
+                                            ctrl.pendingLockCount -= 1;
+                                        }
+                                        if (!ctrl.stopScrub) {
+                                            exitLockIfUnowned();
+                                        } else if (
+                                            doc.pointerLockElement === target
+                                        ) {
+                                            ctrl.lockAcquired = true;
+                                        }
+                                        maybeStopLockWatch();
+                                    },
+                                    () => {
+                                        if (promiseSettled) return;
+                                        promiseSettled = true;
+                                        if (ctrl.pendingLockCount > 0) {
+                                            ctrl.pendingLockCount -= 1;
+                                        }
+                                        maybeStopLockWatch();
+                                    },
+                                );
+                            }
+                        } catch {
+                            if (ctrl.pendingLockCount > 0) {
+                                ctrl.pendingLockCount -= 1;
+                            }
+                            maybeStopLockWatch();
+                        }
+                    }
+
+                    if (!doc) return;
+                    let lastX = event.clientX;
+                    const onPointerMove = (moveEvent: PointerEvent) => {
+                        if (
+                            activePointerId !== undefined &&
+                            moveEvent.pointerId !== undefined &&
+                            moveEvent.pointerId !== activePointerId
+                        ) {
+                            return;
+                        }
+                        const locked =
+                            target !== null &&
+                            doc.pointerLockElement === target;
+                        const rawDelta =
+                            locked && typeof moveEvent.movementX === "number"
+                                ? moveEvent.movementX
+                                : moveEvent.clientX - lastX;
+                        lastX = moveEvent.clientX;
+                        const delta = api.dir === "rtl" ? -rawDelta : rawDelta;
+                        if (delta === 0) return;
+                        const step = moveEvent.shiftKey
+                            ? api.largeStep
+                            : moveEvent.altKey
+                              ? api.smallStep
+                              : undefined;
+                        service.send({
+                            type: "SCRUBBER.MOVE",
+                            delta,
+                            step,
+                        });
+                    };
+                    const onPointerEnd = (endEvent: PointerEvent) => {
+                        if (
+                            activePointerId !== undefined &&
+                            endEvent.pointerId !== undefined &&
+                            endEvent.pointerId !== activePointerId
+                        ) {
+                            return;
+                        }
+                        ctrl.cleanupScrub();
+                    };
+                    const onWindowBlur = () => {
+                        ctrl.cleanupScrub();
+                    };
+                    doc.addEventListener("pointermove", onPointerMove, true);
+                    doc.addEventListener("pointerup", onPointerEnd, true);
+                    doc.addEventListener("pointercancel", onPointerEnd, true);
+                    win?.addEventListener("blur", onWindowBlur);
+                    ctrl.stopScrub = () => {
+                        doc.removeEventListener(
+                            "pointermove",
+                            onPointerMove,
+                            true,
+                        );
+                        doc.removeEventListener(
+                            "pointerup",
+                            onPointerEnd,
+                            true,
+                        );
+                        doc.removeEventListener(
+                            "pointercancel",
+                            onPointerEnd,
+                            true,
+                        );
+                        win?.removeEventListener("blur", onWindowBlur);
+                        exitLockIfUnowned();
+                        maybeStopLockWatch();
+                    };
+                },
+            });
         },
     };
 }

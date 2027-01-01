@@ -19,6 +19,9 @@ export type ToastType =
 
 export type ToastStatus = "visible" | "dismissing" | "unmounted";
 
+/** Queue priority level from 1 (lowest) to 8 (highest). Defaults to 5. */
+export type ToastPriority = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
 export interface ToastAction {
     readonly label: string;
     readonly onClick: () => void;
@@ -40,6 +43,13 @@ export type ToastOptions<T = unknown> = {
     readonly duration?: number | undefined;
     readonly removeDelay?: number | undefined;
     readonly closable?: boolean | undefined;
+    /**
+     * Queue priority from `1` (lowest) to `8` (highest). Defaults to `5`.
+     * Higher-priority toasts are promoted from the queue first and can preempt
+     * strictly lower-priority visible toasts when the store is at `max`.
+     * Equal priorities preserve FIFO order.
+     */
+    readonly priority?: ToastPriority | undefined;
     readonly action?: ToastAction | undefined;
     readonly meta?: Record<string, unknown> | undefined;
     readonly translations?: ToastTranslations | undefined;
@@ -54,6 +64,7 @@ export type ToastRecord<T = unknown> = ToastOptions<T> & {
     readonly duration: number;
     readonly removeDelay: number;
     readonly closable: boolean;
+    readonly priority: ToastPriority;
     readonly createdAt: number;
     readonly dismissing?: boolean | undefined;
     readonly paused?: boolean | undefined;

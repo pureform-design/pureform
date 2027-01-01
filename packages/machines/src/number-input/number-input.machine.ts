@@ -185,6 +185,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             initialValue: prop("value") ?? prop("defaultValue") ?? "",
             focusedBeforeSpin: false,
             committedValue: null,
+            scrubbedValue: null,
         };
     },
 
@@ -212,6 +213,16 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 defaultValue: false,
             })),
         };
+    },
+
+    watch({ track, prop, refs }) {
+        track(
+            () => [prop("value")],
+            () => {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
+            },
+        );
     },
 
     on: {
@@ -285,6 +296,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         ],
                     },
                 ],
+                "SCRUBBER.START": {
+                    guard: "isInteractive",
+                    target: "scrubbing",
+                    actions: ["markIdleBeforeSpin", "notifyScrubStart"],
+                },
             },
         },
 
@@ -318,6 +334,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         ],
                     },
                 ],
+                "SCRUBBER.START": {
+                    guard: "isInteractive",
+                    target: "scrubbing",
+                    actions: ["markFocusedBeforeSpin", "notifyScrubStart"],
+                },
             },
         },
 
@@ -378,6 +399,35 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                         "clearHint",
                         "clampAndFormat",
                         "notifyCommit",
+                        "notifyBlur",
+                    ],
+                },
+            },
+        },
+
+        scrubbing: {
+            on: {
+                "SCRUBBER.MOVE": {
+                    guard: "isInteractive",
+                    actions: ["scrubValue"],
+                },
+                "SCRUBBER.END": [
+                    {
+                        guard: "shouldReturnToFocused",
+                        target: "focused",
+                        actions: ["notifyCommit", "notifyScrubEnd"],
+                    },
+                    {
+                        target: "idle",
+                        actions: ["notifyCommit", "notifyScrubEnd"],
+                    },
+                ],
+                "INPUT.BLUR": {
+                    target: "idle",
+                    actions: [
+                        "clampAndFormat",
+                        "notifyCommit",
+                        "notifyScrubEnd",
                         "notifyBlur",
                     ],
                 },
@@ -540,13 +590,17 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 context.set("value", formatted);
                 refs.set("committedValue", formatted);
             },
-            setInputValue({ context, event }) {
+            setInputValue({ context, event, refs }) {
                 if (event.type === "INPUT.CHANGE") {
+                    refs.set("committedValue", null);
+                    refs.set("scrubbedValue", null);
                     context.set("value", event.value);
                 }
             },
-            setValue({ context, prop, event }) {
+            setValue({ context, prop, event, refs }) {
                 if (event.type !== "VALUE.SET") return;
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const locale = prop("locale") ?? "en-US";
                 const formatOptions = prop("formatOptions");
                 if (typeof event.value === "number") {
@@ -560,10 +614,14 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     context.set("value", event.value);
                 }
             },
-            clearValue({ context }) {
+            clearValue({ context, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 context.set("value", "");
             },
-            increment({ context, prop, event }) {
+            increment({ context, prop, event, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const locale = prop("locale") ?? "en-US";
                 const formatOptions = prop("formatOptions");
                 const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
@@ -590,7 +648,9 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatNumber(next, locale, formatOptions));
             },
-            decrement({ context, prop, event }) {
+            decrement({ context, prop, event, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const locale = prop("locale") ?? "en-US";
                 const formatOptions = prop("formatOptions");
                 const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
@@ -617,10 +677,12 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatNumber(next, locale, formatOptions));
             },
-            handleWheel({ context, prop, event }) {
+            handleWheel({ context, prop, event, refs }) {
                 if (event.type !== "INPUT.WHEEL") return;
                 event.preventDefault?.();
                 if (event.deltaY === 0) return;
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const direction = event.deltaY < 0 ? 1 : -1;
                 const locale = prop("locale") ?? "en-US";
                 const formatOptions = prop("formatOptions");
@@ -643,9 +705,72 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatNumber(next, locale, formatOptions));
             },
-            setToMin({ context, prop }) {
+            scrubValue({ context, prop, event, refs }) {
+                if (event.type !== "SCRUBBER.MOVE") return;
+                if (event.delta === 0 || !Number.isFinite(event.delta)) return;
+                const direction = event.delta > 0 ? 1 : -1;
+                const locale = prop("locale") ?? "en-US";
+                const formatOptions = prop("formatOptions");
+                const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
+                const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
+                const baseStep =
+                    event.step ?? prop("step") ?? defaultStepFor(formatOptions);
+                const totalStep = baseStep * Math.abs(event.delta);
+                const allowOverflow = Boolean(prop("allowOverflow"));
+                const previousPending = refs.get("scrubbedValue");
+                const baseValue = previousPending ?? context.get("value");
+                const current = parseNumber(baseValue, locale, formatOptions);
+                const next = stepNumber(
+                    current,
+                    direction,
+                    totalStep,
+                    min,
+                    max,
+                    allowOverflow,
+                );
+                const formatted = formatNumber(next, locale, formatOptions);
+                refs.set("committedValue", formatted);
+                refs.set("scrubbedValue", formatted);
+                if (
+                    previousPending !== null &&
+                    formatted !== previousPending &&
+                    formatted === context.get("value")
+                ) {
+                    prop("onValueChange")?.({
+                        value: formatted,
+                        valueAsNumber: next,
+                    });
+                } else {
+                    context.set("value", formatted);
+                }
+            },
+            notifyScrubStart({ context, prop, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
+                const value = context.get("value");
+                const valueAsNumber = parseNumber(
+                    value,
+                    prop("locale"),
+                    prop("formatOptions"),
+                );
+                prop("onScrubStart")?.({ value, valueAsNumber });
+            },
+            notifyScrubEnd({ context, prop, refs }) {
+                const pending = refs.get("scrubbedValue");
+                refs.set("scrubbedValue", null);
+                const value = pending ?? context.get("value");
+                const valueAsNumber = parseNumber(
+                    value,
+                    prop("locale"),
+                    prop("formatOptions"),
+                );
+                prop("onScrubEnd")?.({ value, valueAsNumber });
+            },
+            setToMin({ context, prop, refs }) {
                 const min = prop("min") ?? Number.MIN_SAFE_INTEGER;
                 if (min <= Number.MIN_SAFE_INTEGER) return;
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const formatted = formatNumber(
                     min,
                     prop("locale") ?? "en-US",
@@ -653,9 +778,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatted);
             },
-            setToMax({ context, prop }) {
+            setToMax({ context, prop, refs }) {
                 const max = prop("max") ?? Number.MAX_SAFE_INTEGER;
                 if (max >= Number.MAX_SAFE_INTEGER) return;
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const formatted = formatNumber(
                     max,
                     prop("locale") ?? "en-US",
@@ -664,9 +791,11 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 context.set("value", formatted);
             },
             clampAndFormat({ context, prop, refs }) {
-                const raw = context.get("value");
+                const pendingScrub = refs.get("scrubbedValue");
+                const raw = pendingScrub ?? context.get("value");
                 if (raw.trim() === "") {
                     refs.set("committedValue", "");
+                    if (pendingScrub !== null) refs.set("scrubbedValue", "");
                     if (raw !== "") context.set("value", "");
                     return;
                 }
@@ -675,6 +804,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 const parsed = parseNumber(raw, locale, formatOptions);
                 if (Number.isNaN(parsed)) {
                     refs.set("committedValue", "");
+                    if (pendingScrub !== null) refs.set("scrubbedValue", "");
                     context.set("value", "");
                     return;
                 }
@@ -688,6 +818,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     : parsed;
                 const formatted = formatNumber(finalNum, locale, formatOptions);
                 refs.set("committedValue", formatted);
+                if (pendingScrub !== null) refs.set("scrubbedValue", formatted);
                 if (formatted !== raw) {
                     context.set("value", formatted);
                 }
@@ -748,6 +879,8 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 }
             },
             resetValue({ context, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 context.set("value", refs.get("initialValue"));
             },
         },
