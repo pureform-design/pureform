@@ -9,7 +9,6 @@ import {
     dateFormatHint,
     dateInputSelection,
     isPresent,
-    isSelectableDate,
     pickerLocale,
     selectedDateText,
     selectedTimeText,
@@ -313,10 +312,14 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         props.value === undefined ? undefined : props.value.join(","),
     );
     const syncing = useRef(false);
-    const isCompleteDate = (iso: string) =>
-        iso !== "" &&
-        Number(iso.slice(0, 4)) >= 1000 &&
-        isSelectableDate(iso.slice(0, 10), props);
+    const isCompleteDate = (iso: string, parsed?: dateInput.DateValue) => {
+        if (iso === "" || Number(iso.slice(0, 4)) < 1000) return false;
+        const date = parsed ?? parseSingle(iso);
+        if (!date) return false;
+        if (min !== undefined && date.compare(min) < 0) return false;
+        if (max !== undefined && date.compare(max) > 0) return false;
+        return !props.isDateUnavailable?.(toISO(date));
+    };
     const service = useMachine(dateInput.machine, {
         id: generatedId,
         dir,
@@ -348,8 +351,8 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         invalid: props.error !== undefined || !!props.invalid,
         onValueChange: (details) => {
             if (syncing.current) return;
-            const valid = details.valueAsString.map((iso) =>
-                isCompleteDate(iso) ? iso : "",
+            const valid = details.valueAsString.map((iso, i) =>
+                isCompleteDate(iso, details.value[i]) ? iso : "",
             );
             while (valid.length > 0 && valid[valid.length - 1] === "") {
                 valid.pop();
@@ -388,7 +391,9 @@ function DateInputImpl(props: DateInputProps): ReactNode {
             }
         }
     }, [controlledKey, controlledValue, service]);
-    const value = api.valueAsString.filter(isCompleteDate);
+    const value = api.valueAsString.filter((iso, i) =>
+        isCompleteDate(iso, api.value[i]),
+    );
     const focused = service.state.matches("focused");
     const activeSegment = service.context.get("activeSegment");
     const digitBuffer = service.context.get("digitBuffer");

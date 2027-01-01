@@ -833,11 +833,19 @@ export function connectDatePickerWeb(
         getDayTableCellTriggerProps(props: DayTableCellProps) {
             const state = api.getDayTableCellState(props);
             const iso = datePicker.toISO(props.value);
+            // In multi-month grids, an outside-range copy of a date that is also
+            // visible in another month must not create a duplicate tab stop; keep
+            // tabIndex 0 on an outside copy only when no in-range copy is displayed.
+            const focusable =
+                state.focused &&
+                (!state.outsideRange ||
+                    props.value.compare(api.visibleRange.start) < 0 ||
+                    props.value.compare(api.visibleRange.end) > 0);
             return normalize({
                 ...parts.tableCellTrigger.attrs,
                 id: `date-picker:${id}:day:${iso}`,
                 role: "button",
-                tabIndex: state.focused ? 0 : -1,
+                tabIndex: focusable ? 0 : -1,
                 "aria-label": state.ariaLabel,
                 "aria-disabled": state.disabled || undefined,
                 "aria-current": state.today ? "date" : undefined,

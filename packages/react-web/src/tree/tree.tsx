@@ -517,7 +517,12 @@ function Nodes(props: {
                         <Indicator {...slot("indicator", at)} />
                     </BranchControl>
                     <Group {...slot("group", at)}>
-                        {render(node.children ?? [], indexPath)}
+                        {render(
+                            api.collection.getNodeChildren(
+                                node,
+                            ) as readonly Node[],
+                            indexPath,
+                        )}
                     </Group>
                 </Branch>
             ) : (

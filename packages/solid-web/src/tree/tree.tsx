@@ -553,7 +553,11 @@ function ReadyMade(props: TreeProps): JSX.Element {
                                 </BranchControl>
                                 <Group {...slots("group", at)}>
                                     <Nodes
-                                        nodes={entry().children ?? []}
+                                        nodes={
+                                            api().collection.getNodeChildren(
+                                                entry(),
+                                            ) as readonly Node[]
+                                        }
                                         path={indexPath()}
                                     />
                                 </Group>
