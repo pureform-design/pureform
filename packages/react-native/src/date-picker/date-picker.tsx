@@ -18,13 +18,23 @@ import {
 import type {
     CalendarInstances,
     DatePickerContentProps,
+    DatePickerMode,
     DatePickerRootOwnProps,
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as datePicker from "@pureform/machines/date-picker";
-import { useId, useMemo } from "react";
+import { useReducedMotion, useTokens } from "@pureform/rn-adapter/react";
+import {
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
+import type { LayoutChangeEvent } from "react-native";
 
 import { Button } from "../button/button";
 import type { ButtonProps } from "../button/button";
@@ -35,10 +45,13 @@ import {
     monthTitle,
     startMonth,
 } from "../calendar";
+import { DateInput } from "../date-input/date-input";
 import { IconButton } from "../icon-button/icon-button";
 import { useIcon } from "../icons";
 import { ModalScrimLayer, ModalWindow, useModalOverlay } from "../modal";
 import { withEngine } from "../parts";
+import { themeSpring } from "../presence";
+import { usePureform } from "../provider";
 import {
     useNativeScrimSlots,
     useNativeSlotReader,
@@ -164,12 +177,18 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                       props.isDateUnavailable!(datePicker.toISO(date)),
               }
             : {}),
+        ...(props.fixedWeeks !== undefined
+            ? { fixedWeeks: props.fixedWeeks }
+            : {}),
+        ...(props.numOfMonths !== undefined
+            ? { numOfMonths: props.numOfMonths }
+            : {}),
         disabled: props.disabled ?? false,
         readOnly: props.readOnly ?? false,
     });
     const api = datePicker.connect(service);
     const draft = api.value.map(datePicker.toISO);
-    const month = `${datePicker.toISO(api.focusedValue).slice(0, 7)}-01`;
+    const month = `${datePicker.toISO(api.visibleRange.start).slice(0, 7)}-01`;
     const view: "day" | "year" = api.view === "year" ? "year" : "day";
     const {
         styles: s,
@@ -182,6 +201,121 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
     const year = api.focusedValue.year;
     const title = monthTitle(month, locale);
     const shownDate = selectedDateText(draft, locale);
+    const [localMode, setLocalMode] = useState<DatePickerMode>(
+        props.defaultMode ?? "calendar",
+    );
+    const currentMode: DatePickerMode = props.mode ?? localMode;
+    const tokens = useTokens();
+    const { timeScale } = usePureform();
+    const reduced = useReducedMotion();
+    const animatedWidth = useRef(new Animated.Value(0)).current;
+    const animatedHeight = useRef(new Animated.Value(0)).current;
+    const lastSize = useRef<{ width: number; height: number } | undefined>(
+        undefined,
+    );
+    const prevMode = useRef<DatePickerMode>(currentMode);
+    const pendingAnimate = useRef(false);
+    const activeAnim = useRef<Animated.CompositeAnimation | null>(null);
+    const [animating, setAnimating] = useState(false);
+
+    useLayoutEffect(() => {
+        if (prevMode.current === currentMode) return;
+        prevMode.current = currentMode;
+        if (!reduced && lastSize.current !== undefined) {
+            pendingAnimate.current = true;
+            setAnimating(true);
+        }
+    }, [currentMode, reduced]);
+
+    useEffect(() => () => activeAnim.current?.stop(), []);
+
+    const onContentLayout = (event: LayoutChangeEvent) => {
+        const { width: nextWidth, height: nextHeight } =
+            event.nativeEvent.layout;
+        if (nextWidth <= 0 || nextHeight <= 0) return;
+        const fromSize = lastSize.current;
+        lastSize.current = { width: nextWidth, height: nextHeight };
+
+        if (!pendingAnimate.current || fromSize === undefined || reduced) {
+            if (!animating) {
+                animatedWidth.setValue(nextWidth);
+                animatedHeight.setValue(nextHeight);
+            }
+            return;
+        }
+        pendingAnimate.current = false;
+        const widthChanged = Math.abs(nextWidth - fromSize.width) >= 1;
+        const heightChanged = Math.abs(nextHeight - fromSize.height) >= 1;
+        if (!widthChanged && !heightChanged) {
+            animatedWidth.setValue(nextWidth);
+            animatedHeight.setValue(nextHeight);
+            setAnimating(false);
+            return;
+        }
+        activeAnim.current?.stop();
+        const springConfig = themeSpring("spatialDefault", tokens, timeScale);
+        const animations: Animated.CompositeAnimation[] = [];
+        if (widthChanged) {
+            animations.push(
+                Animated.spring(animatedWidth, {
+                    toValue: nextWidth,
+                    ...springConfig,
+                    overshootClamping: true,
+                    useNativeDriver: false,
+                }),
+            );
+        } else {
+            animatedWidth.setValue(nextWidth);
+        }
+        if (heightChanged) {
+            animations.push(
+                Animated.spring(animatedHeight, {
+                    toValue: nextHeight,
+                    ...springConfig,
+                    overshootClamping: true,
+                    useNativeDriver: false,
+                }),
+            );
+        } else {
+            animatedHeight.setValue(nextHeight);
+        }
+        const composite =
+            animations.length === 1
+                ? animations[0]!
+                : Animated.parallel(animations);
+        activeAnim.current = composite;
+        composite.start(({ finished }) => {
+            if (activeAnim.current === composite) {
+                activeAnim.current = null;
+                if (finished) setAnimating(false);
+            }
+        });
+    };
+
+    const canToggle = Boolean(
+        props.allowModeToggle ||
+        props.onModeToggle ||
+        props.mode !== undefined ||
+        props.onModeChange,
+    );
+    const handleModeToggle = () => {
+        if (
+            props.allowModeToggle ||
+            props.mode !== undefined ||
+            props.onModeChange
+        ) {
+            const next: DatePickerMode =
+                currentMode === "calendar" ? "input" : "calendar";
+            if (props.mode === undefined) setLocalMode(next);
+            props.onModeChange?.({ mode: next });
+        }
+        props.onModeToggle?.();
+    };
+    const isMultiMonth =
+        currentMode === "calendar" && (props.numOfMonths ?? 1) > 1;
+    const rawRootWidth = StyleSheet.flatten(s.root)?.width;
+    const rootWidth =
+        typeof rawRootWidth === "number" ? rawRootWidth : undefined;
     return (
         <v.root.View
             {...slot.props("root")}
@@ -189,222 +323,437 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
             aria-label={
                 typeof props.headline === "string"
                     ? props.headline
-                    : "Select date"
+                    : currentMode === "input"
+                      ? "Enter date"
+                      : "Select date"
             }
-            style={slot.style("root", s.root)}
+            style={slot.style(
+                "root",
+                isMultiMonth || animating
+                    ? [s.root, { width: "auto", maxWidth: undefined }]
+                    : s.root,
+            )}
             testID={id("root")}
         >
-            <v.header.View
-                {...slot.props("header")}
-                style={slot.style("header", s.header)}
-                testID={id("header")}
+            <Animated.View
+                style={
+                    animating
+                        ? {
+                              width: animatedWidth,
+                              height: animatedHeight,
+                              overflow: "hidden",
+                          }
+                        : undefined
+                }
             >
-                <v.headline.Text
-                    {...slot.props("headline")}
-                    style={slot.style("headline", s.headline)}
-                    testID={id("headline")}
-                >
-                    {props.headline ?? "Select date"}
-                </v.headline.Text>
-                <v.selectedDate.Text
-                    {...slot.props("selectedDate")}
-                    style={slot.style("selectedDate", s.selectedDate)}
-                    testID={id("selectedDate")}
-                >
-                    {shownDate ?? props.placeholder ?? "Selected date"}
-                </v.selectedDate.Text>
-                {props.onModeToggle ? (
-                    <v.modeToggle.View
-                        {...slot.props("modeToggle")}
-                        style={slot.style("modeToggle", s.modeToggle)}
-                        testID={id("modeToggle")}
-                    >
-                        <IconButton
-                            aria-label={
-                                props.modeToggleLabel ?? "Switch to text input"
-                            }
-                            icon={<DatePickerIcon role="edit" fallback="✎" />}
-                            onPress={props.onModeToggle}
-                        />
-                    </v.modeToggle.View>
-                ) : null}
-            </v.header.View>
-            <v.divider.View
-                {...slot.props("divider")}
-                style={slot.style("divider", s.divider)}
-                testID={id("divider")}
-            />
-            <v.controls.View
-                {...slot.props("controls")}
-                style={slot.style("controls", s.controls)}
-                testID={id("controls")}
-            >
-                <v.viewTrigger.View
-                    {...slot.props("viewTrigger")}
-                    style={slot.style("viewTrigger", s.viewTrigger)}
-                    testID={id("viewTrigger")}
-                >
-                    <Button
-                        variant="text"
-                        label={title}
-                        secondaryIcon={
-                            <View
-                                style={
-                                    view !== "day"
-                                        ? { transform: [{ rotate: "180deg" }] }
-                                        : undefined
-                                }
-                            >
-                                <DatePickerIcon
-                                    role="dropdown"
-                                    semantic="dropDown"
-                                    fallback="▾"
-                                />
-                            </View>
-                        }
-                        aria-label={
-                            view === "day"
-                                ? `${title}, choose year`
-                                : `${title}, choose day`
-                        }
-                        disabled={props.disabled}
-                        onLongPress={slot.on(
-                            "viewTrigger",
-                            "onLongPress",
-                            undefined,
-                        )}
-                        onPress={slot.on("viewTrigger", "onPress", () =>
-                            service.send({
-                                type: "VIEW.SET",
-                                view: view === "day" ? "year" : "day",
-                            }),
-                        )}
-                    />
-                </v.viewTrigger.View>
-                {view === "day" ? (
-                    <>
-                        <v.prev.View
-                            {...slot.props("prev")}
-                            style={slot.style("prev", s.prev)}
-                            testID={id("prev")}
-                        >
-                            <IconButton
-                                aria-label="Previous month"
-                                icon={
-                                    <DatePickerIcon
-                                        role="prev"
-                                        semantic="chevronStart"
-                                        fallback="‹"
-                                    />
-                                }
-                                mirrorIcon
-                                disabled={props.disabled}
-                                onPress={() =>
-                                    service.send({
-                                        type: "VIEW.PREV",
-                                        view: "day",
-                                    })
-                                }
-                            />
-                        </v.prev.View>
-                        <v.next.View
-                            {...slot.props("next")}
-                            style={slot.style("next", s.next)}
-                            testID={id("next")}
-                        >
-                            <IconButton
-                                aria-label="Next month"
-                                icon={
-                                    <DatePickerIcon
-                                        role="next"
-                                        semantic="chevronEnd"
-                                        fallback="›"
-                                    />
-                                }
-                                mirrorIcon
-                                disabled={props.disabled}
-                                onPress={() =>
-                                    service.send({
-                                        type: "VIEW.NEXT",
-                                        view: "day",
-                                    })
-                                }
-                            />
-                        </v.next.View>
-                    </>
-                ) : null}
-            </v.controls.View>
-            {view === "day" ? (
-                <DayGrid
-                    slots={{
-                        styles: s,
-                        views: v,
-                        id,
-                        slot,
-                        slide: gridSlide(selected.transitions),
-                    }}
-                    month={month}
-                    selected={draft}
-                    mode={mode}
-                    locale={locale}
-                    firstDay={pickerWeekStart(props)}
-                    min={props.min}
-                    max={props.max}
-                    isDateUnavailable={props.isDateUnavailable}
-                    disabled={props.disabled || props.readOnly}
-                    onChoose={(day) =>
-                        service.send({
-                            type: "DAY.SELECT",
-                            value: datePicker.parse(day),
-                        })
+                <View
+                    collapsable={false}
+                    onLayout={onContentLayout}
+                    style={
+                        animating
+                            ? isMultiMonth
+                                ? { alignSelf: "flex-start" }
+                                : rootWidth !== undefined
+                                  ? { width: rootWidth }
+                                  : undefined
+                            : undefined
                     }
-                />
-            ) : (
-                <CellList
-                    slots={{ styles: s, views: v, id, slot }}
-                    part="yearList"
-                    view="year"
-                    cells={calendarYears(year, props).map((each) => ({
-                        key: each,
-                        text: String(each),
-                        selected: each === year,
-                        current: isCurrentCalendarPeriod("year", each),
-                        disabled: !!props.disabled,
-                    }))}
-                    onChoose={(each) => {
-                        service.send({ type: "YEAR.SELECT", year: each });
-                        service.send({ type: "VIEW.SET", view: "day" });
-                    }}
-                />
-            )}
-            <v.actions.View
-                {...slot.props("actions")}
-                style={slot.style("actions", s.actions)}
-                testID={id("actions")}
-            >
-                <Button
-                    {...props.cancelButtonProps}
-                    variant="text"
-                    label={props.cancelLabel ?? "Cancel"}
-                    onPress={() => {
-                        service.send({
-                            type: "VALUE.SET",
-                            value: committedDates,
-                        });
-                        props.onDismiss();
-                    }}
-                />
-                <Button
-                    {...props.confirmButtonProps}
-                    variant="text"
-                    label={props.confirmLabel ?? "OK"}
-                    disabled={props.disabled || props.readOnly}
-                    onPress={() => props.onCommit(draft)}
-                />
-            </v.actions.View>
+                >
+                    {currentMode === "input" ? (
+                        <DateInput
+                            style={embeddedInputStyle}
+                            value={draft}
+                            onValueChange={(details) =>
+                                service.send({
+                                    type: "VALUE.SET",
+                                    value: parseDates(details.value) ?? [],
+                                })
+                            }
+                            locale={locale}
+                            selectionMode={props.selectionMode}
+                            min={props.min}
+                            max={props.max}
+                            isDateUnavailable={props.isDateUnavailable}
+                            disabled={props.disabled}
+                            readOnly={props.readOnly}
+                            required={props.required}
+                            invalid={props.invalid}
+                            headline={props.headline ?? "Enter date"}
+                            placeholder={props.placeholder}
+                            cancelLabel={props.cancelLabel}
+                            confirmLabel={props.confirmLabel}
+                            cancelButtonProps={props.cancelButtonProps}
+                            confirmButtonProps={props.confirmButtonProps}
+                            onCancel={() => {
+                                service.send({
+                                    type: "VALUE.SET",
+                                    value: committedDates,
+                                });
+                                props.onDismiss();
+                            }}
+                            onConfirm={(dates) => props.onCommit(dates)}
+                            onModeToggle={
+                                canToggle ? handleModeToggle : undefined
+                            }
+                            modeToggleLabel={
+                                props.modeToggleLabel ?? "Switch to calendar"
+                            }
+                        />
+                    ) : (
+                        <>
+                            <v.header.View
+                                {...slot.props("header")}
+                                style={slot.style("header", s.header)}
+                                testID={id("header")}
+                            >
+                                <v.headline.Text
+                                    {...slot.props("headline")}
+                                    style={slot.style("headline", s.headline)}
+                                    testID={id("headline")}
+                                >
+                                    {props.headline ?? "Select date"}
+                                </v.headline.Text>
+                                <v.selectedDate.Text
+                                    {...slot.props("selectedDate")}
+                                    style={slot.style(
+                                        "selectedDate",
+                                        s.selectedDate,
+                                    )}
+                                    testID={id("selectedDate")}
+                                >
+                                    {shownDate ??
+                                        props.placeholder ??
+                                        "Selected date"}
+                                </v.selectedDate.Text>
+                                {canToggle ? (
+                                    <v.modeToggle.View
+                                        {...slot.props("modeToggle")}
+                                        style={slot.style(
+                                            "modeToggle",
+                                            s.modeToggle,
+                                        )}
+                                        testID={id("modeToggle")}
+                                    >
+                                        <IconButton
+                                            aria-label={
+                                                props.modeToggleLabel ??
+                                                "Switch to text input"
+                                            }
+                                            icon={
+                                                <DatePickerIcon
+                                                    role="edit"
+                                                    fallback="✎"
+                                                />
+                                            }
+                                            onPress={handleModeToggle}
+                                        />
+                                    </v.modeToggle.View>
+                                ) : null}
+                            </v.header.View>
+                            <v.divider.View
+                                {...slot.props("divider")}
+                                style={slot.style("divider", s.divider)}
+                                testID={id("divider")}
+                            />
+                            <v.controls.View
+                                {...slot.props("controls")}
+                                style={slot.style("controls", s.controls)}
+                                testID={id("controls")}
+                            >
+                                <v.viewTrigger.View
+                                    {...slot.props("viewTrigger")}
+                                    style={slot.style(
+                                        "viewTrigger",
+                                        s.viewTrigger,
+                                    )}
+                                    testID={id("viewTrigger")}
+                                >
+                                    <Button
+                                        variant="text"
+                                        label={title}
+                                        secondaryIcon={
+                                            <View
+                                                style={
+                                                    view !== "day"
+                                                        ? {
+                                                              transform: [
+                                                                  {
+                                                                      rotate: "180deg",
+                                                                  },
+                                                              ],
+                                                          }
+                                                        : undefined
+                                                }
+                                            >
+                                                <DatePickerIcon
+                                                    role="dropdown"
+                                                    semantic="dropDown"
+                                                    fallback="▾"
+                                                />
+                                            </View>
+                                        }
+                                        aria-label={
+                                            view === "day"
+                                                ? `${title}, choose year`
+                                                : `${title}, choose day`
+                                        }
+                                        disabled={props.disabled}
+                                        onLongPress={slot.on(
+                                            "viewTrigger",
+                                            "onLongPress",
+                                            undefined,
+                                        )}
+                                        onPress={slot.on(
+                                            "viewTrigger",
+                                            "onPress",
+                                            () =>
+                                                service.send({
+                                                    type: "VIEW.SET",
+                                                    view:
+                                                        view === "day"
+                                                            ? "year"
+                                                            : "day",
+                                                }),
+                                        )}
+                                    />
+                                </v.viewTrigger.View>
+                                {view === "day" ? (
+                                    <>
+                                        <v.prev.View
+                                            {...slot.props("prev")}
+                                            style={slot.style("prev", s.prev)}
+                                            testID={id("prev")}
+                                        >
+                                            <IconButton
+                                                aria-label="Previous month"
+                                                icon={
+                                                    <DatePickerIcon
+                                                        role="prev"
+                                                        semantic="chevronStart"
+                                                        fallback="‹"
+                                                    />
+                                                }
+                                                mirrorIcon
+                                                disabled={props.disabled}
+                                                onPress={() =>
+                                                    service.send({
+                                                        type: "VIEW.PREV",
+                                                        view: "day",
+                                                    })
+                                                }
+                                            />
+                                        </v.prev.View>
+                                        <v.next.View
+                                            {...slot.props("next")}
+                                            style={slot.style("next", s.next)}
+                                            testID={id("next")}
+                                        >
+                                            <IconButton
+                                                aria-label="Next month"
+                                                icon={
+                                                    <DatePickerIcon
+                                                        role="next"
+                                                        semantic="chevronEnd"
+                                                        fallback="›"
+                                                    />
+                                                }
+                                                mirrorIcon
+                                                disabled={props.disabled}
+                                                onPress={() =>
+                                                    service.send({
+                                                        type: "VIEW.NEXT",
+                                                        view: "day",
+                                                    })
+                                                }
+                                            />
+                                        </v.next.View>
+                                    </>
+                                ) : null}
+                            </v.controls.View>
+                            {view === "day" ? (
+                                (props.numOfMonths ?? 1) > 1 ? (
+                                    <View
+                                        style={{
+                                            flexDirection: "row",
+                                            gap: 16,
+                                            alignItems: "flex-start",
+                                        }}
+                                    >
+                                        {Array.from(
+                                            { length: props.numOfMonths ?? 1 },
+                                            (_, offset) => {
+                                                const shifted =
+                                                    api.visibleRange.start.add({
+                                                        months: offset,
+                                                    });
+                                                const offsetMonth = `${datePicker
+                                                    .toISO(shifted)
+                                                    .slice(0, 7)}-01`;
+                                                return (
+                                                    <View key={offset}>
+                                                        <v.headline.Text
+                                                            style={[
+                                                                s.headline,
+                                                                {
+                                                                    textAlign:
+                                                                        "center",
+                                                                    paddingVertical: 4,
+                                                                },
+                                                            ]}
+                                                        >
+                                                            {monthTitle(
+                                                                offsetMonth,
+                                                                locale,
+                                                            )}
+                                                        </v.headline.Text>
+                                                        <DayGrid
+                                                            slots={{
+                                                                styles: s,
+                                                                views: v,
+                                                                id,
+                                                                slot,
+                                                                slide: gridSlide(
+                                                                    selected.transitions,
+                                                                ),
+                                                            }}
+                                                            month={offsetMonth}
+                                                            selected={draft}
+                                                            mode={mode}
+                                                            locale={locale}
+                                                            firstDay={pickerWeekStart(
+                                                                props,
+                                                            )}
+                                                            fixedWeeks={
+                                                                props.fixedWeeks
+                                                            }
+                                                            min={props.min}
+                                                            max={props.max}
+                                                            isDateUnavailable={
+                                                                props.isDateUnavailable
+                                                            }
+                                                            disabled={
+                                                                props.disabled ||
+                                                                props.readOnly
+                                                            }
+                                                            onChoose={(day) =>
+                                                                service.send({
+                                                                    type: "DAY.SELECT",
+                                                                    value: datePicker.parse(
+                                                                        day,
+                                                                    ),
+                                                                })
+                                                            }
+                                                        />
+                                                    </View>
+                                                );
+                                            },
+                                        )}
+                                    </View>
+                                ) : (
+                                    <DayGrid
+                                        slots={{
+                                            styles: s,
+                                            views: v,
+                                            id,
+                                            slot,
+                                            slide: gridSlide(
+                                                selected.transitions,
+                                            ),
+                                        }}
+                                        month={month}
+                                        selected={draft}
+                                        mode={mode}
+                                        locale={locale}
+                                        firstDay={pickerWeekStart(props)}
+                                        fixedWeeks={props.fixedWeeks}
+                                        min={props.min}
+                                        max={props.max}
+                                        isDateUnavailable={
+                                            props.isDateUnavailable
+                                        }
+                                        disabled={
+                                            props.disabled || props.readOnly
+                                        }
+                                        onChoose={(day) =>
+                                            service.send({
+                                                type: "DAY.SELECT",
+                                                value: datePicker.parse(day),
+                                            })
+                                        }
+                                    />
+                                )
+                            ) : (
+                                <CellList
+                                    slots={{ styles: s, views: v, id, slot }}
+                                    part="yearList"
+                                    view="year"
+                                    cells={calendarYears(year, props).map(
+                                        (each) => ({
+                                            key: each,
+                                            text: String(each),
+                                            selected: each === year,
+                                            current: isCurrentCalendarPeriod(
+                                                "year",
+                                                each,
+                                            ),
+                                            disabled: !!props.disabled,
+                                        }),
+                                    )}
+                                    onChoose={(each) => {
+                                        service.send({
+                                            type: "YEAR.SELECT",
+                                            year: each,
+                                        });
+                                        service.send({
+                                            type: "VIEW.SET",
+                                            view: "day",
+                                        });
+                                    }}
+                                />
+                            )}
+                            <v.actions.View
+                                {...slot.props("actions")}
+                                style={slot.style("actions", s.actions)}
+                                testID={id("actions")}
+                            >
+                                <Button
+                                    {...props.cancelButtonProps}
+                                    variant="text"
+                                    label={props.cancelLabel ?? "Cancel"}
+                                    onPress={() => {
+                                        service.send({
+                                            type: "VALUE.SET",
+                                            value: committedDates,
+                                        });
+                                        props.onDismiss();
+                                    }}
+                                />
+                                <Button
+                                    {...props.confirmButtonProps}
+                                    variant="text"
+                                    label={props.confirmLabel ?? "OK"}
+                                    disabled={props.disabled || props.readOnly}
+                                    onPress={() => props.onCommit(draft)}
+                                />
+                            </v.actions.View>
+                        </>
+                    )}
+                </View>
+            </Animated.View>
         </v.root.View>
     );
 }
+
+const embeddedInputStyle = {
+    root: {
+        backgroundColor: "transparent",
+        width: "100%" as const,
+        maxWidth: undefined,
+        borderRadius: 0,
+        elevation: 0,
+        shadowOpacity: 0,
+    },
+};
 
 const Surface = withEngine(SurfaceImpl, "DatePickerSurface");
 

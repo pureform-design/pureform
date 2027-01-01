@@ -47,6 +47,7 @@ import {
     untrack,
 } from "solid-js";
 
+import { Checkbox } from "../checkbox";
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
 import { useIcon } from "../icons";
@@ -78,6 +79,7 @@ interface TreeContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly api: Accessor<TreeViewWebApi>;
     readonly sources: ItemInteractionSources;
+    readonly checkable: Accessor<boolean>;
     /** Whether a `Label` names the tree: a label renders before the tree, so it's known by
      *  the time the tree renders. */
     readonly naming: { labelled: boolean };
@@ -138,6 +140,15 @@ function Root(props: TreeRootProps): JSX.Element {
         "selectedValue",
         props,
     );
+    const checked = useControllable<"checkedValue", string[]>(
+        "Tree",
+        "checkedValue",
+        props,
+    );
+    const checkable = () =>
+        props.checkedValue !== undefined ||
+        props.defaultCheckedValue !== undefined ||
+        props.onCheckedValueChange !== undefined;
     const sources = itemInteractionSources();
     const collection = createMemo(() =>
         treeView.collection<Node>(treeCollectionOptions(props.items)),
@@ -148,7 +159,11 @@ function Root(props: TreeRootProps): JSX.Element {
         dir: dir(),
         collection: collection() as treeView.TreeCollection<unknown>,
         ...treeMachineProps(props),
-        ...treeControlProps(expanded.machineProps(), selected.machineProps()),
+        ...treeControlProps(
+            expanded.machineProps(),
+            selected.machineProps(),
+            checked.machineProps(),
+        ),
     }));
     const api = createMemo(() =>
         connectTreeViewWeb(service, normalizeSolidProps),
@@ -163,7 +178,7 @@ function Root(props: TreeRootProps): JSX.Element {
     const naming = { labelled: false };
     const rest = omit(props, "as", "items", ...TREE_ROOT_PROPS);
     return (
-        <context.Provider value={{ scope, api, sources, naming }}>
+        <context.Provider value={{ scope, api, sources, checkable, naming }}>
             {scope.render("root", {
                 element: "div",
                 as: () => props.as,
@@ -284,20 +299,27 @@ function Content(props: TreePartProps): JSX.Element {
     });
 }
 
-/** A row's text. */
+/** A row's text (or inline rename input while renaming). */
 function Text(props: TreePartProps): JSX.Element {
     const { scope, api } = context.use("Text");
     const { ref, branch } = nodeContext.use("Text");
     const rest = omit(props, "unstyled");
-    return scope.render("text", {
-        element: "span",
-        machine: () =>
-            branch
-                ? api().getBranchTextProps(ref())
-                : api().getItemTextProps(ref()),
-        unstyled: () => props.unstyled,
-        props: rest,
-    });
+    return (
+        <Show
+            when={api().getNodeState(ref()).renaming}
+            fallback={scope.render("text", {
+                element: "span",
+                machine: () =>
+                    branch
+                        ? api().getBranchTextProps(ref())
+                        : api().getItemTextProps(ref()),
+                unstyled: () => props.unstyled,
+                props: rest,
+            })}
+        >
+            <input {...(api().getNodeRenameInputProps(ref()) as object)} />
+        </Show>
+    );
 }
 
 /** A row's secondary text below the label. */
@@ -394,16 +416,43 @@ function ReadyMade(props: TreeProps): JSX.Element {
 
     const RowContent = (rowProps: {
         readonly node: Node;
+        readonly indexPath: Accessor<number[]>;
         readonly at: Accessor<TreeNodeInstance<JSX.Element>>;
     }) => {
+        const { api, checkable } = context.use("Tree");
         const LeadingPart = optionalPart(
             untrack(() => rowProps.node),
             "leading",
             Leading,
             leading.Optional,
         );
+        const nodeRef = () => ({
+            node: rowProps.node,
+            indexPath: rowProps.indexPath(),
+        });
         return (
             <>
+                <Show when={checkable()}>
+                    <span
+                        style={{ display: "inline-flex", "flex-shrink": "0" }}
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <Checkbox
+                            checked={
+                                api().getNodeState(nodeRef()).checked ===
+                                "indeterminate"
+                                    ? "indeterminate"
+                                    : Boolean(
+                                          api().getNodeState(nodeRef()).checked,
+                                      )
+                            }
+                            disabled={api().getNodeState(nodeRef()).disabled}
+                            onCheckedChange={() =>
+                                api().toggleChecked(rowProps.node.value)
+                            }
+                        />
+                    </span>
+                </Show>
                 <LeadingPart
                     mirror={rowProps.node.mirrorLeading}
                     {...slots("leading", rowProps.at)}
@@ -470,7 +519,11 @@ function ReadyMade(props: TreeProps): JSX.Element {
                                     }
                                     {...slots("node", at)}
                                 >
-                                    <RowContent node={entry()} at={at} />
+                                    <RowContent
+                                        node={entry()}
+                                        indexPath={indexPath}
+                                        at={at}
+                                    />
                                 </Item>
                             }
                         >
@@ -485,7 +538,11 @@ function ReadyMade(props: TreeProps): JSX.Element {
                                     }
                                     {...slots("node", at)}
                                 >
-                                    <RowContent node={entry()} at={at} />
+                                    <RowContent
+                                        node={entry()}
+                                        indexPath={indexPath}
+                                        at={at}
+                                    />
                                     <Indicator {...slots("indicator", at)} />
                                 </BranchControl>
                                 <Group {...slots("group", at)}>

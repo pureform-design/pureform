@@ -27,11 +27,10 @@ import {
     useMachine as useFsmMachine,
 } from "@pureform/fsm-react-web";
 import * as dateInput from "@pureform/machines/date-input";
-import { toISO } from "@pureform/machines/date-picker";
 import { type ElementType, Fragment, type ReactNode, useId } from "react";
 
 import { Button } from "../button";
-import { parseIso, useDateValue } from "../calendar-parts";
+import { useDateValue } from "../calendar-parts";
 import { CalendarIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
@@ -75,9 +74,10 @@ export interface DateInputTriggerProps extends DateInputPartProps {
     readonly [prop: string]: unknown;
 }
 
-/** A segment's props: the segment, from `api.getSegments()`, and a part's. */
+/** A segment's props: the segment, from `api.getSegments()`, the input's `index`, and a part's. */
 export interface DateInputSegmentProps extends DateInputPartProps {
     readonly segment: dateInput.DateSegment;
+    readonly index?: number | undefined;
 }
 
 /** What Root shares with its parts. */
@@ -100,16 +100,22 @@ const context = createPartContext<DateInputContextValue>("DateInput");
 function Root(props: DateInputRootProps): ReactNode {
     const id = useId();
     const dir = useDirection();
-    const value = useDateValue("DateInput", props);
+    const value = useDateValue("DateInput", props, {
+        parse: dateInput.parse,
+        format: dateInput.formatValueAsString,
+    });
     const service = useFsmMachine(dateInput.machine, {
         id,
         dir,
-        ...dateMachineProps(props, parseIso),
+        ...dateMachineProps(props, dateInput.parse),
+        granularity: props.granularity,
+        hourCycle: props.hourCycle,
+        shouldForceLeadingZeros: props.shouldForceLeadingZeros,
         invalid: props.invalid || isPresent(props.error) || undefined,
         ...value,
     });
     const api = connectDateInputWeb(service, normalizeReactProps);
-    const iso = api.value.filter(Boolean).map(toISO);
+    const iso = api.valueAsString.filter(Boolean);
     const scope = useComponent(dateInputAnatomy, {
         selection: dateInputSelection(props),
         testId: props.testId,
@@ -198,19 +204,27 @@ function Divider({ unstyled, ...props }: DateInputPartProps): ReactNode {
 
 /** The filled or outlined box holding the icons, the segments and the label; always marked
  *  filled, so the label stays floated. */
-function Container({ unstyled, ...props }: DateInputPartProps): ReactNode {
+function Container({
+    unstyled,
+    index,
+    ...props
+}: DateInputPartProps & { readonly index?: number | undefined }): ReactNode {
     const { scope, api } = context.use("Container");
     return scope.render("container", {
         element: "div",
-        machine: api.getControlProps(),
+        machine: api.getControlProps(
+            index === undefined ? undefined : { index },
+        ),
         states: { filled: true },
         unstyled,
         props,
     });
 }
 
-/** The group's props: a part's, and the props each default Segment takes. */
+/** The group's props: a part's, which date of a range it takes (0, or 1 for the end), and the
+ *  props each default Segment takes. */
 export interface DateInputInputProps extends DateInputPartProps {
+    readonly index?: number | undefined;
     readonly segmentProps?: DateInputPartProps | undefined;
 }
 
@@ -218,6 +232,7 @@ export interface DateInputInputProps extends DateInputPartProps {
  *  hidden input that submits the date. */
 function Input({
     unstyled,
+    index,
     segmentProps,
     ...props
 }: DateInputInputProps): ReactNode {
@@ -225,7 +240,7 @@ function Input({
     return scope.render("input", {
         element: "div",
         machine: {
-            ...api.getSegmentGroupProps(),
+            ...api.getSegmentGroupProps({ index }),
             "aria-describedby": supportingTextId,
         },
         unstyled,
@@ -233,12 +248,16 @@ function Input({
             ...props,
             children: props.children ?? (
                 <>
-                    {api.getSegments().map((segment, index) => (
-                        <Fragment key={`${segment.type}-${index}`}>
-                            <Segment {...segmentProps} segment={segment} />
+                    {api.getSegments({ index }).map((segment, segIndex) => (
+                        <Fragment key={`${segment.type}-${segIndex}`}>
+                            <Segment
+                                {...segmentProps}
+                                segment={segment}
+                                index={index}
+                            />
                         </Fragment>
                     ))}
-                    <input {...api.getHiddenInputProps()} />
+                    <input {...api.getHiddenInputProps({ index })} />
                 </>
             ),
         },
@@ -250,12 +269,13 @@ function Input({
 function Segment({
     unstyled,
     segment,
+    index,
     ...props
 }: DateInputSegmentProps): ReactNode {
     const { scope, api } = context.use("Segment");
     return scope.render("segment", {
         element: "span",
-        machine: api.getSegmentProps({ segment }),
+        machine: api.getSegmentProps({ segment, index }),
         unstyled,
         props: { ...props, children: props.children ?? segment.text },
     });
@@ -337,7 +357,10 @@ function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
                     {own.headline ?? "Select date"}
                 </Headline>
                 <SelectedDate {...slot("selectedDate")}>
-                    {selectedDateText(value, locale) ??
+                    {selectedDateText(value, locale, {
+                        granularity: own.granularity,
+                        hourCycle: own.hourCycle,
+                    }) ??
                         own.placeholder ??
                         "Enter date"}
                 </SelectedDate>
@@ -352,43 +375,76 @@ function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
                 ) : null}
             </Header>
             <Divider {...slot("divider")} />
-            <Field {...slot("field")}>
-                <Container {...slot("container")}>
-                    {isPresent(own.leadingIcon) ? (
-                        <LeadingIcon
-                            mirror={own.mirrorLeadingIcon}
-                            {...slot("leadingIcon")}
+            {(own.selectionMode === "range" ? [0, 1] : [0]).map((index) => {
+                const isRange = own.selectionMode === "range";
+                const fieldSlot = slot("field");
+                const fieldLabel = isRange
+                    ? index === 0
+                        ? (own.label ?? "Start date")
+                        : "End date"
+                    : (own.label ?? "Date");
+                return (
+                    <Field
+                        key={index}
+                        {...fieldSlot}
+                        style={
+                            index > 0
+                                ? {
+                                      ...(fieldSlot.style as object),
+                                      paddingBlockStart: 0,
+                                  }
+                                : fieldSlot.style
+                        }
+                    >
+                        <Container
+                            index={isRange ? index : undefined}
+                            {...slot("container")}
                         >
-                            {own.leadingIcon}
-                        </LeadingIcon>
-                    ) : null}
-                    {isPresent(own.prefixText) ? (
-                        <PrefixText {...slot("prefixText")}>
-                            {own.prefixText}
-                        </PrefixText>
-                    ) : null}
-                    <Input {...slot("input")} segmentProps={slot("segment")} />
-                    {isPresent(own.suffixText) ? (
-                        <SuffixText {...slot("suffixText")}>
-                            {own.suffixText}
-                        </SuffixText>
-                    ) : null}
-                    <Label {...slot("label")}>{own.label ?? "Date"}</Label>
-                    {isPresent(own.trailingIcon) ? (
-                        <TrailingIcon
-                            mirror={own.mirrorTrailingIcon}
-                            {...slot("trailingIcon")}
-                        >
-                            {own.trailingIcon}
-                        </TrailingIcon>
-                    ) : null}
-                </Container>
-                <SupportingText {...slot("supportingText")}>
-                    {isPresent(own.supportingText)
-                        ? own.supportingText
-                        : dateFormatHint(locale)}
-                </SupportingText>
-            </Field>
+                            {isPresent(own.leadingIcon) ? (
+                                <LeadingIcon
+                                    mirror={own.mirrorLeadingIcon}
+                                    {...slot("leadingIcon")}
+                                >
+                                    {own.leadingIcon}
+                                </LeadingIcon>
+                            ) : null}
+                            {isPresent(own.prefixText) ? (
+                                <PrefixText {...slot("prefixText")}>
+                                    {own.prefixText}
+                                </PrefixText>
+                            ) : null}
+                            <Input
+                                index={index}
+                                {...slot("input")}
+                                segmentProps={slot("segment")}
+                            />
+                            {isPresent(own.suffixText) ? (
+                                <SuffixText {...slot("suffixText")}>
+                                    {own.suffixText}
+                                </SuffixText>
+                            ) : null}
+                            <Label {...slot("label")}>{fieldLabel}</Label>
+                            {isPresent(own.trailingIcon) ? (
+                                <TrailingIcon
+                                    mirror={own.mirrorTrailingIcon}
+                                    {...slot("trailingIcon")}
+                                >
+                                    {own.trailingIcon}
+                                </TrailingIcon>
+                            ) : null}
+                        </Container>
+                        <SupportingText {...slot("supportingText")}>
+                            {isPresent(own.supportingText)
+                                ? own.supportingText
+                                : dateFormatHint(
+                                      locale,
+                                      own.granularity,
+                                      own.hourCycle,
+                                  )}
+                        </SupportingText>
+                    </Field>
+                );
+            })}
             <Actions {...slot("actions")}>
                 <CancelTrigger
                     {...own.cancelButtonProps}

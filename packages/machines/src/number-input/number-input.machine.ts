@@ -191,21 +191,40 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
 
     context({ prop, bindable }) {
         return {
-            value: bindable<string>(() => ({
-                defaultValue: prop("defaultValue") ?? "",
-                value: prop("value"),
-                onChange(next) {
-                    const num = parseNumber(
-                        next,
+            value: bindable<string>(() => {
+                const rawDefault = prop("defaultValue") ?? "";
+                const formatOptions = prop("formatOptions");
+                let formattedDefault = rawDefault;
+                if (rawDefault !== "" && formatOptions) {
+                    const parsed = parseNumber(
+                        rawDefault,
                         prop("locale"),
-                        prop("formatOptions"),
+                        formatOptions,
                     );
-                    prop("onValueChange")?.({
-                        value: next,
-                        valueAsNumber: num,
-                    });
-                },
-            })),
+                    if (!Number.isNaN(parsed)) {
+                        formattedDefault = formatNumber(
+                            parsed,
+                            prop("locale"),
+                            formatOptions,
+                        );
+                    }
+                }
+                return {
+                    defaultValue: formattedDefault,
+                    value: prop("value"),
+                    onChange(next) {
+                        const num = parseNumber(
+                            next,
+                            prop("locale"),
+                            prop("formatOptions"),
+                        );
+                        prop("onValueChange")?.({
+                            value: next,
+                            valueAsNumber: num,
+                        });
+                    },
+                };
+            }),
             hint: bindable<"increment" | "decrement" | null>(() => ({
                 defaultValue: null,
             })),

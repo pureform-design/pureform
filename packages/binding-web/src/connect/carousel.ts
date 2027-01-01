@@ -575,11 +575,19 @@ export function connectCarouselWeb(
                 display: "flex",
                 flexDirection: isHorizontal ? "row" : "column",
                 scrollbarWidth: "none",
+                ...(api.allowMouseDrag
+                    ? {
+                          cursor: api.isDragging ? "grabbing" : "grab",
+                          userSelect: api.isDragging ? "none" : undefined,
+                      }
+                    : {}),
                 ...(api.spacing !== undefined ? { gap: api.spacing } : {}),
                 ...(isHorizontal
                     ? {
                           overflowX: "auto",
-                          scrollSnapType: `x ${snapType}`,
+                          scrollSnapType: api.isDragging
+                              ? "none"
+                              : `x ${snapType}`,
                           ...(api.padding !== undefined
                               ? {
                                     paddingInline: api.padding,
@@ -589,7 +597,9 @@ export function connectCarouselWeb(
                       }
                     : {
                           overflowY: "auto",
-                          scrollSnapType: `y ${snapType}`,
+                          scrollSnapType: api.isDragging
+                              ? "none"
+                              : `y ${snapType}`,
                           ...(api.padding !== undefined
                               ? {
                                     paddingBlock: api.padding,
@@ -675,7 +685,11 @@ export function connectCarouselWeb(
                         event.key,
                         items.indexOf(item as HTMLElement),
                         items.length,
-                        { rtl: api.dir === "rtl" },
+                        {
+                            vertical: !isHorizontal,
+                            rtl: api.dir === "rtl",
+                            loop: service.prop("loop"),
+                        },
                     );
                     if (next === undefined) return;
                     event.preventDefault();
@@ -715,6 +729,8 @@ export function connectCarouselWeb(
                     drag.scrollStart = isHorizontal
                         ? group.scrollLeft
                         : group.scrollTop;
+                    group.style.scrollSnapType = "none";
+                    group.style.userSelect = "none";
                     group.setPointerCapture?.(event.pointerId);
                     api.startDrag();
                 },
@@ -735,13 +751,20 @@ export function connectCarouselWeb(
                     if (drag.pointerId !== event.pointerId) return;
                     const group = event.currentTarget as HTMLElement | null;
                     drag.pointerId = null;
+                    if (group) {
+                        group.style.scrollSnapType = "";
+                        group.style.userSelect = "";
+                    }
                     group?.releasePointerCapture?.(event.pointerId);
                     const landed = nearestGroupIndex(
                         group,
                         api.orientation,
                         api.dir,
                     );
-                    if (landed !== undefined) drag.lastSyncedPage = landed;
+                    if (landed !== undefined) {
+                        drag.lastSyncedPage = landed;
+                        programmaticScroll(group, landed, api.reducedMotion);
+                    }
                     api.endDrag(landed);
                     if (landed !== undefined) restoreIfRejected(group, landed);
                 },
@@ -749,13 +772,20 @@ export function connectCarouselWeb(
                     if (drag.pointerId !== event.pointerId) return;
                     const group = event.currentTarget as HTMLElement | null;
                     drag.pointerId = null;
+                    if (group) {
+                        group.style.scrollSnapType = "";
+                        group.style.userSelect = "";
+                    }
                     group?.releasePointerCapture?.(event.pointerId);
                     const landed = nearestGroupIndex(
                         group,
                         api.orientation,
                         api.dir,
                     );
-                    if (landed !== undefined) drag.lastSyncedPage = landed;
+                    if (landed !== undefined) {
+                        drag.lastSyncedPage = landed;
+                        programmaticScroll(group, landed, api.reducedMotion);
+                    }
                     api.endDrag(landed);
                     if (landed !== undefined) restoreIfRejected(group, landed);
                 },

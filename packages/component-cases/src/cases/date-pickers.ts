@@ -58,7 +58,17 @@ export const datePicker: ComponentCase = {
             selectionMode: "range",
             defaultValue: ["2026-02-10", "2026-02-13"],
         },
-        "mode toggle": { defaultOpen: true, onModeToggle: () => {} },
+        "fixed weeks": {
+            defaultOpen: true,
+            fixedWeeks: true,
+        },
+        "two months": {
+            defaultOpen: true,
+            numOfMonths: 2,
+            selectionMode: "range",
+            defaultValue: ["2026-02-10", "2026-02-18"],
+        },
+        "mode toggle": { defaultOpen: true, allowModeToggle: true },
     },
     state: {
         prop: "open",
@@ -212,10 +222,26 @@ export const dateInput: ComponentCase = {
     examples: {
         empty: {},
         typed: { defaultValue: DATE },
+        range: {
+            selectionMode: "range",
+            label: undefined,
+            defaultValue: ["2026-02-10", "2026-02-18"],
+        },
         filled: { variant: "filled", defaultValue: DATE },
         "secondary color": { focusColor: "secondary", defaultValue: DATE },
         error: { error: "Pick a weekday" },
         "day first": { locale: "en-GB", defaultValue: DATE },
+        "with time (12h)": {
+            granularity: "minute",
+            hourCycle: 12,
+            defaultValue: DATE,
+        },
+        "with seconds (24h)": {
+            granularity: "second",
+            hourCycle: 24,
+            shouldForceLeadingZeros: true,
+            defaultValue: DATE,
+        },
         "icons and affixes": {
             leadingIcon: "→",
             trailingIcon: "→",
@@ -226,7 +252,6 @@ export const dateInput: ComponentCase = {
             defaultValue: DATE,
         },
     },
-    opened: { "mode toggle": { onModeToggle: () => {} } },
     keyboard: {
         focusable: segment(0),
         keys: [{ key: "{Enter}", does: "nothing" }],

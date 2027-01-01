@@ -74,6 +74,22 @@ const exportName = (name: string) => {
     return /^[0-9]/.test(id) ? `Story${id}` : id;
 };
 
+/** Serializes a story definition to JS source, preserving function props (such as `onModeToggle`
+ *  or `action.onClick`) that `JSON.stringify` would silently drop. */
+const serializeValue = (value: unknown): string => {
+    if (typeof value === "function") return "() => {}";
+    if (Array.isArray(value)) {
+        return `[${value.map((v) => (v === undefined ? "null" : serializeValue(v))).join(",")}]`;
+    }
+    if (value !== null && typeof value === "object") {
+        const entries = Object.entries(value)
+            .filter(([, v]) => v !== undefined)
+            .map(([k, v]) => `${JSON.stringify(k)}:${serializeValue(v)}`);
+        return `{${entries.join(",")}}`;
+    }
+    return JSON.stringify(value);
+};
+
 /** A key's story name: `{Enter}` is `Enter`, `" "` is `Space`. */
 const keyName = (key: string) =>
     key === " "
@@ -291,7 +307,7 @@ const generate = async () => {
             const tags = Array.isArray(base["tags"])
                 ? `\n    tags: ${JSON.stringify(base["tags"])},`
                 : "";
-            return `export const ${id} = {\n    ...stories.story(${JSON.stringify(id)}, ${JSON.stringify(base)}${play ? `, ${play}` : ""}),${tags}\n} satisfies StoryObj;`;
+            return `export const ${id} = {\n    ...stories.story(${JSON.stringify(id)}, ${serializeValue(base)}${play ? `, ${play}` : ""}),${tags}\n} satisfies StoryObj;`;
         };
         const stories = [
             // The case's `props`, and the same pinned to each scheme, with the state's play.

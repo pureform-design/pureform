@@ -73,6 +73,7 @@ export const COMPONENT_USAGE = {
     "date-picker": {
         entries: {
             datePicker: {},
+            dateInput: {},
             calendarCell: {},
             scrim: {},
             button: {},
@@ -127,7 +128,13 @@ export const COMPONENT_USAGE = {
     },
     carousel: { entries: { carousel: same("layout"), ripple: {} } },
     accordion: { entries: { accordion: same("density"), ripple: {} } },
-    tree: { entries: { tree: same("density", "selectedColor"), ripple: {} } },
+    tree: {
+        entries: {
+            tree: same("density", "selectedColor"),
+            checkbox: {},
+            ripple: {},
+        },
+    },
     checkbox: { entries: { checkbox: same("color", "density"), ripple: {} } },
     // `toggle` follows `selected`.
     chip: {

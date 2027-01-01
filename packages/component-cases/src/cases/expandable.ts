@@ -155,6 +155,14 @@ export const treeCase: ComponentCase = {
             density: "compact",
             defaultSelectedValue: ["readme"],
         },
+        "with checkboxes": {
+            defaultExpandedValue: ["src"],
+            defaultCheckedValue: ["index"],
+        },
+        renamable: {
+            defaultExpandedValue: ["src"],
+            canRename: true,
+        },
     },
     state: {
         prop: "expandedValue",

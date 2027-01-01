@@ -144,7 +144,7 @@ function Root(props: CarouselRootProps): ReactNode {
     const [ratios, setRatios] = useState<
         Readonly<Record<number, number | undefined>>
     >({});
-    const { layout, itemWidth, slideCount } = props;
+    const { layout, itemWidth, slideCount, slidesPerPage } = props;
     const sizes = useMemo(
         () =>
             metrics &&
@@ -153,6 +153,7 @@ function Root(props: CarouselRootProps): ReactNode {
                     layout,
                     count: slideCount,
                     itemWidth,
+                    slidesPerPage,
                     aspectRatios: Array.from(
                         { length: slideCount },
                         (_, index) => ratios[index],
@@ -160,7 +161,7 @@ function Root(props: CarouselRootProps): ReactNode {
                 },
                 metrics,
             ),
-        [metrics, ratios, layout, itemWidth, slideCount],
+        [metrics, ratios, layout, itemWidth, slideCount, slidesPerPage],
     );
     const setAspectRatio = useCallback(
         (index: number, ratio: number | undefined) =>
@@ -238,6 +239,7 @@ function Item({
             {scope.render("item", {
                 element: "div",
                 machine: withStyle(api.getItemProps({ index }), {
+                    ...(slot === undefined ? {} : { flex: "0 0 auto" }),
                     width: slot === undefined ? initial : px(slot),
                 }),
                 unstyled,

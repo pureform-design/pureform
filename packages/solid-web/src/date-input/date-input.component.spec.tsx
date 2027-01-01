@@ -162,6 +162,14 @@ describe("DateInput, ready-made", () => {
             />
         ));
         await settle();
+        expect(
+            document.querySelectorAll(`[data-testid="${ids.field}"]`),
+        ).toHaveLength(2);
+        expect(
+            [...document.querySelectorAll(`[data-testid="${ids.label}"]`)].map(
+                (el) => el.textContent,
+            ),
+        ).toEqual(["Start date", "End date"]);
         const spinbuttons = () =>
             segments().filter(
                 (segment) => segment.getAttribute("role") === "spinbutton",

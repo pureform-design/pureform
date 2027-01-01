@@ -72,6 +72,7 @@ export interface NumberFieldProps
             | "max"
             | "step"
             | "allowOverflow"
+            | "allowMouseWheel"
             | "spinOnPress"
             | "locale"
             | "formatOptions"
@@ -293,6 +294,23 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                     onBlur={slot.on("input", "onBlur", () =>
                         service.send({ type: "INPUT.BLUR" }),
                     )}
+                    {...(WEB && props.allowMouseWheel
+                        ? ({
+                              onWheel: (event: {
+                                  deltaY: number;
+                                  preventDefault: () => void;
+                              }) => {
+                                  if (!focused || !editable) return;
+                                  event.preventDefault();
+                                  service.send({
+                                      type:
+                                          event.deltaY < 0
+                                              ? "INPUT.INCREMENT"
+                                              : "INPUT.DECREMENT",
+                                  });
+                              },
+                          } as object)
+                        : {})}
                     editable={editable || (WEB && !!props.disabled)}
                     {...(WEB && props.disabled
                         ? ({ disabled: true } as object)

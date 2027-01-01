@@ -10,9 +10,62 @@ import { transformTiming } from "./slide";
 export const monthIndex = (year: number, month: number): number =>
     year * 12 + month;
 
-// The slide and height animations running on each page, to stop when another starts.
+// The slide, height, and size animations running on each element, to stop when another starts.
 const running = new WeakMap<Element, Animation>();
 const runningHeight = new WeakMap<Element, Animation>();
+const runningSize = new WeakMap<Element, Animation>();
+
+export interface ElementSize {
+    readonly width: number;
+    readonly height: number;
+}
+
+/** Animates `element`'s width and/or height from `from` to its current natural layout size over
+ *  the `transform` transition its style declares. Stops any in-flight size animation and resumes
+ *  from the current visual box. Does nothing under reduced motion or without Web Animations. */
+export const animateSize = (
+    element: HTMLElement,
+    from?: ElementSize,
+): ElementSize | undefined => {
+    if (typeof element.animate !== "function") return undefined;
+    const start = runningSize.has(element)
+        ? element.getBoundingClientRect()
+        : from;
+    runningSize.get(element)?.cancel();
+    runningSize.delete(element);
+    const to = element.getBoundingClientRect();
+    const next: ElementSize | undefined =
+        to.width > 0 && to.height > 0
+            ? { width: to.width, height: to.height }
+            : undefined;
+    if (!start || !next) return next;
+    const widthChanged = Math.abs(start.width - next.width) > 0.5;
+    const heightChanged = Math.abs(start.height - next.height) > 0.5;
+    if (!widthChanged && !heightChanged) return next;
+    const timing = transformTiming(getComputedStyle(element));
+    if (!timing) return next;
+    const fromFrame: Keyframe = { overflow: "hidden" };
+    const toFrame: Keyframe = { overflow: "hidden" };
+    if (widthChanged) {
+        fromFrame.width = `${start.width}px`;
+        toFrame.width = `${next.width}px`;
+    }
+    if (heightChanged) {
+        fromFrame.height = `${start.height}px`;
+        toFrame.height = `${next.height}px`;
+    }
+    const animation = element.animate([fromFrame, toFrame], {
+        ...timing,
+        fill: "backwards",
+    });
+    runningSize.set(element, animation);
+    const forget = () => {
+        if (runningSize.get(element) === animation) runningSize.delete(element);
+    };
+    animation.addEventListener("finish", forget);
+    animation.addEventListener("cancel", forget);
+    return next;
+};
 
 /** Slides `element` in from `distance` pixels toward the end (a later page, `1`) or the start
  *  (an earlier one, `-1`) of the line, the ends swapped under right to left, over the `transform`

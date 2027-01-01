@@ -3,7 +3,9 @@ export { connect, connect as createApi } from "./date-input.api";
 export {
     computeSegments,
     createDateFormatter,
+    formatValueAsString,
     machine,
+    parse,
     resolveHourCycle,
     shouldAutoAdvance,
 } from "./date-input.machine";

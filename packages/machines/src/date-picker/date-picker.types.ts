@@ -250,6 +250,7 @@ export type DatePickerContext = {
     view: DateView;
     value: readonly DateValue[];
     focusedValue: DateValue;
+    startValue: DateValue;
     hoveredValue: DateValue | null;
     inputValue: string;
     inputValues: readonly string[];

@@ -1,6 +1,9 @@
 import {
     CalendarDate,
     CalendarDateTime,
+    parseDate,
+    parseDateTime,
+    parseZonedDateTime,
     toZoned,
     type ZonedDateTime,
 } from "@internationalized/date";
@@ -93,6 +96,12 @@ const isDateAllowed = (
     if (max && date.compare(max) > 0) return false;
     if (isDateUnavailable?.(date)) return false;
     return true;
+};
+
+export const parse = (value: string): DateValue => {
+    if (value.includes("[")) return parseZonedDateTime(value);
+    if (value.includes("T")) return parseDateTime(value);
+    return parseDate(value);
 };
 
 export const formatValueAsString = (value: DateValue | undefined): string => {

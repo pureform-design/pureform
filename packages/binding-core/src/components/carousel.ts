@@ -57,6 +57,14 @@ export interface CarouselBehaviorProps extends Controllable<"page", number> {
     readonly itemWidth?: number | undefined;
     /** Whether a mouse can drag the row. @default false @control */
     readonly allowMouseDrag?: boolean | undefined;
+    /** Number of slides visible per page. @default 1 @control */
+    readonly slidesPerPage?: number | undefined;
+    /** Number of slides to advance per step (`"auto"` matches `slidesPerPage`). */
+    readonly slidesPerMove?: number | "auto" | undefined;
+    /** Whether navigation wraps around from the last slide to the first. @default false @control */
+    readonly loop?: boolean | undefined;
+    /** Auto-advance slides (`true` uses the default delay, or pass `{ delay }`). */
+    readonly autoplay?: boolean | { readonly delay: number } | undefined;
     /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
@@ -76,6 +84,10 @@ export const CAROUSEL_ROOT_PROPS = [
     "tokens",
     "itemWidth",
     "allowMouseDrag",
+    "slidesPerPage",
+    "slidesPerMove",
+    "loop",
+    "autoplay",
     "id",
     "page",
     "defaultPage",
@@ -132,6 +144,8 @@ export interface CarouselLayoutOptions {
     readonly layout?: unknown;
     readonly count: number;
     readonly itemWidth?: number | undefined;
+    /** Number of slides visible per page; when > 1, each slide fills an equal fraction of the viewport. */
+    readonly slidesPerPage?: number | undefined;
     /** Each item's width over height, for `multiAspect`. */
     readonly aspectRatios?: readonly (number | undefined)[] | undefined;
 }
@@ -243,6 +257,14 @@ export const carouselItemSizes = (
     const { viewport, gap, height, scroll } = metrics;
     const itemWidth = options.itemWidth ?? CAROUSEL_SIZES.itemWidth;
     const indices = Array.from({ length: options.count }, (_, index) => index);
+    if (options.slidesPerPage !== undefined && options.slidesPerPage > 1) {
+        const slot = Math.max(
+            (viewport - gap * (options.slidesPerPage - 1)) /
+                options.slidesPerPage,
+            0,
+        );
+        return indices.map(() => ({ slot, mask: slot, offset: 0 }));
+    }
     if (layout === "fullScreen") {
         return indices.map(() => ({
             slot: viewport,

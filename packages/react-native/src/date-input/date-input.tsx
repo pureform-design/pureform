@@ -20,7 +20,7 @@ import type {
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as dateInput from "@pureform/machines/date-input";
-import { parse, toISO } from "@pureform/machines/date-picker";
+import { toISO } from "@pureform/machines/date-picker";
 import { useTokens } from "@pureform/rn-adapter/react";
 import type { Selection } from "@pureform/styling";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -47,7 +47,7 @@ const parseDates = (
     const result: dateInput.DateValue[] = [];
     for (const value of values) {
         try {
-            result.push(parse(value));
+            result.push(dateInput.parse(value));
         } catch {
             // Ignore unparseable ISO strings.
         }
@@ -60,7 +60,7 @@ const parseSingle = (
 ): dateInput.DateValue | undefined => {
     if (!value) return undefined;
     try {
-        return parse(value);
+        return dateInput.parse(value);
     } catch {
         return undefined;
     }
@@ -159,8 +159,10 @@ function Segment({ inputRef, ...options }: SegmentOptions): ReactNode {
                     options.onFocus(false);
                 })}
                 editable={!options.disabled && !options.readOnly}
-                inputMode="numeric"
-                keyboardType="number-pad"
+                inputMode={options.kind === "dayPeriod" ? "text" : "numeric"}
+                keyboardType={
+                    options.kind === "dayPeriod" ? "default" : "number-pad"
+                }
                 placeholder={options.placeholder}
                 // In the segment's own color, as the web's: the focused empty segment's
                 // placeholder reads on the focus color.
@@ -170,13 +172,26 @@ function Segment({ inputRef, ...options }: SegmentOptions): ReactNode {
                 }
                 role="spinbutton"
                 aria-label={SEGMENT_LABEL[options.kind]}
-                aria-valuemin={1}
+                aria-valuemin={
+                    options.kind === "minute" || options.kind === "second"
+                        ? 0
+                        : options.kind === "hour"
+                          ? 0
+                          : 1
+                }
                 aria-valuemax={
                     options.kind === "month"
                         ? 12
                         : options.kind === "day"
                           ? 31
-                          : 9999
+                          : options.kind === "hour"
+                            ? 23
+                            : options.kind === "minute" ||
+                                options.kind === "second"
+                              ? 59
+                              : options.kind === "dayPeriod"
+                                ? 1
+                                : 9999
                 }
                 {...(value === undefined
                     ? { "aria-valuetext": "Empty" }
@@ -294,6 +309,18 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         id: generatedId,
         dir,
         locale,
+        ...(props.selectionMode !== undefined
+            ? { selectionMode: props.selectionMode }
+            : {}),
+        ...(props.granularity !== undefined
+            ? { granularity: props.granularity }
+            : {}),
+        ...(props.hourCycle !== undefined
+            ? { hourCycle: props.hourCycle }
+            : {}),
+        ...(props.shouldForceLeadingZeros !== undefined
+            ? { shouldForceLeadingZeros: props.shouldForceLeadingZeros }
+            : {}),
         ...(controlledValue !== undefined ? { value: controlledValue } : {}),
         ...(defaultValue !== undefined ? { defaultValue } : {}),
         ...(min !== undefined ? { min } : {}),
@@ -348,13 +375,9 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const focused = service.state.matches("focused");
     const activeSegment = service.context.get("activeSegment");
     const digitBuffer = service.context.get("digitBuffer");
-    const segments = api.getSegments();
-    const order = segments.flatMap((segment) =>
-        segment.type === "literal" || segment.type === "timeZoneName"
-            ? []
-            : [segment.type],
-    );
-    const inputs = useRef(new Map<dateInput.EditableSegmentType, Focusable>());
+    const isRange = props.selectionMode === "range";
+    const indexes = isRange ? ([0, 1] as const) : ([0] as const);
+    const inputs = useRef(new Map<string, Focusable>());
     const invalid = props.error !== undefined || !!props.invalid;
     const {
         styles: s,
@@ -382,11 +405,18 @@ function DateInputImpl(props: DateInputProps): ReactNode {
     const id = (part: DateInputPart) =>
         partId(dateInputAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    const focusAt = (kind: dateInput.EditableSegmentType, step: number) => {
+    const focusAt = (
+        groupIndex: number,
+        order: readonly dateInput.EditableSegmentType[],
+        kind: dateInput.EditableSegmentType,
+        step: number,
+    ) => {
         const next = order[order.indexOf(kind) + step];
-        if (next) inputs.current.get(next)?.focus();
+        if (next) inputs.current.get(`${groupIndex}:${next}`)?.focus();
     };
     const onKey = (
+        groupIndex: number,
+        order: readonly dateInput.EditableSegmentType[],
         segment: dateInput.DateSegment,
         kind: dateInput.EditableSegmentType,
         shown: string,
@@ -398,26 +428,31 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                     if (!props.disabled && !props.readOnly) {
                         service.send({
                             type: "SEGMENT.CLEAR",
-                            index: 0,
+                            index: groupIndex,
                             segmentType: kind,
                         });
                     }
                     return true;
                 }
-                focusAt(kind, -1);
+                focusAt(groupIndex, order, kind, -1);
                 return true;
             case "Delete":
                 if (shown !== "" && !props.disabled && !props.readOnly) {
                     service.send({
                         type: "SEGMENT.CLEAR",
-                        index: 0,
+                        index: groupIndex,
                         segmentType: kind,
                     });
                 }
                 return true;
             case "ArrowRight":
             case "ArrowLeft":
-                focusAt(kind, (key === "ArrowRight") !== rtl ? 1 : -1);
+                focusAt(
+                    groupIndex,
+                    order,
+                    kind,
+                    (key === "ArrowRight") !== rtl ? 1 : -1,
+                );
                 return true;
             case "ArrowUp":
             case "ArrowDown":
@@ -425,14 +460,14 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                 if (segment.isPlaceholder && kind !== "year") {
                     service.send({
                         type: "SEGMENT.SET_BOUND",
-                        index: 0,
+                        index: groupIndex,
                         segmentType: kind,
                         bound: key === "ArrowUp" ? "min" : "max",
                     });
                 } else {
                     service.send({
                         type: "SEGMENT.STEP",
-                        index: 0,
+                        index: groupIndex,
                         segmentType: kind,
                         delta: key === "ArrowUp" ? 1 : -1,
                     });
@@ -441,7 +476,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         }
         return false;
     };
-    const hint = dateFormatHint(locale);
+    const hint = dateFormatHint(locale, props.granularity, props.hourCycle);
     const selection = dateInputSelection({
         ...props,
         leadingIcon: isPresent(props.leadingIcon),
@@ -513,7 +548,10 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                     style={slot.style("selectedDate", s.selectedDate)}
                     testID={id("selectedDate")}
                 >
-                    {selectedDateText(value, locale) ??
+                    {selectedDateText(value, locale, {
+                        granularity: props.granularity,
+                        hourCycle: props.hourCycle,
+                    }) ??
                         props.placeholder ??
                         "Enter date"}
                 </v.selectedDate.Text>
@@ -538,159 +576,216 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                 style={slot.style("divider", s.divider)}
                 testID={id("divider")}
             />
-            <v.field.View
-                {...slot.props("field")}
-                style={slot.style("field", s.field)}
-                testID={id("field")}
-            >
-                <v.container.View
-                    {...slot.props("container")}
-                    style={slot.style("container", s.container)}
-                    testID={id("container")}
-                >
-                    {icon("leadingIcon", props.leadingIcon)}
-                    {affix("prefixText", props.prefixText)}
-                    <v.input.View
-                        {...slot.props("input")}
-                        role="group"
-                        aria-label={label}
-                        style={slot.style("input", s.input)}
-                        testID={id("input")}
+            {indexes.map((groupIndex) => {
+                const groupSegments = api.getSegments({ index: groupIndex });
+                const order = groupSegments.flatMap((segment) =>
+                    segment.type === "literal" ||
+                    segment.type === "timeZoneName"
+                        ? []
+                        : [segment.type],
+                );
+                const fieldLabel = isRange
+                    ? groupIndex === 0
+                        ? (props.label ?? "Start date")
+                        : "End date"
+                    : (props.label ?? "Date");
+                const ariaLabel =
+                    typeof fieldLabel === "string" ? fieldLabel : label;
+                return (
+                    <v.field.View
+                        key={groupIndex}
+                        {...slot.props("field")}
+                        style={slot.style(
+                            "field",
+                            groupIndex > 0
+                                ? [s.field, { paddingTop: 0 }]
+                                : s.field,
+                        )}
+                        testID={id("field")}
                     >
-                        {segments.map((segment, index) => {
-                            if (
-                                segment.type === "literal" ||
-                                segment.type === "timeZoneName"
-                            ) {
-                                return (
-                                    <Separator
-                                        key={index}
-                                        selection={selection}
-                                        invalid={invalid}
-                                        disabled={props.disabled ?? false}
-                                        readOnly={props.readOnly ?? false}
-                                        text={segment.text}
-                                    />
-                                );
-                            }
-                            const kind = segment.type;
-                            const length = kind === "year" ? 4 : 2;
-                            const shown =
-                                activeSegment === `0:${kind}` &&
-                                digitBuffer !== ""
-                                    ? digitBuffer
-                                    : segment.isPlaceholder
-                                      ? ""
-                                      : String(segment.value).padStart(
-                                            length,
-                                            "0",
+                        <v.container.View
+                            {...slot.props("container")}
+                            style={slot.style("container", s.container)}
+                            testID={id("container")}
+                        >
+                            {icon("leadingIcon", props.leadingIcon)}
+                            {affix("prefixText", props.prefixText)}
+                            <v.input.View
+                                {...slot.props("input")}
+                                role="group"
+                                aria-label={ariaLabel}
+                                style={slot.style("input", s.input)}
+                                testID={id("input")}
+                            >
+                                {groupSegments.map((segment, index) => {
+                                    if (
+                                        segment.type === "literal" ||
+                                        segment.type === "timeZoneName"
+                                    ) {
+                                        return (
+                                            <Separator
+                                                key={index}
+                                                selection={selection}
+                                                invalid={invalid}
+                                                disabled={
+                                                    props.disabled ?? false
+                                                }
+                                                readOnly={
+                                                    props.readOnly ?? false
+                                                }
+                                                text={segment.text}
+                                            />
                                         );
-                            return (
-                                <Segment
-                                    key={kind}
-                                    kind={kind}
-                                    placeholder={segment.placeholder}
-                                    length={length}
-                                    text={shown}
-                                    selection={selection}
-                                    invalid={invalid}
-                                    disabled={props.disabled ?? false}
-                                    readOnly={props.readOnly ?? false}
-                                    testID={id("segment")}
-                                    slot={slot}
-                                    inputRef={(input) => {
-                                        if (input)
-                                            inputs.current.set(kind, input);
-                                        else inputs.current.delete(kind);
-                                    }}
-                                    onText={(nextText) => {
-                                        if (nextText === "") {
-                                            service.send({
-                                                type: "SEGMENT.CLEAR",
-                                                index: 0,
-                                                segmentType: kind,
-                                            });
-                                            return;
-                                        }
-                                        const raw = nextText.startsWith(shown)
-                                            ? nextText.slice(shown.length)
-                                            : nextText;
-                                        const added = raw.replace(/\D/g, "");
-                                        if (added === "") return;
-                                        if (
-                                            shown !== "" &&
-                                            !nextText.startsWith(shown)
-                                        ) {
-                                            service.send({
-                                                type: "SEGMENT.CLEAR",
-                                                index: 0,
-                                                segmentType: kind,
-                                            });
-                                        }
-                                        for (const digit of added) {
-                                            service.send({
-                                                type: "SEGMENT.TYPE_DIGIT",
-                                                index: 0,
-                                                segmentType: kind,
-                                                digit,
-                                            });
-                                        }
-                                        const buffer =
-                                            service.context.get("digitBuffer");
-                                        const partial =
-                                            service.context.get(
-                                                "partials",
-                                            )[0] ?? {};
-                                        if (
-                                            dateInput.shouldAutoAdvance(
-                                                kind,
-                                                buffer,
-                                                partial,
-                                            )
-                                        ) {
-                                            focusAt(kind, 1);
-                                        }
-                                    }}
-                                    onKey={(key) =>
-                                        onKey(segment, kind, shown, key)
                                     }
-                                    onFocus={(isFocused) => {
-                                        if (isFocused) {
-                                            service.send({
-                                                type: "SEGMENT.FOCUS",
-                                                index: 0,
-                                                segmentType: kind,
-                                            });
-                                        } else {
-                                            service.send({
-                                                type: "SEGMENT.BLUR",
-                                            });
-                                        }
-                                    }}
-                                />
-                            );
-                        })}
-                    </v.input.View>
-                    {affix("suffixText", props.suffixText)}
-                    <v.label.Text
-                        {...slot.props("label")}
-                        selectable={false}
-                        pointerEvents="none"
-                        style={slot.style("label", s.label)}
-                        testID={id("label")}
-                    >
-                        {props.label ?? "Date"}
-                    </v.label.Text>
-                    {icon("trailingIcon", props.trailingIcon)}
-                </v.container.View>
-                <v.supportingText.Text
-                    {...slot.props("supportingText")}
-                    style={slot.style("supportingText", s.supportingText)}
-                    testID={id("supportingText")}
-                >
-                    {props.error ?? props.supportingText ?? hint}
-                </v.supportingText.Text>
-            </v.field.View>
+                                    const kind = segment.type;
+                                    const length = kind === "year" ? 4 : 2;
+                                    const shown =
+                                        activeSegment ===
+                                            `${groupIndex}:${kind}` &&
+                                        digitBuffer !== ""
+                                            ? digitBuffer
+                                            : segment.isPlaceholder
+                                              ? ""
+                                              : String(segment.value).padStart(
+                                                    length,
+                                                    "0",
+                                                );
+                                    return (
+                                        <Segment
+                                            key={kind}
+                                            kind={kind}
+                                            placeholder={segment.placeholder}
+                                            length={length}
+                                            text={shown}
+                                            selection={selection}
+                                            invalid={invalid}
+                                            disabled={props.disabled ?? false}
+                                            readOnly={props.readOnly ?? false}
+                                            testID={id("segment")}
+                                            slot={slot}
+                                            inputRef={(input) => {
+                                                const key = `${groupIndex}:${kind}`;
+                                                if (input)
+                                                    inputs.current.set(
+                                                        key,
+                                                        input,
+                                                    );
+                                                else inputs.current.delete(key);
+                                            }}
+                                            onText={(nextText) => {
+                                                if (nextText === "") {
+                                                    service.send({
+                                                        type: "SEGMENT.CLEAR",
+                                                        index: groupIndex,
+                                                        segmentType: kind,
+                                                    });
+                                                    return;
+                                                }
+                                                const raw = nextText.startsWith(
+                                                    shown,
+                                                )
+                                                    ? nextText.slice(
+                                                          shown.length,
+                                                      )
+                                                    : nextText;
+                                                const added = raw.replace(
+                                                    /\D/g,
+                                                    "",
+                                                );
+                                                if (added === "") return;
+                                                if (
+                                                    shown !== "" &&
+                                                    !nextText.startsWith(shown)
+                                                ) {
+                                                    service.send({
+                                                        type: "SEGMENT.CLEAR",
+                                                        index: groupIndex,
+                                                        segmentType: kind,
+                                                    });
+                                                }
+                                                for (const digit of added) {
+                                                    service.send({
+                                                        type: "SEGMENT.TYPE_DIGIT",
+                                                        index: groupIndex,
+                                                        segmentType: kind,
+                                                        digit,
+                                                    });
+                                                }
+                                                const buffer =
+                                                    service.context.get(
+                                                        "digitBuffer",
+                                                    );
+                                                const partial =
+                                                    service.context.get(
+                                                        "partials",
+                                                    )[groupIndex] ?? {};
+                                                if (
+                                                    dateInput.shouldAutoAdvance(
+                                                        kind,
+                                                        buffer,
+                                                        partial,
+                                                    )
+                                                ) {
+                                                    focusAt(
+                                                        groupIndex,
+                                                        order,
+                                                        kind,
+                                                        1,
+                                                    );
+                                                }
+                                            }}
+                                            onKey={(key) =>
+                                                onKey(
+                                                    groupIndex,
+                                                    order,
+                                                    segment,
+                                                    kind,
+                                                    shown,
+                                                    key,
+                                                )
+                                            }
+                                            onFocus={(isFocused) => {
+                                                if (isFocused) {
+                                                    service.send({
+                                                        type: "SEGMENT.FOCUS",
+                                                        index: groupIndex,
+                                                        segmentType: kind,
+                                                    });
+                                                } else {
+                                                    service.send({
+                                                        type: "SEGMENT.BLUR",
+                                                    });
+                                                }
+                                            }}
+                                        />
+                                    );
+                                })}
+                            </v.input.View>
+                            {affix("suffixText", props.suffixText)}
+                            <v.label.Text
+                                {...slot.props("label")}
+                                selectable={false}
+                                pointerEvents="none"
+                                style={slot.style("label", s.label)}
+                                testID={id("label")}
+                            >
+                                {fieldLabel}
+                            </v.label.Text>
+                            {icon("trailingIcon", props.trailingIcon)}
+                        </v.container.View>
+                        <v.supportingText.Text
+                            {...slot.props("supportingText")}
+                            style={slot.style(
+                                "supportingText",
+                                s.supportingText,
+                            )}
+                            testID={id("supportingText")}
+                        >
+                            {props.error ?? props.supportingText ?? hint}
+                        </v.supportingText.Text>
+                    </v.field.View>
+                );
+            })}
             <v.actions.View
                 {...slot.props("actions")}
                 style={slot.style("actions", s.actions)}

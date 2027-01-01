@@ -55,6 +55,13 @@ export const paginator: ComponentCase = {
             defaultPageSize: 5,
         },
         "no items": { count: 0, hidePageSize: false },
+        "compact siblings": {
+            hidePageSize: false,
+            showFirstLastButtons: true,
+            defaultPage: 5,
+            siblingCount: 1,
+            boundaryCount: 1,
+        },
         disabled: {
             disabled: true,
             hidePageSize: false,

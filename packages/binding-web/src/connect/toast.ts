@@ -42,6 +42,7 @@ function groupPlacementStyle(
         readonly top: string;
         readonly bottom: string;
     },
+    gap: number,
 ): Record<string, string | number> {
     const isTop = placement.startsWith("top");
     const isStart = placement.endsWith("start");
@@ -52,6 +53,7 @@ function groupPlacementStyle(
         position: "fixed",
         display: "flex",
         flexDirection: isTop ? "column" : "column-reverse",
+        gap: `${gap}px`,
         pointerEvents: "none",
     };
 
@@ -214,6 +216,7 @@ export function connectToastGroupWeb<T = unknown>(
                     api.placement,
                     api.dir,
                     api.store.attrs.offsets,
+                    api.store.attrs.gap,
                 ),
                 onPointerEnter() {
                     service.send({ type: "GROUP.POINTER_ENTER" });
@@ -325,7 +328,9 @@ export function connectToastWeb<T = unknown>(
 
     const isTop = api.placement.startsWith("top");
     const sign = isTop ? 1 : -1;
-    const y = api.stacked ? sign * api.index * 8 : sign * api.offset;
+    // Non-overlapping toasts are laid out by the flex column + gap on the group, so translating
+    // by `api.offset` as well would double the vertical spacing.
+    const y = api.stacked ? sign * api.index * 8 : 0;
     const scale = api.stacked ? Math.max(0.85, 1 - api.index * 0.05) : 1;
     const opacity = api.open ? 1 : 0;
 

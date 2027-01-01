@@ -154,6 +154,7 @@ function Root(props: CarouselRootProps): JSX.Element {
                 layout: props.layout,
                 count: props.slideCount,
                 itemWidth: props.itemWidth,
+                slidesPerPage: props.slidesPerPage,
                 aspectRatios: Array.from(
                     { length: props.slideCount },
                     (_, index) => aspect[index],
@@ -241,6 +242,7 @@ function Item(props: CarouselItemProps): JSX.Element {
                         ...item,
                         style: {
                             ...(item.style as object),
+                            ...(slot === undefined ? {} : { flex: "0 0 auto" }),
                             width: slot === undefined ? initial() : px(slot),
                         },
                     };

@@ -157,6 +157,30 @@ describe("text", () => {
         expect(selectedDateText(["2026-08-17", "2026-08-21"], "en-US")).toBe(
             "Aug 17 – Aug 21",
         );
+        expect(
+            selectedDateText(["2026-12-30T00:23:43"], "en-US", {
+                granularity: "second",
+                hourCycle: 12,
+            }),
+        ).toBe("Wed, Dec 30, 12:23:43 AM");
+        expect(
+            selectedDateText(["2026-12-30T14:30:00"], "en-US", {
+                granularity: "minute",
+                hourCycle: 24,
+            }),
+        ).toBe("Wed, Dec 30, 14:30");
+        expect(
+            selectedDateText(["2026-12-30T00:23:43"], "en-US", {
+                granularity: "day",
+            }),
+        ).toBe("Wed, Dec 30");
+        expect(
+            selectedDateText(["2026-12-30"], "en-US", {
+                granularity: "second",
+                hourCycle: 24,
+            }),
+        ).toBe("Wed, Dec 30");
+        expect(selectedDateText(["2026-12-30"], "en-US")).toBe("Wed, Dec 30");
         expect(selectedDateText([], "en-US")).toBeUndefined();
         expect(dateFormatHint("en-US")).toBe("mm/dd/yyyy");
         expect(dateFormatHint("en-GB")).toBe("dd/mm/yyyy");

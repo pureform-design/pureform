@@ -91,8 +91,11 @@ export function normalizeSolidProps<T extends Record<string, unknown>>(
             );
             continue;
         }
-        if (key.startsWith("aria-") && typeof value === "boolean") {
-            normalized[key] = String(value);
+        if (
+            (key.startsWith("aria-") || key === "spellCheck") &&
+            typeof value === "boolean"
+        ) {
+            normalized[SOLID_RENAMED[key] ?? key] = String(value);
             continue;
         }
         normalized[SOLID_RENAMED[key] ?? key] = value;

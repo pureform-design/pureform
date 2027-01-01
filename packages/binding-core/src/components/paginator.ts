@@ -78,6 +78,10 @@ export interface PaginatorBehaviorProps
     readonly hidePageSize?: boolean | undefined;
     /** Shows the first and last page buttons beside previous and next. @control */
     readonly showFirstLastButtons?: boolean | undefined;
+    /** Number of sibling pages displayed on each side of the current page. @default 1 @control */
+    readonly siblingCount?: number | undefined;
+    /** Number of boundary pages displayed at the start and end. @default 1 @control */
+    readonly boundaryCount?: number | undefined;
     /** Disables every control. @control */
     readonly disabled?: boolean | undefined;
     readonly translations?: PaginatorTranslations | undefined;
@@ -106,6 +110,8 @@ export const PAGINATOR_ROOT_PROPS = [
     "pageSizeOptions",
     "hidePageSize",
     "showFirstLastButtons",
+    "siblingCount",
+    "boundaryCount",
     "disabled",
     "translations",
     "id",

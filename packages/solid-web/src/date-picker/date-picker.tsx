@@ -23,16 +23,18 @@ import {
 import type {
     CalendarInstances,
     DatePickerContentProps,
+    DatePickerMode,
     DatePickerPart,
     DatePickerRootOwnProps,
     Unstyled,
 } from "@pureform/binding-core";
 import {
+    animateSize,
     connectDatePickerWeb,
     dateMachineProps,
     dialogPositionerLayout,
 } from "@pureform/binding-web";
-import type { DatePickerWebApi } from "@pureform/binding-web";
+import type { DatePickerWebApi, ElementSize } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -45,6 +47,7 @@ import {
     createMemo,
     createSignal,
     createUniqueId,
+    For,
     merge,
     omit,
     Show,
@@ -61,6 +64,7 @@ import type {
     CalendarTableProps,
 } from "../calendar-parts";
 import { useControllable } from "../controllable";
+import { DateInput } from "../date-input";
 import { dialogParts } from "../dialog-parts";
 import {
     ChevronEndIcon,
@@ -173,6 +177,8 @@ interface PickerContextValue {
     readonly picker: Accessor<DatePickerWebApi>;
     /** The dates chosen in the calendar, not yet confirmed. */
     readonly draft: Accessor<readonly string[]>;
+    readonly setDraft: (next: readonly string[]) => void;
+    readonly open: Accessor<boolean>;
     readonly locale: Accessor<string>;
     readonly yearBounds: CalendarContext["yearBounds"];
     readonly confirm: () => void;
@@ -251,6 +257,8 @@ function Picker(props: {
                 scope: scope as unknown as ComponentScope<Anatomy>,
                 picker,
                 draft,
+                setDraft,
+                open: () => dialog().open,
                 locale: () => pickerLocale(root),
                 yearBounds: () => ({ min: root.min, max: root.max }),
                 confirm,
@@ -477,82 +485,264 @@ function ReadyMadeContent(props: {
     readonly own: DatePickerProps;
     readonly slots: SlotPropsOf<PartName<Anatomy> | Extra, CalendarInstances>;
 }): JSX.Element {
-    const { picker, draft, locale } = pickerContext.use("Root");
+    const { picker, draft, setDraft, open, locale, confirm, cancel } =
+        pickerContext.use("Root");
     // oxlint-disable-next-line solid/reactivity -- the parent's own props, passed once and never replaced
     const own = props.own;
     // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
     const slots = props.slots;
+    const [localMode, setLocalMode] = createSignal<DatePickerMode>(
+        untrack(() => own.defaultMode ?? "calendar"),
+    );
+    createEffect(open, (isOpen) => {
+        if (isOpen && own.mode === undefined) {
+            setLocalMode(own.defaultMode ?? "calendar");
+        }
+    });
+    const currentMode = (): DatePickerMode => own.mode ?? localMode();
+    let contentEl: HTMLElement | undefined;
+    let lastSize: ElementSize | undefined;
+    let lastMode: DatePickerMode | undefined;
+    createEffect(
+        () => [open(), currentMode()] as const,
+        ([isOpen, mode]) => {
+            if (!isOpen) {
+                lastSize = undefined;
+                lastMode = undefined;
+                return;
+            }
+            const prev = lastMode;
+            lastMode = mode;
+            if (!contentEl) return;
+            if (prev !== undefined && prev !== mode) {
+                const next = animateSize(contentEl, lastSize);
+                if (next) lastSize = next;
+                return;
+            }
+            const rect = contentEl.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                lastSize = { width: rect.width, height: rect.height };
+            }
+        },
+    );
+    const canToggle = () =>
+        Boolean(
+            own.allowModeToggle ||
+            own.onModeToggle ||
+            own.mode !== undefined ||
+            own.onModeChange,
+        );
+    const handleModeToggle = () => {
+        if (contentEl) {
+            const rect = contentEl.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                lastSize = { width: rect.width, height: rect.height };
+            }
+        }
+        if (own.allowModeToggle || own.mode !== undefined || own.onModeChange) {
+            const next: DatePickerMode =
+                currentMode() === "calendar" ? "input" : "calendar";
+            if (own.mode === undefined) setLocalMode(next);
+            own.onModeChange?.({ mode: next });
+        }
+        own.onModeToggle?.();
+    };
+    const isMultiMonth = () =>
+        currentMode() === "calendar" && (own.numOfMonths ?? 1) > 1;
+    const contentSlot = () => slots("content");
     return (
-        <>
-            <Header {...slots("header")}>
-                <Headline {...slots("headline")}>
-                    <Present value={own.headline} fallback="Select date" />
-                </Headline>
-                <SelectedDate {...slots("selectedDate")}>
-                    {selectedDateText(draft(), locale()) ?? (
-                        <Present
-                            value={own.placeholder}
-                            fallback="Selected date"
-                        />
-                    )}
-                </SelectedDate>
-                <Show when={own.onModeToggle}>
-                    <ModeToggle
-                        icon={<DatePickerEditIcon />}
-                        aria-label={
-                            own.modeToggleLabel ?? "Switch to text input"
-                        }
-                        onClick={() => own.onModeToggle?.()}
-                        {...asControl(slots("modeToggle"), IconButton)}
-                    />
-                </Show>
-            </Header>
-            <Divider {...slots("divider")} />
-            <Controls {...slots("controls")}>
-                <ViewTrigger
-                    variant="text"
-                    label={monthAndYear(locale(), picker().focusedValue)}
-                    secondaryIcon={<DatePickerDropdownIcon />}
-                    {...asControl(slots("viewTrigger"), Button)}
-                />
-                <Show when={picker().view === "day"}>
-                    <Prev
-                        icon={<DatePickerPrevIcon />}
-                        {...asControl(slots("prev"), IconButton)}
-                    />
-                    <Next
-                        icon={<DatePickerNextIcon />}
-                        {...asControl(slots("next"), IconButton)}
-                    />
-                </Show>
-            </Controls>
+        <Content
+            {...contentSlot()}
+            ref={(el: HTMLElement) => {
+                contentEl = el;
+                const userRef = contentSlot().ref as
+                    | ((node: HTMLElement) => void)
+                    | undefined;
+                userRef?.(el);
+                const rect = el.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    lastSize = { width: rect.width, height: rect.height };
+                }
+            }}
+            style={
+                isMultiMonth()
+                    ? {
+                          ...(contentSlot().style as object),
+                          width: "auto",
+                          "max-width": "none",
+                      }
+                    : contentSlot().style
+            }
+        >
             <Show
-                when={picker().view === "day"}
+                when={currentMode() === "calendar"}
                 fallback={
-                    <YearList {...slots("yearList")}>
-                        <calendar.YearCells slots={slots} />
-                    </YearList>
+                    <DateInput
+                        value={draft()}
+                        onValueChange={(details) => setDraft(details.value)}
+                        locale={locale()}
+                        selectionMode={own.selectionMode}
+                        min={own.min}
+                        max={own.max}
+                        isDateUnavailable={own.isDateUnavailable}
+                        disabled={own.disabled}
+                        readOnly={own.readOnly}
+                        required={own.required}
+                        invalid={own.invalid}
+                        headline={own.headline ?? "Enter date"}
+                        placeholder={own.placeholder}
+                        cancelLabel={own.cancelLabel}
+                        confirmLabel={own.confirmLabel}
+                        cancelButtonProps={own.cancelButtonProps}
+                        confirmButtonProps={own.confirmButtonProps}
+                        onCancel={cancel}
+                        onConfirm={confirm}
+                        onModeToggle={
+                            canToggle() ? handleModeToggle : undefined
+                        }
+                        modeToggleLabel={
+                            own.modeToggleLabel ?? "Switch to calendar"
+                        }
+                        style={{
+                            root: {
+                                width: "100%",
+                                background: "transparent",
+                                "box-shadow": "none",
+                                "border-radius": "0",
+                            },
+                        }}
+                    />
                 }
             >
-                <calendar.DayCalendar slots={slots} />
-            </Show>
-            <Actions {...slots("actions")}>
-                <CancelTrigger
-                    {...own.cancelButtonProps}
-                    as={Button}
-                    variant="text"
-                    label={
-                        <Present value={own.cancelLabel} fallback="Cancel" />
+                <Header {...slots("header")}>
+                    <Headline {...slots("headline")}>
+                        <Present value={own.headline} fallback="Select date" />
+                    </Headline>
+                    <SelectedDate {...slots("selectedDate")}>
+                        {selectedDateText(draft(), locale()) ?? (
+                            <Present
+                                value={own.placeholder}
+                                fallback="Selected date"
+                            />
+                        )}
+                    </SelectedDate>
+                    <Show when={canToggle()}>
+                        <ModeToggle
+                            icon={<DatePickerEditIcon />}
+                            aria-label={
+                                own.modeToggleLabel ?? "Switch to text input"
+                            }
+                            onClick={handleModeToggle}
+                            {...asControl(slots("modeToggle"), IconButton)}
+                        />
+                    </Show>
+                </Header>
+                <Divider {...slots("divider")} />
+                <Controls {...slots("controls")}>
+                    <ViewTrigger
+                        variant="text"
+                        label={monthAndYear(
+                            locale(),
+                            picker().visibleRange.start,
+                        )}
+                        secondaryIcon={<DatePickerDropdownIcon />}
+                        {...asControl(
+                            {
+                                ...slots("viewTrigger"),
+                                style: {
+                                    "margin-inline-end": "auto",
+                                    ...(slots("viewTrigger").style as object),
+                                },
+                            },
+                            Button,
+                        )}
+                    />
+                    <Show when={picker().view === "day"}>
+                        <Prev
+                            icon={<DatePickerPrevIcon />}
+                            {...asControl(slots("prev"), IconButton)}
+                        />
+                        <Next
+                            icon={<DatePickerNextIcon />}
+                            {...asControl(slots("next"), IconButton)}
+                        />
+                    </Show>
+                </Controls>
+                <Show
+                    when={picker().view === "day"}
+                    fallback={
+                        <YearList {...slots("yearList")}>
+                            <calendar.YearCells slots={slots} />
+                        </YearList>
                     }
-                />
-                <ConfirmTrigger
-                    {...own.confirmButtonProps}
-                    as={Button}
-                    variant="text"
-                    label={<Present value={own.confirmLabel} fallback="OK" />}
-                />
-            </Actions>
-        </>
+                >
+                    <Show
+                        when={(own.numOfMonths ?? 1) > 1}
+                        fallback={<calendar.DayCalendar slots={slots} />}
+                    >
+                        <div
+                            style={{
+                                display: "flex",
+                                gap: "16px",
+                                "align-items": "flex-start",
+                            }}
+                        >
+                            <For
+                                each={Array.from(
+                                    { length: own.numOfMonths ?? 1 },
+                                    (_, i) => i,
+                                )}
+                                keyed={false}
+                            >
+                                {(offset) => (
+                                    <div>
+                                        <div
+                                            style={{
+                                                "text-align": "center",
+                                                "font-weight": 500,
+                                                "font-size": "0.875rem",
+                                                "padding-block": "4px",
+                                            }}
+                                        >
+                                            {
+                                                picker().getOffset({
+                                                    months: offset(),
+                                                }).visibleRangeText.formatted
+                                            }
+                                        </div>
+                                        <calendar.DayCalendar
+                                            offset={offset()}
+                                            slots={slots}
+                                        />
+                                    </div>
+                                )}
+                            </For>
+                        </div>
+                    </Show>
+                </Show>
+                <Actions {...slots("actions")}>
+                    <CancelTrigger
+                        {...own.cancelButtonProps}
+                        as={Button}
+                        variant="text"
+                        label={
+                            <Present
+                                value={own.cancelLabel}
+                                fallback="Cancel"
+                            />
+                        }
+                    />
+                    <ConfirmTrigger
+                        {...own.confirmButtonProps}
+                        as={Button}
+                        variant="text"
+                        label={
+                            <Present value={own.confirmLabel} fallback="OK" />
+                        }
+                    />
+                </Actions>
+            </Show>
+        </Content>
     );
 }
 
@@ -571,9 +761,7 @@ function ReadyMade(props: DatePickerProps): JSX.Element {
             />
             <Backdrop {...backdrop} />
             <Positioner {...slots("positioner")}>
-                <Content {...slots("content")}>
-                    <ReadyMadeContent own={props} slots={slots} />
-                </Content>
+                <ReadyMadeContent own={props} slots={slots} />
             </Positioner>
         </Root>
     );

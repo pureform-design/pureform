@@ -25,8 +25,8 @@
 //   </div>
 
 import { typed } from "@pureform/core";
-import { auto, flex, iconRef, unitless } from "@pureform/core/ast";
-import { zIndex } from "@pureform/theme";
+import { auto, flex, iconRef, start, unitless } from "@pureform/core/ast";
+import { spacing, zIndex } from "@pureform/theme";
 
 import {
     CALENDAR_TOKENS,
@@ -36,7 +36,7 @@ import {
     PICKER_TOKENS,
 } from "./calendar";
 import { DIALOG_MOTION, overlayMotion } from "./overlay";
-import { componentTokens, surface } from "./shared";
+import { componentTokens, springTweens, surface } from "./shared";
 
 const { tokens, ref } = componentTokens("datePicker", {
     ...PICKER_TOKENS,
@@ -106,6 +106,7 @@ export const datePicker = pf.slotComponent({
                     ),
                     ...overlayMotion(DIALOG_MOTION),
                     ...chrome.root,
+                    transition: springTweens("spatialDefault", ["transform"]),
                     zIndex: zIndex("dialog"),
                 },
                 viewTrigger: {
@@ -115,6 +116,8 @@ export const datePicker = pf.slotComponent({
                 controls: {
                     ...calendar.controls,
                     display: flex,
+                    justifyContent: start,
+                    gap: spacing("1"),
                     flexShrink: unitless(0),
                 },
             },

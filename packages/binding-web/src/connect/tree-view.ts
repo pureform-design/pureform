@@ -399,12 +399,15 @@ export function connectTreeViewWeb<T = unknown>(
                     (event: MouseEvent) => {
                         if (state.disabled) return;
                         event.stopPropagation();
+                        const multi =
+                            service.prop("selectionMode") === "multiple";
                         service.send({
                             type: "NODE.CLICK",
                             value: state.value,
                             isBranch: false,
                             shiftKey: event.shiftKey,
-                            ctrlKey: event.ctrlKey,
+                            ctrlKey:
+                                event.ctrlKey || (multi && !event.shiftKey),
                             metaKey: event.metaKey,
                         });
                     },
@@ -547,12 +550,15 @@ export function connectTreeViewWeb<T = unknown>(
                         event.stopPropagation();
                         const doc = (event.currentTarget as Element | null)
                             ?.ownerDocument;
+                        const multi =
+                            service.prop("selectionMode") === "multiple";
                         service.send({
                             type: "NODE.CLICK",
                             value: state.value,
                             isBranch: true,
                             shiftKey: event.shiftKey,
-                            ctrlKey: event.ctrlKey,
+                            ctrlKey:
+                                event.ctrlKey || (multi && !event.shiftKey),
                             metaKey: event.metaKey,
                         });
                         focusNodeEl(doc, state.id);
@@ -696,15 +702,22 @@ export function connectTreeViewWeb<T = unknown>(
             const label = api.collection.getNodeString(props.node);
             return normalize({
                 type: "text",
+                autoFocus: true,
                 defaultValue: label,
                 ref(el: HTMLInputElement | null) {
-                    if (
-                        el &&
-                        state.renaming &&
-                        el.ownerDocument.activeElement !== el
-                    ) {
-                        el.focus();
-                        el.select?.();
+                    if (!el || !state.renaming) return;
+                    const focusEl = () => {
+                        if (el.ownerDocument.activeElement !== el) {
+                            el.focus();
+                            el.select?.();
+                        }
+                    };
+                    if (el.isConnected !== false) {
+                        focusEl();
+                    } else {
+                        queueMicrotask(() => {
+                            if (el.isConnected) focusEl();
+                        });
                     }
                 },
                 "aria-label":

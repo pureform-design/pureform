@@ -421,6 +421,29 @@ describe("date-picker machine", () => {
         expect(toISO(nextMonth.visibleRange.start)).toBe("2026-09-01");
         expect(toISO(nextMonth.visibleRange.end)).toBe("2026-09-30");
         expect(nextMonth.visibleRangeText.formatted).toBe("September 2026");
+
+        // Focusing or selecting a day inside the second visible month keeps
+        // visibleRange anchored on [Aug, Sep] instead of shifting to [Sep, Oct].
+        t.service.send({ type: "FOCUS.SET", value: parse("2026-09-15") });
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-08-01");
+        expect(toISO(connect(t.service).visibleRange.end)).toBe("2026-09-30");
+        t.service.send({ type: "DAY.SELECT", value: parse("2026-09-15") });
+        t.service.send({ type: "DAY.SELECT", value: parse("2026-09-20") });
+        expect(connect(t.service).value.map(toISO)).toEqual([
+            "2026-09-15",
+            "2026-09-20",
+        ]);
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-08-01");
+        expect(toISO(connect(t.service).visibleRange.end)).toBe("2026-09-30");
+
+        // Focusing past the visible window shifts startValue just enough to show it.
+        t.service.send({ type: "FOCUS.SET", value: parse("2026-10-05") });
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-09-01");
+        expect(toISO(connect(t.service).visibleRange.end)).toBe("2026-10-31");
+
+        // Restore anchor for the rest of the test.
+        t.service.send({ type: "FOCUS.SET", value: parse("2026-08-17") });
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-08-01");
         expect(nextMonth.weeks.length).toBeGreaterThanOrEqual(4);
 
         // Cell state respects custom visibleRange for offset month

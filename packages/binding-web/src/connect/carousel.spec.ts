@@ -328,4 +328,64 @@ describe("connectCarouselWeb", () => {
         service.stop();
         vi.useRealTimers();
     });
+
+    it("wraps item arrow-key navigation when loop is true and clamps when false", () => {
+        const setup = (loop: boolean) => {
+            const service = createService(carousel.machine, {
+                props: { id: `car-loop-${loop}`, slideCount: 3, loop },
+            });
+            service.start();
+            const group = document.createElement("div");
+            group.id = `carousel:car-loop-${loop}:item-group`;
+            group.scrollTo = vi.fn();
+            const masks = [0, 1, 2].map(() => {
+                const item = document.createElement("div");
+                item.setAttribute("data-part", "item");
+                const mask = document.createElement("button");
+                mask.setAttribute("data-part", "mask");
+                item.appendChild(mask);
+                group.appendChild(item);
+                return mask;
+            });
+            document.body.appendChild(group);
+            return { service, group, masks };
+        };
+
+        const looping = setup(true);
+        const loopKey = connectCarouselWeb(looping.service).getItemGroupProps()
+            .onKeyDown as (e: KeyboardEvent) => void;
+        loopKey({
+            key: "ArrowLeft",
+            defaultPrevented: false,
+            preventDefault: vi.fn(),
+            currentTarget: looping.group,
+            target: looping.masks[0],
+        } as unknown as KeyboardEvent);
+        expect(connectCarouselWeb(looping.service).page).toBe(2);
+        expect(document.activeElement).toBe(looping.masks[2]);
+
+        loopKey({
+            key: "ArrowRight",
+            defaultPrevented: false,
+            preventDefault: vi.fn(),
+            currentTarget: looping.group,
+            target: looping.masks[2],
+        } as unknown as KeyboardEvent);
+        expect(connectCarouselWeb(looping.service).page).toBe(0);
+        expect(document.activeElement).toBe(looping.masks[0]);
+        looping.service.stop();
+
+        const clamped = setup(false);
+        const clampKey = connectCarouselWeb(clamped.service).getItemGroupProps()
+            .onKeyDown as (e: KeyboardEvent) => void;
+        clampKey({
+            key: "ArrowLeft",
+            defaultPrevented: false,
+            preventDefault: vi.fn(),
+            currentTarget: clamped.group,
+            target: clamped.masks[0],
+        } as unknown as KeyboardEvent);
+        expect(connectCarouselWeb(clamped.service).page).toBe(0);
+        clamped.service.stop();
+    });
 });

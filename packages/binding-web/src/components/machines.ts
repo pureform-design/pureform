@@ -300,6 +300,22 @@ export const timeMachineProps = (props: TimeBehaviorProps) => ({
 export const treeMachineProps = (props: TreeBehaviorProps) => ({
     selectionMode: props.selectionMode,
     expandOnClick: props.expandOnClick,
+    canRename:
+        typeof props.canRename === "boolean"
+            ? () => props.canRename as boolean
+            : (props.canRename as
+                  | ((node: unknown, indexPath: number[]) => boolean)
+                  | undefined),
+    onRenameStart: props.onRenameStart,
+    onRenameComplete: props.onRenameComplete,
+    loadChildren: props.loadChildren as
+        | ((details: {
+              value: string;
+              indexPath: number[];
+              node: unknown;
+              signal: AbortSignal;
+          }) => Promise<unknown[]>)
+        | undefined,
 });
 /** The file upload machine's props from Root's, besides `id`, `dir` and the files (see
  *  `fileUploadValueProps`). An error marks the drop zone invalid. */
@@ -455,6 +471,8 @@ export const radioGroupMachineProps = (
  *  `useControllable`) and `id`: the item count and the words the triggers carry. */
 export const paginatorMachineProps = (props: PaginatorBehaviorProps) => ({
     count: props.count ?? 0,
+    siblingCount: props.siblingCount,
+    boundaryCount: props.boundaryCount,
     translations: {
         rootLabel: props.translations?.rootLabel,
         firstTriggerLabel: props.translations?.firstPage,
@@ -605,6 +623,10 @@ export const buttonMachineProps = (props: ButtonBehaviorProps) => ({
  *  `page`. Root's `id` becomes Zag's root id. */
 export const carouselMachineProps = (props: CarouselBehaviorProps) => ({
     allowMouseDrag: props.allowMouseDrag,
+    slidesPerPage: props.slidesPerPage,
+    slidesPerMove: props.slidesPerMove,
+    loop: props.loop,
+    autoplay: props.autoplay,
     ids: props.id === undefined ? undefined : { root: props.id },
 });
 /** Zag's checkbox props from Root's, besides `id`, `dir`, and the controllable `checked` (the
@@ -672,6 +694,8 @@ export const dateMachineProps = <D>(
     timeZone: localTimeZone(),
     startOfWeek: pickerWeekStart(props),
     selectionMode: props.selectionMode,
+    numOfMonths: props.numOfMonths,
+    fixedWeeks: props.fixedWeeks,
     min: props.min === undefined ? undefined : parse(props.min),
     max: props.max === undefined ? undefined : parse(props.max),
     isDateUnavailable: props.isDateUnavailable

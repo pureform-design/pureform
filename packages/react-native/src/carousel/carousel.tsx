@@ -69,6 +69,16 @@ export interface CarouselProps
     readonly "aria-label"?: string | undefined;
     /** A large item's width. @default 186 */
     readonly itemWidth?: number | undefined;
+    /** Whether a mouse can drag the row (web parity). @default false */
+    readonly allowMouseDrag?: boolean | undefined;
+    /** Number of slides visible per page. @default 1 */
+    readonly slidesPerPage?: number | undefined;
+    /** Number of slides to advance per step. */
+    readonly slidesPerMove?: number | "auto" | undefined;
+    /** Whether navigation wraps around from the last slide to the first. @default false */
+    readonly loop?: boolean | undefined;
+    /** Auto-advance slides (`true` uses the default delay, or pass `{ delay }`). */
+    readonly autoplay?: boolean | { readonly delay: number } | undefined;
     /** The item the row is snapped to. */
     readonly page?: number | undefined;
     readonly defaultPage?: number | undefined;
@@ -229,6 +239,10 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         id: generatedId,
         dir,
         slideCount: props.items.length,
+        slidesPerPage: props.slidesPerPage,
+        slidesPerMove: props.slidesPerMove,
+        loop: props.loop,
+        autoplay: props.autoplay,
         page: props.page,
         defaultPage: props.defaultPage,
         reducedMotion,
@@ -271,6 +285,7 @@ function CarouselImpl(props: CarouselProps): ReactNode {
                     layout: props.layout,
                     count: props.items.length,
                     itemWidth,
+                    slidesPerPage: props.slidesPerPage,
                     aspectRatios: props.items.map((item) => item.aspectRatio),
                 },
                 metrics ?? {
@@ -284,6 +299,7 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         [
             props.layout,
             props.items,
+            props.slidesPerPage,
             itemWidth,
             gap,
             metrics?.viewport,
@@ -324,7 +340,10 @@ function CarouselImpl(props: CarouselProps): ReactNode {
     const masks = useRef(new Map<number, { focus?: () => void }>());
     const rtl = dir === "rtl";
     const onKey = (index: number, key: string) => {
-        const next = rovingIndex(key, index, props.items.length, { rtl });
+        const next = rovingIndex(key, index, props.items.length, {
+            rtl,
+            loop: Boolean(props.loop),
+        });
         if (next === undefined) return false;
         masks.current.get(next)?.focus?.();
         shown.current = next;
@@ -361,6 +380,64 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         shown.current = next;
         if (next !== page) setPage(next);
     };
+    const dragRef = useRef<{
+        pointerId: number | null;
+        startX: number;
+        scrollStart: number;
+    }>({ pointerId: null, startX: 0, scrollStart: 0 });
+    const [dragging, setDragging] = useState(false);
+    useEffect(() => {
+        if (Platform.OS !== "web" || !props.allowMouseDrag) return;
+        const node = (
+            row.current as unknown as {
+                getScrollableNode?: () => HTMLElement | null;
+            }
+        )?.getScrollableNode?.();
+        if (!node) return;
+        const onPointerDown = (event: PointerEvent) => {
+            if (event.pointerType !== "mouse" || event.button !== 0) return;
+            dragRef.current = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                scrollStart: node.scrollLeft,
+            };
+            node.style.scrollSnapType = "none";
+            node.style.userSelect = "none";
+            node.setPointerCapture?.(event.pointerId);
+            setDragging(true);
+        };
+        const onPointerMove = (event: PointerEvent) => {
+            if (dragRef.current.pointerId !== event.pointerId) return;
+            const delta = event.clientX - dragRef.current.startX;
+            node.scrollLeft = dragRef.current.scrollStart - delta;
+            setScroll(Math.abs(node.scrollLeft));
+        };
+        const finishDrag = (event: PointerEvent) => {
+            if (dragRef.current.pointerId !== event.pointerId) return;
+            dragRef.current.pointerId = null;
+            node.style.scrollSnapType = "";
+            node.style.userSelect = "";
+            node.releasePointerCapture?.(event.pointerId);
+            setDragging(false);
+            const landed = pageOf(Math.abs(node.scrollLeft));
+            shown.current = landed;
+            if (landed !== page) setPage(landed);
+            row.current?.scrollTo({
+                x: offsets[landed] ?? 0,
+                animated: !reducedMotion,
+            });
+        };
+        node.addEventListener("pointerdown", onPointerDown);
+        node.addEventListener("pointermove", onPointerMove);
+        node.addEventListener("pointerup", finishDrag);
+        node.addEventListener("pointercancel", finishDrag);
+        return () => {
+            node.removeEventListener("pointerdown", onPointerDown);
+            node.removeEventListener("pointermove", onPointerMove);
+            node.removeEventListener("pointerup", finishDrag);
+            node.removeEventListener("pointercancel", finishDrag);
+        };
+    });
     return (
         <v.root.View
             {...slot.props("root")}
@@ -399,7 +476,12 @@ function CarouselImpl(props: CarouselProps): ReactNode {
                         height: event.nativeEvent.layout.height,
                     })
                 }
-                style={slot.style("itemGroup", rowStyle)}
+                style={slot.style("itemGroup", {
+                    ...rowStyle,
+                    ...(Platform.OS === "web" && props.allowMouseDrag
+                        ? ({ cursor: dragging ? "grabbing" : "grab" } as object)
+                        : {}),
+                })}
                 contentContainerStyle={{
                     flexDirection: "row",
                     gap,
