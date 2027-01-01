@@ -211,7 +211,7 @@ describe("connectCollapsibleWeb", () => {
         svc.start();
 
         const el = document.createElement("div");
-        el.style.animationName = "fade-out, collapse-height";
+        el.style.animationName = "fade-out, fade-out";
         el.style.animationDuration = "200ms, 300ms";
         el.getAnimations = () => {
             throw new Error("unsupported");
@@ -229,16 +229,16 @@ describe("connectCollapsibleWeb", () => {
         el.dispatchEvent(new Event("transitionend"));
         expect(connectCollapsibleWeb(svc).state).toBe("closing");
 
-        // First animation completes -> still closing while second animation remains
+        // First occurrence completes -> still closing while second occurrence remains
         const ev1 = new Event("animationend");
         Object.defineProperty(ev1, "animationName", { value: "fade-out" });
         el.dispatchEvent(ev1);
         expect(connectCollapsibleWeb(svc).state).toBe("closing");
 
-        // Second animation completes -> now closed
+        // Second occurrence completes -> now closed
         const ev2 = new Event("animationend");
         Object.defineProperty(ev2, "animationName", {
-            value: "collapse-height",
+            value: "fade-out",
         });
         el.dispatchEvent(ev2);
         expect(connectCollapsibleWeb(svc).state).toBe("closed");

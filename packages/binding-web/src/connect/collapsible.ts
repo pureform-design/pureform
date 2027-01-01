@@ -65,7 +65,7 @@ function getRunningAnimations(el: HTMLElement): Animation[] | null {
 }
 
 interface FallbackAnimationInfo {
-    readonly animationNames: Set<string>;
+    readonly animationCounts: Map<string, number>;
     readonly maxDurationMs: number;
 }
 
@@ -75,7 +75,7 @@ function detectFallbackAnimations(
     if (typeof getComputedStyle !== "function") return null;
     try {
         const style = getComputedStyle(el);
-        const animationNames = new Set<string>();
+        const animationCounts = new Map<string, number>();
         const names = (style.animationName ?? "")
             .split(",")
             .map((s) => s.trim())
@@ -100,15 +100,15 @@ function detectFallbackAnimations(
                     duration *
                         (Number.isFinite(count) && count > 0 ? count : 1);
                 if (total > maxDurationMs) maxDurationMs = total;
-                animationNames.add(name);
+                animationCounts.set(name, (animationCounts.get(name) ?? 0) + 1);
             }
         }
 
         // Without getAnimations(), we cannot know whether a configured CSS
         // transition actually triggered a property change, so do not stall
         // waiting on transitionend.
-        if (animationNames.size === 0) return null;
-        return { animationNames, maxDurationMs };
+        if (animationCounts.size === 0) return null;
+        return { animationCounts, maxDurationMs };
     } catch {
         return null;
     }
@@ -233,23 +233,30 @@ function getController(service: collapsible.Service): CollapsibleDomController {
                 return;
             }
 
-            const remainingAnimNames = new Set(fallback?.animationNames ?? []);
+            const remainingAnimCounts = new Map(
+                fallback?.animationCounts ?? [],
+            );
             const handleAnimEvent = (event: Event) => {
                 if (event.target !== el) return;
-                if (remainingAnimNames.size > 0) {
+                if (remainingAnimCounts.size > 0) {
                     const animName =
                         "animationName" in event &&
                         typeof event.animationName === "string"
                             ? event.animationName
                             : null;
-                    if (
-                        animName === null ||
-                        !remainingAnimNames.has(animName)
-                    ) {
+                    if (animName === null) {
                         return;
                     }
-                    remainingAnimNames.delete(animName);
-                    if (remainingAnimNames.size > 0) {
+                    const count = remainingAnimCounts.get(animName);
+                    if (!count) {
+                        return;
+                    }
+                    if (count <= 1) {
+                        remainingAnimCounts.delete(animName);
+                    } else {
+                        remainingAnimCounts.set(animName, count - 1);
+                    }
+                    if (remainingAnimCounts.size > 0) {
                         return;
                     }
                 }
