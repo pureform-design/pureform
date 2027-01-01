@@ -121,4 +121,40 @@ describe("scroll-area machine", () => {
 
         service.stop();
     });
+
+    it("resets scrollHideDelay timer on consecutive programmatic scrollTo and scrollToEdge calls", () => {
+        vi.useFakeTimers();
+        const service = createService(scrollArea.machine, {
+            props: { id: "sa-reenter", scrollHideDelay: 300 },
+        });
+        service.start();
+
+        service.send({
+            type: "METRICS.UPDATE",
+            metrics: {
+                scrollHeight: 1000,
+                clientHeight: 250,
+                scrollWidth: 300,
+                clientWidth: 300,
+            },
+        });
+
+        scrollArea.createApi(service).scrollTo({ top: 100 });
+        expect(scrollArea.createApi(service).scrolling).toBe(true);
+
+        vi.advanceTimersByTime(200);
+        scrollArea.createApi(service).scrollTo({ top: 200 });
+        vi.advanceTimersByTime(200);
+        // Timer was reset at t=200, so still scrolling at t=400
+        expect(scrollArea.createApi(service).scrolling).toBe(true);
+
+        scrollArea.createApi(service).scrollToEdge({ edge: "bottom" });
+        vi.advanceTimersByTime(250);
+        expect(scrollArea.createApi(service).scrolling).toBe(true);
+
+        vi.advanceTimersByTime(50);
+        expect(scrollArea.createApi(service).scrolling).toBe(false);
+
+        service.stop();
+    });
 });

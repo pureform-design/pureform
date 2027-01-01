@@ -495,4 +495,40 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("reports the computed scrubbed value to onScrubEnd and onValueCommit for a controlled input", () => {
+        const onValueChange = vi.fn();
+        const onScrubEnd = vi.fn();
+        const onValueCommit = vi.fn();
+        const t = createTestMachine(machine, {
+            id: "ni-controlled-scrub",
+            value: "10",
+            min: 0,
+            max: 20,
+            step: 1,
+            onValueChange,
+            onScrubEnd,
+            onValueCommit,
+        });
+
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 3 });
+        t.service.send({ type: "SCRUBBER.END" });
+
+        expect(onValueChange).toHaveBeenLastCalledWith({
+            value: "13",
+            valueAsNumber: 13,
+        });
+        expect(onScrubEnd).toHaveBeenCalledWith({
+            value: "13",
+            valueAsNumber: 13,
+        });
+        expect(onValueCommit).toHaveBeenCalledWith({
+            value: "13",
+            valueAsNumber: 13,
+        });
+        expect(connect(t.service).value).toBe("10");
+
+        t.service.stop();
+    });
 });

@@ -37,4 +37,42 @@ describe("connectPaginatorWeb", () => {
 
         svc.stop();
     });
+
+    it("ignores defaultPrevented, modified, and non-primary clicks on link-mode items", () => {
+        const svc = createService(paginator.machine, {
+            props: {
+                id: "pg-link",
+                count: 100,
+                defaultPageSize: 10,
+                defaultPage: 2,
+                type: "link",
+                getPageUrl: ({ page }) => `/p/${page}`,
+            },
+        });
+        svc.start();
+
+        const api = connectPaginatorWeb(svc);
+        const item = api.getItemProps({ type: "page", value: 4 });
+        const onClick = item.onClick as (event?: {
+            defaultPrevented?: boolean;
+            button?: number;
+            metaKey?: boolean;
+            ctrlKey?: boolean;
+            shiftKey?: boolean;
+            altKey?: boolean;
+        }) => void;
+
+        onClick({ defaultPrevented: true, button: 0 });
+        onClick({ button: 1 });
+        onClick({ button: 0, metaKey: true });
+        onClick({ button: 0, ctrlKey: true });
+        onClick({ button: 0, shiftKey: true });
+        onClick({ button: 0, altKey: true });
+        expect(connectPaginatorWeb(svc).page).toBe(2);
+
+        onClick({ button: 0 });
+        expect(connectPaginatorWeb(svc).page).toBe(4);
+
+        svc.stop();
+    });
 });

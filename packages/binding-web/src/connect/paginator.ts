@@ -73,7 +73,27 @@ export function connectPaginatorWeb(
                 "data-scope": "paginator",
                 "data-part": "item",
                 "data-selected": dataAttr(isSelected),
-                onClick(event?: { preventDefault?: () => void }) {
+                onClick(event?: {
+                    defaultPrevented?: boolean;
+                    metaKey?: boolean;
+                    ctrlKey?: boolean;
+                    shiftKey?: boolean;
+                    altKey?: boolean;
+                    button?: number;
+                    preventDefault?: () => void;
+                }) {
+                    if (event?.defaultPrevented) return;
+                    if (
+                        isLink &&
+                        (event?.metaKey ||
+                            event?.ctrlKey ||
+                            event?.shiftKey ||
+                            event?.altKey ||
+                            (typeof event?.button === "number" &&
+                                event.button !== 0))
+                    ) {
+                        return;
+                    }
                     if (isLink && !href) {
                         event?.preventDefault?.();
                     }

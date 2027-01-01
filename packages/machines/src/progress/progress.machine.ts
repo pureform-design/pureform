@@ -30,7 +30,10 @@ export function formatProgressValue(
     const style = formatOptions.style ?? "percent";
     const numeric = style === "percent" ? percent / 100 : value;
     try {
-        return new Intl.NumberFormat(locale, formatOptions).format(numeric);
+        return new Intl.NumberFormat(locale, {
+            ...formatOptions,
+            style,
+        }).format(numeric);
     } catch {
         return style === "percent" ? `${Math.round(percent)}%` : String(value);
     }
@@ -51,7 +54,7 @@ export const machine: ProgressMachine = createMachine<ProgressSchema>({
                     : normalizeValue(props.value, min, max),
             defaultValue:
                 props.defaultValue === undefined
-                    ? 0
+                    ? normalizeValue(0, min, max)
                     : normalizeValue(props.defaultValue, min, max),
             min,
             max,
@@ -77,6 +80,21 @@ export const machine: ProgressMachine = createMachine<ProgressSchema>({
                 },
             })),
         };
+    },
+
+    watch({ track, context, prop }) {
+        track(
+            () => [prop("min"), prop("max")],
+            () => {
+                if (prop("value") !== undefined) return;
+                const current = context.get("value");
+                if (current === null) return;
+                const clamped = clampValue(current, prop("min"), prop("max"));
+                if (clamped !== current) {
+                    context.set("value", clamped);
+                }
+            },
+        );
     },
 
     computed: {

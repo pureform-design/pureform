@@ -62,4 +62,94 @@ describe("connectScrollAreaWeb", () => {
             globalThis.ResizeObserver = OriginalRO;
         }
     });
+
+    it("maps RTL horizontal scroll coordinates, filters drag pointerId, and ends drag on viewport detach", () => {
+        const OriginalRO = globalThis.ResizeObserver;
+        globalThis.ResizeObserver = class MockRO {
+            observe = vi.fn();
+            unobserve = vi.fn();
+            disconnect = vi.fn();
+        } as unknown as typeof ResizeObserver;
+
+        try {
+            const svc = createService(scrollArea.machine, {
+                props: { id: "sa-rtl", dir: "rtl" },
+            });
+            svc.start();
+
+            const vp = document.createElement("div");
+            let rawScrollLeft = 0;
+            const scrollToSpy = vi.fn((opts?: ScrollToOptions) => {
+                if (opts?.left !== undefined) rawScrollLeft = opts.left;
+            });
+            vp.scrollTo = scrollToSpy as unknown as typeof vp.scrollTo;
+            Object.defineProperties(vp, {
+                scrollHeight: { value: 100, configurable: true },
+                clientHeight: { value: 100, configurable: true },
+                scrollWidth: { value: 400, configurable: true },
+                clientWidth: { value: 200, configurable: true },
+                scrollTop: { value: 0, writable: true, configurable: true },
+                scrollLeft: {
+                    get: () => rawScrollLeft,
+                    set: (v: number) => {
+                        rawScrollLeft = v;
+                    },
+                    configurable: true,
+                },
+            });
+
+            let api = connectScrollAreaWeb(svc);
+            const ref = api.getViewportProps().ref as (
+                el: HTMLElement | null,
+            ) => void;
+            ref(vp);
+
+            // scrollTo({ left: 100 }) maps to negative native scrollLeft (-100) in RTL
+            api.scrollTo({ left: 100 });
+            expect(scrollToSpy).toHaveBeenLastCalledWith(
+                expect.objectContaining({ left: -100 }),
+            );
+            api = connectScrollAreaWeb(svc);
+            const thumbStyle = api.getThumbProps({ orientation: "horizontal" })
+                .style as Record<string, string>;
+            expect(thumbStyle.right).toBe("25%");
+            expect(thumbStyle.left).toBeUndefined();
+
+            // Thumb drag restricts to initiating pointerId and ends on viewport detach
+            const thumbEl = document.createElement("div");
+            const trackEl = document.createElement("div");
+            trackEl.appendChild(thumbEl);
+            trackEl.getBoundingClientRect = () =>
+                ({ width: 200, height: 10 }) as DOMRect;
+            thumbEl.getBoundingClientRect = () =>
+                ({ width: 100, height: 10 }) as DOMRect;
+
+            const onPointerDown = api.getThumbProps({
+                orientation: "horizontal",
+            }).onPointerDown as (e: PointerEvent) => void;
+            onPointerDown({
+                button: 0,
+                pointerId: 7,
+                clientX: 100,
+                clientY: 0,
+                currentTarget: thumbEl,
+                preventDefault: vi.fn(),
+            } as unknown as PointerEvent);
+            expect(connectScrollAreaWeb(svc).dragging).toBe(true);
+
+            // Foreign pointerId is ignored
+            const foreignUp = new MouseEvent("pointerup");
+            Object.defineProperty(foreignUp, "pointerId", { value: 99 });
+            window.dispatchEvent(foreignUp);
+            expect(connectScrollAreaWeb(svc).dragging).toBe(true);
+
+            // Viewport detach ends drag in the machine
+            ref(null);
+            expect(connectScrollAreaWeb(svc).dragging).toBe(false);
+
+            svc.stop();
+        } finally {
+            globalThis.ResizeObserver = OriginalRO;
+        }
+    });
 });

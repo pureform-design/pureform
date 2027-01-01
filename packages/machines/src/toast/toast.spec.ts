@@ -434,4 +434,34 @@ describe("toast store and machines (headless)", () => {
             "med",
         ]);
     });
+
+    it("clears cached heights for dismissed/removed queued toasts and preserves arrival FIFO across preemption", () => {
+        const store = toast.createStore({ max: 1 });
+        store.info({ id: "visible", title: "Visible", priority: 5 });
+        store.info({ id: "queued", title: "Queued", priority: 2 });
+        store.setHeight("queued", 120);
+        expect(store.getHeight("queued")).toBe(120);
+
+        store.dismiss("queued");
+        expect(store.getHeight("queued")).toBe(0);
+
+        // Also clears queued heights on dismiss() without id and remove()
+        store.info({ id: "q2", title: "Q2", priority: 2 });
+        store.setHeight("q2", 80);
+        store.remove("q2");
+        expect(store.getHeight("q2")).toBe(0);
+
+        // FIFO across preemption: earlier equal-priority toast promotes before later equal-priority toast
+        const store2 = toast.createStore({ max: 1 });
+        store2.info({ id: "first", title: "First", priority: 4 });
+        store2.info({ id: "second", title: "Second", priority: 4 });
+        // Preempt "first" with higher priority
+        store2.error({ id: "urgent", title: "Urgent", priority: 8 });
+        expect(store2.getVisibleToasts().map((t) => t.id)).toEqual(["urgent"]);
+
+        store2.remove("urgent");
+        expect(store2.getVisibleToasts().map((t) => t.id)).toEqual(["first"]);
+        store2.remove("first");
+        expect(store2.getVisibleToasts().map((t) => t.id)).toEqual(["second"]);
+    });
 });

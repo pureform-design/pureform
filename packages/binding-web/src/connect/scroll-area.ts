@@ -33,6 +33,21 @@ interface ScrollAreaDomController {
     readonly cleanupDrag: () => void;
 }
 
+function readStartScrollLeft(vp: HTMLElement, rtl: boolean): number {
+    const raw = vp.scrollLeft ?? 0;
+    return rtl ? Math.abs(raw) : raw;
+}
+
+function toNativeScrollLeft(
+    startOffset: number,
+    maxScrollX: number,
+    rtl: boolean,
+): number {
+    const clamped = Math.min(Math.max(0, startOffset), Math.max(0, maxScrollX));
+    if (!rtl) return clamped;
+    return clamped === 0 ? 0 : -clamped;
+}
+
 const controllers = new WeakMap<object, ScrollAreaDomController>();
 
 function getController(service: scrollArea.Service): ScrollAreaDomController {
@@ -54,16 +69,21 @@ function getController(service: scrollArea.Service): ScrollAreaDomController {
     };
 
     const cleanupDrag = () => {
+        const hadDrag = Boolean(ctrl?.stopDrag);
         ctrl?.stopDrag?.();
         if (ctrl) ctrl.stopDrag = null;
+        if (hadDrag && ctrl?.service.state.get() === "dragging") {
+            ctrl.service.send({ type: "THUMB.POINTER_UP" });
+        }
     };
 
     const syncMetrics = (isScroll = false) => {
         const vp = ctrl?.viewportEl;
         if (!vp) return;
+        const rtl = ctrl!.service.prop("dir") === "rtl";
         const metrics: scrollArea.ScrollAreaMetrics = {
             scrollTop: vp.scrollTop ?? 0,
-            scrollLeft: vp.scrollLeft ?? 0,
+            scrollLeft: readStartScrollLeft(vp, rtl),
             scrollHeight: vp.scrollHeight ?? 0,
             scrollWidth: vp.scrollWidth ?? 0,
             clientHeight: vp.clientHeight ?? 0,
@@ -138,18 +158,24 @@ export function connectScrollAreaWeb(
         scrollTo(options) {
             const vp = ctrl.viewportEl;
             if (vp) {
+                const rtl = api.dir === "rtl";
+                const maxScrollX = Math.max(0, vp.scrollWidth - vp.clientWidth);
+                const nativeLeft =
+                    options.left !== undefined
+                        ? toNativeScrollLeft(options.left, maxScrollX, rtl)
+                        : undefined;
                 if (typeof vp.scrollTo === "function") {
                     const opts: ScrollToOptions = {};
                     if (options.top !== undefined) opts.top = options.top;
-                    if (options.left !== undefined) opts.left = options.left;
+                    if (nativeLeft !== undefined) opts.left = nativeLeft;
                     if (options.behavior !== undefined) {
                         opts.behavior = options.behavior;
                     }
                     vp.scrollTo(opts);
                 } else {
                     if (options.top !== undefined) vp.scrollTop = options.top;
-                    if (options.left !== undefined) {
-                        vp.scrollLeft = options.left;
+                    if (nativeLeft !== undefined) {
+                        vp.scrollLeft = nativeLeft;
                     }
                 }
             }
@@ -159,6 +185,8 @@ export function connectScrollAreaWeb(
         scrollToEdge(details) {
             const vp = ctrl.viewportEl;
             if (vp) {
+                const rtl = api.dir === "rtl";
+                const maxScrollX = Math.max(0, vp.scrollWidth - vp.clientWidth);
                 const target: ScrollToOptions =
                     details.edge === "top"
                         ? { top: 0 }
@@ -170,11 +198,14 @@ export function connectScrollAreaWeb(
                                 ),
                             }
                           : details.edge === "left"
-                            ? { left: 0 }
+                            ? {
+                                  left: toNativeScrollLeft(0, maxScrollX, rtl),
+                              }
                             : {
-                                  left: Math.max(
-                                      0,
-                                      vp.scrollWidth - vp.clientWidth,
+                                  left: toNativeScrollLeft(
+                                      maxScrollX,
+                                      maxScrollX,
+                                      rtl,
                                   ),
                               };
                 if (details.behavior !== undefined) {
@@ -260,16 +291,22 @@ export function connectScrollAreaWeb(
         getThumbProps(props?: scrollArea.ScrollbarProps) {
             const orientation = props?.orientation ?? "vertical";
             const state = api.getScrollbarState({ orientation });
+            const rtl = api.dir === "rtl";
             const style =
                 orientation === "vertical"
                     ? {
                           height: `${api.thumbHeightPercent}%`,
                           top: `${api.thumbOffsetYPercent}%`,
                       }
-                    : {
-                          width: `${api.thumbWidthPercent}%`,
-                          left: `${api.thumbOffsetXPercent}%`,
-                      };
+                    : rtl
+                      ? {
+                            width: `${api.thumbWidthPercent}%`,
+                            right: `${api.thumbOffsetXPercent}%`,
+                        }
+                      : {
+                            width: `${api.thumbWidthPercent}%`,
+                            left: `${api.thumbOffsetXPercent}%`,
+                        };
             return normalize({
                 id: api.ids.thumb(orientation),
                 dir: api.dir,
@@ -281,8 +318,9 @@ export function connectScrollAreaWeb(
                 style,
                 onPointerDown(event: PointerEvent) {
                     if (event.button !== 0) return;
+                    if (ctrl.stopDrag) return;
                     event.preventDefault();
-                    ctrl.cleanupDrag();
+                    const activePointerId = event.pointerId;
                     const thumbEl = event.currentTarget as HTMLElement | null;
                     const trackEl = thumbEl?.parentElement ?? null;
                     const doc =
@@ -298,6 +336,13 @@ export function connectScrollAreaWeb(
                             ? event.clientY
                             : event.clientX;
                     const onPointerMove = (moveEvent: PointerEvent) => {
+                        if (
+                            activePointerId !== undefined &&
+                            moveEvent.pointerId !== undefined &&
+                            moveEvent.pointerId !== activePointerId
+                        ) {
+                            return;
+                        }
                         const pos =
                             orientation === "vertical"
                                 ? moveEvent.clientY
@@ -314,7 +359,12 @@ export function connectScrollAreaWeb(
                                 : (trackRect?.width ?? 0) -
                                   (thumbRect?.width ?? 0);
                         const denom = trackSize > 0 ? trackSize : 100;
-                        const deltaRatio = deltaPx / denom;
+                        const isRtl = service.prop("dir") === "rtl";
+                        const signedDeltaPx =
+                            orientation === "horizontal" && isRtl
+                                ? -deltaPx
+                                : deltaPx;
+                        const deltaRatio = signedDeltaPx / denom;
                         service.send({
                             type: "THUMB.POINTER_MOVE",
                             orientation,
@@ -326,13 +376,23 @@ export function connectScrollAreaWeb(
                             if (orientation === "vertical") {
                                 vp.scrollTop = updated.scrollTop;
                             } else {
-                                vp.scrollLeft = updated.scrollLeft;
+                                vp.scrollLeft = toNativeScrollLeft(
+                                    updated.scrollLeft,
+                                    updated.scrollWidth - updated.clientWidth,
+                                    isRtl,
+                                );
                             }
                         }
                     };
-                    const onPointerUp = () => {
+                    const onPointerUp = (upEvent: PointerEvent) => {
+                        if (
+                            activePointerId !== undefined &&
+                            upEvent.pointerId !== undefined &&
+                            upEvent.pointerId !== activePointerId
+                        ) {
+                            return;
+                        }
                         ctrl.cleanupDrag();
-                        service.send({ type: "THUMB.POINTER_UP" });
                     };
                     doc.addEventListener("pointermove", onPointerMove, true);
                     doc.addEventListener("pointerup", onPointerUp, true);

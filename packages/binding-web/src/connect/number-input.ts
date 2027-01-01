@@ -28,6 +28,8 @@ interface NumberInputDomController {
     stopWheel: (() => void) | null;
     stopRelease: (() => void) | null;
     stopScrub: (() => void) | null;
+    cleanupPendingLock: (() => void) | null;
+    scrubToken: number;
     pressedByPointer: boolean;
     readonly setInputEl: (el: HTMLElement | null) => void;
     readonly cleanupRelease: () => void;
@@ -40,6 +42,7 @@ function getController(service: numberInput.Service): NumberInputDomController {
     const key = service.refs as object;
     let ctrl = controllers.get(key);
     if (ctrl) {
+        ctrl.service = service;
         return ctrl;
     }
 
@@ -59,8 +62,12 @@ function getController(service: numberInput.Service): NumberInputDomController {
     };
 
     const cleanupScrub = () => {
+        const hadScrub = Boolean(ctrl?.stopScrub);
         ctrl?.stopScrub?.();
         if (ctrl) ctrl.stopScrub = null;
+        if (hadScrub && ctrl?.service.state.get() === "scrubbing") {
+            ctrl.service.send({ type: "SCRUBBER.END" });
+        }
     };
 
     ctrl = {
@@ -70,6 +77,8 @@ function getController(service: numberInput.Service): NumberInputDomController {
         stopWheel: null,
         stopRelease: null,
         stopScrub: null,
+        cleanupPendingLock: null,
+        scrubToken: 0,
         pressedByPointer: false,
         cleanupRelease,
         cleanupScrub,
@@ -407,29 +416,137 @@ export function connectNumberInputWeb(
                 },
                 onPointerDown(event: PointerEvent) {
                     if (!interactive || event.button !== 0) return;
+                    if (ctrl.stopScrub) return;
                     event.preventDefault();
-                    ctrl.cleanupScrub();
+                    ctrl.cleanupPendingLock?.();
+                    ctrl.cleanupPendingLock = null;
+                    const myToken = ++ctrl.scrubToken;
+                    const activePointerId = event.pointerId;
                     const target = event.currentTarget as HTMLElement | null;
                     const doc =
                         target?.ownerDocument ??
                         (typeof document !== "undefined" ? document : null);
+                    const win =
+                        doc?.defaultView ??
+                        (typeof window !== "undefined" ? window : null);
                     service.send({ type: "SCRUBBER.START" });
+
+                    let dragActive = true;
+                    let lockRequested = false;
+                    let lockAcquired = false;
+                    let lockSettled = false;
+
+                    const exitLockIfOwned = () => {
+                        if (
+                            doc &&
+                            target !== null &&
+                            doc.pointerLockElement === target &&
+                            ctrl.scrubToken === myToken &&
+                            typeof doc.exitPointerLock === "function"
+                        ) {
+                            try {
+                                doc.exitPointerLock();
+                            } catch {
+                                // Ignore exitPointerLock errors in restricted environments.
+                            }
+                        }
+                    };
+
+                    const removeLockListeners = () => {
+                        if (!doc) return;
+                        doc.removeEventListener(
+                            "pointerlockchange",
+                            onPointerLockChange,
+                        );
+                        doc.removeEventListener(
+                            "pointerlockerror",
+                            onPointerLockError,
+                        );
+                        if (ctrl.cleanupPendingLock === removeLockListeners) {
+                            ctrl.cleanupPendingLock = null;
+                        }
+                    };
+
+                    const onPointerLockChange = () => {
+                        if (!doc || target === null) return;
+                        if (doc.pointerLockElement === target) {
+                            lockSettled = true;
+                            if (!dragActive) {
+                                exitLockIfOwned();
+                                removeLockListeners();
+                            } else {
+                                lockAcquired = true;
+                            }
+                        } else if (lockAcquired && dragActive) {
+                            ctrl.cleanupScrub();
+                        }
+                    };
+
+                    const onPointerLockError = () => {
+                        lockSettled = true;
+                        if (!dragActive) {
+                            removeLockListeners();
+                        }
+                    };
+
                     if (
                         target &&
                         typeof target.requestPointerLock === "function"
                     ) {
+                        lockRequested = true;
+                        if (doc) {
+                            doc.addEventListener(
+                                "pointerlockchange",
+                                onPointerLockChange,
+                            );
+                            doc.addEventListener(
+                                "pointerlockerror",
+                                onPointerLockError,
+                            );
+                            ctrl.cleanupPendingLock = removeLockListeners;
+                        }
                         try {
                             const result = target.requestPointerLock() as
                                 | Promise<void>
                                 | undefined;
-                            result?.catch?.(() => {});
+                            if (result && typeof result.then === "function") {
+                                void result.then(
+                                    () => {
+                                        lockSettled = true;
+                                        if (!dragActive) {
+                                            exitLockIfOwned();
+                                            removeLockListeners();
+                                        } else if (
+                                            doc &&
+                                            doc.pointerLockElement === target
+                                        ) {
+                                            lockAcquired = true;
+                                        }
+                                    },
+                                    () => {
+                                        lockSettled = true;
+                                        if (!dragActive) {
+                                            removeLockListeners();
+                                        }
+                                    },
+                                );
+                            }
                         } catch {
-                            // Ignore pointer lock rejection in headless/jsdom environments.
+                            lockSettled = true;
+                            removeLockListeners();
                         }
                     }
+
                     if (!doc) return;
                     let lastX = event.clientX;
                     const onPointerMove = (moveEvent: PointerEvent) => {
+                        if (
+                            activePointerId !== undefined &&
+                            moveEvent.pointerId !== undefined &&
+                            moveEvent.pointerId !== activePointerId
+                        ) {
+                            return;
+                        }
                         const locked =
                             target !== null &&
                             doc.pointerLockElement === target;
@@ -451,27 +568,25 @@ export function connectNumberInputWeb(
                             step,
                         });
                     };
-                    const exitLock = () => {
+                    const onPointerEnd = (endEvent: PointerEvent) => {
                         if (
-                            target !== null &&
-                            doc.pointerLockElement === target &&
-                            typeof doc.exitPointerLock === "function"
+                            activePointerId !== undefined &&
+                            endEvent.pointerId !== undefined &&
+                            endEvent.pointerId !== activePointerId
                         ) {
-                            try {
-                                doc.exitPointerLock();
-                            } catch {
-                                // Ignore exitPointerLock errors in restricted environments.
-                            }
+                            return;
                         }
-                    };
-                    const onPointerEnd = () => {
                         ctrl.cleanupScrub();
-                        service.send({ type: "SCRUBBER.END" });
+                    };
+                    const onWindowBlur = () => {
+                        ctrl.cleanupScrub();
                     };
                     doc.addEventListener("pointermove", onPointerMove, true);
                     doc.addEventListener("pointerup", onPointerEnd, true);
                     doc.addEventListener("pointercancel", onPointerEnd, true);
+                    win?.addEventListener("blur", onWindowBlur);
                     ctrl.stopScrub = () => {
+                        dragActive = false;
                         doc.removeEventListener(
                             "pointermove",
                             onPointerMove,
@@ -487,7 +602,11 @@ export function connectNumberInputWeb(
                             onPointerEnd,
                             true,
                         );
-                        exitLock();
+                        win?.removeEventListener("blur", onWindowBlur);
+                        exitLockIfOwned();
+                        if (!lockRequested || lockSettled) {
+                            removeLockListeners();
+                        }
                     };
                 },
             });

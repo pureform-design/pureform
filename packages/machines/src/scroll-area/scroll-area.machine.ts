@@ -164,10 +164,12 @@ export const machine: ScrollAreaMachine = createMachine<ScrollAreaSchema>({
         },
         "SCROLL.TO": {
             target: "scrolling",
+            reenter: true,
             actions: ["applyScrollTo", "bumpScrollSeq"],
         },
         "SCROLL.TO_EDGE": {
             target: "scrolling",
+            reenter: true,
             actions: ["applyScrollToEdge", "bumpScrollSeq"],
         },
     },

@@ -35,4 +35,139 @@ describe("connectCollapsibleWeb", () => {
 
         svc.stop();
     });
+
+    it("measures hidden content accurately and restores hidden attribute", () => {
+        const svc = createService(collapsible.machine, {
+            props: { id: "col-hidden" },
+        });
+        svc.start();
+
+        const el = document.createElement("div");
+        el.hidden = true;
+        Object.defineProperty(el, "scrollHeight", {
+            get: () => (el.hidden ? 0 : 180),
+            configurable: true,
+        });
+        Object.defineProperty(el, "scrollWidth", {
+            get: () => (el.hidden ? 0 : 320),
+            configurable: true,
+        });
+
+        const api = connectCollapsibleWeb(svc);
+        const ref = api.getContentProps().ref as (
+            node: HTMLElement | null,
+        ) => void;
+        ref(el);
+
+        expect(el.hidden).toBe(true);
+        expect(connectCollapsibleWeb(svc).size).toEqual({
+            height: 180,
+            width: 320,
+        });
+
+        ref(null);
+        svc.stop();
+    });
+
+    it("treats empty getAnimations() as authoritative even when computed animationName is set", async () => {
+        const onExitComplete = vi.fn();
+        const svc = createService(collapsible.machine, {
+            props: { id: "col-no-anim", defaultOpen: true, onExitComplete },
+        });
+        svc.start();
+
+        const el = document.createElement("div");
+        el.style.animationName = "fade-out";
+        el.getAnimations = () => [];
+        document.body.appendChild(el);
+
+        let api = connectCollapsibleWeb(svc);
+        (api.getContentProps().ref as (node: HTMLElement | null) => void)(el);
+
+        (api.getTriggerProps().onClick as () => void)();
+        await Promise.resolve();
+
+        api = connectCollapsibleWeb(svc);
+        expect(api.state).toBe("closed");
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        el.remove();
+        svc.stop();
+    });
+
+    it("waits for running CSS transitions, ignores descendant events, and cancels exit on reopen", async () => {
+        const onExitComplete = vi.fn();
+        const svc = createService(collapsible.machine, {
+            props: { id: "col-trans", defaultOpen: true, onExitComplete },
+        });
+        svc.start();
+
+        const el = document.createElement("div");
+        const child = document.createElement("span");
+        el.appendChild(child);
+        document.body.appendChild(el);
+
+        let resolveAnim!: () => void;
+        let running = true;
+        const fakeAnim = {
+            playState: "running",
+            finished: new Promise<void>((r) => {
+                resolveAnim = r;
+            }),
+        } as unknown as Animation;
+        el.getAnimations = () => (running ? [fakeAnim] : []);
+
+        let api = connectCollapsibleWeb(svc);
+        (api.getContentProps().ref as (node: HTMLElement | null) => void)(el);
+
+        // Close -> stays closing while CSS transition is running
+        (api.getTriggerProps().onClick as () => void)();
+        await Promise.resolve();
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        // Descendant transitionend does NOT finish exit
+        child.dispatchEvent(new Event("transitionend", { bubbles: true }));
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        // Finishing the animation closes the collapsible
+        running = false;
+        resolveAnim();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(connectCollapsibleWeb(svc).state).toBe("closed");
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        // Re-open, start closing again, then re-open before animation finishes -> stale completion ignored
+        (connectCollapsibleWeb(svc).getTriggerProps().onClick as () => void)();
+        expect(connectCollapsibleWeb(svc).state).toBe("open");
+
+        let resolveSecond!: () => void;
+        running = true;
+        const secondAnim = {
+            playState: "running",
+            finished: new Promise<void>((r) => {
+                resolveSecond = r;
+            }),
+        } as unknown as Animation;
+        el.getAnimations = () => (running ? [secondAnim] : []);
+
+        (connectCollapsibleWeb(svc).getTriggerProps().onClick as () => void)();
+        await Promise.resolve();
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        // Re-open mid-exit
+        connectCollapsibleWeb(svc).setOpen(true);
+        expect(connectCollapsibleWeb(svc).state).toBe("open");
+
+        // Stale exit animation finishes -> must stay open
+        running = false;
+        resolveSecond();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(connectCollapsibleWeb(svc).state).toBe("open");
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        el.remove();
+        svc.stop();
+    });
 });

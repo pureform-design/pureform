@@ -87,6 +87,7 @@ export type NumberInputRefs = {
     initialValue: string;
     focusedBeforeSpin: boolean;
     committedValue: string | null;
+    scrubbedValue: string | null;
 };
 
 export type NumberInputState =

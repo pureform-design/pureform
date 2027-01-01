@@ -185,6 +185,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
             initialValue: prop("value") ?? prop("defaultValue") ?? "",
             focusedBeforeSpin: false,
             committedValue: null,
+            scrubbedValue: null,
         };
     },
 
@@ -682,7 +683,7 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 context.set("value", formatNumber(next, locale, formatOptions));
             },
-            scrubValue({ context, prop, event }) {
+            scrubValue({ context, prop, event, refs }) {
                 if (event.type !== "SCRUBBER.MOVE") return;
                 if (event.delta === 0 || !Number.isFinite(event.delta)) return;
                 const direction = event.delta > 0 ? 1 : -1;
@@ -707,9 +708,14 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     max,
                     allowOverflow,
                 );
-                context.set("value", formatNumber(next, locale, formatOptions));
+                const formatted = formatNumber(next, locale, formatOptions);
+                refs.set("committedValue", formatted);
+                refs.set("scrubbedValue", formatted);
+                context.set("value", formatted);
             },
-            notifyScrubStart({ context, prop }) {
+            notifyScrubStart({ context, prop, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const value = context.get("value");
                 const valueAsNumber = parseNumber(
                     value,
@@ -718,8 +724,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 );
                 prop("onScrubStart")?.({ value, valueAsNumber });
             },
-            notifyScrubEnd({ context, prop }) {
-                const value = context.get("value");
+            notifyScrubEnd({ context, prop, refs }) {
+                const pending = refs.get("scrubbedValue");
+                refs.set("scrubbedValue", null);
+                const value = pending ?? context.get("value");
                 const valueAsNumber = parseNumber(
                     value,
                     prop("locale"),

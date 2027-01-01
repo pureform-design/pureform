@@ -94,4 +94,36 @@ describe("progress machine", () => {
         expect(progress.createApi(service).state).toBe("complete");
         service.stop();
     });
+
+    it("applies formatOptions without style as percent, clamps omitted defaultValue, and clamps on min/max updates", () => {
+        const props: progress.ProgressProps = {
+            id: "p-bounds",
+            min: 10,
+            max: 50,
+            locale: "en-US",
+            formatOptions: { minimumFractionDigits: 1 },
+        };
+        const service = createService(progress.machine, {
+            props,
+        });
+        service.start();
+
+        // Omitted defaultValue starts clamped to [min, max]
+        expect(progress.createApi(service).value).toBe(10);
+        expect(progress.createApi(service).percent).toBe(0);
+        expect(progress.createApi(service).percentAsString).toBe("0.0%");
+
+        // Setting value and shrinking max via updateProps clamps uncontrolled value via watch
+        progress.createApi(service).setValue(45);
+        expect(progress.createApi(service).value).toBe(45);
+
+        service.updateProps({ ...props, max: 30 });
+        expect(progress.createApi(service).value).toBe(30);
+
+        // Tightening min via updateProps also clamps uncontrolled value
+        service.updateProps({ ...props, min: 35, max: 60 });
+        expect(progress.createApi(service).value).toBe(35);
+
+        service.stop();
+    });
 });

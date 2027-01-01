@@ -39,4 +39,92 @@ describe("connectNumberInputWeb scrubber", () => {
         el.remove();
         svc.stop();
     });
+
+    it("restricts scrub events to initiating pointerId, ends on detach and window blur, and exits late pointer lock", () => {
+        const svc = createService(numberInput.machine, {
+            props: { id: "ni-web-scrub-guards", defaultValue: "10", step: 1 },
+        });
+        svc.start();
+
+        const api = connectNumberInputWeb(svc, (p) => p);
+        const inputEl = document.createElement("input");
+        const scrubberEl = document.createElement("div");
+        const requestPointerLock = vi.fn();
+        scrubberEl.requestPointerLock = requestPointerLock;
+        document.body.appendChild(inputEl);
+        document.body.appendChild(scrubberEl);
+
+        const inputRef = api.getInputProps().ref as (
+            el: HTMLInputElement | null,
+        ) => void;
+        inputRef(inputEl);
+
+        const onPointerDown = api.getScrubberProps().onPointerDown as (
+            e: PointerEvent,
+        ) => void;
+
+        onPointerDown({
+            button: 0,
+            pointerId: 1,
+            clientX: 100,
+            currentTarget: scrubberEl,
+            preventDefault: vi.fn(),
+        } as unknown as PointerEvent);
+        expect(connectNumberInputWeb(svc, (p) => p).scrubbing).toBe(true);
+
+        // Events from a different pointerId are ignored
+        const foreignMove = new MouseEvent("pointermove", { clientX: 120 });
+        Object.defineProperty(foreignMove, "pointerId", { value: 2 });
+        document.dispatchEvent(foreignMove);
+        expect(connectNumberInputWeb(svc, (p) => p).value).toBe("10");
+
+        const foreignUp = new MouseEvent("pointerup");
+        Object.defineProperty(foreignUp, "pointerId", { value: 2 });
+        document.dispatchEvent(foreignUp);
+        expect(connectNumberInputWeb(svc, (p) => p).scrubbing).toBe(true);
+
+        // Detaching input ref ends the machine scrub
+        inputRef(null);
+        expect(connectNumberInputWeb(svc, (p) => p).scrubbing).toBe(false);
+
+        // Late pointerlockchange after scrub ended calls exitPointerLock
+        const exitPointerLock = vi.fn();
+        const origExit = document.exitPointerLock;
+        const origLockDesc = Object.getOwnPropertyDescriptor(
+            document,
+            "pointerLockElement",
+        );
+        document.exitPointerLock = exitPointerLock;
+        Object.defineProperty(document, "pointerLockElement", {
+            value: scrubberEl,
+            configurable: true,
+        });
+        document.dispatchEvent(new Event("pointerlockchange"));
+        expect(exitPointerLock).toHaveBeenCalledTimes(1);
+
+        // Restore pointerLockElement and test window blur ending scrub
+        if (origLockDesc) {
+            Object.defineProperty(document, "pointerLockElement", origLockDesc);
+        } else {
+            delete (document as { pointerLockElement?: unknown })
+                .pointerLockElement;
+        }
+        document.exitPointerLock = origExit;
+
+        inputRef(inputEl);
+        onPointerDown({
+            button: 0,
+            pointerId: 3,
+            clientX: 100,
+            currentTarget: scrubberEl,
+            preventDefault: vi.fn(),
+        } as unknown as PointerEvent);
+        expect(connectNumberInputWeb(svc, (p) => p).scrubbing).toBe(true);
+        window.dispatchEvent(new Event("blur"));
+        expect(connectNumberInputWeb(svc, (p) => p).scrubbing).toBe(false);
+
+        inputEl.remove();
+        scrubberEl.remove();
+        svc.stop();
+    });
 });
