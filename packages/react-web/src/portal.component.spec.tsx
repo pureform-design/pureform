@@ -1,5 +1,6 @@
 import { compositeTestIds } from "@pureform/anatomy";
 import { createWebRegistry } from "@pureform/styling-web";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -225,6 +226,7 @@ describe("Portal", () => {
                 <Dialog
                     defaultOpen
                     headline="Modal"
+                    style={{ positioner: { position: "fixed" } }}
                     body={
                         <Portal>
                             <button type="button" data-testid="nested-control">
@@ -238,8 +240,59 @@ describe("Portal", () => {
         );
         await settle();
 
+        const positioner = byTestId(compositeTestIds.dialog.positioner);
         const nestedButton = byTestId("nested-control");
+        expect(positioner.contains(nestedButton)).toBe(true);
+        await until(() =>
+            byTestId(compositeTestIds.dialog.content).contains(
+                document.activeElement,
+            ),
+        );
         await interact(async () => nestedButton.focus());
         expect(document.activeElement).toBe(nestedButton);
+    });
+
+    it("refreshes modal isolation when an open Dialog moves between portal containers", async () => {
+        const containerA = document.createElement("div");
+        const containerB = document.createElement("div");
+        document.body.append(containerA, containerB);
+        try {
+            let moveToB!: () => void;
+            function Harness() {
+                const [container, setContainer] =
+                    useState<HTMLElement>(containerA);
+                moveToB = () => setContainer(containerB);
+                return (
+                    <PureformProvider registry={overlaysRegistry()}>
+                        <Dialog
+                            defaultOpen
+                            headline="Relocating"
+                            portalContainer={container}
+                            body={<button type="button">Inside</button>}
+                        />
+                    </PureformProvider>
+                );
+            }
+            mount(<Harness />);
+            await settle();
+
+            const dialog = byTestId(compositeTestIds.dialog.content);
+            expect(containerA.contains(dialog)).toBe(true);
+            expect(containerA.getAttribute("aria-hidden")).toBeNull();
+            expect(containerB.getAttribute("aria-hidden")).toBe("true");
+
+            await interact(async () => moveToB());
+            await settle();
+
+            const movedDialog = byTestId(compositeTestIds.dialog.content);
+            expect(containerB.contains(movedDialog)).toBe(true);
+            expect(containerB.getAttribute("aria-hidden")).toBeNull();
+            expect(containerB.hasAttribute("inert")).toBe(false);
+            expect(movedDialog.getAttribute("data-state")).toBe("open");
+            expect(containerA.getAttribute("aria-hidden")).toBe("true");
+        } finally {
+            containerA.remove();
+            containerB.remove();
+        }
     });
 });
