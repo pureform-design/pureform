@@ -238,6 +238,23 @@ function Row(props: {
             if (event.target === event.currentTarget) onBlur?.(event as never);
         },
     };
+    const treeItemWebProps = {
+        ...focusable,
+        // Enter and Space on the treeitem press its row.
+        onKeyDown: (event: {
+            target: unknown;
+            currentTarget: unknown;
+            nativeEvent: { key: string };
+            preventDefault?(): void;
+        }) => {
+            if (event.target !== event.currentTarget || disabled) return;
+            const { key } = event.nativeEvent;
+            if (key !== "Enter" && key !== " ") return;
+            event.preventDefault?.();
+            press();
+        },
+    } as object;
+    const innerPressable = web && (branch || tree.checkable);
     const checkboxLabel =
         typeof node.label === "string"
             ? node.label
@@ -245,9 +262,9 @@ function Row(props: {
     const pressableRow = (
         <v.node.Pressable
             {...slot.props("node")}
-            {...(web && branch ? pointer : indication.handlers)}
+            {...(innerPressable ? pointer : indication.handlers)}
             {...(web
-                ? branch
+                ? innerPressable
                     ? {
                           // Plain inside its treeitem, out of the tab order: focus arriving
                           // by a press moves on to the treeitem.
@@ -264,7 +281,7 @@ function Row(props: {
             onPress={slot.on("node", "onPress", press)}
             // React Native Web presses a tree item on Enter only; Space acts too, as the web's
             // tree.
-            {...(web && !branch
+            {...(web && !innerPressable
                 ? ({
                       onKeyDown: (event: {
                           target: unknown;
@@ -366,7 +383,10 @@ function Row(props: {
         </v.node.Pressable>
     );
     const row = tree.checkable ? (
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View
+            {...(web && !branch ? treeItemWebProps : {})}
+            style={{ flexDirection: "row", alignItems: "center" }}
+        >
             <View
                 style={{ flexShrink: 0 }}
                 {...(web
@@ -391,25 +411,7 @@ function Row(props: {
     return (
         <v.branch.View
             {...slot.props("branch")}
-            {...(web
-                ? ({
-                      ...focusable,
-                      // Enter and Space on the treeitem press its row.
-                      onKeyDown: (event: {
-                          target: unknown;
-                          currentTarget: unknown;
-                          nativeEvent: { key: string };
-                          preventDefault?(): void;
-                      }) => {
-                          if (event.target !== event.currentTarget || disabled)
-                              return;
-                          const { key } = event.nativeEvent;
-                          if (key !== "Enter" && key !== " ") return;
-                          event.preventDefault?.();
-                          press();
-                      },
-                  } as object)
-                : {})}
+            {...(web ? treeItemWebProps : {})}
             style={slot.style("branch", s.branch)}
             testID={id("branch")}
         >

@@ -549,13 +549,13 @@ function ReadyMadeContent(props: {
     };
     const isMultiMonth = () =>
         currentMode() === "calendar" && (own.numOfMonths ?? 1) > 1;
-    const contentSlot = () => slots("content");
+    const contentSlot = slots("content");
     return (
         <Content
-            {...contentSlot()}
+            {...contentSlot}
             ref={(el: HTMLElement) => {
                 contentEl = el;
-                const userRef = contentSlot().ref as
+                const userRef = contentSlot.ref as
                     | ((node: HTMLElement) => void)
                     | undefined;
                 userRef?.(el);
@@ -574,11 +574,11 @@ function ReadyMadeContent(props: {
             style={
                 isMultiMonth()
                     ? {
-                          ...(contentSlot().style as object),
+                          ...(contentSlot.style as object),
                           width: "auto",
                           "max-width": "none",
                       }
-                    : contentSlot().style
+                    : contentSlot.style
             }
         >
             <Show
