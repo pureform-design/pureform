@@ -116,6 +116,14 @@ exports[`file upload > compiles to a stable Panda slot recipe 1`] = `
           "--components-fileUpload-onAccentContainer": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-fileUpload-accent": "token(colors.neutral)",
+          "--components-fileUpload-accentContainer": "token(colors.neutralContainer)",
+          "--components-fileUpload-onAccent": "token(colors.onNeutral)",
+          "--components-fileUpload-onAccentContainer": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {
         "root": {},
       },

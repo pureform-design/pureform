@@ -157,6 +157,14 @@ exports[`fab > compiles to a stable Panda slot recipe 1`] = `
           "--components-fab-onAccentContainer": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-fab-accent": "token(colors.neutral)",
+          "--components-fab-accentContainer": "token(colors.neutralContainer)",
+          "--components-fab-onAccent": "token(colors.onNeutral)",
+          "--components-fab-onAccentContainer": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {
         "root": {},
       },

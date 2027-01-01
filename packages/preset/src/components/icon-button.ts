@@ -257,7 +257,7 @@ const toggleColors = (
             return {
                 unselected: {
                     container: transparent,
-                    content: sys("onSurfaceVariant"),
+                    content: ref("accent"),
                 },
                 selected: {
                     container: ref("accent"),

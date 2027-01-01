@@ -55,7 +55,7 @@ describe("button", () => {
         });
     });
 
-    it("uses the color group's accent tokens when an outlined toggle is selected", () => {
+    it("uses the color group's accent tokens for an outlined toggle, unselected and selected", () => {
         const compound = recipe().compoundVariants?.find(
             (c) => c.variant === "outlined" && c.toggle === true,
         );
@@ -66,12 +66,36 @@ describe("button", () => {
         const selectedKey = Object.keys(root.color!).find((k) =>
             k.includes("aria-selected=true"),
         )!;
+        expect(root.color!.base).toBe(
+            "var(--components-button-accent, token(colors.primary))",
+        );
         expect(root.backgroundColor![selectedKey]).toBe(
             "var(--components-button-accent, token(colors.primary))",
         );
         expect(root.color![selectedKey]).toBe(
             "var(--components-button-onAccent, token(colors.onPrimary))",
         );
+    });
+
+    it("includes neutral as a built-in color group", () => {
+        expect(button.recipe.variants?.color?.neutral?.root?.tokens).toEqual({
+            "components.button.accent": {
+                type: "alias",
+                path: ["semanticTokens", "colors", "neutral"],
+            },
+            "components.button.onAccent": {
+                type: "alias",
+                path: ["semanticTokens", "colors", "onNeutral"],
+            },
+            "components.button.accentContainer": {
+                type: "alias",
+                path: ["semanticTokens", "colors", "neutralContainer"],
+            },
+            "components.button.onAccentContainer": {
+                type: "alias",
+                path: ["semanticTokens", "colors", "onNeutralContainer"],
+            },
+        });
     });
 
     it("compiles to a stable Panda slot recipe", () => {

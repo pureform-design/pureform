@@ -224,6 +224,11 @@ exports[`textArea > compiles to a stable Panda slot recipe 1`] = `
           "--components-textArea-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-textArea-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

@@ -235,6 +235,46 @@ exports[`checkbox > compiles to a stable Panda slot recipe 1`] = `
           },
         },
       },
+      "neutral": {
+        "box": {
+          "backgroundColor": {
+            ".checkbox__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.neutral)",
+            ".checkbox__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:checked, :has(:checked), [aria-checked=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".checkbox__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:indeterminate, :has(:indeterminate), [aria-checked=mixed]):is(:indeterminate, :has(:indeterminate), [aria-checked=mixed]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".checkbox__root:is(:indeterminate, :has(:indeterminate), [aria-checked=mixed]):is(:indeterminate, :has(:indeterminate), [aria-checked=mixed]) &": "token(colors.neutral)",
+            ".checkbox__root:is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is(:checked, :has(:checked), [aria-checked=true]) &": "var(--components-checkbox-errorColor, token(colors.error))",
+            ".checkbox__root:is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is(:indeterminate, :has(:indeterminate), [aria-checked=mixed]):is(:indeterminate, :has(:indeterminate), [aria-checked=mixed]) &": "var(--components-checkbox-errorColor, token(colors.error))",
+            "base": "transparent",
+          },
+        },
+        "checkIcon": {
+          "borderColor": {
+            ".checkbox__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "var(--components-checkbox-disabledIconColor, token(colors.surface))",
+            ".checkbox__root:is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])) &": "var(--components-checkbox-errorIconColor, token(colors.onError))",
+            "base": "token(colors.onNeutral)",
+          },
+        },
+        "indeterminateIcon": {
+          "backgroundColor": {
+            ".checkbox__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "var(--components-checkbox-disabledIconColor, token(colors.surface))",
+            ".checkbox__root:is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])) &": "var(--components-checkbox-errorIconColor, token(colors.onError))",
+            "base": "token(colors.onNeutral)",
+          },
+        },
+        "root": {
+          "backgroundColor": {
+            "&:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active])": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-checkbox-indication-statePressedOpacity, var(--components-checkbox-statePressedOpacity, token(opacity.statePressed))))",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active])": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-checkbox-indication-statePressedOpacity, var(--components-checkbox-statePressedOpacity, token(opacity.statePressed))))",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true])": "transparent",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible))": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-checkbox-indication-stateFocusOpacity, var(--components-checkbox-stateFocusOpacity, token(opacity.stateFocus))))",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:hover, [data-pf-hover])": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-checkbox-indication-stateHoverOpacity, var(--components-checkbox-stateHoverOpacity, token(opacity.stateHover))))",
+            "&:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true])": "transparent",
+            "&:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible))": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-checkbox-indication-stateFocusOpacity, var(--components-checkbox-stateFocusOpacity, token(opacity.stateFocus))))",
+            "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-checkbox-indication-stateHoverOpacity, var(--components-checkbox-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "transparent",
+          },
+        },
+      },
       "primary": {},
       "secondary": {
         "box": {
@@ -603,6 +643,37 @@ exports[`radio > compiles to a stable Panda slot recipe 1`] = `
             "&:is(:checked, :has(:checked), [aria-checked=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true])": "transparent",
             "&:is(:checked, :has(:checked), [aria-checked=true]):is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible))": "color-mix(in srgb, transparent, token(colors.info) var(--components-radio-indication-stateFocusOpacity, var(--components-radio-stateFocusOpacity, token(opacity.stateFocus))))",
             "&:is(:checked, :has(:checked), [aria-checked=true]):is(:hover, [data-pf-hover])": "color-mix(in srgb, transparent, token(colors.info) var(--components-radio-indication-stateHoverOpacity, var(--components-radio-stateHoverOpacity, token(opacity.stateHover))))",
+            "&:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true])": "transparent",
+            "&:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible))": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-radio-indication-stateFocusOpacity, var(--components-radio-stateFocusOpacity, token(opacity.stateFocus))))",
+            "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-radio-indication-stateHoverOpacity, var(--components-radio-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "transparent",
+          },
+        },
+      },
+      "neutral": {
+        "dot": {
+          "backgroundColor": {
+            ".radio__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.neutral)",
+            ".radio__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".radio__root:is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])) &": "var(--components-radio-errorColor, token(colors.error))",
+            "base": "token(colors.neutral)",
+          },
+        },
+        "ring": {
+          "borderColor": {
+            ".radio__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.neutral)",
+            ".radio__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".radio__root:is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])):is([aria-invalid=true], :has([aria-invalid=true])) &": "var(--components-radio-errorColor, token(colors.error))",
+            "base": "var(--components-radio-borderColor, token(colors.onSurfaceVariant))",
+          },
+        },
+        "root": {
+          "backgroundColor": {
+            "&:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active])": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-radio-indication-statePressedOpacity, var(--components-radio-statePressedOpacity, token(opacity.statePressed))))",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active])": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-radio-indication-statePressedOpacity, var(--components-radio-statePressedOpacity, token(opacity.statePressed))))",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true])": "transparent",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible))": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-radio-indication-stateFocusOpacity, var(--components-radio-stateFocusOpacity, token(opacity.stateFocus))))",
+            "&:is(:checked, :has(:checked), [aria-checked=true]):is(:hover, [data-pf-hover])": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-radio-indication-stateHoverOpacity, var(--components-radio-stateHoverOpacity, token(opacity.stateHover))))",
             "&:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true])": "transparent",
             "&:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible))": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-radio-indication-stateFocusOpacity, var(--components-radio-stateFocusOpacity, token(opacity.stateFocus))))",
             "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-radio-indication-stateHoverOpacity, var(--components-radio-stateHoverOpacity, token(opacity.stateHover))))",
@@ -1027,6 +1098,49 @@ exports[`switchControl > compiles to a stable Panda slot recipe 1`] = `
           },
           "outlineColor": {
             ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.info)",
+            ".switchControl__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContainer))",
+            "base": "var(--components-switchControl-outlineColor, token(colors.outline))",
+          },
+        },
+      },
+      "neutral": {
+        "handle": {
+          "backgroundColor": {
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onNeutral)",
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.surface)",
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]):is(:hover, [data-pf-hover]) &": "token(colors.neutralContainer)",
+            ".switchControl__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".switchControl__root:is(:hover, [data-pf-hover]) &": "var(--components-switchControl-handleHoverColor, token(colors.onSurfaceVariant))",
+            "base": "var(--components-switchControl-handleColor, token(colors.outline))",
+          },
+        },
+        "icon": {
+          "color": {
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onNeutralContainer)",
+            "base": "var(--components-switchControl-uncheckedIconColor, token(colors.surfaceContainerHighest))",
+          },
+        },
+        "stateLayer": {
+          "backgroundColor": {
+            ".switchControl__root:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-switchControl-indication-statePressedOpacity, var(--components-switchControl-statePressedOpacity, token(opacity.statePressed))))",
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]):is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-switchControl-indication-statePressedOpacity, var(--components-switchControl-statePressedOpacity, token(opacity.statePressed))))",
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "transparent",
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]):is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-switchControl-indication-stateFocusOpacity, var(--components-switchControl-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]):is(:hover, [data-pf-hover]) &": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-switchControl-indication-stateHoverOpacity, var(--components-switchControl-stateHoverOpacity, token(opacity.stateHover))))",
+            ".switchControl__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "transparent",
+            ".switchControl__root:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-switchControl-indication-stateFocusOpacity, var(--components-switchControl-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".switchControl__root:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, transparent, token(colors.onSurface) var(--components-switchControl-indication-stateHoverOpacity, var(--components-switchControl-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "transparent",
+          },
+        },
+        "track": {
+          "backgroundColor": {
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.neutral)",
+            ".switchControl__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContainer))",
+            "base": "var(--components-switchControl-trackColor, token(colors.surfaceContainerHighest))",
+          },
+          "outlineColor": {
+            ".switchControl__root:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.neutral)",
             ".switchControl__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContainer))",
             "base": "var(--components-switchControl-outlineColor, token(colors.outline))",
           },

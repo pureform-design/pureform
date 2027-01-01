@@ -110,6 +110,11 @@ exports[`codeField > compiles to a stable Panda slot recipe 1`] = `
           "--components-codeField-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-codeField-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

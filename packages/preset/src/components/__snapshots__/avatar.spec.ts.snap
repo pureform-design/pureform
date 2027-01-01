@@ -53,6 +53,12 @@ exports[`avatar > compiles to a stable Panda recipe 1`] = `
           "color": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "backgroundColor": "token(colors.neutralContainer)",
+          "color": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

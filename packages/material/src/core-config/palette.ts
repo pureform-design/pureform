@@ -38,19 +38,15 @@ export interface PaletteOptions<TCustomColorGroups extends string = never> {
     overrides?: ColorSchemeArgs<TCustomColorGroups>["overrides"];
 }
 
-/** The color groups a palette generates key colors for: the built-in accent and semantic
- *  groups, then any new groups named in `customSeeds`, in order. Neutral groups are left out,
- *  since components tint with key colors only. */
+/** The color groups a palette generates key colors for: the built-in accent, neutral, and
+ *  semantic groups, then any new groups named in `customSeeds`, in order. `neutralVariant` is
+ *  left out, since it only backs surface/outline roles. */
 export const paletteColorGroups = <TCustomColorGroups extends string = never>(
     customSeeds: PaletteOptions<TCustomColorGroups>["customSeeds"] = {},
 ): (BaseKeyColorGroup | TCustomColorGroups)[] => {
     const groups: string[] = [...BASE_COLOR_GROUPS];
     for (const name of Object.keys(customSeeds)) {
-        if (
-            !groups.includes(name) &&
-            name !== "neutral" &&
-            name !== "neutralVariant"
-        ) {
+        if (!groups.includes(name) && name !== "neutralVariant") {
             groups.push(name);
         }
     }

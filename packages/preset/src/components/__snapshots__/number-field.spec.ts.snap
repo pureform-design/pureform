@@ -328,6 +328,11 @@ exports[`numberField > compiles to a stable Panda slot recipe 1`] = `
           "--components-numberField-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-numberField-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

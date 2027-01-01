@@ -124,6 +124,7 @@ describe("palette color options", () => {
             "primary",
             "secondary",
             "tertiary",
+            "neutral",
             "success",
             "warning",
             "error",
