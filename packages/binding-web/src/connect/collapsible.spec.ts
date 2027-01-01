@@ -247,4 +247,43 @@ describe("connectCollapsibleWeb", () => {
         el.remove();
         svc.stop();
     });
+
+    it("accounts for multi-iteration total duration with negative animation delay in fallback detection", async () => {
+        const onExitComplete = vi.fn();
+        const svc = createService(collapsible.machine, {
+            props: {
+                id: "col-neg-delay-fallback",
+                defaultOpen: true,
+                onExitComplete,
+            },
+        });
+        svc.start();
+
+        const el = document.createElement("div");
+        el.style.animationName = "pulse";
+        el.style.animationDuration = "100ms";
+        el.style.animationDelay = "-150ms";
+        el.style.animationIterationCount = "3";
+        el.getAnimations = () => {
+            throw new Error("unsupported");
+        };
+        document.body.appendChild(el);
+
+        const api = connectCollapsibleWeb(svc);
+        (api.getContentProps().ref as (node: HTMLElement | null) => void)(el);
+
+        (api.getTriggerProps().onClick as () => void)();
+        await Promise.resolve();
+        // Total remaining duration is -150 + 100 * 3 = 150ms > 0, so it must wait for animationend
+        expect(connectCollapsibleWeb(svc).state).toBe("closing");
+
+        const ev = new Event("animationend");
+        Object.defineProperty(ev, "animationName", { value: "pulse" });
+        el.dispatchEvent(ev);
+        expect(connectCollapsibleWeb(svc).state).toBe("closed");
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        el.remove();
+        svc.stop();
+    });
 });

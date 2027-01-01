@@ -132,7 +132,19 @@ describe("connectScrollAreaWeb", () => {
             expect(api.isAtLeft).toBe(true);
             expect(api.isAtRight).toBe(false);
 
-            // Thumb drag restricts to initiating pointerId and ends on viewport detach
+            // Smooth scroll defers metric updates to observed viewport scroll events
+            const smoothSpy = vi.fn();
+            vp.scrollTo = smoothSpy;
+            api.scrollToEdge({ edge: "right", behavior: "smooth" });
+            expect(smoothSpy).toHaveBeenLastCalledWith({
+                left: 0,
+                behavior: "smooth",
+            });
+            api = connectScrollAreaWeb(svc);
+            expect(api.isAtLeft).toBe(true);
+            expect(api.isAtRight).toBe(false);
+
+            // Thumb drag restricts to initiating pointerId, handles blur, and ends on viewport detach
             const thumbEl = document.createElement("div");
             const trackEl = document.createElement("div");
             trackEl.appendChild(thumbEl);
@@ -141,26 +153,44 @@ describe("connectScrollAreaWeb", () => {
             thumbEl.getBoundingClientRect = () =>
                 ({ width: 100, height: 10 }) as DOMRect;
 
-            const onPointerDown = api.getThumbProps({
-                orientation: "horizontal",
-            }).onPointerDown as (e: PointerEvent) => void;
-            onPointerDown({
-                button: 0,
-                pointerId: 7,
-                clientX: 100,
-                clientY: 0,
-                currentTarget: thumbEl,
-                preventDefault: vi.fn(),
-            } as unknown as PointerEvent);
+            const startDrag = (pointerId: number) => {
+                const onPointerDown = connectScrollAreaWeb(svc).getThumbProps({
+                    orientation: "horizontal",
+                }).onPointerDown as (e: PointerEvent) => void;
+                onPointerDown({
+                    button: 0,
+                    pointerId,
+                    clientX: 100,
+                    clientY: 0,
+                    currentTarget: thumbEl,
+                    preventDefault: vi.fn(),
+                } as unknown as PointerEvent);
+            };
+
+            startDrag(7);
             expect(connectScrollAreaWeb(svc).dragging).toBe(true);
 
-            // Foreign pointerId is ignored
+            // Foreign pointerId on document is ignored
             const foreignUp = new MouseEvent("pointerup");
             Object.defineProperty(foreignUp, "pointerId", { value: 99 });
-            window.dispatchEvent(foreignUp);
+            document.dispatchEvent(foreignUp);
             expect(connectScrollAreaWeb(svc).dragging).toBe(true);
 
+            // Matching pointerId on document ends drag
+            const matchingUp = new MouseEvent("pointerup");
+            Object.defineProperty(matchingUp, "pointerId", { value: 7 });
+            document.dispatchEvent(matchingUp);
+            expect(connectScrollAreaWeb(svc).dragging).toBe(false);
+
+            // Window blur recovers a lost pointer release so a subsequent press works
+            startDrag(8);
+            expect(connectScrollAreaWeb(svc).dragging).toBe(true);
+            window.dispatchEvent(new Event("blur"));
+            expect(connectScrollAreaWeb(svc).dragging).toBe(false);
+
             // Viewport detach ends drag in the machine
+            startDrag(9);
+            expect(connectScrollAreaWeb(svc).dragging).toBe(true);
             ref(null);
             expect(connectScrollAreaWeb(svc).dragging).toBe(false);
 

@@ -215,6 +215,16 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
         };
     },
 
+    watch({ track, prop, refs }) {
+        track(
+            () => [prop("value")],
+            () => {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
+            },
+        );
+    },
+
     on: {
         "VALUE.SET": {
             actions: ["setValue"],
@@ -585,8 +595,10 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     context.set("value", event.value);
                 }
             },
-            setValue({ context, prop, event }) {
+            setValue({ context, prop, event, refs }) {
                 if (event.type !== "VALUE.SET") return;
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 const locale = prop("locale") ?? "en-US";
                 const formatOptions = prop("formatOptions");
                 if (typeof event.value === "number") {
@@ -600,7 +612,9 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     context.set("value", event.value);
                 }
             },
-            clearValue({ context }) {
+            clearValue({ context, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 context.set("value", "");
             },
             increment({ context, prop, event }) {
@@ -695,11 +709,9 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                     event.step ?? prop("step") ?? defaultStepFor(formatOptions);
                 const totalStep = baseStep * Math.abs(event.delta);
                 const allowOverflow = Boolean(prop("allowOverflow"));
-                const current = parseNumber(
-                    context.get("value"),
-                    locale,
-                    formatOptions,
-                );
+                const baseValue =
+                    refs.get("scrubbedValue") ?? context.get("value");
+                const current = parseNumber(baseValue, locale, formatOptions);
                 const next = stepNumber(
                     current,
                     direction,
@@ -840,6 +852,8 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
                 }
             },
             resetValue({ context, refs }) {
+                refs.set("committedValue", null);
+                refs.set("scrubbedValue", null);
                 context.set("value", refs.get("initialValue"));
             },
         },

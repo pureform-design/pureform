@@ -178,6 +178,10 @@ export function connectScrollAreaWeb(
                         vp.scrollLeft = nativeLeft;
                     }
                 }
+                if (options.behavior !== "smooth") {
+                    ctrl.syncMetrics(true);
+                }
+                return;
             }
             api.scrollTo(options);
         },
@@ -221,6 +225,10 @@ export function connectScrollAreaWeb(
                     if (target.top !== undefined) vp.scrollTop = target.top;
                     if (target.left !== undefined) vp.scrollLeft = target.left;
                 }
+                if (details.behavior !== "smooth") {
+                    ctrl.syncMetrics(true);
+                }
+                return;
             }
             api.scrollToEdge(details);
         },
@@ -330,6 +338,9 @@ export function connectScrollAreaWeb(
                     const doc =
                         thumbEl?.ownerDocument ??
                         (typeof document !== "undefined" ? document : null);
+                    const win =
+                        doc?.defaultView ??
+                        (typeof window !== "undefined" ? window : null);
                     service.send({
                         type: "THUMB.POINTER_DOWN",
                         orientation,
@@ -398,9 +409,22 @@ export function connectScrollAreaWeb(
                         }
                         ctrl.cleanupDrag();
                     };
+                    const onWindowBlur = () => {
+                        ctrl.cleanupDrag();
+                    };
+                    const onVisibilityChange = () => {
+                        if (doc.hidden) {
+                            ctrl.cleanupDrag();
+                        }
+                    };
                     doc.addEventListener("pointermove", onPointerMove, true);
                     doc.addEventListener("pointerup", onPointerUp, true);
                     doc.addEventListener("pointercancel", onPointerUp, true);
+                    doc.addEventListener(
+                        "visibilitychange",
+                        onVisibilityChange,
+                    );
+                    win?.addEventListener("blur", onWindowBlur);
                     ctrl.stopDrag = () => {
                         doc.removeEventListener(
                             "pointermove",
@@ -413,6 +437,11 @@ export function connectScrollAreaWeb(
                             onPointerUp,
                             true,
                         );
+                        doc.removeEventListener(
+                            "visibilitychange",
+                            onVisibilityChange,
+                        );
+                        win?.removeEventListener("blur", onWindowBlur);
                     };
                 },
             });

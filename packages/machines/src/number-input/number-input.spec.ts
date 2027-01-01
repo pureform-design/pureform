@@ -496,7 +496,7 @@ describe("number-input machine", () => {
         t.service.stop();
     });
 
-    it("reports the computed scrubbed value to onScrubEnd and onValueCommit for a controlled input", () => {
+    it("accumulates consecutive scrub moves while controlled updates are pending and invalidates caches on value replacement", () => {
         const onValueChange = vi.fn();
         const onScrubEnd = vi.fn();
         const onValueCommit = vi.fn();
@@ -512,22 +512,42 @@ describe("number-input machine", () => {
         });
 
         t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 2 });
         t.service.send({ type: "SCRUBBER.MOVE", delta: 3 });
         t.service.send({ type: "SCRUBBER.END" });
 
-        expect(onValueChange).toHaveBeenLastCalledWith({
-            value: "13",
-            valueAsNumber: 13,
+        expect(onValueChange).toHaveBeenNthCalledWith(1, {
+            value: "12",
+            valueAsNumber: 12,
         });
-        expect(onScrubEnd).toHaveBeenCalledWith({
-            value: "13",
-            valueAsNumber: 13,
+        expect(onValueChange).toHaveBeenNthCalledWith(2, {
+            value: "15",
+            valueAsNumber: 15,
         });
-        expect(onValueCommit).toHaveBeenCalledWith({
-            value: "13",
-            valueAsNumber: 13,
+        expect(onScrubEnd).toHaveBeenLastCalledWith({
+            value: "15",
+            valueAsNumber: 15,
+        });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "15",
+            valueAsNumber: 15,
         });
         expect(connect(t.service).value).toBe("10");
+
+        // Replacing the value mid-scrub via VALUE.SET invalidates the scrub cache
+        t.service.send({ type: "SCRUBBER.START" });
+        t.service.send({ type: "SCRUBBER.MOVE", delta: 4 });
+        t.service.send({ type: "VALUE.SET", value: "2" });
+        t.service.send({ type: "SCRUBBER.END" });
+
+        expect(onScrubEnd).toHaveBeenLastCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
+        expect(onValueCommit).toHaveBeenLastCalledWith({
+            value: "10",
+            valueAsNumber: 10,
+        });
 
         t.service.stop();
     });
