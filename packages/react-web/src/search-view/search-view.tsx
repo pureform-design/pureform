@@ -53,7 +53,11 @@ import {
     connectDialogWeb,
     stackPositioner,
 } from "@pureform/binding-web";
-import type { ComboboxWebApi, DialogWebApi } from "@pureform/binding-web";
+import type {
+    ComboboxWebApi,
+    DialogWebApi,
+    WebPortalProps,
+} from "@pureform/binding-web";
 import {
     normalizeReactProps,
     useMachine as useFsmMachine,
@@ -90,6 +94,7 @@ import type {
     MenuScopeProps,
     SlotKeyedProps,
 } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -669,7 +674,8 @@ export interface SearchViewProps
     extends
         Omit<SearchViewRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        SearchViewContentProps<ReactNode> {
+        SearchViewContentProps<ReactNode>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<SearchViewPart>;
     readonly unstyled?: Unstyled<SearchViewPart>;
     /** The search bar drawn as the trigger when `trigger` isn't given. */
@@ -790,97 +796,114 @@ function ReadyMadeContent({
                     )}
                 </Trigger>
             )}
-            <Positioner {...slot("positioner")}>
-                <Surface {...slot("surface")}>
-                    <Header {...slot("header")}>
-                        <Leading mirror {...slot("leading")}>
-                            <IconButton
-                                {...own.backButtonProps}
-                                aria-label={own.backLabel ?? "Back"}
-                                icon={
-                                    isPresent(own.leading) ? (
-                                        own.leading
+            <Portal
+                disabled={
+                    !(
+                        own.portalled ??
+                        (own.variant !== "docked" &&
+                            own.variant !== "contained")
+                    )
+                }
+                container={own.portalContainer}
+            >
+                <Positioner {...slot("positioner")}>
+                    <Surface {...slot("surface")}>
+                        <Header {...slot("header")}>
+                            <Leading mirror {...slot("leading")}>
+                                <IconButton
+                                    {...own.backButtonProps}
+                                    aria-label={own.backLabel ?? "Back"}
+                                    icon={
+                                        isPresent(own.leading) ? (
+                                            own.leading
+                                        ) : (
+                                            <SearchViewBackIcon />
+                                        )
+                                    }
+                                    onClick={() => view.setOpen(false)}
+                                />
+                            </Leading>
+                            <Input {...slot("input")} />
+                            {isPresent(own.trailing) ||
+                            query.inputValue !== "" ? (
+                                <Trailing {...slot("trailing")}>
+                                    {isPresent(own.trailing) ? (
+                                        own.trailing
                                     ) : (
-                                        <SearchViewBackIcon />
-                                    )
-                                }
-                                onClick={() => view.setOpen(false)}
-                            />
-                        </Leading>
-                        <Input {...slot("input")} />
-                        {isPresent(own.trailing) || query.inputValue !== "" ? (
-                            <Trailing {...slot("trailing")}>
-                                {isPresent(own.trailing) ? (
-                                    own.trailing
-                                ) : (
-                                    <IconButton
-                                        {...own.clearButtonProps}
-                                        aria-label={own.clearLabel ?? "Clear"}
-                                        icon={<SearchViewClearIcon />}
-                                        onClick={() => {
-                                            query.setInputValue(
-                                                "",
-                                                "clear-trigger",
+                                        <IconButton
+                                            {...own.clearButtonProps}
+                                            aria-label={
+                                                own.clearLabel ?? "Clear"
+                                            }
+                                            icon={<SearchViewClearIcon />}
+                                            onClick={() => {
+                                                query.setInputValue(
+                                                    "",
+                                                    "clear-trigger",
+                                                );
+                                                query.focus();
+                                            }}
+                                        />
+                                    )}
+                                </Trailing>
+                            ) : null}
+                        </Header>
+                        <Divider {...slot("divider")} />
+                        <Content {...slot("content")}>
+                            {isPresent(own.children)
+                                ? own.children
+                                : matches.length === 0 && isPresent(own.empty)
+                                  ? own.empty
+                                  : segments.map((seg, segIndex) => {
+                                        if (seg.kind === "separator") {
+                                            return (
+                                                <Separator
+                                                    key={`sep-${segIndex}`}
+                                                    inset="middle"
+                                                />
                                             );
-                                            query.focus();
-                                        }}
-                                    />
-                                )}
-                            </Trailing>
-                        ) : null}
-                    </Header>
-                    <Divider {...slot("divider")} />
-                    <Content {...slot("content")}>
-                        {isPresent(own.children)
-                            ? own.children
-                            : matches.length === 0 && isPresent(own.empty)
-                              ? own.empty
-                              : segments.map((seg, segIndex) => {
-                                    if (seg.kind === "separator") {
-                                        return (
-                                            <Separator
-                                                key={`sep-${segIndex}`}
-                                                inset="middle"
-                                            />
+                                        }
+                                        const options = seg.items.map((item) =>
+                                            renderItem(item, seg.disabled),
                                         );
-                                    }
-                                    const options = seg.items.map((item) =>
-                                        renderItem(item, seg.disabled),
-                                    );
-                                    if (!hasGroups && seg.anonymous) {
-                                        return (
-                                            <Fragment key={`anon-${segIndex}`}>
-                                                {options}
-                                            </Fragment>
-                                        );
-                                    }
-                                    const id = `${groupId}-${seg.id || segIndex}`;
-                                    const labelled =
-                                        !seg.anonymous && isPresent(seg.label);
-                                    return (
-                                        <ItemGroup
-                                            key={id}
-                                            {...menuSlot("itemGroup")}
-                                            id={id}
-                                            labelled={labelled}
-                                        >
-                                            {labelled ? (
-                                                <ItemGroupLabel
-                                                    group={id}
-                                                    {...menuSlot(
-                                                        "itemGroupLabel",
-                                                    )}
+                                        if (!hasGroups && seg.anonymous) {
+                                            return (
+                                                <Fragment
+                                                    key={`anon-${segIndex}`}
                                                 >
-                                                    {seg.label}
-                                                </ItemGroupLabel>
-                                            ) : null}
-                                            {options}
-                                        </ItemGroup>
-                                    );
-                                })}
-                    </Content>
-                </Surface>
-            </Positioner>
+                                                    {options}
+                                                </Fragment>
+                                            );
+                                        }
+                                        const id = `${groupId}-${seg.id || segIndex}`;
+                                        const labelled =
+                                            !seg.anonymous &&
+                                            isPresent(seg.label);
+                                        return (
+                                            <ItemGroup
+                                                key={id}
+                                                {...menuSlot("itemGroup")}
+                                                id={id}
+                                                labelled={labelled}
+                                            >
+                                                {labelled ? (
+                                                    <ItemGroupLabel
+                                                        group={id}
+                                                        {...menuSlot(
+                                                            "itemGroupLabel",
+                                                        )}
+                                                    >
+                                                        {seg.label}
+                                                    </ItemGroupLabel>
+                                                ) : null}
+                                                {options}
+                                            </ItemGroup>
+                                        );
+                                    })}
+                        </Content>
+                    </Surface>
+                </Positioner>
+            </Portal>
         </>
     );
 }
@@ -902,6 +925,8 @@ function ReadyMade(props: SearchViewProps): ReactNode {
         searchBarProps: _searchBarProps,
         backButtonProps: _backButtonProps,
         clearButtonProps: _clearButtonProps,
+        portalled: _portalled,
+        portalContainer: _portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);

@@ -26,6 +26,7 @@ import {
     dateMachineProps,
     presentProps,
 } from "@pureform/binding-web";
+import type { WebPortalProps } from "@pureform/binding-web";
 import {
     normalizeReactProps,
     useMachine as useFsmMachine,
@@ -68,6 +69,7 @@ import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { plainParts, useComponent, useSlotProps, asRoot } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -448,7 +450,8 @@ export interface DockedDatePickerProps
             | "suffixText"
         >,
         Omit<SlotKeyedProps<Anatomy, "cell", CalendarInstances>, "unstyled">,
-        DockedDatePickerContentProps<ReactNode> {
+        DockedDatePickerContentProps<ReactNode>,
+        WebPortalProps {
     readonly unstyled?:
         | Unstyled<PartName<Anatomy> | "cell", CalendarInstances>
         | undefined;
@@ -540,27 +543,34 @@ function ReadyMadeContent({ own }: { readonly own: DockedDatePickerProps }) {
                     ? own.supportingText
                     : dateFormatHint(locale)}
             </SupportingText>
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    <Controls {...slot("controls")}>
-                        {step("month")}
-                        {step("year")}
-                    </Controls>
-                    {picker.view === "day" ? (
-                        <>
-                            <Weekdays {...slot("weekdays")} slots={slots} />
-                            <Grid {...slot("grid")} slots={slots} />
-                        </>
-                    ) : picker.view === "month" ? (
-                        <MonthList {...slot("monthList")} slots={slots} />
-                    ) : (
-                        <YearList {...slot("yearList")} slots={slots} />
-                    )}
-                    {isPresent(own.actions) ? (
-                        <Actions {...slot("actions")}>{own.actions}</Actions>
-                    ) : null}
-                </Content>
-            </Positioner>
+            <Portal
+                disabled={own.portalled === false}
+                container={own.portalContainer}
+            >
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        <Controls {...slot("controls")}>
+                            {step("month")}
+                            {step("year")}
+                        </Controls>
+                        {picker.view === "day" ? (
+                            <>
+                                <Weekdays {...slot("weekdays")} slots={slots} />
+                                <Grid {...slot("grid")} slots={slots} />
+                            </>
+                        ) : picker.view === "month" ? (
+                            <MonthList {...slot("monthList")} slots={slots} />
+                        ) : (
+                            <YearList {...slot("yearList")} slots={slots} />
+                        )}
+                        {isPresent(own.actions) ? (
+                            <Actions {...slot("actions")}>
+                                {own.actions}
+                            </Actions>
+                        ) : null}
+                    </Content>
+                </Positioner>
+            </Portal>
         </>
     );
 }
@@ -582,6 +592,8 @@ function ReadyMade(props: DockedDatePickerProps): ReactNode {
         suffixText,
         triggerLabel: _triggerLabel,
         actions: _actions,
+        portalled: _portalled,
+        portalContainer: _portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props as SlotKeyedProps<ComponentAnatomy>);

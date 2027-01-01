@@ -39,6 +39,22 @@ import type {
     SearchViewBehaviorProps,
 } from "@pureform/binding-core";
 
+/** The web's portal props for ready-made overlays. */
+export interface WebPortalProps {
+    /** Render the overlay's floating or modal layer inside `<Portal>` so it escapes ancestor
+     *  clipping and stacking contexts. Set `false` to render inline (for example, inside a Shadow
+     *  DOM or for inline SSR of an open overlay). @default true */
+    readonly portalled?: boolean | undefined;
+    /** Custom mount target for the portal. Defaults to `document.body`. */
+    readonly portalContainer?: HTMLElement | null | undefined;
+}
+
+/** The keys of `WebPortalProps`, which ready-made overlays keep off their root element. */
+export const WEB_PORTAL_PROPS = [
+    "portalled",
+    "portalContainer",
+] as const satisfies readonly (keyof WebPortalProps)[];
+
 /** The web's focus props of an overlay on Zag's dialog machine (the dialogs, the sheets). */
 export interface DialogFocusProps {
     /** The element that takes focus when it opens: a function, so it's read then. @default the
@@ -71,22 +87,27 @@ export interface PopoverFocusProps {
 
 /** The popover's Root props on the web. */
 export interface PopoverDomRootOwnProps
-    extends PopoverRootOwnProps, PopoverFocusProps {}
+    extends PopoverRootOwnProps, PopoverFocusProps {
+    readonly portalled?: boolean | undefined;
+}
 
 /** The keys of `PopoverDomRootOwnProps`, which Root keeps off its element. */
 export const POPOVER_DOM_ROOT_PROPS = [
     ...POPOVER_ROOT_PROPS,
     "initialFocusEl",
     "finalFocusEl",
+    "portalled",
 ] as const satisfies readonly (keyof PopoverDomRootOwnProps)[];
 
 /** Zag's popover props from Root's on the web (`popoverMachineProps`, and the focus elements). */
 export const popoverDomMachineProps = (
-    props: PopoverBehaviorProps & PopoverFocusProps,
+    props: PopoverBehaviorProps &
+        PopoverFocusProps & { readonly portalled?: boolean | undefined },
 ) => ({
     ...popoverMachineProps(props),
     initialFocusEl: props.initialFocusEl,
     finalFocusEl: props.finalFocusEl,
+    portalled: props.portalled,
 });
 
 /** Zag's dialog props for the search view (`searchViewDialogProps`), with `input`, which finds

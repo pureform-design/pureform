@@ -12,6 +12,7 @@ import { connect as createHoverCardApi } from "@pureform/machines/hover-card";
 
 import type { OverlayPlacement } from "./overlay-dom";
 import {
+    attachPortalledTabProxy,
     getArrowTipStyle,
     isNodeInDismissableBranch,
     isTargetInPersistentElements,
@@ -245,7 +246,7 @@ function getController(service: HoverCardService): HoverCardController {
                 (typeof document !== "undefined" ? document : null);
             if (!doc) return;
 
-            ctrl!.activeCleanup = registerOverlayLayer(doc, {
+            const unregisterLayer = registerOverlayLayer(doc, {
                 getContent: () => ctrl!.contentEl,
                 getExcludeElements: () => [
                     ctrl!.triggerEl,
@@ -275,6 +276,30 @@ function getController(service: HoverCardService): HoverCardController {
                     ctrl!.sync();
                 },
             });
+
+            // When content is portalled outside the trigger's container, bridge Tab order
+            // between the trigger and any interactive actions inside the hover card.
+            const isDetached =
+                !activeTrigger ||
+                !ctrl!.contentEl ||
+                !activeTrigger.parentElement?.contains(ctrl!.contentEl);
+            const cleanupTabProxy = isDetached
+                ? attachPortalledTabProxy(
+                      doc,
+                      () => ctrl!.getActiveTriggerEl(),
+                      () => ctrl!.contentEl,
+                      () => {
+                          ctrl!.service.send({ type: "CLOSE" });
+                          ctrl!.sync();
+                      },
+                      { focusContentFallback: false },
+                  )
+                : undefined;
+
+            ctrl!.activeCleanup = () => {
+                cleanupTabProxy?.();
+                unregisterLayer();
+            };
         },
     };
 

@@ -27,7 +27,8 @@ const ITEMS = [
 const input = (host: HTMLElement) =>
     byTestId<HTMLInputElement>(host, ids.input);
 
-const content = (host: HTMLElement) => byTestId(host, menu.root);
+const content = (host: HTMLElement) =>
+    byTestId(host.ownerDocument.body, menu.root);
 
 // Open: the combobox says so.
 const isOpen = (host: HTMLElement) => flagOf(input(host), "expanded");

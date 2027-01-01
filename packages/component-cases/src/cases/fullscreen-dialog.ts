@@ -39,7 +39,9 @@ export const fullscreenDialog: ComponentCase = {
     keyboard: {
         // Focus moves to the first focusable element inside while it's open: the close trigger.
         focusable: (host) =>
-            shown(host) ? byTestId(host, ids.closeTrigger) : trigger(host),
+            shown(host)
+                ? byTestId(host.ownerDocument.body, ids.closeTrigger)
+                : trigger(host),
         disables: false,
         keys: [
             { key: "{Enter}", does: "change" },

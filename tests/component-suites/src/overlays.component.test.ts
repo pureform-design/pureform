@@ -295,7 +295,7 @@ describe("Menu context trigger", () => {
             `[data-testid="${compositeTestIds.menu.contextTrigger}"]`,
         )!;
         const content = () =>
-            host.querySelector<HTMLElement>(
+            host.ownerDocument.body.querySelector<HTMLElement>(
                 `[data-testid="${compositeTestIds.menu.content}"]`,
             )!;
         const shown = () => {
@@ -559,17 +559,30 @@ describe("Overlays inside a dialog or a sheet", () => {
         nestedName: string,
     ) => {
         const outer = hostIn(`<div><div data-host></div></div>`);
-        mountCase(find(hostName), hostProps, { host: outer });
+        const outerMounted = mountCase(find(hostName), hostProps, {
+            host: outer,
+        });
         await settlePlaced();
         const inner = document.createElement("div");
         inner.setAttribute("data-host", "");
-        outer
+        outer.ownerDocument.body
             .querySelector<HTMLElement>(`[data-testid="${body}"]`)!
             .append(inner);
         const nested = find(nestedName);
-        mountCase(nested, { open: true }, { host: inner });
+        const nestedMounted = mountCase(
+            nested,
+            { open: true },
+            { host: inner },
+        );
         await settlePlaced();
-        return { outer, surface: nested.overlay!.surface(inner) };
+        return {
+            cleanup: () => {
+                nestedMounted.unmount();
+                outerMounted.unmount();
+                outer.remove();
+            },
+            surface: nested.overlay!.surface(inner),
+        };
     };
 
     const drawnWhole = (surface: HTMLElement) => {
@@ -608,14 +621,14 @@ describe("Overlays inside a dialog or a sheet", () => {
         "draws a popover and a menu opened inside a %s over it, whole",
         async (hostName, body, props) => {
             for (const nestedName of ["Popover", "Menu"]) {
-                const { outer, surface } = await nest(
+                const { cleanup, surface } = await nest(
                     hostName,
                     body,
                     props,
                     nestedName,
                 );
                 drawnWhole(surface);
-                outer.remove();
+                cleanup();
             }
         },
     );

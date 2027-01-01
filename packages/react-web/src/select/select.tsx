@@ -42,7 +42,7 @@ import {
     stackPositioner,
     toZagValue,
 } from "@pureform/binding-web";
-import type { SelectWebApi } from "@pureform/binding-web";
+import type { SelectWebApi, WebPortalProps } from "@pureform/binding-web";
 import {
     normalizeReactProps,
     useMachine,
@@ -73,6 +73,7 @@ import { createPartContext } from "../part-context";
 import type { PartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -534,7 +535,8 @@ export type SelectProps = Omit<
 > &
     SlotKeyedProps<Anatomy> &
     SelectContentProps<ReactNode> &
-    SelectValueProps;
+    SelectValueProps &
+    WebPortalProps;
 
 // Inside Root, so it can read whether an error shows and the options.
 function ReadyMadeContent({ own }: { readonly own: SelectProps }): ReactNode {
@@ -657,53 +659,60 @@ function ReadyMadeContent({ own }: { readonly own: SelectProps }): ReactNode {
                 </SupportingText>
             ) : null}
             <HiddenSelect {...slot("hiddenSelect")} />
-            <Positioner {...menuSlot("positioner")}>
-                <Content {...menuSlot("root")}>
-                    {items.length === 0 && isPresent(own.empty)
-                        ? own.empty
-                        : segments.map((seg, segIndex) => {
-                              if (seg.kind === "separator") {
-                                  return (
-                                      <Separator
-                                          key={`sep-${segIndex}`}
-                                          inset="middle"
-                                      />
+            <Portal
+                disabled={own.portalled === false}
+                container={own.portalContainer}
+            >
+                <Positioner {...menuSlot("positioner")}>
+                    <Content {...menuSlot("root")}>
+                        {items.length === 0 && isPresent(own.empty)
+                            ? own.empty
+                            : segments.map((seg, segIndex) => {
+                                  if (seg.kind === "separator") {
+                                      return (
+                                          <Separator
+                                              key={`sep-${segIndex}`}
+                                              inset="middle"
+                                          />
+                                      );
+                                  }
+                                  const options = seg.items.map((item) =>
+                                      renderOption(item, seg.disabled),
                                   );
-                              }
-                              const options = seg.items.map((item) =>
-                                  renderOption(item, seg.disabled),
-                              );
-                              if (!hasGroups && seg.anonymous) {
+                                  if (!hasGroups && seg.anonymous) {
+                                      return (
+                                          <Fragment key={`anon-${segIndex}`}>
+                                              {options}
+                                          </Fragment>
+                                      );
+                                  }
+                                  const id = `${groupId}-${seg.id || segIndex}`;
+                                  const labelled =
+                                      !seg.anonymous && isPresent(seg.label);
                                   return (
-                                      <Fragment key={`anon-${segIndex}`}>
+                                      <ItemGroup
+                                          key={id}
+                                          {...menuSlot("itemGroup")}
+                                          id={id}
+                                          labelled={labelled}
+                                      >
+                                          {labelled ? (
+                                              <ItemGroupLabel
+                                                  group={id}
+                                                  {...menuSlot(
+                                                      "itemGroupLabel",
+                                                  )}
+                                              >
+                                                  {seg.label}
+                                              </ItemGroupLabel>
+                                          ) : null}
                                           {options}
-                                      </Fragment>
+                                      </ItemGroup>
                                   );
-                              }
-                              const id = `${groupId}-${seg.id || segIndex}`;
-                              const labelled =
-                                  !seg.anonymous && isPresent(seg.label);
-                              return (
-                                  <ItemGroup
-                                      key={id}
-                                      {...menuSlot("itemGroup")}
-                                      id={id}
-                                      labelled={labelled}
-                                  >
-                                      {labelled ? (
-                                          <ItemGroupLabel
-                                              group={id}
-                                              {...menuSlot("itemGroupLabel")}
-                                          >
-                                              {seg.label}
-                                          </ItemGroupLabel>
-                                      ) : null}
-                                      {options}
-                                  </ItemGroup>
-                              );
-                          })}
-                </Content>
-            </Positioner>
+                              })}
+                    </Content>
+                </Positioner>
+            </Portal>
         </>
     );
 }
@@ -727,6 +736,8 @@ function ReadyMade(props: SelectProps): ReactNode {
         prefixText,
         suffixText,
         empty: _empty,
+        portalled: _portalled,
+        portalContainer: _portalContainer,
         ...rootProps
     } = props;
     return (

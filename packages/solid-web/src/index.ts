@@ -62,6 +62,8 @@ export type {
 } from "@pureform/binding-web/indication";
 export { useReducedMotion } from "./motion";
 export { createPartContext } from "./part-context";
+export { Portal } from "./portal";
+export type { PortalProps } from "./portal";
 export { usePresence } from "./presence";
 export type { Presence } from "./presence";
 export {

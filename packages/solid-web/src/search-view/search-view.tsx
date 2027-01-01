@@ -50,6 +50,7 @@ import {
     searchViewBarSizing,
     searchViewComboboxProps,
     searchViewPositionerLayout,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
 import { searchViewDomDialogProps } from "@pureform/binding-web";
 import {
@@ -57,7 +58,11 @@ import {
     connectDialogWeb,
     stackPositioner,
 } from "@pureform/binding-web";
-import type { ComboboxWebApi, DialogWebApi } from "@pureform/binding-web";
+import type {
+    ComboboxWebApi,
+    DialogWebApi,
+    WebPortalProps,
+} from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -99,6 +104,7 @@ import type {
     MenuScopeProps,
     SlotKeyedProps,
 } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -670,7 +676,8 @@ export interface SearchViewProps
     extends
         Omit<SearchViewRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        SearchViewContentProps<JSX.Element> {
+        SearchViewContentProps<JSX.Element>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<SearchViewPart>;
     readonly unstyled?: Unstyled<SearchViewPart>;
     /** The search bar drawn as the trigger when `trigger` isn't given. */
@@ -690,6 +697,7 @@ const READY_MADE_PROPS = [
     "backButtonProps",
     "clearButtonProps",
     ...SEARCH_VIEW_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 // Inside Root, so it can read the query and the suggestions.
@@ -850,113 +858,128 @@ function ReadyMadeContent(props: {
             >
                 <Trigger {...triggerSlot} as={trigger() as ValidComponent} />
             </Show>
-            <Positioner {...slots("positioner")}>
-                <Surface {...slots("surface")}>
-                    <Header {...slots("header")}>
-                        <Leading mirror {...slots("leading")}>
-                            <IconButton
-                                {...own.backButtonProps}
-                                aria-label={own.backLabel ?? "Back"}
-                                icon={
-                                    <Present
-                                        value={own.leading}
-                                        fallback={<SearchViewBackIcon />}
-                                    />
+            <Portal
+                disabled={
+                    !(
+                        own.portalled ??
+                        (own.variant !== "docked" &&
+                            own.variant !== "contained")
+                    )
+                }
+                container={own.portalContainer}
+            >
+                <Positioner {...slots("positioner")}>
+                    <Surface {...slots("surface")}>
+                        <Header {...slots("header")}>
+                            <Leading mirror {...slots("leading")}>
+                                <IconButton
+                                    {...own.backButtonProps}
+                                    aria-label={own.backLabel ?? "Back"}
+                                    icon={
+                                        <Present
+                                            value={own.leading}
+                                            fallback={<SearchViewBackIcon />}
+                                        />
+                                    }
+                                    onClick={() => view().setOpen(false)}
+                                />
+                            </Leading>
+                            <Input {...slots("input")} />
+                            <Show
+                                when={
+                                    isPresent(trailing.content()) ||
+                                    query().inputValue !== ""
                                 }
-                                onClick={() => view().setOpen(false)}
-                            />
-                        </Leading>
-                        <Input {...slots("input")} />
-                        <Show
-                            when={
-                                isPresent(trailing.content()) ||
-                                query().inputValue !== ""
-                            }
-                        >
-                            <Trailing
-                                {...trailingSlot}
-                                ref={trailing.ref(trailingSlot)}
                             >
-                                {isPresent(trailing.content()) ? (
-                                    trailing.content()
-                                ) : (
-                                    <IconButton
-                                        {...own.clearButtonProps}
-                                        aria-label={own.clearLabel ?? "Clear"}
-                                        icon={<SearchViewClearIcon />}
-                                        onClick={() => {
-                                            query().setInputValue(
-                                                "",
-                                                "clear-trigger",
-                                            );
-                                            query().focus();
-                                        }}
-                                    />
-                                )}
-                            </Trailing>
-                        </Show>
-                    </Header>
-                    <Divider {...slots("divider")} />
-                    <Content {...slots("content")}>
-                        <Present
-                            value={own.children}
-                            fallback={
-                                <Show
-                                    when={matches().length > 0}
-                                    fallback={<Present value={own.empty} />}
+                                <Trailing
+                                    {...trailingSlot}
+                                    ref={trailing.ref(trailingSlot)}
                                 >
-                                    <For each={segments()}>
-                                        {(seg, index) => {
-                                            if (seg.kind === "separator") {
-                                                return (
-                                                    <Separator inset="middle" />
-                                                );
+                                    {isPresent(trailing.content()) ? (
+                                        trailing.content()
+                                    ) : (
+                                        <IconButton
+                                            {...own.clearButtonProps}
+                                            aria-label={
+                                                own.clearLabel ?? "Clear"
                                             }
-                                            const id = () =>
-                                                `${groupId}-${seg.id || index()}`;
-                                            const labelled =
-                                                !seg.anonymous &&
-                                                isPresent(seg.label);
-                                            return (
-                                                <Show
-                                                    when={
-                                                        hasGroups() ||
-                                                        !seg.anonymous
-                                                    }
-                                                    fallback={renderItems(
-                                                        () => seg.items,
-                                                        seg.disabled,
-                                                    )}
-                                                >
-                                                    <ItemGroup
-                                                        {...menuItemGroup}
-                                                        id={id()}
-                                                        labelled={labelled}
-                                                    >
-                                                        <Show when={labelled}>
-                                                            <ItemGroupLabel
-                                                                // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                                                htmlFor={id()}
-                                                                {...menuItemGroupLabel}
-                                                            >
-                                                                {seg.label}
-                                                            </ItemGroupLabel>
-                                                        </Show>
-                                                        {renderItems(
+                                            icon={<SearchViewClearIcon />}
+                                            onClick={() => {
+                                                query().setInputValue(
+                                                    "",
+                                                    "clear-trigger",
+                                                );
+                                                query().focus();
+                                            }}
+                                        />
+                                    )}
+                                </Trailing>
+                            </Show>
+                        </Header>
+                        <Divider {...slots("divider")} />
+                        <Content {...slots("content")}>
+                            <Present
+                                value={own.children}
+                                fallback={
+                                    <Show
+                                        when={matches().length > 0}
+                                        fallback={<Present value={own.empty} />}
+                                    >
+                                        <For each={segments()}>
+                                            {(seg, index) => {
+                                                if (seg.kind === "separator") {
+                                                    return (
+                                                        <Separator inset="middle" />
+                                                    );
+                                                }
+                                                const id = () =>
+                                                    `${groupId}-${seg.id || index()}`;
+                                                const labelled =
+                                                    !seg.anonymous &&
+                                                    isPresent(seg.label);
+                                                return (
+                                                    <Show
+                                                        when={
+                                                            hasGroups() ||
+                                                            !seg.anonymous
+                                                        }
+                                                        fallback={renderItems(
                                                             () => seg.items,
                                                             seg.disabled,
                                                         )}
-                                                    </ItemGroup>
-                                                </Show>
-                                            );
-                                        }}
-                                    </For>
-                                </Show>
-                            }
-                        />
-                    </Content>
-                </Surface>
-            </Positioner>
+                                                    >
+                                                        <ItemGroup
+                                                            {...menuItemGroup}
+                                                            id={id()}
+                                                            labelled={labelled}
+                                                        >
+                                                            <Show
+                                                                when={labelled}
+                                                            >
+                                                                <ItemGroupLabel
+                                                                    // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                                    htmlFor={id()}
+                                                                    {...menuItemGroupLabel}
+                                                                >
+                                                                    {seg.label}
+                                                                </ItemGroupLabel>
+                                                            </Show>
+                                                            {renderItems(
+                                                                () => seg.items,
+                                                                seg.disabled,
+                                                            )}
+                                                        </ItemGroup>
+                                                    </Show>
+                                                );
+                                            }}
+                                        </For>
+                                    </Show>
+                                }
+                            />
+                        </Content>
+                    </Surface>
+                </Positioner>
+            </Portal>
         </>
     );
 }

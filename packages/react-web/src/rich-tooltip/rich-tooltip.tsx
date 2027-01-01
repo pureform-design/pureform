@@ -22,7 +22,7 @@ import {
     richTooltipMachineProps,
     CARET_STYLE,
 } from "@pureform/binding-web";
-import type { HoverCardWebApi } from "@pureform/binding-web";
+import type { HoverCardWebApi, WebPortalProps } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as hoverCard from "@pureform/machines/hover-card";
 import { type ElementType, type ReactNode, useId } from "react";
@@ -31,6 +31,7 @@ import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -228,7 +229,8 @@ export interface RichTooltipProps
     extends
         Omit<RichTooltipRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        RichTooltipContentProps<ReactNode> {}
+        RichTooltipContentProps<ReactNode>,
+        WebPortalProps {}
 
 function ReadyMadeActions({
     actions,
@@ -259,6 +261,8 @@ function ReadyMade(props: RichTooltipProps): ReactNode {
         supportingText,
         actions,
         caret,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -269,25 +273,27 @@ function ReadyMade(props: RichTooltipProps): ReactNode {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    {isPresent(subhead) ? (
-                        <Subhead {...slot("subhead")}>{subhead}</Subhead>
-                    ) : null}
-                    {isPresent(supportingText) ? (
-                        <SupportingText {...slot("supportingText")}>
-                            {supportingText}
-                        </SupportingText>
-                    ) : null}
-                    {isPresent(actions) ? (
-                        <ReadyMadeActions
-                            actions={actions}
-                            slot={slot("actions")}
-                        />
-                    ) : null}
-                    {caret ? <Caret {...slot("caret")} /> : null}
-                </Content>
-            </Positioner>
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        {isPresent(subhead) ? (
+                            <Subhead {...slot("subhead")}>{subhead}</Subhead>
+                        ) : null}
+                        {isPresent(supportingText) ? (
+                            <SupportingText {...slot("supportingText")}>
+                                {supportingText}
+                            </SupportingText>
+                        ) : null}
+                        {isPresent(actions) ? (
+                            <ReadyMadeActions
+                                actions={actions}
+                                slot={slot("actions")}
+                            />
+                        ) : null}
+                        {caret ? <Caret {...slot("caret")} /> : null}
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

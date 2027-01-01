@@ -81,7 +81,8 @@ describe("Dialog, ready-made", () => {
         const positioner = byTestId(ids.positioner);
         expect(positioner.hidden).toBe(true);
         expect(positioner.style.position).toBe("fixed");
-        expect(byTestId(ids.root).contains(content)).toBe(true);
+        expect(byTestId(ids.root).contains(content)).toBe(false);
+        expect(content.closest("[data-pf-portal]")).not.toBeNull();
     });
 
     it("opens from its trigger, takes focus, closes with Escape, and gives focus back", async () => {

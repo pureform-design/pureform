@@ -26,8 +26,9 @@ import {
     connectDatePickerWeb,
     dateMachineProps,
     presentProps,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { DatePickerWebApi } from "@pureform/binding-web";
+import type { DatePickerWebApi, WebPortalProps } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -82,6 +83,7 @@ import type {
     SlotKeyedProps,
     SlotPropsOf,
 } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { combinePartProps } from "../props";
@@ -497,7 +499,8 @@ export interface DockedDatePickerProps
             | "suffixText"
         >,
         SlotKeyedProps<Anatomy, "cell", CalendarInstances>,
-        DockedDatePickerContentProps<JSX.Element> {
+        DockedDatePickerContentProps<JSX.Element>,
+        WebPortalProps {
     readonly unstyled?: Unstyled<PartName<Anatomy> | "cell", CalendarInstances>;
 }
 
@@ -509,6 +512,7 @@ const READY_MADE_PROPS = [
     "aria-labelledby",
     "aria-describedby",
     ...DOCKED_DATE_PICKER_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 // Inside Root, so it reads the view and whether an error shows.
@@ -566,78 +570,85 @@ function ReadyMadeContent(props: {
                     fallback={dateFormatHint(locale())}
                 />
             </SupportingText>
-            <Positioner {...slots("positioner")}>
-                <Content {...slots("content")}>
-                    <Controls {...slots("controls")}>
-                        <Show when={view() === "day"}>
-                            <Prev
-                                as={IconButton}
-                                icon={<DockedDatePickerPrevIcon />}
-                                {...asRoot(slots("prev"))}
+            <Portal
+                disabled={own.portalled === false}
+                container={own.portalContainer}
+            >
+                <Positioner {...slots("positioner")}>
+                    <Content {...slots("content")}>
+                        <Controls {...slots("controls")}>
+                            <Show when={view() === "day"}>
+                                <Prev
+                                    as={IconButton}
+                                    icon={<DockedDatePickerPrevIcon />}
+                                    {...asRoot(slots("prev"))}
+                                />
+                            </Show>
+                            <MonthButton
+                                as={Button}
+                                variant="text"
+                                label={monthName(
+                                    locale(),
+                                    api().focusedValue.month,
+                                    own.monthFormat ?? "short",
+                                )}
+                                secondaryIcon={<DockedDatePickerDropdownIcon />}
+                                {...asRoot(slots("monthButton"))}
                             />
-                        </Show>
-                        <MonthButton
-                            as={Button}
-                            variant="text"
-                            label={monthName(
-                                locale(),
-                                api().focusedValue.month,
-                                own.monthFormat ?? "short",
+                            <Show when={view() === "day"}>
+                                <Next
+                                    as={IconButton}
+                                    icon={<DockedDatePickerNextIcon />}
+                                    {...asRoot(slots("next"))}
+                                />
+                                <Prev
+                                    as={IconButton}
+                                    icon={<DockedDatePickerPrevIcon />}
+                                    unit="year"
+                                    {...asRoot(slots("prev"))}
+                                />
+                            </Show>
+                            <YearButton
+                                as={Button}
+                                variant="text"
+                                label={String(api().focusedValue.year)}
+                                secondaryIcon={<DockedDatePickerDropdownIcon />}
+                                {...asRoot(slots("yearButton"))}
+                            />
+                            <Show when={view() === "day"}>
+                                <Next
+                                    as={IconButton}
+                                    icon={<DockedDatePickerNextIcon />}
+                                    unit="year"
+                                    {...asRoot(slots("next"))}
+                                />
+                            </Show>
+                        </Controls>
+                        <Switch>
+                            <Match when={view() === "month"}>
+                                <MonthList {...slots("monthList")}>
+                                    <calendar.MonthCells slots={slots} />
+                                </MonthList>
+                            </Match>
+                            <Match when={view() === "year"}>
+                                <YearList {...slots("yearList")}>
+                                    <calendar.YearCells slots={slots} />
+                                </YearList>
+                            </Match>
+                            <Match when={view() === "day"}>
+                                <calendar.DayCalendar slots={slots} />
+                            </Match>
+                        </Switch>
+                        <Present value={own.actions}>
+                            {(actions) => (
+                                <Actions {...slots("actions")}>
+                                    {actions()}
+                                </Actions>
                             )}
-                            secondaryIcon={<DockedDatePickerDropdownIcon />}
-                            {...asRoot(slots("monthButton"))}
-                        />
-                        <Show when={view() === "day"}>
-                            <Next
-                                as={IconButton}
-                                icon={<DockedDatePickerNextIcon />}
-                                {...asRoot(slots("next"))}
-                            />
-                            <Prev
-                                as={IconButton}
-                                icon={<DockedDatePickerPrevIcon />}
-                                unit="year"
-                                {...asRoot(slots("prev"))}
-                            />
-                        </Show>
-                        <YearButton
-                            as={Button}
-                            variant="text"
-                            label={String(api().focusedValue.year)}
-                            secondaryIcon={<DockedDatePickerDropdownIcon />}
-                            {...asRoot(slots("yearButton"))}
-                        />
-                        <Show when={view() === "day"}>
-                            <Next
-                                as={IconButton}
-                                icon={<DockedDatePickerNextIcon />}
-                                unit="year"
-                                {...asRoot(slots("next"))}
-                            />
-                        </Show>
-                    </Controls>
-                    <Switch>
-                        <Match when={view() === "month"}>
-                            <MonthList {...slots("monthList")}>
-                                <calendar.MonthCells slots={slots} />
-                            </MonthList>
-                        </Match>
-                        <Match when={view() === "year"}>
-                            <YearList {...slots("yearList")}>
-                                <calendar.YearCells slots={slots} />
-                            </YearList>
-                        </Match>
-                        <Match when={view() === "day"}>
-                            <calendar.DayCalendar slots={slots} />
-                        </Match>
-                    </Switch>
-                    <Present value={own.actions}>
-                        {(actions) => (
-                            <Actions {...slots("actions")}>{actions()}</Actions>
-                        )}
-                    </Present>
-                </Content>
-            </Positioner>
+                        </Present>
+                    </Content>
+                </Positioner>
+            </Portal>
         </>
     );
 }

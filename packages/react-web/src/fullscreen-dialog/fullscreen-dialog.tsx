@@ -23,7 +23,7 @@ import {
     dialogMachineProps,
     fullscreenDialogPositionerLayout,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import { type ElementType, type ReactNode } from "react";
 
 import { Button } from "../button";
@@ -33,6 +33,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { asControl, useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { ReadyMadeTrigger } from "../trigger";
 
@@ -131,7 +132,8 @@ export interface FullscreenDialogProps
             keyof SlotKeyedProps<Anatomy> | "children"
         >,
         SlotKeyedProps<Anatomy>,
-        FullscreenDialogContentProps<ReactNode> {
+        FullscreenDialogContentProps<ReactNode>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<FullscreenDialogPart>;
     readonly unstyled?: Unstyled<FullscreenDialogPart>;
 }
@@ -153,6 +155,8 @@ function ReadyMade(props: FullscreenDialogProps): ReactNode {
         headline,
         confirmAction,
         body,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -163,38 +167,43 @@ function ReadyMade(props: FullscreenDialogProps): ReactNode {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    <Header {...slot("header")}>
-                        <CloseTrigger
-                            aria-label={closeLabel ?? "Close"}
-                            icon={
-                                isPresent(closeIcon) ? (
-                                    closeIcon
-                                ) : (
-                                    <FullscreenDialogCloseIcon />
-                                )
-                            }
-                            {...asControl(slot("closeTrigger"), IconButton)}
-                        />
-                        {isPresent(headline) ? (
-                            <Headline {...slot("headline")}>
-                                {headline}
-                            </Headline>
-                        ) : null}
-                        {isPresent(confirmAction) ? (
-                            <ConfirmAction
-                                variant="text"
-                                label={confirmAction}
-                                {...asControl(slot("confirmAction"), Button)}
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        <Header {...slot("header")}>
+                            <CloseTrigger
+                                aria-label={closeLabel ?? "Close"}
+                                icon={
+                                    isPresent(closeIcon) ? (
+                                        closeIcon
+                                    ) : (
+                                        <FullscreenDialogCloseIcon />
+                                    )
+                                }
+                                {...asControl(slot("closeTrigger"), IconButton)}
                             />
+                            {isPresent(headline) ? (
+                                <Headline {...slot("headline")}>
+                                    {headline}
+                                </Headline>
+                            ) : null}
+                            {isPresent(confirmAction) ? (
+                                <ConfirmAction
+                                    variant="text"
+                                    label={confirmAction}
+                                    {...asControl(
+                                        slot("confirmAction"),
+                                        Button,
+                                    )}
+                                />
+                            ) : null}
+                        </Header>
+                        {isPresent(body) ? (
+                            <Body {...slot("body")}>{body}</Body>
                         ) : null}
-                    </Header>
-                    {isPresent(body) ? (
-                        <Body {...slot("body")}>{body}</Body>
-                    ) : null}
-                </Content>
-            </Positioner>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

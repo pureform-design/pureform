@@ -40,8 +40,9 @@ import {
     presentProps,
     selectValueProps,
     toZagValue,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { ComboboxWebApi } from "@pureform/binding-web";
+import type { ComboboxWebApi, WebPortalProps } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -82,6 +83,7 @@ import type {
     MenuScopeProps,
     SlotKeyedProps,
 } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -461,7 +463,8 @@ export interface AutocompleteProps
             | "suffixText"
         >,
         SlotKeyedProps<Anatomy>,
-        SelectContentProps<JSX.Element> {}
+        SelectContentProps<JSX.Element>,
+        WebPortalProps {}
 
 const READY_MADE_PROPS = [
     "class",
@@ -469,6 +472,7 @@ const READY_MADE_PROPS = [
     "slotProps",
     ...SELECT_INPUT_LABEL_PROPS,
     ...SELECT_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 // Inside Root, so it can read whether an error shows and the suggestions.
@@ -634,55 +638,60 @@ function ReadyMadeContent(props: {
                     {supportingTextContent()}
                 </SupportingText>
             </Show>
-            <Positioner {...menuSlots("positioner")}>
-                <Content {...menuSlots("root")}>
-                    <Show
-                        when={matches().length > 0}
-                        fallback={<Present value={own.empty} />}
-                    >
-                        <For each={segments()}>
-                            {(seg, index) => {
-                                if (seg.kind === "separator") {
-                                    return <Separator inset="middle" />;
-                                }
-                                const id = () =>
-                                    `${groupId}-${seg.id || index()}`;
-                                const labelled =
-                                    !seg.anonymous && isPresent(seg.label);
-                                return (
-                                    <Show
-                                        when={hasGroups() || !seg.anonymous}
-                                        fallback={renderItems(
-                                            () => seg.items,
-                                            seg.disabled,
-                                        )}
-                                    >
-                                        <ItemGroup
-                                            {...menuItemGroup}
-                                            id={id()}
-                                            labelled={labelled}
-                                        >
-                                            <Show when={labelled}>
-                                                <ItemGroupLabel
-                                                    // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
-                                                    htmlFor={id()}
-                                                    {...menuItemGroupLabel}
-                                                >
-                                                    {seg.label}
-                                                </ItemGroupLabel>
-                                            </Show>
-                                            {renderItems(
+            <Portal
+                disabled={own.portalled === false}
+                container={own.portalContainer}
+            >
+                <Positioner {...menuSlots("positioner")}>
+                    <Content {...menuSlots("root")}>
+                        <Show
+                            when={matches().length > 0}
+                            fallback={<Present value={own.empty} />}
+                        >
+                            <For each={segments()}>
+                                {(seg, index) => {
+                                    if (seg.kind === "separator") {
+                                        return <Separator inset="middle" />;
+                                    }
+                                    const id = () =>
+                                        `${groupId}-${seg.id || index()}`;
+                                    const labelled =
+                                        !seg.anonymous && isPresent(seg.label);
+                                    return (
+                                        <Show
+                                            when={hasGroups() || !seg.anonymous}
+                                            fallback={renderItems(
                                                 () => seg.items,
                                                 seg.disabled,
                                             )}
-                                        </ItemGroup>
-                                    </Show>
-                                );
-                            }}
-                        </For>
-                    </Show>
-                </Content>
-            </Positioner>
+                                        >
+                                            <ItemGroup
+                                                {...menuItemGroup}
+                                                id={id()}
+                                                labelled={labelled}
+                                            >
+                                                <Show when={labelled}>
+                                                    <ItemGroupLabel
+                                                        // oxlint-disable-next-line solid/no-react-specific-props -- a component prop for Zag's getItemGroupLabelProps({ htmlFor }), not the DOM attribute
+                                                        htmlFor={id()}
+                                                        {...menuItemGroupLabel}
+                                                    >
+                                                        {seg.label}
+                                                    </ItemGroupLabel>
+                                                </Show>
+                                                {renderItems(
+                                                    () => seg.items,
+                                                    seg.disabled,
+                                                )}
+                                            </ItemGroup>
+                                        </Show>
+                                    );
+                                }}
+                            </For>
+                        </Show>
+                    </Content>
+                </Positioner>
+            </Portal>
         </>
     );
 }

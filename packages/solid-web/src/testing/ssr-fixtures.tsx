@@ -50,6 +50,7 @@ export function SsrFixture(props: {
             {props.name === "side-sheet" ? (
                 <SideSheet
                     open
+                    portalled={false}
                     trigger="Open"
                     headline={
                         <Counted
@@ -93,6 +94,7 @@ export function SsrFixture(props: {
             ) : props.name === "dialog" ? (
                 <Dialog
                     open
+                    portalled={false}
                     trigger="Discard"
                     icon={
                         <Counted counts={props.counts} name="icon" tag="svg" />
@@ -124,6 +126,7 @@ export function SsrFixture(props: {
             ) : (
                 <Dialog
                     open
+                    portalled={false}
                     trigger="Discard"
                     headline={
                         <Counted

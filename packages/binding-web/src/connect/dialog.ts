@@ -288,6 +288,7 @@ export function connectDialogWeb(service: DialogService): DialogWebApi {
                 "data-state": dataState,
                 "data-scope": "dialog",
                 "data-part": "positioner",
+                "data-pf-portal-host": "",
                 style: api.open ? undefined : { pointerEvents: "none" },
             };
         },

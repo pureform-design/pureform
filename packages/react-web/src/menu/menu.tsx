@@ -47,7 +47,7 @@ import {
     overlayPositionerProps,
     presentProps,
 } from "@pureform/binding-web";
-import type { MenuWebApi } from "@pureform/binding-web";
+import type { MenuWebApi, WebPortalProps } from "@pureform/binding-web";
 import {
     markMenuGroupEdges,
     menuDrillFrom,
@@ -92,6 +92,7 @@ import type { ItemInteractionSources } from "../interaction";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps, SlotPropsOf } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -987,7 +988,8 @@ export interface MenuProps
     extends
         Omit<MenuRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy, never, MenuInstances<ReactNode>>,
-        MenuContentProps<ReactNode> {}
+        MenuContentProps<ReactNode>,
+        WebPortalProps {}
 
 /** The ready-made menu: the trigger (label/node in a button, render function, or `slotProps.trigger.as`),
  *  and the menu with `items` (`MenuEntry[]`: items, groups, and separators). */
@@ -1001,6 +1003,8 @@ function ReadyMade(props: MenuProps): ReactNode {
         items: allItems = [],
         submenu: submenuProp,
         container,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps<Anatomy, never, MenuInstances<ReactNode>>(props);
@@ -1179,43 +1183,45 @@ function ReadyMade(props: MenuProps): ReactNode {
                         {contextTrigger}
                     </ContextTrigger>
                 ) : null}
-                <Positioner {...slot("positioner")}>
-                    <Content {...slot("content")}>
-                        {drill || auto ? (
-                            <DrillMotion
-                                active={drill && path.length > 0}
-                                first={
-                                    submenu
-                                        ? MENU_BACK_VALUE
-                                        : firstEntryValue(items)
-                                }
-                                level={path.join("\u0000")}
-                                contentId={contentId}
-                                from={drillFrom}
-                                highlight={drillHighlight}
+                <Portal disabled={!portalled} container={portalContainer}>
+                    <Positioner {...slot("positioner")}>
+                        <Content {...slot("content")}>
+                            {drill || auto ? (
+                                <DrillMotion
+                                    active={drill && path.length > 0}
+                                    first={
+                                        submenu
+                                            ? MENU_BACK_VALUE
+                                            : firstEntryValue(items)
+                                    }
+                                    level={path.join("\u0000")}
+                                    contentId={contentId}
+                                    from={drillFrom}
+                                    highlight={drillHighlight}
+                                />
+                            ) : null}
+                            {backRow && levelGrouped ? (
+                                <ItemGroup
+                                    {...slot("itemGroup")}
+                                    id="__back"
+                                    labelled={false}
+                                    role="presentation"
+                                >
+                                    {backRow}
+                                </ItemGroup>
+                            ) : (
+                                backRow
+                            )}
+                            <Items
+                                items={items}
+                                slot={slot}
+                                drill={drill}
+                                depth={depth}
+                                grouped={levelGrouped}
                             />
-                        ) : null}
-                        {backRow && levelGrouped ? (
-                            <ItemGroup
-                                {...slot("itemGroup")}
-                                id="__back"
-                                labelled={false}
-                                role="presentation"
-                            >
-                                {backRow}
-                            </ItemGroup>
-                        ) : (
-                            backRow
-                        )}
-                        <Items
-                            items={items}
-                            slot={slot}
-                            drill={drill}
-                            depth={depth}
-                            grouped={levelGrouped}
-                        />
-                    </Content>
-                </Positioner>
+                        </Content>
+                    </Positioner>
+                </Portal>
             </Root>
         </AutoSubmenuContext.Provider>
     );

@@ -33,7 +33,7 @@ import {
     sheetMachineProps,
     sideSheetPositionerLayout,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import { sideSheetDragToDismiss, springRoleVar } from "@pureform/binding-web";
 import {
     type ElementType,
@@ -49,6 +49,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { asControl, useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { useComponentState, useDirection } from "../provider";
 import { ReadyMadeTrigger } from "../trigger";
@@ -224,7 +225,8 @@ export interface SideSheetProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children"
         >,
         SlotKeyedProps<Anatomy, "backdrop">,
-        SideSheetContentProps<ReactNode> {
+        SideSheetContentProps<ReactNode>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<SideSheetPart>;
     readonly unstyled?: Unstyled<SideSheetPart>;
 }
@@ -271,6 +273,8 @@ function ReadyMade(props: SideSheetProps): ReactNode {
         closeIcon,
         body,
         actions,
+        portalled,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -281,53 +285,61 @@ function ReadyMade(props: SideSheetProps): ReactNode {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Backdrop {...slot("backdrop")} />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    <Header {...slot("header")}>
-                        {onBack ? (
-                            <BackButton
-                                aria-label={backLabel ?? "Back"}
+            <Portal
+                disabled={!(portalled ?? !rootProps.coplanar)}
+                container={portalContainer}
+            >
+                <Backdrop {...slot("backdrop")} />
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        <Header {...slot("header")}>
+                            {onBack ? (
+                                <BackButton
+                                    aria-label={backLabel ?? "Back"}
+                                    icon={
+                                        isPresent(backIcon) ? (
+                                            backIcon
+                                        ) : (
+                                            <SideSheetBackIcon />
+                                        )
+                                    }
+                                    mirrorIcon
+                                    onClick={() => onBack()}
+                                    {...asControl(
+                                        slot("backButton"),
+                                        IconButton,
+                                    )}
+                                />
+                            ) : null}
+                            {isPresent(headline) ? (
+                                <Headline {...slot("headline")}>
+                                    {headline}
+                                </Headline>
+                            ) : null}
+                            <CloseTrigger
+                                aria-label={closeLabel ?? "Close"}
                                 icon={
-                                    isPresent(backIcon) ? (
-                                        backIcon
+                                    isPresent(closeIcon) ? (
+                                        closeIcon
                                     ) : (
-                                        <SideSheetBackIcon />
+                                        <SideSheetCloseIcon />
                                     )
                                 }
-                                mirrorIcon
-                                onClick={() => onBack()}
-                                {...asControl(slot("backButton"), IconButton)}
+                                {...asControl(slot("closeTrigger"), IconButton)}
+                            />
+                        </Header>
+                        {isPresent(body) ? (
+                            <Body {...slot("body")}>{body}</Body>
+                        ) : null}
+                        {isPresent(actions) ? (
+                            <ReadyMadeActions
+                                actions={actions}
+                                slot={slot("actions")}
                             />
                         ) : null}
-                        {isPresent(headline) ? (
-                            <Headline {...slot("headline")}>
-                                {headline}
-                            </Headline>
-                        ) : null}
-                        <CloseTrigger
-                            aria-label={closeLabel ?? "Close"}
-                            icon={
-                                isPresent(closeIcon) ? (
-                                    closeIcon
-                                ) : (
-                                    <SideSheetCloseIcon />
-                                )
-                            }
-                            {...asControl(slot("closeTrigger"), IconButton)}
-                        />
-                    </Header>
-                    {isPresent(body) ? (
-                        <Body {...slot("body")}>{body}</Body>
-                    ) : null}
-                    {isPresent(actions) ? (
-                        <ReadyMadeActions
-                            actions={actions}
-                            slot={slot("actions")}
-                        />
-                    ) : null}
-                </Content>
-            </Positioner>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

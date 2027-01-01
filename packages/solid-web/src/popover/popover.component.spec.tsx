@@ -46,7 +46,8 @@ describe("Popover, ready-made", () => {
         expect(byTestId(ids.body).textContent).toBe("Pick some.");
         expect(byTestId(ids.actions).querySelector("button")).not.toBeNull();
         expect(byTestId(ids.positioner).hidden).toBe(true);
-        expect(byTestId(ids.root).contains(content)).toBe(true);
+        expect(byTestId(ids.root).contains(content)).toBe(false);
+        expect(content.closest("[data-pf-portal]")).not.toBeNull();
         expect(byTestId(ids.trigger).getAttribute("aria-haspopup")).toBe(
             "dialog",
         );

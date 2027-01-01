@@ -42,7 +42,7 @@ const focusedDay = (host: HTMLElement) => {
 /** Keyboard focus on the first day, the surface the indication suite checks. */
 const focusDay = async (host: HTMLElement) => {
     await userEvent.keyboard("{Shift}");
-    byTestId(host, cell.trigger).focus();
+    byTestId(host.ownerDocument.body, cell.trigger).focus();
 };
 
 export const datePicker: ComponentCase = {
@@ -79,7 +79,10 @@ export const datePicker: ComponentCase = {
     },
     overlay: modalParts.overlay({
         also: (host) => [
-            byTestId(host, compositeTestIds.datePickerBackdrop.root),
+            byTestId(
+                host.ownerDocument.body,
+                compositeTestIds.datePickerBackdrop.root,
+            ),
         ],
     }),
     keyboard: {
@@ -185,8 +188,8 @@ export const dockedDatePicker: ComponentCase = {
         read: (host) => [readDocked(host)],
     },
     overlay: {
-        surface: (host) => byTestId(host, docked.content),
-        parts: (host) => [byTestId(host, docked.positioner)],
+        surface: (host) => byTestId(host.ownerDocument.body, docked.content),
+        parts: (host) => [byTestId(host.ownerDocument.body, docked.positioner)],
     },
     keyboard: {
         focusable: dockedInput,

@@ -20,7 +20,11 @@ import type {
     SplitButtonContentProps,
     SplitButtonRootOwnProps,
 } from "@pureform/binding-core";
-import { splitButtonMachineProps } from "@pureform/binding-web";
+import {
+    splitButtonMachineProps,
+    WEB_PORTAL_PROPS,
+} from "@pureform/binding-web";
+import type { WebPortalProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { type Accessor, omit } from "solid-js";
 
@@ -36,6 +40,7 @@ import { MENU_TRIGGER_ATTRIBUTES } from "../menu/menu";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { combinePartProps } from "../props";
 import type { PartProps } from "../props";
 
@@ -251,13 +256,15 @@ export interface SplitButtonProps
     extends
         Omit<SplitButtonRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        SplitButtonContentProps<JSX.Element> {}
+        SplitButtonContentProps<JSX.Element>,
+        WebPortalProps {}
 
 const READY_MADE_PROPS = [
     "class",
     "style",
     "slotProps",
     ...SPLIT_BUTTON_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 /** The ready-made split button: the leading button with its icon and label, the trailing button
@@ -291,15 +298,20 @@ function ReadyMade(props: SplitButtonProps): JSX.Element {
                     />
                 </TrailingIcon>
             </TrailingButton>
-            <Menu.Positioner {...menuSlots("positioner")}>
-                <Menu.Content {...menuSlots("content")}>
-                    <Menu.Items
-                        items={props.items ?? []}
-                        slot={menuSlots}
-                        grouped={levelGrouped()}
-                    />
-                </Menu.Content>
-            </Menu.Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Menu.Positioner {...menuSlots("positioner")}>
+                    <Menu.Content {...menuSlots("content")}>
+                        <Menu.Items
+                            items={props.items ?? []}
+                            slot={menuSlots}
+                            grouped={levelGrouped()}
+                        />
+                    </Menu.Content>
+                </Menu.Positioner>
+            </Portal>
         </Root>
     );
 }

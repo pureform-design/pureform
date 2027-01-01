@@ -42,13 +42,18 @@ export const sideSheet: ComponentCase = {
     state: { prop: "open", from: false, to: true, act: click, read },
     overlay: overlay({
         also: (host) => [
-            byTestId(host, compositeTestIds.sideSheetBackdrop.root),
+            byTestId(
+                host.ownerDocument.body,
+                compositeTestIds.sideSheetBackdrop.root,
+            ),
         ],
     }),
     keyboard: {
         // Focus moves to the first focusable element inside while it's open: the close button.
         focusable: (host) =>
-            shown(host) ? byTestId(host, ids.closeTrigger) : trigger(host),
+            shown(host)
+                ? byTestId(host.ownerDocument.body, ids.closeTrigger)
+                : trigger(host),
         disables: false,
         keys: [
             { key: "{Enter}", does: "change" },

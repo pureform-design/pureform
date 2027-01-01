@@ -30,7 +30,8 @@ const input = (host: HTMLElement) =>
 const hiddenSelect = (host: HTMLElement) =>
     byTestId<HTMLSelectElement>(host, ids.hiddenSelect);
 
-const content = (host: HTMLElement) => byTestId(host, menu.root);
+const content = (host: HTMLElement) =>
+    byTestId(host.ownerDocument.body, menu.root);
 
 /** The element with the combobox role, which opens the list. */
 const field = (host: HTMLElement) => byRole(host, "combobox");

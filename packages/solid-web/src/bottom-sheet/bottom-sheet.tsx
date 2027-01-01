@@ -39,8 +39,9 @@ import {
     sheetContentLayout,
     sheetDragHandleLayout,
     sheetMachineProps,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import {
     dragToDismiss,
     springRoleVar,
@@ -67,6 +68,7 @@ import { dialogParts } from "../dialog-parts";
 import { DragHandle as DragHandleComponent } from "../drag-handle";
 import { createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { usePureform } from "../provider";
 import { ReadyMadeTrigger } from "../trigger";
@@ -323,7 +325,8 @@ export interface BottomSheetProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children"
         >,
         SlotKeyedProps<Anatomy, "backdrop">,
-        BottomSheetContentProps<JSX.Element> {
+        BottomSheetContentProps<JSX.Element>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<BottomSheetPart>;
     readonly unstyled?: Unstyled<BottomSheetPart>;
 }
@@ -333,6 +336,7 @@ const READY_MADE_PROPS = [
     "style",
     "slotProps",
     ...BOTTOM_SHEET_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 /** The ready-made sheet: the trigger, drawn as a button, when given a label, a modal sheet's
@@ -354,22 +358,27 @@ function ReadyMade(props: BottomSheetProps): JSX.Element {
                 slot={trigger}
                 part={Trigger}
             />
-            <Backdrop {...backdrop} />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <Show when={props.dragHandle !== false}>
-                        <DragHandle
-                            {...(props.dragHandleLabel === undefined
-                                ? {}
-                                : { "aria-label": props.dragHandleLabel })}
-                            {...dragHandle}
-                        />
-                    </Show>
-                    <Present value={props.body}>
-                        {(content) => <Body {...body}>{content()}</Body>}
-                    </Present>
-                </Content>
-            </Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Backdrop {...backdrop} />
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <Show when={props.dragHandle !== false}>
+                            <DragHandle
+                                {...(props.dragHandleLabel === undefined
+                                    ? {}
+                                    : { "aria-label": props.dragHandleLabel })}
+                                {...dragHandle}
+                            />
+                        </Show>
+                        <Present value={props.body}>
+                            {(content) => <Body {...body}>{content()}</Body>}
+                        </Present>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

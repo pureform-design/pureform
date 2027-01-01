@@ -21,9 +21,10 @@ import {
     overlayPositionerProps,
     presentProps,
     tooltipMachineProps,
+    WEB_PORTAL_PROPS,
     CARET_STYLE,
 } from "@pureform/binding-web";
-import type { TooltipWebApi } from "@pureform/binding-web";
+import type { TooltipWebApi, WebPortalProps } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -43,6 +44,7 @@ import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
 import { createSlotProps, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -231,13 +233,15 @@ export interface TooltipProps
     extends
         Omit<TooltipRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        TooltipContentProps<JSX.Element> {}
+        TooltipContentProps<JSX.Element>,
+        WebPortalProps {}
 
 const READY_MADE_PROPS = [
     "class",
     "style",
     "slotProps",
     ...TOOLTIP_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 /** The ready-made tooltip: the trigger, drawn as a button, when given a label, and the tooltip
@@ -258,16 +262,21 @@ function ReadyMade(props: TooltipProps): JSX.Element {
                 slot={trigger}
                 part={Trigger}
             />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <SupportingText {...supportingText}>
-                        {props.supportingText}
-                    </SupportingText>
-                    <Show when={props.caret}>
-                        <Caret {...caret} />
-                    </Show>
-                </Content>
-            </Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <SupportingText {...supportingText}>
+                            {props.supportingText}
+                        </SupportingText>
+                        <Show when={props.caret}>
+                            <Caret {...caret} />
+                        </Show>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }
