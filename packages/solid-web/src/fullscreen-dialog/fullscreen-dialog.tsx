@@ -22,8 +22,9 @@ import type {
 import {
     dialogMachineProps,
     fullscreenDialogPositionerLayout,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit } from "solid-js";
 
@@ -34,6 +35,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { asControl, createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { ReadyMadeTrigger } from "../trigger";
 
@@ -141,7 +143,8 @@ export interface FullscreenDialogProps
             keyof SlotKeyedProps<Anatomy> | "children"
         >,
         SlotKeyedProps<Anatomy>,
-        FullscreenDialogContentProps<JSX.Element> {
+        FullscreenDialogContentProps<JSX.Element>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<FullscreenDialogPart>;
     readonly unstyled?: Unstyled<FullscreenDialogPart>;
 }
@@ -151,6 +154,7 @@ const READY_MADE_PROPS = [
     "style",
     "slotProps",
     ...FULLSCREEN_DIALOG_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 /** The ready-made dialog: the trigger, drawn as a button, when given a label, and the dialog with
@@ -174,39 +178,46 @@ function ReadyMade(props: FullscreenDialogProps): JSX.Element {
                 slot={trigger}
                 part={Trigger}
             />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <Header {...header}>
-                        <CloseTrigger
-                            aria-label={props.closeLabel ?? "Close"}
-                            icon={
-                                <Present
-                                    value={props.closeIcon}
-                                    fallback={<FullscreenDialogCloseIcon />}
-                                />
-                            }
-                            {...asControl(closeTrigger, IconButton)}
-                        />
-                        <Present value={props.headline}>
-                            {(content) => (
-                                <Headline {...headline}>{content()}</Headline>
-                            )}
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <Header {...header}>
+                            <CloseTrigger
+                                aria-label={props.closeLabel ?? "Close"}
+                                icon={
+                                    <Present
+                                        value={props.closeIcon}
+                                        fallback={<FullscreenDialogCloseIcon />}
+                                    />
+                                }
+                                {...asControl(closeTrigger, IconButton)}
+                            />
+                            <Present value={props.headline}>
+                                {(content) => (
+                                    <Headline {...headline}>
+                                        {content()}
+                                    </Headline>
+                                )}
+                            </Present>
+                            <Present value={props.confirmAction}>
+                                {(label) => (
+                                    <ConfirmAction
+                                        variant="text"
+                                        label={label()}
+                                        {...asControl(confirmAction, Button)}
+                                    />
+                                )}
+                            </Present>
+                        </Header>
+                        <Present value={props.body}>
+                            {(content) => <Body {...body}>{content()}</Body>}
                         </Present>
-                        <Present value={props.confirmAction}>
-                            {(label) => (
-                                <ConfirmAction
-                                    variant="text"
-                                    label={label()}
-                                    {...asControl(confirmAction, Button)}
-                                />
-                            )}
-                        </Present>
-                    </Header>
-                    <Present value={props.body}>
-                        {(content) => <Body {...body}>{content()}</Body>}
-                    </Present>
-                </Content>
-            </Positioner>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

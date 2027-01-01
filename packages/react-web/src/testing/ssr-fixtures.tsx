@@ -59,6 +59,7 @@ export function SsrFixture({
             {name === "side-sheet" ? (
                 <SideSheet
                     open
+                    portalled={false}
                     trigger="Open"
                     headline={
                         <Counted
@@ -94,6 +95,7 @@ export function SsrFixture({
             ) : (
                 <Dialog
                     open
+                    portalled={false}
                     trigger="Discard"
                     icon={<Counted counts={counts} name="icon" tag="svg" />}
                     headline={

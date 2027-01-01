@@ -24,14 +24,16 @@ import type {
 import {
     dialogMachineProps,
     dialogPositionerLayout,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import { omit, Show } from "solid-js";
 
 import { dialogParts } from "../dialog-parts";
 import { createIconSlot, createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { ReadyMadeTrigger } from "../trigger";
 
@@ -147,7 +149,8 @@ export interface DialogProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children" | "icon"
         >,
         SlotKeyedProps<Anatomy, "backdrop">,
-        DialogContentProps<JSX.Element> {
+        DialogContentProps<JSX.Element>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<DialogPart>;
     readonly unstyled?: Unstyled<DialogPart>;
 }
@@ -158,6 +161,7 @@ const READY_MADE_PROPS = [
     "slotProps",
     "icon",
     ...DIALOG_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 function ReadyMadeActions(props: {
@@ -203,36 +207,41 @@ function ReadyMade(props: DialogProps): JSX.Element {
                 slot={trigger}
                 part={Trigger}
             />
-            <Backdrop {...backdrop} />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <Show when={isPresent(iconSlot.content())}>
-                        <Icon
-                            mirror={props.mirrorIcon}
-                            {...icon}
-                            ref={iconSlot.ref(icon)}
-                        >
-                            {iconSlot.content()}
-                        </Icon>
-                    </Show>
-                    <Present value={props.headline}>
-                        {(content) => (
-                            <Headline {...headline}>{content()}</Headline>
-                        )}
-                    </Present>
-                    <Present value={props.body}>
-                        {(content) => <Body {...body}>{content()}</Body>}
-                    </Present>
-                    <Present value={props.actions}>
-                        {(content) => (
-                            <ReadyMadeActions
-                                actions={content}
-                                slot={actions}
-                            />
-                        )}
-                    </Present>
-                </Content>
-            </Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Backdrop {...backdrop} />
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <Show when={isPresent(iconSlot.content())}>
+                            <Icon
+                                mirror={props.mirrorIcon}
+                                {...icon}
+                                ref={iconSlot.ref(icon)}
+                            >
+                                {iconSlot.content()}
+                            </Icon>
+                        </Show>
+                        <Present value={props.headline}>
+                            {(content) => (
+                                <Headline {...headline}>{content()}</Headline>
+                            )}
+                        </Present>
+                        <Present value={props.body}>
+                            {(content) => <Body {...body}>{content()}</Body>}
+                        </Present>
+                        <Present value={props.actions}>
+                            {(content) => (
+                                <ReadyMadeActions
+                                    actions={content}
+                                    slot={actions}
+                                />
+                            )}
+                        </Present>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

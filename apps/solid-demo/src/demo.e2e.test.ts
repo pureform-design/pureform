@@ -175,17 +175,16 @@ it("uses the docked date picker and number field in the budget dialogs", async (
     const txDialog = page.getByRole("dialog", { name: "New transaction" });
     await txDialog.waitFor();
     await txDialog.getByRole("button", { name: "Open calendar" }).click();
-    const cells = txDialog.locator(
+    const calendarPositioner = page.getByTestId(
+        "pf-docked-date-picker-positioner",
+    );
+    const cells = calendarPositioner.locator(
         '[data-part="table-cell-trigger"][data-selectable]',
     );
     await expect.poll(() => cells.count()).toBeGreaterThan(0);
     await cells.first().click();
     await expect
-        .poll(() =>
-            txDialog
-                .getByTestId("pf-docked-date-picker-positioner")
-                .getAttribute("hidden"),
-        )
+        .poll(() => calendarPositioner.getAttribute("hidden"))
         .not.toBeNull();
     await txDialog.getByRole("button", { name: "Cancel" }).click();
     await expect.poll(() => txDialog.isVisible()).toBe(false);

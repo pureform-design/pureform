@@ -162,6 +162,13 @@ export function hideBackgroundElements(keepVisible: Element): () => void {
     };
 }
 
+/** Recomputes modal `aria-hidden` isolation after a portalled modal moves between containers. */
+export function refreshModalIsolation(doc: Document): void {
+    if (modalHideStacks.has(doc)) {
+        syncAriaHidden(doc);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // LIFO dismissable layer stack (shared with @pureform/fsm-web dismissLayer)
 // ---------------------------------------------------------------------------
@@ -555,6 +562,7 @@ function getFocusableElements(container: Element): HTMLElement[] {
 export interface OverlayFocusOptions {
     readonly trap: boolean;
     readonly autoFocus: boolean;
+    readonly scopeContainer?: HTMLElement | null | undefined;
     readonly initialFocusEl?: (() => unknown) | undefined;
     readonly finalFocusEl?: (() => unknown) | undefined;
     readonly shouldRestoreFocus: () => boolean;
@@ -578,10 +586,11 @@ export function manageOverlayFocus(
     options: OverlayFocusOptions,
 ): () => void {
     const doc = container.ownerDocument;
+    const scope = options.scopeContainer ?? container;
     const previouslyFocused = getDeepActiveElement(doc) as HTMLElement | null;
     const initialFallback = options.fallbackRestoreEl?.() ?? null;
     const trapEntry: FocusTrapEntry | null = options.trap
-        ? { container, doc }
+        ? { container: scope, doc }
         : null;
 
     if (trapEntry) {
@@ -617,7 +626,7 @@ export function manageOverlayFocus(
     const onKeyDown = (event: KeyboardEvent) => {
         if (!options.trap || event.key !== "Tab") return;
         if (topFocusTrap(doc) !== trapEntry) return;
-        const focusables = getFocusableElements(container);
+        const focusables = getFocusableElements(scope);
         if (focusables.length === 0) {
             event.preventDefault();
             container.focus({ preventScroll: true });
@@ -628,12 +637,12 @@ export function manageOverlayFocus(
         const active = getDeepActiveElement(doc);
 
         if (event.shiftKey) {
-            if (active === first || !isComposedDescendant(container, active)) {
+            if (active === first || !isComposedDescendant(scope, active)) {
                 event.preventDefault();
                 last.focus();
             }
         } else {
-            if (active === last || !isComposedDescendant(container, active)) {
+            if (active === last || !isComposedDescendant(scope, active)) {
                 event.preventDefault();
                 first.focus();
             }
@@ -643,10 +652,7 @@ export function manageOverlayFocus(
     const onFocusIn = (event: FocusEvent) => {
         if (!options.trap || topFocusTrap(doc) !== trapEntry) return;
         const target = event.target;
-        if (
-            target instanceof Node &&
-            !isComposedDescendant(container, target)
-        ) {
+        if (target instanceof Node && !isComposedDescendant(scope, target)) {
             const focusables = getFocusableElements(container);
             (focusables[0] ?? container).focus({ preventScroll: true });
         }
@@ -1049,5 +1055,222 @@ export function getArrowTipStyle(): Record<string, string> {
         width: "var(--arrow-size, 8px)",
         height: "var(--arrow-size, 8px)",
         zIndex: "-1",
+    };
+}
+
+// ---------------------------------------------------------------------------
+// Portalled Tab order proxy (Popover, RichTooltip / HoverCard)
+// ---------------------------------------------------------------------------
+
+const PORTALLED_TABBABLE_SELECTOR = [
+    "a[href]",
+    "area[href]",
+    "button:not([disabled])",
+    "input:not([disabled]):not([type='hidden'])",
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    "iframe",
+    "[tabindex]:not([tabindex='-1'])",
+    "[contenteditable='true']",
+].join(",");
+
+function isRenderedVisible(el: HTMLElement, win: Window | null): boolean {
+    let current: HTMLElement | null = el;
+    while (current) {
+        if (current.hidden || current.hasAttribute("inert")) return false;
+        if (win) {
+            const style = win.getComputedStyle(current);
+            if (style.display === "none") return false;
+            if (
+                current === el &&
+                (style.visibility === "hidden" ||
+                    style.visibility === "collapse")
+            ) {
+                return false;
+            }
+        }
+        current = current.parentElement;
+    }
+    return true;
+}
+
+function getTabbableElements(root: ParentNode): HTMLElement[] {
+    const candidates: HTMLElement[] = [];
+    const doc =
+        root instanceof Document ? root : (root.ownerDocument ?? undefined);
+    const win = doc?.defaultView ?? null;
+    for (const el of root.querySelectorAll<HTMLElement>(
+        PORTALLED_TABBABLE_SELECTOR,
+    )) {
+        if (
+            el.tabIndex < 0 ||
+            el.matches(":disabled") ||
+            el.closest("[hidden], [inert], fieldset:disabled") ||
+            !isRenderedVisible(el, win)
+        ) {
+            continue;
+        }
+        candidates.push(el);
+    }
+    const radioTabStop = new Map<string, HTMLInputElement>();
+    const scopeIds = new WeakMap<object, number>();
+    let nextScopeId = 1;
+    const radioGroupKey = (radio: HTMLInputElement): string => {
+        const scope: object = radio.form ?? root;
+        let id = scopeIds.get(scope);
+        if (id === undefined) {
+            id = nextScopeId++;
+            scopeIds.set(scope, id);
+        }
+        return `${id}:${radio.name}`;
+    };
+    const activeEl = doc?.activeElement ?? null;
+    for (const el of candidates) {
+        if (
+            typeof HTMLInputElement !== "undefined" &&
+            el instanceof HTMLInputElement &&
+            el.type === "radio" &&
+            el.name
+        ) {
+            const key = radioGroupKey(el);
+            const prev = radioTabStop.get(key);
+            if (!prev || el.checked || (el === activeEl && !prev.checked)) {
+                radioTabStop.set(key, el);
+            }
+        }
+    }
+    return candidates.filter((el) => {
+        if (
+            typeof HTMLInputElement !== "undefined" &&
+            el instanceof HTMLInputElement &&
+            el.type === "radio" &&
+            el.name
+        ) {
+            return radioTabStop.get(radioGroupKey(el)) === el;
+        }
+        return true;
+    });
+}
+
+interface PortalledTabProxyEntry {
+    readonly getTrigger: () => HTMLElement | null;
+    readonly getContent: () => HTMLElement | null;
+}
+
+const portalledTabProxyStacks = new WeakMap<
+    Document,
+    PortalledTabProxyEntry[]
+>();
+
+export interface PortalledTabProxyOptions {
+    /** When true, Tab from the trigger focuses `content` itself if no tabbable children exist.
+     *  @default true */
+    readonly focusContentFallback?: boolean | undefined;
+}
+
+export function attachPortalledTabProxy(
+    doc: Document,
+    getTrigger: () => HTMLElement | null,
+    getContent: () => HTMLElement | null,
+    onCloseWithoutRestore: () => void,
+    options?: PortalledTabProxyOptions,
+): () => void {
+    const focusContentFallback = options?.focusContentFallback ?? true;
+    const entry: PortalledTabProxyEntry = { getTrigger, getContent };
+    let stack = portalledTabProxyStacks.get(doc);
+    if (!stack) {
+        stack = [];
+        portalledTabProxyStacks.set(doc, stack);
+    }
+    stack.push(entry);
+
+    const isInnermostOwner = (active: HTMLElement | null): boolean => {
+        if (!active) return false;
+        const current = portalledTabProxyStacks.get(doc);
+        if (!current) return true;
+        for (let i = current.length - 1; i >= 0; i--) {
+            const candidate = current[i]!;
+            if (active === candidate.getTrigger()) {
+                return candidate === entry;
+            }
+        }
+        let owner: PortalledTabProxyEntry | null = null;
+        let ownerContent: HTMLElement | null = null;
+        for (let i = current.length - 1; i >= 0; i--) {
+            const candidate = current[i]!;
+            const c = candidate.getContent();
+            if (!c || !c.contains(active)) continue;
+            if (!owner || (ownerContent && ownerContent.contains(c))) {
+                owner = candidate;
+                ownerContent = c;
+            }
+        }
+        return owner === entry;
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+        if (
+            event.defaultPrevented ||
+            event.key !== "Tab" ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+        ) {
+            return;
+        }
+        const trigger = getTrigger();
+        const content = getContent();
+        if (!trigger || !content) return;
+        const active = doc.activeElement as HTMLElement | null;
+        if (!isInnermostOwner(active)) return;
+
+        if (active === trigger && !event.shiftKey) {
+            const inside = getTabbableElements(content);
+            const target =
+                inside[0] ?? (focusContentFallback ? content : undefined);
+            if (!target) return;
+            event.preventDefault();
+            target.focus();
+            return;
+        }
+
+        if (active && content.contains(active)) {
+            const inside = getTabbableElements(content);
+            if (event.shiftKey) {
+                if (
+                    active === content ||
+                    inside.length === 0 ||
+                    active === inside[0]
+                ) {
+                    event.preventDefault();
+                    trigger.focus();
+                }
+            } else if (
+                inside.length === 0 ||
+                active === inside[inside.length - 1]
+            ) {
+                const all = getTabbableElements(doc.body).filter(
+                    (el) => !content.contains(el),
+                );
+                const triggerIdx = all.indexOf(trigger);
+                const next = triggerIdx >= 0 ? all[triggerIdx + 1] : undefined;
+                if (next) {
+                    event.preventDefault();
+                    onCloseWithoutRestore();
+                    next.focus();
+                }
+            }
+        }
+    };
+
+    doc.addEventListener("keydown", onKeyDown, true);
+    return () => {
+        doc.removeEventListener("keydown", onKeyDown, true);
+        const current = portalledTabProxyStacks.get(doc);
+        if (current) {
+            const idx = current.indexOf(entry);
+            if (idx !== -1) current.splice(idx, 1);
+            if (current.length === 0) portalledTabProxyStacks.delete(doc);
+        }
     };
 }

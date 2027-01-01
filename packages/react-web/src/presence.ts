@@ -7,7 +7,7 @@ import { overlayPresent } from "@pureform/binding-core";
 import { connectPresenceWeb } from "@pureform/binding-web";
 import { useMachine } from "@pureform/fsm-react-web";
 import * as presence from "@pureform/machines/presence";
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /** An overlay's presence. */
 export interface Presence {
@@ -25,21 +25,22 @@ export function usePresence(
 ): Presence {
     const service = useMachine(presence.machine, { present: open });
     const api = connectPresenceWeb(service);
-    const node = useRef<HTMLElement | null>(null);
+    const [node, setNode] = useState<HTMLElement | null>(null);
     const ref = useCallback((element: HTMLElement | null) => {
-        node.current = element;
+        setNode(element);
     }, []);
     // The machine starts after the surface's ref runs, so it's given the surface each time it
-    // shows.
+    // shows or mounts (e.g. when a portalled surface attaches on the commit after initial render).
     const shown = api.present;
     const show = useRef(onShow);
     // oxlint-disable-next-line react/refs -- the latest onShow is kept in a ref, which the layout effect calls
     show.current = onShow;
     useLayoutEffect(() => {
-        if (!shown || !node.current) return;
-        api.setNode(node.current);
-        return show.current?.(node.current) ?? undefined;
-        // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs each time the surface shows; the api is new each render
-    }, [shown]);
-    return { present: overlayPresent(open, api.present), ref };
+        if (!shown || !node) return;
+        api.setNode(node);
+        return show.current?.(node) ?? undefined;
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs when the surface shows or mounts; the api is new each render
+    }, [shown, node]);
+    const present = overlayPresent(open, api.present);
+    return useMemo(() => ({ present, ref }), [present, ref]);
 }

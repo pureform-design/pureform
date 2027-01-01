@@ -18,8 +18,10 @@ import {
     connectPopoverWeb,
     overlayPositionerProps,
     presentProps,
+    WEB_PORTAL_PROPS,
     CARET_STYLE,
 } from "@pureform/binding-web";
+import type { WebPortalProps } from "@pureform/binding-web";
 import {
     POPOVER_DOM_ROOT_PROPS,
     popoverDomMachineProps,
@@ -52,6 +54,7 @@ import {
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -263,13 +266,15 @@ export interface PopoverProps
     extends
         Omit<PopoverRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        PopoverContentProps<JSX.Element> {}
+        PopoverContentProps<JSX.Element>,
+        WebPortalProps {}
 
 const READY_MADE_PROPS = [
     "class",
     "style",
     "slotProps",
     ...POPOVER_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 function ReadyMadeActions(props: {
@@ -303,33 +308,38 @@ function ReadyMade(props: PopoverProps): JSX.Element {
     const body = slots("body");
     const actions = slots("actions");
     return (
-        <Root {...own} {...root}>
+        <Root {...own} {...root} portalled={props.portalled ?? true}>
             <ReadyMadeTrigger
                 trigger={props.trigger}
                 slot={trigger}
                 part={Trigger}
             />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <Present value={props.heading}>
-                        {(content) => <Title {...title}>{content()}</Title>}
-                    </Present>
-                    <Present value={props.body}>
-                        {(content) => <Body {...body}>{content()}</Body>}
-                    </Present>
-                    <Present value={props.actions}>
-                        {(content) => (
-                            <ReadyMadeActions
-                                actions={content}
-                                slot={actions}
-                            />
-                        )}
-                    </Present>
-                    <Show when={props.caret}>
-                        <Caret {...caret} />
-                    </Show>
-                </Content>
-            </Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <Present value={props.heading}>
+                            {(content) => <Title {...title}>{content()}</Title>}
+                        </Present>
+                        <Present value={props.body}>
+                            {(content) => <Body {...body}>{content()}</Body>}
+                        </Present>
+                        <Present value={props.actions}>
+                            {(content) => (
+                                <ReadyMadeActions
+                                    actions={content}
+                                    slot={actions}
+                                />
+                            )}
+                        </Present>
+                        <Show when={props.caret}>
+                            <Caret {...caret} />
+                        </Show>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

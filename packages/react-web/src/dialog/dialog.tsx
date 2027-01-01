@@ -24,12 +24,13 @@ import {
     dialogMachineProps,
     dialogPositionerLayout,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import { type ElementType, type ReactNode } from "react";
 
 import { dialogParts } from "../dialog-parts";
 import { useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { ReadyMadeTrigger } from "../trigger";
 
@@ -143,7 +144,8 @@ export interface DialogProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children" | "icon"
         >,
         SlotKeyedProps<Anatomy, "backdrop">,
-        DialogContentProps<ReactNode> {
+        DialogContentProps<ReactNode>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<DialogPart>;
     readonly unstyled?: Unstyled<DialogPart>;
 }
@@ -178,6 +180,8 @@ function ReadyMade(props: DialogProps): ReactNode {
         headline,
         body,
         actions,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -192,28 +196,32 @@ function ReadyMade(props: DialogProps): ReactNode {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Backdrop {...slot("backdrop")} />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    {isPresent(icon) ? (
-                        <Icon mirror={mirrorIcon} {...slot("icon")}>
-                            {icon}
-                        </Icon>
-                    ) : null}
-                    {isPresent(headline) ? (
-                        <Headline {...slot("headline")}>{headline}</Headline>
-                    ) : null}
-                    {isPresent(body) ? (
-                        <Body {...slot("body")}>{body}</Body>
-                    ) : null}
-                    {isPresent(actions) ? (
-                        <ReadyMadeActions
-                            actions={actions}
-                            slot={slot("actions")}
-                        />
-                    ) : null}
-                </Content>
-            </Positioner>
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Backdrop {...slot("backdrop")} />
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        {isPresent(icon) ? (
+                            <Icon mirror={mirrorIcon} {...slot("icon")}>
+                                {icon}
+                            </Icon>
+                        ) : null}
+                        {isPresent(headline) ? (
+                            <Headline {...slot("headline")}>
+                                {headline}
+                            </Headline>
+                        ) : null}
+                        {isPresent(body) ? (
+                            <Body {...slot("body")}>{body}</Body>
+                        ) : null}
+                        {isPresent(actions) ? (
+                            <ReadyMadeActions
+                                actions={actions}
+                                slot={slot("actions")}
+                            />
+                        ) : null}
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

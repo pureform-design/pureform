@@ -55,13 +55,15 @@ import {
     type Ref,
     type RefCallback,
     useCallback,
+    useContext,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
 } from "react";
 
 import { useClasses } from "./classes";
-import { isDev } from "./env";
+import { isDev, isServer } from "./env";
 import { IconPartContext } from "./icon-style";
 import {
     usePartIndication,
@@ -69,6 +71,7 @@ import {
     withForwarded,
 } from "./indication";
 import type { IndicationScope, PartIndication } from "./indication";
+import { PortalTokenStyleContext } from "./portal";
 import { combinePartProps } from "./props";
 import type { PartProps } from "./props";
 import { useProvidedTokens } from "./provided-tokens";
@@ -211,34 +214,43 @@ function applyRef<T>(
     (ref as { current: T | null }).current = value;
 }
 
+const useIsomorphicLayoutEffect = isServer ? () => {} : useLayoutEffect;
+
 export function useStableMergedRefs<T>(
     ...refs: readonly (Ref<T> | undefined)[]
 ): RefCallback<T> {
+    const latestRefs = useRef(refs);
+    // oxlint-disable-next-line react/refs -- latest refs are read in the commit ref callback and layout effect
+    latestRefs.current = refs;
+
     const stateRef = useRef<{
         node: T | null;
         refs: (Ref<T> | undefined)[];
         cleanups: ((() => void) | void)[];
     }>({ node: null, refs: [], cleanups: [] });
 
-    const state = stateRef.current;
-    if (state.node !== null) {
-        const len = Math.max(state.refs.length, refs.length);
-        for (let i = 0; i < len; i++) {
-            const prev = state.refs[i];
-            const next = refs[i];
-            if (prev === next) continue;
-            if (state.cleanups[i]) {
-                state.cleanups[i]!();
-                state.cleanups[i] = undefined;
-            } else if (prev) {
-                applyRef(prev, null);
-            }
-            if (next) {
-                state.cleanups[i] = applyRef(next, state.node);
+    useIsomorphicLayoutEffect(() => {
+        const state = stateRef.current;
+        const nextRefs = latestRefs.current;
+        if (state.node !== null) {
+            const len = Math.max(state.refs.length, nextRefs.length);
+            for (let i = 0; i < len; i++) {
+                const prev = state.refs[i];
+                const next = nextRefs[i];
+                if (prev === next) continue;
+                if (state.cleanups[i]) {
+                    state.cleanups[i]!();
+                    state.cleanups[i] = undefined;
+                } else if (prev) {
+                    applyRef(prev, null);
+                }
+                if (next) {
+                    state.cleanups[i] = applyRef(next, state.node);
+                }
             }
         }
-    }
-    state.refs = [...refs];
+        state.refs = [...nextRefs];
+    });
 
     return useCallback((node: T | null) => {
         const s = stateRef.current;
@@ -254,6 +266,7 @@ export function useStableMergedRefs<T>(
             }
         }
         s.node = node;
+        s.refs = [...latestRefs.current];
         if (node !== null) {
             s.cleanups = s.refs.map((r) => applyRef(r, node));
         }
@@ -393,8 +406,8 @@ const createPartScope = <A extends ComponentAnatomy>(
                     | { ref?: Ref<HTMLElement> | undefined }
                     | undefined
             )?.ref;
-            if (indication && roles.length > 0) {
-                return (
+            const element =
+                indication && roles.length > 0 ? (
                     <IndicatedPartElement
                         tag={tag}
                         render={renderFn}
@@ -416,25 +429,50 @@ const createPartScope = <A extends ComponentAnatomy>(
                     >
                         {user?.children}
                     </IndicatedPartElement>
+                ) : (
+                    <PartElement
+                        tag={tag}
+                        render={renderFn}
+                        props={scope.part(part, cleanOptions)}
+                        icon={isIconPart(anatomy, part)}
+                        ownRef={renderOptions.ref}
+                        machineRef={machineRef}
+                        userRef={user?.ref}
+                    >
+                        {user?.children}
+                    </PartElement>
+                );
+            if (part === "root") {
+                return (
+                    <RootTokenScope style={classes?.root?.style}>
+                        {element}
+                    </RootTokenScope>
                 );
             }
-            return (
-                <PartElement
-                    tag={tag}
-                    render={renderFn}
-                    props={scope.part(part, cleanOptions)}
-                    icon={isIconPart(anatomy, part)}
-                    ownRef={renderOptions.ref}
-                    machineRef={machineRef}
-                    userRef={user?.ref}
-                >
-                    {user?.children}
-                </PartElement>
-            );
+            return element;
         },
     };
     return scope;
 };
+
+function RootTokenScope({
+    style,
+    children,
+}: {
+    style: Readonly<Record<string, string>> | undefined;
+    children: ReactNode;
+}): ReactNode {
+    const parent = useContext(PortalTokenStyleContext);
+    const merged = useMemo(
+        () => (!style ? parent : parent ? { ...parent, ...style } : style),
+        [parent, style],
+    );
+    return (
+        <PortalTokenStyleContext value={merged}>
+            {children}
+        </PortalTokenStyleContext>
+    );
+}
 
 /** Ties a component's anatomy to the registry, for Root to call once and share with its parts
  *  through context. */

@@ -7,7 +7,14 @@ import { userEvent } from "vitest/browser";
 import { DockedDatePicker } from ".";
 import { PureformProvider } from "..";
 import { datePickersRegistry } from "../__fixtures__/registry";
-import { interact, mount, outside, settle, until } from "../testing/render";
+import {
+    interact,
+    mount,
+    outside,
+    settle,
+    unmount,
+    until,
+} from "../testing/render";
 
 const byTestId = <E extends HTMLElement = HTMLElement>(id: string): E =>
     screen.getByTestId(id) as E;
@@ -208,7 +215,7 @@ describe("DockedDatePicker, ready-made", () => {
         expect(input.value).toBe("08/17/2026");
 
         const controlled = outside<readonly string[]>(["2026-08-17"]);
-        document.body.innerHTML = "";
+        unmount();
         withRegistry(
             <controlled.Holder>
                 {(value) => (

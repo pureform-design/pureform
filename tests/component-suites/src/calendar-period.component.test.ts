@@ -45,18 +45,18 @@ describe("calendar current period", () => {
             });
             await settlePlaced();
             await userEvent.click(
-                mounted.host.querySelector<HTMLElement>(
+                document.querySelector<HTMLElement>(
                     `[data-testid="${trigger}"]`,
                 )!,
             );
             await settlePlaced();
-            const current = mounted.host.querySelector<HTMLElement>(
+            const current = document.querySelector<HTMLElement>(
                 `[data-period="${value}"]`,
             )!;
             expect(current).not.toBeNull();
             expect(current.dataset.current).toBe("true");
             expect(current.dataset.outside).toBe("false");
-            const other = mounted.host.querySelector<HTMLElement>(
+            const other = document.querySelector<HTMLElement>(
                 `[data-period="${view === "year" ? year - 1 : (value % 12) + 1}"]`,
             )!;
             expect(other.dataset.current).toBe("false");

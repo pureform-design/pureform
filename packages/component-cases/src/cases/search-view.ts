@@ -58,7 +58,14 @@ export const searchView: ComponentCase = {
         contained: { defaultOpen: true, variant: "contained" },
         "with a query": { defaultOpen: true, defaultInputValue: "in" },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     overlay: overlay(),
     keyboard: {
         // The view's input takes focus while it's open.

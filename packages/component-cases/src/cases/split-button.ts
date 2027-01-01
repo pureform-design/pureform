@@ -50,7 +50,14 @@ export const splitButton: ComponentCase = {
         // falls between pixels places it up to a pixel off its mirror.
         tonal: { defaultOpen: true, variant: "tonal" },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     keyboard: {
         // Tab reaches the leading button first; Enter and Space press it.
         focusable: leading,

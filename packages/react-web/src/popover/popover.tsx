@@ -23,6 +23,7 @@ import {
 import type {
     PopoverDomRootOwnProps,
     PopoverWebApi,
+    WebPortalProps,
 } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as popover from "@pureform/machines/popover";
@@ -37,6 +38,7 @@ import {
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -228,7 +230,8 @@ export interface PopoverProps
     extends
         Omit<PopoverRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        PopoverContentProps<ReactNode> {}
+        PopoverContentProps<ReactNode>,
+        WebPortalProps {}
 
 function ReadyMadeActions({
     actions,
@@ -259,33 +262,41 @@ function ReadyMade(props: PopoverProps): ReactNode {
         body,
         actions,
         caret,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
     return (
-        <Root {...rootProps} {...(slot("root") as object)}>
+        <Root
+            {...rootProps}
+            {...(slot("root") as object)}
+            portalled={portalled}
+        >
             <ReadyMadeTrigger
                 trigger={trigger}
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    {isPresent(heading) ? (
-                        <Title {...slot("title")}>{heading}</Title>
-                    ) : null}
-                    {isPresent(body) ? (
-                        <Body {...slot("body")}>{body}</Body>
-                    ) : null}
-                    {isPresent(actions) ? (
-                        <ReadyMadeActions
-                            actions={actions}
-                            slot={slot("actions")}
-                        />
-                    ) : null}
-                    {caret ? <Caret {...slot("caret")} /> : null}
-                </Content>
-            </Positioner>
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        {isPresent(heading) ? (
+                            <Title {...slot("title")}>{heading}</Title>
+                        ) : null}
+                        {isPresent(body) ? (
+                            <Body {...slot("body")}>{body}</Body>
+                        ) : null}
+                        {isPresent(actions) ? (
+                            <ReadyMadeActions
+                                actions={actions}
+                                slot={slot("actions")}
+                            />
+                        ) : null}
+                        {caret ? <Caret {...slot("caret")} /> : null}
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

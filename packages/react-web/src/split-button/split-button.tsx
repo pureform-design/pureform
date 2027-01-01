@@ -21,6 +21,7 @@ import type {
     SplitButtonRootOwnProps,
 } from "@pureform/binding-core";
 import { splitButtonMachineProps } from "@pureform/binding-web";
+import type { WebPortalProps } from "@pureform/binding-web";
 import type { ElementType, ReactNode } from "react";
 
 import { DropDownArrow } from "../glyphs";
@@ -34,6 +35,7 @@ import { Menu } from "../menu";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { combinePartProps, omitProps } from "../props";
 import type { PartProps } from "../props";
 
@@ -214,7 +216,8 @@ export interface SplitButtonProps
     extends
         Omit<SplitButtonRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        SplitButtonContentProps<ReactNode> {}
+        SplitButtonContentProps<ReactNode>,
+        WebPortalProps {}
 
 function SplitButtonDropdownIcon(): ReactNode {
     return useIcon("splitButton", "dropdown", {
@@ -236,6 +239,8 @@ function ReadyMade(props: SplitButtonProps): ReactNode {
         menuLabel,
         onAction,
         items = [],
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -270,15 +275,17 @@ function ReadyMade(props: SplitButtonProps): ReactNode {
                     )}
                 </TrailingIcon>
             </TrailingButton>
-            <Menu.Positioner {...menuSlot("positioner")}>
-                <Menu.Content {...menuSlot("content")}>
-                    <Menu.Items
-                        items={items}
-                        slot={menuSlot}
-                        grouped={levelGrouped}
-                    />
-                </Menu.Content>
-            </Menu.Positioner>
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Menu.Positioner {...menuSlot("positioner")}>
+                    <Menu.Content {...menuSlot("content")}>
+                        <Menu.Items
+                            items={items}
+                            slot={menuSlot}
+                            grouped={levelGrouped}
+                        />
+                    </Menu.Content>
+                </Menu.Positioner>
+            </Portal>
         </Root>
     );
 }

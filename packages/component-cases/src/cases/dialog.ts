@@ -36,10 +36,22 @@ export const dialog: ComponentCase = {
             mirrorIcon: true,
         },
     },
-    state: { prop: "open", from: false, to: true, act: click, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: click,
+        read,
+        serverRendered: false,
+    },
     // The backdrop, drawn by the scrim, comes and goes with it.
     overlay: overlay({
-        also: (host) => [byTestId(host, compositeTestIds.dialogBackdrop.root)],
+        also: (host) => [
+            byTestId(
+                host.ownerDocument.body,
+                compositeTestIds.dialogBackdrop.root,
+            ),
+        ],
     }),
     keyboard: {
         // The dialog takes focus while it's open.

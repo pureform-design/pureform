@@ -32,8 +32,9 @@ import {
     sideSheetBodyLayout,
     sideSheetContentLayout,
     sheetMachineProps,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import { sideSheetDragToDismiss, springRoleVar } from "@pureform/binding-web";
 import { normalizeSolidProps } from "@pureform/fsm-solid-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
@@ -45,6 +46,7 @@ import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
 import { asControl, createSlotProps, Present } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { useDirection, usePureform } from "../provider";
 import { ReadyMadeTrigger } from "../trigger";
@@ -222,7 +224,8 @@ export interface SideSheetProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children"
         >,
         SlotKeyedProps<Anatomy, "backdrop">,
-        SideSheetContentProps<JSX.Element> {
+        SideSheetContentProps<JSX.Element>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<SideSheetPart>;
     readonly unstyled?: Unstyled<SideSheetPart>;
 }
@@ -232,6 +235,7 @@ const READY_MADE_PROPS = [
     "style",
     "slotProps",
     ...SIDE_SHEET_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 function ReadyMadeActions(props: {
@@ -275,53 +279,62 @@ function ReadyMade(props: SideSheetProps): JSX.Element {
                 slot={trigger}
                 part={Trigger}
             />
-            <Backdrop {...backdrop} />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <Header {...header}>
-                        <Show when={props.onBack}>
-                            <BackButton
-                                aria-label={props.backLabel ?? "Back"}
+            <Portal
+                disabled={
+                    !(props.portalled ?? !sideSheetSelection(props).coplanar)
+                }
+                container={props.portalContainer}
+            >
+                <Backdrop {...backdrop} />
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <Header {...header}>
+                            <Show when={props.onBack}>
+                                <BackButton
+                                    aria-label={props.backLabel ?? "Back"}
+                                    icon={
+                                        <Present
+                                            value={props.backIcon}
+                                            fallback={<SideSheetBackIcon />}
+                                        />
+                                    }
+                                    mirrorIcon
+                                    onClick={() => props.onBack?.()}
+                                    {...asControl(backButton, IconButton)}
+                                />
+                            </Show>
+                            <Present value={props.headline}>
+                                {(content) => (
+                                    <Headline {...headline}>
+                                        {content()}
+                                    </Headline>
+                                )}
+                            </Present>
+                            <CloseTrigger
+                                aria-label={props.closeLabel ?? "Close"}
                                 icon={
                                     <Present
-                                        value={props.backIcon}
-                                        fallback={<SideSheetBackIcon />}
+                                        value={props.closeIcon}
+                                        fallback={<SideSheetCloseIcon />}
                                     />
                                 }
-                                mirrorIcon
-                                onClick={() => props.onBack?.()}
-                                {...asControl(backButton, IconButton)}
+                                {...asControl(closeTrigger, IconButton)}
                             />
-                        </Show>
-                        <Present value={props.headline}>
+                        </Header>
+                        <Present value={props.body}>
+                            {(content) => <Body {...body}>{content()}</Body>}
+                        </Present>
+                        <Present value={props.actions}>
                             {(content) => (
-                                <Headline {...headline}>{content()}</Headline>
+                                <ReadyMadeActions
+                                    actions={content}
+                                    slot={actions}
+                                />
                             )}
                         </Present>
-                        <CloseTrigger
-                            aria-label={props.closeLabel ?? "Close"}
-                            icon={
-                                <Present
-                                    value={props.closeIcon}
-                                    fallback={<SideSheetCloseIcon />}
-                                />
-                            }
-                            {...asControl(closeTrigger, IconButton)}
-                        />
-                    </Header>
-                    <Present value={props.body}>
-                        {(content) => <Body {...body}>{content()}</Body>}
-                    </Present>
-                    <Present value={props.actions}>
-                        {(content) => (
-                            <ReadyMadeActions
-                                actions={content}
-                                slot={actions}
-                            />
-                        )}
-                    </Present>
-                </Content>
-            </Positioner>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

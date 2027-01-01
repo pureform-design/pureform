@@ -6,11 +6,14 @@ import { afterEach, vi } from "vitest";
 
 let disposers: (() => void)[] = [];
 
-afterEach(() => {
+/** Disposes every mounted view and clears the page. */
+export const unmount = (): void => {
     for (const dispose of disposers) dispose();
     disposers = [];
     document.body.innerHTML = "";
-});
+};
+
+afterEach(unmount);
 
 /** Renders `view` into a new element in the page, disposed after the test. */
 export const mount = (view: () => unknown): HTMLElement => {

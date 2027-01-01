@@ -9,7 +9,7 @@ import type { ChangeDetails } from "..";
 import { PureformProvider } from "..";
 import { overlaysRegistry } from "../__fixtures__/registry";
 import { Button } from "../button";
-import { byTestId, mount, settle, until } from "../testing/mount";
+import { byTestId, mount, settle, unmount, until } from "../testing/mount";
 
 const ids = compositeTestIds.menu;
 
@@ -54,7 +54,8 @@ describe("Menu, ready-made", () => {
         expect(content.className).toBe("menu");
         expect(content.getAttribute("data-pf-part")).toBe("content");
         expect(content.getAttribute("role")).toBe("menu");
-        expect(root.contains(content)).toBe(true);
+        expect(root.contains(content)).toBe(false);
+        expect(content.closest("[data-pf-portal]")).not.toBeNull();
         expect(items()).toHaveLength(3);
         expect(items()[0]!.className).toBe("menu__item");
         expect(byTestId(ids.itemLeading).getAttribute("aria-hidden")).toBe(
@@ -482,8 +483,8 @@ describe("Menu, compound", () => {
 // The room depends on the menus' widths, so they're set here and not left to the machine's font:
 // a 60px menu and a 69px submenu, in a 190px panel.
 const FIXED_WIDTHS = `
-    #panel [data-testid="pf-menu-content"][data-has-nested] { box-sizing: border-box; width: 60px; }
-    #panel [data-testid="pf-menu-content"][data-nested] { box-sizing: border-box; width: 69px; }
+    [data-testid="pf-menu-content"][data-has-nested] { box-sizing: border-box; width: 60px; }
+    [data-testid="pf-menu-content"][data-nested] { box-sizing: border-box; width: 69px; }
 `;
 
 describe("Menu, submenus", () => {
@@ -834,7 +835,7 @@ describe("Menu, submenus", () => {
     const openShare = async (view: () => unknown) => {
         await userEvent.keyboard("{Escape}{Escape}");
         await frames();
-        document.body.innerHTML = "";
+        unmount();
         withRegistry(view);
         await userEvent.click(byTestId(ids.trigger));
         await frames(4);
@@ -877,7 +878,7 @@ describe("Menu, submenus", () => {
             // The pointer resting on it doesn't drill, nor show a submenu that doesn't fit; a
             // click then does.
             await userEvent.keyboard("{Escape}");
-            document.body.innerHTML = "";
+            unmount();
             withRegistry(() => (
                 <div
                     style={{
@@ -927,7 +928,7 @@ describe("Menu, submenus", () => {
 
     it("drills the open submenu when a scrolling panel carries the menu away from the edges", async () => {
         await userEvent.keyboard("{Escape}{Escape}");
-        document.body.innerHTML = "";
+        unmount();
         // Only 190px wide: a 60px menu leaves room for the 69px submenu beside it only while it
         // sits near an edge, and not once it is in the middle.
         withRegistry(() => (

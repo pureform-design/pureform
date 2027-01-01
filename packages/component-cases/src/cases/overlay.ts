@@ -77,7 +77,8 @@ export const overlayParts = (
         aria.trigger
             ? aria.trigger(host)
             : byRole(host, "button", { name: aria.name, hidden: true });
-    const content = (host: HTMLElement) => byTestId(host, ids.content);
+    const content = (host: HTMLElement) =>
+        byTestId(host.ownerDocument.body, ids.content);
     /** The surfaces with the overlay's role that are drawn. */
     const surfaces = (host: HTMLElement) =>
         allByRole(host.ownerDocument.body, aria.role).filter(visible);

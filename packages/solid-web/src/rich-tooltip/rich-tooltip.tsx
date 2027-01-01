@@ -21,9 +21,10 @@ import {
     overlayPositionerProps,
     presentProps,
     richTooltipMachineProps,
+    WEB_PORTAL_PROPS,
     CARET_STYLE,
 } from "@pureform/binding-web";
-import type { HoverCardWebApi } from "@pureform/binding-web";
+import type { HoverCardWebApi, WebPortalProps } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -43,6 +44,7 @@ import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import type { PartProps } from "../props";
@@ -264,13 +266,15 @@ export interface RichTooltipProps
     extends
         Omit<RichTooltipRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        RichTooltipContentProps<JSX.Element> {}
+        RichTooltipContentProps<JSX.Element>,
+        WebPortalProps {}
 
 const READY_MADE_PROPS = [
     "class",
     "style",
     "slotProps",
     ...RICH_TOOLTIP_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 function ReadyMadeActions(props: {
@@ -310,33 +314,38 @@ function ReadyMade(props: RichTooltipProps): JSX.Element {
                 slot={trigger}
                 part={Trigger}
             />
-            <Positioner {...positioner}>
-                <Content {...content}>
-                    <Present value={props.subhead}>
-                        {(content) => (
-                            <Subhead {...subhead}>{content()}</Subhead>
-                        )}
-                    </Present>
-                    <Present value={props.supportingText}>
-                        {(content) => (
-                            <SupportingText {...supportingText}>
-                                {content()}
-                            </SupportingText>
-                        )}
-                    </Present>
-                    <Present value={props.actions}>
-                        {(content) => (
-                            <ReadyMadeActions
-                                actions={content}
-                                slot={actions}
-                            />
-                        )}
-                    </Present>
-                    <Show when={props.caret}>
-                        <Caret {...caret} />
-                    </Show>
-                </Content>
-            </Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Positioner {...positioner}>
+                    <Content {...content}>
+                        <Present value={props.subhead}>
+                            {(content) => (
+                                <Subhead {...subhead}>{content()}</Subhead>
+                            )}
+                        </Present>
+                        <Present value={props.supportingText}>
+                            {(content) => (
+                                <SupportingText {...supportingText}>
+                                    {content()}
+                                </SupportingText>
+                            )}
+                        </Present>
+                        <Present value={props.actions}>
+                            {(content) => (
+                                <ReadyMadeActions
+                                    actions={content}
+                                    slot={actions}
+                                />
+                            )}
+                        </Present>
+                        <Show when={props.caret}>
+                            <Caret {...caret} />
+                        </Show>
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

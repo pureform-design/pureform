@@ -6,10 +6,13 @@ import { act, cleanup, render } from "@testing-library/react";
 import { Component, type ReactNode, useState } from "react";
 import { afterEach, vi } from "vitest";
 
-afterEach(() => {
+/** Unmounts every rendered view and clears the page. */
+export const unmount = (): void => {
     cleanup();
     document.body.innerHTML = "";
-});
+};
+
+afterEach(unmount);
 
 /** Renders `view` into a new element in the page, unmounted after the test. */
 export const mount = (view: ReactNode): HTMLElement => render(view).container;

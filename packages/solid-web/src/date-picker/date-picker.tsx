@@ -33,8 +33,13 @@ import {
     connectDatePickerWeb,
     dateMachineProps,
     dialogPositionerLayout,
+    WEB_PORTAL_PROPS,
 } from "@pureform/binding-web";
-import type { DatePickerWebApi, ElementSize } from "@pureform/binding-web";
+import type {
+    DatePickerWebApi,
+    ElementSize,
+    WebPortalProps,
+} from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
@@ -83,6 +88,7 @@ import type {
     SlotPropsOf,
 } from "../parts";
 import { pickerAction } from "../picker-actions";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { ReadyMadeTrigger } from "../trigger";
@@ -459,7 +465,8 @@ export interface DatePickerProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children"
         >,
         SlotKeyedProps<Anatomy, Extra, CalendarInstances>,
-        DatePickerContentProps<JSX.Element> {
+        DatePickerContentProps<JSX.Element>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<DatePickerPart>;
     readonly unstyled?: Unstyled<DatePickerPart | "cell", CalendarInstances>;
     /** The Cancel action, drawn as a button. */
@@ -479,6 +486,7 @@ const READY_MADE_PROPS = [
     "cancelButtonProps",
     "confirmButtonProps",
     ...DATE_PICKER_CONTENT_PROPS,
+    ...WEB_PORTAL_PROPS,
 ] as const;
 
 // Inside Root, so it reads the draft and the view.
@@ -777,10 +785,15 @@ function ReadyMade(props: DatePickerProps): JSX.Element {
                 slot={slots("trigger")}
                 part={Trigger}
             />
-            <Backdrop {...backdrop} />
-            <Positioner {...slots("positioner")}>
-                <ReadyMadeContent own={props} slots={slots} />
-            </Positioner>
+            <Portal
+                disabled={props.portalled === false}
+                container={props.portalContainer}
+            >
+                <Backdrop {...backdrop} />
+                <Positioner {...slots("positioner")}>
+                    <ReadyMadeContent own={props} slots={slots} />
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

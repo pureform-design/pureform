@@ -129,9 +129,10 @@ const partsOf = (
     anatomy: IndicationCase["anatomy"],
     entry: IndicationAnatomy,
 ): Parts => {
-    const trigger = host.querySelector<HTMLElement>(
-        byPart(anatomy, entry.trigger),
-    );
+    const selector = byPart(anatomy, entry.trigger);
+    const trigger =
+        host.querySelector<HTMLElement>(selector) ??
+        host.ownerDocument.querySelector<HTMLElement>(selector);
     if (!trigger) throw new Error(`no ${entry.trigger} in ${anatomy.scope}`);
     const surface = near(trigger, byPart(anatomy, entry.surface));
     // The layer sits in the surface, or in the part the entry names to hold it (a card's action

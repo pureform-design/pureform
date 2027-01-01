@@ -225,12 +225,18 @@ export interface OverlayCase {
     place?(host: HTMLElement): void;
 }
 
-/** The element with a test id inside `host`. */
+/** The element with a test id inside `host`, falling back to `host.ownerDocument` when an overlay
+ *  renders its parts in a portal outside `host`. */
 export const byTestId = <E extends HTMLElement = HTMLElement>(
     host: ParentNode,
     id: string,
 ): E => {
-    const element = host.querySelector<E>(`[data-testid="${id}"]`);
+    const selector = `[data-testid="${id}"]`;
+    const element =
+        host.querySelector<E>(selector) ??
+        (host instanceof Element
+            ? host.ownerDocument.querySelector<E>(selector)
+            : null);
     if (!element) throw new Error(`no element with data-testid="${id}"`);
     return element;
 };

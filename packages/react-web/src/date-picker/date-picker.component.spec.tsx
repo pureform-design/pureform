@@ -8,7 +8,7 @@ import { DatePicker } from ".";
 import type { ChangeDetails } from "..";
 import { PureformProvider } from "..";
 import { datePickersRegistry } from "../__fixtures__/registry";
-import { interact, mount, settle, until } from "../testing/render";
+import { interact, mount, settle, unmount, until } from "../testing/render";
 
 const byTestId = <E extends HTMLElement = HTMLElement>(id: string): E =>
     screen.getByTestId(id) as E;
@@ -100,11 +100,11 @@ describe("DatePicker, ready-made", () => {
         withRegistry(<DatePicker locale="en-US" defaultOpen />);
         await settle();
         expect(weekdays()[0]).toBe("Sunday");
-        document.body.innerHTML = "";
+        unmount();
         withRegistry(<DatePicker locale="en-GB" defaultOpen />);
         await settle();
         expect(weekdays()[0]).toBe("Monday");
-        document.body.innerHTML = "";
+        unmount();
         withRegistry(
             <DatePicker locale="en-US" firstDayOfWeek={3} defaultOpen />,
         );
@@ -308,7 +308,7 @@ describe("DatePicker, ready-made", () => {
         expect(cellRoot(today).className).toContain(
             "calendar-cell--today-true",
         );
-        document.body.innerHTML = "";
+        unmount();
         withRegistry(
             <DatePicker
                 locale="en-US"

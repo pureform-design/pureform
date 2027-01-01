@@ -65,7 +65,8 @@ describe("FullscreenDialog, ready-made", () => {
         expect(positioner.hidden).toBe(true);
         expect(positioner.style.position).toBe("fixed");
         expect(positioner.style.padding).toBe("");
-        expect(byTestId(ids.root).contains(content)).toBe(true);
+        expect(byTestId(ids.root).contains(content)).toBe(false);
+        expect(content.closest("[data-pf-portal]")).not.toBeNull();
     });
 
     it("opens from its trigger, takes focus, closes with its close trigger, and gives focus back", async () => {

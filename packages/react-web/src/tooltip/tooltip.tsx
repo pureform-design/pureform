@@ -22,7 +22,7 @@ import {
     tooltipMachineProps,
     CARET_STYLE,
 } from "@pureform/binding-web";
-import type { TooltipWebApi } from "@pureform/binding-web";
+import type { TooltipWebApi, WebPortalProps } from "@pureform/binding-web";
 import { useMachine as useFsmMachine } from "@pureform/fsm-react-web";
 import * as tooltip from "@pureform/machines/tooltip";
 import { type ElementType, type ReactNode, useId } from "react";
@@ -31,6 +31,7 @@ import { useControllable } from "../controllable";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import { usePresence } from "../presence";
 import type { Presence } from "../presence";
 import { omitProps } from "../props";
@@ -203,7 +204,8 @@ export interface TooltipProps
     extends
         Omit<TooltipRootProps, keyof SlotKeyedProps<Anatomy> | "children">,
         SlotKeyedProps<Anatomy>,
-        TooltipContentProps<ReactNode> {}
+        TooltipContentProps<ReactNode>,
+        WebPortalProps {}
 
 /** The ready-made tooltip: the trigger, drawn as a button, when given a label, and the tooltip
  *  with its text and, given `caret`, a caret. */
@@ -215,6 +217,8 @@ function ReadyMade(props: TooltipProps): ReactNode {
         trigger,
         supportingText,
         caret,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -225,14 +229,16 @@ function ReadyMade(props: TooltipProps): ReactNode {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    <SupportingText {...slot("supportingText")}>
-                        {supportingText}
-                    </SupportingText>
-                    {caret ? <Caret {...slot("caret")} /> : null}
-                </Content>
-            </Positioner>
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        <SupportingText {...slot("supportingText")}>
+                            {supportingText}
+                        </SupportingText>
+                        {caret ? <Caret {...slot("caret")} /> : null}
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }

@@ -45,7 +45,14 @@ export const tooltip: ComponentCase = {
         plain: { defaultOpen: true },
         caret: { defaultOpen: true, caret: true },
     },
-    state: { prop: "open", from: false, to: true, act: focus, read },
+    state: {
+        prop: "open",
+        from: false,
+        to: true,
+        act: focus,
+        read,
+        serverRendered: false,
+    },
     overlay: overlay(),
     keyboard: {
         focusable: trigger,

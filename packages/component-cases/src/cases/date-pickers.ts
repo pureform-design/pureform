@@ -32,9 +32,10 @@ const modalParts = overlayParts(modal, {
 
 /** The day the arrow keys start from: the one in the tab order. */
 const focusedDay = (host: HTMLElement) => {
-    const found = host.querySelector<HTMLElement>(
-        `[data-testid="${cell.trigger}"][tabindex="0"]`,
-    );
+    const selector = `[data-testid="${cell.trigger}"][tabindex="0"]`;
+    const found =
+        host.querySelector<HTMLElement>(selector) ??
+        host.ownerDocument.querySelector<HTMLElement>(selector);
     if (!found) throw new Error("no day in the tab order");
     return found;
 };
@@ -42,7 +43,7 @@ const focusedDay = (host: HTMLElement) => {
 /** Keyboard focus on the first day, the surface the indication suite checks. */
 const focusDay = async (host: HTMLElement) => {
     await userEvent.keyboard("{Shift}");
-    byTestId(host, cell.trigger).focus();
+    byTestId(host.ownerDocument.body, cell.trigger).focus();
 };
 
 export const datePicker: ComponentCase = {
@@ -76,10 +77,14 @@ export const datePicker: ComponentCase = {
         to: true,
         act: modalParts.click,
         read: modalParts.read,
+        serverRendered: false,
     },
     overlay: modalParts.overlay({
         also: (host) => [
-            byTestId(host, compositeTestIds.datePickerBackdrop.root),
+            byTestId(
+                host.ownerDocument.body,
+                compositeTestIds.datePickerBackdrop.root,
+            ),
         ],
     }),
     keyboard: {
@@ -185,8 +190,8 @@ export const dockedDatePicker: ComponentCase = {
         read: (host) => [readDocked(host)],
     },
     overlay: {
-        surface: (host) => byTestId(host, docked.content),
-        parts: (host) => [byTestId(host, docked.positioner)],
+        surface: (host) => byTestId(host.ownerDocument.body, docked.content),
+        parts: (host) => [byTestId(host.ownerDocument.body, docked.positioner)],
     },
     keyboard: {
         focusable: dockedInput,

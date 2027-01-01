@@ -853,7 +853,22 @@ compile hydratable (`solid({ ssr: true })`, and in Vitest `solid: { hydratable: 
 the plugin compiles tests non-hydratable). An app that server-renders `@pureform/solid` keeps it
 in the server bundle (`ssr.noExternal`), since the package ships JSX.
 
-**Built (p6c), overlays:** the menu, tooltip, and dialog render in place, inside an unstyled Root
+**Built (web `<Portal>` and ready-made overlays):** `@pureform/solid-web` and `@pureform/react-web`
+export a theme-preserving `<Portal disabled? container?>` primitive that mounts its children into
+`container` (defaulting to the nearest fixed `[data-pf-portal-host]` — such as an enclosing modal
+`Dialog`/`SideSheet`/`BottomSheet` positioner — or `document.body`) inside a
+`<div data-pf-portal="" style="display: contents">` wrapper carrying the nearest
+`PureformProvider`'s attributes (`dir`, `data-pf-motion`, theme scope) and token overrides. On the
+server it renders nothing unless `disabled` is true, avoiding hydration mismatches. Compound
+overlay parts (`Tooltip.Positioner`, `Dialog.Backdrop`, etc.) remain unportalled so callers can
+compose `<Portal>` explicitly when needed. Ready-made overlays accept `portalled?: boolean` and
+`portalContainer?: HTMLElement | null` (via `WebPortalProps` in `@pureform/binding-web`),
+defaulting `portalled` to `true` except for inline layout variants (`SideSheet` with `coplanar`,
+and `SearchView` with `variant="docked"` or `"contained"`). `Popover` and `RichTooltip` attach a
+portalled Tab proxy (`attachPortalledTabProxy` in `@pureform/binding-web`) so keyboard Tab moves
+between the trigger and portalled interactive content.
+
+**Built (p6c), overlays:** originally the menu, tooltip, and dialog rendered in place, inside an unstyled Root
 element, not in a portal. A portal at the end of the body would leave the provider's element, and
 with it the theme's scope attribute, `dir`, and the runtime theme's block selector, and server
 rendering would have to place it elsewhere than the tree it hydrates. Closed overlays render on the

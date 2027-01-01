@@ -37,7 +37,11 @@ import {
     dateMachineProps,
     dialogPositionerLayout,
 } from "@pureform/binding-web";
-import type { DialogWebApi, ElementSize } from "@pureform/binding-web";
+import type {
+    DialogWebApi,
+    ElementSize,
+    WebPortalProps,
+} from "@pureform/binding-web";
 import {
     normalizeReactProps,
     useMachine as useFsmMachine,
@@ -83,6 +87,7 @@ import { asControl, useSlotProps } from "../parts";
 import type { InnerPropsOf, SlotKeyedProps } from "../parts";
 import { pickerAction } from "../picker-actions";
 import type { PickerActionProps } from "../picker-actions";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { useDirection } from "../provider";
 import { ReadyMadeTrigger } from "../trigger";
@@ -414,7 +419,8 @@ export interface DatePickerProps
             SlotKeyedProps<Anatomy, Extra, CalendarInstances>,
             "testId" | "unstyled"
         >,
-        DatePickerContentProps<ReactNode> {
+        DatePickerContentProps<ReactNode>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<DatePickerPart> | undefined;
     readonly unstyled?:
         | Unstyled<DatePickerPart | "cell", CalendarInstances>
@@ -511,225 +517,245 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Backdrop {...slot("backdrop")} />
-            <Positioner {...slot("positioner")}>
-                <Content
-                    {...contentSlot}
-                    ref={setContentRef}
-                    aria-label={
-                        currentMode === "input"
-                            ? typeof own.headline === "string"
-                                ? own.headline
-                                : "Enter date"
-                            : undefined
-                    }
-                    style={
-                        isMultiMonth
-                            ? {
-                                  ...(contentSlot.style as object),
-                                  width: "auto",
-                                  maxWidth: "none",
-                              }
-                            : contentSlot.style
-                    }
-                >
-                    {currentMode === "input" ? (
-                        <DateInput
-                            value={selected}
-                            onValueChange={(details) => {
-                                setDraft(details.value);
-                                const first = details.value.find(Boolean);
-                                if (first) {
-                                    try {
-                                        picker.setFocusedValue(parseIso(first));
-                                    } catch {
-                                        // Ignore incomplete input.
-                                    }
-                                }
-                            }}
-                            locale={locale}
-                            selectionMode={own.selectionMode}
-                            min={own.min}
-                            max={own.max}
-                            isDateUnavailable={own.isDateUnavailable}
-                            disabled={own.disabled}
-                            readOnly={own.readOnly}
-                            required={own.required}
-                            invalid={own.invalid}
-                            headline={own.headline ?? "Enter date"}
-                            placeholder={own.placeholder}
-                            cancelLabel={own.cancelLabel}
-                            confirmLabel={own.confirmLabel}
-                            cancelButtonProps={own.cancelButtonProps}
-                            confirmButtonProps={own.confirmButtonProps}
-                            onCancel={cancel}
-                            onConfirm={confirm}
-                            onModeToggle={
-                                canToggle ? handleModeToggle : undefined
-                            }
-                            modeToggleLabel={
-                                own.modeToggleLabel ?? "Switch to calendar"
-                            }
-                            style={{
-                                root: {
-                                    width: "100%",
-                                    background: "transparent",
-                                    boxShadow: "none",
-                                    borderRadius: 0,
-                                },
-                            }}
-                        />
-                    ) : (
-                        <>
-                            <Header {...slot("header")}>
-                                <Headline {...slot("headline")}>
-                                    {own.headline ?? "Select date"}
-                                </Headline>
-                                <SelectedDate {...slot("selectedDate")}>
-                                    {selectedDateText(selected, locale) ??
-                                        own.placeholder ??
-                                        "Selected date"}
-                                </SelectedDate>
-                                {canToggle ? (
-                                    <ModeToggle
-                                        icon={<DatePickerEditIcon />}
-                                        aria-label={
-                                            own.modeToggleLabel ??
-                                            "Switch to text input"
+            <Portal
+                disabled={own.portalled === false}
+                container={own.portalContainer}
+            >
+                <Backdrop {...slot("backdrop")} />
+                <Positioner {...slot("positioner")}>
+                    <Content
+                        {...contentSlot}
+                        ref={setContentRef}
+                        aria-label={
+                            currentMode === "input"
+                                ? typeof own.headline === "string"
+                                    ? own.headline
+                                    : "Enter date"
+                                : undefined
+                        }
+                        style={
+                            isMultiMonth
+                                ? {
+                                      ...(contentSlot.style as object),
+                                      width: "auto",
+                                      maxWidth: "none",
+                                  }
+                                : contentSlot.style
+                        }
+                    >
+                        {currentMode === "input" ? (
+                            <DateInput
+                                value={selected}
+                                onValueChange={(details) => {
+                                    setDraft(details.value);
+                                    const first = details.value.find(Boolean);
+                                    if (first) {
+                                        try {
+                                            picker.setFocusedValue(
+                                                parseIso(first),
+                                            );
+                                        } catch {
+                                            // Ignore incomplete input.
                                         }
-                                        onClick={handleModeToggle}
+                                    }
+                                }}
+                                locale={locale}
+                                selectionMode={own.selectionMode}
+                                min={own.min}
+                                max={own.max}
+                                isDateUnavailable={own.isDateUnavailable}
+                                disabled={own.disabled}
+                                readOnly={own.readOnly}
+                                required={own.required}
+                                invalid={own.invalid}
+                                headline={own.headline ?? "Enter date"}
+                                placeholder={own.placeholder}
+                                cancelLabel={own.cancelLabel}
+                                confirmLabel={own.confirmLabel}
+                                cancelButtonProps={own.cancelButtonProps}
+                                confirmButtonProps={own.confirmButtonProps}
+                                onCancel={cancel}
+                                onConfirm={confirm}
+                                onModeToggle={
+                                    canToggle ? handleModeToggle : undefined
+                                }
+                                modeToggleLabel={
+                                    own.modeToggleLabel ?? "Switch to calendar"
+                                }
+                                style={{
+                                    root: {
+                                        width: "100%",
+                                        background: "transparent",
+                                        boxShadow: "none",
+                                        borderRadius: 0,
+                                    },
+                                }}
+                            />
+                        ) : (
+                            <>
+                                <Header {...slot("header")}>
+                                    <Headline {...slot("headline")}>
+                                        {own.headline ?? "Select date"}
+                                    </Headline>
+                                    <SelectedDate {...slot("selectedDate")}>
+                                        {selectedDateText(selected, locale) ??
+                                            own.placeholder ??
+                                            "Selected date"}
+                                    </SelectedDate>
+                                    {canToggle ? (
+                                        <ModeToggle
+                                            icon={<DatePickerEditIcon />}
+                                            aria-label={
+                                                own.modeToggleLabel ??
+                                                "Switch to text input"
+                                            }
+                                            onClick={handleModeToggle}
+                                            {...asControl(
+                                                slot("modeToggle"),
+                                                IconButton,
+                                            )}
+                                        />
+                                    ) : null}
+                                </Header>
+                                <Divider {...slot("divider")} />
+                                <Controls {...slot("controls")}>
+                                    <ViewTrigger
+                                        variant="text"
+                                        label={new Intl.DateTimeFormat(locale, {
+                                            month: "long",
+                                            year: "numeric",
+                                            timeZone: "UTC",
+                                        }).format(
+                                            new Date(
+                                                `${datePicker.toISO(picker.visibleRange.start)}T00:00:00Z`,
+                                            ),
+                                        )}
+                                        secondaryIcon={
+                                            <DatePickerDropdownIcon />
+                                        }
                                         {...asControl(
-                                            slot("modeToggle"),
-                                            IconButton,
+                                            {
+                                                ...slot("viewTrigger"),
+                                                style: {
+                                                    marginInlineEnd: "auto",
+                                                    ...(slot("viewTrigger")
+                                                        .style as object),
+                                                },
+                                            },
+                                            Button,
                                         )}
                                     />
-                                ) : null}
-                            </Header>
-                            <Divider {...slot("divider")} />
-                            <Controls {...slot("controls")}>
-                                <ViewTrigger
-                                    variant="text"
-                                    label={new Intl.DateTimeFormat(locale, {
-                                        month: "long",
-                                        year: "numeric",
-                                        timeZone: "UTC",
-                                    }).format(
-                                        new Date(
-                                            `${datePicker.toISO(picker.visibleRange.start)}T00:00:00Z`,
-                                        ),
-                                    )}
-                                    secondaryIcon={<DatePickerDropdownIcon />}
-                                    {...asControl(
-                                        {
-                                            ...slot("viewTrigger"),
-                                            style: {
-                                                marginInlineEnd: "auto",
-                                                ...(slot("viewTrigger")
-                                                    .style as object),
-                                            },
-                                        },
-                                        Button,
-                                    )}
-                                />
+                                    {days ? (
+                                        <>
+                                            <Prev
+                                                icon={<DatePickerPrevIcon />}
+                                                mirror
+                                                {...asControl(
+                                                    slot("prev"),
+                                                    IconButton,
+                                                )}
+                                            />
+                                            <Next
+                                                icon={<DatePickerNextIcon />}
+                                                mirror
+                                                {...asControl(
+                                                    slot("next"),
+                                                    IconButton,
+                                                )}
+                                            />
+                                        </>
+                                    ) : null}
+                                </Controls>
                                 {days ? (
-                                    <>
-                                        <Prev
-                                            icon={<DatePickerPrevIcon />}
-                                            mirror
-                                            {...asControl(
-                                                slot("prev"),
-                                                IconButton,
-                                            )}
-                                        />
-                                        <Next
-                                            icon={<DatePickerNextIcon />}
-                                            mirror
-                                            {...asControl(
-                                                slot("next"),
-                                                IconButton,
-                                            )}
-                                        />
-                                    </>
-                                ) : null}
-                            </Controls>
-                            {days ? (
-                                (own.numOfMonths ?? 1) > 1 ? (
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            gap: "16px",
-                                            alignItems: "flex-start",
-                                        }}
-                                    >
-                                        {Array.from(
-                                            { length: own.numOfMonths ?? 1 },
-                                            (_, offset) => {
-                                                const monthTitle =
-                                                    picker.getOffset({
-                                                        months: offset,
-                                                    }).visibleRangeText
-                                                        .formatted;
-                                                return (
-                                                    <div key={offset}>
-                                                        <div
-                                                            style={{
-                                                                textAlign:
-                                                                    "center",
-                                                                fontWeight: 500,
-                                                                fontSize:
-                                                                    "0.875rem",
-                                                                paddingBlock:
-                                                                    "4px",
-                                                            }}
-                                                        >
-                                                            {monthTitle}
+                                    (own.numOfMonths ?? 1) > 1 ? (
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                gap: "16px",
+                                                alignItems: "flex-start",
+                                            }}
+                                        >
+                                            {Array.from(
+                                                {
+                                                    length:
+                                                        own.numOfMonths ?? 1,
+                                                },
+                                                (_, offset) => {
+                                                    const monthTitle =
+                                                        picker.getOffset({
+                                                            months: offset,
+                                                        }).visibleRangeText
+                                                            .formatted;
+                                                    return (
+                                                        <div key={offset}>
+                                                            <div
+                                                                style={{
+                                                                    textAlign:
+                                                                        "center",
+                                                                    fontWeight: 500,
+                                                                    fontSize:
+                                                                        "0.875rem",
+                                                                    paddingBlock:
+                                                                        "4px",
+                                                                }}
+                                                            >
+                                                                {monthTitle}
+                                                            </div>
+                                                            <Weekdays
+                                                                {...slot(
+                                                                    "weekdays",
+                                                                )}
+                                                                slots={slots}
+                                                            />
+                                                            <Grid
+                                                                {...slot(
+                                                                    "grid",
+                                                                )}
+                                                                slots={slots}
+                                                                offset={offset}
+                                                            />
                                                         </div>
-                                                        <Weekdays
-                                                            {...slot(
-                                                                "weekdays",
-                                                            )}
-                                                            slots={slots}
-                                                        />
-                                                        <Grid
-                                                            {...slot("grid")}
-                                                            slots={slots}
-                                                            offset={offset}
-                                                        />
-                                                    </div>
-                                                );
-                                            },
-                                        )}
-                                    </div>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <Weekdays
+                                                {...slot("weekdays")}
+                                                slots={slots}
+                                            />
+                                            <Grid
+                                                {...slot("grid")}
+                                                slots={slots}
+                                            />
+                                        </>
+                                    )
                                 ) : (
-                                    <>
-                                        <Weekdays
-                                            {...slot("weekdays")}
-                                            slots={slots}
-                                        />
-                                        <Grid {...slot("grid")} slots={slots} />
-                                    </>
-                                )
-                            ) : (
-                                <YearList {...slot("yearList")} slots={slots} />
-                            )}
-                            <Actions {...slot("actions")}>
-                                <CancelTrigger
-                                    {...own.cancelButtonProps}
-                                    as={Button}
-                                    variant="text"
-                                    label={own.cancelLabel ?? "Cancel"}
-                                />
-                                <ConfirmTrigger
-                                    {...own.confirmButtonProps}
-                                    as={Button}
-                                    variant="text"
-                                    label={own.confirmLabel ?? "OK"}
-                                />
-                            </Actions>
-                        </>
-                    )}
-                </Content>
-            </Positioner>
+                                    <YearList
+                                        {...slot("yearList")}
+                                        slots={slots}
+                                    />
+                                )}
+                                <Actions {...slot("actions")}>
+                                    <CancelTrigger
+                                        {...own.cancelButtonProps}
+                                        as={Button}
+                                        variant="text"
+                                        label={own.cancelLabel ?? "Cancel"}
+                                    />
+                                    <ConfirmTrigger
+                                        {...own.confirmButtonProps}
+                                        as={Button}
+                                        variant="text"
+                                        label={own.confirmLabel ?? "OK"}
+                                    />
+                                </Actions>
+                            </>
+                        )}
+                    </Content>
+                </Positioner>
+            </Portal>
         </>
     );
 }
@@ -755,6 +781,8 @@ function ReadyMade(props: DatePickerProps): ReactNode {
         mode: _mode,
         defaultMode: _defaultMode,
         onModeChange: _onModeChange,
+        portalled: _portalled,
+        portalContainer: _portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(

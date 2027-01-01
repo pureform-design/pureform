@@ -40,7 +40,7 @@ import {
     sheetDragHandleLayout,
     sheetMachineProps,
 } from "@pureform/binding-web";
-import type { DialogFocusProps } from "@pureform/binding-web";
+import type { DialogFocusProps, WebPortalProps } from "@pureform/binding-web";
 import {
     dragToDismiss,
     focusableWhileOverflowing,
@@ -65,6 +65,7 @@ import { dialogParts } from "../dialog-parts";
 import { DragHandle as DragHandleComponent } from "../drag-handle";
 import { useSlotProps } from "../parts";
 import type { SlotKeyedProps } from "../parts";
+import { Portal } from "../portal";
 import type { PartProps } from "../props";
 import { useComponentState } from "../provider";
 import { ReadyMadeTrigger } from "../trigger";
@@ -308,7 +309,8 @@ export interface BottomSheetProps
             keyof SlotKeyedProps<Anatomy, "backdrop"> | "children"
         >,
         SlotKeyedProps<Anatomy, "backdrop">,
-        BottomSheetContentProps<ReactNode> {
+        BottomSheetContentProps<ReactNode>,
+        WebPortalProps {
     readonly testId?: TestIdOverride<BottomSheetPart>;
     readonly unstyled?: Unstyled<BottomSheetPart>;
 }
@@ -324,6 +326,8 @@ function ReadyMade(props: BottomSheetProps): ReactNode {
         dragHandle,
         dragHandleLabel,
         body,
+        portalled = true,
+        portalContainer,
         ...rootProps
     } = props;
     const slot = useSlotProps(props);
@@ -338,22 +342,24 @@ function ReadyMade(props: BottomSheetProps): ReactNode {
                 slot={slot("trigger")}
                 part={Trigger}
             />
-            <Backdrop {...slot("backdrop")} />
-            <Positioner {...slot("positioner")}>
-                <Content {...slot("content")}>
-                    {dragHandle !== false ? (
-                        <DragHandle
-                            {...(dragHandleLabel === undefined
-                                ? {}
-                                : { "aria-label": dragHandleLabel })}
-                            {...(slot("dragHandle") as object)}
-                        />
-                    ) : null}
-                    {isPresent(body) ? (
-                        <Body {...slot("body")}>{body}</Body>
-                    ) : null}
-                </Content>
-            </Positioner>
+            <Portal disabled={!portalled} container={portalContainer}>
+                <Backdrop {...slot("backdrop")} />
+                <Positioner {...slot("positioner")}>
+                    <Content {...slot("content")}>
+                        {dragHandle !== false ? (
+                            <DragHandle
+                                {...(dragHandleLabel === undefined
+                                    ? {}
+                                    : { "aria-label": dragHandleLabel })}
+                                {...(slot("dragHandle") as object)}
+                            />
+                        ) : null}
+                        {isPresent(body) ? (
+                            <Body {...slot("body")}>{body}</Body>
+                        ) : null}
+                    </Content>
+                </Positioner>
+            </Portal>
         </Root>
     );
 }
