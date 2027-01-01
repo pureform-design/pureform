@@ -47,16 +47,46 @@ export interface TreeNode<Node = unknown> extends InteractionSourceProps {
     readonly children?: readonly TreeNode<Node>[] | undefined;
 }
 
-/** What Zag's tree view machine takes from Root's props: the expanded branches' and the selected
- *  nodes' values. */
+/** What Zag's tree view machine takes from Root's props: the expanded branches', selected nodes',
+ *  and optionally checked nodes' values, plus rename and lazy-loading hooks. */
 export interface TreeBehaviorProps
     extends
         Controllable<"expandedValue", string[]>,
-        Controllable<"selectedValue", string[]> {
+        Controllable<"selectedValue", string[]>,
+        Controllable<"checkedValue", string[]> {
     /** `"multiple"` lets Shift and the modifier keys select more than one node. @default "single" @control */
     readonly selectionMode?: "single" | "multiple" | undefined;
     /** Whether a click on a branch's row expands it, besides selecting it. @default true @control */
     readonly expandOnClick?: boolean | undefined;
+    /** Whether a node can be renamed inline (F2). Pass `true` for all nodes or a predicate. */
+    readonly canRename?:
+        | boolean
+        | ((node: TreeNode, indexPath: number[]) => boolean)
+        | undefined;
+    /** Called when inline rename starts on a node. */
+    readonly onRenameStart?:
+        | ((details: {
+              readonly value: string;
+              readonly indexPath: number[];
+          }) => void)
+        | undefined;
+    /** Called when inline rename commits a new label for a node. */
+    readonly onRenameComplete?:
+        | ((details: {
+              readonly value: string;
+              readonly indexPath: number[];
+              readonly label: string;
+          }) => void)
+        | undefined;
+    /** Async loader for lazy branch children. */
+    readonly loadChildren?:
+        | ((details: {
+              readonly value: string;
+              readonly indexPath: number[];
+              readonly node: TreeNode;
+              readonly signal: { readonly aborted: boolean };
+          }) => Promise<TreeNode[]>)
+        | undefined;
     /** Root's id; the machine builds the other ids from it. */
     readonly id?: string | undefined;
 }
@@ -77,6 +107,10 @@ export const TREE_ROOT_PROPS = [
     "tokens",
     "selectionMode",
     "expandOnClick",
+    "canRename",
+    "onRenameStart",
+    "onRenameComplete",
+    "loadChildren",
     "id",
     "expandedValue",
     "defaultExpandedValue",
@@ -84,6 +118,9 @@ export const TREE_ROOT_PROPS = [
     "selectedValue",
     "defaultSelectedValue",
     "onSelectedValueChange",
+    "checkedValue",
+    "defaultCheckedValue",
+    "onCheckedValueChange",
     "testId",
     "unstyled",
     "indication",
@@ -110,11 +147,12 @@ export const treeSelection = (props: TreeVariantProps): Selection<"tree"> => ({
     tokens: props.tokens,
 });
 
-/** Zag's controllable props from the bindings' (`expandedValue`, `selectedValue` and their
- *  `default*` and `on*Change`), under Zag's names. */
+/** Zag's controllable props from the bindings' (`expandedValue`, `selectedValue`, `checkedValue`
+ *  and their `default*` and `on*Change`), under Zag's names. */
 export const treeControlProps = (
     expanded: Readonly<Record<string, unknown>>,
     selected: Readonly<Record<string, unknown>>,
+    checked?: Readonly<Record<string, unknown>>,
 ) => ({
     expandedValue: expanded.expandedValue as string[] | undefined,
     defaultExpandedValue: expanded.defaultExpandedValue as string[] | undefined,
@@ -126,6 +164,17 @@ export const treeControlProps = (
     onSelectionChange: selected.onSelectedValueChange as
         | ((details: { selectedValue: string[] }) => void)
         | undefined,
+    ...(checked
+        ? {
+              checkedValue: checked.checkedValue as string[] | undefined,
+              defaultCheckedValue: checked.defaultCheckedValue as
+                  | string[]
+                  | undefined,
+              onCheckedChange: checked.onCheckedValueChange as
+                  | ((details: { checkedValue: string[] }) => void)
+                  | undefined,
+          }
+        : {}),
 });
 
 /** The options of Zag's tree collection over the nodes as data: a root node holding `items`, each

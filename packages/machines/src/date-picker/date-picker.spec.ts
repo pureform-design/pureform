@@ -1,4 +1,5 @@
 import { CalendarDateTime } from "@internationalized/date";
+import { createService } from "@pureform/fsm-core";
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -421,6 +422,29 @@ describe("date-picker machine", () => {
         expect(toISO(nextMonth.visibleRange.start)).toBe("2026-09-01");
         expect(toISO(nextMonth.visibleRange.end)).toBe("2026-09-30");
         expect(nextMonth.visibleRangeText.formatted).toBe("September 2026");
+
+        // Focusing or selecting a day inside the second visible month keeps
+        // visibleRange anchored on [Aug, Sep] instead of shifting to [Sep, Oct].
+        t.service.send({ type: "FOCUS.SET", value: parse("2026-09-15") });
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-08-01");
+        expect(toISO(connect(t.service).visibleRange.end)).toBe("2026-09-30");
+        t.service.send({ type: "DAY.SELECT", value: parse("2026-09-15") });
+        t.service.send({ type: "DAY.SELECT", value: parse("2026-09-20") });
+        expect(connect(t.service).value.map(toISO)).toEqual([
+            "2026-09-15",
+            "2026-09-20",
+        ]);
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-08-01");
+        expect(toISO(connect(t.service).visibleRange.end)).toBe("2026-09-30");
+
+        // Focusing past the visible window shifts startValue just enough to show it.
+        t.service.send({ type: "FOCUS.SET", value: parse("2026-10-05") });
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-09-01");
+        expect(toISO(connect(t.service).visibleRange.end)).toBe("2026-10-31");
+
+        // Restore anchor for the rest of the test.
+        t.service.send({ type: "FOCUS.SET", value: parse("2026-08-17") });
+        expect(toISO(connect(t.service).visibleRange.start)).toBe("2026-08-01");
         expect(nextMonth.weeks.length).toBeGreaterThanOrEqual(4);
 
         // Cell state respects custom visibleRange for offset month
@@ -660,5 +684,65 @@ describe("date-picker machine", () => {
             "2026-08-10",
         ]);
         clearMultiple.service.stop();
+    });
+
+    it("uses focused year for month/year headings across year boundaries and syncs visibleRange on INPUT.COMMIT", () => {
+        const multi = createTestMachine(machine, {
+            id: "dp-year-boundary",
+            locale: "en-US",
+            inline: true,
+            numOfMonths: 2,
+            defaultFocusedValue: parse("2027-12-15"),
+        });
+        multi.service.send({ type: "FOCUS.SET", value: parse("2028-01-10") });
+        multi.service.send({ type: "VIEW.SET", view: "month" });
+        expect(connect(multi.service).visibleRangeText.formatted).toBe("2028");
+        multi.service.send({ type: "VIEW.SET", view: "year" });
+        expect(connect(multi.service).visibleRangeText.formatted).toBe(
+            "2028 - 2039",
+        );
+
+        // Committing an input in a different month updates visibleRange anchor
+        multi.service.send({ type: "VIEW.SET", view: "day" });
+        multi.service.send({ type: "INPUT.CHANGE", value: "05/10/2029" });
+        multi.service.send({ type: "INPUT.COMMIT" });
+        expect(toISO(connect(multi.service).visibleRange.start)).toBe(
+            "2029-04-01",
+        );
+        expect(toISO(connect(multi.service).visibleRange.end)).toBe(
+            "2029-05-31",
+        );
+        multi.service.stop();
+    });
+
+    it("synchronizes startValue when numOfMonths shrinks around focusedValue", () => {
+        let numOfMonths = 3;
+        const svc = createService(machine, {
+            getProps: () => ({
+                id: "dp-dynamic-months",
+                locale: "en-US",
+                inline: true,
+                numOfMonths,
+                defaultFocusedValue: parse("2026-08-01"),
+            }),
+        });
+        svc.start();
+        svc.send({
+            type: "FOCUS.SET",
+            value: parse("2026-10-05"),
+        });
+        expect(toISO(connect(svc).visibleRange.start)).toBe("2026-08-01");
+
+        numOfMonths = 2;
+        svc.flushWatch();
+        expect(toISO(connect(svc).visibleRange.start)).toBe("2026-09-01");
+        // Selecting a day in September (already visible) should not jump the visible range.
+        svc.send({
+            type: "DAY.SELECT",
+            value: parse("2026-09-10"),
+        });
+        expect(toISO(connect(svc).visibleRange.start)).toBe("2026-09-01");
+        expect(toISO(connect(svc).visibleRange.end)).toBe("2026-10-31");
+        svc.stop();
     });
 });

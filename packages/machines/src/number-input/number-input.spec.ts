@@ -602,4 +602,31 @@ describe("number-input machine", () => {
 
         t.service.stop();
     });
+
+    it("preserves numeric defaultValue for non-round-trippable formats and preserves formatted defaults on FORM.RESET", () => {
+        const accounting = createTestMachine(machine, {
+            id: "ni-accounting",
+            locale: "en-US",
+            defaultValue: "-10",
+            formatOptions: {
+                style: "currency",
+                currency: "USD",
+                currencySign: "accounting",
+            },
+        });
+        expect(connect(accounting.service).valueAsNumber).toBe(-10);
+        accounting.service.stop();
+
+        const currency = createTestMachine(machine, {
+            id: "ni-currency-reset",
+            locale: "en-US",
+            defaultValue: "1234.5",
+            formatOptions: { style: "currency", currency: "USD" },
+        });
+        expect(connect(currency.service).value).toBe("$1,234.50");
+        currency.service.send({ type: "VALUE.SET", value: "99" });
+        currency.service.send({ type: "FORM.RESET" });
+        expect(connect(currency.service).value).toBe("$1,234.50");
+        currency.service.stop();
+    });
 });

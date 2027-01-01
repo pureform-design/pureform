@@ -25,8 +25,12 @@ const resolveSegmentLabel = (
 
 export interface DateInputWebApi extends dateInput.Api {
     readonly getRootProps: () => Record<string, unknown>;
-    readonly getLabelProps: () => Record<string, unknown>;
-    readonly getControlProps: () => Record<string, unknown>;
+    readonly getLabelProps: (
+        props?: SegmentGroupProps,
+    ) => Record<string, unknown>;
+    readonly getControlProps: (
+        props?: SegmentGroupProps,
+    ) => Record<string, unknown>;
     readonly getSegmentGroupProps: (
         props?: SegmentGroupProps,
     ) => Record<string, unknown>;
@@ -279,10 +283,11 @@ export function connectDateInputWeb(
             });
         },
 
-        getLabelProps() {
+        getLabelProps(props?: SegmentGroupProps) {
+            const index = props?.index;
             return normalize({
                 ...parts.label.attrs,
-                id: api.labelId,
+                id: index ? `${api.labelId}-${index}` : api.labelId,
                 dir: api.dir,
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
@@ -291,12 +296,19 @@ export function connectDateInputWeb(
             });
         },
 
-        getControlProps() {
+        getControlProps(props?: SegmentGroupProps) {
+            const index = props?.index;
+            const active = service.context.get("activeSegment");
+            const controlFocused =
+                index === undefined
+                    ? api.focused
+                    : api.focused &&
+                      (active ? active.startsWith(`${index}:`) : index === 0);
             return normalize({
                 ...parts.control.attrs,
-                id: api.controlId,
+                id: index ? `${api.controlId}-${index}` : api.controlId,
                 dir: api.dir,
-                "data-focus": dataAttr(api.focused),
+                "data-focus": dataAttr(controlFocused),
                 "data-disabled": dataAttr(api.disabled),
                 "data-readonly": dataAttr(api.readOnly),
                 "data-invalid": dataAttr(api.invalid),
@@ -315,7 +327,9 @@ export function connectDateInputWeb(
                 id: groupId,
                 dir: api.dir,
                 role: "group",
-                "aria-labelledby": api.labelId,
+                "aria-labelledby": index
+                    ? `${api.labelId}-${index}`
+                    : api.labelId,
                 "data-index": index,
                 "data-focus": dataAttr(api.focused),
                 "data-disabled": dataAttr(api.disabled),
@@ -336,6 +350,7 @@ export function connectDateInputWeb(
                     "data-readonly": dataAttr(api.readOnly),
                     "data-disabled": dataAttr(api.disabled),
                     "data-invalid": dataAttr(api.invalid),
+                    style: { whiteSpace: "pre" },
                 });
             }
 

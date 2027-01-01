@@ -1,6 +1,9 @@
 import {
     CalendarDate,
     CalendarDateTime,
+    parseDate,
+    parseDateTime,
+    parseZonedDateTime,
     toZoned,
     type ZonedDateTime,
 } from "@internationalized/date";
@@ -93,6 +96,20 @@ const isDateAllowed = (
     if (max && date.compare(max) > 0) return false;
     if (isDateUnavailable?.(date)) return false;
     return true;
+};
+
+export const parse = (value: string): DateValue => {
+    const bracketIndex = value.indexOf("[");
+    const dateTimePart =
+        bracketIndex === -1 ? value : value.slice(0, bracketIndex);
+    const tIndex = dateTimePart.indexOf("T");
+    if (tIndex !== -1) {
+        // Validate the ISO calendar date prefix strictly (rejects e.g. day 00).
+        parseDate(dateTimePart.slice(0, tIndex));
+    }
+    if (bracketIndex !== -1) return parseZonedDateTime(value);
+    if (tIndex !== -1) return parseDateTime(value);
+    return parseDate(value);
 };
 
 export const formatValueAsString = (value: DateValue | undefined): string => {

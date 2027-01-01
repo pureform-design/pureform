@@ -66,6 +66,18 @@ export const numberField: ComponentCase = {
         disabled: { disabled: true, defaultValue: "12" },
         "read-only": { readOnly: true, defaultValue: "12" },
         grouped: { defaultValue: "1,234,567.5" },
+        "currency format": {
+            formatOptions: { style: "currency", currency: "USD" },
+            locale: "en-US",
+            defaultValue: "42.5",
+        },
+        "mouse wheel": { allowMouseWheel: true, step: 5, defaultValue: "10" },
+        "allow overflow": {
+            allowOverflow: true,
+            min: 0,
+            max: 10,
+            defaultValue: "15",
+        },
     },
     state: {
         prop: "value",

@@ -61,6 +61,14 @@ export interface ProgressValueProps {
     readonly min?: number | undefined;
     /** @default 100 @control */
     readonly max?: number | undefined;
+    /** Accessible text describing the current progress value (`aria-valuetext`). */
+    readonly valueText?:
+        | string
+        | ((details: {
+              readonly value: number | null;
+              readonly percent: number | null;
+          }) => string)
+        | undefined;
 }
 
 /** Everything Root takes for itself, besides the element's own props and `as`. */
@@ -94,6 +102,7 @@ export const PROGRESS_ROOT_PROPS = [
     "value",
     "min",
     "max",
+    "valueText",
     "testId",
     "unstyled",
 ] as const satisfies readonly (keyof ProgressRootOwnProps<ProgressComponent>)[];
@@ -143,7 +152,7 @@ export const progressSelection = <C extends ProgressComponent>(
 export const progressRootProps = (
     props: Pick<
         ProgressRootOwnProps<ProgressComponent>,
-        "indeterminate" | "value" | "min" | "max"
+        "indeterminate" | "value" | "min" | "max" | "valueText"
     >,
 ) => {
     const min = props.min ?? 0;
@@ -151,12 +160,19 @@ export const progressRootProps = (
     const value = props.value;
     const known =
         !isIndeterminate(props) && value !== undefined && value !== null;
+    const clamped = known ? Math.min(Math.max(value, min), max) : null;
+    const percent = known ? progressPercent(props) : null;
+    const ariaValueText =
+        typeof props.valueText === "function"
+            ? props.valueText({ value: clamped, percent })
+            : props.valueText;
     return {
         role: "progressbar" as const,
         "aria-valuemin": min,
         "aria-valuemax": max,
-        "aria-valuenow": known
-            ? Math.min(Math.max(value, min), max)
-            : undefined,
+        "aria-valuenow": clamped ?? undefined,
+        ...(ariaValueText !== undefined
+            ? { "aria-valuetext": ariaValueText }
+            : {}),
     };
 };

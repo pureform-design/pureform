@@ -45,6 +45,9 @@ export const carouselCase: ComponentCase = {
         },
         "full screen": { layout: "fullScreen" },
         "second page": { defaultPage: 1 },
+        looping: { loop: true },
+        "mouse drag": { allowMouseDrag: true },
+        "two per page": { slidesPerPage: 2, slidesPerMove: 2 },
     },
     state: {
         prop: "page",

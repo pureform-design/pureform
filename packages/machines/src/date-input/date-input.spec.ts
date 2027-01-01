@@ -6,9 +6,20 @@ import {
 import { createTestMachine } from "@pureform/fsm-core/testing";
 import { describe, expect, it, vi } from "vitest";
 
-import { connect, machine } from ".";
+import { connect, formatValueAsString, machine, parse } from ".";
 
 describe("date-input machine", () => {
+    it("round-trips ISO date, datetime, and zoned datetime strings via parse and formatValueAsString", () => {
+        expect(formatValueAsString(parse("2026-08-17"))).toBe("2026-08-17");
+        expect(formatValueAsString(parse("2026-08-17T14:30:45"))).toBe(
+            "2026-08-17T14:30:45",
+        );
+        expect(
+            formatValueAsString(
+                parse("2026-08-17T14:30:00-04:00[America/New_York]"),
+            ),
+        ).toBe("2026-08-17T14:30:00-04:00[America/New_York]");
+    });
     it("orders segments by locale", () => {
         const t = createTestMachine(machine, { id: "di", locale: "en-GB" });
         const editable = connect(t.service)
@@ -670,5 +681,15 @@ describe("date-input machine", () => {
             (connect(msStep.service).value[0] as CalendarDateTime).millisecond,
         ).toBe(123);
         msStep.service.stop();
+    });
+
+    it("rejects day zero in datetime and zoned datetime strings", () => {
+        expect(() => parse("2026-08-00")).toThrow(RangeError);
+        expect(() => parse("2026-08-00T10:30:00")).toThrow(RangeError);
+        expect(() => parse("2026-08-00T10:30:00[America/New_York]")).toThrow(
+            RangeError,
+        );
+        expect(parse("2026-08-17T10:30:00")).toBeInstanceOf(CalendarDateTime);
+        expect(parse("2026-08-17[UTC]").toString()).toContain("2026-08-17");
     });
 });

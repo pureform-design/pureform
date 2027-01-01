@@ -14,19 +14,22 @@ import {
     isPresent,
     pickerLocale,
     selectedDateText,
+    selectedTimeText,
 } from "@pureform/binding-core";
 import type {
     DateInputContentProps,
     DateInputRootOwnProps,
 } from "@pureform/binding-core";
-import { connectDateInputWeb, dateMachineProps } from "@pureform/binding-web";
+import {
+    connectDateInputWeb,
+    dateInputMachineProps,
+} from "@pureform/binding-web";
 import type { DateInputWebApi } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
     useMachine as useFsmMachine,
 } from "@pureform/fsm-solid-web";
 import * as dateInput from "@pureform/machines/date-input";
-import { toISO } from "@pureform/machines/date-picker";
 import type { JSX, ValidComponent } from "@solidjs/web";
 import {
     type Accessor,
@@ -40,7 +43,7 @@ import {
 } from "solid-js";
 
 import { Button } from "../button";
-import { parseDate, useDateValue } from "../calendar-parts";
+import { useDateValue } from "../calendar-parts";
 import { CalendarIcon } from "../glyphs";
 import { IconButton } from "../icon-button";
 import { useIcon } from "../icons";
@@ -131,18 +134,24 @@ export interface DateInputTriggerProps extends DateInputPartProps {
 function Root(props: DateInputRootProps): JSX.Element {
     const id = createUniqueId();
     const dir = useDirection();
-    const value = useDateValue("DateInput", props);
+    const value = useDateValue("DateInput", props, {
+        parse: dateInput.parse,
+        format: dateInput.formatValueAsString,
+    });
     const service = useFsmMachine(dateInput.machine, () => ({
         id,
         dir: dir(),
-        ...dateMachineProps(props, parseDate),
+        ...dateInputMachineProps(props, dateInput.parse),
+        granularity: props.granularity,
+        hourCycle: props.hourCycle,
+        shouldForceLeadingZeros: props.shouldForceLeadingZeros,
         invalid: props.invalid || props.error !== undefined,
         ...value(),
     }));
     const api = createMemo(() =>
         connectDateInputWeb(service, normalizeSolidProps),
     );
-    const dates = createMemo(() => api().value.filter(Boolean).map(toISO));
+    const dates = createMemo(() => api().valueAsString.filter(Boolean));
     const scope = useComponent(dateInputAnatomy, {
         selection: () => dateInputSelection(props),
         testId: () => props.testId,
@@ -222,6 +231,8 @@ const Header = block<DateInputPartProps>("header", "Header");
 const Headline = inline<DateInputPartProps>("headline", "Headline");
 /** The date typed so far, or a placeholder. */
 const SelectedDate = inline<DateInputPartProps>("selectedDate", "SelectedDate");
+/** The time typed so far, when time granularity is active. */
+const SelectedTime = inline<DateInputPartProps>("selectedTime", "SelectedTime");
 
 /** The button that switches to the calendar: `as={IconButton}` draws it as one. */
 function ModeToggle(props: DateInputTriggerProps): JSX.Element {
@@ -251,12 +262,17 @@ const Field = block<DateInputPartProps>("field", "Field");
 
 /** The filled or outlined box holding the icons, the segments, and the label. Always filled, so
  *  the label stays floated over the segments. */
-function Container(props: DateInputPartProps): JSX.Element {
+function Container(
+    props: DateInputPartProps & { readonly index?: number | undefined },
+): JSX.Element {
     const { scope, api } = context.use("Container");
-    const rest = omit(props, "unstyled");
+    const rest = omit(props, "unstyled", "index");
     return scope.render("container", {
         element: "div",
-        machine: () => api().getControlProps(),
+        machine: () =>
+            api().getControlProps(
+                props.index === undefined ? undefined : { index: props.index },
+            ),
         states: () => ({ filled: true }),
         unstyled: () => props.unstyled,
         props: rest,
@@ -310,7 +326,18 @@ function Segment(props: DateInputSegmentProps): JSX.Element {
 const SuffixText: (props: DateInputPartProps) => JSX.Element = field.SuffixText;
 
 /** The floating label, which names the segments. */
-const Label: (props: DateInputPartProps) => JSX.Element = field.Label;
+function Label(
+    props: DateInputPartProps & { readonly index?: number | undefined },
+): JSX.Element {
+    const { scope, api } = context.use("Label");
+    const rest = omit(props, "unstyled", "index");
+    return scope.render("label", {
+        element: "label",
+        machine: () => api().getLabelProps({ index: props.index ?? 0 }),
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
 
 /** An icon at the end of the field. Turn on Root's `trailingIcon` with it. */
 function TrailingIcon(props: DateInputIconProps): JSX.Element {
@@ -392,6 +419,11 @@ function ReadyMadeContent(props: {
     // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
     const slots = props.slots;
     const indexes = () => (own.selectionMode === "range" ? [0, 1] : [0]);
+    const selectedTime = () =>
+        selectedTimeText(value(), locale(), {
+            granularity: own.granularity,
+            hourCycle: own.hourCycle,
+        });
     return (
         <>
             <Header {...slots("header")}>
@@ -399,7 +431,9 @@ function ReadyMadeContent(props: {
                     <Present value={own.headline} fallback="Select date" />
                 </Headline>
                 <SelectedDate {...slots("selectedDate")}>
-                    {selectedDateText(value(), locale()) ?? (
+                    {selectedDateText(value(), locale(), {
+                        granularity: "day",
+                    }) ?? (
                         <Present
                             value={own.placeholder}
                             fallback="Enter date"
@@ -415,84 +449,145 @@ function ReadyMadeContent(props: {
                         {...asRoot(slots("modeToggle"))}
                     />
                 </Show>
+                <Show when={selectedTime()}>
+                    {(time) => (
+                        <SelectedTime {...slots("selectedTime")}>
+                            {time()}
+                        </SelectedTime>
+                    )}
+                </Show>
             </Header>
             <Divider {...slots("divider")} />
-            <Field {...slots("field")}>
-                <Container {...slots("container")}>
-                    <Show when={isPresent(props.leadingIcon.content())}>
-                        {(() => {
-                            const leadingIcon = slots("leadingIcon");
-                            return (
-                                <LeadingIcon
-                                    mirror={own.mirrorLeadingIcon}
-                                    {...leadingIcon}
-                                    ref={props.leadingIcon.ref(leadingIcon)}
-                                >
-                                    {props.leadingIcon.content()}
-                                </LeadingIcon>
-                            );
-                        })()}
-                    </Show>
-                    <Show when={isPresent(props.prefixText())}>
-                        <PrefixText {...slots("prefixText")}>
-                            {props.prefixText()}
-                        </PrefixText>
-                    </Show>
-                    <For each={indexes()} keyed={false}>
-                        {(index) => (
-                            <Input
-                                index={index()}
-                                aria-describedby={
-                                    own["aria-describedby"] ??
-                                    supportingTextId()
-                                }
-                                {...slots("input")}
-                            >
-                                <For
-                                    each={api().getSegments({ index: index() })}
-                                    keyed={false}
-                                >
-                                    {(segment) => (
-                                        <Segment
-                                            segment={segment()}
-                                            index={index()}
-                                            {...slots("segment")}
-                                        />
+            <For each={indexes()} keyed={false}>
+                {(index) => {
+                    const isRange = () => own.selectionMode === "range";
+                    const fieldSlots = () => {
+                        const base = slots("field");
+                        if (index() === 0) return base;
+                        return {
+                            ...base,
+                            style: {
+                                ...(typeof base.style === "object"
+                                    ? base.style
+                                    : {}),
+                                "padding-block-start": "0",
+                            },
+                        };
+                    };
+                    return (
+                        <Field {...fieldSlots()}>
+                            <Container index={index()} {...slots("container")}>
+                                <Show
+                                    when={isPresent(
+                                        props.leadingIcon.content(),
                                     )}
-                                </For>
-                            </Input>
-                        )}
-                    </For>
-                    <Show when={isPresent(props.suffixText())}>
-                        <SuffixText {...slots("suffixText")}>
-                            {props.suffixText()}
-                        </SuffixText>
-                    </Show>
-                    <Label {...slots("label")}>
-                        <Present value={own.label} fallback="Date" />
-                    </Label>
-                    <Show when={isPresent(props.trailingIcon.content())}>
-                        {(() => {
-                            const trailingIcon = slots("trailingIcon");
-                            return (
-                                <TrailingIcon
-                                    mirror={own.mirrorTrailingIcon}
-                                    {...trailingIcon}
-                                    ref={props.trailingIcon.ref(trailingIcon)}
                                 >
-                                    {props.trailingIcon.content()}
-                                </TrailingIcon>
-                            );
-                        })()}
-                    </Show>
-                </Container>
-                <SupportingText {...slots("supportingText")}>
-                    <Present
-                        value={own.supportingText}
-                        fallback={dateFormatHint(locale())}
-                    />
-                </SupportingText>
-            </Field>
+                                    {(() => {
+                                        const leadingIcon =
+                                            slots("leadingIcon");
+                                        return (
+                                            <LeadingIcon
+                                                mirror={own.mirrorLeadingIcon}
+                                                {...leadingIcon}
+                                                ref={props.leadingIcon.ref(
+                                                    leadingIcon,
+                                                )}
+                                            >
+                                                {props.leadingIcon.content()}
+                                            </LeadingIcon>
+                                        );
+                                    })()}
+                                </Show>
+                                <Show when={isPresent(props.prefixText())}>
+                                    <PrefixText {...slots("prefixText")}>
+                                        {props.prefixText()}
+                                    </PrefixText>
+                                </Show>
+                                <Input
+                                    index={index()}
+                                    aria-describedby={
+                                        own["aria-describedby"] ??
+                                        supportingTextId()
+                                    }
+                                    {...slots("input")}
+                                >
+                                    <For
+                                        each={api().getSegments({
+                                            index: index(),
+                                        })}
+                                        keyed={false}
+                                    >
+                                        {(segment) => (
+                                            <Segment
+                                                segment={segment()}
+                                                index={index()}
+                                                {...slots("segment")}
+                                            />
+                                        )}
+                                    </For>
+                                </Input>
+                                <Show when={isPresent(props.suffixText())}>
+                                    <SuffixText {...slots("suffixText")}>
+                                        {props.suffixText()}
+                                    </SuffixText>
+                                </Show>
+                                <Label index={index()} {...slots("label")}>
+                                    <Show
+                                        when={isRange()}
+                                        fallback={
+                                            <Present
+                                                value={own.label}
+                                                fallback="Date"
+                                            />
+                                        }
+                                    >
+                                        <Show
+                                            when={index() === 0}
+                                            fallback="End date"
+                                        >
+                                            <Present
+                                                value={own.label}
+                                                fallback="Start date"
+                                            />
+                                        </Show>
+                                    </Show>
+                                </Label>
+                                <Show
+                                    when={isPresent(
+                                        props.trailingIcon.content(),
+                                    )}
+                                >
+                                    {(() => {
+                                        const trailingIcon =
+                                            slots("trailingIcon");
+                                        return (
+                                            <TrailingIcon
+                                                mirror={own.mirrorTrailingIcon}
+                                                {...trailingIcon}
+                                                ref={props.trailingIcon.ref(
+                                                    trailingIcon,
+                                                )}
+                                            >
+                                                {props.trailingIcon.content()}
+                                            </TrailingIcon>
+                                        );
+                                    })()}
+                                </Show>
+                            </Container>
+                            <SupportingText {...slots("supportingText")}>
+                                <Present
+                                    value={own.supportingText}
+                                    fallback={dateFormatHint(
+                                        locale(),
+                                        own.granularity,
+                                        own.hourCycle,
+                                    )}
+                                />
+                            </SupportingText>
+                        </Field>
+                    );
+                }}
+            </For>
             <Actions {...slots("actions")}>
                 <CancelTrigger
                     {...own.cancelButtonProps}
@@ -553,6 +648,7 @@ export const DateInput = Object.assign(ReadyMade, {
     Header,
     Headline,
     SelectedDate,
+    SelectedTime,
     ModeToggle,
     Divider,
     Field,

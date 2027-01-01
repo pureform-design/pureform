@@ -31,6 +31,7 @@ import {
     flex,
     iconRef,
     none,
+    pct,
     px,
     row,
     transparent,
@@ -139,6 +140,7 @@ export const createDateInput = <
             slots: [
                 "root",
                 ...PICKER_HEADER_SLOTS,
+                "selectedTime",
                 "field",
                 ...FIELD_SLOTS,
                 "segment",
@@ -146,7 +148,12 @@ export const createDateInput = <
             ],
             structure: {
                 root: ["header", "divider", "field", "actions"],
-                header: ["headline", "selectedDate", "modeToggle"],
+                header: [
+                    "headline",
+                    "selectedDate",
+                    "modeToggle",
+                    "selectedTime",
+                ],
                 field: AFFIX_FIELD_STRUCTURE.root,
                 container: AFFIX_FIELD_STRUCTURE.container,
                 input: ["segment"],
@@ -166,6 +173,12 @@ export const createDateInput = <
                             "level3",
                         ),
                         ...chrome.root,
+                    },
+                    selectedTime: {
+                        flexBasis: pct(100),
+                        paddingBlockStart: spacing("1"),
+                        textStyle: textStyle("titleMedium"),
+                        color: ref("headlineColor"),
                     },
                     field: {
                         ...fieldRoot,

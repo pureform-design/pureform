@@ -40,6 +40,10 @@ export const toastCase: ComponentCase = {
                 toast("loading", "Uploading 3 files"),
             ],
         },
+        "top-end placement": {
+            placement: "top-end",
+            toasts: [toast("info", "New update available")],
+        },
     },
     // The themes suite renders a toast of each colored type.
     themedProps: {

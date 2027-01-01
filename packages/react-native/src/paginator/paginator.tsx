@@ -89,6 +89,8 @@ function PaginatorImpl(props: PaginatorProps): ReactNode {
     const service = useMachine(paginator.machine, {
         id: machineId,
         count,
+        siblingCount: props.siblingCount,
+        boundaryCount: props.boundaryCount,
         page: props.page,
         defaultPage: props.defaultPage ?? 1,
         pageSize: props.pageSize,

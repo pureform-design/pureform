@@ -185,6 +185,41 @@ describe("DateInput, ready-made", () => {
         expect(onSubmit).not.toHaveBeenCalled();
     });
 
+    it("renders Start date and End date fields when selectionMode is range", async () => {
+        const onConfirm = vi.fn<(value: readonly string[]) => void>();
+        withRegistry(
+            <DateInput
+                locale="en-US"
+                selectionMode="range"
+                defaultValue={["2026-02-10", "2026-02-18"]}
+                onConfirm={onConfirm}
+            />,
+        );
+        await settle();
+        const fields = document.querySelectorAll(
+            `[data-testid="${ids.field}"]`,
+        );
+        const labels = [
+            ...document.querySelectorAll(`[data-testid="${ids.label}"]`),
+        ].map((el) => el.textContent);
+        expect(fields).toHaveLength(2);
+        expect(labels).toEqual(["Start date", "End date"]);
+        expect(segments().map((s) => s.textContent)).toEqual([
+            "02",
+            "10",
+            "2026",
+            "02",
+            "18",
+            "2026",
+        ]);
+        await interact(() => userEvent.click(segments()[4]!));
+        await interact(() => userEvent.keyboard("25"));
+        await interact(() =>
+            userEvent.click(screen.getByRole("button", { name: "OK" })),
+        );
+        expect(onConfirm).toHaveBeenCalledWith(["2026-02-10", "2026-02-25"]);
+    });
+
     it("shows the mode toggle with onModeToggle, and an error instead of the format", async () => {
         const onModeToggle = vi.fn<() => void>();
         withRegistry(

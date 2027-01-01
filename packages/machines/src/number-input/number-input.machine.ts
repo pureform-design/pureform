@@ -150,6 +150,19 @@ function stepNumber(
     return allowOverflow ? rounded : clampNumber(rounded, min, max);
 }
 
+function resolveFormattedDefault(
+    rawDefault: string,
+    locale: string | undefined,
+    formatOptions: Intl.NumberFormatOptions | undefined,
+): string {
+    if (rawDefault === "" || !formatOptions) return rawDefault;
+    const parsed = parseNumber(rawDefault, locale, formatOptions);
+    if (Number.isNaN(parsed)) return rawDefault;
+    const formatted = formatNumber(parsed, locale, formatOptions);
+    const roundTripped = parseNumber(formatted, locale, formatOptions);
+    return roundTripped === parsed ? formatted : rawDefault;
+}
+
 export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     props({ props }) {
         const step = props.step ?? defaultStepFor(props.formatOptions);
@@ -181,8 +194,15 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     },
 
     refs({ prop }) {
+        const value = prop("value");
         return {
-            initialValue: prop("value") ?? prop("defaultValue") ?? "",
+            initialValue:
+                value ??
+                resolveFormattedDefault(
+                    prop("defaultValue") ?? "",
+                    prop("locale"),
+                    prop("formatOptions"),
+                ),
             focusedBeforeSpin: false,
             committedValue: null,
             scrubbedValue: null,
@@ -190,9 +210,14 @@ export const machine: NumberInputMachine = createMachine<NumberInputSchema>({
     },
 
     context({ prop, bindable }) {
+        const formattedDefault = resolveFormattedDefault(
+            prop("defaultValue") ?? "",
+            prop("locale"),
+            prop("formatOptions"),
+        );
         return {
             value: bindable<string>(() => ({
-                defaultValue: prop("defaultValue") ?? "",
+                defaultValue: formattedDefault,
                 value: prop("value"),
                 onChange(next) {
                     const num = parseNumber(

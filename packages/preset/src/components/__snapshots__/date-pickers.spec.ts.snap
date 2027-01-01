@@ -365,6 +365,12 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
       "minWidth": "0px",
       "textStyle": "headlineLarge",
     },
+    "selectedTime": {
+      "color": "var(--components-dateInput-headlineColor, token(colors.onSurfaceVariant))",
+      "flexBasis": "100%",
+      "paddingBlockStart": "token(spacing.1)",
+      "textStyle": "titleMedium",
+    },
     "suffixText": {
       "alignItems": "center",
       "color": {
@@ -458,6 +464,7 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
     "selectedDate",
     "modeToggle",
     "divider",
+    "selectedTime",
     "field",
     "container",
     "leadingIcon",
@@ -706,7 +713,8 @@ exports[`datePicker > compiles to a stable Panda slot recipe 1`] = `
       "display": "flex",
       "flexDirection": "row",
       "flexShrink": "0",
-      "justifyContent": "space-between",
+      "gap": "token(spacing.1)",
+      "justifyContent": "start",
       "minHeight": "var(--components-datePicker-controlHeight, 48px)",
       "paddingInlineEnd": "var(--components-datePicker-calendarPadding, token(spacing.3))",
       "paddingInlineStart": "var(--components-datePicker-calendarPadding, token(spacing.3))",
@@ -827,6 +835,10 @@ exports[`datePicker > compiles to a stable Panda slot recipe 1`] = `
       "flexDirection": "column",
       "maxWidth": "100%",
       "shadowElevation": "level3",
+      "transition": {
+        "_motionReduce": "none",
+        "base": "transform token(springs.spatialDefault.duration) token(springs.spatialDefault.easing)",
+      },
       "width": "var(--components-datePicker-width, 360px)",
       "zIndex": "token(zIndex.dialog)",
     },

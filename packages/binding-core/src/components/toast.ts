@@ -40,6 +40,8 @@ export interface ToasterOptions {
     readonly overlap?: boolean | undefined;
     /** The space between the screen's edges and the toasts. @default 16 */
     readonly offsets?: number | undefined;
+    /** Pause toast timers when the page becomes hidden. @default false */
+    readonly pauseOnPageIdle?: boolean | undefined;
 }
 
 /** The toaster defaults pureform sets over Zag's. */
@@ -50,6 +52,7 @@ export const TOASTER_DEFAULTS = {
     gap: 8,
     overlap: false,
     offsets: 16,
+    pauseOnPageIdle: false,
 } as const satisfies Required<ToasterOptions>;
 
 /** The toaster's options with pureform's defaults, for Zag's `createStore`. */

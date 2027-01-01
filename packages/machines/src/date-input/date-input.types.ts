@@ -123,7 +123,6 @@ export type DateInputProps = {
     readonly translations?: IntlTranslations | undefined;
     readonly locale?: string | undefined;
     readonly timeZone?: string | undefined;
-    readonly startOfWeek?: number | undefined;
     readonly selectionMode?: "single" | "range" | "multiple" | undefined;
     readonly granularity?: DateInputGranularity | undefined;
     readonly hourCycle?: 12 | 24 | undefined;

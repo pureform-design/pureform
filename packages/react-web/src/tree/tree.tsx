@@ -43,6 +43,7 @@ import {
     useMemo,
 } from "react";
 
+import { Checkbox } from "../checkbox";
 import { useControllable } from "../controllable";
 import { ExpandIcon } from "../glyphs";
 import { useIcon } from "../icons";
@@ -69,6 +70,7 @@ interface TreeContextValue {
     readonly scope: ComponentScope<Anatomy>;
     readonly api: TreeViewWebApi;
     readonly sources: ItemInteractionSources;
+    readonly checkable: boolean;
     /** Whether a `Label` names the tree: a label renders before the tree, so it's known by the
      *  time the tree renders. */
     readonly naming: { labelled: boolean };
@@ -131,6 +133,15 @@ function Root(props: TreeRootProps): ReactNode {
         "selectedValue",
         props,
     );
+    const checked = useControllable<"checkedValue", string[]>(
+        "Tree",
+        "checkedValue",
+        props,
+    );
+    const checkable =
+        props.checkedValue !== undefined ||
+        props.defaultCheckedValue !== undefined ||
+        props.onCheckedValueChange !== undefined;
     const sources = useItemInteractionSources();
     const collection = useMemo(
         () => treeView.collection<Node>(treeCollectionOptions(props.items)),
@@ -142,7 +153,11 @@ function Root(props: TreeRootProps): ReactNode {
         dir,
         collection: collection as treeView.TreeCollection<unknown>,
         ...treeMachineProps(props),
-        ...treeControlProps(expanded.machineProps, selected.machineProps),
+        ...treeControlProps(
+            expanded.machineProps,
+            selected.machineProps,
+            checked.machineProps,
+        ),
     });
     const api = connectTreeViewWeb(service, normalizeReactProps);
     useEffect(() => () => endItemInteractions(service.refs), [service.refs]);
@@ -155,7 +170,7 @@ function Root(props: TreeRootProps): ReactNode {
     const naming = { labelled: false };
     const { as, items: _items, ...rest } = omitProps(props, TREE_ROOT_PROPS);
     return (
-        <context.Provider value={{ scope, api, sources, naming }}>
+        <context.Provider value={{ scope, api, sources, checkable, naming }}>
             {scope.render("root", {
                 element: "div",
                 as,
@@ -283,10 +298,14 @@ function Content({ unstyled, ...props }: TreePartProps): ReactNode {
     });
 }
 
-/** A row's text. */
+/** A row's text (or inline rename input while renaming). */
 function Text({ unstyled, ...props }: TreePartProps): ReactNode {
     const { scope, api } = context.use("Text");
     const { ref, branch } = nodeContext.use("Text");
+    const state = api.getNodeState(ref);
+    if (state.renaming) {
+        return <input {...(api.getNodeRenameInputProps(ref) as object)} />;
+    }
     return scope.render("text", {
         element: "span",
         machine: branch
@@ -407,33 +426,67 @@ function Nodes(props: {
     readonly items: readonly Node[];
     readonly slotOf: Slot;
 }): ReactNode {
-    const { api } = context.use("Tree");
+    const { api, checkable } = context.use("Tree");
     const slot = props.slotOf;
     const each = NODE_PARTS.some((part) => slot.each(part));
 
     const content = (
         node: Node,
+        indexPath: number[],
         at: TreeNodeInstance<ReactNode> | undefined,
-    ) => (
-        <>
-            {isPresent(node.leading) ? (
-                <Leading mirror={node.mirrorLeading} {...slot("leading", at)}>
-                    {node.leading}
-                </Leading>
-            ) : null}
-            <Content {...slot("content", at)}>
-                <Text {...slot("text", at)}>{node.label}</Text>
-                {isPresent(node.supportingText) ? (
-                    <SupportingText {...slot("supportingText", at)}>
-                        {node.supportingText}
-                    </SupportingText>
+    ) => {
+        const nodeState = checkable
+            ? api.getNodeState({ node, indexPath })
+            : undefined;
+        return (
+            <>
+                {checkable ? (
+                    <span
+                        style={{ display: "inline-flex", flexShrink: 0 }}
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <Checkbox
+                            aria-label={
+                                typeof node.label === "string"
+                                    ? node.label
+                                    : (node.textValue ?? node.value)
+                            }
+                            checked={
+                                nodeState?.checked === "indeterminate"
+                                    ? "indeterminate"
+                                    : Boolean(nodeState?.checked)
+                            }
+                            disabled={nodeState?.disabled}
+                            onCheckedChange={() =>
+                                api.toggleChecked(node.value)
+                            }
+                        />
+                    </span>
                 ) : null}
-            </Content>
-            {isPresent(node.trailing) ? (
-                <Trailing {...slot("trailing", at)}>{node.trailing}</Trailing>
-            ) : null}
-        </>
-    );
+                {isPresent(node.leading) ? (
+                    <Leading
+                        mirror={node.mirrorLeading}
+                        {...slot("leading", at)}
+                    >
+                        {node.leading}
+                    </Leading>
+                ) : null}
+                <Content {...slot("content", at)}>
+                    <Text {...slot("text", at)}>{node.label}</Text>
+                    {isPresent(node.supportingText) ? (
+                        <SupportingText {...slot("supportingText", at)}>
+                            {node.supportingText}
+                        </SupportingText>
+                    ) : null}
+                </Content>
+                {isPresent(node.trailing) ? (
+                    <Trailing {...slot("trailing", at)}>
+                        {node.trailing}
+                    </Trailing>
+                ) : null}
+            </>
+        );
+    };
 
     const render = (level: readonly Node[], path: readonly number[]) =>
         level.map((node, index) => {
@@ -460,11 +513,16 @@ function Nodes(props: {
                         interactionSource={node.interactionSource}
                         {...slot("node", at)}
                     >
-                        {content(node, at)}
+                        {content(node, indexPath, at)}
                         <Indicator {...slot("indicator", at)} />
                     </BranchControl>
                     <Group {...slot("group", at)}>
-                        {render(node.children ?? [], indexPath)}
+                        {render(
+                            api.collection.getNodeChildren(
+                                node,
+                            ) as readonly Node[],
+                            indexPath,
+                        )}
                     </Group>
                 </Branch>
             ) : (
@@ -475,7 +533,7 @@ function Nodes(props: {
                     interactionSource={node.interactionSource}
                     {...slot("node", at)}
                 >
-                    {content(node, at)}
+                    {content(node, indexPath, at)}
                 </Item>
             );
         });

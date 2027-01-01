@@ -36,6 +36,39 @@ export const splitter: ComponentCase = {
             panes: [...PANES, { id: "extra", content: "Extra" }],
         },
         "free resizing": { anchors: [] },
+        "collapsible pane": {
+            anchors: [],
+            defaultSize: [30, 70],
+            panes: [
+                {
+                    id: "sidebar",
+                    content: "Sidebar",
+                    collapsible: true,
+                    collapsedSize: 0,
+                    minSize: 15,
+                    maxSize: 50,
+                },
+                { id: "main", content: "Main", minSize: 50 },
+            ],
+        },
+        "bounded panes": {
+            anchors: [],
+            defaultSize: [40, 60],
+            panes: [
+                {
+                    id: "nav",
+                    content: "Nav (20–60%)",
+                    minSize: 20,
+                    maxSize: 60,
+                },
+                {
+                    id: "editor",
+                    content: "Editor (40–80%)",
+                    minSize: 40,
+                    maxSize: 80,
+                },
+            ],
+        },
     },
     state: {
         prop: "size",

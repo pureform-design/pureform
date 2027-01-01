@@ -362,6 +362,65 @@ describe("DatePicker", () => {
         expect(selected(11)).toBe("true");
         expect(selected(13)).toBe("false");
     });
+
+    it("preserves range endpoint positions across input and calendar mode switches", async () => {
+        await render(
+            <DatePicker
+                locale="en-US"
+                selectionMode="range"
+                defaultMode="input"
+                allowModeToggle
+                defaultValue={["2026-08-10", "2026-08-20"]}
+            />,
+        );
+        const inputs = () => [
+            ...document.querySelectorAll<HTMLInputElement>("input"),
+        ];
+        expect(inputs()).toHaveLength(6);
+        expect(inputs().map((el) => el.value)).toEqual([
+            "08",
+            "10",
+            "2026",
+            "08",
+            "20",
+            "2026",
+        ]);
+
+        // Clear the start date segments while keeping the end date at index 1.
+        for (const index of [0, 1, 2]) {
+            await interact(() => userEvent.clear(inputs()[index]!));
+        }
+        expect(inputs().map((el) => el.value)).toEqual([
+            "",
+            "",
+            "",
+            "08",
+            "20",
+            "2026",
+        ]);
+
+        // Switch to calendar mode and back to input mode without selecting a day.
+        const toCalendar = document.querySelector<HTMLElement>(
+            '[aria-label="Switch to calendar"]',
+        )!;
+        await interact(() => userEvent.click(toCalendar));
+        await until(() => byTestId("pf-date-picker-mode-toggle"));
+        const toInput = byTestId(
+            "pf-date-picker-mode-toggle",
+        ).querySelector<HTMLElement>("[role=button]")!;
+        await interact(() => userEvent.click(toInput));
+        await until(() => expect(inputs()).toHaveLength(6));
+
+        // End date must stay in the end field, not shift into the start field.
+        expect(inputs().map((el) => el.value)).toEqual([
+            "",
+            "",
+            "",
+            "08",
+            "20",
+            "2026",
+        ]);
+    });
 });
 
 describe("DockedDatePicker", () => {

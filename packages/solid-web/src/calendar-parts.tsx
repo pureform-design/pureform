@@ -101,6 +101,13 @@ export type CalendarCellProps = CalendarPartProps & {
     readonly interactionSource?: MutableInteractionSource | undefined;
     /** The ready-made's slot props, whose `cell` goes on the cell's root. */
     readonly slots?: CalendarSlots | undefined;
+    /** Visible month range when rendering an offset month (`numOfMonths > 1`). */
+    readonly visibleRange?:
+        | {
+              readonly start: datePicker.DateValue;
+              readonly end: datePicker.DateValue;
+          }
+        | undefined;
 } & (
         | { readonly view?: "day" | undefined; readonly value: string }
         | { readonly view: "month" | "year"; readonly value: number }
@@ -120,23 +127,36 @@ export function useDateValue(
         readonly string[],
         { readonly value: readonly string[] }
     >,
+    codec: {
+        readonly parse: (value: string) => datePicker.DateValue;
+        readonly format: (value: datePicker.DateValue) => string;
+    } = { parse: parseDate, format: datePicker.toISO },
 ) {
     const value = useControllable<
         "value",
         readonly string[],
         { readonly value: readonly string[] }
     >(component, "value", props);
+    const parseEntry = (entry: string): datePicker.DateValue | undefined =>
+        entry === "" ? undefined : codec.parse(entry);
     return () => {
         const state = value.machineProps();
         return {
-            value: state.value?.map(parseDate),
-            defaultValue: state.defaultValue?.map(parseDate),
+            value: state.value?.map(parseEntry) as
+                | readonly datePicker.DateValue[]
+                | undefined,
+            defaultValue: state.defaultValue?.map(parseEntry) as
+                | readonly datePicker.DateValue[]
+                | undefined,
             onValueChange: (details: {
-                readonly value: readonly datePicker.DateValue[];
-            }) =>
-                state.onValueChange({
-                    value: details.value.filter(Boolean).map(datePicker.toISO),
-                }),
+                readonly value: readonly (datePicker.DateValue | undefined)[];
+            }) => {
+                const out = details.value.map((entry) =>
+                    entry ? codec.format(entry) : "",
+                );
+                while (out.length > 0 && out[out.length - 1] === "") out.pop();
+                state.onValueChange({ value: out });
+            },
         };
     };
 }
@@ -154,7 +174,10 @@ function useMonthSlide(
     let lastHeight: number | undefined;
     createEffect(
         () =>
-            monthIndex(picker().focusedValue.year, picker().focusedValue.month),
+            monthIndex(
+                picker().visibleRange.start.year,
+                picker().visibleRange.start.month,
+            ),
         (month) => {
             const before = shown;
             shown = month;
@@ -316,7 +339,12 @@ export function calendarParts(
         const state = createMemo(() => {
             const api = picker();
             if (view() === "day")
-                return api.getDayTableCellState({ value: day()! });
+                return api.getDayTableCellState({
+                    value: day()!,
+                    ...(props.visibleRange
+                        ? { visibleRange: props.visibleRange }
+                        : {}),
+                });
             const cell = { value: props.value as number, columns: columns() };
             return view() === "month"
                 ? api.getMonthTableCellState(cell)
@@ -381,9 +409,15 @@ export function calendarParts(
         const cellProps = () => {
             const api = picker();
             if (view() === "day") {
+                const cellArg = {
+                    value: day()!,
+                    ...(props.visibleRange
+                        ? { visibleRange: props.visibleRange }
+                        : {}),
+                };
                 return [
-                    api.getDayTableCellProps({ value: day()! }),
-                    api.getDayTableCellTriggerProps({ value: day()! }),
+                    api.getDayTableCellProps(cellArg),
+                    api.getDayTableCellTriggerProps(cellArg),
                 ] as const;
             }
             const value = { value: props.value as number, columns: columns() };
@@ -416,6 +450,7 @@ export function calendarParts(
                 "value",
                 "children",
                 "slots",
+                "visibleRange",
             ),
             content,
         );
@@ -448,12 +483,20 @@ export function calendarParts(
      *  picker's slot props. */
     function DayCalendar(props: {
         readonly slots?: CalendarSlots | undefined;
+        readonly offset?: number | undefined;
     }): JSX.Element {
         const { picker } = use("DayCalendar");
         // oxlint-disable-next-line solid/reactivity -- the parent's slot props function, passed once and never replaced
         const slots = props.slots;
         const weekdays = slots?.("weekdays");
         const grid = slots?.("grid");
+        const offsetData = createMemo(() =>
+            props.offset
+                ? picker().getOffset({ months: props.offset })
+                : undefined,
+        );
+        const weeks = () => offsetData()?.weeks ?? picker().weeks;
+        const visibleRange = () => offsetData()?.visibleRange;
         return (
             <>
                 <Weekdays {...weekdays}>
@@ -473,7 +516,7 @@ export function calendarParts(
                     </For>
                 </Weekdays>
                 <Grid {...grid}>
-                    <For each={picker().weeks} keyed={false}>
+                    <For each={weeks()} keyed={false}>
                         {(week, index) => {
                             const row = slots?.("week", () => ({ index }));
                             return (
@@ -482,6 +525,7 @@ export function calendarParts(
                                         {(date) => (
                                             <Cell
                                                 value={datePicker.toISO(date())}
+                                                visibleRange={visibleRange()}
                                                 slots={slots}
                                             />
                                         )}

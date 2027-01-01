@@ -21,7 +21,7 @@ import type {
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as numberInput from "@pureform/machines/number-input";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
 
@@ -72,6 +72,7 @@ export interface NumberFieldProps
             | "max"
             | "step"
             | "allowOverflow"
+            | "allowMouseWheel"
             | "spinOnPress"
             | "locale"
             | "formatOptions"
@@ -194,6 +195,9 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
         ...(props.spinOnPress !== undefined
             ? { spinOnPress: props.spinOnPress }
             : {}),
+        ...(props.allowMouseWheel !== undefined
+            ? { allowMouseWheel: props.allowMouseWheel }
+            : {}),
         locale: numberFieldLocale(props),
         formatOptions: props.formatOptions ?? NUMBER_FIELD_FORMAT,
         disabled: props.disabled ?? false,
@@ -208,6 +212,27 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
     const shown = api.value;
     const number = api.valueAsNumber;
     const editable = !api.disabled && !api.readOnly;
+    const inputRef = useRef<unknown>(null);
+    const wheelState = useRef({ focused, editable });
+    wheelState.current = { focused, editable };
+    useEffect(() => {
+        if (!WEB || !props.allowMouseWheel) return;
+        const node = inputRef.current as EventTarget | null;
+        if (!node || typeof node.addEventListener !== "function") return;
+        const onWheel = (event: Event) => {
+            const { focused: isFocused, editable: isEditable } =
+                wheelState.current;
+            if (!isFocused || !isEditable) return;
+            const wheelEvent = event as WheelEvent;
+            service.send({
+                type: "INPUT.WHEEL",
+                deltaY: wheelEvent.deltaY,
+                preventDefault: () => wheelEvent.preventDefault(),
+            });
+        };
+        node.addEventListener("wheel", onWheel, { passive: false });
+        return () => node.removeEventListener("wheel", onWheel);
+    }, [props.allowMouseWheel, service]);
     const invalid = api.invalid || props.error !== undefined;
     const {
         styles: s,
@@ -279,6 +304,7 @@ function NumberFieldImpl(props: NumberFieldProps): ReactNode {
                 {affix("prefixText", props.prefixText)}
                 <v.input.TextInput
                     {...slot.props("input")}
+                    ref={inputRef}
                     keyboardType="decimal-pad"
                     value={shown}
                     onChangeText={slot.on(

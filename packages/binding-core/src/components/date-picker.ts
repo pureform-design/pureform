@@ -29,6 +29,9 @@ export type CalendarView = "day" | "month" | "year";
 /** One date, or a range of two. */
 export type DateSelectionMode = "single" | "range";
 
+/** Whether the modal date picker shows the calendar grid or the text date input. */
+export type DatePickerMode = "calendar" | "input";
+
 /** A calendar cell's place in the selection: the `selection` variant of `calendarCell`. */
 export type CalendarCellSelection =
     | "none"
@@ -348,19 +351,16 @@ export type CalendarCellPart = PartName<typeof calendarCellAnatomy>;
 
 /* Behaviour every picker shares. */
 
-/** What every date picker takes for its dates, besides its own state. Dates are ISO dates. */
-export interface DatePickerBehaviorProps extends Controllable<
+/** What every date picker and date input takes for its dates, besides its own state. Dates are ISO dates. */
+export interface DateValueBehaviorProps extends Controllable<
     "value",
     readonly string[],
     { readonly value: readonly string[] }
 > {
     /** One date, or a range of two. @default "single" @control */
     readonly selectionMode?: DateSelectionMode | undefined;
-    /** The locale the dates and weekdays are written in, and whose week the calendar starts
-     *  on. @default the document's or the platform's */
+    /** The locale the dates are written in. @default the document's or the platform's */
     readonly locale?: string | undefined;
-    /** The first day of the week, 0 for Sunday to 6 for Saturday. @default the locale's @control */
-    readonly firstDayOfWeek?: number | undefined;
     /** The earliest date that can be chosen. */
     readonly min?: string | undefined;
     /** The latest date that can be chosen. */
@@ -379,14 +379,13 @@ export interface DatePickerBehaviorProps extends Controllable<
     readonly name?: string | undefined;
 }
 
-/** The keys of `DatePickerBehaviorProps`, which Root keeps off its element. */
-export const DATE_BEHAVIOR_PROPS = [
+/** The keys of `DateValueBehaviorProps`, which Root keeps off its element. */
+export const DATE_VALUE_BEHAVIOR_PROPS = [
     "value",
     "defaultValue",
     "onValueChange",
     "selectionMode",
     "locale",
-    "firstDayOfWeek",
     "min",
     "max",
     "isDateUnavailable",
@@ -395,6 +394,24 @@ export const DATE_BEHAVIOR_PROPS = [
     "required",
     "invalid",
     "name",
+] as const satisfies readonly (keyof DateValueBehaviorProps)[];
+
+/** What every calendar-backed date picker takes for its dates and calendar grid. */
+export interface DatePickerBehaviorProps extends DateValueBehaviorProps {
+    /** Number of months visible simultaneously. @default 1 @control */
+    readonly numOfMonths?: number | undefined;
+    /** Always render 6 weeks per month so calendar height stays constant. @default false @control */
+    readonly fixedWeeks?: boolean | undefined;
+    /** The first day of the week, 0 for Sunday to 6 for Saturday. @default the locale's @control */
+    readonly firstDayOfWeek?: number | undefined;
+}
+
+/** The keys of `DatePickerBehaviorProps`, which Root keeps off its element. */
+export const DATE_BEHAVIOR_PROPS = [
+    ...DATE_VALUE_BEHAVIOR_PROPS,
+    "numOfMonths",
+    "fixedWeeks",
+    "firstDayOfWeek",
 ] as const satisfies readonly (keyof DatePickerBehaviorProps)[];
 
 /** The locale a picker writes its dates in: its own, else the platform's. */
@@ -441,16 +458,149 @@ export const PICKER_CONTENT_PROPS = [
     "modeToggleLabel",
 ] as const satisfies readonly (keyof PickerContentProps<unknown>)[];
 
+export interface SelectedDateTextOptions {
+    readonly granularity?: "day" | "hour" | "minute" | "second" | undefined;
+    readonly hourCycle?: 12 | 24 | undefined;
+}
+
+const parseIsoTime = (
+    value: string,
+): {
+    readonly hour: number;
+    readonly minute: number;
+    readonly second: number;
+} | null => {
+    const match = /T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value);
+    if (!match) return null;
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    const second = match[3] !== undefined ? Number(match[3]) : 0;
+    if (hour > 23 || minute > 59 || second > 59) return null;
+    return { hour, minute, second };
+};
+
+const formatTimeParts = (
+    timeParts: {
+        readonly hour: number;
+        readonly minute: number;
+        readonly second: number;
+    },
+    locale: string,
+    options?: SelectedDateTextOptions,
+): string => {
+    const timeGranularity = options?.granularity ?? "minute";
+    const timeOptions: Intl.DateTimeFormatOptions = {
+        hour: "numeric",
+        ...(timeGranularity === "minute" || timeGranularity === "second"
+            ? { minute: "2-digit" }
+            : {}),
+        ...(timeGranularity === "second" ? { second: "2-digit" } : {}),
+        ...(options?.hourCycle !== undefined
+            ? { hourCycle: options.hourCycle === 24 ? "h23" : "h12" }
+            : {}),
+    };
+    const date = new Date(
+        Date.UTC(
+            2026,
+            0,
+            1,
+            timeParts.hour,
+            timeParts.minute,
+            timeParts.second,
+        ),
+    );
+    return new Intl.DateTimeFormat(locale, {
+        ...timeOptions,
+        timeZone: "UTC",
+    }).format(date);
+};
+
+const formatSelectedEntry = (
+    value: string,
+    locale: string,
+    dateOptions: Intl.DateTimeFormatOptions,
+    options?: SelectedDateTextOptions,
+): string => {
+    const dateParts = parseIsoDate(value);
+    if (!dateParts) return value;
+    const granularity = options?.granularity;
+    const timeParts = granularity === "day" ? null : parseIsoTime(value);
+    if (!timeParts) {
+        return formatIsoDate(value, locale, dateOptions);
+    }
+    const timeGranularity = granularity ?? "minute";
+    const timeOptions: Intl.DateTimeFormatOptions = {
+        hour: "numeric",
+        ...(timeGranularity === "minute" || timeGranularity === "second"
+            ? { minute: "2-digit" }
+            : {}),
+        ...(timeGranularity === "second" ? { second: "2-digit" } : {}),
+        ...(options?.hourCycle !== undefined
+            ? { hourCycle: options.hourCycle === 24 ? "h23" : "h12" }
+            : {}),
+    };
+    const date = new Date(
+        Date.UTC(
+            dateParts.year,
+            dateParts.month - 1,
+            dateParts.day,
+            timeParts.hour,
+            timeParts.minute,
+            timeParts.second,
+        ),
+    );
+    return new Intl.DateTimeFormat(locale, {
+        ...dateOptions,
+        ...timeOptions,
+        timeZone: "UTC",
+    }).format(date);
+};
+
 /** The header's text for the chosen dates: one date ("Mon, Aug 17"), a range ("Aug 17 – Aug
- *  21"), or nothing. */
+ *  21"), or nothing. When `granularity` includes time and the ISO value carries a time, appends
+ *  the formatted time. */
 export const selectedDateText = (
     value: readonly string[],
     locale: string,
+    options?: SelectedDateTextOptions,
 ): string | undefined => {
-    if (value.length === 0) return undefined;
-    if (value.length === 1) return formatIsoDate(value[0]!, locale);
+    const filled = value.filter(Boolean);
+    if (filled.length === 0) return undefined;
+    if (filled.length === 1) {
+        return formatSelectedEntry(
+            filled[0]!,
+            locale,
+            { weekday: "short", month: "short", day: "numeric" },
+            options,
+        );
+    }
     const short = { month: "short", day: "numeric" } as const;
-    return `${formatIsoDate(value[0]!, locale, short)} – ${formatIsoDate(value[1]!, locale, short)}`;
+    return `${formatSelectedEntry(filled[0]!, locale, short, options)} – ${formatSelectedEntry(filled[1]!, locale, short, options)}`;
+};
+
+/** The header's secondary time text for chosen datetime values: one time ("2:30 PM" / "14:30:45"),
+ *  a range ("2:30 PM – 4:15 PM"), or nothing when `granularity` is `"day"` or no value carries a
+ *  time component. */
+export const selectedTimeText = (
+    value: readonly string[],
+    locale: string,
+    options?: SelectedDateTextOptions,
+): string | undefined => {
+    if (options?.granularity === "day") return undefined;
+    const filled = value.filter(Boolean);
+    if (filled.length === 0) return undefined;
+    const formatted = filled
+        .map((entry) => {
+            const timeParts = parseIsoTime(entry);
+            return timeParts
+                ? formatTimeParts(timeParts, locale, options)
+                : undefined;
+        })
+        .filter((entry): entry is string => entry !== undefined);
+    if (formatted.length === 0) return undefined;
+    return formatted.length === 1
+        ? formatted[0]
+        : `${formatted[0]} – ${formatted[1]}`;
 };
 
 /* The modal date picker. */
@@ -511,12 +661,27 @@ export interface DatePickerContentProps<Node> extends PickerContentProps<Node> {
      *  function `(props) => Node`. `slotProps.trigger.as` also works even when `trigger` is
      *  omitted. */
     readonly trigger?: ReadyMadeTrigger<Node> | undefined;
+    /** Show the header mode-toggle button and switch in-place between the calendar grid and the
+     *  text date input while sharing the same draft value. @default false @control */
+    readonly allowModeToggle?: boolean | undefined;
+    /** Controlled mode (`"calendar"` or `"input"`). */
+    readonly mode?: DatePickerMode | undefined;
+    /** Initial mode when uncontrolled. @default "calendar" @control */
+    readonly defaultMode?: DatePickerMode | undefined;
+    /** Called when the user toggles between `"calendar"` and `"input"`. */
+    readonly onModeChange?:
+        | ((details: { readonly mode: DatePickerMode }) => void)
+        | undefined;
 }
 
 /** The keys of `DatePickerContentProps`. */
 export const DATE_PICKER_CONTENT_PROPS = [
     ...PICKER_CONTENT_PROPS,
     "trigger",
+    "allowModeToggle",
+    "mode",
+    "defaultMode",
+    "onModeChange",
 ] as const satisfies readonly (keyof DatePickerContentProps<unknown>)[];
 
 /* The docked date picker. */
@@ -688,7 +853,13 @@ export interface DateInputVariantProps {
 /** What the date input's Root takes for itself. `value` follows the segments as they're typed
  *  (a complete date, or none); the confirm action calls `onConfirm` with it. */
 export interface DateInputRootOwnProps
-    extends DateInputVariantProps, DatePickerBehaviorProps {
+    extends DateInputVariantProps, DateValueBehaviorProps {
+    /** Segment granularity (`"day"` for date-only, or include time segments). @default "day" @control */
+    readonly granularity?: "day" | "hour" | "minute" | "second" | undefined;
+    /** 12-hour or 24-hour clock when time segments are shown. */
+    readonly hourCycle?: 12 | 24 | undefined;
+    /** Force leading zeros on numeric date/time segments. @default false @control */
+    readonly shouldForceLeadingZeros?: boolean | undefined;
     /** An error message: marks the field invalid and replaces the supporting text. @control */
     readonly error?: string | undefined;
     /** Called with the date when the confirm action is pressed. */
@@ -709,7 +880,10 @@ export const DATE_INPUT_ROOT_PROPS = [
     "prefixText",
     "suffixText",
     "tokens",
-    ...DATE_BEHAVIOR_PROPS,
+    ...DATE_VALUE_BEHAVIOR_PROPS,
+    "granularity",
+    "hourCycle",
+    "shouldForceLeadingZeros",
     "error",
     "onConfirm",
     "onCancel",
@@ -766,8 +940,12 @@ export const DATE_INPUT_CONTENT_PROPS = [
 
 /** The date's format as a locale writes it, for the supporting text: "mm/dd/yyyy" in `en-US`,
  *  "dd/mm/yyyy" in `en-GB`. */
-export const dateFormatHint = (locale: string): string =>
-    new Intl.DateTimeFormat(locale, {
+export const dateFormatHint = (
+    locale: string,
+    granularity?: "day" | "hour" | "minute" | "second",
+    hourCycle?: 12 | 24,
+): string => {
+    const dateHint = new Intl.DateTimeFormat(locale, {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -784,6 +962,19 @@ export const dateFormatHint = (locale: string): string =>
                     : part.value,
         )
         .join("");
+    if (!granularity || granularity === "day") return dateHint;
+    const resolvedHourCycle =
+        hourCycle ??
+        (new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions()
+            .hour12
+            ? 12
+            : 24);
+    const h = resolvedHourCycle === 24 ? "HH" : "hh";
+    const suffix = resolvedHourCycle === 24 ? "" : " aa";
+    if (granularity === "hour") return `${dateHint}, ${h}${suffix}`;
+    if (granularity === "minute") return `${dateHint}, ${h}:mm${suffix}`;
+    return `${dateHint}, ${h}:mm:ss${suffix}`;
+};
 
 /** A date typed in a locale's numeric format ("08/17/2026" in `en-US`) as an ISO date, or `null`
  *  when it isn't a whole, real date. React Native's date input reads its text field with it. */

@@ -215,6 +215,24 @@ describe("DatePicker, ready-made", () => {
         ).toHaveLength(28);
     });
 
+    it("selects days in secondary months without shifting visible months", async () => {
+        withRegistry(
+            <DatePicker
+                locale="en-US"
+                selectionMode="range"
+                numOfMonths={2}
+                defaultValue={["2026-02-10", "2026-02-18"]}
+                defaultOpen
+            />,
+        );
+        await settle();
+        await interact(() => userEvent.click(trigger("2026-03-15")));
+        await interact(() => userEvent.click(trigger("2026-03-20")));
+        expect(byTestId(ids.selectedDate).textContent).toBe("Mar 15 – Mar 20");
+        expect(trigger("2026-02-10")).toBeTruthy();
+        expect(trigger("2026-03-20")).toBeTruthy();
+    });
+
     it.each([
         ["just after local midnight", new Date(2026, 7, 15, 0, 30)],
         ["just before local midnight", new Date(2026, 7, 15, 23, 30)],
@@ -338,6 +356,48 @@ describe("DatePicker, ready-made", () => {
         });
         await interact(() => press(toggle));
         expect(onModeToggle).toHaveBeenCalled();
+    });
+
+    it("toggles between calendar and text input in place when allowModeToggle is set", async () => {
+        const onValueChange =
+            vi.fn<(d: { value: readonly string[] }) => void>();
+        const onModeChange =
+            vi.fn<(d: { mode: "calendar" | "input" }) => void>();
+        withRegistry(
+            <DatePicker
+                locale="en-US"
+                defaultValue={["2026-08-17"]}
+                defaultOpen
+                allowModeToggle
+                onValueChange={onValueChange}
+                onModeChange={onModeChange}
+            />,
+        );
+        await settle();
+        await interact(() =>
+            press(screen.getByRole("button", { name: "Switch to text input" })),
+        );
+        expect(onModeChange).toHaveBeenLastCalledWith({ mode: "input" });
+        const segments = [
+            ...document.querySelectorAll<HTMLElement>(
+                `[data-testid="${testIds.dateInput.segment}"][role="spinbutton"]`,
+            ),
+        ];
+        expect(segments.map((s) => s.textContent)).toEqual([
+            "08",
+            "17",
+            "2026",
+        ]);
+        await interact(() =>
+            press(screen.getByRole("button", { name: "Switch to calendar" })),
+        );
+        expect(onModeChange).toHaveBeenLastCalledWith({ mode: "calendar" });
+        expect(byTestId(ids.grid)).toBeTruthy();
+        await interact(() =>
+            press(screen.getByRole("button", { name: "Switch to text input" })),
+        );
+        await interact(() => press(screen.getByRole("button", { name: "OK" })));
+        expect(onValueChange).toHaveBeenCalledWith({ value: ["2026-08-17"] });
     });
 
     it("highlights the year being shown in the years list, and moves it when another is chosen", async () => {

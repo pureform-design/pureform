@@ -394,6 +394,26 @@ const syncSingleInputValue = (
     );
 };
 
+const monthStartOf = (date: DateValue): DateValue =>
+    startOfMonth(new CalendarDate(date.year, date.month, 1));
+
+export const alignStartValue = (
+    currentStart: DateValue,
+    target: DateValue,
+    numOfMonths: number,
+): DateValue => {
+    const months = Math.max(1, numOfMonths);
+    const start = monthStartOf(currentStart);
+    const end = endOfMonth(start.add({ months: months - 1 }));
+    if (target.compare(start) >= 0 && target.compare(end) <= 0) {
+        return start;
+    }
+    const targetMonth = monthStartOf(target);
+    return target.compare(start) < 0
+        ? targetMonth
+        : targetMonth.subtract({ months: months - 1 });
+};
+
 export const machine = createMachine<DatePickerSchema>({
     props({ props }) {
         return {
@@ -461,6 +481,9 @@ export const machine = createMachine<DatePickerSchema>({
                 defaultValue: defaultFocused,
                 value: prop("focusedValue"),
             })),
+            startValue: bindable<DateValue>(() => ({
+                defaultValue: monthStartOf(defaultFocused),
+            })),
             hoveredValue: bindable<DateValue | null>(() => ({
                 defaultValue: null,
             })),
@@ -480,6 +503,26 @@ export const machine = createMachine<DatePickerSchema>({
         return prop("inline") || prop("open") || prop("defaultOpen")
             ? "open"
             : "closed";
+    },
+
+    watch({ track, context, prop }) {
+        track(
+            () => [
+                prop("numOfMonths") ?? 1,
+                context.get("focusedValue").toString(),
+            ],
+            () => {
+                const current = context.get("startValue");
+                const aligned = alignStartValue(
+                    current,
+                    context.get("focusedValue"),
+                    prop("numOfMonths") ?? 1,
+                );
+                if (aligned.compare(current) !== 0) {
+                    context.set("startValue", aligned);
+                }
+            },
+        );
     },
 
     on: {
@@ -627,6 +670,14 @@ export const machine = createMachine<DatePickerSchema>({
                 const first = context.get("value")[0];
                 if (first) {
                     context.set("focusedValue", first);
+                    context.set(
+                        "startValue",
+                        alignStartValue(
+                            context.get("startValue"),
+                            first,
+                            prop("numOfMonths") ?? 1,
+                        ),
+                    );
                 }
                 prop("onOpenChange")?.({ open: true });
             },
@@ -655,6 +706,14 @@ export const machine = createMachine<DatePickerSchema>({
             setFocusedValue({ context, prop, event }) {
                 if (event.type !== "FOCUS.SET") return;
                 context.set("focusedValue", event.value);
+                context.set(
+                    "startValue",
+                    alignStartValue(
+                        context.get("startValue"),
+                        event.value,
+                        prop("numOfMonths") ?? 1,
+                    ),
+                );
                 prop("onFocusChange")?.({
                     focusedValue: event.value,
                     view: context.get("view"),
@@ -679,6 +738,14 @@ export const machine = createMachine<DatePickerSchema>({
                           ? focused.subtract({ years: 1 })
                           : focused.subtract({ months: 1 });
                 context.set("focusedValue", next);
+                context.set(
+                    "startValue",
+                    view === "day"
+                        ? monthStartOf(
+                              context.get("startValue").subtract({ months: 1 }),
+                          )
+                        : monthStartOf(next),
+                );
                 prop("onFocusChange")?.({
                     focusedValue: next,
                     view: context.get("view"),
@@ -698,6 +765,14 @@ export const machine = createMachine<DatePickerSchema>({
                           ? focused.add({ years: 1 })
                           : focused.add({ months: 1 });
                 context.set("focusedValue", next);
+                context.set(
+                    "startValue",
+                    view === "day"
+                        ? monthStartOf(
+                              context.get("startValue").add({ months: 1 }),
+                          )
+                        : monthStartOf(next),
+                );
                 prop("onFocusChange")?.({
                     focusedValue: next,
                     view: context.get("view"),
@@ -775,6 +850,14 @@ export const machine = createMachine<DatePickerSchema>({
 
                 context.set("value", next);
                 context.set("focusedValue", date);
+                context.set(
+                    "startValue",
+                    alignStartValue(
+                        context.get("startValue"),
+                        date,
+                        prop("numOfMonths") ?? 1,
+                    ),
+                );
                 if (shouldClose) {
                     context.set("hoveredValue", null);
                 }
@@ -860,6 +943,14 @@ export const machine = createMachine<DatePickerSchema>({
                 }
                 context.set("value", prev);
                 context.set("focusedValue", updated);
+                context.set(
+                    "startValue",
+                    alignStartValue(
+                        context.get("startValue"),
+                        updated,
+                        prop("numOfMonths") ?? 1,
+                    ),
+                );
                 syncInputValuesFromDates(
                     context,
                     prop("onInputValueChange"),
@@ -883,6 +974,7 @@ export const machine = createMachine<DatePickerSchema>({
                 const next = focused.set({ month: event.month });
                 const minView = prop("minView") ?? "day";
                 context.set("focusedValue", next);
+                context.set("startValue", monthStartOf(next));
                 if (minView === "month") {
                     const locale = prop("locale") ?? "en-US";
                     const timeZone = prop("timeZone") ?? getLocalTimeZone();
@@ -996,6 +1088,7 @@ export const machine = createMachine<DatePickerSchema>({
                 const next = focused.set({ year: event.year });
                 const minView = prop("minView") ?? "day";
                 context.set("focusedValue", next);
+                context.set("startValue", monthStartOf(next));
                 if (minView === "year") {
                     const locale = prop("locale") ?? "en-US";
                     const timeZone = prop("timeZone") ?? getLocalTimeZone();
@@ -1262,6 +1355,14 @@ export const machine = createMachine<DatePickerSchema>({
                     next.length === prev.length &&
                     next.every((d, i) => prev[i] && d.compare(prev[i]) === 0);
                 context.set("focusedValue", parsed);
+                context.set(
+                    "startValue",
+                    alignStartValue(
+                        context.get("startValue"),
+                        parsed,
+                        prop("numOfMonths") ?? 1,
+                    ),
+                );
                 if (unchanged) {
                     syncSingleInputValue(
                         context,

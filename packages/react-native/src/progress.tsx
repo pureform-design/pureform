@@ -7,7 +7,7 @@ import {
     linearProgressAnatomy,
 } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
-import { progressSelection } from "@pureform/binding-core";
+import { progressRootProps, progressSelection } from "@pureform/binding-core";
 import type {
     CircularProgressPart,
     LinearProgressPart,
@@ -19,6 +19,7 @@ import { useMotionTimeline } from "@pureform/rn-adapter/animated";
 import { useReducedMotion } from "@pureform/rn-adapter/react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { View } from "react-native";
 import type { LayoutChangeEvent, ViewProps } from "react-native";
 
 import { useCircularProgressMotion } from "./circular-progress-motion";
@@ -86,12 +87,12 @@ export interface CircularProgressProps
 }
 
 const valueProps = (
-    props: ProgressValueProps & { readonly "aria-label"?: string | undefined },
+    props: ProgressValueProps & {
+        readonly indeterminate?: boolean | undefined;
+        readonly "aria-label"?: string | undefined;
+    },
 ) => ({
-    role: "progressbar" as const,
-    ...(props.value == null ? {} : { "aria-valuenow": props.value }),
-    "aria-valuemin": props.min ?? 0,
-    "aria-valuemax": props.max ?? 100,
+    ...progressRootProps(props),
     ...(props["aria-label"] === undefined
         ? {}
         : { "aria-label": props["aria-label"] }),
@@ -304,8 +305,11 @@ function CircularProgressImpl(props: CircularProgressProps): ReactNode {
     const id = (part: CircularProgressPart) =>
         testIdOf(circularProgressAnatomy, part, props.testId);
     const slot = nativeSlots(props);
-    // SVG draws the band itself, rather than trying to mask a rotating native border View.
-    // Keep the arc hosts (IDs/props) and their color customization in both rendering paths.
+    const rtl = useDirection() === "rtl";
+    const sign = rtl ? -1 : 1;
+    // Wavy SVG mode renders a static full-circle `wavyRing` inside a counter-rotated View clipped
+    // by the rotating half-plane inside `endArc`/`startArc`, keeping all animation on the native
+    // driver without rebuilding SVG paths per frame.
     const half = (
         part: "endHalf" | "startHalf",
         arc: "endArc" | "startArc",
@@ -313,15 +317,36 @@ function CircularProgressImpl(props: CircularProgressProps): ReactNode {
         const Half = v[part];
         const Arc = v[arc];
         const drawing = selected.drawings[part];
-        const svg = engine.Drawing && drawing;
+        const svg = !!(engine.Drawing && drawing);
+        const side = (part === "endHalf") !== rtl ? "right" : "left";
+        const rawRotate = (
+            selected.styles[arc]?.transform as
+                | { rotate?: unknown }[]
+                | undefined
+        )?.find((step) => step.rotate !== undefined)?.rotate;
+        const turn =
+            typeof rawRotate === "number"
+                ? rawRotate
+                : Number.parseFloat(String(rawRotate ?? 0));
+        const wedge = turn - sign * (part === "endHalf" ? 45 : 225);
         const arcStyle = slot.style(
             arc,
-            svg ? { ...s[arc], borderWidth: 0, transform: [] } : s[arc],
+            svg
+                ? {
+                      ...s[arc],
+                      borderWidth: 0,
+                      borderRadius: 0,
+                      transform: motion.styles[arc]?.transform ?? [
+                          { rotate: `${wedge}deg` },
+                      ],
+                  }
+                : s[arc],
         );
         const color = slot.style(
             arc,
             selected.styles[arc] ?? {},
         ).borderTopColor;
+        const CounterView = motion.View;
         return (
             <Half.View
                 {...slot.props(part)}
@@ -334,14 +359,39 @@ function CircularProgressImpl(props: CircularProgressProps): ReactNode {
                     testID={id(arc)}
                 >
                     {svg && engine.Drawing ? (
-                        <engine.Drawing
-                            drawing={{
-                                ...drawing,
-                                ...(typeof color === "string"
-                                    ? { fill: color }
-                                    : {}),
+                        <View
+                            style={{
+                                position: "absolute",
+                                top: 0,
+                                bottom: 0,
+                                [side]: 0,
+                                width: "50%",
+                                overflow: "hidden",
                             }}
-                        />
+                        >
+                            <CounterView
+                                style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    bottom: 0,
+                                    [side]: 0,
+                                    width: "200%",
+                                    transform: motion.counters[part]
+                                        ?.transform ?? [
+                                        { rotate: `${-wedge}deg` },
+                                    ],
+                                }}
+                            >
+                                <engine.Drawing
+                                    drawing={{
+                                        ...drawing,
+                                        ...(typeof color === "string"
+                                            ? { fill: color }
+                                            : {}),
+                                    }}
+                                />
+                            </CounterView>
+                        </View>
                     ) : null}
                 </Arc.View>
             </Half.View>

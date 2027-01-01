@@ -49,7 +49,11 @@ export function useCircularProgressMotion(
     engine: MotionEngine,
     selection: Record<string, unknown>,
     selected: Selected,
-): { View: MotionEngine["View"]; styles: MotionStyles } {
+): {
+    View: MotionEngine["View"];
+    styles: MotionStyles;
+    counters: Partial<Record<"endHalf" | "startHalf", Record<string, unknown>>>;
+} {
     const provider = usePureform();
     // An app's `defaults` is often a new object each render, with the same content.
     const providerDefaults = useStableSelection(
@@ -59,10 +63,6 @@ export function useCircularProgressMotion(
         ? providerDefaults
         : undefined;
     const factory = useStyleFactory("circularProgress");
-    // The sampling below fills the factory's cache of selections with instance tokens past its
-    // limit, which starts it again and hands back a new `selected` for the same selection. The
-    // styles are kept while they're the same by value, so that doesn't build the samples again.
-    const restStyles = useStableSelection(selected.styles);
     const reduced = useReducedMotion();
     const rtl = useDirection() === "rtl";
     // Kept while it's the same by value: a slowed copy (`timeScale`) is a new object each time.
@@ -72,42 +72,40 @@ export function useCircularProgressMotion(
         ? (stableAnimation as typeof rootAnimation)
         : undefined;
     const enabled = !!animation && !reduced;
-    // A wavy drawing is a path, not a border arc. Until a drawing can consume the shared
-    // clock, keep its documented spinning half-circle fallback rather than letting gaps drift.
-    const wavy = !!selected.drawings.endHalf?.shape;
+    // Wavy SVG mode clips a static full-circle `wavyRing` with counter-rotated half-plane Views
+    // on the same clock, so `endArc`/`startArc` rotate by the wedge angle instead of the border-arc
+    // angle and their inner wave canvases counter-rotate to stay fixed in the root's frame.
+    const wavySvg = !!(engine.Drawing && selected.drawings.endHalf?.shape);
     const useTimeline = engine.useTimeline ?? useMotionTimeline;
     const timeline = useTimeline({
         cycle: { duration: animation?.duration ?? 0, easing: LINEAR, enabled },
     });
     // Native graph nodes are kept until geometry or preset timing changes.
-    const styles = useMemo(() => {
-        if (!enabled || !animation) return {};
+    const { styles, counters } = useMemo(() => {
+        if (!enabled || !animation) return { styles: {}, counters: {} };
         const base = withDefaults(defaults, selection as never) as Record<
             string,
             unknown
         >;
         const tokens = base.tokens as Record<string, unknown> | undefined;
+        const sign = rtl ? -1 : 1;
         const samples: { offset: number; styles: Record<string, Style> }[] =
             Array.from({ length: STEPS + 1 }, (_, i) => {
                 const offset = i / STEPS;
                 const frame = frameAt(animation, offset);
-                const slots = wavy
-                    ? undefined
-                    : factory({
-                          ...base,
-                          indeterminate: false,
-                          rtl,
-                          reducedMotion: true,
-                          tokens: { ...tokens, value: frame.value },
-                      } as never);
-                const geometry = slots
-                    ? Object.fromEntries(
-                          Object.entries(slots).map(([part, slot]) => [
-                              part,
-                              slot.style,
-                          ]),
-                      )
-                    : restStyles;
+                const slots = factory({
+                    ...base,
+                    indeterminate: false,
+                    rtl,
+                    reducedMotion: true,
+                    tokens: { ...tokens, value: frame.value },
+                } as never);
+                const geometry = Object.fromEntries(
+                    Object.entries(slots).map(([part, slot]) => [
+                        part,
+                        slot.style,
+                    ]),
+                );
                 return {
                     offset,
                     styles: {
@@ -142,7 +140,13 @@ export function useCircularProgressMotion(
                 motion.opacity = value((styles) =>
                     number(styles[part]!.opacity),
                 );
-            if (Array.isArray(style.transform))
+            if (Array.isArray(style.transform)) {
+                const wedgeOffset =
+                    wavySvg && part === "endArc"
+                        ? sign * 45
+                        : wavySvg && part === "startArc"
+                          ? sign * 225
+                          : 0;
                 motion.transform = style.transform.map((step, index) =>
                     Object.fromEntries(
                         Object.entries(step).map(([key]) => [
@@ -156,15 +160,43 @@ export function useCircularProgressMotion(
                                                 unknown
                                             >[]
                                         )[index]![key],
-                                    ),
+                                    ) - (key === "rotate" ? wedgeOffset : 0),
                                 key.startsWith("rotate") ? "deg" : undefined,
                             ),
                         ]),
                     ),
                 );
+            }
             if (Object.keys(motion).length) result[part] = motion;
         }
-        return result;
+        const waveCounters: Partial<
+            Record<"endHalf" | "startHalf", Record<string, unknown>>
+        > = {};
+        if (wavySvg) {
+            const counter = (arc: "endArc" | "startArc", offset: number) => ({
+                transform: [
+                    {
+                        rotate: value(
+                            (styles) =>
+                                -(
+                                    number(
+                                        (
+                                            styles[arc]!.transform as Record<
+                                                string,
+                                                unknown
+                                            >[]
+                                        )[0]!.rotate,
+                                    ) - offset
+                                ),
+                            "deg",
+                        ),
+                    },
+                ],
+            });
+            waveCounters.endHalf = counter("endArc", sign * 45);
+            waveCounters.startHalf = counter("startArc", sign * 225);
+        }
+        return { styles: result, counters: waveCounters };
     }, [
         animation,
         enabled,
@@ -172,9 +204,8 @@ export function useCircularProgressMotion(
         defaults,
         selection,
         rtl,
-        restStyles,
         timeline,
-        wavy,
+        wavySvg,
     ]);
-    return { View: timeline.View, styles };
+    return { View: timeline.View, styles, counters };
 }

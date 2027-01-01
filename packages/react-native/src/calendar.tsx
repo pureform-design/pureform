@@ -166,7 +166,7 @@ export const gridSlide = (
 /** What the day grid takes. */
 export interface DayGridProps extends Pick<
     DatePickerBehaviorProps,
-    "min" | "max" | "isDateUnavailable" | "disabled"
+    "min" | "max" | "isDateUnavailable" | "disabled" | "fixedWeeks"
 > {
     readonly slots: CalendarSlots<DaySlot>;
     /** The month shown, as an ISO date in it. */
@@ -304,69 +304,73 @@ export function DayGrid(props: DayGridProps): ReactNode {
                     style={slot.style("grid", s.grid)}
                     testID={id("grid")}
                 >
-                    {monthWeeks(shown, props.firstDay).map((week, index) => (
-                        <v.week.View
-                            {...slot.props(
-                                "week",
-                                eachWeek ? { index } : undefined,
-                            )}
-                            key={week[0]}
-                            role="row"
-                            style={slot.style(
-                                "week",
-                                s.week,
-                                eachWeek ? { index } : undefined,
-                            )}
-                            testID={id("week")}
-                        >
-                            {week.map((day) => {
-                                const outside =
-                                    parseIsoDate(day)!.month !== shown.month;
-                                const selection = outside
-                                    ? "none"
-                                    : calendarCellSelection(
-                                          day,
-                                          props.selected,
-                                          props.mode,
-                                      );
-                                const disabled =
-                                    !!props.disabled ||
-                                    !isSelectableDate(day, props);
-                                return (
-                                    <CalendarCell
-                                        key={day}
-                                        view="day"
-                                        selection={selection}
-                                        today={day === today}
-                                        outside={outside}
-                                        disabled={disabled}
-                                        owner={slot}
-                                        instance={
-                                            eachCell
-                                                ? {
-                                                      view: "day",
-                                                      value: day,
-                                                      selected:
-                                                          selection !== "none",
-                                                      today: day === today,
-                                                      outside,
-                                                      disabled,
-                                                  }
-                                                : undefined
-                                        }
-                                        label={formatIsoDate(
-                                            day,
-                                            props.locale,
-                                            LONG_DATE,
-                                        )}
-                                        onPress={() => props.onChoose(day)}
-                                    >
-                                        {String(parseIsoDate(day)!.day)}
-                                    </CalendarCell>
-                                );
-                            })}
-                        </v.week.View>
-                    ))}
+                    {monthWeeks(shown, props.firstDay, props.fixedWeeks).map(
+                        (week, index) => (
+                            <v.week.View
+                                {...slot.props(
+                                    "week",
+                                    eachWeek ? { index } : undefined,
+                                )}
+                                key={week[0]}
+                                role="row"
+                                style={slot.style(
+                                    "week",
+                                    s.week,
+                                    eachWeek ? { index } : undefined,
+                                )}
+                                testID={id("week")}
+                            >
+                                {week.map((day) => {
+                                    const outside =
+                                        parseIsoDate(day)!.month !==
+                                        shown.month;
+                                    const selection = outside
+                                        ? "none"
+                                        : calendarCellSelection(
+                                              day,
+                                              props.selected,
+                                              props.mode,
+                                          );
+                                    const disabled =
+                                        !!props.disabled ||
+                                        !isSelectableDate(day, props);
+                                    return (
+                                        <CalendarCell
+                                            key={day}
+                                            view="day"
+                                            selection={selection}
+                                            today={day === today}
+                                            outside={outside}
+                                            disabled={disabled}
+                                            owner={slot}
+                                            instance={
+                                                eachCell
+                                                    ? {
+                                                          view: "day",
+                                                          value: day,
+                                                          selected:
+                                                              selection !==
+                                                              "none",
+                                                          today: day === today,
+                                                          outside,
+                                                          disabled,
+                                                      }
+                                                    : undefined
+                                            }
+                                            label={formatIsoDate(
+                                                day,
+                                                props.locale,
+                                                LONG_DATE,
+                                            )}
+                                            onPress={() => props.onChoose(day)}
+                                        >
+                                            {String(parseIsoDate(day)!.day)}
+                                        </CalendarCell>
+                                    );
+                                })}
+                            </v.week.View>
+                        ),
+                    )}
                 </v.grid.View>
             </MonthSlide>
         </>

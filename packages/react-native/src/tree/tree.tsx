@@ -17,10 +17,11 @@ import type {
 } from "@pureform/binding-core";
 import { useMachine } from "@pureform/fsm-react-native";
 import * as treeView from "@pureform/machines/tree-view";
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Platform, Text } from "react-native";
+import { Platform, Text, TextInput, View } from "react-native";
 
+import { Checkbox } from "../checkbox/checkbox";
 import { Expanding } from "../expand";
 import { iconParts } from "../icon-style";
 import { useIcon } from "../icons";
@@ -73,6 +74,16 @@ interface TreeState {
     readonly props: TreeProps;
     readonly expanded: readonly string[];
     readonly selected: readonly string[];
+    readonly checkable: boolean;
+    readonly getChecked: (
+        node: Node,
+        indexPath: number[],
+    ) => boolean | "indeterminate";
+    readonly toggleChecked: (value: string) => void;
+    readonly getChildren: (node: Node) => readonly Node[];
+    readonly renamingValue: string | null;
+    readonly submitRename: (value: string, label: string) => void;
+    readonly cancelRename: () => void;
     readonly press: (value: string, branch: boolean) => void;
     /** On the web, the row that takes Tab. */
     readonly tabStop: string | undefined;
@@ -143,6 +154,7 @@ function TreeExpandIcon(): ReactNode {
 
 function Row(props: {
     readonly node: Node;
+    readonly indexPath: number[];
     readonly level: number;
     /** Its place among its siblings, from 1, and how many they are. */
     readonly position: number;
@@ -150,11 +162,19 @@ function Row(props: {
     readonly tree: TreeState;
 }): ReactNode {
     const nativeSlots = useNativeSlotReader("tree");
-    const { node, tree } = props;
+    const { node, indexPath, tree } = props;
     const branch = isTreeBranch(node);
     const expanded = branch && tree.expanded.includes(node.value);
     const selectedNode = tree.selected.includes(node.value);
     const disabled = !!node.disabled;
+    const renaming = tree.renamingValue === node.value;
+    const initialLabel =
+        node.textValue ??
+        (typeof node.label === "string" ? node.label : node.value);
+    const [renameDraft, setRenameDraft] = useState(initialLabel);
+    useEffect(() => {
+        if (renaming) setRenameDraft(initialLabel);
+    }, [renaming, initialLabel]);
     const indication = useSurfaceIndication(INDICATION!, {
         indication: tree.props.indication,
         interactionSource: node.interactionSource,
@@ -218,21 +238,38 @@ function Row(props: {
             if (event.target === event.currentTarget) onBlur?.(event as never);
         },
     };
-    const row = (
+    const treeItemWebProps = {
+        ...focusable,
+        // Enter and Space on the treeitem press its row.
+        onKeyDown: (event: {
+            target: unknown;
+            currentTarget: unknown;
+            nativeEvent: { key: string };
+            preventDefault?(): void;
+        }) => {
+            if (event.target !== event.currentTarget || disabled) return;
+            const { key } = event.nativeEvent;
+            if (key !== "Enter" && key !== " ") return;
+            event.preventDefault?.();
+            press();
+        },
+    } as object;
+    const innerPressable = web && (branch || tree.checkable);
+    const checkboxLabel =
+        typeof node.label === "string"
+            ? node.label
+            : (node.textValue ?? node.value);
+    const pressableRow = (
         <v.node.Pressable
             {...slot.props("node")}
-            {...(web && branch ? pointer : indication.handlers)}
+            {...(innerPressable ? pointer : indication.handlers)}
             {...(web
-                ? branch
+                ? innerPressable
                     ? {
                           // Plain inside its treeitem, out of the tab order: focus arriving
                           // by a press moves on to the treeitem.
                           tabIndex: -1,
-                          onFocus: (event: {
-                              currentTarget: {
-                                  parentElement?: Focusable | null;
-                              };
-                          }) => event.currentTarget.parentElement?.focus(),
+                          onFocus: () => tree.rows.get(node.value)?.focus(),
                       }
                     : focusable
                 : nativeTreeRow(
@@ -244,20 +281,32 @@ function Row(props: {
             onPress={slot.on("node", "onPress", press)}
             // React Native Web presses a tree item on Enter only; Space acts too, as the web's
             // tree.
-            {...(web && !branch
+            {...(web && !innerPressable
                 ? ({
                       onKeyDown: (event: {
+                          target: unknown;
+                          currentTarget: unknown;
                           nativeEvent: { key: string };
                           preventDefault?(): void;
                       }) => {
-                          if (event.nativeEvent.key !== " " || disabled) return;
+                          if (
+                              event.target !== event.currentTarget ||
+                              event.nativeEvent.key !== " " ||
+                              disabled
+                          )
+                              return;
                           event.preventDefault?.();
                           press();
                       },
                   } as object)
                 : {})}
             disabled={disabled}
-            style={slot.style("node", withUnselectable(s.node))}
+            style={slot.style(
+                "node",
+                withUnselectable(
+                    tree.checkable ? { ...s.node, flex: 1 } : s.node,
+                ),
+            )}
             testID={id("node")}
         >
             {icon("leading", node.leading)}
@@ -266,15 +315,42 @@ function Row(props: {
                 style={slot.style("content", s.content)}
                 testID={id("content")}
             >
-                <v.text.Text
-                    {...slot.props("text")}
-                    nativeID={textId}
-                    selectable={false}
-                    style={slot.style("text", s.text)}
-                    testID={id("text")}
-                >
-                    {node.label}
-                </v.text.Text>
+                {renaming ? (
+                    <TextInput
+                        autoFocus
+                        value={renameDraft}
+                        onChangeText={setRenameDraft}
+                        onSubmitEditing={() => {
+                            tree.submitRename(node.value, renameDraft);
+                            queueMicrotask(() =>
+                                tree.rows.get(node.value)?.focus(),
+                            );
+                        }}
+                        onBlur={() =>
+                            tree.submitRename(node.value, renameDraft)
+                        }
+                        onKeyPress={(event) => {
+                            if (event.nativeEvent.key === "Escape") {
+                                tree.cancelRename();
+                                queueMicrotask(() =>
+                                    tree.rows.get(node.value)?.focus(),
+                                );
+                            }
+                        }}
+                        style={slot.style("text", s.text)}
+                        testID={id("text")}
+                    />
+                ) : (
+                    <v.text.Text
+                        {...slot.props("text")}
+                        nativeID={textId}
+                        selectable={false}
+                        style={slot.style("text", s.text)}
+                        testID={id("text")}
+                    >
+                        {node.label}
+                    </v.text.Text>
+                )}
                 {isPresent(node.supportingText) ? (
                     <v.supportingText.Text
                         {...slot.props("supportingText")}
@@ -306,29 +382,36 @@ function Row(props: {
             {indication.layer(selected)}
         </v.node.Pressable>
     );
+    const row = tree.checkable ? (
+        <View
+            {...(web && !branch ? treeItemWebProps : {})}
+            style={{ flexDirection: "row", alignItems: "center" }}
+        >
+            <View
+                style={{ flexShrink: 0 }}
+                {...(web
+                    ? ({
+                          onFocus: () => tree.focused(node.value),
+                      } as object)
+                    : {})}
+            >
+                <Checkbox
+                    aria-label={checkboxLabel}
+                    checked={tree.getChecked(node, indexPath)}
+                    disabled={disabled}
+                    onCheckedChange={() => tree.toggleChecked(node.value)}
+                />
+            </View>
+            {pressableRow}
+        </View>
+    ) : (
+        pressableRow
+    );
     if (!branch) return row;
     return (
         <v.branch.View
             {...slot.props("branch")}
-            {...(web
-                ? ({
-                      ...focusable,
-                      // Enter and Space on the treeitem press its row.
-                      onKeyDown: (event: {
-                          target: unknown;
-                          currentTarget: unknown;
-                          nativeEvent: { key: string };
-                          preventDefault?(): void;
-                      }) => {
-                          if (event.target !== event.currentTarget || disabled)
-                              return;
-                          const { key } = event.nativeEvent;
-                          if (key !== "Enter" && key !== " ") return;
-                          event.preventDefault?.();
-                          press();
-                      },
-                  } as object)
-                : {})}
+            {...(web ? treeItemWebProps : {})}
             style={slot.style("branch", s.branch)}
             testID={id("branch")}
         >
@@ -340,10 +423,11 @@ function Row(props: {
                     role="group"
                     testID={id("group")}
                 >
-                    {(node.children ?? []).map((child, index, all) => (
+                    {tree.getChildren(node).map((child, index, all) => (
                         <Row
                             key={child.value}
                             node={child}
+                            indexPath={[...indexPath, index]}
                             level={props.level + 1}
                             position={index + 1}
                             count={all.length}
@@ -378,6 +462,10 @@ function TreeImpl(props: TreeProps): ReactNode {
             }),
         [props.items],
     );
+    const checkable =
+        props.checkedValue !== undefined ||
+        props.defaultCheckedValue !== undefined ||
+        props.onCheckedValueChange !== undefined;
     const service = useMachine(treeView.machine, {
         id: generatedId,
         dir,
@@ -396,6 +484,30 @@ function TreeImpl(props: TreeProps): ReactNode {
         ...(props.defaultSelectedValue !== undefined
             ? { defaultSelectedValue: [...props.defaultSelectedValue] }
             : {}),
+        ...(props.checkedValue !== undefined
+            ? { checkedValue: [...props.checkedValue] }
+            : {}),
+        ...(props.defaultCheckedValue !== undefined
+            ? { defaultCheckedValue: [...props.defaultCheckedValue] }
+            : {}),
+        ...(props.canRename !== undefined
+            ? {
+                  canRename:
+                      typeof props.canRename === "boolean"
+                          ? () => props.canRename as boolean
+                          : (props.canRename as (
+                                node: Node,
+                                indexPath: number[],
+                            ) => boolean),
+              }
+            : {}),
+        ...(props.loadChildren
+            ? { loadChildren: props.loadChildren as never }
+            : {}),
+        ...(props.onRenameStart ? { onRenameStart: props.onRenameStart } : {}),
+        ...(props.onRenameComplete
+            ? { onRenameComplete: props.onRenameComplete }
+            : {}),
         onExpandedChange: (details) =>
             props.onExpandedValueChange?.({
                 expandedValue: details.expandedValue,
@@ -403,6 +515,10 @@ function TreeImpl(props: TreeProps): ReactNode {
         onSelectionChange: (details) =>
             props.onSelectedValueChange?.({
                 selectedValue: details.selectedValue,
+            }),
+        onCheckedChange: (details) =>
+            props.onCheckedValueChange?.({
+                checkedValue: details.checkedValue,
             }),
     });
     const api = treeView.connect(service);
@@ -424,7 +540,12 @@ function TreeImpl(props: TreeProps): ReactNode {
         pendingFocus.current = false;
         row.focus();
     }, [focusedValue, expanded, rows]);
-    const visible = collection.getVisibleNodes(expanded);
+    const effectiveCollection = collection.withLoadedChildren(
+        service.context.get("loadedChildren") as Readonly<
+            Record<string, Node[]>
+        >,
+    );
+    const visible = effectiveCollection.getVisibleNodes(expanded);
     const isShown = (value: string | undefined) =>
         value !== undefined && visible.some((row) => row.value === value);
     const tabStop = isShown(focusedValue)
@@ -438,6 +559,14 @@ function TreeImpl(props: TreeProps): ReactNode {
         props,
         expanded,
         selected,
+        checkable,
+        getChecked: (node, indexPath) =>
+            api.getNodeState({ node, indexPath }).checked,
+        toggleChecked: (value) => api.toggleChecked(value),
+        getChildren: (node) => effectiveCollection.getNodeChildren(node),
+        renamingValue: api.renamingValue,
+        submitRename: (value, label) => api.submitRenaming(value, label),
+        cancelRename: () => api.cancelRenaming(),
         press: (value, isBranch) =>
             service.send({
                 type: "NODE.CLICK",
@@ -458,6 +587,7 @@ function TreeImpl(props: TreeProps): ReactNode {
         };
         preventDefault(): void;
     }) => {
+        if (api.renamingValue !== null) return;
         const { key } = event.nativeEvent;
         if (
             event.nativeEvent.altKey ||
@@ -504,6 +634,11 @@ function TreeImpl(props: TreeProps): ReactNode {
             });
             return;
         }
+        if (key === "F2") {
+            event.preventDefault();
+            service.send({ type: "NODE.START_RENAME", value: focusedValue });
+            return;
+        }
         if (key.length === 1 && key !== " ") {
             handled();
             service.send({ type: "NODE.TYPEAHEAD", key });
@@ -538,6 +673,7 @@ function TreeImpl(props: TreeProps): ReactNode {
                     <Row
                         key={node.value}
                         node={node}
+                        indexPath={[index]}
                         level={1}
                         position={index + 1}
                         count={all.length}

@@ -519,9 +519,9 @@ describe.each([animatedSvg, reanimatedSvg])(
                 Math.hypot(p[i * 2]! - 32, p[i * 2 + 1]! - 32);
             expect(radius(ltr, 2)).toBeCloseTo(32, 1);
             expect(radius(ltr, 6)).toBeCloseTo(26, 1);
-            // 73 outer points, then 73 inner points in reverse: both edges are waves, 6px apart.
-            expect(radius(ltr, 2) - radius(ltr, 143)).toBeCloseTo(6, 1);
-            expect(radius(ltr, 6) - radius(ltr, 139)).toBeCloseTo(6, 1);
+            // 72 outer points, then 72 inner points in the same order: both edges are waves, 6px apart.
+            expect(radius(ltr, 2) - radius(ltr, 74)).toBeCloseTo(6, 1);
+            expect(radius(ltr, 6) - radius(ltr, 78)).toBeCloseTo(6, 1);
             for (let i = 0; i < ltr.length; i += 2) {
                 expect(ltr[i]! + rtl[i]!).toBeCloseTo(64, 1);
                 expect(ltr[i + 1]).toBeCloseTo(rtl[i + 1]!, 1);
@@ -583,19 +583,141 @@ describe.each([animatedSvg, reanimatedSvg])(
                 getComputedStyle(byTestId("wave-end-arc")).borderTopWidth,
             ).toBe("0px");
             expect(has("wave-track")).toBe(false);
-            const points = wavePoints("wave");
-            // 30 in [20, 60] is 25%, so the last outer point is at the quarter turn.
-            expect(points[144]).toBeCloseTo(48, 1);
-            expect(points[145]).toBeCloseTo(24, 1);
+            const angleOf = (el: Element) => {
+                const m = new DOMMatrix(getComputedStyle(el).transform);
+                return (Math.atan2(m.b, m.a) * 180) / Math.PI;
+            };
+            const counterOf = (part: "end-arc" | "start-arc") =>
+                byTestId(`wave-${part}`).firstElementChild!.firstElementChild!;
+            // 30 in [20, 60] is 25% (90° sweep): endArc clips at -90° and counter-rotates +90°, startArc is hidden.
+            expect(angleOf(byTestId("wave-end-arc"))).toBeCloseTo(-90, 1);
+            expect(angleOf(counterOf("end-arc"))).toBeCloseTo(90, 1);
+            expect(getComputedStyle(byTestId("wave-start-arc")).opacity).toBe(
+                "0",
+            );
             await progress.set(50);
             await settle(100);
-            const updated = wavePoints("wave");
-            expect(updated[144]).toBeCloseTo(3, 1);
-            expect(updated[145]).toBeCloseTo(24, 1);
+            // 50 in [20, 60] is 75% (270° sweep): endArc is full (0°), startArc clips at -90° and counter-rotates +90°.
+            expect(angleOf(byTestId("wave-end-arc"))).toBeCloseTo(0, 1);
+            expect(angleOf(counterOf("end-arc"))).toBeCloseTo(0, 1);
+            expect(getComputedStyle(byTestId("wave-start-arc")).opacity).toBe(
+                "1",
+            );
+            expect(angleOf(byTestId("wave-start-arc"))).toBeCloseTo(-90, 1);
+            expect(angleOf(counterOf("start-arc"))).toBeCloseTo(90, 1);
             await progress.set(0);
             await settle(100);
-            expect(wavePoints("wave")[144]).toBe(24);
+            // Clamped to 0%: endArc rotates to ±180° (0° visible wedge) and startArc is hidden.
+            expect(Math.abs(angleOf(byTestId("wave-end-arc")))).toBeCloseTo(
+                180,
+                1,
+            );
+            expect(Math.abs(angleOf(counterOf("end-arc")))).toBeCloseTo(180, 1);
+            expect(getComputedStyle(byTestId("wave-start-arc")).opacity).toBe(
+                "0",
+            );
         });
+
+        it.each(["ltr", "rtl"] as const)(
+            "animates the wavy indeterminate sweep on the single cycle clock (%s)",
+            async (dir) => {
+                const clocks: Animated.Value[] = [];
+                const timing = Animated.timing;
+                const spy = vi
+                    .spyOn(Animated, "timing")
+                    .mockImplementation((value, config) => {
+                        if (config.duration !== 6000)
+                            return timing(value, config);
+                        clocks.push(value as Animated.Value);
+                        return {
+                            start() {},
+                            stop() {},
+                            reset() {},
+                            _isUsingNativeDriver: () => false,
+                        } as Animated.CompositeAnimation;
+                    });
+                const reference = outside(10);
+                try {
+                    await mount(
+                        <PureformProvider
+                            registry={registry}
+                            engine={engine}
+                            dir={dir}
+                            motion="full"
+                            timeScale={2}
+                            defaults={{
+                                circularProgress: {
+                                    tokens: { rotationDuration: 1500 },
+                                },
+                            }}
+                        >
+                            <CircularProgress testId="live" shape="wavy" />
+                            <reference.Holder>
+                                {(value) => (
+                                    <PureformProvider motion="reduce">
+                                        <CircularProgress
+                                            testId="reference"
+                                            shape="wavy"
+                                            value={value}
+                                        />
+                                    </PureformProvider>
+                                )}
+                            </reference.Holder>
+                        </PureformProvider>,
+                    );
+                    expect(clocks).toHaveLength(1);
+                    const read = (el: Element) => {
+                        const style = getComputedStyle(el);
+                        const m = new DOMMatrix(style.transform);
+                        return [m.a, m.b, m.c, m.d, Number(style.opacity)];
+                    };
+                    const ease = curve({
+                        type: "easing",
+                        kind: "cubicBezier",
+                        points: [0.2, 0, 0, 1],
+                    });
+                    for (const phase of [0, 0.25, 0.5, 0.75, 1]) {
+                        const local =
+                            phase <= 0.5 ? phase * 2 : (phase - 0.5) * 2;
+                        const amount =
+                            phase <= 0.5
+                                ? 10 + 77 * ease(local)
+                                : 87 - 77 * ease(local);
+                        await reference.set(amount);
+                        clocks[0]!.setValue(phase);
+                        await settle();
+                        for (const part of [
+                            "end-arc",
+                            "start-arc",
+                            "track",
+                            "track-end-arc",
+                            "track-start-arc",
+                        ]) {
+                            const actual = read(byTestId(`live-${part}`));
+                            const expected = read(
+                                byTestId(`reference-${part}`),
+                            );
+                            actual.forEach((n, i) =>
+                                expect(n).toBeCloseTo(expected[i]!, 2),
+                            );
+                        }
+                        for (const part of ["end-arc", "start-arc"] as const) {
+                            const liveCounter = byTestId(`live-${part}`)
+                                .firstElementChild!.firstElementChild!;
+                            const refCounter = byTestId(`reference-${part}`)
+                                .firstElementChild!.firstElementChild!;
+                            const actual = read(liveCounter);
+                            const expected = read(refCounter);
+                            actual.forEach((n, i) =>
+                                expect(n).toBeCloseTo(expected[i]!, 2),
+                            );
+                        }
+                    }
+                } finally {
+                    spy.mockRestore();
+                }
+            },
+        );
     },
 );
 

@@ -6,6 +6,7 @@ import {
 } from "@internationalized/date";
 
 import {
+    alignStartValue,
     computeRangePresetValue,
     formatDateForLocale,
     formatDateWithProp,
@@ -59,7 +60,21 @@ export function connect(service: DatePickerService): DatePickerApi {
     const isDateUnavailable = prop("isDateUnavailable");
     const todayDate = getToday(prop("timeZone"));
 
-    const weeks = getMonthWeeks(focusedValue, startOfWeek, fixedWeeks);
+    const rangeStart = alignStartValue(
+        context.get("startValue"),
+        focusedValue,
+        numOfMonths,
+    );
+    const rangeEnd = endOfMonth(rangeStart.add({ months: numOfMonths - 1 }));
+    const visibleRange = { start: rangeStart, end: rangeEnd };
+    const visibleRangeText = formatVisibleRangeText(
+        view === "day" ? rangeStart : focusedValue,
+        rangeEnd,
+        view,
+        locale,
+    );
+
+    const weeks = getMonthWeeks(rangeStart, startOfWeek, fixedWeeks);
     const firstWeek = weeks[0]!;
     const weekDays: WeekDay[] = firstWeek.map((day) => ({
         value: day,
@@ -67,18 +82,6 @@ export function connect(service: DatePickerService): DatePickerApi {
         long: formatDateForLocale(day, locale, { weekday: "long" }),
         narrow: formatDateForLocale(day, locale, { weekday: "narrow" }),
     }));
-
-    const rangeStart = startOfMonth(
-        new CalendarDate(focusedValue.year, focusedValue.month, 1),
-    );
-    const rangeEnd = endOfMonth(rangeStart.add({ months: numOfMonths - 1 }));
-    const visibleRange = { start: rangeStart, end: rangeEnd };
-    const visibleRangeText = formatVisibleRangeText(
-        rangeStart,
-        rangeEnd,
-        view,
-        locale,
-    );
 
     const announcement = translations?.announcement
         ? translations.announcement({ view, visibleRangeText, value })
@@ -159,7 +162,7 @@ export function connect(service: DatePickerService): DatePickerApi {
             months?: number;
             years?: number;
         }): DatePickerOffset {
-            const shifted = focusedValue.add(duration);
+            const shifted = rangeStart.add(duration);
             const offsetStart = startOfMonth(
                 new CalendarDate(shifted.year, shifted.month, 1),
             );
@@ -177,7 +180,7 @@ export function connect(service: DatePickerService): DatePickerApi {
         },
 
         getMonthWeeks(from?: DateValue) {
-            return getMonthWeeks(from ?? focusedValue, startOfWeek, fixedWeeks);
+            return getMonthWeeks(from ?? rangeStart, startOfWeek, fixedWeeks);
         },
 
         getWeekNumber(week: readonly DateValue[]): number {
@@ -198,8 +201,8 @@ export function connect(service: DatePickerService): DatePickerApi {
             const outsideRange = props.visibleRange
                 ? cell.compare(props.visibleRange.start) < 0 ||
                   cell.compare(props.visibleRange.end) > 0
-                : cell.month !== focusedValue.month ||
-                  cell.year !== focusedValue.year;
+                : cell.month !== rangeStart.month ||
+                  cell.year !== rangeStart.year;
             const outOfBounds = isDateOutOfBounds(cell, min, max);
             const unavailable = Boolean(isDateUnavailable?.(cell));
             const cellDisabled =

@@ -94,6 +94,8 @@ export interface CalendarWeekdaysProps extends CalendarPartProps {
 export interface CalendarTableProps extends CalendarPartProps {
     readonly columns?: number | undefined;
     readonly slots?: CalendarSlots | undefined;
+    /** Month offset from the focused month when rendering multiple months (`numOfMonths > 1`). */
+    readonly offset?: number | undefined;
 }
 
 /** A previous or next button's props: a part's, `as` to render a component instead of
@@ -115,6 +117,13 @@ export interface CalendarCellProps extends Omit<PartProps, "children"> {
     readonly view?: CalendarView | undefined;
     /** The cells a row of its list holds, for the month and year views. */
     readonly columns?: number | undefined;
+    /** Visible month range when rendering an offset month (`numOfMonths > 1`). */
+    readonly visibleRange?:
+        | {
+              readonly start: datePicker.DateValue;
+              readonly end: datePicker.DateValue;
+          }
+        | undefined;
     readonly tokens?: InstanceTokens<"calendarCell"> | undefined;
     readonly testId?: TestIdOverride<CalendarCellPart> | undefined;
     readonly unstyled?: Unstyled<CalendarCellPart> | undefined;
@@ -142,25 +151,34 @@ export function useDateValue(
         readonly string[],
         { readonly value: readonly string[] }
     >,
+    codec: {
+        readonly parse: (value: string) => datePicker.DateValue;
+        readonly format: (value: datePicker.DateValue) => string;
+    } = { parse: parseIso, format: datePicker.toISO },
 ) {
     const value = useControllable<
         "value",
         readonly string[],
         { readonly value: readonly string[] }
     >(component, "value", props);
+    const parseEntry = (entry: string): datePicker.DateValue | undefined =>
+        entry === "" ? undefined : codec.parse(entry);
     const valueKey = value.value?.join(",");
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the contents' key on purpose, not the array's identity
-    const zagValue = useMemo(() => value.value?.map(parseIso), [valueKey]);
-    const [zagDefault] = useState(() => value.defaultValue?.map(parseIso));
+    const zagValue = useMemo(() => value.value?.map(parseEntry), [valueKey]);
+    const [zagDefault] = useState(() => value.defaultValue?.map(parseEntry));
     return {
-        value: zagValue,
-        defaultValue: zagDefault,
+        value: zagValue as readonly datePicker.DateValue[] | undefined,
+        defaultValue: zagDefault as readonly datePicker.DateValue[] | undefined,
         onValueChange: (details: {
-            readonly value: readonly datePicker.DateValue[];
-        }) =>
-            value.machineProps.onValueChange({
-                value: details.value.filter(Boolean).map(datePicker.toISO),
-            }),
+            readonly value: readonly (datePicker.DateValue | undefined)[];
+        }) => {
+            const out = details.value.map((entry) =>
+                entry ? codec.format(entry) : "",
+            );
+            while (out.length > 0 && out[out.length - 1] === "") out.pop();
+            value.machineProps.onValueChange({ value: out });
+        },
     };
 }
 
@@ -170,8 +188,15 @@ const dayInstance = (
     iso: string,
     selected: readonly string[],
     selectionMode: DateSelectionMode,
+    visibleRange?: {
+        readonly start: datePicker.DateValue;
+        readonly end: datePicker.DateValue;
+    },
 ): CalendarCellInstance => {
-    const state = picker.getDayTableCellState({ value: parseIso(iso) });
+    const state = picker.getDayTableCellState({
+        value: parseIso(iso),
+        ...(visibleRange ? { visibleRange } : {}),
+    });
     return {
         view: "day",
         value: iso,
@@ -219,8 +244,8 @@ function useMonthSlide(picker: DatePickerWebApi) {
     const shown = useRef<number | undefined>(undefined);
     const lastHeight = useRef<number | undefined>(undefined);
     const month = monthIndex(
-        picker.focusedValue.year,
-        picker.focusedValue.month,
+        picker.visibleRange.start.year,
+        picker.visibleRange.start.month,
     );
     useLayoutEffect(() => {
         const before = shown.current;
@@ -298,11 +323,22 @@ export function calendarParts(context: PartContext<CalendarContext>) {
         });
     }
 
-    function Grid({ unstyled, columns, slots, ...props }: CalendarTableProps) {
+    function Grid({
+        unstyled,
+        columns,
+        slots,
+        offset,
+        ...props
+    }: CalendarTableProps) {
         const { scope, picker, selected, selectionMode } = context.use("Grid");
         const slide = useMonthSlide(picker);
         const eachWeek = slots?.each("week") ?? false;
         const eachCell = slots?.each("cell") ?? false;
+        const offsetData = offset
+            ? picker.getOffset({ months: offset })
+            : undefined;
+        const weeks = offsetData ? offsetData.weeks : picker.weeks;
+        const visibleRange = offsetData?.visibleRange;
         return scope.render(part("grid"), {
             element: "div",
             ref: slide,
@@ -312,7 +348,7 @@ export function calendarParts(context: PartContext<CalendarContext>) {
                 ...props,
                 children:
                     props.children ??
-                    picker.weeks.map((week, index) => (
+                    weeks.map((week, index) => (
                         <Week
                             key={week[0]!.toString()}
                             {...slots?.(
@@ -333,10 +369,12 @@ export function calendarParts(context: PartContext<CalendarContext>) {
                                                       iso,
                                                       selected,
                                                       selectionMode,
+                                                      visibleRange,
                                                   )
                                                 : undefined,
                                         )}
                                         value={iso}
+                                        visibleRange={visibleRange}
                                     />
                                 );
                             })}
@@ -499,6 +537,7 @@ export function calendarParts(context: PartContext<CalendarContext>) {
         value,
         view = "day",
         columns,
+        visibleRange,
         tokens,
         testId,
         unstyled,
@@ -522,9 +561,13 @@ export function calendarParts(context: PartContext<CalendarContext>) {
         if (view === "day") {
             const iso = String(value);
             const date = parseIso(iso);
-            const state = picker.getDayTableCellState({ value: date });
-            root = picker.getDayTableCellProps({ value: date });
-            trigger = picker.getDayTableCellTriggerProps({ value: date });
+            const cellArg = {
+                value: date,
+                ...(visibleRange ? { visibleRange } : {}),
+            };
+            const state = picker.getDayTableCellState(cellArg);
+            root = picker.getDayTableCellProps(cellArg);
+            trigger = picker.getDayTableCellTriggerProps(cellArg);
             label = date.day;
             selection = calendarCellSelection(iso, selected, selectionMode);
             today = state.today;
