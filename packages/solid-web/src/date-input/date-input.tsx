@@ -19,7 +19,10 @@ import type {
     DateInputContentProps,
     DateInputRootOwnProps,
 } from "@pureform/binding-core";
-import { connectDateInputWeb, dateMachineProps } from "@pureform/binding-web";
+import {
+    connectDateInputWeb,
+    dateInputMachineProps,
+} from "@pureform/binding-web";
 import type { DateInputWebApi } from "@pureform/binding-web";
 import {
     normalizeSolidProps,
@@ -137,7 +140,7 @@ function Root(props: DateInputRootProps): JSX.Element {
     const service = useFsmMachine(dateInput.machine, () => ({
         id,
         dir: dir(),
-        ...dateMachineProps(props, dateInput.parse),
+        ...dateInputMachineProps(props, dateInput.parse),
         granularity: props.granularity,
         hourCycle: props.hourCycle,
         shouldForceLeadingZeros: props.shouldForceLeadingZeros,
@@ -320,7 +323,18 @@ function Segment(props: DateInputSegmentProps): JSX.Element {
 const SuffixText: (props: DateInputPartProps) => JSX.Element = field.SuffixText;
 
 /** The floating label, which names the segments. */
-const Label: (props: DateInputPartProps) => JSX.Element = field.Label;
+function Label(
+    props: DateInputPartProps & { readonly index?: number | undefined },
+): JSX.Element {
+    const { scope, api } = context.use("Label");
+    const rest = omit(props, "unstyled", "index");
+    return scope.render("label", {
+        element: "label",
+        machine: () => api().getLabelProps({ index: props.index ?? 0 }),
+        unstyled: () => props.unstyled,
+        props: rest,
+    });
+}
 
 /** An icon at the end of the field. Turn on Root's `trailingIcon` with it. */
 function TrailingIcon(props: DateInputIconProps): JSX.Element {
@@ -503,7 +517,7 @@ function ReadyMadeContent(props: {
                                         {props.suffixText()}
                                     </SuffixText>
                                 </Show>
-                                <Label {...slots("label")}>
+                                <Label index={index()} {...slots("label")}>
                                     <Show
                                         when={isRange()}
                                         fallback={

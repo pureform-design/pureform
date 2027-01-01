@@ -183,7 +183,7 @@ describe("DateInput, ready-made", () => {
         await userEvent.keyboard("{Tab}");
         await until(() =>
             expect(onValueChange).toHaveBeenLastCalledWith({
-                value: ["2026-08-21"],
+                value: ["", "2026-08-21"],
             }),
         );
         const [, ok] = byTestId(ids.actions).querySelectorAll("button");

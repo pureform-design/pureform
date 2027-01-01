@@ -40,7 +40,7 @@ export interface ToasterOptions {
     readonly overlap?: boolean | undefined;
     /** The space between the screen's edges and the toasts. @default 16 */
     readonly offsets?: number | undefined;
-    /** Pause toast timers when the page becomes hidden or loses focus. @default false */
+    /** Pause toast timers when the page becomes hidden. @default false */
     readonly pauseOnPageIdle?: boolean | undefined;
 }
 

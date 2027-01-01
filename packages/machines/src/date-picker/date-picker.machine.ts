@@ -1335,6 +1335,14 @@ export const machine = createMachine<DatePickerSchema>({
                     next.length === prev.length &&
                     next.every((d, i) => prev[i] && d.compare(prev[i]) === 0);
                 context.set("focusedValue", parsed);
+                context.set(
+                    "startValue",
+                    alignStartValue(
+                        context.get("startValue"),
+                        parsed,
+                        prop("numOfMonths") ?? 1,
+                    ),
+                );
                 if (unchanged) {
                     syncSingleInputValue(
                         context,

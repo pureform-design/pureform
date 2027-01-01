@@ -327,7 +327,9 @@ export function connectDateInputWeb(
                 id: groupId,
                 dir: api.dir,
                 role: "group",
-                "aria-labelledby": api.labelId,
+                "aria-labelledby": index
+                    ? `${api.labelId}-${index}`
+                    : api.labelId,
                 "data-index": index,
                 "data-focus": dataAttr(api.focused),
                 "data-disabled": dataAttr(api.disabled),

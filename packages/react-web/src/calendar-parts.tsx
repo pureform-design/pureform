@@ -161,19 +161,24 @@ export function useDateValue(
         readonly string[],
         { readonly value: readonly string[] }
     >(component, "value", props);
+    const parseEntry = (entry: string): datePicker.DateValue | undefined =>
+        entry === "" ? undefined : codec.parse(entry);
     const valueKey = value.value?.join(",");
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed by the contents' key on purpose, not the array's identity
-    const zagValue = useMemo(() => value.value?.map(codec.parse), [valueKey]);
-    const [zagDefault] = useState(() => value.defaultValue?.map(codec.parse));
+    const zagValue = useMemo(() => value.value?.map(parseEntry), [valueKey]);
+    const [zagDefault] = useState(() => value.defaultValue?.map(parseEntry));
     return {
-        value: zagValue,
-        defaultValue: zagDefault,
+        value: zagValue as readonly datePicker.DateValue[] | undefined,
+        defaultValue: zagDefault as readonly datePicker.DateValue[] | undefined,
         onValueChange: (details: {
-            readonly value: readonly datePicker.DateValue[];
-        }) =>
-            value.machineProps.onValueChange({
-                value: details.value.filter(Boolean).map(codec.format),
-            }),
+            readonly value: readonly (datePicker.DateValue | undefined)[];
+        }) => {
+            const out = details.value.map((entry) =>
+                entry ? codec.format(entry) : "",
+            );
+            while (out.length > 0 && out[out.length - 1] === "") out.pop();
+            value.machineProps.onValueChange({ value: out });
+        },
     };
 }
 

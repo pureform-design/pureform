@@ -512,6 +512,13 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                 <Content
                     {...contentSlot}
                     ref={setContentRef}
+                    aria-label={
+                        currentMode === "input"
+                            ? typeof own.headline === "string"
+                                ? own.headline
+                                : "Enter date"
+                            : undefined
+                    }
                     style={
                         isMultiMonth
                             ? {
@@ -525,7 +532,17 @@ function ReadyMadeContent({ own }: { readonly own: DatePickerProps }) {
                     {currentMode === "input" ? (
                         <DateInput
                             value={selected}
-                            onValueChange={(details) => setDraft(details.value)}
+                            onValueChange={(details) => {
+                                setDraft(details.value);
+                                const first = details.value.find(Boolean);
+                                if (first) {
+                                    try {
+                                        picker.setFocusedValue(parseIso(first));
+                                    } catch {
+                                        // Ignore incomplete input.
+                                    }
+                                }
+                            }}
                             locale={locale}
                             selectionMode={own.selectionMode}
                             min={own.min}

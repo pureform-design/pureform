@@ -438,6 +438,12 @@ function ReadyMade(props: TreeProps): JSX.Element {
                         onClick={(event) => event.stopPropagation()}
                     >
                         <Checkbox
+                            aria-label={
+                                typeof rowProps.node.label === "string"
+                                    ? rowProps.node.label
+                                    : (rowProps.node.textValue ??
+                                      rowProps.node.value)
+                            }
                             checked={
                                 api().getNodeState(nodeRef()).checked ===
                                 "indeterminate"

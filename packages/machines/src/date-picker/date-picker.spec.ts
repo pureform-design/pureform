@@ -684,4 +684,33 @@ describe("date-picker machine", () => {
         ]);
         clearMultiple.service.stop();
     });
+
+    it("uses focused year for month/year headings across year boundaries and syncs visibleRange on INPUT.COMMIT", () => {
+        const multi = createTestMachine(machine, {
+            id: "dp-year-boundary",
+            locale: "en-US",
+            inline: true,
+            numOfMonths: 2,
+            defaultFocusedValue: parse("2027-12-15"),
+        });
+        multi.service.send({ type: "FOCUS.SET", value: parse("2028-01-10") });
+        multi.service.send({ type: "VIEW.SET", view: "month" });
+        expect(connect(multi.service).visibleRangeText.formatted).toBe("2028");
+        multi.service.send({ type: "VIEW.SET", view: "year" });
+        expect(connect(multi.service).visibleRangeText.formatted).toBe(
+            "2028 - 2039",
+        );
+
+        // Committing an input in a different month updates visibleRange anchor
+        multi.service.send({ type: "VIEW.SET", view: "day" });
+        multi.service.send({ type: "INPUT.CHANGE", value: "05/10/2029" });
+        multi.service.send({ type: "INPUT.COMMIT" });
+        expect(toISO(connect(multi.service).visibleRange.start)).toBe(
+            "2029-04-01",
+        );
+        expect(toISO(connect(multi.service).visibleRange.end)).toBe(
+            "2029-05-31",
+        );
+        multi.service.stop();
+    });
 });

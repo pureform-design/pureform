@@ -42,10 +42,14 @@ import { partId } from "../text-input";
 
 const parseDates = (
     values: readonly string[] | undefined,
-): readonly dateInput.DateValue[] | undefined => {
+): readonly (dateInput.DateValue | undefined)[] | undefined => {
     if (values === undefined) return undefined;
-    const result: dateInput.DateValue[] = [];
+    const result: (dateInput.DateValue | undefined)[] = [];
     for (const value of values) {
+        if (value === "") {
+            result.push(undefined);
+            continue;
+        }
         try {
             result.push(dateInput.parse(value));
         } catch {
@@ -90,6 +94,9 @@ interface SegmentOptions {
     readonly placeholder: string;
     readonly length: number;
     readonly text: string;
+    readonly numericValue?: number | undefined;
+    readonly minValue?: number | undefined;
+    readonly maxValue?: number | undefined;
     readonly selection: Selection<"dateInput">;
     readonly invalid: boolean;
     readonly disabled: boolean;
@@ -173,14 +180,17 @@ function Segment({ inputRef, ...options }: SegmentOptions): ReactNode {
                 role="spinbutton"
                 aria-label={SEGMENT_LABEL[options.kind]}
                 aria-valuemin={
-                    options.kind === "minute" || options.kind === "second"
+                    options.minValue ??
+                    (options.kind === "minute" ||
+                    options.kind === "second" ||
+                    options.kind === "hour" ||
+                    options.kind === "dayPeriod"
                         ? 0
-                        : options.kind === "hour"
-                          ? 0
-                          : 1
+                        : 1)
                 }
                 aria-valuemax={
-                    options.kind === "month"
+                    options.maxValue ??
+                    (options.kind === "month"
                         ? 12
                         : options.kind === "day"
                           ? 31
@@ -191,11 +201,11 @@ function Segment({ inputRef, ...options }: SegmentOptions): ReactNode {
                               ? 59
                               : options.kind === "dayPeriod"
                                 ? 1
-                                : 9999
+                                : 9999)
                 }
-                {...(value === undefined
+                {...((options.numericValue ?? value) === undefined
                     ? { "aria-valuetext": "Empty" }
-                    : { "aria-valuenow": value })}
+                    : { "aria-valuenow": options.numericValue ?? value })}
                 aria-invalid={options.invalid}
                 style={slot.style("segment", {
                     ...look,
@@ -336,7 +346,12 @@ function DateInputImpl(props: DateInputProps): ReactNode {
         invalid: props.error !== undefined || !!props.invalid,
         onValueChange: (details) => {
             if (syncing.current) return;
-            const valid = details.valueAsString.filter(isCompleteDate);
+            const valid = details.valueAsString.map((iso) =>
+                isCompleteDate(iso) ? iso : "",
+            );
+            while (valid.length > 0 && valid[valid.length - 1] === "") {
+                valid.pop();
+            }
             const nextKey = valid.join(",");
             const controlled = props.value !== undefined;
             const committedKey = controlled
@@ -646,10 +661,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                                             ? digitBuffer
                                             : segment.isPlaceholder
                                               ? ""
-                                              : String(segment.value).padStart(
-                                                    length,
-                                                    "0",
-                                                );
+                                              : segment.text;
                                     return (
                                         <Segment
                                             key={kind}
@@ -657,6 +669,13 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                                             placeholder={segment.placeholder}
                                             length={length}
                                             text={shown}
+                                            numericValue={
+                                                segment.isPlaceholder
+                                                    ? undefined
+                                                    : segment.value
+                                            }
+                                            minValue={segment.minValue}
+                                            maxValue={segment.maxValue}
                                             selection={selection}
                                             invalid={invalid}
                                             disabled={props.disabled ?? false}
@@ -688,6 +707,26 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                                                           shown.length,
                                                       )
                                                     : nextText;
+                                                if (kind === "dayPeriod") {
+                                                    const lower =
+                                                        raw.toLowerCase();
+                                                    const dayPeriod =
+                                                        lower.includes("p")
+                                                            ? "PM"
+                                                            : lower.includes(
+                                                                    "a",
+                                                                )
+                                                              ? "AM"
+                                                              : undefined;
+                                                    if (dayPeriod) {
+                                                        service.send({
+                                                            type: "SEGMENT.SET_DAY_PERIOD",
+                                                            index: groupIndex,
+                                                            dayPeriod,
+                                                        });
+                                                    }
+                                                    return;
+                                                }
                                                 const added = raw.replace(
                                                     /\D/g,
                                                     "",
@@ -724,6 +763,7 @@ function DateInputImpl(props: DateInputProps): ReactNode {
                                                         kind,
                                                         buffer,
                                                         partial,
+                                                        api.hourCycle,
                                                     )
                                                 ) {
                                                     focusAt(

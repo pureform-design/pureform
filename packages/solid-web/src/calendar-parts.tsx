@@ -137,17 +137,26 @@ export function useDateValue(
         readonly string[],
         { readonly value: readonly string[] }
     >(component, "value", props);
+    const parseEntry = (entry: string): datePicker.DateValue | undefined =>
+        entry === "" ? undefined : codec.parse(entry);
     return () => {
         const state = value.machineProps();
         return {
-            value: state.value?.map(codec.parse),
-            defaultValue: state.defaultValue?.map(codec.parse),
+            value: state.value?.map(parseEntry) as
+                | readonly datePicker.DateValue[]
+                | undefined,
+            defaultValue: state.defaultValue?.map(parseEntry) as
+                | readonly datePicker.DateValue[]
+                | undefined,
             onValueChange: (details: {
-                readonly value: readonly datePicker.DateValue[];
-            }) =>
-                state.onValueChange({
-                    value: details.value.filter(Boolean).map(codec.format),
-                }),
+                readonly value: readonly (datePicker.DateValue | undefined)[];
+            }) => {
+                const out = details.value.map((entry) =>
+                    entry ? codec.format(entry) : "",
+                );
+                while (out.length > 0 && out[out.length - 1] === "") out.pop();
+                state.onValueChange({ value: out });
+            },
         };
     };
 }

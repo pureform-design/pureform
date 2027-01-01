@@ -24,7 +24,7 @@ import {
 } from "@pureform/binding-core";
 import { describe, expect, it } from "vitest";
 
-import { dateMachineProps } from "../index";
+import { dateInputMachineProps, dateMachineProps } from "../index";
 
 describe("ISO dates", () => {
     it("parses and checks a date", () => {
@@ -99,6 +99,14 @@ describe("week starts", () => {
         expect(dateMachineProps({ min: "2026-01-01" }, parse).min).toBe(
             "2026-01-01",
         );
+        const inputProps = dateInputMachineProps(
+            { locale: "en-GB", min: "2026-01-01" },
+            parse,
+        );
+        expect(inputProps.min).toBe("2026-01-01");
+        expect("startOfWeek" in inputProps).toBe(false);
+        expect("numOfMonths" in inputProps).toBe(false);
+        expect("fixedWeeks" in inputProps).toBe(false);
     });
 });
 

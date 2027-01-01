@@ -11,6 +11,7 @@ import type {
     CodeFieldBehaviorProps,
     CopyButtonBehaviorProps,
     DatePickerBehaviorProps,
+    DateValueBehaviorProps,
     DialogBehaviorProps,
     SelectionListBehaviorProps,
     MenuBehaviorProps,
@@ -686,16 +687,13 @@ export const copyButtonMachineProps = (props: CopyButtonBehaviorProps) => ({
     onCopyError: (details: { value: string; error: Error }) =>
         props.onCopyError?.(details),
 });
-export const dateMachineProps = <D>(
-    props: DatePickerBehaviorProps,
+export const dateInputMachineProps = <D>(
+    props: DateValueBehaviorProps,
     parse: (value: string) => D | undefined,
 ) => ({
     locale: pickerLocale(props),
     timeZone: localTimeZone(),
-    startOfWeek: pickerWeekStart(props),
     selectionMode: props.selectionMode,
-    numOfMonths: props.numOfMonths,
-    fixedWeeks: props.fixedWeeks,
     min: props.min === undefined ? undefined : parse(props.min),
     max: props.max === undefined ? undefined : parse(props.max),
     isDateUnavailable: props.isDateUnavailable
@@ -707,6 +705,15 @@ export const dateMachineProps = <D>(
     required: props.required,
     invalid: props.invalid,
     name: props.name,
+});
+export const dateMachineProps = <D>(
+    props: DatePickerBehaviorProps,
+    parse: (value: string) => D | undefined,
+) => ({
+    ...dateInputMachineProps(props, parse),
+    startOfWeek: pickerWeekStart(props),
+    numOfMonths: props.numOfMonths,
+    fixedWeeks: props.fixedWeeks,
 });
 /** Zag's dialog props from Root's, besides `id`, `dir`, and the controllable `open`. */
 export const dialogMachineProps = (props: DialogBehaviorProps) => ({

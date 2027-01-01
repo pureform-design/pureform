@@ -351,23 +351,16 @@ export type CalendarCellPart = PartName<typeof calendarCellAnatomy>;
 
 /* Behaviour every picker shares. */
 
-/** What every date picker takes for its dates, besides its own state. Dates are ISO dates. */
-export interface DatePickerBehaviorProps extends Controllable<
+/** What every date picker and date input takes for its dates, besides its own state. Dates are ISO dates. */
+export interface DateValueBehaviorProps extends Controllable<
     "value",
     readonly string[],
     { readonly value: readonly string[] }
 > {
     /** One date, or a range of two. @default "single" @control */
     readonly selectionMode?: DateSelectionMode | undefined;
-    /** Number of months visible simultaneously. @default 1 @control */
-    readonly numOfMonths?: number | undefined;
-    /** Always render 6 weeks per month so calendar height stays constant. @default false @control */
-    readonly fixedWeeks?: boolean | undefined;
-    /** The locale the dates and weekdays are written in, and whose week the calendar starts
-     *  on. @default the document's or the platform's */
+    /** The locale the dates are written in. @default the document's or the platform's */
     readonly locale?: string | undefined;
-    /** The first day of the week, 0 for Sunday to 6 for Saturday. @default the locale's @control */
-    readonly firstDayOfWeek?: number | undefined;
     /** The earliest date that can be chosen. */
     readonly min?: string | undefined;
     /** The latest date that can be chosen. */
@@ -386,16 +379,13 @@ export interface DatePickerBehaviorProps extends Controllable<
     readonly name?: string | undefined;
 }
 
-/** The keys of `DatePickerBehaviorProps`, which Root keeps off its element. */
-export const DATE_BEHAVIOR_PROPS = [
+/** The keys of `DateValueBehaviorProps`, which Root keeps off its element. */
+export const DATE_VALUE_BEHAVIOR_PROPS = [
     "value",
     "defaultValue",
     "onValueChange",
     "selectionMode",
-    "numOfMonths",
-    "fixedWeeks",
     "locale",
-    "firstDayOfWeek",
     "min",
     "max",
     "isDateUnavailable",
@@ -404,6 +394,24 @@ export const DATE_BEHAVIOR_PROPS = [
     "required",
     "invalid",
     "name",
+] as const satisfies readonly (keyof DateValueBehaviorProps)[];
+
+/** What every calendar-backed date picker takes for its dates and calendar grid. */
+export interface DatePickerBehaviorProps extends DateValueBehaviorProps {
+    /** Number of months visible simultaneously. @default 1 @control */
+    readonly numOfMonths?: number | undefined;
+    /** Always render 6 weeks per month so calendar height stays constant. @default false @control */
+    readonly fixedWeeks?: boolean | undefined;
+    /** The first day of the week, 0 for Sunday to 6 for Saturday. @default the locale's @control */
+    readonly firstDayOfWeek?: number | undefined;
+}
+
+/** The keys of `DatePickerBehaviorProps`, which Root keeps off its element. */
+export const DATE_BEHAVIOR_PROPS = [
+    ...DATE_VALUE_BEHAVIOR_PROPS,
+    "numOfMonths",
+    "fixedWeeks",
+    "firstDayOfWeek",
 ] as const satisfies readonly (keyof DatePickerBehaviorProps)[];
 
 /** The locale a picker writes its dates in: its own, else the platform's. */
@@ -520,17 +528,18 @@ export const selectedDateText = (
     locale: string,
     options?: SelectedDateTextOptions,
 ): string | undefined => {
-    if (value.length === 0) return undefined;
-    if (value.length === 1) {
+    const filled = value.filter(Boolean);
+    if (filled.length === 0) return undefined;
+    if (filled.length === 1) {
         return formatSelectedEntry(
-            value[0]!,
+            filled[0]!,
             locale,
             { weekday: "short", month: "short", day: "numeric" },
             options,
         );
     }
     const short = { month: "short", day: "numeric" } as const;
-    return `${formatSelectedEntry(value[0]!, locale, short, options)} – ${formatSelectedEntry(value[1]!, locale, short, options)}`;
+    return `${formatSelectedEntry(filled[0]!, locale, short, options)} – ${formatSelectedEntry(filled[1]!, locale, short, options)}`;
 };
 
 /* The modal date picker. */
@@ -783,7 +792,7 @@ export interface DateInputVariantProps {
 /** What the date input's Root takes for itself. `value` follows the segments as they're typed
  *  (a complete date, or none); the confirm action calls `onConfirm` with it. */
 export interface DateInputRootOwnProps
-    extends DateInputVariantProps, DatePickerBehaviorProps {
+    extends DateInputVariantProps, DateValueBehaviorProps {
     /** Segment granularity (`"day"` for date-only, or include time segments). @default "day" @control */
     readonly granularity?: "day" | "hour" | "minute" | "second" | undefined;
     /** 12-hour or 24-hour clock when time segments are shown. */
@@ -810,7 +819,7 @@ export const DATE_INPUT_ROOT_PROPS = [
     "prefixText",
     "suffixText",
     "tokens",
-    ...DATE_BEHAVIOR_PROPS,
+    ...DATE_VALUE_BEHAVIOR_PROPS,
     "granularity",
     "hourCycle",
     "shouldForceLeadingZeros",
@@ -893,8 +902,14 @@ export const dateFormatHint = (
         )
         .join("");
     if (!granularity || granularity === "day") return dateHint;
-    const h = hourCycle === 24 ? "HH" : "hh";
-    const suffix = hourCycle === 24 ? "" : " aa";
+    const resolvedHourCycle =
+        hourCycle ??
+        (new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions()
+            .hour12
+            ? 12
+            : 24);
+    const h = resolvedHourCycle === 24 ? "HH" : "hh";
+    const suffix = resolvedHourCycle === 24 ? "" : " aa";
     if (granularity === "hour") return `${dateHint}, ${h}${suffix}`;
     if (granularity === "minute") return `${dateHint}, ${h}:mm${suffix}`;
     return `${dateHint}, ${h}:mm:ss${suffix}`;

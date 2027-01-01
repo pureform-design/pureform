@@ -7,7 +7,7 @@ import {
     linearProgressAnatomy,
 } from "@pureform/anatomy";
 import type { TestIdOverride } from "@pureform/anatomy";
-import { progressSelection } from "@pureform/binding-core";
+import { progressRootProps, progressSelection } from "@pureform/binding-core";
 import type {
     CircularProgressPart,
     LinearProgressPart,
@@ -86,12 +86,12 @@ export interface CircularProgressProps
 }
 
 const valueProps = (
-    props: ProgressValueProps & { readonly "aria-label"?: string | undefined },
+    props: ProgressValueProps & {
+        readonly indeterminate?: boolean | undefined;
+        readonly "aria-label"?: string | undefined;
+    },
 ) => ({
-    role: "progressbar" as const,
-    ...(props.value == null ? {} : { "aria-valuenow": props.value }),
-    "aria-valuemin": props.min ?? 0,
-    "aria-valuemax": props.max ?? 100,
+    ...progressRootProps(props),
     ...(props["aria-label"] === undefined
         ? {}
         : { "aria-label": props["aria-label"] }),

@@ -363,12 +363,21 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                         <DateInput
                             style={embeddedInputStyle}
                             value={draft}
-                            onValueChange={(details) =>
+                            onValueChange={(details) => {
+                                const parsed =
+                                    parseDates(details.value.filter(Boolean)) ??
+                                    [];
                                 service.send({
                                     type: "VALUE.SET",
-                                    value: parseDates(details.value) ?? [],
-                                })
-                            }
+                                    value: parsed,
+                                });
+                                if (parsed[0]) {
+                                    service.send({
+                                        type: "FOCUS.SET",
+                                        value: parsed[0],
+                                    });
+                                }
+                            }}
                             locale={locale}
                             selectionMode={props.selectionMode}
                             min={props.min}

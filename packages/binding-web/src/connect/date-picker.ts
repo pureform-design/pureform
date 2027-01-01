@@ -335,9 +335,13 @@ const focusCellByValue = (
     if (!doc) return;
     queueMicrotask(() => {
         const container = doc.getElementById(contentId);
-        const target = container?.querySelector<HTMLElement>(
-            `[data-part="table-cell-trigger"][data-value="${valueAttr}"]`,
-        );
+        const target =
+            container?.querySelector<HTMLElement>(
+                `[data-part="table-cell-trigger"][data-value="${valueAttr}"]:not([data-outside-range])`,
+            ) ??
+            container?.querySelector<HTMLElement>(
+                `[data-part="table-cell-trigger"][data-value="${valueAttr}"]`,
+            );
         target?.focus();
     });
 };

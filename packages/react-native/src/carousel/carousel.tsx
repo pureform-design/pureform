@@ -251,6 +251,17 @@ function CarouselImpl(props: CarouselProps): ReactNode {
     const api = carousel.createApi(service);
     const page = api.page;
     const setPage = (next: number) => api.scrollTo(next);
+    const autoplayDelay =
+        typeof props.autoplay === "object"
+            ? (props.autoplay.delay ?? 4000)
+            : 4000;
+    useEffect(() => {
+        if (!api.isPlaying || reducedMotion) return;
+        const timer = setInterval(() => {
+            service.send({ type: "AUTOPLAY.TICK" });
+        }, autoplayDelay);
+        return () => clearInterval(timer);
+    }, [api.isPlaying, reducedMotion, autoplayDelay, service]);
     const [box, setBox] = useState<{ width: number; height: number }>();
     const [scroll, setScroll] = useState(0);
     const row = useRef<ScrollViewInstance>(null);
@@ -325,16 +336,17 @@ function CarouselImpl(props: CarouselProps): ReactNode {
                     : closest,
             0,
         );
-    // Scroll to the page when it changes from outside the row.
+    // Scroll to the page when it changes from outside the row or after a drag settles.
     const shown = useRef(page);
+    const [settleTick, setSettleTick] = useState(0);
     useEffect(() => {
-        if (shown.current === page) return;
+        if (shown.current === page && settleTick === 0) return;
         shown.current = page;
         row.current?.scrollTo({
             x: offsets[page] ?? 0,
             animated: !reducedMotion,
         });
-    }, [page, offsets, reducedMotion]);
+    }, [page, offsets, reducedMotion, settleTick]);
     // On the web (react-native-web), as the web carousel's: the arrow keys, Home and End move
     // focus between the items and bring the focused one into view. Touch scrolling is untouched.
     const masks = useRef(new Map<number, { focus?: () => void }>());
@@ -386,6 +398,8 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         scrollStart: number;
     }>({ pointerId: null, startX: 0, scrollStart: 0 });
     const [dragging, setDragging] = useState(false);
+    const dragLatest = useRef({ page, pageOf, setPage });
+    dragLatest.current = { page, pageOf, setPage };
     useEffect(() => {
         if (Platform.OS !== "web" || !props.allowMouseDrag) return;
         const node = (
@@ -394,6 +408,17 @@ function CarouselImpl(props: CarouselProps): ReactNode {
             }
         )?.getScrollableNode?.();
         if (!node) return;
+        const resetDragStyles = (pointerId: number) => {
+            dragRef.current.pointerId = null;
+            node.style.scrollSnapType = "";
+            node.style.userSelect = "";
+            try {
+                node.releasePointerCapture?.(pointerId);
+            } catch {
+                // Ignore if capture was already released.
+            }
+            setDragging(false);
+        };
         const onPointerDown = (event: PointerEvent) => {
             if (event.pointerType !== "mouse" || event.button !== 0) return;
             dragRef.current = {
@@ -414,30 +439,27 @@ function CarouselImpl(props: CarouselProps): ReactNode {
         };
         const finishDrag = (event: PointerEvent) => {
             if (dragRef.current.pointerId !== event.pointerId) return;
-            dragRef.current.pointerId = null;
-            node.style.scrollSnapType = "";
-            node.style.userSelect = "";
-            node.releasePointerCapture?.(event.pointerId);
-            setDragging(false);
-            const landed = pageOf(Math.abs(node.scrollLeft));
-            shown.current = landed;
-            if (landed !== page) setPage(landed);
-            row.current?.scrollTo({
-                x: offsets[landed] ?? 0,
-                animated: !reducedMotion,
-            });
+            resetDragStyles(event.pointerId);
+            const latest = dragLatest.current;
+            const landed = latest.pageOf(Math.abs(node.scrollLeft));
+            shown.current = -1;
+            if (landed !== latest.page) latest.setPage(landed);
+            setSettleTick((tick) => tick + 1);
         };
         node.addEventListener("pointerdown", onPointerDown);
         node.addEventListener("pointermove", onPointerMove);
         node.addEventListener("pointerup", finishDrag);
         node.addEventListener("pointercancel", finishDrag);
         return () => {
+            if (dragRef.current.pointerId !== null) {
+                resetDragStyles(dragRef.current.pointerId);
+            }
             node.removeEventListener("pointerdown", onPointerDown);
             node.removeEventListener("pointermove", onPointerMove);
             node.removeEventListener("pointerup", finishDrag);
             node.removeEventListener("pointercancel", finishDrag);
         };
-    });
+    }, [props.allowMouseDrag]);
     return (
         <v.root.View
             {...slot.props("root")}

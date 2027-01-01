@@ -68,7 +68,7 @@ export function connect(service: DatePickerService): DatePickerApi {
     const rangeEnd = endOfMonth(rangeStart.add({ months: numOfMonths - 1 }));
     const visibleRange = { start: rangeStart, end: rangeEnd };
     const visibleRangeText = formatVisibleRangeText(
-        rangeStart,
+        view === "day" ? rangeStart : focusedValue,
         rangeEnd,
         view,
         locale,

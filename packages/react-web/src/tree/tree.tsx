@@ -446,6 +446,11 @@ function Nodes(props: {
                         onClick={(event) => event.stopPropagation()}
                     >
                         <Checkbox
+                            aria-label={
+                                typeof node.label === "string"
+                                    ? node.label
+                                    : (node.textValue ?? node.value)
+                            }
                             checked={
                                 nodeState?.checked === "indeterminate"
                                     ? "indeterminate"

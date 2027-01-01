@@ -682,4 +682,13 @@ describe("date-input machine", () => {
         ).toBe(123);
         msStep.service.stop();
     });
+
+    it("rejects day zero in datetime and zoned datetime strings", () => {
+        expect(() => parse("2026-08-00")).toThrow(RangeError);
+        expect(() => parse("2026-08-00T10:30:00")).toThrow(RangeError);
+        expect(() => parse("2026-08-00T10:30:00[America/New_York]")).toThrow(
+            RangeError,
+        );
+        expect(parse("2026-08-17T10:30:00")).toBeInstanceOf(CalendarDateTime);
+    });
 });

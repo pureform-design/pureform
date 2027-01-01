@@ -20,7 +20,10 @@ import type {
     DateInputContentProps,
     DateInputRootOwnProps,
 } from "@pureform/binding-core";
-import { connectDateInputWeb, dateMachineProps } from "@pureform/binding-web";
+import {
+    connectDateInputWeb,
+    dateInputMachineProps,
+} from "@pureform/binding-web";
 import type { DateInputWebApi } from "@pureform/binding-web";
 import {
     normalizeReactProps,
@@ -107,7 +110,7 @@ function Root(props: DateInputRootProps): ReactNode {
     const service = useFsmMachine(dateInput.machine, {
         id,
         dir,
-        ...dateMachineProps(props, dateInput.parse),
+        ...dateInputMachineProps(props, dateInput.parse),
         granularity: props.granularity,
         hourCycle: props.hourCycle,
         shouldForceLeadingZeros: props.shouldForceLeadingZeros,
@@ -282,7 +285,21 @@ function Segment({
 }
 
 /** The floating label. */
-const Label: (props: DateInputPartProps) => ReactNode = field.Label;
+function Label({
+    index = 0,
+    unstyled,
+    ...props
+}: DateInputPartProps & {
+    readonly index?: number | undefined;
+}): ReactNode {
+    const { scope, api } = context.use("Label");
+    return scope.render("label", {
+        element: "label",
+        machine: api.getLabelProps({ index }),
+        unstyled,
+        props,
+    });
+}
 
 /** An icon at the start of the field. Turn on Root's `leadingIcon` with it. */
 const LeadingIcon: (props: DateInputIconProps) => ReactNode = field.LeadingIcon;
@@ -423,7 +440,9 @@ function ReadyMadeContent({ own }: { readonly own: DateInputProps }) {
                                     {own.suffixText}
                                 </SuffixText>
                             ) : null}
-                            <Label {...slot("label")}>{fieldLabel}</Label>
+                            <Label index={index} {...slot("label")}>
+                                {fieldLabel}
+                            </Label>
                             {isPresent(own.trailingIcon) ? (
                                 <TrailingIcon
                                     mirror={own.mirrorTrailingIcon}
