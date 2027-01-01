@@ -22,6 +22,14 @@ button[color=tertiary].root: bg oklch(0.4904 0.0605 358.465) | color oklch(1 0 0
     hovered-selected: bg color(srgb 0.531 0.3759 0.4263)
     pressed-checked: bg color(srgb 0.5412 0.3894 0.4388)
     focused-checked: bg color(srgb 0.5412 0.3894 0.4388) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+button[color=neutral].root: bg oklch(0.4828 0.0087 312.335) | color oklch(1 0 0) | outline none
+    hovered: bg color(srgb 0.4263 0.4155 0.4336)
+    focused: bg color(srgb 0.4388 0.4283 0.4459) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.4388 0.4283 0.4459)
+    dragged: bg color(srgb 0.4762 0.4664 0.4828)
+    hovered-selected: bg color(srgb 0.4263 0.4155 0.4336)
+    pressed-checked: bg color(srgb 0.4388 0.4283 0.4459)
+    focused-checked: bg color(srgb 0.4388 0.4283 0.4459) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 button[color=success].root: bg oklch(0.4685 0.1423 146.207) | color oklch(1 0 0) | outline none
     hovered: bg color(srgb 0.0796 0.4769 0.1991)
     focused: bg color(srgb 0.0997 0.4882 0.2165) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -131,6 +139,16 @@ iconButton[color=tertiary].container: bg rgba(0, 0, 0, 0) | color oklch(0.4904 0
     hovered-selected: bg color(srgb 0.4902 0.3216 0.3765 / 0.08)
     pressed-checked: bg color(srgb 0.4902 0.3216 0.3765 / 0.1)
     focused-checked: bg color(srgb 0.4902 0.3216 0.3765 / 0.1)
+iconButton[color=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.4828 0.0087 312.335) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+iconButton[color=neutral].container: bg rgba(0, 0, 0, 0) | color oklch(0.4828 0.0087 312.335) | outline none
+    hovered: bg color(srgb 0.3764 0.3647 0.3843 / 0.08)
+    focused: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    pressed: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    hovered-selected: bg color(srgb 0.3764 0.3647 0.3843 / 0.08)
+    pressed-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    focused-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
 iconButton[color=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.4685 0.1423 146.207) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -618,6 +636,16 @@ fab[color=tertiary].container: bg oklch(0.9199 0.0441 0.3843) | color oklch(0.40
     hovered-selected: bg color(srgb 0.951 0.8014 0.8415)
     pressed-checked: bg color(srgb 0.9388 0.7891 0.8294)
     focused-checked: bg color(srgb 0.9388 0.7891 0.8294)
+fab[color=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.3975 0.0071 308.369) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+fab[color=neutral].container: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3975 0.0071 308.369) | outline none
+    hovered: bg color(srgb 0.8523 0.8338 0.853)
+    focused: bg color(srgb 0.84 0.8216 0.8408)
+    pressed: bg color(srgb 0.84 0.8216 0.8408)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853)
+    pressed-checked: bg color(srgb 0.84 0.8216 0.8408)
+    focused-checked: bg color(srgb 0.84 0.8216 0.8408)
 fab[color=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.3849 0.1167 146.268) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -723,6 +751,21 @@ fabMenu[color=tertiary].closeTrigger: bg oklch(0.9199 0.0441 0.3843) | color okl
     hovered-selected: bg color(srgb 0.951 0.8014 0.8415)
     pressed-checked: bg color(srgb 0.9388 0.7891 0.8294)
     focused-checked: bg color(srgb 0.9388 0.7891 0.8294) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+fabMenu[color=neutral].item: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3975 0.0071 308.369) | outline none
+    hovered: bg color(srgb 0.8523 0.8338 0.853)
+    focused: bg color(srgb 0.84 0.8216 0.8408) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.84 0.8216 0.8408)
+    dragged: bg color(srgb 0.8028 0.7851 0.804)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853)
+    pressed-checked: bg color(srgb 0.84 0.8216 0.8408)
+    focused-checked: bg color(srgb 0.84 0.8216 0.8408) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+fabMenu[color=neutral].closeTrigger: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3975 0.0071 308.369) | outline none
+    hovered: bg color(srgb 0.8523 0.8338 0.853)
+    focused: bg color(srgb 0.84 0.8216 0.8408) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.84 0.8216 0.8408)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853)
+    pressed-checked: bg color(srgb 0.84 0.8216 0.8408)
+    focused-checked: bg color(srgb 0.84 0.8216 0.8408) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 fabMenu[color=success].item: bg oklch(0.892 0.2064 145.215) | color oklch(0.3849 0.1167 146.268) | outline none
     hovered: bg color(srgb 0.4183 0.9425 0.469)
     focused: bg color(srgb 0.4092 0.9291 0.4608) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -831,6 +874,22 @@ splitButton[color=tertiary].trailingButton: bg oklch(0.4904 0.0605 358.465) | co
     hovered-selected: bg color(srgb 0.531 0.3759 0.4263)
     pressed-checked: bg color(srgb 0.5412 0.3894 0.4388)
     focused-checked: bg color(srgb 0.5412 0.3894 0.4388) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+splitButton[color=neutral].leadingButton: bg oklch(0.4828 0.0087 312.335) | color oklch(1 0 0) | outline none
+    hovered: bg color(srgb 0.4263 0.4155 0.4336)
+    focused: bg color(srgb 0.4388 0.4283 0.4459) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.4388 0.4283 0.4459)
+    dragged: bg color(srgb 0.4762 0.4664 0.4828)
+    hovered-selected: bg color(srgb 0.4263 0.4155 0.4336)
+    pressed-checked: bg color(srgb 0.4388 0.4283 0.4459)
+    focused-checked: bg color(srgb 0.4388 0.4283 0.4459) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+splitButton[color=neutral].trailingButton: bg oklch(0.4828 0.0087 312.335) | color oklch(1 0 0) | outline none
+    hovered: bg color(srgb 0.4263 0.4155 0.4336)
+    focused: bg color(srgb 0.4388 0.4283 0.4459) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.4388 0.4283 0.4459)
+    dragged: bg color(srgb 0.4762 0.4664 0.4828)
+    hovered-selected: bg color(srgb 0.4263 0.4155 0.4336)
+    pressed-checked: bg color(srgb 0.4388 0.4283 0.4459)
+    focused-checked: bg color(srgb 0.4388 0.4283 0.4459) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 splitButton[color=success].leadingButton: bg oklch(0.4685 0.1423 146.207) | color oklch(1 0 0) | outline none
     hovered: bg color(srgb 0.0796 0.4769 0.1991)
     focused: bg color(srgb 0.0997 0.4882 0.2165) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -1007,6 +1066,22 @@ chip[selectedColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0
     hovered-selected: color oklch(0.4044 0.0591 359.127)
 chip[selectedColor=tertiary].trailingIcon: bg rgba(0, 0, 0, 0) | color oklch(0.4955 0.1304 293.718) | outline none
     hovered-selected: color oklch(0.4044 0.0591 359.127)
+chip[selectedColor=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    dragged: bg color(srgb 0.2863 0.2706 0.3059 / 0.16)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+chip[selectedColor=neutral].touchTarget: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+chip[selectedColor=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.4955 0.1304 293.718) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+chip[selectedColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+chip[selectedColor=neutral].trailingIcon: bg rgba(0, 0, 0, 0) | color oklch(0.4955 0.1304 293.718) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
 chip[selectedColor=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
     focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -1143,6 +1218,30 @@ inputChip[selectedColor=tertiary].remove: bg rgba(0, 0, 0, 0) | color oklch(0.39
     hovered-selected: bg color(srgb 0.2863 0.2706 0.3059 / 0.08) | color oklch(0.4044 0.0591 359.127)
     pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
     focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+inputChip[selectedColor=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    dragged: bg color(srgb 0.2863 0.2706 0.3059 / 0.16)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+inputChip[selectedColor=neutral].touchTarget: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+inputChip[selectedColor=neutral].avatar: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+inputChip[selectedColor=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+inputChip[selectedColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+inputChip[selectedColor=neutral].remove: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    dragged: bg color(srgb 0.2863 0.2706 0.3059 / 0.16)
+    hovered-selected: bg color(srgb 0.2863 0.2706 0.3059 / 0.08) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 inputChip[selectedColor=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
     focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -1256,6 +1355,9 @@ textField[focusColor=secondary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 
 textField[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4904 0.0605 358.465)
     focused-checked: color oklch(0.4904 0.0605 358.465)
+textField[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
 textField[focusColor=success].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4685 0.1423 146.207)
     focused-checked: color oklch(0.4685 0.1423 146.207)
@@ -1283,6 +1385,9 @@ textArea[focusColor=secondary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0
 textArea[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4904 0.0605 358.465)
     focused-checked: color oklch(0.4904 0.0605 358.465)
+textArea[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
 textArea[focusColor=success].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4685 0.1423 146.207)
     focused-checked: color oklch(0.4685 0.1423 146.207)
@@ -1320,6 +1425,9 @@ tagsInput[focusColor=secondary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 
 tagsInput[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4904 0.0605 358.465)
     focused-checked: color oklch(0.4904 0.0605 358.465)
+tagsInput[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
 tagsInput[focusColor=success].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4685 0.1423 146.207)
     focused-checked: color oklch(0.4685 0.1423 146.207)
@@ -1406,6 +1514,25 @@ numberField[focusColor=tertiary].decrementTrigger: bg rgba(0, 0, 0, 0) | color o
     pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
     focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 numberField[focusColor=tertiary].incrementTrigger: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    dragged: bg color(srgb 0.2863 0.2706 0.3059 / 0.16)
+    hovered-selected: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+numberField[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
+numberField[focusColor=neutral].decrementTrigger: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    dragged: bg color(srgb 0.2863 0.2706 0.3059 / 0.16)
+    hovered-selected: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
+    pressed-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
+    focused-checked: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+numberField[focusColor=neutral].incrementTrigger: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered: bg color(srgb 0.2863 0.2706 0.3059 / 0.08)
     focused: bg color(srgb 0.2863 0.2706 0.3059 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     pressed: bg color(srgb 0.2863 0.2706 0.3059 / 0.1)
@@ -1506,6 +1633,9 @@ codeField[focusColor=secondary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 
 codeField[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4904 0.0605 358.465)
     focused-checked: color oklch(0.4904 0.0605 358.465)
+codeField[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
 codeField[focusColor=success].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4685 0.1423 146.207)
     focused-checked: color oklch(0.4685 0.1423 146.207)
@@ -1536,6 +1666,12 @@ fileUpload[dragColor=tertiary].icon: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.
     dragged: color oklch(0.4044 0.0591 359.127)
 fileUpload[dragColor=tertiary].headline: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     dragged: color oklch(0.4044 0.0591 359.127)
+fileUpload[dragColor=neutral].dropzone: bg oklch(0.9844 0.0084 325.895) | color oklch(0.2245 0.0059 301.135) | outline none
+    dragged: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3975 0.0071 308.369)
+fileUpload[dragColor=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    dragged: color oklch(0.3975 0.0071 308.369)
+fileUpload[dragColor=neutral].headline: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    dragged: color oklch(0.3975 0.0071 308.369)
 fileUpload[dragColor=success].dropzone: bg oklch(0.9844 0.0084 325.895) | color oklch(0.2245 0.0059 301.135) | outline none
     dragged: bg oklch(0.892 0.2064 145.215) | color oklch(0.3849 0.1167 146.268)
 fileUpload[dragColor=success].icon: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
@@ -1573,6 +1709,9 @@ rating[color=secondary].item: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 30
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 rating[color=tertiary].item: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+rating[color=neutral].item: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 rating[color=success].item: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
@@ -1620,6 +1759,9 @@ select[focusColor=secondary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0
 select[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4904 0.0605 358.465)
     focused-checked: color oklch(0.4904 0.0605 358.465)
+select[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
 select[focusColor=success].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4685 0.1423 146.207)
     focused-checked: color oklch(0.4685 0.1423 146.207)
@@ -1659,6 +1801,9 @@ autocomplete[focusColor=secondary].label: bg rgba(0, 0, 0, 0) | color oklch(0.39
 autocomplete[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4904 0.0605 358.465)
     focused-checked: color oklch(0.4904 0.0605 358.465)
+autocomplete[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: color oklch(0.4828 0.0087 312.335)
+    focused-checked: color oklch(0.4828 0.0087 312.335)
 autocomplete[focusColor=success].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: color oklch(0.4685 0.1423 146.207)
     focused-checked: color oklch(0.4685 0.1423 146.207)
@@ -1746,6 +1891,14 @@ dockedDatePicker[focusColor=tertiary].container: bg rgba(0, 0, 0, 0) | color okl
 dockedDatePicker[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: bg oklch(0.9844 0.0084 325.895) | color oklch(0.4904 0.0605 358.465)
     focused-checked: bg oklch(0.9844 0.0084 325.895) | color oklch(0.4904 0.0605 358.465)
+dockedDatePicker[focusColor=neutral].container: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline solid 1px oklch(0.5702 0.0162 308.213) offset -1px
+    hovered: outline solid 1px oklch(0.2245 0.0059 301.135) offset -1px
+    focused: outline solid 2px oklch(0.4828 0.0087 312.335) offset -2px
+    hovered-selected: outline solid 1px oklch(0.2245 0.0059 301.135) offset -1px
+    focused-checked: outline solid 2px oklch(0.4828 0.0087 312.335) offset -2px
+dockedDatePicker[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: bg oklch(0.9844 0.0084 325.895) | color oklch(0.4828 0.0087 312.335)
+    focused-checked: bg oklch(0.9844 0.0084 325.895) | color oklch(0.4828 0.0087 312.335)
 dockedDatePicker[focusColor=success].container: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline solid 1px oklch(0.5702 0.0162 308.213) offset -1px
     hovered: outline solid 1px oklch(0.2245 0.0059 301.135) offset -1px
     focused: outline solid 2px oklch(0.4685 0.1423 146.207) offset -2px
@@ -1817,6 +1970,17 @@ dateInput[focusColor=tertiary].segment: bg rgba(0, 0, 0, 0) | color oklch(0.2245
 dateInput[focusColor=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: bg oklch(0.933 0.0075 332.402) | color oklch(0.4904 0.0605 358.465)
     focused-checked: bg oklch(0.933 0.0075 332.402) | color oklch(0.4904 0.0605 358.465)
+dateInput[focusColor=neutral].container: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline solid 1px oklch(0.5702 0.0162 308.213) offset -1px
+    hovered: outline solid 1px oklch(0.2245 0.0059 301.135) offset -1px
+    focused: outline solid 2px oklch(0.4828 0.0087 312.335) offset -2px
+    hovered-selected: outline solid 1px oklch(0.2245 0.0059 301.135) offset -1px
+    focused-checked: outline solid 2px oklch(0.4828 0.0087 312.335) offset -2px
+dateInput[focusColor=neutral].segment: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    focused: bg oklch(0.4828 0.0087 312.335) | color oklch(0.933 0.0075 332.402)
+    focused-checked: bg oklch(0.4828 0.0087 312.335) | color oklch(0.933 0.0075 332.402)
+dateInput[focusColor=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: bg oklch(0.933 0.0075 332.402) | color oklch(0.4828 0.0087 312.335)
+    focused-checked: bg oklch(0.933 0.0075 332.402) | color oklch(0.4828 0.0087 312.335)
 dateInput[focusColor=success].container: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline solid 1px oklch(0.5702 0.0162 308.213) offset -1px
     hovered: outline solid 1px oklch(0.2245 0.0059 301.135) offset -1px
     focused: outline solid 2px oklch(0.4685 0.1423 146.207) offset -2px
@@ -1891,6 +2055,16 @@ checkbox[color=tertiary].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 3
 checkbox[color=tertiary].box: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     pressed-checked: bg oklch(0.4904 0.0605 358.465)
     focused-checked: bg oklch(0.4904 0.0605 358.465)
+checkbox[color=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    hovered-selected: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    pressed-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    focused-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+checkbox[color=neutral].box: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    pressed-checked: bg oklch(0.4828 0.0087 312.335)
+    focused-checked: bg oklch(0.4828 0.0087 312.335)
 checkbox[color=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
     focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -1952,6 +2126,13 @@ radio[color=tertiary].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.
     hovered-selected: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
     pressed-checked: bg color(srgb 0.4902 0.3216 0.3765 / 0.1)
     focused-checked: bg color(srgb 0.4902 0.3216 0.3765 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+radio[color=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    hovered-selected: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    pressed-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    focused-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
 radio[color=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
     focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -2043,6 +2224,27 @@ switchControl[color=tertiary].handle: bg oklch(0.5702 0.0162 308.213) | color ok
 switchControl[color=tertiary].icon: bg rgba(0, 0, 0, 0) | color oklch(0.9151 0.0086 325.879) | outline none
     pressed-checked: color oklch(0.4044 0.0591 359.127)
     focused-checked: color oklch(0.4044 0.0591 359.127)
+switchControl[color=neutral].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+switchControl[color=neutral].track: bg oklch(0.9151 0.0086 325.879) | color oklch(0.2245 0.0059 301.135) | outline solid 2px oklch(0.5702 0.0162 308.213) offset 0px
+    pressed-checked: bg oklch(0.4828 0.0087 312.335) | outline solid 2px oklch(0.4828 0.0087 312.335) offset 0px
+    focused-checked: bg oklch(0.4828 0.0087 312.335) | outline solid 2px oklch(0.4828 0.0087 312.335) offset 0px
+switchControl[color=neutral].stateLayer: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    pressed: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    hovered-selected: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    pressed-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    focused-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+switchControl[color=neutral].handle: bg oklch(0.5702 0.0162 308.213) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg oklch(0.3977 0.0158 305.735)
+    hovered-selected: bg oklch(0.3977 0.0158 305.735)
+    pressed-checked: bg oklch(1 0 0)
+    focused-checked: bg oklch(1 0 0)
+switchControl[color=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.9151 0.0086 325.879) | outline none
+    pressed-checked: color oklch(0.3975 0.0071 308.369)
+    focused-checked: color oklch(0.3975 0.0071 308.369)
 switchControl[color=success].root: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -2157,6 +2359,16 @@ slider[color=tertiary].stateLayer: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.00
     hovered-selected: bg color(srgb 0.4902 0.3216 0.3765 / 0.08)
     pressed-checked: bg color(srgb 0.4902 0.3216 0.3765 / 0.1)
     focused-checked: bg color(srgb 0.4902 0.3216 0.3765 / 0.1)
+slider[color=neutral].handle: bg oklch(0.4828 0.0087 312.335) | color oklch(0.2245 0.0059 301.135) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+slider[color=neutral].stateLayer: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg color(srgb 0.3764 0.3647 0.3843 / 0.08)
+    focused: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    pressed: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    hovered-selected: bg color(srgb 0.3764 0.3647 0.3843 / 0.08)
+    pressed-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
+    focused-checked: bg color(srgb 0.3764 0.3647 0.3843 / 0.1)
 slider[color=success].handle: bg oklch(0.4685 0.1423 146.207) | color oklch(0.2245 0.0059 301.135) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -2363,6 +2575,22 @@ listItem[selectedColor=tertiary].trailing: bg rgba(0, 0, 0, 0) | color oklch(0.3
     hovered-selected: color oklch(0.4044 0.0591 359.127)
 listItem[selectedColor=tertiary].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4044 0.0591 359.127)
+listItem[selectedColor=neutral].root: bg oklch(0.9844 0.0084 325.895) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].overline: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].headline: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].trailing: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+listItem[selectedColor=neutral].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
 listItem[selectedColor=success].root: bg oklch(0.9844 0.0084 325.895) | color oklch(0.2245 0.0059 301.135) | outline none
     hovered-selected: bg oklch(0.892 0.2064 145.215) | color oklch(0.3849 0.1167 146.268)
 listItem[selectedColor=success].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
@@ -2511,6 +2739,34 @@ menu[selectedColor=tertiary].itemTrailing: bg rgba(0, 0, 0, 0) | color oklch(0.3
     hovered-selected: color oklch(0.4044 0.0591 359.127)
     pressed-checked: color oklch(0.4044 0.0591 359.127)
     focused-checked: color oklch(0.4044 0.0591 359.127)
+menu[selectedColor=neutral].item: bg oklch(0.9492 0.0092 331.182) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg color(srgb 0.8818 0.86 0.8789)
+    focused: bg color(srgb 0.865 0.8436 0.8623) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.865 0.8436 0.8623)
+    dragged: bg color(srgb 0.8147 0.7944 0.8127)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.84 0.8216 0.8408) | color oklch(0.3975 0.0071 308.369)
+    focused-checked: bg color(srgb 0.84 0.8216 0.8408) | color oklch(0.3975 0.0071 308.369) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+menu[selectedColor=neutral].itemLeading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+    pressed-checked: color oklch(0.3975 0.0071 308.369)
+    focused-checked: color oklch(0.3975 0.0071 308.369)
+menu[selectedColor=neutral].itemContent: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+    pressed-checked: color oklch(0.3975 0.0071 308.369)
+    focused-checked: color oklch(0.3975 0.0071 308.369)
+menu[selectedColor=neutral].itemLabel: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+    pressed-checked: color oklch(0.3975 0.0071 308.369)
+    focused-checked: color oklch(0.3975 0.0071 308.369)
+menu[selectedColor=neutral].itemSupportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+    pressed-checked: color oklch(0.3975 0.0071 308.369)
+    focused-checked: color oklch(0.3975 0.0071 308.369)
+menu[selectedColor=neutral].itemTrailing: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+    pressed-checked: color oklch(0.3975 0.0071 308.369)
+    focused-checked: color oklch(0.3975 0.0071 308.369)
 menu[selectedColor=success].item: bg oklch(0.9492 0.0092 331.182) | color oklch(0.2245 0.0059 301.135) | outline none
     hovered: bg color(srgb 0.8818 0.86 0.8789)
     focused: bg color(srgb 0.865 0.8436 0.8623) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -2743,6 +2999,22 @@ tabs[color=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.
     hovered-selected: color oklch(0.4904 0.0605 358.465)
 tabs[color=tertiary].indicator: bg oklch(0.4904 0.0605 358.465) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4904 0.0605 358.465)
+tabs[color=neutral].tab: bg oklch(0.9844 0.0084 325.895) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.9356 0.9164 0.9372)
+    focused: bg color(srgb 0.9215 0.9024 0.9235) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.9215 0.9024 0.9235)
+    dragged: bg color(srgb 0.8792 0.8603 0.8823)
+    hovered-selected: bg color(srgb 0.9428 0.924 0.9435) | color oklch(0.4828 0.0087 312.335)
+    pressed-checked: bg color(srgb 0.9215 0.9024 0.9235)
+    focused-checked: bg color(srgb 0.9215 0.9024 0.9235) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+tabs[color=neutral].tabContent: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
+tabs[color=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
+tabs[color=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
+tabs[color=neutral].indicator: bg oklch(0.4828 0.0087 312.335) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
 tabs[color=success].tab: bg oklch(0.9844 0.0084 325.895) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered: bg color(srgb 0.9356 0.9164 0.9372)
     focused: bg color(srgb 0.9215 0.9024 0.9235) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
@@ -2873,6 +3145,28 @@ navigationBar[color=tertiary].icon: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0
     hovered-selected: color oklch(0.4044 0.0591 359.127)
 navigationBar[color=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4904 0.0605 358.465)
+navigationBar[color=neutral].item: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+navigationBar[color=neutral].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    pressed: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    hovered-selected: bg color(srgb 0.1098 0.1059 0.1176 / 0.08) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+navigationBar[color=neutral].activeIndicator: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.8385 0.8203 0.8392)
+    focused: bg color(srgb 0.8227 0.8047 0.8235)
+    pressed: bg color(srgb 0.8227 0.8047 0.8235)
+    hovered-selected: bg color(srgb 0.8385 0.8203 0.8392) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.8227 0.8047 0.8235)
+    focused-checked: bg color(srgb 0.8227 0.8047 0.8235)
+navigationBar[color=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+navigationBar[color=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
 navigationBar[color=success].item: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     hovered-selected: color oklch(0.4685 0.1423 146.207)
@@ -3049,6 +3343,28 @@ navigationRail[color=tertiary].icon: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.
     hovered-selected: color oklch(0.4044 0.0591 359.127)
 navigationRail[color=tertiary].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4904 0.0605 358.465)
+navigationRail[color=neutral].item: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
+    focused-checked: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+navigationRail[color=neutral].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    pressed: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    hovered-selected: bg color(srgb 0.1098 0.1059 0.1176 / 0.08) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+navigationRail[color=neutral].activeIndicator: bg oklch(0.9151 0.0086 325.879) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered: bg color(srgb 0.8385 0.8203 0.8392)
+    focused: bg color(srgb 0.8227 0.8047 0.8235)
+    pressed: bg color(srgb 0.8227 0.8047 0.8235)
+    hovered-selected: bg color(srgb 0.8385 0.8203 0.8392) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.8227 0.8047 0.8235)
+    focused-checked: bg color(srgb 0.8227 0.8047 0.8235)
+navigationRail[color=neutral].icon: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+navigationRail[color=neutral].label: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.4828 0.0087 312.335)
 navigationRail[color=success].item: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     focused: outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
     hovered-selected: color oklch(0.4685 0.1423 146.207)
@@ -3508,6 +3824,24 @@ tree[selectedColor=tertiary].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0
     hovered-selected: color oklch(0.4044 0.0591 359.127)
 tree[selectedColor=tertiary].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
     hovered-selected: color oklch(0.4044 0.0591 359.127)
+tree[selectedColor=neutral].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
+    focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+    pressed: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    dragged: bg color(srgb 0.1098 0.1059 0.1176 / 0.16)
+    hovered-selected: bg color(srgb 0.8523 0.8338 0.853) | color oklch(0.3975 0.0071 308.369)
+    pressed-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1)
+    focused-checked: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px
+tree[selectedColor=neutral].leading: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+tree[selectedColor=neutral].content: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+tree[selectedColor=neutral].text: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+tree[selectedColor=neutral].supportingText: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
+tree[selectedColor=neutral].indicator: bg rgba(0, 0, 0, 0) | color oklch(0.3977 0.0158 305.735) | outline none
+    hovered-selected: color oklch(0.3975 0.0071 308.369)
 tree[selectedColor=success].node: bg rgba(0, 0, 0, 0) | color oklch(0.2245 0.0059 301.135) | outline none
     hovered: bg color(srgb 0.1098 0.1059 0.1176 / 0.08)
     focused: bg color(srgb 0.1098 0.1059 0.1176 / 0.1) | outline solid 3px oklch(0.4855 0.0342 300.379) offset 2px

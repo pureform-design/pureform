@@ -1,4 +1,4 @@
-// The pureform button: Material's common button in five fills and seven color groups, at M3
+// The pureform button: Material's common button in five fills and eight color groups, at M3
 // Expressive's five sizes, with round or square corners and an optional toggle.
 //
 // Each color group points the button's group tokens at its roles, and each fill reads them, so
@@ -249,7 +249,7 @@ const toggleColors = (
             return {
                 unselected: {
                     container: transparent,
-                    content: sys("onSurfaceVariant"),
+                    content: ref("accent"),
                 },
                 selected: {
                     container: ref("accent"),

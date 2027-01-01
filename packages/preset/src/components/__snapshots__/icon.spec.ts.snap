@@ -22,6 +22,9 @@ exports[`icon > compiles to a stable Panda recipe 1`] = `
       "info": {
         "color": "token(colors.info)",
       },
+      "neutral": {
+        "color": "token(colors.neutral)",
+      },
       "primary": {
         "color": "token(colors.primary)",
       },

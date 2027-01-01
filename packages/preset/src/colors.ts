@@ -15,6 +15,7 @@ export const COLOR_GROUPS = [
     "primary",
     "secondary",
     "tertiary",
+    "neutral",
     "success",
     "warning",
     "error",

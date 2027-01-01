@@ -516,6 +516,11 @@ exports[`dateInput > compiles to a stable Panda slot recipe 1`] = `
           "--components-dateInput-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-dateInput-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {
@@ -1321,6 +1326,11 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
       "info": {
         "root": {
           "--components-dockedDatePicker-focusColor": "token(colors.info)",
+        },
+      },
+      "neutral": {
+        "root": {
+          "--components-dockedDatePicker-focusColor": "token(colors.neutral)",
         },
       },
       "primary": {},

@@ -52,7 +52,9 @@ export const createSupportingText = <const G extends string = ColorGroup>(
                 tone: [
                     "neutral",
                     "error",
-                    ...groups.filter((group) => group !== "error"),
+                    ...groups.filter(
+                        (group) => group !== "error" && group !== "neutral",
+                    ),
                 ],
             },
             recipe: () => ({
@@ -63,7 +65,11 @@ export const createSupportingText = <const G extends string = ColorGroup>(
                         error: { color: ref("errorColor") },
                         ...Object.fromEntries(
                             groups
-                                .filter((group) => group !== "error")
+                                .filter(
+                                    (group) =>
+                                        group !== "error" &&
+                                        group !== "neutral",
+                                )
                                 .map((group) => [group, { color: sys(group) }]),
                         ),
                     },

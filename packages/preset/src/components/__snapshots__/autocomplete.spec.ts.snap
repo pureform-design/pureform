@@ -246,6 +246,11 @@ exports[`autocomplete > compiles to a stable Panda slot recipe 1`] = `
           "--components-autocomplete-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-autocomplete-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

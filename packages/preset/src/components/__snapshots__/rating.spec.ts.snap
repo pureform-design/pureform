@@ -127,6 +127,12 @@ exports[`rating > compiles to a stable Panda slot recipe 1`] = `
           "--components-rating-emptyColor": "token(colors.infoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-rating-accent": "token(colors.neutral)",
+          "--components-rating-emptyColor": "token(colors.neutralContainer)",
+        },
+      },
       "primary": {
         "root": {},
       },

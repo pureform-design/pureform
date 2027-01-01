@@ -62,7 +62,7 @@ describe("toggle icon buttons", () => {
             ],
         },
         outlined: {
-            rest: ["transparent", "token(colors.onSurfaceVariant)"],
+            rest: ["transparent", accent],
             selected: [accent, onAccent],
         },
         elevated: {

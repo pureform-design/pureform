@@ -227,6 +227,12 @@ exports[`input chip > compiles to a stable Panda slot recipe 1`] = `
           "--components-inputChip-selectedContent": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-inputChip-selectedContainer": "token(colors.neutralContainer)",
+          "--components-inputChip-selectedContent": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {
         "root": {
           "--components-inputChip-selectedContainer": "token(colors.primaryContainer)",

@@ -269,6 +269,12 @@ exports[`circularProgress > compiles to a stable Panda slot recipe 1`] = `
           "--components-circularProgress-trackColor": "token(colors.infoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-circularProgress-activeColor": "token(colors.neutral)",
+          "--components-circularProgress-trackColor": "token(colors.neutralContainer)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {
@@ -758,6 +764,17 @@ exports[`linearProgress > compiles to a stable Panda slot recipe 1`] = `
         },
         "stopIndicator": {
           "backgroundColor": "token(colors.info)",
+        },
+      },
+      "neutral": {
+        "indicator": {
+          "backgroundColor": "token(colors.neutral)",
+        },
+        "root": {
+          "--components-linearProgress-trackColor": "token(colors.neutralContainer)",
+        },
+        "stopIndicator": {
+          "backgroundColor": "token(colors.neutral)",
         },
       },
       "primary": {},
@@ -1360,6 +1377,12 @@ exports[`listItem > compiles to a stable Panda slot recipe 1`] = `
           "--components-listItem-selectedContent": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-listItem-selectedContainer": "token(colors.neutralContainer)",
+          "--components-listItem-selectedContent": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {
         "root": {
           "--components-listItem-selectedContainer": "token(colors.primaryContainer)",
@@ -1477,6 +1500,13 @@ exports[`loadingIndicator > compiles to a stable Panda slot recipe 1`] = `
           "--components-loadingIndicator-containedIndicatorColor": "token(colors.onInfoContainer)",
           "--components-loadingIndicator-containerColor": "token(colors.infoContainer)",
           "--components-loadingIndicator-indicatorColor": "token(colors.info)",
+        },
+      },
+      "neutral": {
+        "root": {
+          "--components-loadingIndicator-containedIndicatorColor": "token(colors.onNeutralContainer)",
+          "--components-loadingIndicator-containerColor": "token(colors.neutralContainer)",
+          "--components-loadingIndicator-indicatorColor": "token(colors.neutral)",
         },
       },
       "primary": {},
@@ -1888,6 +1918,54 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
           },
         },
       },
+      "neutral": {
+        "item": {
+          "&:is(:checked, [aria-checked=true])": {
+            "backgroundColor": {
+              "&:focus-visible": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-stateFocusOpacity, var(--components-menu-stateFocusOpacity, token(opacity.stateFocus))))",
+              "&:is(:active, [data-pf-active])": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-statePressedOpacity, var(--components-menu-statePressedOpacity, token(opacity.statePressed))))",
+              "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-stateHoverOpacity, var(--components-menu-stateHoverOpacity, token(opacity.stateHover))))",
+              "&[data-pf-dragging][data-pf-dragging]": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-stateDraggedOpacity, var(--components-menu-stateDraggedOpacity, token(opacity.stateDragged))))",
+              "base": "token(colors.neutralContainer)",
+            },
+            "color": "token(colors.onNeutralContainer)",
+          },
+          "&:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false]))": {
+            "backgroundColor": {
+              "&:focus-visible": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-stateFocusOpacity, var(--components-menu-stateFocusOpacity, token(opacity.stateFocus))))",
+              "&:is(:active, [data-pf-active])": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-statePressedOpacity, var(--components-menu-statePressedOpacity, token(opacity.statePressed))))",
+              "&:is(:hover, [data-pf-hover])": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-stateHoverOpacity, var(--components-menu-stateHoverOpacity, token(opacity.stateHover))))",
+              "&[data-pf-dragging][data-pf-dragging]": "color-mix(in srgb, token(colors.neutralContainer), token(colors.onNeutralContainer) var(--components-menu-indication-stateDraggedOpacity, var(--components-menu-stateDraggedOpacity, token(opacity.stateDragged))))",
+              "base": "token(colors.neutralContainer)",
+            },
+            "color": "token(colors.onNeutralContainer)",
+          },
+        },
+        "itemLeading": {
+          "color": {
+            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onNeutralContainer)",
+            ".menu__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onNeutralContainer)",
+            "base": "var(--components-menu-iconColor, token(colors.onSurfaceVariant))",
+          },
+        },
+        "itemSupportingText": {
+          "color": {
+            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onNeutralContainer)",
+            ".menu__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onNeutralContainer)",
+            "base": "var(--components-menu-supportingColor, token(colors.onSurfaceVariant))",
+          },
+        },
+        "itemTrailing": {
+          "color": {
+            ".menu__item:is(:checked, :has(:checked), [aria-checked=true]) &": "token(colors.onNeutralContainer)",
+            ".menu__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            ".menu__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onNeutralContainer)",
+            "base": "var(--components-menu-trailingColor, token(colors.onSurfaceVariant))",
+          },
+        },
+      },
       "primary": {
         "item": {
           "&:is(:checked, [aria-checked=true])": {
@@ -2292,6 +2370,28 @@ exports[`navigationBar > compiles to a stable Panda slot recipe 1`] = `
           "--components-navigationBar-horizontalActiveLabelColor": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "activeIndicator": {
+          "backgroundColor": {
+            ".navigationBar__item:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, token(colors.neutralContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-statePressedOpacity, var(--components-navigationBar-statePressedOpacity, token(opacity.statePressed))))",
+            ".navigationBar__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.neutralContainer)",
+            ".navigationBar__item:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, token(colors.neutralContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-stateFocusOpacity, var(--components-navigationBar-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".navigationBar__item:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, token(colors.neutralContainer), var(--components-navigationBar-stateLayerColor, token(colors.onSurface)) var(--components-navigationBar-indication-stateHoverOpacity, var(--components-navigationBar-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "token(colors.neutralContainer)",
+          },
+        },
+        "indicator": {
+          "color": {
+            ".navigationBar__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "var(--components-navigationBar-disabledIconColor, color-mix(in srgb, transparent, token(colors.onSurfaceVariant) token(opacity.disabledContent)))",
+            ".navigationBar__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onNeutralContainer)",
+            "base": "var(--components-navigationBar-iconColor, token(colors.onSurfaceVariant))",
+          },
+        },
+        "root": {
+          "--components-navigationBar-activeLabelColor": "token(colors.neutral)",
+          "--components-navigationBar-horizontalActiveLabelColor": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {
         "activeIndicator": {
           "backgroundColor": {
@@ -2664,6 +2764,28 @@ exports[`navigationRail > compiles to a stable Panda slot recipe 1`] = `
         "root": {
           "--components-navigationRail-activeLabelColor": "token(colors.info)",
           "--components-navigationRail-horizontalActiveLabelColor": "token(colors.onInfoContainer)",
+        },
+      },
+      "neutral": {
+        "activeIndicator": {
+          "backgroundColor": {
+            ".navigationRail__item:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, token(colors.neutralContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-statePressedOpacity, var(--components-navigationRail-statePressedOpacity, token(opacity.statePressed))))",
+            ".navigationRail__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "token(colors.neutralContainer)",
+            ".navigationRail__item:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, token(colors.neutralContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-stateFocusOpacity, var(--components-navigationRail-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".navigationRail__item:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, token(colors.neutralContainer), var(--components-navigationRail-stateLayerColor, token(colors.onSurface)) var(--components-navigationRail-indication-stateHoverOpacity, var(--components-navigationRail-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "token(colors.neutralContainer)",
+          },
+        },
+        "indicator": {
+          "color": {
+            ".navigationRail__item:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "var(--components-navigationRail-disabledIconColor, color-mix(in srgb, transparent, token(colors.onSurfaceVariant) token(opacity.disabledContent)))",
+            ".navigationRail__item:is([aria-selected=true], [aria-pressed=true], [aria-current]:not([aria-current=false])) &": "token(colors.onNeutralContainer)",
+            "base": "var(--components-navigationRail-iconColor, token(colors.onSurfaceVariant))",
+          },
+        },
+        "root": {
+          "--components-navigationRail-activeLabelColor": "token(colors.neutral)",
+          "--components-navigationRail-horizontalActiveLabelColor": "token(colors.onNeutralContainer)",
         },
       },
       "primary": {
@@ -3374,6 +3496,11 @@ exports[`select > compiles to a stable Panda slot recipe 1`] = `
           "--components-select-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-select-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {
@@ -3870,6 +3997,47 @@ exports[`slider > compiles to a stable Panda slot recipe 1`] = `
             ".slider__handle:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "transparent",
             ".slider__handle:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, transparent, token(colors.info) var(--components-slider-indication-stateFocusOpacity, var(--components-slider-stateFocusOpacity, token(opacity.stateFocus))))",
             ".slider__handle:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, transparent, token(colors.info) var(--components-slider-indication-stateHoverOpacity, var(--components-slider-stateHoverOpacity, token(opacity.stateHover))))",
+            "base": "transparent",
+          },
+        },
+      },
+      "neutral": {
+        "activeTrack": {
+          "backgroundColor": {
+            ".slider__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            "base": "token(colors.neutral)",
+          },
+        },
+        "handle": {
+          "backgroundColor": {
+            ".slider__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            "base": "token(colors.neutral)",
+          },
+        },
+        "insetIcon": {
+          "&[data-pf-overflowing]": {
+            "color": {
+              ".slider__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContainer))",
+              "base": "var(--components-slider-insetIconOutsideColor, token(colors.onSecondaryContainer))",
+            },
+          },
+          "color": {
+            ".slider__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContainer))",
+            "base": "token(colors.onNeutral)",
+          },
+        },
+        "marker": {
+          "backgroundColor": {
+            ".slider__root:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "color-mix(in srgb, transparent, token(colors.onSurface) token(opacity.disabledContent))",
+            "base": "color-mix(in srgb, var(--components-slider-stopColor, token(colors.onSecondaryContainer)), token(colors.onNeutral) calc(var(--components-slider-stopActive, 0) * 100%))",
+          },
+        },
+        "stateLayer": {
+          "backgroundColor": {
+            ".slider__handle:is(:active, [data-pf-active]):is(:active, [data-pf-active]):is(:active, [data-pf-active]) &": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-slider-indication-statePressedOpacity, var(--components-slider-statePressedOpacity, token(opacity.statePressed))))",
+            ".slider__handle:is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]):is(:disabled, :has(:disabled), [aria-disabled=true]) &": "transparent",
+            ".slider__handle:is(:focus-visible, :has(:focus-visible)):is(:focus-visible, :has(:focus-visible)) &": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-slider-indication-stateFocusOpacity, var(--components-slider-stateFocusOpacity, token(opacity.stateFocus))))",
+            ".slider__handle:is(:hover, [data-pf-hover]) &": "color-mix(in srgb, transparent, token(colors.neutral) var(--components-slider-indication-stateHoverOpacity, var(--components-slider-stateHoverOpacity, token(opacity.stateHover))))",
             "base": "transparent",
           },
         },
@@ -4503,6 +4671,12 @@ exports[`tabs > compiles to a stable Panda slot recipe 1`] = `
         "root": {
           "--components-tabs-activeColor": "token(colors.info)",
           "--components-tabs-indicatorColor": "token(colors.info)",
+        },
+      },
+      "neutral": {
+        "root": {
+          "--components-tabs-activeColor": "token(colors.neutral)",
+          "--components-tabs-indicatorColor": "token(colors.neutral)",
         },
       },
       "primary": {},

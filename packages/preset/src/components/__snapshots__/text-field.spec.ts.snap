@@ -260,6 +260,11 @@ exports[`textField > compiles to a stable Panda slot recipe 1`] = `
           "--components-textField-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-textField-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

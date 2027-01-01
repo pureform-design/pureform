@@ -41,6 +41,7 @@ export const BASE_COLOR_GROUPS = [
     "primary",
     "secondary",
     "tertiary",
+    "neutral",
     "success",
     "warning",
     "error",

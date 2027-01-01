@@ -66,6 +66,6 @@ export type SystemExtraColor =
 export type SystemColor<TColorGroups extends string = BaseColorGroup> =
     | SystemNeutralColor
     | SystemExtraColor
-    | SystemKeyColor<Exclude<TColorGroups, NeutralColorGroup>>;
+    | SystemKeyColor<Exclude<TColorGroups, "neutralVariant">>;
 
 export type HexColor = `#${string}`;

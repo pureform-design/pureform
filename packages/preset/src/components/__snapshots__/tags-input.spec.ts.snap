@@ -206,6 +206,11 @@ exports[`tags input > compiles to a stable Panda slot recipe 1`] = `
           "--components-tagsInput-focusColor": "token(colors.info)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-tagsInput-focusColor": "token(colors.neutral)",
+        },
+      },
       "primary": {},
       "secondary": {
         "root": {

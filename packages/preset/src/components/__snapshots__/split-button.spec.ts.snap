@@ -182,6 +182,14 @@ exports[`FAB menu > compiles to a stable Panda slot recipe 1`] = `
           "--components-fabMenu-onAccentContainer": "token(colors.onInfoContainer)",
         },
       },
+      "neutral": {
+        "root": {
+          "--components-fabMenu-accent": "token(colors.neutral)",
+          "--components-fabMenu-accentContainer": "token(colors.neutralContainer)",
+          "--components-fabMenu-onAccent": "token(colors.onNeutral)",
+          "--components-fabMenu-onAccentContainer": "token(colors.onNeutralContainer)",
+        },
+      },
       "primary": {
         "root": {},
       },
@@ -412,6 +420,14 @@ exports[`split button > compiles to a stable Panda slot recipe 1`] = `
           "--components-splitButton-accentContainer": "token(colors.infoContainer)",
           "--components-splitButton-onAccent": "token(colors.onInfo)",
           "--components-splitButton-onAccentContainer": "token(colors.onInfoContainer)",
+        },
+      },
+      "neutral": {
+        "root": {
+          "--components-splitButton-accent": "token(colors.neutral)",
+          "--components-splitButton-accentContainer": "token(colors.neutralContainer)",
+          "--components-splitButton-onAccent": "token(colors.onNeutral)",
+          "--components-splitButton-onAccentContainer": "token(colors.onNeutralContainer)",
         },
       },
       "primary": {
