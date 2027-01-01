@@ -11,6 +11,7 @@ const KEYS = [
     "header",
     "headline",
     "selectedDate",
+    "selectedTime",
     "modeToggle",
     "divider",
     "field",
