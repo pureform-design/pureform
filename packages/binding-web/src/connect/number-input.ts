@@ -28,8 +28,6 @@ interface NumberInputDomController {
     stopWheel: (() => void) | null;
     stopRelease: (() => void) | null;
     stopScrub: (() => void) | null;
-    cleanupPendingLock: (() => void) | null;
-    scrubToken: number;
     pressedByPointer: boolean;
     readonly setInputEl: (el: HTMLElement | null) => void;
     readonly cleanupRelease: () => void;
@@ -62,10 +60,10 @@ function getController(service: numberInput.Service): NumberInputDomController {
     };
 
     const cleanupScrub = () => {
-        const hadScrub = Boolean(ctrl?.stopScrub);
-        ctrl?.stopScrub?.();
+        const stop = ctrl?.stopScrub;
         if (ctrl) ctrl.stopScrub = null;
-        if (hadScrub && ctrl?.service.state.get() === "scrubbing") {
+        stop?.();
+        if (stop && ctrl?.service.state.get() === "scrubbing") {
             ctrl.service.send({ type: "SCRUBBER.END" });
         }
     };
@@ -77,8 +75,6 @@ function getController(service: numberInput.Service): NumberInputDomController {
         stopWheel: null,
         stopRelease: null,
         stopScrub: null,
-        cleanupPendingLock: null,
-        scrubToken: 0,
         pressedByPointer: false,
         cleanupRelease,
         cleanupScrub,
@@ -418,9 +414,6 @@ export function connectNumberInputWeb(
                     if (!interactive || event.button !== 0) return;
                     if (ctrl.stopScrub) return;
                     event.preventDefault();
-                    ctrl.cleanupPendingLock?.();
-                    ctrl.cleanupPendingLock = null;
-                    const myToken = ++ctrl.scrubToken;
                     const activePointerId = event.pointerId;
                     const target = event.currentTarget as HTMLElement | null;
                     const doc =
@@ -436,12 +429,12 @@ export function connectNumberInputWeb(
                     let lockAcquired = false;
                     let lockSettled = false;
 
-                    const exitLockIfOwned = () => {
+                    const exitLockIfUnowned = () => {
                         if (
                             doc &&
                             target !== null &&
                             doc.pointerLockElement === target &&
-                            ctrl.scrubToken === myToken &&
+                            !ctrl.stopScrub &&
                             typeof doc.exitPointerLock === "function"
                         ) {
                             try {
@@ -462,9 +455,6 @@ export function connectNumberInputWeb(
                             "pointerlockerror",
                             onPointerLockError,
                         );
-                        if (ctrl.cleanupPendingLock === removeLockListeners) {
-                            ctrl.cleanupPendingLock = null;
-                        }
                     };
 
                     const onPointerLockChange = () => {
@@ -472,7 +462,7 @@ export function connectNumberInputWeb(
                         if (doc.pointerLockElement === target) {
                             lockSettled = true;
                             if (!dragActive) {
-                                exitLockIfOwned();
+                                exitLockIfUnowned();
                                 removeLockListeners();
                             } else {
                                 lockAcquired = true;
@@ -503,7 +493,6 @@ export function connectNumberInputWeb(
                                 "pointerlockerror",
                                 onPointerLockError,
                             );
-                            ctrl.cleanupPendingLock = removeLockListeners;
                         }
                         try {
                             const result = target.requestPointerLock() as
@@ -514,7 +503,7 @@ export function connectNumberInputWeb(
                                     () => {
                                         lockSettled = true;
                                         if (!dragActive) {
-                                            exitLockIfOwned();
+                                            exitLockIfUnowned();
                                             removeLockListeners();
                                         } else if (
                                             doc &&
@@ -603,7 +592,7 @@ export function connectNumberInputWeb(
                             true,
                         );
                         win?.removeEventListener("blur", onWindowBlur);
-                        exitLockIfOwned();
+                        exitLockIfUnowned();
                         if (!lockRequested || lockSettled) {
                             removeLockListeners();
                         }

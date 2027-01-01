@@ -115,6 +115,23 @@ describe("connectScrollAreaWeb", () => {
             expect(thumbStyle.right).toBe("25%");
             expect(thumbStyle.left).toBeUndefined();
 
+            // RTL physical edges: right is native 0, left is native -maxScrollX (-200)
+            api.scrollToEdge({ edge: "right" });
+            expect(scrollToSpy).toHaveBeenLastCalledWith(
+                expect.objectContaining({ left: 0 }),
+            );
+            api = connectScrollAreaWeb(svc);
+            expect(api.isAtRight).toBe(true);
+            expect(api.isAtLeft).toBe(false);
+
+            api.scrollToEdge({ edge: "left" });
+            expect(scrollToSpy).toHaveBeenLastCalledWith(
+                expect.objectContaining({ left: -200 }),
+            );
+            api = connectScrollAreaWeb(svc);
+            expect(api.isAtLeft).toBe(true);
+            expect(api.isAtRight).toBe(false);
+
             // Thumb drag restricts to initiating pointerId and ends on viewport detach
             const thumbEl = document.createElement("div");
             const trackEl = document.createElement("div");

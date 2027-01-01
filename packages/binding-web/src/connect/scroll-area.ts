@@ -199,11 +199,15 @@ export function connectScrollAreaWeb(
                             }
                           : details.edge === "left"
                             ? {
-                                  left: toNativeScrollLeft(0, maxScrollX, rtl),
+                                  left: toNativeScrollLeft(
+                                      rtl ? maxScrollX : 0,
+                                      maxScrollX,
+                                      rtl,
+                                  ),
                               }
                             : {
                                   left: toNativeScrollLeft(
-                                      maxScrollX,
+                                      rtl ? 0 : maxScrollX,
                                       maxScrollX,
                                       rtl,
                                   ),

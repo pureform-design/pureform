@@ -66,7 +66,7 @@ function getRunningAnimations(el: HTMLElement): Animation[] | null {
 
 interface FallbackAnimationInfo {
     readonly animationNames: Set<string>;
-    readonly hasTransition: boolean;
+    readonly maxDurationMs: number;
 }
 
 function detectFallbackAnimations(
@@ -86,6 +86,7 @@ function detectFallbackAnimations(
             .split(",")
             .map((s) => s.trim());
 
+        let maxDurationMs = 0;
         for (let i = 0; i < names.length; i++) {
             const name = names[i]!;
             if (name === "none") continue;
@@ -93,34 +94,21 @@ function detectFallbackAnimations(
             const delay = delays[i % Math.max(1, delays.length)] ?? 0;
             const iter = iterations[i % Math.max(1, iterations.length)] ?? "1";
             if (duration + delay > 0 && iter !== "infinite") {
+                const count = Number.parseFloat(iter);
+                const total =
+                    delay +
+                    duration *
+                        (Number.isFinite(count) && count > 0 ? count : 1);
+                if (total > maxDurationMs) maxDurationMs = total;
                 animationNames.add(name);
             }
         }
 
-        const transitionProps = (style.transitionProperty ?? "")
-            .split(",")
-            .map((s) => s.trim())
-            .filter((s) => Boolean(s) && s !== "none");
-        const transitionDurations = parseCssDurationsMs(
-            style.transitionDuration,
-        );
-        const transitionDelays = parseCssDurationsMs(style.transitionDelay);
-        const hasTransition =
-            transitionProps.length > 0 &&
-            transitionProps.some((_, i) => {
-                const dur =
-                    transitionDurations[
-                        i % Math.max(1, transitionDurations.length)
-                    ] ?? 0;
-                const del =
-                    transitionDelays[
-                        i % Math.max(1, transitionDelays.length)
-                    ] ?? 0;
-                return dur + del > 0;
-            });
-
-        if (animationNames.size === 0 && !hasTransition) return null;
-        return { animationNames, hasTransition };
+        // Without getAnimations(), we cannot know whether a configured CSS
+        // transition actually triggered a property change, so do not stall
+        // waiting on transitionend.
+        if (animationNames.size === 0) return null;
+        return { animationNames, maxDurationMs };
     } catch {
         return null;
     }
@@ -276,7 +264,14 @@ function getController(service: collapsible.Service): CollapsibleDomController {
             el.addEventListener("animationcancel", handleAnimEvent);
             el.addEventListener("transitionend", handleTransitionEvent);
             el.addEventListener("transitioncancel", handleTransitionEvent);
+            const fallbackTimer =
+                fallback && fallback.maxDurationMs > 0
+                    ? setTimeout(() => {
+                          completeExit(token);
+                      }, fallback.maxDurationMs + 50)
+                    : null;
             ctrl.stopExit = () => {
+                if (fallbackTimer !== null) clearTimeout(fallbackTimer);
                 el.removeEventListener("animationend", handleAnimEvent);
                 el.removeEventListener("animationcancel", handleAnimEvent);
                 el.removeEventListener("transitionend", handleTransitionEvent);

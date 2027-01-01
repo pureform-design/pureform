@@ -127,4 +127,94 @@ describe("connectNumberInputWeb scrubber", () => {
         scrubberEl.remove();
         svc.stop();
     });
+
+    it("releases a late pointer lock when overlapping scrub requests occur", async () => {
+        const svc = createService(numberInput.machine, {
+            props: { id: "ni-web-scrub-overlap", defaultValue: "10", step: 1 },
+        });
+        svc.start();
+
+        const api = connectNumberInputWeb(svc, (p) => p);
+        const scrubberEl = document.createElement("div");
+        document.body.appendChild(scrubberEl);
+
+        let resolveFirst!: () => void;
+        let rejectSecond!: (err: Error) => void;
+        let callCount = 0;
+        scrubberEl.requestPointerLock = vi.fn(() => {
+            callCount += 1;
+            if (callCount === 1) {
+                return new Promise<void>((r) => {
+                    resolveFirst = r;
+                });
+            }
+            return new Promise<void>((_, rej) => {
+                rejectSecond = rej;
+            });
+        }) as unknown as typeof scrubberEl.requestPointerLock;
+
+        const exitPointerLock = vi.fn();
+        const origExit = document.exitPointerLock;
+        const origLockDesc = Object.getOwnPropertyDescriptor(
+            document,
+            "pointerLockElement",
+        );
+        document.exitPointerLock = exitPointerLock;
+
+        try {
+            const onPointerDown = api.getScrubberProps().onPointerDown as (
+                e: PointerEvent,
+            ) => void;
+
+            // Scrub 1 starts and ends before its pointer-lock request settles
+            onPointerDown({
+                button: 0,
+                pointerId: 1,
+                clientX: 100,
+                currentTarget: scrubberEl,
+                preventDefault: vi.fn(),
+            } as unknown as PointerEvent);
+            const up1 = new MouseEvent("pointerup");
+            Object.defineProperty(up1, "pointerId", { value: 1 });
+            document.dispatchEvent(up1);
+
+            // Scrub 2 starts, its request fails, and Scrub 2 ends
+            onPointerDown({
+                button: 0,
+                pointerId: 2,
+                clientX: 100,
+                currentTarget: scrubberEl,
+                preventDefault: vi.fn(),
+            } as unknown as PointerEvent);
+            rejectSecond(new Error("denied"));
+            await Promise.resolve();
+            const up2 = new MouseEvent("pointerup");
+            Object.defineProperty(up2, "pointerId", { value: 2 });
+            document.dispatchEvent(up2);
+
+            // Now Scrub 1's earlier request is granted late -> must release lock
+            Object.defineProperty(document, "pointerLockElement", {
+                value: scrubberEl,
+                configurable: true,
+            });
+            resolveFirst();
+            await Promise.resolve();
+            document.dispatchEvent(new Event("pointerlockchange"));
+            expect(exitPointerLock).toHaveBeenCalled();
+        } finally {
+            if (origLockDesc) {
+                Object.defineProperty(
+                    document,
+                    "pointerLockElement",
+                    origLockDesc,
+                );
+            } else {
+                delete (document as { pointerLockElement?: unknown })
+                    .pointerLockElement;
+            }
+            document.exitPointerLock = origExit;
+            scrubberEl.remove();
+            svc.stop();
+        }
+    });
 });

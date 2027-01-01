@@ -157,4 +157,42 @@ describe("scroll-area machine", () => {
 
         service.stop();
     });
+
+    it("maps physical left/right edge flags and scrollToEdge in RTL", () => {
+        const service = createService(scrollArea.machine, {
+            props: { id: "sa-rtl-edges", dir: "rtl" },
+        });
+        service.start();
+
+        service.send({
+            type: "METRICS.UPDATE",
+            metrics: {
+                scrollHeight: 100,
+                clientHeight: 100,
+                scrollWidth: 400,
+                clientWidth: 200,
+                scrollTop: 0,
+                scrollLeft: 0,
+            },
+        });
+
+        // At start (scrollLeft = 0) in RTL, viewport is at the physical right edge
+        let api = scrollArea.createApi(service);
+        expect(api.isAtRight).toBe(true);
+        expect(api.isAtLeft).toBe(false);
+
+        api.scrollToEdge({ edge: "left" });
+        api = scrollArea.createApi(service);
+        expect(api.metrics.scrollLeft).toBe(200);
+        expect(api.isAtLeft).toBe(true);
+        expect(api.isAtRight).toBe(false);
+
+        api.scrollToEdge({ edge: "right" });
+        api = scrollArea.createApi(service);
+        expect(api.metrics.scrollLeft).toBe(0);
+        expect(api.isAtRight).toBe(true);
+        expect(api.isAtLeft).toBe(false);
+
+        service.stop();
+    });
 });

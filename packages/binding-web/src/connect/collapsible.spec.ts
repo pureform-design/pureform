@@ -170,4 +170,32 @@ describe("connectCollapsibleWeb", () => {
         el.remove();
         svc.stop();
     });
+
+    it("does not stall closing on configured transitions when getAnimations() is unavailable or throws", async () => {
+        const onExitComplete = vi.fn();
+        const svc = createService(collapsible.machine, {
+            props: { id: "col-fallback", defaultOpen: true, onExitComplete },
+        });
+        svc.start();
+
+        const el = document.createElement("div");
+        el.style.transitionProperty = "height";
+        el.style.transitionDuration = "300ms";
+        el.getAnimations = () => {
+            throw new Error("unsupported");
+        };
+        document.body.appendChild(el);
+
+        const api = connectCollapsibleWeb(svc);
+        (api.getContentProps().ref as (node: HTMLElement | null) => void)(el);
+
+        (api.getTriggerProps().onClick as () => void)();
+        await Promise.resolve();
+
+        expect(connectCollapsibleWeb(svc).state).toBe("closed");
+        expect(onExitComplete).toHaveBeenCalledTimes(1);
+
+        el.remove();
+        svc.stop();
+    });
 });

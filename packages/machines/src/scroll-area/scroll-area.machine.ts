@@ -116,12 +116,20 @@ export const machine: ScrollAreaMachine = createMachine<ScrollAreaSchema>({
             const m = context.get("metrics");
             return m.scrollTop + m.clientHeight >= m.scrollHeight - 1;
         },
-        isAtLeft({ context }) {
-            return context.get("metrics").scrollLeft <= 0;
-        },
-        isAtRight({ context, computed }) {
+        isAtLeft({ context, computed, prop }) {
             if (!computed("hasOverflowX")) return true;
             const m = context.get("metrics");
+            if (prop("dir") === "rtl") {
+                return m.scrollLeft + m.clientWidth >= m.scrollWidth - 1;
+            }
+            return m.scrollLeft <= 0;
+        },
+        isAtRight({ context, computed, prop }) {
+            if (!computed("hasOverflowX")) return true;
+            const m = context.get("metrics");
+            if (prop("dir") === "rtl") {
+                return m.scrollLeft <= 0;
+            }
             return m.scrollLeft + m.clientWidth >= m.scrollWidth - 1;
         },
         thumbHeightPercent({ context, computed }) {
@@ -269,6 +277,8 @@ export const machine: ScrollAreaMachine = createMachine<ScrollAreaSchema>({
                 if (event.type !== "SCROLL.TO_EDGE") return;
                 const m = context.get("metrics");
                 const edge = event.details.edge;
+                const rtl = prop("dir") === "rtl";
+                const maxX = Math.max(0, m.scrollWidth - m.clientWidth);
                 const patch: Partial<ScrollAreaMetrics> =
                     edge === "top"
                         ? { scrollTop: 0 }
@@ -280,13 +290,8 @@ export const machine: ScrollAreaMachine = createMachine<ScrollAreaSchema>({
                                 ),
                             }
                           : edge === "left"
-                            ? { scrollLeft: 0 }
-                            : {
-                                  scrollLeft: Math.max(
-                                      0,
-                                      m.scrollWidth - m.clientWidth,
-                                  ),
-                              };
+                            ? { scrollLeft: rtl ? maxX : 0 }
+                            : { scrollLeft: rtl ? 0 : maxX };
                 const next = mergeMetrics(m, patch);
                 context.set("metrics", next);
                 prop("onScroll")?.(next);
