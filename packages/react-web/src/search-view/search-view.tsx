@@ -461,7 +461,7 @@ function Surface({ unstyled, ...props }: SearchViewPartProps): ReactNode {
             setSurface(node);
             presence.ref(node);
         },
-        [presence, setSurface],
+        [presence.ref, setSurface],
     );
     return scope.render("surface", {
         element: "div",

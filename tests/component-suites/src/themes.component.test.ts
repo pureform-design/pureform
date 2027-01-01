@@ -61,7 +61,8 @@ const drawn = async (component: ComponentCase, scene: Mounted) => {
             },
         ),
     );
-    // Off the page; the scene itself unmounts after the test.
+    // Unmount before clearing the body so portalled overlays clean up their body markers first.
+    scene.unmount();
     document.body.innerHTML = "";
     return styles;
 };

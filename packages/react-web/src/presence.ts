@@ -7,7 +7,7 @@ import { overlayPresent } from "@pureform/binding-core";
 import { connectPresenceWeb } from "@pureform/binding-web";
 import { useMachine } from "@pureform/fsm-react-web";
 import * as presence from "@pureform/machines/presence";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /** An overlay's presence. */
 export interface Presence {
@@ -41,5 +41,6 @@ export function usePresence(
         return show.current?.(node) ?? undefined;
         // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs when the surface shows or mounts; the api is new each render
     }, [shown, node]);
-    return { present: overlayPresent(open, api.present), ref };
+    const present = overlayPresent(open, api.present);
+    return useMemo(() => ({ present, ref }), [present, ref]);
 }
