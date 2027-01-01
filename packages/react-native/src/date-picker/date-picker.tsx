@@ -150,9 +150,15 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
     const generatedId = useId();
     const locale = pickerLocale(props);
     const mode = props.selectionMode ?? "single";
-    const committedDates = useMemo(
-        () => parseDates(props.committed) ?? [],
-        [props.committed],
+    const [draft, setDraft] = useState<readonly string[]>(props.committed);
+    const draftKey = draft.join(",");
+    const calendarDraft = useMemo(
+        () => (draftKey ? draftKey.split(",").filter(Boolean) : []),
+        [draftKey],
+    );
+    const calendarDates = useMemo(
+        () => parseDates(calendarDraft) ?? [],
+        [calendarDraft],
     );
     const initialFocus = useMemo(
         () => datePicker.parse(startMonth(props.committed)),
@@ -167,8 +173,10 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
         closeOnSelect: false,
         locale,
         selectionMode: mode,
-        defaultValue: committedDates,
+        value: calendarDates,
         defaultFocusedValue: initialFocus,
+        onValueChange: (details) =>
+            setDraft(details.value.map(datePicker.toISO)),
         ...(min !== undefined ? { min } : {}),
         ...(max !== undefined ? { max } : {}),
         ...(props.isDateUnavailable !== undefined
@@ -187,7 +195,6 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
         readOnly: props.readOnly ?? false,
     });
     const api = datePicker.connect(service);
-    const draft = api.value.map(datePicker.toISO);
     const month = `${datePicker.toISO(api.visibleRange.start).slice(0, 7)}-01`;
     const view: "day" | "year" = api.view === "year" ? "year" : "day";
     const {
@@ -205,9 +212,6 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
         props.defaultMode ?? "calendar",
     );
     const currentMode: DatePickerMode = props.mode ?? localMode;
-    const [inputDraft, setInputDraft] = useState<readonly string[] | undefined>(
-        undefined,
-    );
     const tokens = useTokens();
     const { timeScale } = usePureform();
     const reduced = useReducedMotion();
@@ -365,20 +369,16 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                     {currentMode === "input" ? (
                         <DateInput
                             style={embeddedInputStyle}
-                            value={inputDraft ?? draft}
+                            value={draft}
                             onValueChange={(details) => {
-                                setInputDraft(details.value);
-                                const parsed =
-                                    parseDates(details.value.filter(Boolean)) ??
-                                    [];
-                                service.send({
-                                    type: "VALUE.SET",
-                                    value: parsed,
-                                });
-                                if (parsed[0]) {
+                                setDraft(details.value);
+                                const first = parseSingle(
+                                    details.value.find(Boolean),
+                                );
+                                if (first) {
                                     service.send({
                                         type: "FOCUS.SET",
-                                        value: parsed[0],
+                                        value: first,
                                     });
                                 }
                             }}
@@ -398,23 +398,14 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                             cancelButtonProps={props.cancelButtonProps}
                             confirmButtonProps={props.confirmButtonProps}
                             onCancel={() => {
-                                setInputDraft(undefined);
-                                service.send({
-                                    type: "VALUE.SET",
-                                    value: committedDates,
-                                });
+                                setDraft(props.committed);
                                 props.onDismiss();
                             }}
                             onConfirm={(dates) =>
                                 props.onCommit(dates.filter(Boolean))
                             }
                             onModeToggle={
-                                canToggle
-                                    ? () => {
-                                          setInputDraft(undefined);
-                                          handleModeToggle();
-                                      }
-                                    : undefined
+                                canToggle ? handleModeToggle : undefined
                             }
                             modeToggleLabel={
                                 props.modeToggleLabel ?? "Switch to calendar"
@@ -638,7 +629,9 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                                                                 ),
                                                             }}
                                                             month={offsetMonth}
-                                                            selected={draft}
+                                                            selected={
+                                                                calendarDraft
+                                                            }
                                                             mode={mode}
                                                             locale={locale}
                                                             firstDay={pickerWeekStart(
@@ -682,7 +675,7 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                                             ),
                                         }}
                                         month={month}
-                                        selected={draft}
+                                        selected={calendarDraft}
                                         mode={mode}
                                         locale={locale}
                                         firstDay={pickerWeekStart(props)}
@@ -742,10 +735,7 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                                     variant="text"
                                     label={props.cancelLabel ?? "Cancel"}
                                     onPress={() => {
-                                        service.send({
-                                            type: "VALUE.SET",
-                                            value: committedDates,
-                                        });
+                                        setDraft(props.committed);
                                         props.onDismiss();
                                     }}
                                 />
@@ -754,7 +744,9 @@ function SurfaceImpl(props: SurfaceProps): ReactNode {
                                     variant="text"
                                     label={props.confirmLabel ?? "OK"}
                                     disabled={props.disabled || props.readOnly}
-                                    onPress={() => props.onCommit(draft)}
+                                    onPress={() =>
+                                        props.onCommit(calendarDraft)
+                                    }
                                 />
                             </v.actions.View>
                         </>
