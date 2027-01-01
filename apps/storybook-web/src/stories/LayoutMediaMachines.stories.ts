@@ -163,30 +163,45 @@ export const SplitterCollapsibleAndRegistry = {
                                     },
                                 },
                                 [
-                                    h(
-                                        "div",
-                                        {
-                                            ...hApi.getPanelProps({
-                                                id: "nav",
-                                            }),
-                                            style: {
-                                                backgroundColor: "#f3f4f6",
-                                                padding: navCollapsed
-                                                    ? "0"
-                                                    : "10px",
-                                                overflow: "hidden",
-                                                boxSizing: "border-box",
+                                    (() => {
+                                        const navProps = hApi.getPanelProps({
+                                            id: "nav",
+                                        });
+                                        return h(
+                                            "div",
+                                            {
+                                                ...navProps,
+                                                "data-testid":
+                                                    "splitter-panel-nav",
+                                                style: {
+                                                    ...(navProps.style as
+                                                        | Record<
+                                                              string,
+                                                              unknown
+                                                          >
+                                                        | undefined),
+                                                    backgroundColor: "#f3f4f6",
+                                                    padding: navCollapsed
+                                                        ? "0"
+                                                        : "10px",
+                                                    overflow: "hidden",
+                                                    boxSizing: "border-box",
+                                                },
                                             },
-                                        },
-                                        [
-                                            h(
-                                                "strong",
-                                                { style: { fontSize: "13px" } },
-                                                ["Side Nav"],
-                                            ),
-                                        ],
-                                        cleanups,
-                                    ),
+                                            [
+                                                h(
+                                                    "strong",
+                                                    {
+                                                        style: {
+                                                            fontSize: "13px",
+                                                        },
+                                                    },
+                                                    ["Side Nav"],
+                                                ),
+                                            ],
+                                            cleanups,
+                                        );
+                                    })(),
                                     h(
                                         "div",
                                         {
@@ -206,120 +221,157 @@ export const SplitterCollapsibleAndRegistry = {
                                         [],
                                         cleanups,
                                     ),
-                                    h(
-                                        "div",
-                                        {
-                                            ...hApi.getPanelProps({
-                                                id: "main",
-                                            }),
-                                            style: {
-                                                display: "flex",
-                                                flexDirection: "column",
-                                                overflow: "hidden",
-                                            },
-                                        },
-                                        [
-                                            h(
-                                                "div",
-                                                {
-                                                    ...vApi.getRootProps(),
-                                                    style: {
-                                                        display: "flex",
-                                                        flexDirection: "column",
-                                                        height: "100%",
-                                                        width: "100%",
-                                                    },
+                                    (() => {
+                                        const mainProps = hApi.getPanelProps({
+                                            id: "main",
+                                        });
+                                        return h(
+                                            "div",
+                                            {
+                                                ...mainProps,
+                                                style: {
+                                                    ...(mainProps.style as
+                                                        | Record<
+                                                              string,
+                                                              unknown
+                                                          >
+                                                        | undefined),
+                                                    display: "flex",
+                                                    flexDirection: "column",
+                                                    overflow: "hidden",
                                                 },
-                                                [
-                                                    h(
-                                                        "div",
-                                                        {
-                                                            ...vApi.getPanelProps(
-                                                                {
-                                                                    id: "editor",
-                                                                },
-                                                            ),
-                                                            style: {
-                                                                padding: "10px",
-                                                                backgroundColor:
-                                                                    "#ffffff",
-                                                                overflow:
-                                                                    "hidden",
-                                                            },
+                                            },
+                                            [
+                                                h(
+                                                    "div",
+                                                    {
+                                                        ...vApi.getRootProps(),
+                                                        style: {
+                                                            display: "flex",
+                                                            flexDirection:
+                                                                "column",
+                                                            height: "100%",
+                                                            width: "100%",
                                                         },
-                                                        [
-                                                            h(
-                                                                "strong",
+                                                    },
+                                                    [
+                                                        (() => {
+                                                            const editorProps =
+                                                                vApi.getPanelProps(
+                                                                    {
+                                                                        id: "editor",
+                                                                    },
+                                                                );
+                                                            return h(
+                                                                "div",
                                                                 {
+                                                                    ...editorProps,
                                                                     style: {
-                                                                        fontSize:
-                                                                            "13px",
+                                                                        ...(editorProps.style as
+                                                                            | Record<
+                                                                                  string,
+                                                                                  unknown
+                                                                              >
+                                                                            | undefined),
+                                                                        padding:
+                                                                            "10px",
+                                                                        backgroundColor:
+                                                                            "#ffffff",
+                                                                        overflow:
+                                                                            "hidden",
                                                                     },
                                                                 },
-                                                                ["Editor"],
-                                                            ),
-                                                        ],
-                                                        cleanups,
-                                                    ),
-                                                    h(
-                                                        "div",
-                                                        {
-                                                            ...vApi.getResizeTriggerProps(
-                                                                {
-                                                                    id: "editor:console",
+                                                                [
+                                                                    h(
+                                                                        "strong",
+                                                                        {
+                                                                            style: {
+                                                                                fontSize:
+                                                                                    "13px",
+                                                                            },
+                                                                        },
+                                                                        [
+                                                                            "Editor",
+                                                                        ],
+                                                                    ),
+                                                                ],
+                                                                cleanups,
+                                                            );
+                                                        })(),
+                                                        h(
+                                                            "div",
+                                                            {
+                                                                ...vApi.getResizeTriggerProps(
+                                                                    {
+                                                                        id: "editor:console",
+                                                                    },
+                                                                ),
+                                                                "aria-label":
+                                                                    "Resize editor and console",
+                                                                "data-focus-key":
+                                                                    "splitter-editor",
+                                                                style: {
+                                                                    height: "8px",
+                                                                    backgroundColor:
+                                                                        "#9ca3af",
+                                                                    cursor: "row-resize",
+                                                                    flexShrink:
+                                                                        "0",
                                                                 },
-                                                            ),
-                                                            "aria-label":
-                                                                "Resize editor and console",
-                                                            "data-focus-key":
-                                                                "splitter-editor",
-                                                            style: {
-                                                                height: "8px",
-                                                                backgroundColor:
-                                                                    "#9ca3af",
-                                                                cursor: "row-resize",
-                                                                flexShrink: "0",
                                                             },
-                                                        },
-                                                        [],
-                                                        cleanups,
-                                                    ),
-                                                    h(
-                                                        "div",
-                                                        {
-                                                            ...vApi.getPanelProps(
+                                                            [],
+                                                            cleanups,
+                                                        ),
+                                                        (() => {
+                                                            const consoleProps =
+                                                                vApi.getPanelProps(
+                                                                    {
+                                                                        id: "console",
+                                                                    },
+                                                                );
+                                                            return h(
+                                                                "div",
                                                                 {
-                                                                    id: "console",
-                                                                },
-                                                            ),
-                                                            style: {
-                                                                padding: "10px",
-                                                                backgroundColor:
-                                                                    "#f9fafb",
-                                                                overflow:
-                                                                    "hidden",
-                                                            },
-                                                        },
-                                                        [
-                                                            h(
-                                                                "strong",
-                                                                {
+                                                                    ...consoleProps,
                                                                     style: {
-                                                                        fontSize:
-                                                                            "13px",
+                                                                        ...(consoleProps.style as
+                                                                            | Record<
+                                                                                  string,
+                                                                                  unknown
+                                                                              >
+                                                                            | undefined),
+                                                                        padding:
+                                                                            "10px",
+                                                                        backgroundColor:
+                                                                            "#f9fafb",
+                                                                        overflow:
+                                                                            "hidden",
                                                                     },
                                                                 },
-                                                                ["Console"],
-                                                            ),
-                                                        ],
-                                                        cleanups,
-                                                    ),
-                                                ],
-                                                cleanups,
-                                            ),
-                                        ],
-                                        cleanups,
-                                    ),
+                                                                [
+                                                                    h(
+                                                                        "strong",
+                                                                        {
+                                                                            style: {
+                                                                                fontSize:
+                                                                                    "13px",
+                                                                            },
+                                                                        },
+                                                                        [
+                                                                            "Console",
+                                                                        ],
+                                                                    ),
+                                                                ],
+                                                                cleanups,
+                                                            );
+                                                        })(),
+                                                    ],
+                                                    cleanups,
+                                                ),
+                                            ],
+                                            cleanups,
+                                        );
+                                    })(),
                                 ],
                                 cleanups,
                             ),
@@ -342,6 +394,10 @@ export const SplitterCollapsibleAndRegistry = {
                 '[data-testid="splitter-status"]',
             );
             expect(status?.textContent).toContain("Nav: collapsed");
+            const navPanel = canvasElement.querySelector<HTMLElement>(
+                '[data-testid="splitter-panel-nav"]',
+            );
+            expect(Number(navPanel?.style.flexGrow)).toBe(0);
         });
 
         // Press Enter on the nav:main divider to expand it back.
@@ -358,6 +414,10 @@ export const SplitterCollapsibleAndRegistry = {
                 '[data-testid="splitter-status"]',
             );
             expect(status?.textContent).not.toContain("Nav: collapsed");
+            const navPanel = canvasElement.querySelector<HTMLElement>(
+                '[data-testid="splitter-panel-nav"]',
+            );
+            expect(Number(navPanel?.style.flexGrow)).toBeGreaterThan(0);
         });
     },
 } satisfies StoryObj;

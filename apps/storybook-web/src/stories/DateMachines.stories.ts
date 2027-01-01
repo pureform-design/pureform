@@ -192,10 +192,15 @@ export const DateInputTimeGranularity = {
             ).toBeNull();
         });
 
+        const prevMinute = getMinute()?.textContent;
         getMinute()!.focus();
         await fireEvent.keyDown(getMinute()!, { key: "ArrowUp" });
 
         await waitFor(() => {
+            expect(
+                getMinute()?.getAttribute("data-placeholder-shown"),
+            ).toBeNull();
+            expect(getMinute()?.textContent).not.toBe(prevMinute);
             const output = canvasElement.querySelector(
                 '[data-testid="formatted-output"]',
             );
@@ -370,6 +375,42 @@ export const DatePickerMultiMonthPresets = {
                                                     const isInRange =
                                                         state.inRange ||
                                                         state.inHoveredRange;
+                                                    if (state.outsideRange) {
+                                                        return h(
+                                                            "td",
+                                                            api.getDayTableCellProps(
+                                                                cellProps,
+                                                            ),
+                                                            [
+                                                                h(
+                                                                    "span",
+                                                                    {
+                                                                        "aria-hidden":
+                                                                            "true",
+                                                                        style: {
+                                                                            display:
+                                                                                "inline-flex",
+                                                                            alignItems:
+                                                                                "center",
+                                                                            justifyContent:
+                                                                                "center",
+                                                                            width: "30px",
+                                                                            height: "28px",
+                                                                            fontSize:
+                                                                                "12px",
+                                                                            color: "#6b7280",
+                                                                        },
+                                                                    },
+                                                                    [
+                                                                        String(
+                                                                            day.day,
+                                                                        ),
+                                                                    ],
+                                                                ),
+                                                            ],
+                                                            cleanups,
+                                                        );
+                                                    }
                                                     return h(
                                                         "td",
                                                         api.getDayTableCellProps(
@@ -400,9 +441,7 @@ export const DatePickerMultiMonthPresets = {
                                                                                   : "transparent",
                                                                         color: isSelected
                                                                             ? "#ffffff"
-                                                                            : state.outsideRange
-                                                                              ? "#6b7280"
-                                                                              : "#111827",
+                                                                            : "#111827",
                                                                         fontWeight:
                                                                             isSelected
                                                                                 ? "600"

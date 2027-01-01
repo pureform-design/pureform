@@ -492,21 +492,33 @@ export const ProgressAndToastPriority = {
                                                     },
                                                 },
                                                 [
-                                                    h(
-                                                        "div",
-                                                        {
-                                                            ...detApi.getRangeProps(),
-                                                            style: {
-                                                                height: "100%",
-                                                                backgroundColor:
-                                                                    "#1d4ed8",
-                                                                transition:
-                                                                    "width 150ms ease",
+                                                    (() => {
+                                                        const rangeProps =
+                                                            detApi.getRangeProps();
+                                                        return h(
+                                                            "div",
+                                                            {
+                                                                ...rangeProps,
+                                                                "data-testid":
+                                                                    "progress-range",
+                                                                style: {
+                                                                    ...(rangeProps.style as
+                                                                        | Record<
+                                                                              string,
+                                                                              unknown
+                                                                          >
+                                                                        | undefined),
+                                                                    height: "100%",
+                                                                    backgroundColor:
+                                                                        "#1d4ed8",
+                                                                    transition:
+                                                                        "width 150ms ease",
+                                                                },
                                                             },
-                                                        },
-                                                        [],
-                                                        cleanups,
-                                                    ),
+                                                            [],
+                                                            cleanups,
+                                                        );
+                                                    })(),
                                                 ],
                                                 cleanups,
                                             ),
@@ -770,6 +782,10 @@ export const ProgressAndToastPriority = {
                 '[data-testid="progress-value"]',
             );
             expect(val?.textContent).toBe("60%");
+            const range = canvasElement.querySelector<HTMLElement>(
+                '[data-testid="progress-range"]',
+            );
+            expect(range?.style.width).toBe("60%");
         });
 
         // Fill max=2 with two low-priority toasts, then enqueue a critical p=8 toast.
