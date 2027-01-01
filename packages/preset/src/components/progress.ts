@@ -67,7 +67,7 @@ import {
 import type { NumericValue, ShapeNode, StyleMap } from "@pureform/core/ast";
 import { easing, radius } from "@pureform/theme";
 
-import { waveBand, wavyArc as wavyArcPath, wavyRing } from "./shape-paths";
+import { waveBand, wavyRing } from "./shape-paths";
 import {
     DEFAULT_GROUP,
     circle,
@@ -600,11 +600,10 @@ export const createCircularProgress = <const G extends string = ColorGroup>(
     });
 
     const nativeWave = (rtl: boolean) =>
-        wavyArcPath({
+        wavyRing({
             waves: 9,
             thickness: ref("thickness"),
             amplitude: ref("amplitude"),
-            sweep: mul(ref("value"), DEG_PER_PERCENT),
             mirrored: rtl,
         });
 
