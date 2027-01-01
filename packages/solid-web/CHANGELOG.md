@@ -1,3 +1,17 @@
+## [v0.1.0-rc.18] - 2027-01-01
+
+#### Bug Fixes
+- (**solid,preset,rn-adapter**) fix list reactivity, toggle colors, and RN corners (#155) - (627506e) - Clarence Delmacio Manuel
+- (**splitter,carousel**) address PR #151 review findings - (21af662) - Clarence Manuel
+- (**layout-media**) address CodeRabbit Round 2 review findings - (4523226) - Clarence Manuel
+
+#### Features
+- (**bottom-sheet**) allow dragging anywhere on the sheet surface (#143) - (be1f3ee) - Clarence Delmacio Manuel
+- (**animate,preset,bindings**) add M3 Expressive GPU container motion and Storybook polish fixes (#144) - (5fef9c6) - Clarence Delmacio Manuel
+- Zag parity (1/2) — overlays, selection popups, hover-card, and color-picker popover (#146) - (2fe2189) - Clarence Delmacio Manuel
+- Zag parity (2/2) — form controls, slider/tags, navigation/utils, and Storybook showcase (#147) - (e0d09cd) - Clarence Delmacio Manuel
+- (**components**) wire Tier 3-4 Zag parity features across renderers (#156) - (4e711ca) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.17] - 2026-12-30
 
 ## [v0.1.0-rc.16] - 2026-12-30

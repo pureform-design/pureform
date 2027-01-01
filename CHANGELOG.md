@@ -1,3 +1,44 @@
+## [v0.1.0-rc.18] - 2027-01-01
+
+#### Bug Fixes
+- (**date**) address CodeRabbit review feedback on date-input and date-picker - (132ddb2) - Clarence Manuel
+- (**machines**) validate setTime bounds and terminal selectionMode - (29c4c39) - Clarence Manuel
+- (**date**) address CodeRabbit round 2 findings for date-input and date-picker - (9607664) - Clarence Manuel
+- (**date**) address Round 3 review feedback on date-picker and date-input - (258246b) - Clarence Manuel
+- (**solid,preset,rn-adapter**) fix list reactivity, toggle colors, and RN corners (#155) - (627506e) - Clarence Delmacio Manuel
+- (**machines**) use platform-neutral abort interfaces in tree-view - (c48e9e9) - Clarence Manuel
+- (**tree-view,select,combobox**) address PR #150 Round 1 review comments - (99a62f6) - Clarence Manuel
+- (**tree-view,combobox**) track collection identity and retry scroll on item mount - (a33f3ba) - Clarence Manuel
+- (**tree-view**) guard collection watcher writes and document stability - (fb68a25) - Clarence Manuel
+- (**tree-view,binding-web**) address PR #150 round 2 review findings - (8495201) - Clarence Manuel
+- (**tree-view,binding-web**) address PR #150 round 3 review findings - (405e35d) - Clarence Manuel
+- (**splitter,carousel**) address PR #151 review findings - (21af662) - Clarence Manuel
+- (**splitter**) preserve machine panel order in release and reconcile controlled sizes - (c847143) - Clarence Manuel
+- (**splitter**) sync controlled pixel-size baseline on room measurement - (2bc47ca) - Clarence Manuel
+- (**layout-media**) address CodeRabbit Round 2 review findings - (4523226) - Clarence Manuel
+- (**machines**) enforce splitter collapsible bounds and reset callbacks - (6b8db30) - Clarence Manuel
+- (**primitives**) address PR #152 CodeRabbit round 1 findings - (6838b6c) - Clarence Manuel
+- (**primitives**) handle collapsible fallback, overlapping pointer lock, and RTL edges - (c90e0d6) - Clarence Manuel
+- (**binding-web**) wait for all fallback animations in collapsible exit - (8c562a0) - Clarence Manuel
+- (**binding-web**) count duplicate fallback animation names in collapsible - (c3d6fff) - Clarence Manuel
+- (**binding-web**) ref-count pending pointer-lock requests in number-input - (de7c61d) - Clarence Manuel
+- (**primitives**) address round 2 review findings in collapsible, scroll-area, and number-input - (2adc330) - Clarence Manuel
+- (**primitives**) address round 3 review findings in collapsible and number-input - (76450f8) - Clarence Manuel
+- (**binding-web**) guard finite total duration and verify delay timer in collapsible fallback - (4de7082) - Clarence Manuel
+- (**storybook-web**) reconcile story DOM, defer refs, and preserve connector styles - (c4e7c2c) - Clarence Manuel
+
+#### Features
+- (**bottom-sheet**) allow dragging anywhere on the sheet surface (#143) - (be1f3ee) - Clarence Delmacio Manuel
+- (**animate,preset,bindings**) add M3 Expressive GPU container motion and Storybook polish fixes (#144) - (5fef9c6) - Clarence Delmacio Manuel
+- Zag parity (1/2) — overlays, selection popups, hover-card, and color-picker popover (#146) - (2fe2189) - Clarence Delmacio Manuel
+- Zag parity (2/2) — form controls, slider/tags, navigation/utils, and Storybook showcase (#147) - (e0d09cd) - Clarence Delmacio Manuel
+- (**machines**) Zag.js parity for date-input and date-picker - (7a498d0) - Clarence Manuel
+- (**machines**) Zag.js parity for tree-view, scrollToIndexFn, and selection-list grid - (eb42648) - Clarence Manuel
+- (**machines**) Zag.js parity for splitter, SplitterRegistry, and carousel - (91d4a26) - Clarence Manuel
+- (**machines**) Zag.js parity for primitives, paginator, toast, and scrubber - (9542f1a) - Clarence Manuel
+- (**storybook-web**) add interactive stories for Tier 3-4 machines - (d8675d7) - Clarence Manuel
+- (**components**) wire Tier 3-4 Zag parity features across renderers (#156) - (4e711ca) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.17] - 2026-12-30
 
 #### Features

@@ -1,3 +1,8 @@
+## [v0.1.0-rc.18] - 2027-01-01
+
+#### Bug Fixes
+- (**solid,preset,rn-adapter**) fix list reactivity, toggle colors, and RN corners (#155) - (627506e) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.17] - 2026-12-30
 
 ## [v0.1.0-rc.16] - 2026-12-30

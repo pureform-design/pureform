@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-solid",
-    "version": "0.1.0-rc.17",
+    "version": "0.1.0-rc.18",
     "description": "Zero-DOM Solid 2 fine-grained FSM runner for @pureform/fsm-core",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

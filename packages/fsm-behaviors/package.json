@@ -1,6 +1,6 @@
 {
     "name": "@pureform/fsm-behaviors",
-    "version": "0.1.0-rc.17",
+    "version": "0.1.0-rc.18",
     "description": "Composable, platform-neutral collection navigation behaviors (highlight, typeahead)",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {
