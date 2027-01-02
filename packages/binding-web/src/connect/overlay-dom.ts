@@ -998,10 +998,9 @@ export function trackFloatingPosition(
         }
 
         const { availableWidth, availableHeight } = availableFor(pos.placement);
-        const effectiveWidth =
-            options.fitViewport && !options.sameWidth
-                ? Math.min(floatingWidth, availableWidth)
-                : floatingWidth;
+        const effectiveWidth = options.fitViewport
+            ? Math.min(floatingWidth, availableWidth)
+            : floatingWidth;
         const effectiveHeight = options.fitViewport
             ? Math.min(floatingRect.height, availableHeight)
             : floatingRect.height;
@@ -1071,11 +1070,11 @@ export function trackFloatingPosition(
             `${anchorRect.width}px`,
         );
         if (options.sameWidth) {
-            positioner.style.width = `${anchorRect.width}px`;
-            positioner.style.setProperty(
-                "--pf-same-width",
-                `${anchorRect.width}px`,
-            );
+            const sameW = options.fitViewport
+                ? Math.min(anchorRect.width, availableWidth)
+                : anchorRect.width;
+            positioner.style.width = `${sameW}px`;
+            positioner.style.setProperty("--pf-same-width", `${sameW}px`);
         }
         if (options.fitViewport) {
             positioner.style.setProperty(

@@ -525,6 +525,16 @@ export const machine = createMachine<SelectSchema>({
                         shift: positioning.shift,
                         onUpdate(result) {
                             context.set("currentPlacement", result.placement);
+                            const sameW =
+                                result.anchorWidth !== undefined
+                                    ? fitViewport &&
+                                      result.availableWidth !== undefined
+                                        ? Math.min(
+                                              result.anchorWidth,
+                                              result.availableWidth,
+                                          )
+                                        : result.anchorWidth
+                                    : undefined;
                             context.set("positionStyle", {
                                 position: strategy,
                                 left: `${result.x}px`,
@@ -534,12 +544,11 @@ export const machine = createMachine<SelectSchema>({
                                           "--reference-width": `${result.anchorWidth}px`,
                                       }
                                     : {}),
-                                ...(sameWidth &&
-                                result.anchorWidth !== undefined
+                                ...(sameWidth && sameW !== undefined
                                     ? {
-                                          width: `${result.anchorWidth}px`,
-                                          minWidth: `${result.anchorWidth}px`,
-                                          "--pf-same-width": `${result.anchorWidth}px`,
+                                          width: `${sameW}px`,
+                                          minWidth: `${sameW}px`,
+                                          "--pf-same-width": `${sameW}px`,
                                       }
                                     : {}),
                                 ...(fitViewport &&
@@ -1229,6 +1238,16 @@ export const machine = createMachine<SelectSchema>({
                     shift: positioning?.shift,
                     onUpdate(result) {
                         context.set("currentPlacement", result.placement);
+                        const sameW =
+                            result.anchorWidth !== undefined
+                                ? fitViewport &&
+                                  result.availableWidth !== undefined
+                                    ? Math.min(
+                                          result.anchorWidth,
+                                          result.availableWidth,
+                                      )
+                                    : result.anchorWidth
+                                : undefined;
                         context.set("positionStyle", {
                             position: strategy,
                             left: `${result.x}px`,
@@ -1238,11 +1257,11 @@ export const machine = createMachine<SelectSchema>({
                                       "--reference-width": `${result.anchorWidth}px`,
                                   }
                                 : {}),
-                            ...(sameWidth && result.anchorWidth !== undefined
+                            ...(sameWidth && sameW !== undefined
                                 ? {
-                                      width: `${result.anchorWidth}px`,
-                                      minWidth: `${result.anchorWidth}px`,
-                                      "--pf-same-width": `${result.anchorWidth}px`,
+                                      width: `${sameW}px`,
+                                      minWidth: `${sameW}px`,
+                                      "--pf-same-width": `${sameW}px`,
                                   }
                                 : {}),
                             ...(fitViewport &&

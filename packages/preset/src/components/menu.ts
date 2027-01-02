@@ -186,25 +186,25 @@ export const createMenu = <
                         ),
                         maxWidth: platform(
                             {
-                                css: max(
-                                    min(
+                                css: min(
+                                    max(
                                         ref("maxWidth"),
                                         platform(
                                             {
                                                 css: literal(
-                                                    "var(--available-width, 100vw)",
+                                                    "var(--pf-same-width, 0px)",
                                                 ),
                                             },
-                                            pct(100),
+                                            px(0),
                                         ),
                                     ),
                                     platform(
                                         {
                                             css: literal(
-                                                "min(var(--pf-same-width, 0px), 100vw)",
+                                                "var(--available-width, 100vw)",
                                             ),
                                         },
-                                        px(0),
+                                        pct(100),
                                     ),
                                 ),
                             },

@@ -161,10 +161,9 @@ function computeCoordinates(
     }
 
     const { availableWidth, availableHeight } = availableFor(res.placement);
-    const effectiveWidth =
-        fitViewport && !sameWidth
-            ? Math.min(floatingWidth, availableWidth)
-            : floatingWidth;
+    const effectiveWidth = fitViewport
+        ? Math.min(floatingWidth, availableWidth)
+        : floatingWidth;
     const effectiveHeight = fitViewport
         ? Math.min(floatingRect.height, availableHeight)
         : floatingRect.height;
@@ -327,6 +326,19 @@ export function createWebPosition(parts: PartRegistry): Position {
                 floating.style.position = strategy;
                 floating.style.left = `${x}px`;
                 floating.style.top = `${y}px`;
+                if (
+                    options.sameWidth &&
+                    options.fitViewport &&
+                    result.availableWidth !== undefined
+                ) {
+                    const sameW = Math.min(
+                        anchorRect.width,
+                        result.availableWidth,
+                    );
+                    floating.style.minWidth = `${sameW}px`;
+                    floating.style.width = `${sameW}px`;
+                    floating.style.setProperty("--pf-same-width", `${sameW}px`);
+                }
                 if (options.fitViewport) {
                     floating.style.setProperty(
                         "--available-width",

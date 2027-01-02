@@ -1223,9 +1223,14 @@ function ReadyMade(props: MenuProps): JSX.Element {
     const positioner = slots("positioner");
     const content = slots("content");
     const itemGroup = slots("itemGroup");
+    const [submenuHost, setSubmenuHost] = createSignal<
+        HTMLDivElement | undefined
+    >(undefined);
     const portalConfig: MenuPortalValue = {
-        portalled: () => props.portalled !== false,
-        container: () => props.portalContainer,
+        portalled: () =>
+            props.portalled !== false || submenuHost() !== undefined,
+        container: () =>
+            props.portalled !== false ? props.portalContainer : submenuHost(),
     };
     return (
         <MenuPortalContext value={portalConfig}>
@@ -1335,6 +1340,12 @@ function ReadyMade(props: MenuProps): JSX.Element {
                                 />
                             </Content>
                         </Positioner>
+                        <Show when={props.portalled === false}>
+                            <div
+                                ref={setSubmenuHost}
+                                style={{ display: "contents" }}
+                            />
+                        </Show>
                     </Portal>
                 </Root>
             </AutoSubmenuContext>

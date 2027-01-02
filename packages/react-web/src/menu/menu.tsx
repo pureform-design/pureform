@@ -1029,6 +1029,7 @@ function ReadyMade(props: MenuProps): ReactNode {
     const fits = useRef(new Map<string, SubmenuFit>());
     // The submenu item to open as a cascade once, when room returns to a drilled one.
     const [reopen, setReopen] = useState<string>();
+    const [submenuHost, setSubmenuHost] = useState<HTMLDivElement | null>(null);
     const level = menuDrillLevel(allItems, drill ? path : []);
     const { entries: items, submenu } = level;
     const depth = drill ? level.depth : 0;
@@ -1177,7 +1178,10 @@ function ReadyMade(props: MenuProps): ReactNode {
     ) : null;
     return (
         <MenuPortalContext.Provider
-            value={{ portalled, container: portalContainer }}
+            value={{
+                portalled: portalled || submenuHost !== null,
+                container: portalled ? portalContainer : submenuHost,
+            }}
         >
             <AutoSubmenuContext.Provider value={autoSubmenu}>
                 <Root
@@ -1235,6 +1239,12 @@ function ReadyMade(props: MenuProps): ReactNode {
                                 />
                             </Content>
                         </Positioner>
+                        {!portalled ? (
+                            <div
+                                ref={setSubmenuHost}
+                                style={{ display: "contents" }}
+                            />
+                        ) : null}
                     </Portal>
                 </Root>
             </AutoSubmenuContext.Provider>

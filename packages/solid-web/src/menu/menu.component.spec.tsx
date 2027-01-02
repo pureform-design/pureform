@@ -576,6 +576,24 @@ describe("Menu, submenus", () => {
         expect(contents()[0]!.contains(contents()[1]!)).toBe(false);
     });
 
+    it("keeps cascading submenus inside the local tree but outside the scrolling parent when portalled={false}", async () => {
+        withRegistry(() => (
+            <div data-testid="menu-local-host">
+                <Menu
+                    trigger="Edit"
+                    submenu="cascade"
+                    portalled={false}
+                    items={NESTED}
+                />
+            </div>
+        ));
+        await settle();
+        expect(contents()).toHaveLength(2);
+        const host = byTestId("menu-local-host");
+        expect(host.contains(contents()[1]!)).toBe(true);
+        expect(contents()[0]!.contains(contents()[1]!)).toBe(false);
+    });
+
     it("opens the submenu with the arrow toward the end, and reports its items' choice", async () => {
         const onSelect =
             vi.fn<NonNullable<ComponentProps<typeof Menu>["onSelect"]>>();

@@ -273,8 +273,13 @@ describe("connectSelectWeb", () => {
             shift: true,
             sameWidth: true,
             fitViewport: true,
+            overflowPadding: 8,
         });
-        expect(floating.style.left).toBe("0px");
+        expect(floating.style.left).toBe("8px");
+        expect(floating.style.width).toBe(`${viewportW - 16}px`);
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+            `${viewportW - 16}px`,
+        );
         stopFsm();
 
         const stopTrack = trackFloatingPosition(
@@ -293,7 +298,11 @@ describe("connectSelectWeb", () => {
                 fitViewport: true,
             },
         );
-        expect(floating.style.left).toBe("0px");
+        expect(floating.style.transform).toContain("translate3d(8px,");
+        expect(floating.style.width).toBe(`${viewportW - 16}px`);
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+            `${viewportW - 16}px`,
+        );
         stopTrack();
 
         anchor.remove();
