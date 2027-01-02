@@ -1,6 +1,6 @@
 {
     "name": "@pureform/react",
-    "version": "0.1.0-rc.20",
+    "version": "0.1.0-rc.21",
     "description": "Platform-agnostic React runtime, hooks, and contexts for pureform",
     "homepage": "https://github.com/pureform-design/pureform#readme",
     "bugs": {

@@ -1,3 +1,8 @@
+## [v0.1.0-rc.21] - 2027-01-02
+
+#### Bug Fixes
+- (**web**) clamp overlay viewport dimensions, enable scrolling, and honor sameWidth (#165) - (18ea1bd) - Clarence Delmacio Manuel
+
 ## [v0.1.0-rc.20] - 2027-01-01
 
 #### Bug Fixes
