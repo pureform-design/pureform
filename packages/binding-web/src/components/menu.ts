@@ -9,7 +9,11 @@ export const menuMachineProps = (props: MenuBehaviorProps) => ({
     closeOnSelect: props.closeOnSelect,
     loopFocus: props.loopFocus,
     typeahead: props.typeahead,
-    positioning: { placement: "bottom-start" as const, ...props.positioning },
+    positioning: {
+        placement: "bottom-start" as const,
+        fitViewport: true,
+        ...props.positioning,
+    },
     "aria-label": props["aria-label"],
     ids: {
         trigger: props.ids?.trigger,

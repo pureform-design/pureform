@@ -127,6 +127,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
             pos.flip,
             pos.shift,
             pos.sameWidth,
+            pos.fitViewport,
             pos.overflowPadding,
         ]);
     };
@@ -168,6 +169,7 @@ function getController(service: colorPicker.Service): ColorPickerDomController {
                 flip: pos.flip,
                 shift: pos.shift,
                 sameWidth: pos.sameWidth,
+                fitViewport: pos.fitViewport,
                 overflowPadding: pos.overflowPadding,
             },
         );

@@ -116,6 +116,8 @@ export interface SelectPositioning {
     readonly gutter?: number | undefined;
     /** The list as wide as the field. */
     readonly sameWidth?: boolean | undefined;
+    /** Constrain the list to the available viewport space. @default true */
+    readonly fitViewport?: boolean | undefined;
     /** `fixed` escapes a container that clips. @default "absolute" */
     readonly strategy?: "absolute" | "fixed" | undefined;
     /** Open on the other side when there's no room. @default true */

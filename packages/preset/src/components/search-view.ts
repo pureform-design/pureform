@@ -28,9 +28,11 @@ import {
     center,
     column,
     flex,
+    literal,
     mul,
     none,
     pct,
+    platform,
     px,
     row,
     transform,
@@ -141,9 +143,23 @@ const icon = (color: "leadingColor" | "trailingColor"): StyleMap => {
 // The docked and contained views: dropped over the search bar's place, at the bar's width.
 const dropped: StyleMap = {
     ...surface(ref("container"), ref("contentColor"), "level3"),
-    minWidth: ref("minWidth"),
+    minWidth: platform(
+        {
+            css: literal(
+                "min(var(--components-searchView-minWidth, 360px), 100%)",
+            ),
+        },
+        ref("minWidth"),
+    ),
     minHeight: ref("minHeight"),
-    maxHeight: ref("maxHeight"),
+    maxHeight: platform(
+        {
+            css: literal(
+                "min(var(--components-searchView-maxHeight, 560px), 100dvh)",
+            ),
+        },
+        ref("maxHeight"),
+    ),
     borderRadius: ref("radius"),
     overflow: auto,
 };

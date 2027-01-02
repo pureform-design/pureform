@@ -70,6 +70,21 @@ describe("rows", () => {
         expect(recipe("listItem", listItem)).toContain(".listItem__root:is(");
     });
 
+    it("constrains menu height to --available-height with scrolling and allows sameWidth triggers past 280px", () => {
+        const compiled = compilePreset(configWith(menu)).theme?.slotRecipes
+            ?.menu;
+        const root = compiled?.base?.root as Record<string, unknown>;
+        const item = compiled?.base?.item as Record<string, unknown>;
+        const itemGroup = compiled?.base?.itemGroup as Record<string, unknown>;
+        expect(root?.maxHeight).toBe("var(--available-height, none)");
+        expect(root?.overflow).toBe("auto");
+        expect(root?.maxWidth).toBe(
+            "max(var(--components-menu-maxWidth, 280px), var(--pf-same-width, 0px))",
+        );
+        expect(item?.flexShrink).toBe("0");
+        expect(itemGroup?.flexShrink).toBe("0");
+    });
+
     it("round a segmented list's tiles by position, with no compound", () => {
         const corners = positionCorners(px(16), px(4));
         expect(corners.none).toEqual({});

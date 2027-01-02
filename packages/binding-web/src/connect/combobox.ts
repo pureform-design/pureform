@@ -127,6 +127,8 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                 p.gutter ?? p.offset ?? 4,
                 p.strategy ?? "absolute",
                 p.sameWidth ?? "",
+                p.fitViewport ?? "",
+                p.overflowPadding ?? "",
                 p.flip ?? "",
                 p.shift ?? "",
             ].join("|");
@@ -167,6 +169,8 @@ function getController<T>(service: combobox.Service<T>): ComboboxDomController {
                     gutter: positioning.gutter ?? positioning.offset ?? 4,
                     strategy: positioning.strategy ?? "absolute",
                     sameWidth: positioning.sameWidth,
+                    fitViewport: positioning.fitViewport,
+                    overflowPadding: positioning.overflowPadding,
                     flip: positioning.flip,
                     shift: positioning.shift,
                 },

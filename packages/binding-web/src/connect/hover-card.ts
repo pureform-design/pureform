@@ -104,6 +104,7 @@ function getController(service: HoverCardService): HoverCardController {
             pos.flip,
             pos.shift,
             pos.sameWidth,
+            pos.fitViewport,
             pos.overflowPadding,
         ]);
     };
@@ -148,6 +149,7 @@ function getController(service: HoverCardService): HoverCardController {
                 flip: pos.flip,
                 shift: pos.shift,
                 sameWidth: pos.sameWidth,
+                fitViewport: pos.fitViewport,
                 overflowPadding: pos.overflowPadding,
             },
         );

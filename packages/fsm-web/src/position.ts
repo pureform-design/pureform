@@ -12,7 +12,43 @@ function computeCoordinates(
     viewportH: number,
     flip: boolean,
     shift: boolean,
+    fitViewport: boolean,
+    overflowPadding?: number,
 ): PositionResult {
+    const padding = overflowPadding ?? (fitViewport ? 8 : 0);
+
+    const availableFor = (p: Placement) => {
+        const side = p.split("-")[0]!;
+        if (side === "bottom") {
+            return {
+                availableWidth: Math.max(0, viewportW - 2 * padding),
+                availableHeight: Math.max(
+                    0,
+                    viewportH - (anchorRect.bottom + offset) - padding,
+                ),
+            };
+        }
+        if (side === "top") {
+            return {
+                availableWidth: Math.max(0, viewportW - 2 * padding),
+                availableHeight: Math.max(0, anchorRect.top - offset - padding),
+            };
+        }
+        if (side === "right") {
+            return {
+                availableWidth: Math.max(
+                    0,
+                    viewportW - (anchorRect.right + offset) - padding,
+                ),
+                availableHeight: Math.max(0, viewportH - 2 * padding),
+            };
+        }
+        return {
+            availableWidth: Math.max(0, anchorRect.left - offset - padding),
+            availableHeight: Math.max(0, viewportH - 2 * padding),
+        };
+    };
+
     const computeFor = (p: Placement) => {
         const [side, align] = p.split("-") as [string, string | undefined];
         let x = anchorRect.left;
@@ -59,32 +95,100 @@ function computeCoordinates(
             string | undefined,
         ];
         const suffix = align ? `-${align}` : "";
-        if (side === "bottom" && res.y + floatingRect.height > viewportH) {
+        if (
+            side === "bottom" &&
+            res.y + floatingRect.height > viewportH - padding
+        ) {
             const flipped = computeFor(`top${suffix}` as Placement);
-            if (flipped.y >= 0) res = flipped;
-        } else if (side === "top" && res.y < 0) {
+            if (
+                flipped.y >= padding ||
+                (fitViewport &&
+                    availableFor(flipped.placement).availableHeight >
+                        availableFor(res.placement).availableHeight)
+            ) {
+                res = flipped;
+            }
+        } else if (side === "top" && res.y < padding) {
             const flipped = computeFor(`bottom${suffix}` as Placement);
-            if (flipped.y + floatingRect.height <= viewportH) res = flipped;
-        } else if (side === "right" && res.x + floatingRect.width > viewportW) {
+            if (
+                flipped.y + floatingRect.height <= viewportH - padding ||
+                (fitViewport &&
+                    availableFor(flipped.placement).availableHeight >
+                        availableFor(res.placement).availableHeight)
+            ) {
+                res = flipped;
+            }
+        } else if (
+            side === "right" &&
+            res.x + floatingRect.width > viewportW - padding
+        ) {
             const flipped = computeFor(`left${suffix}` as Placement);
-            if (flipped.x >= 0) res = flipped;
-        } else if (side === "left" && res.x < 0) {
+            if (
+                flipped.x >= padding ||
+                (fitViewport &&
+                    availableFor(flipped.placement).availableWidth >
+                        availableFor(res.placement).availableWidth)
+            ) {
+                res = flipped;
+            }
+        } else if (side === "left" && res.x < padding) {
             const flipped = computeFor(`right${suffix}` as Placement);
-            if (flipped.x + floatingRect.width <= viewportW) res = flipped;
+            if (
+                flipped.x + floatingRect.width <= viewportW - padding ||
+                (fitViewport &&
+                    availableFor(flipped.placement).availableWidth >
+                        availableFor(res.placement).availableWidth)
+            ) {
+                res = flipped;
+            }
         }
     }
 
+    const { availableWidth, availableHeight } = availableFor(res.placement);
+    const effectiveWidth = fitViewport
+        ? Math.min(floatingRect.width, availableWidth)
+        : floatingRect.width;
+    const effectiveHeight = fitViewport
+        ? Math.min(floatingRect.height, availableHeight)
+        : floatingRect.height;
+
     let x = res.x;
     let y = res.y;
+    if (fitViewport) {
+        const finalSide = res.placement.split("-")[0]!;
+        if (finalSide === "top" && floatingRect.height > availableHeight) {
+            y = anchorRect.top - offset - effectiveHeight;
+        } else if (
+            finalSide === "left" &&
+            floatingRect.width > availableWidth
+        ) {
+            x = anchorRect.left - offset - effectiveWidth;
+        }
+    }
+
     if (shift) {
-        x = Math.max(
-            0,
-            Math.min(x, Math.max(0, viewportW - floatingRect.width)),
-        );
-        y = Math.max(
-            0,
-            Math.min(y, Math.max(0, viewportH - floatingRect.height)),
-        );
+        if (effectiveWidth <= viewportW - 2 * padding) {
+            x = Math.max(
+                padding,
+                Math.min(x, viewportW - effectiveWidth - padding),
+            );
+        } else {
+            x = Math.max(
+                Math.min(0, viewportW - effectiveWidth),
+                Math.min(x, Math.max(0, viewportW - effectiveWidth)),
+            );
+        }
+        if (effectiveHeight <= viewportH - 2 * padding) {
+            y = Math.max(
+                padding,
+                Math.min(y, viewportH - effectiveHeight - padding),
+            );
+        } else {
+            y = Math.max(
+                Math.min(0, viewportH - effectiveHeight),
+                Math.min(y, Math.max(0, viewportH - effectiveHeight)),
+            );
+        }
     }
 
     return {
@@ -93,6 +197,8 @@ function computeCoordinates(
         placement: res.placement,
         anchorWidth: anchorRect.width,
         anchorHeight: anchorRect.height,
+        availableWidth,
+        availableHeight,
     };
 }
 
@@ -131,6 +237,20 @@ export function createWebPosition(parts: PartRegistry): Position {
                 if (!anchor || !floating || !win) return;
 
                 const anchorRect = anchor.getBoundingClientRect();
+                floating.style.setProperty(
+                    "--reference-width",
+                    `${anchorRect.width}px`,
+                );
+                if (options.sameWidth) {
+                    floating.style.minWidth = `${anchorRect.width}px`;
+                    floating.style.width = `${anchorRect.width}px`;
+                    floating.style.setProperty(
+                        "--pf-same-width",
+                        `${anchorRect.width}px`,
+                    );
+                } else {
+                    floating.style.removeProperty("--pf-same-width");
+                }
                 const floatingRect = floating.getBoundingClientRect();
 
                 const result = computeCoordinates(
@@ -142,6 +262,8 @@ export function createWebPosition(parts: PartRegistry): Position {
                     win.innerHeight,
                     options.flip !== false,
                     options.shift !== false,
+                    options.fitViewport === true,
+                    options.overflowPadding,
                 );
 
                 const strategy = options.strategy ?? "fixed";
@@ -171,8 +293,18 @@ export function createWebPosition(parts: PartRegistry): Position {
                 floating.style.position = strategy;
                 floating.style.left = `${x}px`;
                 floating.style.top = `${y}px`;
-                if (options.sameWidth) {
-                    floating.style.minWidth = `${anchorRect.width}px`;
+                if (options.fitViewport) {
+                    floating.style.setProperty(
+                        "--available-width",
+                        `${result.availableWidth}px`,
+                    );
+                    floating.style.setProperty(
+                        "--available-height",
+                        `${result.availableHeight}px`,
+                    );
+                } else {
+                    floating.style.removeProperty("--available-width");
+                    floating.style.removeProperty("--available-height");
                 }
                 floating.dataset.placement = result.placement;
 

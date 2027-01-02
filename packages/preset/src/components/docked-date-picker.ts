@@ -33,7 +33,9 @@ import {
     column,
     flex,
     iconRef,
+    literal,
     pct,
+    platform,
     px,
     unitless,
 } from "@pureform/core/ast";
@@ -177,6 +179,11 @@ export const createDockedDatePicker = <
                         flexDirection: column,
                         width: ref("width"),
                         maxWidth: pct(100),
+                        maxHeight: platform(
+                            { css: literal("var(--available-height, none)") },
+                            pct(100),
+                        ),
+                        overflow: auto,
                         borderRadius: ref("popupRadius"),
                         marginBlockStart: ref("popupGap"),
                         paddingBlockStart: spacing("2"),

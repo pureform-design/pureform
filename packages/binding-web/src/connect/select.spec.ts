@@ -3,6 +3,7 @@ import { createWebPosition } from "@pureform/fsm-web";
 import * as select from "@pureform/machines/select";
 import { describe, expect, it } from "vitest";
 
+import { trackFloatingPosition } from "./overlay-dom";
 import { connectSelectWeb, scrollHighlightedOptionIntoView } from "./select";
 
 const identity = <T extends Record<string, unknown>>(props: T) => props;
@@ -148,6 +149,98 @@ describe("connectSelectWeb", () => {
 
         stop();
         container.remove();
+    });
+
+    it("clamps --available-height and matches wide trigger width when fitViewport and sameWidth are enabled", () => {
+        const anchor = document.createElement("button");
+        anchor.style.position = "fixed";
+        anchor.style.left = "16px";
+        anchor.style.bottom = "120px";
+        anchor.style.width = "360px";
+        anchor.style.height = "40px";
+
+        const floating = document.createElement("div");
+        floating.style.width = "200px";
+        floating.style.height = "400px";
+
+        document.body.append(anchor, floating);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const position = createWebPosition(parts);
+        const stop = position.track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "bottom-start",
+            strategy: "fixed",
+            offset: 4,
+            flip: true,
+            shift: true,
+            sameWidth: true,
+            fitViewport: true,
+        });
+
+        const availHeight = Number.parseFloat(
+            floating.style.getPropertyValue("--available-height"),
+        );
+        expect(availHeight).toBeGreaterThan(0);
+        expect(availHeight).toBeLessThanOrEqual(window.innerHeight);
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+            "360px",
+        );
+        expect(floating.style.width).toBe("360px");
+
+        stop();
+        anchor.remove();
+        floating.remove();
+    });
+
+    it("clamps --available-height and sets --pf-same-width in trackFloatingPosition when fitViewport and sameWidth are enabled", () => {
+        const anchor = document.createElement("button");
+        anchor.style.position = "fixed";
+        anchor.style.left = "16px";
+        anchor.style.bottom = "120px";
+        anchor.style.width = "360px";
+        anchor.style.height = "40px";
+
+        const floating = document.createElement("div");
+        floating.style.width = "200px";
+        floating.style.height = "400px";
+
+        document.body.append(anchor, floating);
+
+        const stop = trackFloatingPosition(
+            {
+                getAnchor: () => anchor,
+                getPositioner: () => floating,
+            },
+            {
+                placement: "bottom-start",
+                strategy: "fixed",
+                gutter: 4,
+                overflowPadding: 8,
+                flip: true,
+                shift: true,
+                sameWidth: true,
+                fitViewport: true,
+            },
+        );
+
+        const availHeight = Number.parseFloat(
+            floating.style.getPropertyValue("--available-height"),
+        );
+        expect(availHeight).toBeGreaterThan(0);
+        expect(availHeight).toBeLessThanOrEqual(window.innerHeight);
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+            "360px",
+        );
+        expect(floating.style.width).toBe("360px");
+
+        stop();
+        anchor.remove();
+        floating.remove();
     });
 
     it("exposes clearTrigger, valueText, list props, translations, ids, and persistFocus", () => {

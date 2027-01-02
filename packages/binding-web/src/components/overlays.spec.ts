@@ -113,12 +113,13 @@ describe("overlays", () => {
     it("open the menu under the trigger's start, unless told otherwise", () => {
         expect(menuMachineProps({}).positioning).toEqual({
             placement: "bottom-start",
+            fitViewport: true,
         });
         expect(
             menuMachineProps({
                 positioning: { placement: "top-end", gutter: 2 },
             }).positioning,
-        ).toEqual({ placement: "top-end", gutter: 2 });
+        ).toEqual({ placement: "top-end", gutter: 2, fitViewport: true });
         expect(
             menuItemProps({ value: "cut", label: "Cut", disabled: true }),
         ).toEqual({
@@ -143,10 +144,11 @@ describe("overlays", () => {
             openDelay: 400,
             closeDelay: 150,
             closeOnInteractOutside: true,
-            positioning: { placement: "bottom" },
+            positioning: { placement: "bottom", fitViewport: true },
         });
         expect(tooltipMachineProps({}).positioning).toEqual({
             placement: "bottom",
+            fitViewport: true,
         });
         expect(tooltipSelection({})).toEqual({ tokens: undefined });
         expect(richTooltipSelection({})).toEqual({ tokens: undefined });
@@ -159,7 +161,10 @@ describe("overlays", () => {
         });
         expect(props.modal).toBe(true);
         expect(props.portalled).toBe(false);
-        expect(props.positioning).toEqual({ placement: "bottom-start" });
+        expect(props.positioning).toEqual({
+            placement: "bottom-start",
+            fitViewport: true,
+        });
         expect(props.ids).toMatchObject({
             title: "t",
             description: "b",
@@ -170,7 +175,7 @@ describe("overlays", () => {
         expect(
             popoverMachineProps({ positioning: { placement: "top" } })
                 .positioning,
-        ).toEqual({ placement: "top" });
+        ).toEqual({ placement: "top", fitViewport: true });
     });
 
     it("name the dialog's headline and body as Zag's title and description", () => {

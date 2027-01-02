@@ -13,7 +13,17 @@
 //   </div>
 
 import { typed } from "@pureform/core";
-import { column, end, flex, px, row } from "@pureform/core/ast";
+import {
+    auto,
+    column,
+    end,
+    flex,
+    literal,
+    pct,
+    platform,
+    px,
+    row,
+} from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 
 import { overlayMotion, POPUP_MOTION } from "./overlay";
@@ -49,7 +59,19 @@ export const popover = pf.slotComponent({
                 flexDirection: column,
                 gap: spacing("2"),
                 minWidth: ref("minWidth"),
-                maxWidth: ref("maxWidth"),
+                maxWidth: platform(
+                    {
+                        css: literal(
+                            "min(var(--components-popover-maxWidth, 360px), var(--available-width, 100vw))",
+                        ),
+                    },
+                    ref("maxWidth"),
+                ),
+                maxHeight: platform(
+                    { css: literal("var(--available-height, none)") },
+                    pct(100),
+                ),
+                overflow: auto,
                 borderRadius: ref("radius"),
                 paddingInlineStart: spacing("4"),
                 paddingInlineEnd: spacing("4"),

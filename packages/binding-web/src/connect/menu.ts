@@ -310,6 +310,7 @@ function getController(service: menu.Service): MenuController {
             pos.flip,
             pos.shift,
             pos.sameWidth,
+            pos.fitViewport,
             pos.overflowPadding,
             point ? [point.x, point.y] : null,
         ]);
@@ -364,6 +365,7 @@ function getController(service: menu.Service): MenuController {
                 flip: pos.flip,
                 shift: pos.shift,
                 sameWidth: pos.sameWidth,
+                fitViewport: pos.fitViewport,
                 overflowPadding: pos.overflowPadding,
             },
         );

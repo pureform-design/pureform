@@ -116,6 +116,7 @@ function getController(service: PopoverService): PopoverController {
             pos.flip,
             pos.shift,
             pos.sameWidth,
+            pos.fitViewport,
             pos.overflowPadding,
         ]);
     };
@@ -157,6 +158,7 @@ function getController(service: PopoverService): PopoverController {
                 flip: pos.flip,
                 shift: pos.shift,
                 sameWidth: pos.sameWidth,
+                fitViewport: pos.fitViewport,
                 overflowPadding: pos.overflowPadding,
             },
         );

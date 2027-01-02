@@ -142,6 +142,8 @@ function getSelectController<T>(
                     gutter: positioning.gutter ?? positioning.offset ?? 4,
                     strategy: positioning.strategy ?? "fixed",
                     sameWidth: positioning.sameWidth ?? true,
+                    fitViewport: positioning.fitViewport,
+                    overflowPadding: positioning.overflowPadding,
                     flip: positioning.flip,
                     shift: positioning.shift,
                 },

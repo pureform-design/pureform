@@ -318,6 +318,7 @@ function getController(service: datePicker.Service): DatePickerDomController {
                         gutter: 4,
                         flip: true,
                         shift: true,
+                        fitViewport: true,
                     },
                 );
             }

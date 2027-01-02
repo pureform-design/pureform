@@ -492,4 +492,42 @@ describe("select machine (headless)", () => {
         expect(select.createApi(harness.service).open).toBe(true);
         harness.stop();
     });
+
+    it("forwards fitViewport and surfaces --available-height and --pf-same-width in positionStyle", () => {
+        const harness = setup({
+            id: "select-fit-viewport",
+            positioning: {
+                placement: "bottom-start",
+                sameWidth: true,
+                fitViewport: true,
+                overflowPadding: 12,
+            },
+        });
+
+        harness.send({ type: "TRIGGER.CLICK" });
+        expect(harness.host.position.activeTrackers).toHaveLength(1);
+        expect(harness.host.position.activeTrackers[0]?.fitViewport).toBe(true);
+        expect(harness.host.position.activeTrackers[0]?.overflowPadding).toBe(
+            12,
+        );
+        expect(harness.host.position.activeTrackers[0]?.sameWidth).toBe(true);
+
+        harness.host.position.activeTrackers[0]?.onUpdate?.({
+            x: 16,
+            y: 200,
+            placement: "bottom-start",
+            anchorWidth: 360,
+            availableWidth: 366,
+            availableHeight: 240,
+        });
+
+        const style = select.createApi(harness.service).positionStyle;
+        expect(style["--available-height"]).toBe("240px");
+        expect(style["--available-width"]).toBe("366px");
+        expect(style["--reference-width"]).toBe("360px");
+        expect(style["--pf-same-width"]).toBe("360px");
+        expect(style.width).toBe("360px");
+        expect(style.minWidth).toBe("360px");
+        harness.stop();
+    });
 });

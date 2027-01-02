@@ -510,6 +510,7 @@ export const machine = createMachine<SelectSchema>({
                         ...overrides,
                     };
                     const sameWidth = positioning.sameWidth ?? true;
+                    const fitViewport = positioning.fitViewport ?? false;
                     const strategy = positioning.strategy ?? "fixed";
                     const stop = host.position.track({
                         anchorPart: "trigger",
@@ -518,6 +519,8 @@ export const machine = createMachine<SelectSchema>({
                         strategy,
                         offset: positioning.offset ?? positioning.gutter,
                         sameWidth,
+                        fitViewport,
+                        overflowPadding: positioning.overflowPadding,
                         flip: positioning.flip,
                         shift: positioning.shift,
                         onUpdate(result) {
@@ -526,9 +529,30 @@ export const machine = createMachine<SelectSchema>({
                                 position: strategy,
                                 left: `${result.x}px`,
                                 top: `${result.y}px`,
+                                ...(result.anchorWidth !== undefined
+                                    ? {
+                                          "--reference-width": `${result.anchorWidth}px`,
+                                      }
+                                    : {}),
                                 ...(sameWidth &&
                                 result.anchorWidth !== undefined
-                                    ? { minWidth: `${result.anchorWidth}px` }
+                                    ? {
+                                          width: `${result.anchorWidth}px`,
+                                          minWidth: `${result.anchorWidth}px`,
+                                          "--pf-same-width": `${result.anchorWidth}px`,
+                                      }
+                                    : {}),
+                                ...(fitViewport &&
+                                result.availableWidth !== undefined
+                                    ? {
+                                          "--available-width": `${result.availableWidth}px`,
+                                      }
+                                    : {}),
+                                ...(fitViewport &&
+                                result.availableHeight !== undefined
+                                    ? {
+                                          "--available-height": `${result.availableHeight}px`,
+                                      }
                                     : {}),
                             });
                         },
@@ -1190,6 +1214,7 @@ export const machine = createMachine<SelectSchema>({
             trackPositioning({ prop, context, host }) {
                 const positioning = prop("positioning");
                 const sameWidth = positioning?.sameWidth ?? true;
+                const fitViewport = positioning?.fitViewport ?? false;
                 const strategy = positioning?.strategy ?? "fixed";
                 return host.position?.track({
                     anchorPart: "trigger",
@@ -1198,6 +1223,8 @@ export const machine = createMachine<SelectSchema>({
                     strategy,
                     offset: positioning?.offset ?? positioning?.gutter,
                     sameWidth,
+                    fitViewport,
+                    overflowPadding: positioning?.overflowPadding,
                     flip: positioning?.flip,
                     shift: positioning?.shift,
                     onUpdate(result) {
@@ -1206,8 +1233,29 @@ export const machine = createMachine<SelectSchema>({
                             position: strategy,
                             left: `${result.x}px`,
                             top: `${result.y}px`,
+                            ...(result.anchorWidth !== undefined
+                                ? {
+                                      "--reference-width": `${result.anchorWidth}px`,
+                                  }
+                                : {}),
                             ...(sameWidth && result.anchorWidth !== undefined
-                                ? { minWidth: `${result.anchorWidth}px` }
+                                ? {
+                                      width: `${result.anchorWidth}px`,
+                                      minWidth: `${result.anchorWidth}px`,
+                                      "--pf-same-width": `${result.anchorWidth}px`,
+                                  }
+                                : {}),
+                            ...(fitViewport &&
+                            result.availableWidth !== undefined
+                                ? {
+                                      "--available-width": `${result.availableWidth}px`,
+                                  }
+                                : {}),
+                            ...(fitViewport &&
+                            result.availableHeight !== undefined
+                                ? {
+                                      "--available-height": `${result.availableHeight}px`,
+                                  }
                                 : {}),
                         });
                     },
