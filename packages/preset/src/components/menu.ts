@@ -33,6 +33,7 @@ import {
     hidden,
     literal,
     max,
+    min,
     platform,
     pct,
     px,
@@ -167,15 +168,40 @@ export const createMenu = <
                         borderRadius: ref("radius"),
                         paddingBlockStart: ref("paddingBlock"),
                         paddingBlockEnd: ref("paddingBlock"),
-                        minWidth: ref("minWidth"),
-                        maxWidth: platform(
+                        minWidth: platform(
                             {
-                                css: max(
-                                    ref("maxWidth"),
+                                css: min(
+                                    ref("minWidth"),
                                     platform(
                                         {
                                             css: literal(
-                                                "var(--pf-same-width, 0px)",
+                                                "var(--available-width, 100vw)",
+                                            ),
+                                        },
+                                        pct(100),
+                                    ),
+                                ),
+                            },
+                            ref("minWidth"),
+                        ),
+                        maxWidth: platform(
+                            {
+                                css: max(
+                                    min(
+                                        ref("maxWidth"),
+                                        platform(
+                                            {
+                                                css: literal(
+                                                    "var(--available-width, 100vw)",
+                                                ),
+                                            },
+                                            pct(100),
+                                        ),
+                                    ),
+                                    platform(
+                                        {
+                                            css: literal(
+                                                "min(var(--pf-same-width, 0px), 100vw)",
                                             ),
                                         },
                                         px(0),

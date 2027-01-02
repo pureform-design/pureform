@@ -78,8 +78,11 @@ describe("rows", () => {
         const itemGroup = compiled?.base?.itemGroup as Record<string, unknown>;
         expect(root?.maxHeight).toBe("var(--available-height, none)");
         expect(root?.overflow).toBe("auto");
+        expect(root?.minWidth).toBe(
+            "min(var(--components-menu-minWidth, 112px), var(--available-width, 100vw))",
+        );
         expect(root?.maxWidth).toBe(
-            "max(var(--components-menu-maxWidth, 280px), var(--pf-same-width, 0px))",
+            "max(min(var(--components-menu-maxWidth, 280px), var(--available-width, 100vw)), min(var(--pf-same-width, 0px), 100vw))",
         );
         expect(item?.flexShrink).toBe("0");
         expect(itemGroup?.flexShrink).toBe("0");

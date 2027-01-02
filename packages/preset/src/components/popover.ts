@@ -24,6 +24,7 @@ import {
     platform,
     px,
     row,
+    unitless,
 } from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 
@@ -59,7 +60,22 @@ export const popover = pf.slotComponent({
                 display: flex,
                 flexDirection: column,
                 gap: spacing("2"),
-                minWidth: ref("minWidth"),
+                minWidth: platform(
+                    {
+                        css: min(
+                            ref("minWidth"),
+                            platform(
+                                {
+                                    css: literal(
+                                        "var(--available-width, 100vw)",
+                                    ),
+                                },
+                                pct(100),
+                            ),
+                        ),
+                    },
+                    ref("minWidth"),
+                ),
                 maxWidth: platform(
                     {
                         css: min(
@@ -80,7 +96,6 @@ export const popover = pf.slotComponent({
                     { css: literal("var(--available-height, none)") },
                     pct(100),
                 ),
-                overflow: auto,
                 borderRadius: ref("radius"),
                 paddingInlineStart: spacing("4"),
                 paddingInlineEnd: spacing("4"),
@@ -90,13 +105,19 @@ export const popover = pf.slotComponent({
             title: {
                 textStyle: textStyle("titleMedium"),
                 color: ref("titleColor"),
+                flexShrink: unitless(0),
             },
-            body: { textStyle: textStyle("bodyMedium") },
+            body: {
+                textStyle: textStyle("bodyMedium"),
+                minHeight: px(0),
+                overflow: auto,
+            },
             actions: {
                 display: flex,
                 flexDirection: row,
                 justifyContent: end,
                 gap: spacing("2"),
+                flexShrink: unitless(0),
             },
             caret: { color: ref("container") },
         },

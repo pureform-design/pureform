@@ -572,7 +572,8 @@ describe("Menu, submenus", () => {
         )!;
         expect(arrow.hasAttribute("data-pf-mirror")).toBe(true);
         expect(arrow.querySelector("svg")).not.toBeNull();
-        expect(contents()[0]!.contains(contents()[1]!)).toBe(true);
+        expect(contents()).toHaveLength(2);
+        expect(contents()[0]!.contains(contents()[1]!)).toBe(false);
     });
 
     it("opens the submenu with the arrow toward the end, and reports its items' choice", async () => {

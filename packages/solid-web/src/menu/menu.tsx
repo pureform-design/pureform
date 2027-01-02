@@ -660,6 +660,16 @@ interface SubmenuFit {
 
 const AutoSubmenuContext = createContext<AutoSubmenuValue | null>(null);
 
+interface MenuPortalValue {
+    readonly portalled: () => boolean;
+    readonly container: () => HTMLElement | null | undefined;
+}
+
+const MenuPortalContext = createContext<MenuPortalValue>({
+    portalled: () => true,
+    container: () => undefined,
+});
+
 /** An `Item` per entry of `items`, with its icons, label, supporting text and trailing text,
  *  groups (`kind: "group"`), separators (`kind: "separator"`), or a `Submenu` for an entry with
  *  `items` of its own: what the ready-made menu renders, and reused by components holding a menu
@@ -668,6 +678,7 @@ function Items(props: MenuItemsProps): JSX.Element {
     const given = untrack(() => props.slot) ?? NO_SLOT;
     const slot = given as RowSlot;
     const auto = useContext(AutoSubmenuContext);
+    const portal = useContext(MenuPortalContext);
     const drills = (value: string) =>
         props.drill || (auto?.active() && auto.drills().has(value));
     const positioner = slot("positioner");
@@ -785,16 +796,21 @@ function Items(props: MenuItemsProps): JSX.Element {
                             </ItemTrailing>,
                         )}
                     </TriggerItem>
-                    <Positioner {...positioner}>
-                        <Content {...content}>
-                            <Items
-                                items={subEntries()}
-                                slot={given}
-                                grouped={subGrouped()}
-                                depth={(props.depth ?? 0) + 1}
-                            />
-                        </Content>
-                    </Positioner>
+                    <Portal
+                        disabled={!portal.portalled()}
+                        container={portal.container()}
+                    >
+                        <Positioner {...positioner}>
+                            <Content {...content}>
+                                <Items
+                                    items={subEntries()}
+                                    slot={given}
+                                    grouped={subGrouped()}
+                                    depth={(props.depth ?? 0) + 1}
+                                />
+                            </Content>
+                        </Positioner>
+                    </Portal>
                 </Submenu>
             </Show>
         );
@@ -1207,110 +1223,122 @@ function ReadyMade(props: MenuProps): JSX.Element {
     const positioner = slots("positioner");
     const content = slots("content");
     const itemGroup = slots("itemGroup");
+    const portalConfig: MenuPortalValue = {
+        portalled: () => props.portalled !== false,
+        container: () => props.portalContainer,
+    };
     return (
-        <AutoSubmenuContext value={autoSubmenu}>
-            <Root
-                {...own}
-                onSelect={onSelect}
-                onOpenChange={onOpenChange}
-                grouped={isGrouped()}
-                {...root}
-            >
-                <ReadyMadeTrigger
-                    trigger={props.trigger}
-                    slot={trigger}
-                    part={Trigger}
-                />
-                <Present value={props.contextTrigger}>
-                    {(content) => (
-                        <ContextTrigger {...contextTrigger}>
-                            {content()}
-                        </ContextTrigger>
-                    )}
-                </Present>
-                <Portal
-                    disabled={props.portalled === false}
-                    container={props.portalContainer}
+        <MenuPortalContext value={portalConfig}>
+            <AutoSubmenuContext value={autoSubmenu}>
+                <Root
+                    {...own}
+                    onSelect={onSelect}
+                    onOpenChange={onOpenChange}
+                    grouped={isGrouped()}
+                    {...root}
                 >
-                    <Positioner {...positioner}>
-                        <Content {...content}>
-                            <Show when={drill() || auto()}>
-                                <DrillMotion
-                                    active={drill() && path().length > 0}
-                                    first={
-                                        level().submenu
-                                            ? MENU_BACK_VALUE
-                                            : flattenEntries(entries())[0]
-                                                  ?.value
-                                    }
-                                    level={path().join("\u0000")}
-                                    drill={drillState}
-                                />
-                            </Show>
-                            <Show when={level().submenu}>
-                                {(submenu) => {
-                                    const back = () => ({
-                                        item: submenu(),
-                                        index: -1,
-                                        depth: depth(),
-                                    });
-                                    const backRow = () => (
-                                        // The row that goes back out, headed by the submenu's item.
-                                        <Item
-                                            value={MENU_BACK_VALUE}
-                                            valueText={submenu().valueText}
-                                            closeOnSelect={false}
-                                            {...slots("item", back)}
-                                        >
-                                            <ItemLeading
-                                                mirror
-                                                {...slots("itemLeading", back)}
+                    <ReadyMadeTrigger
+                        trigger={props.trigger}
+                        slot={trigger}
+                        part={Trigger}
+                    />
+                    <Present value={props.contextTrigger}>
+                        {(content) => (
+                            <ContextTrigger {...contextTrigger}>
+                                {content()}
+                            </ContextTrigger>
+                        )}
+                    </Present>
+                    <Portal
+                        disabled={props.portalled === false}
+                        container={props.portalContainer}
+                    >
+                        <Positioner {...positioner}>
+                            <Content {...content}>
+                                <Show when={drill() || auto()}>
+                                    <DrillMotion
+                                        active={drill() && path().length > 0}
+                                        first={
+                                            level().submenu
+                                                ? MENU_BACK_VALUE
+                                                : flattenEntries(entries())[0]
+                                                      ?.value
+                                        }
+                                        level={path().join("\u0000")}
+                                        drill={drillState}
+                                    />
+                                </Show>
+                                <Show when={level().submenu}>
+                                    {(submenu) => {
+                                        const back = () => ({
+                                            item: submenu(),
+                                            index: -1,
+                                            depth: depth(),
+                                        });
+                                        const backRow = () => (
+                                            // The row that goes back out, headed by the submenu's item.
+                                            <Item
+                                                value={MENU_BACK_VALUE}
+                                                valueText={submenu().valueText}
+                                                closeOnSelect={false}
+                                                {...slots("item", back)}
                                             >
-                                                <MenuSubmenuStartIcon />
-                                            </ItemLeading>
-                                            <ItemContent
-                                                {...slots("itemContent", back)}
-                                            >
-                                                <ItemLabel
+                                                <ItemLeading
+                                                    mirror
                                                     {...slots(
-                                                        "itemLabel",
+                                                        "itemLeading",
                                                         back,
                                                     )}
                                                 >
-                                                    {submenu().label}
-                                                </ItemLabel>
-                                            </ItemContent>
-                                        </Item>
-                                    );
-                                    return (
-                                        <Show
-                                            when={isGrouped()}
-                                            fallback={backRow()}
-                                        >
-                                            <ItemGroup
-                                                {...itemGroup}
-                                                id="__pf_back"
-                                                labelled={false}
-                                                role="presentation"
+                                                    <MenuSubmenuStartIcon />
+                                                </ItemLeading>
+                                                <ItemContent
+                                                    {...slots(
+                                                        "itemContent",
+                                                        back,
+                                                    )}
+                                                >
+                                                    <ItemLabel
+                                                        {...slots(
+                                                            "itemLabel",
+                                                            back,
+                                                        )}
+                                                    >
+                                                        {submenu().label}
+                                                    </ItemLabel>
+                                                </ItemContent>
+                                            </Item>
+                                        );
+                                        return (
+                                            <Show
+                                                when={isGrouped()}
+                                                fallback={backRow()}
                                             >
-                                                {backRow()}
-                                            </ItemGroup>
-                                        </Show>
-                                    );
-                                }}
-                            </Show>
-                            <Items
-                                items={entries()}
-                                slot={slots}
-                                grouped={isGrouped()}
-                                drill={drill()}
-                                depth={depth()}
-                            />
-                        </Content>
-                    </Positioner>
-                </Portal>
-            </Root>
-        </AutoSubmenuContext>
+                                                <ItemGroup
+                                                    {...itemGroup}
+                                                    id="__pf_back"
+                                                    labelled={false}
+                                                    role="presentation"
+                                                >
+                                                    {backRow()}
+                                                </ItemGroup>
+                                            </Show>
+                                        );
+                                    }}
+                                </Show>
+                                <Items
+                                    items={entries()}
+                                    slot={slots}
+                                    grouped={isGrouped()}
+                                    drill={drill()}
+                                    depth={depth()}
+                                />
+                            </Content>
+                        </Positioner>
+                    </Portal>
+                </Root>
+            </AutoSubmenuContext>
+        </MenuPortalContext>
     );
 }
 

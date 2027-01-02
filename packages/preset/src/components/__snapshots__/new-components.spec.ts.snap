@@ -1734,8 +1734,8 @@ exports[`menu > compiles to a stable Panda slot recipe 1`] = `
       "display": "flex",
       "flexDirection": "column",
       "maxHeight": "var(--available-height, none)",
-      "maxWidth": "max(var(--components-menu-maxWidth, 280px), var(--pf-same-width, 0px))",
-      "minWidth": "var(--components-menu-minWidth, 112px)",
+      "maxWidth": "max(min(var(--components-menu-maxWidth, 280px), var(--available-width, 100vw)), min(var(--pf-same-width, 0px), 100vw))",
+      "minWidth": "min(var(--components-menu-minWidth, 112px), var(--available-width, 100vw))",
       "overflow": "auto",
       "paddingBlockEnd": "var(--components-menu-paddingBlock, token(spacing.2))",
       "paddingBlockStart": "var(--components-menu-paddingBlock, token(spacing.2))",
@@ -2977,10 +2977,13 @@ exports[`popover > compiles to a stable Panda slot recipe 1`] = `
     "actions": {
       "display": "flex",
       "flexDirection": "row",
+      "flexShrink": "0",
       "gap": "token(spacing.2)",
       "justifyContent": "end",
     },
     "body": {
+      "minHeight": "0px",
+      "overflow": "auto",
       "textStyle": "bodyMedium",
     },
     "caret": {
@@ -3016,8 +3019,7 @@ exports[`popover > compiles to a stable Panda slot recipe 1`] = `
       "gap": "token(spacing.2)",
       "maxHeight": "var(--available-height, none)",
       "maxWidth": "min(var(--components-popover-maxWidth, 360px), var(--available-width, 100vw))",
-      "minWidth": "var(--components-popover-minWidth, 200px)",
-      "overflow": "auto",
+      "minWidth": "min(var(--components-popover-minWidth, 200px), var(--available-width, 100vw))",
       "paddingBlockEnd": "token(spacing.3)",
       "paddingBlockStart": "token(spacing.4)",
       "paddingInlineEnd": "token(spacing.4)",
@@ -3027,6 +3029,7 @@ exports[`popover > compiles to a stable Panda slot recipe 1`] = `
     },
     "title": {
       "color": "var(--components-popover-titleColor, token(colors.onSurface))",
+      "flexShrink": "0",
       "textStyle": "titleMedium",
     },
   },
@@ -3053,6 +3056,7 @@ exports[`richTooltip > compiles to a stable Panda slot recipe 1`] = `
     "actions": {
       "display": "flex",
       "flexDirection": "row",
+      "flexShrink": "0",
       "gap": "token(spacing.2)",
       "justifyContent": "end",
     },
@@ -3090,7 +3094,6 @@ exports[`richTooltip > compiles to a stable Panda slot recipe 1`] = `
       "maxHeight": "var(--available-height, none)",
       "maxWidth": "min(var(--components-richTooltip-maxWidth, 320px), var(--available-width, 100vw))",
       "minHeight": "var(--components-richTooltip-minHeight, 24px)",
-      "overflow": "auto",
       "paddingBlockEnd": "token(spacing.2)",
       "paddingBlockStart": "token(spacing.3)",
       "paddingInlineEnd": "token(spacing.4)",
@@ -3100,9 +3103,12 @@ exports[`richTooltip > compiles to a stable Panda slot recipe 1`] = `
     },
     "subhead": {
       "color": "var(--components-richTooltip-subheadColor, token(colors.onSurfaceVariant))",
+      "flexShrink": "0",
       "textStyle": "titleSmall",
     },
     "supportingText": {
+      "minHeight": "0px",
+      "overflow": "auto",
       "textStyle": "bodyMedium",
     },
   },

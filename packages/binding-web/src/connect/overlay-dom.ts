@@ -761,6 +761,15 @@ export function trackFloatingPosition(
     let listenedWin: Window | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let lastPlacement: Placement | undefined;
+    let sizedPositioner: HTMLElement | null = null;
+    let savedWidth = "";
+
+    const restoreSizing = () => {
+        if (!sizedPositioner) return;
+        sizedPositioner.style.width = savedWidth;
+        sizedPositioner.style.removeProperty("--pf-same-width");
+        sizedPositioner = null;
+    };
 
     const update = () => {
         const anchor = targets.getAnchor();
@@ -792,12 +801,18 @@ export function trackFloatingPosition(
 
         const anchorRect = anchor.getBoundingClientRect();
         if (options.sameWidth) {
+            if (sizedPositioner !== positioner) {
+                restoreSizing();
+                sizedPositioner = positioner;
+                savedWidth = positioner.style.width;
+            }
             positioner.style.width = `${anchorRect.width}px`;
             positioner.style.setProperty(
                 "--pf-same-width",
                 `${anchorRect.width}px`,
             );
         } else {
+            restoreSizing();
             positioner.style.removeProperty("--pf-same-width");
         }
         const floatingRect = positioner.getBoundingClientRect();
@@ -817,39 +832,51 @@ export function trackFloatingPosition(
 
         const availableFor = (p: Placement) => {
             const side = p.split("-")[0]!;
+            const maxViewportW = Math.max(0, viewportW - 2 * padding);
+            const maxViewportH = Math.max(0, viewportH - 2 * padding);
             if (side === "bottom") {
                 return {
-                    availableWidth: Math.max(0, viewportW - 2 * padding),
-                    availableHeight: Math.max(
-                        0,
-                        viewportH - (anchorRect.bottom + mainOffset) - padding,
+                    availableWidth: maxViewportW,
+                    availableHeight: Math.min(
+                        maxViewportH,
+                        Math.max(
+                            0,
+                            viewportH -
+                                (anchorRect.bottom + mainOffset) -
+                                padding,
+                        ),
                     ),
                 };
             }
             if (side === "top") {
                 return {
-                    availableWidth: Math.max(0, viewportW - 2 * padding),
-                    availableHeight: Math.max(
-                        0,
-                        anchorRect.top - mainOffset - padding,
+                    availableWidth: maxViewportW,
+                    availableHeight: Math.min(
+                        maxViewportH,
+                        Math.max(0, anchorRect.top - mainOffset - padding),
                     ),
                 };
             }
             if (side === "right") {
                 return {
-                    availableWidth: Math.max(
-                        0,
-                        viewportW - (anchorRect.right + mainOffset) - padding,
+                    availableWidth: Math.min(
+                        maxViewportW,
+                        Math.max(
+                            0,
+                            viewportW -
+                                (anchorRect.right + mainOffset) -
+                                padding,
+                        ),
                     ),
-                    availableHeight: Math.max(0, viewportH - 2 * padding),
+                    availableHeight: maxViewportH,
                 };
             }
             return {
-                availableWidth: Math.max(
-                    0,
-                    anchorRect.left - mainOffset - padding,
+                availableWidth: Math.min(
+                    maxViewportW,
+                    Math.max(0, anchorRect.left - mainOffset - padding),
                 ),
-                availableHeight: Math.max(0, viewportH - 2 * padding),
+                availableHeight: maxViewportH,
             };
         };
 
@@ -1151,6 +1178,7 @@ export function trackFloatingPosition(
             });
             listenedWin = null;
         }
+        restoreSizing();
     };
 }
 

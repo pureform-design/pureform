@@ -256,23 +256,62 @@ function collectSubtreeElements(service: menu.Service): (HTMLElement | null)[] {
 function applyAnchorPointPosition(
     positioner: HTMLElement,
     point: menu.Point,
+    options?: {
+        readonly fitViewport?: boolean | undefined;
+        readonly overflowPadding?: number | undefined;
+    },
 ): void {
     const win = positioner.ownerDocument.defaultView;
     const vw = win?.innerWidth ?? 0;
     const vh = win?.innerHeight ?? 0;
+    const fitViewport = options?.fitViewport === true;
+    const padding = fitViewport ? (options?.overflowPadding ?? 8) : 0;
+    const availableWidth = vw > 0 ? Math.max(0, vw - 2 * padding) : 0;
+    const availableHeight = vh > 0 ? Math.max(0, vh - 2 * padding) : 0;
     const rect = positioner.getBoundingClientRect();
+    const effectiveWidth =
+        fitViewport && availableWidth > 0
+            ? Math.min(rect.width, availableWidth)
+            : rect.width;
+    const effectiveHeight =
+        fitViewport && availableHeight > 0
+            ? Math.min(rect.height, availableHeight)
+            : rect.height;
     const left =
-        vw > 0 && rect.width > 0
-            ? Math.max(0, Math.min(point.x, vw - rect.width))
+        vw > 0 && effectiveWidth > 0
+            ? Math.max(
+                  padding,
+                  Math.min(point.x, vw - effectiveWidth - padding),
+              )
             : point.x;
     const top =
-        vh > 0 && rect.height > 0
-            ? Math.max(0, Math.min(point.y, vh - rect.height))
+        vh > 0 && effectiveHeight > 0
+            ? Math.max(
+                  padding,
+                  Math.min(point.y, vh - effectiveHeight - padding),
+              )
             : point.y;
     positioner.style.position = "fixed";
     positioner.style.left = `${left}px`;
     positioner.style.top = `${top}px`;
     positioner.style.transform = "";
+    if (fitViewport) {
+        if (vw > 0) {
+            positioner.style.setProperty(
+                "--available-width",
+                `${availableWidth}px`,
+            );
+        }
+        if (vh > 0) {
+            positioner.style.setProperty(
+                "--available-height",
+                `${availableHeight}px`,
+            );
+        }
+    } else {
+        positioner.style.removeProperty("--available-width");
+        positioner.style.removeProperty("--available-height");
+    }
 }
 
 function edgeProps(name: "first" | "last", value: boolean | undefined) {
@@ -327,20 +366,28 @@ function getController(service: menu.Service): MenuController {
         if (!svc.state.hasTag("open")) return;
         const effective = overrides ?? positioningOverrides;
         const point = svc.context.get("anchorPoint");
-        lastPositioningKey = positioningKeyFor(svc, effective);
-        if (point && ctrl!.positionerEl) {
-            const posEl = ctrl!.positionerEl;
-            applyAnchorPointPosition(posEl, point);
-            const raf = requestAnimationFrame(() =>
-                applyAnchorPointPosition(posEl, point),
-            );
-            ctrl!.positionCleanup = () => cancelAnimationFrame(raf);
-            return;
-        }
         const pos = {
             ...svc.prop("positioning"),
             ...effective,
         };
+        lastPositioningKey = positioningKeyFor(svc, effective);
+        if (point && ctrl!.positionerEl) {
+            const posEl = ctrl!.positionerEl;
+            const pointOpts = {
+                fitViewport: pos.fitViewport,
+                overflowPadding: pos.overflowPadding,
+            };
+            applyAnchorPointPosition(posEl, point, pointOpts);
+            const raf = requestAnimationFrame(() =>
+                applyAnchorPointPosition(posEl, point, pointOpts),
+            );
+            ctrl!.positionCleanup = () => {
+                cancelAnimationFrame(raf);
+                posEl.style.removeProperty("--available-width");
+                posEl.style.removeProperty("--available-height");
+            };
+            return;
+        }
         ctrl!.positionCleanup = trackFloatingPosition(
             {
                 getAnchor: () =>

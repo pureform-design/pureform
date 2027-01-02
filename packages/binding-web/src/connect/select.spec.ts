@@ -300,6 +300,76 @@ describe("connectSelectWeb", () => {
         floating.remove();
     });
 
+    it("caps --available-height to the padded viewport when anchor is scrolled off-screen and restores inline width on stop", () => {
+        const viewportH = window.innerHeight;
+        const anchor = document.createElement("button");
+        anchor.getBoundingClientRect = () =>
+            new DOMRect(16, viewportH + 150, 200, 40);
+
+        const floating = document.createElement("div");
+        floating.style.width = "350px";
+        floating.style.minWidth = "120px";
+        floating.getBoundingClientRect = () => new DOMRect(0, 0, 200, 800);
+
+        document.body.append(anchor, floating);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const stopFsm = createWebPosition(parts).track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "top-start",
+            strategy: "fixed",
+            offset: 4,
+            flip: false,
+            shift: true,
+            sameWidth: true,
+            fitViewport: true,
+            overflowPadding: 8,
+        });
+        expect(
+            Number.parseFloat(
+                floating.style.getPropertyValue("--available-height"),
+            ),
+        ).toBeLessThanOrEqual(Math.max(0, viewportH - 16));
+        expect(floating.style.width).toBe("200px");
+        stopFsm();
+        expect(floating.style.width).toBe("350px");
+        expect(floating.style.minWidth).toBe("120px");
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe("");
+
+        const stopTrack = trackFloatingPosition(
+            {
+                getAnchor: () => anchor,
+                getPositioner: () => floating,
+            },
+            {
+                placement: "top-start",
+                strategy: "fixed",
+                gutter: 4,
+                overflowPadding: 8,
+                flip: false,
+                shift: true,
+                sameWidth: true,
+                fitViewport: true,
+            },
+        );
+        expect(
+            Number.parseFloat(
+                floating.style.getPropertyValue("--available-height"),
+            ),
+        ).toBeLessThanOrEqual(Math.max(0, viewportH - 16));
+        expect(floating.style.width).toBe("200px");
+        stopTrack();
+        expect(floating.style.width).toBe("350px");
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe("");
+
+        anchor.remove();
+        floating.remove();
+    });
+
     it("exposes clearTrigger, valueText, list props, translations, ids, and persistFocus", () => {
         const collection = select.collection({
             items: [{ value: "a", label: "Alpha" }],

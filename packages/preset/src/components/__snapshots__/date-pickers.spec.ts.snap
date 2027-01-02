@@ -969,7 +969,7 @@ exports[`dockedDatePicker > compiles to a stable Panda slot recipe 1`] = `
       "flexDirection": "column",
       "marginBlockStart": "var(--components-dockedDatePicker-popupGap, 4px)",
       "maxHeight": "var(--available-height, none)",
-      "maxWidth": "100%",
+      "maxWidth": "min(100%, var(--available-width, 100%))",
       "overflow": "auto",
       "paddingBlockStart": "token(spacing.2)",
       "shadowElevation": "level3",

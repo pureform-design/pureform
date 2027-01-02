@@ -20,6 +20,7 @@ import {
     platform,
     px,
     row,
+    unitless,
 } from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 
@@ -76,7 +77,6 @@ export const richTooltip = pf.slotComponent({
                     { css: literal("var(--available-height, none)") },
                     pct(100),
                 ),
-                overflow: auto,
                 borderRadius: ref("radius"),
                 paddingInlineStart: spacing("4"),
                 paddingInlineEnd: spacing("4"),
@@ -86,13 +86,19 @@ export const richTooltip = pf.slotComponent({
             subhead: {
                 textStyle: textStyle("titleSmall"),
                 color: ref("subheadColor"),
+                flexShrink: unitless(0),
             },
-            supportingText: { textStyle: textStyle("bodyMedium") },
+            supportingText: {
+                textStyle: textStyle("bodyMedium"),
+                minHeight: px(0),
+                overflow: auto,
+            },
             actions: {
                 display: flex,
                 flexDirection: row,
                 justifyContent: end,
                 gap: spacing("2"),
+                flexShrink: unitless(0),
             },
             caret: { color: ref("container") },
         },

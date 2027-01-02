@@ -645,6 +645,11 @@ const eachRow = (slot: MenuItemSlot): boolean => {
     return !!each && ITEM_PARTS.some((part) => each(part));
 };
 
+const MenuPortalContext = createContext<{
+    readonly portalled: boolean;
+    readonly container?: HTMLElement | null | undefined;
+}>({ portalled: true });
+
 /** An `Item` from data, with its icons, label, supporting text and trailing text: what the
  *  ready-made menu renders per entry, for a component that holds a menu (the split button). */
 function ItemEntry({
@@ -656,6 +661,7 @@ function ItemEntry({
     groupDisabled,
 }: MenuItemEntryProps): ReactNode {
     const auto = useContext(AutoSubmenuContext);
+    const portal = useContext(MenuPortalContext);
     const slot = given as RowSlot;
     const effective =
         groupDisabled && !item.disabled ? { ...item, disabled: true } : item;
@@ -690,16 +696,21 @@ function ItemEntry({
                         <MenuSubmenuEndIcon />
                     </ItemTrailing>
                 </TriggerItem>
-                <Positioner {...slot("positioner")}>
-                    <Content {...slot("content")}>
-                        <Items
-                            items={subEntries}
-                            slot={given}
-                            depth={depth + 1}
-                            grouped={subGrouped}
-                        />
-                    </Content>
-                </Positioner>
+                <Portal
+                    disabled={!portal.portalled}
+                    container={portal.container}
+                >
+                    <Positioner {...slot("positioner")}>
+                        <Content {...slot("content")}>
+                            <Items
+                                items={subEntries}
+                                slot={given}
+                                depth={depth + 1}
+                                grouped={subGrouped}
+                            />
+                        </Content>
+                    </Positioner>
+                </Portal>
             </Submenu>
         );
     }
@@ -1165,65 +1176,69 @@ function ReadyMade(props: MenuProps): ReactNode {
         </Item>
     ) : null;
     return (
-        <AutoSubmenuContext.Provider value={autoSubmenu}>
-            <Root
-                {...rootProps}
-                onSelect={onSelect}
-                onOpenChange={onOpenChange}
-                grouped={levelGrouped}
-                {...(slot("root") as object)}
-            >
-                <ReadyMadeTrigger
-                    trigger={trigger}
-                    slot={slot("trigger")}
-                    part={Trigger}
-                />
-                {isPresent(contextTrigger) ? (
-                    <ContextTrigger {...slot("contextTrigger")}>
-                        {contextTrigger}
-                    </ContextTrigger>
-                ) : null}
-                <Portal disabled={!portalled} container={portalContainer}>
-                    <Positioner {...slot("positioner")}>
-                        <Content {...slot("content")}>
-                            {drill || auto ? (
-                                <DrillMotion
-                                    active={drill && path.length > 0}
-                                    first={
-                                        submenu
-                                            ? MENU_BACK_VALUE
-                                            : firstEntryValue(items)
-                                    }
-                                    level={path.join("\u0000")}
-                                    contentId={contentId}
-                                    from={drillFrom}
-                                    highlight={drillHighlight}
+        <MenuPortalContext.Provider
+            value={{ portalled, container: portalContainer }}
+        >
+            <AutoSubmenuContext.Provider value={autoSubmenu}>
+                <Root
+                    {...rootProps}
+                    onSelect={onSelect}
+                    onOpenChange={onOpenChange}
+                    grouped={levelGrouped}
+                    {...(slot("root") as object)}
+                >
+                    <ReadyMadeTrigger
+                        trigger={trigger}
+                        slot={slot("trigger")}
+                        part={Trigger}
+                    />
+                    {isPresent(contextTrigger) ? (
+                        <ContextTrigger {...slot("contextTrigger")}>
+                            {contextTrigger}
+                        </ContextTrigger>
+                    ) : null}
+                    <Portal disabled={!portalled} container={portalContainer}>
+                        <Positioner {...slot("positioner")}>
+                            <Content {...slot("content")}>
+                                {drill || auto ? (
+                                    <DrillMotion
+                                        active={drill && path.length > 0}
+                                        first={
+                                            submenu
+                                                ? MENU_BACK_VALUE
+                                                : firstEntryValue(items)
+                                        }
+                                        level={path.join("\u0000")}
+                                        contentId={contentId}
+                                        from={drillFrom}
+                                        highlight={drillHighlight}
+                                    />
+                                ) : null}
+                                {backRow && levelGrouped ? (
+                                    <ItemGroup
+                                        {...slot("itemGroup")}
+                                        id="__back"
+                                        labelled={false}
+                                        role="presentation"
+                                    >
+                                        {backRow}
+                                    </ItemGroup>
+                                ) : (
+                                    backRow
+                                )}
+                                <Items
+                                    items={items}
+                                    slot={slot}
+                                    drill={drill}
+                                    depth={depth}
+                                    grouped={levelGrouped}
                                 />
-                            ) : null}
-                            {backRow && levelGrouped ? (
-                                <ItemGroup
-                                    {...slot("itemGroup")}
-                                    id="__back"
-                                    labelled={false}
-                                    role="presentation"
-                                >
-                                    {backRow}
-                                </ItemGroup>
-                            ) : (
-                                backRow
-                            )}
-                            <Items
-                                items={items}
-                                slot={slot}
-                                drill={drill}
-                                depth={depth}
-                                grouped={levelGrouped}
-                            />
-                        </Content>
-                    </Positioner>
-                </Portal>
-            </Root>
-        </AutoSubmenuContext.Provider>
+                            </Content>
+                        </Positioner>
+                    </Portal>
+                </Root>
+            </AutoSubmenuContext.Provider>
+        </MenuPortalContext.Provider>
     );
 }
 

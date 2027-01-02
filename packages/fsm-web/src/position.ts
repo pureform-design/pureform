@@ -23,33 +23,47 @@ function computeCoordinates(
 
     const availableFor = (p: Placement) => {
         const side = p.split("-")[0]!;
+        const maxViewportW = Math.max(0, viewportW - 2 * padding);
+        const maxViewportH = Math.max(0, viewportH - 2 * padding);
         if (side === "bottom") {
             return {
-                availableWidth: Math.max(0, viewportW - 2 * padding),
-                availableHeight: Math.max(
-                    0,
-                    viewportH - (anchorRect.bottom + offset) - padding,
+                availableWidth: maxViewportW,
+                availableHeight: Math.min(
+                    maxViewportH,
+                    Math.max(
+                        0,
+                        viewportH - (anchorRect.bottom + offset) - padding,
+                    ),
                 ),
             };
         }
         if (side === "top") {
             return {
-                availableWidth: Math.max(0, viewportW - 2 * padding),
-                availableHeight: Math.max(0, anchorRect.top - offset - padding),
+                availableWidth: maxViewportW,
+                availableHeight: Math.min(
+                    maxViewportH,
+                    Math.max(0, anchorRect.top - offset - padding),
+                ),
             };
         }
         if (side === "right") {
             return {
-                availableWidth: Math.max(
-                    0,
-                    viewportW - (anchorRect.right + offset) - padding,
+                availableWidth: Math.min(
+                    maxViewportW,
+                    Math.max(
+                        0,
+                        viewportW - (anchorRect.right + offset) - padding,
+                    ),
                 ),
-                availableHeight: Math.max(0, viewportH - 2 * padding),
+                availableHeight: maxViewportH,
             };
         }
         return {
-            availableWidth: Math.max(0, anchorRect.left - offset - padding),
-            availableHeight: Math.max(0, viewportH - 2 * padding),
+            availableWidth: Math.min(
+                maxViewportW,
+                Math.max(0, anchorRect.left - offset - padding),
+            ),
+            availableHeight: maxViewportH,
         };
     };
 
@@ -227,6 +241,18 @@ export function createWebPosition(parts: PartRegistry): Position {
                 }
             };
 
+            let sizedFloating: HTMLElement | null = null;
+            let savedWidth = "";
+            let savedMinWidth = "";
+
+            const restoreSizing = () => {
+                if (!sizedFloating) return;
+                sizedFloating.style.width = savedWidth;
+                sizedFloating.style.minWidth = savedMinWidth;
+                sizedFloating.style.removeProperty("--pf-same-width");
+                sizedFloating = null;
+            };
+
             const update = () => {
                 const anchor = parts.get<HTMLElement>(options.anchorPart);
                 const floating = parts.get<HTMLElement>(options.floatingPart);
@@ -242,6 +268,12 @@ export function createWebPosition(parts: PartRegistry): Position {
                     `${anchorRect.width}px`,
                 );
                 if (options.sameWidth) {
+                    if (sizedFloating !== floating) {
+                        restoreSizing();
+                        sizedFloating = floating;
+                        savedWidth = floating.style.width;
+                        savedMinWidth = floating.style.minWidth;
+                    }
                     floating.style.minWidth = `${anchorRect.width}px`;
                     floating.style.width = `${anchorRect.width}px`;
                     floating.style.setProperty(
@@ -249,6 +281,7 @@ export function createWebPosition(parts: PartRegistry): Position {
                         `${anchorRect.width}px`,
                     );
                 } else {
+                    restoreSizing();
                     floating.style.removeProperty("--pf-same-width");
                 }
                 const floatingRect = floating.getBoundingClientRect();
@@ -321,6 +354,7 @@ export function createWebPosition(parts: PartRegistry): Position {
                 unsubAnchor();
                 unsubFloating();
                 attachWindow(null);
+                restoreSizing();
             };
         },
     };
