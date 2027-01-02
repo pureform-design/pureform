@@ -145,7 +145,15 @@ const icon = (color: "leadingColor" | "trailingColor"): StyleMap => {
 const dropped: StyleMap = {
     ...surface(ref("container"), ref("contentColor"), "level3"),
     minWidth: platform(
-        { css: min(ref("minWidth"), pct(100)) },
+        {
+            css: min(
+                ref("minWidth"),
+                platform(
+                    { css: literal("var(--available-width, 100vw)") },
+                    pct(100),
+                ),
+            ),
+        },
         ref("minWidth"),
     ),
     minHeight: ref("minHeight"),
