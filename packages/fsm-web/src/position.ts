@@ -243,12 +243,20 @@ export function createWebPosition(parts: PartRegistry): Position {
             let sizedFloating: HTMLElement | null = null;
             let savedWidth = "";
             let savedMinWidth = "";
+            let savedSameWidth = "";
 
             const restoreSizing = () => {
                 if (!sizedFloating) return;
                 sizedFloating.style.width = savedWidth;
                 sizedFloating.style.minWidth = savedMinWidth;
-                sizedFloating.style.removeProperty("--pf-same-width");
+                if (savedSameWidth) {
+                    sizedFloating.style.setProperty(
+                        "--pf-same-width",
+                        savedSameWidth,
+                    );
+                } else {
+                    sizedFloating.style.removeProperty("--pf-same-width");
+                }
                 sizedFloating = null;
             };
 
@@ -272,6 +280,8 @@ export function createWebPosition(parts: PartRegistry): Position {
                         sizedFloating = floating;
                         savedWidth = floating.style.width;
                         savedMinWidth = floating.style.minWidth;
+                        savedSameWidth =
+                            floating.style.getPropertyValue("--pf-same-width");
                     }
                     floating.style.minWidth = `${anchorRect.width}px`;
                     floating.style.width = `${anchorRect.width}px`;
@@ -283,78 +293,102 @@ export function createWebPosition(parts: PartRegistry): Position {
                     restoreSizing();
                     floating.style.removeProperty("--pf-same-width");
                 }
-                const floatingRect = floating.getBoundingClientRect();
-
-                const result = computeCoordinates(
-                    anchorRect,
-                    floatingRect,
-                    options.placement ?? "bottom-start",
-                    options.offset ?? 4,
-                    win.innerWidth,
-                    win.innerHeight,
-                    options.flip !== false,
-                    options.shift !== false,
-                    options.fitViewport === true,
-                    options.sameWidth === true,
-                    options.overflowPadding,
-                );
 
                 const strategy = options.strategy ?? "fixed";
-                let x = result.x;
-                let y = result.y;
-                if (strategy === "absolute") {
-                    const offsetParent =
-                        floating.offsetParent as HTMLElement | null;
-                    if (offsetParent) {
-                        const parentRect = offsetParent.getBoundingClientRect();
-                        x =
-                            result.x -
-                            parentRect.left -
-                            offsetParent.clientLeft +
-                            offsetParent.scrollLeft;
-                        y =
-                            result.y -
-                            parentRect.top -
-                            offsetParent.clientTop +
-                            offsetParent.scrollTop;
+                const applyResult = (
+                    rect: DOMRect,
+                ): { result: PositionResult; x: number; y: number } => {
+                    const result = computeCoordinates(
+                        anchorRect,
+                        rect,
+                        options.placement ?? "bottom-start",
+                        options.offset ?? 4,
+                        win.innerWidth,
+                        win.innerHeight,
+                        options.flip !== false,
+                        options.shift !== false,
+                        options.fitViewport === true,
+                        options.sameWidth === true,
+                        options.overflowPadding,
+                    );
+
+                    let x = result.x;
+                    let y = result.y;
+                    if (strategy === "absolute") {
+                        const offsetParent =
+                            floating.offsetParent as HTMLElement | null;
+                        if (offsetParent) {
+                            const parentRect =
+                                offsetParent.getBoundingClientRect();
+                            x =
+                                result.x -
+                                parentRect.left -
+                                offsetParent.clientLeft +
+                                offsetParent.scrollLeft;
+                            y =
+                                result.y -
+                                parentRect.top -
+                                offsetParent.clientTop +
+                                offsetParent.scrollTop;
+                        } else {
+                            x = result.x + win.scrollX;
+                            y = result.y + win.scrollY;
+                        }
+                    }
+
+                    floating.style.position = strategy;
+                    floating.style.left = `${x}px`;
+                    floating.style.top = `${y}px`;
+                    if (
+                        options.sameWidth &&
+                        options.fitViewport &&
+                        result.availableWidth !== undefined
+                    ) {
+                        const sameW = Math.min(
+                            anchorRect.width,
+                            result.availableWidth,
+                        );
+                        floating.style.minWidth = `${sameW}px`;
+                        floating.style.width = `${sameW}px`;
+                        floating.style.setProperty(
+                            "--pf-same-width",
+                            `${sameW}px`,
+                        );
+                    }
+                    if (options.fitViewport) {
+                        floating.style.setProperty(
+                            "--available-width",
+                            `${result.availableWidth}px`,
+                        );
+                        floating.style.setProperty(
+                            "--available-height",
+                            `${result.availableHeight}px`,
+                        );
                     } else {
-                        x = result.x + win.scrollX;
-                        y = result.y + win.scrollY;
+                        floating.style.removeProperty("--available-width");
+                        floating.style.removeProperty("--available-height");
+                    }
+                    floating.dataset.placement = result.placement;
+                    return { result, x, y };
+                };
+
+                const floatingRect = floating.getBoundingClientRect();
+                let applied = applyResult(floatingRect);
+                if (options.fitViewport) {
+                    const nextRect = floating.getBoundingClientRect();
+                    if (
+                        Math.abs(nextRect.width - floatingRect.width) > 0.5 ||
+                        Math.abs(nextRect.height - floatingRect.height) > 0.5
+                    ) {
+                        applied = applyResult(nextRect);
                     }
                 }
 
-                floating.style.position = strategy;
-                floating.style.left = `${x}px`;
-                floating.style.top = `${y}px`;
-                if (
-                    options.sameWidth &&
-                    options.fitViewport &&
-                    result.availableWidth !== undefined
-                ) {
-                    const sameW = Math.min(
-                        anchorRect.width,
-                        result.availableWidth,
-                    );
-                    floating.style.minWidth = `${sameW}px`;
-                    floating.style.width = `${sameW}px`;
-                    floating.style.setProperty("--pf-same-width", `${sameW}px`);
-                }
-                if (options.fitViewport) {
-                    floating.style.setProperty(
-                        "--available-width",
-                        `${result.availableWidth}px`,
-                    );
-                    floating.style.setProperty(
-                        "--available-height",
-                        `${result.availableHeight}px`,
-                    );
-                } else {
-                    floating.style.removeProperty("--available-width");
-                    floating.style.removeProperty("--available-height");
-                }
-                floating.dataset.placement = result.placement;
-
-                options.onUpdate?.({ ...result, x, y });
+                options.onUpdate?.({
+                    ...applied.result,
+                    x: applied.x,
+                    y: applied.y,
+                });
             };
 
             const unsubAnchor = parts.subscribe(options.anchorPart, update);

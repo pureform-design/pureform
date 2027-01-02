@@ -645,7 +645,7 @@ const eachRow = (slot: MenuItemSlot): boolean => {
     return !!each && ITEM_PARTS.some((part) => each(part));
 };
 
-const MenuPortalContext = createContext<{
+export const MenuPortalContext = createContext<{
     readonly portalled: boolean;
     readonly container?: HTMLElement | null | undefined;
 }>({ portalled: true });

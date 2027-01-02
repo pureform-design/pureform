@@ -763,11 +763,19 @@ export function trackFloatingPosition(
     let lastPlacement: Placement | undefined;
     let sizedPositioner: HTMLElement | null = null;
     let savedWidth = "";
+    let savedSameWidth = "";
 
     const restoreSizing = () => {
         if (!sizedPositioner) return;
         sizedPositioner.style.width = savedWidth;
-        sizedPositioner.style.removeProperty("--pf-same-width");
+        if (savedSameWidth) {
+            sizedPositioner.style.setProperty(
+                "--pf-same-width",
+                savedSameWidth,
+            );
+        } else {
+            sizedPositioner.style.removeProperty("--pf-same-width");
+        }
         sizedPositioner = null;
     };
 
@@ -805,6 +813,8 @@ export function trackFloatingPosition(
                 restoreSizing();
                 sizedPositioner = positioner;
                 savedWidth = positioner.style.width;
+                savedSameWidth =
+                    positioner.style.getPropertyValue("--pf-same-width");
             }
             positioner.style.width = `${anchorRect.width}px`;
             positioner.style.setProperty(

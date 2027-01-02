@@ -379,6 +379,74 @@ describe("connectSelectWeb", () => {
         floating.remove();
     });
 
+    it("preserves prior --pf-same-width on one-shot reposition and recomputes top when --available-height enlarges the overlay", () => {
+        const anchor = document.createElement("button");
+        let anchorTop = 112;
+        anchor.getBoundingClientRect = () =>
+            new DOMRect(16, anchorTop, 320, 40);
+
+        const floating = document.createElement("div");
+        floating.getBoundingClientRect = () => {
+            const avail = Number.parseFloat(
+                floating.style.getPropertyValue("--available-height"),
+            );
+            const h = Number.isNaN(avail) ? 400 : Math.min(400, avail);
+            return new DOMRect(0, 0, 320, h);
+        };
+
+        document.body.append(anchor, floating);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const pos = createWebPosition(parts);
+        const stopContinuous = pos.track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "top-start",
+            strategy: "fixed",
+            offset: 4,
+            flip: false,
+            shift: true,
+            sameWidth: true,
+            fitViewport: true,
+            overflowPadding: 8,
+        });
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+            "320px",
+        );
+
+        // One-shot tracker (like POSITIONING.SET / reposition()) must restore prior --pf-same-width
+        const stopOneShot = pos.track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "top-start",
+            strategy: "fixed",
+            offset: 4,
+            flip: false,
+            shift: true,
+            sameWidth: true,
+            fitViewport: true,
+            overflowPadding: 8,
+        });
+        stopOneShot();
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+            "320px",
+        );
+
+        // Moving anchor down increases --available-height from 100px to 538px, enlarging the
+        // 400px overlay; top must be recomputed to anchorTop - offset - 400 = 146px.
+        anchorTop = 550;
+        window.dispatchEvent(new Event("scroll"));
+        expect(floating.style.top).toBe("146px");
+
+        stopContinuous();
+        expect(floating.style.getPropertyValue("--pf-same-width")).toBe("");
+        anchor.remove();
+        floating.remove();
+    });
+
     it("exposes clearTrigger, valueText, list props, translations, ids, and persistFocus", () => {
         const collection = select.collection({
             items: [{ value: "a", label: "Alpha" }],

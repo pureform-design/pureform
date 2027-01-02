@@ -90,7 +90,7 @@ export const richTooltip = pf.slotComponent({
             },
             supportingText: {
                 textStyle: textStyle("bodyMedium"),
-                minHeight: px(0),
+                minHeight: spacing("5"),
                 overflow: auto,
             },
             actions: {

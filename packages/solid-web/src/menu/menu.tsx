@@ -660,12 +660,12 @@ interface SubmenuFit {
 
 const AutoSubmenuContext = createContext<AutoSubmenuValue | null>(null);
 
-interface MenuPortalValue {
+export interface MenuPortalValue {
     readonly portalled: () => boolean;
     readonly container: () => HTMLElement | null | undefined;
 }
 
-const MenuPortalContext = createContext<MenuPortalValue>({
+export const MenuPortalContext = createContext<MenuPortalValue>({
     portalled: () => true,
     container: () => undefined,
 });

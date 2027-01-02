@@ -109,7 +109,7 @@ export const popover = pf.slotComponent({
             },
             body: {
                 textStyle: textStyle("bodyMedium"),
-                minHeight: px(0),
+                minHeight: spacing("5"),
                 overflow: auto,
             },
             actions: {

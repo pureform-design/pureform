@@ -2982,7 +2982,7 @@ exports[`popover > compiles to a stable Panda slot recipe 1`] = `
       "justifyContent": "end",
     },
     "body": {
-      "minHeight": "0px",
+      "minHeight": "token(spacing.5)",
       "overflow": "auto",
       "textStyle": "bodyMedium",
     },
@@ -3107,7 +3107,7 @@ exports[`richTooltip > compiles to a stable Panda slot recipe 1`] = `
       "textStyle": "titleSmall",
     },
     "supportingText": {
-      "minHeight": "0px",
+      "minHeight": "token(spacing.5)",
       "overflow": "auto",
       "textStyle": "bodyMedium",
     },
