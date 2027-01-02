@@ -29,6 +29,7 @@ import {
     column,
     flex,
     literal,
+    min,
     mul,
     none,
     pct,
@@ -144,18 +145,15 @@ const icon = (color: "leadingColor" | "trailingColor"): StyleMap => {
 const dropped: StyleMap = {
     ...surface(ref("container"), ref("contentColor"), "level3"),
     minWidth: platform(
-        {
-            css: literal(
-                "min(var(--components-searchView-minWidth, 360px), 100%)",
-            ),
-        },
+        { css: min(ref("minWidth"), pct(100)) },
         ref("minWidth"),
     ),
     minHeight: ref("minHeight"),
     maxHeight: platform(
         {
-            css: literal(
-                "min(var(--components-searchView-maxHeight, 560px), 100dvh)",
+            css: min(
+                ref("maxHeight"),
+                platform({ css: literal("100dvh") }, pct(100)),
             ),
         },
         ref("maxHeight"),

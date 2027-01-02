@@ -19,6 +19,7 @@ import {
     end,
     flex,
     literal,
+    min,
     pct,
     platform,
     px,
@@ -61,8 +62,16 @@ export const popover = pf.slotComponent({
                 minWidth: ref("minWidth"),
                 maxWidth: platform(
                     {
-                        css: literal(
-                            "min(var(--components-popover-maxWidth, 360px), var(--available-width, 100vw))",
+                        css: min(
+                            ref("maxWidth"),
+                            platform(
+                                {
+                                    css: literal(
+                                        "var(--available-width, 100vw)",
+                                    ),
+                                },
+                                pct(100),
+                            ),
                         ),
                     },
                     ref("maxWidth"),

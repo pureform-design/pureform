@@ -15,6 +15,7 @@ import {
     end,
     flex,
     literal,
+    min,
     pct,
     platform,
     px,
@@ -57,8 +58,16 @@ export const richTooltip = pf.slotComponent({
                 minHeight: ref("minHeight"),
                 maxWidth: platform(
                     {
-                        css: literal(
-                            "min(var(--components-richTooltip-maxWidth, 320px), var(--available-width, 100vw))",
+                        css: min(
+                            ref("maxWidth"),
+                            platform(
+                                {
+                                    css: literal(
+                                        "var(--available-width, 100vw)",
+                                    ),
+                                },
+                                pct(100),
+                            ),
                         ),
                     },
                     ref("maxWidth"),

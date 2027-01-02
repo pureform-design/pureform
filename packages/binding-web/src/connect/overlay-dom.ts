@@ -801,6 +801,9 @@ export function trackFloatingPosition(
             positioner.style.removeProperty("--pf-same-width");
         }
         const floatingRect = positioner.getBoundingClientRect();
+        const floatingWidth = options.sameWidth
+            ? Math.max(floatingRect.width, anchorRect.width)
+            : floatingRect.width;
         const mainOffset = options.offset?.mainAxis ?? options.gutter ?? 8;
         const crossOffset = options.offset?.crossAxis ?? 0;
         const viewportW = win.innerWidth;
@@ -860,7 +863,7 @@ export function trackFloatingPosition(
             } else if (side === "bottom") {
                 y = anchorRect.bottom + mainOffset;
             } else if (side === "left") {
-                x = anchorRect.left - floatingRect.width - mainOffset;
+                x = anchorRect.left - floatingWidth - mainOffset;
                 y = anchorRect.top;
             } else if (side === "right") {
                 x = anchorRect.right + mainOffset;
@@ -869,11 +872,11 @@ export function trackFloatingPosition(
 
             if (side === "top" || side === "bottom") {
                 if (align === "end") {
-                    x = anchorRect.right - floatingRect.width;
+                    x = anchorRect.right - floatingWidth;
                 } else if (!align) {
                     x =
                         anchorRect.left +
-                        (anchorRect.width - floatingRect.width) / 2;
+                        (anchorRect.width - floatingWidth) / 2;
                 }
                 x += crossOffset;
             } else {
@@ -894,7 +897,7 @@ export function trackFloatingPosition(
 
         const fitsViewport = (candidate: { x: number; y: number }) =>
             candidate.x >= padding &&
-            candidate.x + floatingRect.width <= viewportW - padding &&
+            candidate.x + floatingWidth <= viewportW - padding &&
             candidate.y >= padding &&
             candidate.y + floatingRect.height <= viewportH - padding;
 
@@ -943,7 +946,7 @@ export function trackFloatingPosition(
                 }
             } else if (
                 side === "right" &&
-                pos.x + floatingRect.width > viewportW - padding
+                pos.x + floatingWidth > viewportW - padding
             ) {
                 const flipped = computeFor(`left${suffix}` as Placement);
                 if (
@@ -957,7 +960,7 @@ export function trackFloatingPosition(
             } else if (side === "left" && pos.x < padding) {
                 const flipped = computeFor(`right${suffix}` as Placement);
                 if (
-                    flipped.x + floatingRect.width <= viewportW - padding ||
+                    flipped.x + floatingWidth <= viewportW - padding ||
                     (options.fitViewport &&
                         availableFor(flipped.placement).availableWidth >
                             availableFor(pos.placement).availableWidth)
@@ -968,9 +971,10 @@ export function trackFloatingPosition(
         }
 
         const { availableWidth, availableHeight } = availableFor(pos.placement);
-        const effectiveWidth = options.fitViewport
-            ? Math.min(floatingRect.width, availableWidth)
-            : floatingRect.width;
+        const effectiveWidth =
+            options.fitViewport && !options.sameWidth
+                ? Math.min(floatingWidth, availableWidth)
+                : floatingWidth;
         const effectiveHeight = options.fitViewport
             ? Math.min(floatingRect.height, availableHeight)
             : floatingRect.height;
@@ -981,10 +985,7 @@ export function trackFloatingPosition(
             const finalSide = pos.placement.split("-")[0]!;
             if (finalSide === "top" && floatingRect.height > availableHeight) {
                 y = anchorRect.top - mainOffset - effectiveHeight;
-            } else if (
-                finalSide === "left" &&
-                floatingRect.width > availableWidth
-            ) {
+            } else if (finalSide === "left" && floatingWidth > availableWidth) {
                 x = anchorRect.left - mainOffset - effectiveWidth;
             }
         }

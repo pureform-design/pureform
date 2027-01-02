@@ -243,6 +243,63 @@ describe("connectSelectWeb", () => {
         floating.remove();
     });
 
+    it("keeps a full-viewport sameWidth overlay at x=0 even when initially hidden during fitViewport positioning", () => {
+        const viewportW = window.innerWidth;
+        const anchor = document.createElement("button");
+        anchor.style.position = "fixed";
+        anchor.style.left = "0px";
+        anchor.style.top = "40px";
+        anchor.style.width = `${viewportW}px`;
+        anchor.style.height = "40px";
+        anchor.getBoundingClientRect = () => new DOMRect(0, 40, viewportW, 40);
+
+        const floating = document.createElement("div");
+        floating.hidden = true;
+        floating.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+
+        document.body.append(anchor, floating);
+
+        const parts = createPartRegistry();
+        parts.bind("trigger", anchor);
+        parts.bind("positioner", floating);
+
+        const stopFsm = createWebPosition(parts).track({
+            anchorPart: "trigger",
+            floatingPart: "positioner",
+            placement: "bottom-start",
+            strategy: "fixed",
+            offset: 4,
+            flip: true,
+            shift: true,
+            sameWidth: true,
+            fitViewport: true,
+        });
+        expect(floating.style.left).toBe("0px");
+        stopFsm();
+
+        const stopTrack = trackFloatingPosition(
+            {
+                getAnchor: () => anchor,
+                getPositioner: () => floating,
+            },
+            {
+                placement: "bottom-start",
+                strategy: "fixed",
+                gutter: 4,
+                overflowPadding: 8,
+                flip: true,
+                shift: true,
+                sameWidth: true,
+                fitViewport: true,
+            },
+        );
+        expect(floating.style.left).toBe("0px");
+        stopTrack();
+
+        anchor.remove();
+        floating.remove();
+    });
+
     it("exposes clearTrigger, valueText, list props, translations, ids, and persistFocus", () => {
         const collection = select.collection({
             items: [{ value: "a", label: "Alpha" }],

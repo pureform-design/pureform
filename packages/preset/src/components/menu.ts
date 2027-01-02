@@ -32,6 +32,7 @@ import {
     flex,
     hidden,
     literal,
+    max,
     platform,
     pct,
     px,
@@ -169,8 +170,16 @@ export const createMenu = <
                         minWidth: ref("minWidth"),
                         maxWidth: platform(
                             {
-                                css: literal(
-                                    "max(var(--components-menu-maxWidth, 280px), var(--pf-same-width, 0px))",
+                                css: max(
+                                    ref("maxWidth"),
+                                    platform(
+                                        {
+                                            css: literal(
+                                                "var(--pf-same-width, 0px)",
+                                            ),
+                                        },
+                                        px(0),
+                                    ),
                                 ),
                             },
                             ref("maxWidth"),

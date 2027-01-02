@@ -13,9 +13,13 @@ function computeCoordinates(
     flip: boolean,
     shift: boolean,
     fitViewport: boolean,
+    sameWidth: boolean,
     overflowPadding?: number,
 ): PositionResult {
     const padding = overflowPadding ?? (fitViewport ? 8 : 0);
+    const floatingWidth = sameWidth
+        ? Math.max(floatingRect.width, anchorRect.width)
+        : floatingRect.width;
 
     const availableFor = (p: Placement) => {
         const side = p.split("-")[0]!;
@@ -59,7 +63,7 @@ function computeCoordinates(
         } else if (side === "bottom") {
             y = anchorRect.bottom + offset;
         } else if (side === "left") {
-            x = anchorRect.left - floatingRect.width - offset;
+            x = anchorRect.left - floatingWidth - offset;
             y = anchorRect.top;
         } else if (side === "right") {
             x = anchorRect.right + offset;
@@ -68,11 +72,9 @@ function computeCoordinates(
 
         if (side === "top" || side === "bottom") {
             if (align === "end") {
-                x = anchorRect.right - floatingRect.width;
+                x = anchorRect.right - floatingWidth;
             } else if (!align) {
-                x =
-                    anchorRect.left +
-                    (anchorRect.width - floatingRect.width) / 2;
+                x = anchorRect.left + (anchorRect.width - floatingWidth) / 2;
             }
         } else {
             if (align === "end") {
@@ -120,7 +122,7 @@ function computeCoordinates(
             }
         } else if (
             side === "right" &&
-            res.x + floatingRect.width > viewportW - padding
+            res.x + floatingWidth > viewportW - padding
         ) {
             const flipped = computeFor(`left${suffix}` as Placement);
             if (
@@ -134,7 +136,7 @@ function computeCoordinates(
         } else if (side === "left" && res.x < padding) {
             const flipped = computeFor(`right${suffix}` as Placement);
             if (
-                flipped.x + floatingRect.width <= viewportW - padding ||
+                flipped.x + floatingWidth <= viewportW - padding ||
                 (fitViewport &&
                     availableFor(flipped.placement).availableWidth >
                         availableFor(res.placement).availableWidth)
@@ -145,9 +147,10 @@ function computeCoordinates(
     }
 
     const { availableWidth, availableHeight } = availableFor(res.placement);
-    const effectiveWidth = fitViewport
-        ? Math.min(floatingRect.width, availableWidth)
-        : floatingRect.width;
+    const effectiveWidth =
+        fitViewport && !sameWidth
+            ? Math.min(floatingWidth, availableWidth)
+            : floatingWidth;
     const effectiveHeight = fitViewport
         ? Math.min(floatingRect.height, availableHeight)
         : floatingRect.height;
@@ -158,10 +161,7 @@ function computeCoordinates(
         const finalSide = res.placement.split("-")[0]!;
         if (finalSide === "top" && floatingRect.height > availableHeight) {
             y = anchorRect.top - offset - effectiveHeight;
-        } else if (
-            finalSide === "left" &&
-            floatingRect.width > availableWidth
-        ) {
+        } else if (finalSide === "left" && floatingWidth > availableWidth) {
             x = anchorRect.left - offset - effectiveWidth;
         }
     }
@@ -263,6 +263,7 @@ export function createWebPosition(parts: PartRegistry): Position {
                     options.flip !== false,
                     options.shift !== false,
                     options.fitViewport === true,
+                    options.sameWidth === true,
                     options.overflowPadding,
                 );
 
