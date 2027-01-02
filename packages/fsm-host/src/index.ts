@@ -83,6 +83,8 @@ export interface PositionOptions<P extends string = string> {
     readonly flip?: boolean | undefined;
     readonly shift?: boolean | undefined;
     readonly sameWidth?: boolean | undefined;
+    readonly fitViewport?: boolean | undefined;
+    readonly overflowPadding?: number | undefined;
     readonly onUpdate?: ((result: PositionResult) => void) | undefined;
 }
 
@@ -92,6 +94,8 @@ export interface PositionResult {
     readonly placement: Placement;
     readonly anchorWidth?: number | undefined;
     readonly anchorHeight?: number | undefined;
+    readonly availableWidth?: number | undefined;
+    readonly availableHeight?: number | undefined;
 }
 
 export interface Position<P extends string = string> {

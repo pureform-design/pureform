@@ -26,7 +26,7 @@ import {
 } from "@pureform/binding-web";
 import type { WebPortalProps } from "@pureform/binding-web";
 import type { JSX, ValidComponent } from "@solidjs/web";
-import { type Accessor, omit } from "solid-js";
+import { type Accessor, createSignal, omit, Show } from "solid-js";
 
 import { DropDownArrow } from "../glyphs";
 import { useIcon } from "../icons";
@@ -36,7 +36,11 @@ import {
     useOwnInteractionSource,
 } from "../interaction";
 import { Menu } from "../menu";
-import { MENU_TRIGGER_ATTRIBUTES } from "../menu/menu";
+import {
+    MENU_TRIGGER_ATTRIBUTES,
+    MenuPortalContext,
+    type MenuPortalValue,
+} from "../menu/menu";
 import { createPartContext } from "../part-context";
 import { createSlotProps, Present, useComponent } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
@@ -278,41 +282,58 @@ function ReadyMade(props: SplitButtonProps): JSX.Element {
     const trailingIcon = slots("trailingIcon");
     const menuSlots = createMenuSlotProps(props);
     const levelGrouped = () => menuGrouped(props.items, props.grouped);
+    const [submenuHost, setSubmenuHost] = createSignal<
+        HTMLDivElement | undefined
+    >(undefined);
+    const portalConfig: MenuPortalValue = {
+        portalled: () =>
+            props.portalled !== false || submenuHost() !== undefined,
+        container: () =>
+            props.portalled !== false ? props.portalContainer : submenuHost(),
+    };
     return (
-        <Root {...own} grouped={levelGrouped()} {...root}>
-            <LeadingButton
-                onClick={() => props.onAction?.()}
-                {...leadingButton}
-            >
-                {props.icon}
-                {props.label}
-            </LeadingButton>
-            <TrailingButton
-                aria-label={props.menuLabel ?? SPLIT_BUTTON_MENU_LABEL}
-                {...trailingButton}
-            >
-                <TrailingIcon {...trailingIcon}>
-                    <Present
-                        value={props.trailingIcon}
-                        fallback={<SplitButtonDropdownIcon />}
-                    />
-                </TrailingIcon>
-            </TrailingButton>
-            <Portal
-                disabled={props.portalled === false}
-                container={props.portalContainer}
-            >
-                <Menu.Positioner {...menuSlots("positioner")}>
-                    <Menu.Content {...menuSlots("content")}>
-                        <Menu.Items
-                            items={props.items ?? []}
-                            slot={menuSlots}
-                            grouped={levelGrouped()}
+        <MenuPortalContext value={portalConfig}>
+            <Root {...own} grouped={levelGrouped()} {...root}>
+                <LeadingButton
+                    onClick={() => props.onAction?.()}
+                    {...leadingButton}
+                >
+                    {props.icon}
+                    {props.label}
+                </LeadingButton>
+                <TrailingButton
+                    aria-label={props.menuLabel ?? SPLIT_BUTTON_MENU_LABEL}
+                    {...trailingButton}
+                >
+                    <TrailingIcon {...trailingIcon}>
+                        <Present
+                            value={props.trailingIcon}
+                            fallback={<SplitButtonDropdownIcon />}
                         />
-                    </Menu.Content>
-                </Menu.Positioner>
-            </Portal>
-        </Root>
+                    </TrailingIcon>
+                </TrailingButton>
+                <Portal
+                    disabled={props.portalled === false}
+                    container={props.portalContainer}
+                >
+                    <Menu.Positioner {...menuSlots("positioner")}>
+                        <Menu.Content {...menuSlots("content")}>
+                            <Menu.Items
+                                items={props.items ?? []}
+                                slot={menuSlots}
+                                grouped={levelGrouped()}
+                            />
+                        </Menu.Content>
+                    </Menu.Positioner>
+                    <Show when={props.portalled === false}>
+                        <div
+                            ref={setSubmenuHost}
+                            style={{ display: "contents" }}
+                        />
+                    </Show>
+                </Portal>
+            </Root>
+        </MenuPortalContext>
     );
 }
 

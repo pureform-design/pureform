@@ -404,7 +404,11 @@ export const popoverMachineProps = (props: PopoverBehaviorProps) => ({
     closeOnInteractOutside: props.closeOnInteractOutside,
     closeOnEscape: props.closeOnEscape,
     restoreFocus: props.restoreFocus,
-    positioning: { placement: "bottom-start" as const, ...props.positioning },
+    positioning: {
+        placement: "bottom-start" as const,
+        fitViewport: true,
+        ...props.positioning,
+    },
     ids: {
         trigger: props.ids?.trigger,
         positioner: props.ids?.positioner,
@@ -426,7 +430,11 @@ export const tooltipMachineProps = (
     interactive: isInteractiveTooltip(props, interactiveByDefault),
     closeOnEscape: props.closeOnEscape,
     closeOnClick: props.closeOnClick,
-    positioning: { placement: "bottom" as const, ...props.positioning },
+    positioning: {
+        placement: "bottom" as const,
+        fitViewport: true,
+        ...props.positioning,
+    },
     ids: {
         trigger: props.ids?.trigger,
         positioner: props.ids?.positioner,
@@ -442,7 +450,11 @@ export const richTooltipMachineProps = (props: TooltipBehaviorProps) => ({
     closeOnEscape: props.closeOnEscape,
     closeOnClick: props.closeOnClick ?? true,
     closeOnInteractOutside: true,
-    positioning: { placement: "bottom" as const, ...props.positioning },
+    positioning: {
+        placement: "bottom" as const,
+        fitViewport: true,
+        ...props.positioning,
+    },
     ids: {
         trigger: props.ids?.trigger,
         positioner: props.ids?.positioner,
@@ -751,7 +763,10 @@ export const menuButtonMachineProps = (
     placement: OverlayPlacement,
 ) => ({
     ...menuMachineProps(props),
-    positioning: menuButtonPositioning(props, placement),
+    positioning: {
+        fitViewport: true,
+        ...menuButtonPositioning(props, placement),
+    },
 });
 /** The split button's menu opens under the trailing button, at its end. */
 export const splitButtonMachineProps = (props: MenuBehaviorProps) =>

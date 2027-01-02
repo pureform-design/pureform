@@ -726,6 +726,7 @@ export interface FloatingPositionOptions {
     readonly flip?: boolean | readonly Placement[] | undefined;
     readonly shift?: number | boolean | undefined;
     readonly sameWidth?: boolean | undefined;
+    readonly fitViewport?: boolean | undefined;
     readonly overflowPadding?: number | undefined;
 }
 
@@ -760,6 +761,23 @@ export function trackFloatingPosition(
     let listenedWin: Window | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let lastPlacement: Placement | undefined;
+    let sizedPositioner: HTMLElement | null = null;
+    let savedWidth = "";
+    let savedSameWidth = "";
+
+    const restoreSizing = () => {
+        if (!sizedPositioner) return;
+        sizedPositioner.style.width = savedWidth;
+        if (savedSameWidth) {
+            sizedPositioner.style.setProperty(
+                "--pf-same-width",
+                savedSameWidth,
+            );
+        } else {
+            sizedPositioner.style.removeProperty("--pf-same-width");
+        }
+        sizedPositioner = null;
+    };
 
     const update = () => {
         const anchor = targets.getAnchor();
@@ -791,9 +809,26 @@ export function trackFloatingPosition(
 
         const anchorRect = anchor.getBoundingClientRect();
         if (options.sameWidth) {
+            if (sizedPositioner !== positioner) {
+                restoreSizing();
+                sizedPositioner = positioner;
+                savedWidth = positioner.style.width;
+                savedSameWidth =
+                    positioner.style.getPropertyValue("--pf-same-width");
+            }
             positioner.style.width = `${anchorRect.width}px`;
+            positioner.style.setProperty(
+                "--pf-same-width",
+                `${anchorRect.width}px`,
+            );
+        } else {
+            restoreSizing();
+            positioner.style.removeProperty("--pf-same-width");
         }
         const floatingRect = positioner.getBoundingClientRect();
+        const floatingWidth = options.sameWidth
+            ? Math.max(floatingRect.width, anchorRect.width)
+            : floatingRect.width;
         const mainOffset = options.offset?.mainAxis ?? options.gutter ?? 8;
         const crossOffset = options.offset?.crossAxis ?? 0;
         const viewportW = win.innerWidth;
@@ -805,6 +840,56 @@ export function trackFloatingPosition(
             options.dir ?? "ltr",
         );
 
+        const availableFor = (p: Placement) => {
+            const side = p.split("-")[0]!;
+            const maxViewportW = Math.max(0, viewportW - 2 * padding);
+            const maxViewportH = Math.max(0, viewportH - 2 * padding);
+            if (side === "bottom") {
+                return {
+                    availableWidth: maxViewportW,
+                    availableHeight: Math.min(
+                        maxViewportH,
+                        Math.max(
+                            0,
+                            viewportH -
+                                (anchorRect.bottom + mainOffset) -
+                                padding,
+                        ),
+                    ),
+                };
+            }
+            if (side === "top") {
+                return {
+                    availableWidth: maxViewportW,
+                    availableHeight: Math.min(
+                        maxViewportH,
+                        Math.max(0, anchorRect.top - mainOffset - padding),
+                    ),
+                };
+            }
+            if (side === "right") {
+                return {
+                    availableWidth: Math.min(
+                        maxViewportW,
+                        Math.max(
+                            0,
+                            viewportW -
+                                (anchorRect.right + mainOffset) -
+                                padding,
+                        ),
+                    ),
+                    availableHeight: maxViewportH,
+                };
+            }
+            return {
+                availableWidth: Math.min(
+                    maxViewportW,
+                    Math.max(0, anchorRect.left - mainOffset - padding),
+                ),
+                availableHeight: maxViewportH,
+            };
+        };
+
         const computeFor = (p: Placement) => {
             const [side, align] = p.split("-") as [string, string | undefined];
             let x = anchorRect.left;
@@ -815,7 +900,7 @@ export function trackFloatingPosition(
             } else if (side === "bottom") {
                 y = anchorRect.bottom + mainOffset;
             } else if (side === "left") {
-                x = anchorRect.left - floatingRect.width - mainOffset;
+                x = anchorRect.left - floatingWidth - mainOffset;
                 y = anchorRect.top;
             } else if (side === "right") {
                 x = anchorRect.right + mainOffset;
@@ -824,11 +909,11 @@ export function trackFloatingPosition(
 
             if (side === "top" || side === "bottom") {
                 if (align === "end") {
-                    x = anchorRect.right - floatingRect.width;
+                    x = anchorRect.right - floatingWidth;
                 } else if (!align) {
                     x =
                         anchorRect.left +
-                        (anchorRect.width - floatingRect.width) / 2;
+                        (anchorRect.width - floatingWidth) / 2;
                 }
                 x += crossOffset;
             } else {
@@ -849,7 +934,7 @@ export function trackFloatingPosition(
 
         const fitsViewport = (candidate: { x: number; y: number }) =>
             candidate.x >= padding &&
-            candidate.x + floatingRect.width <= viewportW - padding &&
+            candidate.x + floatingWidth <= viewportW - padding &&
             candidate.y >= padding &&
             candidate.y + floatingRect.height <= viewportH - padding;
 
@@ -878,47 +963,87 @@ export function trackFloatingPosition(
                 pos.y + floatingRect.height > viewportH - padding
             ) {
                 const flipped = computeFor(`top${suffix}` as Placement);
-                if (flipped.y >= padding) pos = flipped;
+                if (
+                    flipped.y >= padding ||
+                    (options.fitViewport &&
+                        availableFor(flipped.placement).availableHeight >
+                            availableFor(pos.placement).availableHeight)
+                ) {
+                    pos = flipped;
+                }
             } else if (side === "top" && pos.y < padding) {
                 const flipped = computeFor(`bottom${suffix}` as Placement);
-                if (flipped.y + floatingRect.height <= viewportH - padding) {
+                if (
+                    flipped.y + floatingRect.height <= viewportH - padding ||
+                    (options.fitViewport &&
+                        availableFor(flipped.placement).availableHeight >
+                            availableFor(pos.placement).availableHeight)
+                ) {
                     pos = flipped;
                 }
             } else if (
                 side === "right" &&
-                pos.x + floatingRect.width > viewportW - padding
+                pos.x + floatingWidth > viewportW - padding
             ) {
                 const flipped = computeFor(`left${suffix}` as Placement);
-                if (flipped.x >= padding) pos = flipped;
+                if (
+                    flipped.x >= padding ||
+                    (options.fitViewport &&
+                        availableFor(flipped.placement).availableWidth >
+                            availableFor(pos.placement).availableWidth)
+                ) {
+                    pos = flipped;
+                }
             } else if (side === "left" && pos.x < padding) {
                 const flipped = computeFor(`right${suffix}` as Placement);
-                if (flipped.x + floatingRect.width <= viewportW - padding) {
+                if (
+                    flipped.x + floatingWidth <= viewportW - padding ||
+                    (options.fitViewport &&
+                        availableFor(flipped.placement).availableWidth >
+                            availableFor(pos.placement).availableWidth)
+                ) {
                     pos = flipped;
                 }
             }
         }
 
+        const { availableWidth, availableHeight } = availableFor(pos.placement);
+        const effectiveWidth = options.fitViewport
+            ? Math.min(floatingWidth, availableWidth)
+            : floatingWidth;
+        const effectiveHeight = options.fitViewport
+            ? Math.min(floatingRect.height, availableHeight)
+            : floatingRect.height;
+
         let x = pos.x;
         let y = pos.y;
+        if (options.fitViewport) {
+            const finalSide = pos.placement.split("-")[0]!;
+            if (finalSide === "top" && floatingRect.height > availableHeight) {
+                y = anchorRect.top - mainOffset - effectiveHeight;
+            } else if (finalSide === "left" && floatingWidth > availableWidth) {
+                x = anchorRect.left - mainOffset - effectiveWidth;
+            }
+        }
         if (options.shift !== false) {
-            if (floatingRect.width <= viewportW - 2 * padding) {
+            if (effectiveWidth <= viewportW - 2 * padding) {
                 x = Math.max(
                     padding,
-                    Math.min(x, viewportW - floatingRect.width - padding),
+                    Math.min(x, viewportW - effectiveWidth - padding),
                 );
             } else {
-                const minX = Math.min(0, viewportW - floatingRect.width);
-                const maxX = Math.max(0, viewportW - floatingRect.width);
+                const minX = Math.min(0, viewportW - effectiveWidth);
+                const maxX = Math.max(0, viewportW - effectiveWidth);
                 x = Math.max(minX, Math.min(x, maxX));
             }
-            if (floatingRect.height <= viewportH - 2 * padding) {
+            if (effectiveHeight <= viewportH - 2 * padding) {
                 y = Math.max(
                     padding,
-                    Math.min(y, viewportH - floatingRect.height - padding),
+                    Math.min(y, viewportH - effectiveHeight - padding),
                 );
             } else {
-                const minY = Math.min(0, viewportH - floatingRect.height);
-                const maxY = Math.max(0, viewportH - floatingRect.height);
+                const minY = Math.min(0, viewportH - effectiveHeight);
+                const maxY = Math.max(0, viewportH - effectiveHeight);
                 y = Math.max(minY, Math.min(y, maxY));
             }
         }
@@ -955,7 +1080,24 @@ export function trackFloatingPosition(
             `${anchorRect.width}px`,
         );
         if (options.sameWidth) {
-            positioner.style.width = `${anchorRect.width}px`;
+            const sameW = options.fitViewport
+                ? Math.min(anchorRect.width, availableWidth)
+                : anchorRect.width;
+            positioner.style.width = `${sameW}px`;
+            positioner.style.setProperty("--pf-same-width", `${sameW}px`);
+        }
+        if (options.fitViewport) {
+            positioner.style.setProperty(
+                "--available-width",
+                `${availableWidth}px`,
+            );
+            positioner.style.setProperty(
+                "--available-height",
+                `${availableHeight}px`,
+            );
+        } else {
+            positioner.style.removeProperty("--available-width");
+            positioner.style.removeProperty("--available-height");
         }
         const surface =
             targets.getContent?.() ??
@@ -1045,6 +1187,7 @@ export function trackFloatingPosition(
             });
             listenedWin = null;
         }
+        restoreSizing();
     };
 }
 

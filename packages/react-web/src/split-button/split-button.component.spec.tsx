@@ -105,6 +105,32 @@ describe("SplitButton, ready-made", () => {
             true,
         );
     });
+
+    it("keeps cascading submenus inside the split-button subtree and outside the parent scroll container when portalled is false", async () => {
+        withRegistry(
+            <div data-testid="local-host">
+                <SplitButton
+                    label="Save"
+                    portalled={false}
+                    items={[
+                        {
+                            value: "export",
+                            label: "Export",
+                            items: [{ value: "pdf", label: "PDF" }],
+                        },
+                    ]}
+                />
+            </div>,
+        );
+        await settle();
+        const localHost = byTestId("local-host");
+        const contents = localHost.querySelectorAll(
+            `[data-testid="${menuIds.content}"]`,
+        );
+        expect(contents).toHaveLength(2);
+        const [parentContent, subContent] = contents;
+        expect(parentContent!.contains(subContent!)).toBe(false);
+    });
 });
 
 describe("FabMenu, ready-made", () => {

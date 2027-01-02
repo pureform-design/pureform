@@ -29,6 +29,8 @@ export interface OverlayPositioning {
     readonly gutter?: number | undefined;
     /** The overlay as wide as the trigger. */
     readonly sameWidth?: boolean | undefined;
+    /** Constrain the overlay to the available viewport space. */
+    readonly fitViewport?: boolean | undefined;
     /** `fixed` escapes a container that clips. @default "absolute" */
     readonly strategy?: "absolute" | "fixed" | undefined;
     /** Open on the other side when there's no room. @default true */

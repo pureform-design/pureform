@@ -12,7 +12,7 @@
 //   </div>
 
 import { typed } from "@pureform/core";
-import { flex, px } from "@pureform/core/ast";
+import { flex, literal, min, pct, platform, px } from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 
 import { overlayMotion, POPUP_MOTION } from "./overlay";
@@ -45,7 +45,22 @@ export const tooltip = pf.slotComponent({
                 zIndex: zIndex("tooltip"),
                 display: flex,
                 minHeight: ref("minHeight"),
-                maxWidth: ref("maxWidth"),
+                maxWidth: platform(
+                    {
+                        css: min(
+                            ref("maxWidth"),
+                            platform(
+                                {
+                                    css: literal(
+                                        "var(--available-width, 100vw)",
+                                    ),
+                                },
+                                pct(100),
+                            ),
+                        ),
+                    },
+                    ref("maxWidth"),
+                ),
                 borderRadius: ref("radius"),
                 paddingInlineStart: spacing("2"),
                 paddingInlineEnd: spacing("2"),

@@ -27,17 +27,21 @@
 
 import { typed } from "@pureform/core";
 import {
+    auto,
     column,
     flex,
     hidden,
+    literal,
+    max,
+    min,
     platform,
-    visible,
     pct,
     px,
     start,
     add,
     iconRef,
     transparent,
+    unitless,
 } from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 import type { MaterialDensity } from "@pureform/theme";
@@ -164,14 +168,60 @@ export const createMenu = <
                         borderRadius: ref("radius"),
                         paddingBlockStart: ref("paddingBlock"),
                         paddingBlockEnd: ref("paddingBlock"),
-                        minWidth: ref("minWidth"),
-                        maxWidth: ref("maxWidth"),
+                        minWidth: platform(
+                            {
+                                css: min(
+                                    ref("minWidth"),
+                                    platform(
+                                        {
+                                            css: literal(
+                                                "var(--available-width, 100vw)",
+                                            ),
+                                        },
+                                        pct(100),
+                                    ),
+                                ),
+                            },
+                            ref("minWidth"),
+                        ),
+                        maxWidth: platform(
+                            {
+                                css: min(
+                                    max(
+                                        ref("maxWidth"),
+                                        platform(
+                                            {
+                                                css: literal(
+                                                    "var(--pf-same-width, 0px)",
+                                                ),
+                                            },
+                                            px(0),
+                                        ),
+                                    ),
+                                    platform(
+                                        {
+                                            css: literal(
+                                                "var(--available-width, 100vw)",
+                                            ),
+                                        },
+                                        pct(100),
+                                    ),
+                                ),
+                            },
+                            ref("maxWidth"),
+                        ),
+                        maxHeight: platform(
+                            { css: literal("var(--available-height, none)") },
+                            pct(100),
+                        ),
+                        overflow: auto,
                     },
                     item: {
                         ...parts.row,
                         ...parts.interactive,
                         gap: ref("gap"),
                         width: pct(100),
+                        flexShrink: unitless(0),
                         minHeight: dense(ref("itemHeight")),
                         paddingInlineStart: ref("itemPaddingInline"),
                         paddingInlineEnd: ref("itemPaddingInline"),
@@ -180,7 +230,11 @@ export const createMenu = <
                         borderWidth: px(0),
                         justifyContent: start,
                     },
-                    itemGroup: { display: flex, flexDirection: column },
+                    itemGroup: {
+                        display: flex,
+                        flexDirection: column,
+                        flexShrink: unitless(0),
+                    },
                     itemGroupLabel: {
                         textStyle: textStyle("labelMedium"),
                         color: ref("supportingColor"),
@@ -264,7 +318,7 @@ export const createMenu = <
                             root: {
                                 backgroundColor: transparent,
                                 borderRadius: ref("outerRadius"),
-                                overflow: platform({ css: visible }, hidden),
+                                overflow: platform({ css: auto }, hidden),
                                 gap: ref("groupGap"),
                                 paddingBlockStart: px(0),
                                 paddingBlockEnd: px(0),

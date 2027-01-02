@@ -22,7 +22,7 @@ import type {
 } from "@pureform/binding-core";
 import { splitButtonMachineProps } from "@pureform/binding-web";
 import type { WebPortalProps } from "@pureform/binding-web";
-import type { ElementType, ReactNode } from "react";
+import { type ElementType, type ReactNode, useState } from "react";
 
 import { DropDownArrow } from "../glyphs";
 import { useIcon } from "../icons";
@@ -32,6 +32,7 @@ import {
     useOwnInteractionSource,
 } from "../interaction";
 import { Menu } from "../menu";
+import { MenuPortalContext } from "../menu/menu";
 import { createPartContext } from "../part-context";
 import { useComponent, useSlotProps } from "../parts";
 import type { ComponentScope, MenuScopeProps, SlotKeyedProps } from "../parts";
@@ -250,43 +251,57 @@ function ReadyMade(props: SplitButtonProps): ReactNode {
         MenuScopeInstances<MenuItem<ReactNode>>
     >(props.menuProps ?? NO_MENU_PROPS);
     const levelGrouped = menuGrouped(items, rootProps.grouped);
+    const [submenuHost, setSubmenuHost] = useState<HTMLDivElement | null>(null);
     return (
-        <Root
-            {...rootProps}
-            grouped={levelGrouped}
-            {...(slot("root") as object)}
+        <MenuPortalContext.Provider
+            value={{
+                portalled: portalled || submenuHost !== null,
+                container: portalled ? portalContainer : submenuHost,
+            }}
         >
-            <LeadingButton
-                onClick={() => onAction?.()}
-                {...slot("leadingButton")}
+            <Root
+                {...rootProps}
+                grouped={levelGrouped}
+                {...(slot("root") as object)}
             >
-                {icon}
-                {label}
-            </LeadingButton>
-            <TrailingButton
-                aria-label={menuLabel ?? SPLIT_BUTTON_MENU_LABEL}
-                {...slot("trailingButton")}
-            >
-                <TrailingIcon {...slot("trailingIcon")}>
-                    {isPresent(trailingIcon) ? (
-                        trailingIcon
-                    ) : (
-                        <SplitButtonDropdownIcon />
-                    )}
-                </TrailingIcon>
-            </TrailingButton>
-            <Portal disabled={!portalled} container={portalContainer}>
-                <Menu.Positioner {...menuSlot("positioner")}>
-                    <Menu.Content {...menuSlot("content")}>
-                        <Menu.Items
-                            items={items}
-                            slot={menuSlot}
-                            grouped={levelGrouped}
+                <LeadingButton
+                    onClick={() => onAction?.()}
+                    {...slot("leadingButton")}
+                >
+                    {icon}
+                    {label}
+                </LeadingButton>
+                <TrailingButton
+                    aria-label={menuLabel ?? SPLIT_BUTTON_MENU_LABEL}
+                    {...slot("trailingButton")}
+                >
+                    <TrailingIcon {...slot("trailingIcon")}>
+                        {isPresent(trailingIcon) ? (
+                            trailingIcon
+                        ) : (
+                            <SplitButtonDropdownIcon />
+                        )}
+                    </TrailingIcon>
+                </TrailingButton>
+                <Portal disabled={!portalled} container={portalContainer}>
+                    <Menu.Positioner {...menuSlot("positioner")}>
+                        <Menu.Content {...menuSlot("content")}>
+                            <Menu.Items
+                                items={items}
+                                slot={menuSlot}
+                                grouped={levelGrouped}
+                            />
+                        </Menu.Content>
+                    </Menu.Positioner>
+                    {!portalled ? (
+                        <div
+                            ref={setSubmenuHost}
+                            style={{ display: "contents" }}
                         />
-                    </Menu.Content>
-                </Menu.Positioner>
-            </Portal>
-        </Root>
+                    ) : null}
+                </Portal>
+            </Root>
+        </MenuPortalContext.Provider>
     );
 }
 

@@ -510,6 +510,7 @@ export const machine = createMachine<SelectSchema>({
                         ...overrides,
                     };
                     const sameWidth = positioning.sameWidth ?? true;
+                    const fitViewport = positioning.fitViewport ?? false;
                     const strategy = positioning.strategy ?? "fixed";
                     const stop = host.position.track({
                         anchorPart: "trigger",
@@ -518,17 +519,49 @@ export const machine = createMachine<SelectSchema>({
                         strategy,
                         offset: positioning.offset ?? positioning.gutter,
                         sameWidth,
+                        fitViewport,
+                        overflowPadding: positioning.overflowPadding,
                         flip: positioning.flip,
                         shift: positioning.shift,
                         onUpdate(result) {
                             context.set("currentPlacement", result.placement);
+                            const sameW =
+                                result.anchorWidth !== undefined
+                                    ? fitViewport &&
+                                      result.availableWidth !== undefined
+                                        ? Math.min(
+                                              result.anchorWidth,
+                                              result.availableWidth,
+                                          )
+                                        : result.anchorWidth
+                                    : undefined;
                             context.set("positionStyle", {
                                 position: strategy,
                                 left: `${result.x}px`,
                                 top: `${result.y}px`,
-                                ...(sameWidth &&
-                                result.anchorWidth !== undefined
-                                    ? { minWidth: `${result.anchorWidth}px` }
+                                ...(result.anchorWidth !== undefined
+                                    ? {
+                                          "--reference-width": `${result.anchorWidth}px`,
+                                      }
+                                    : {}),
+                                ...(sameWidth && sameW !== undefined
+                                    ? {
+                                          width: `${sameW}px`,
+                                          minWidth: `${sameW}px`,
+                                          "--pf-same-width": `${sameW}px`,
+                                      }
+                                    : {}),
+                                ...(fitViewport &&
+                                result.availableWidth !== undefined
+                                    ? {
+                                          "--available-width": `${result.availableWidth}px`,
+                                      }
+                                    : {}),
+                                ...(fitViewport &&
+                                result.availableHeight !== undefined
+                                    ? {
+                                          "--available-height": `${result.availableHeight}px`,
+                                      }
                                     : {}),
                             });
                         },
@@ -1190,6 +1223,7 @@ export const machine = createMachine<SelectSchema>({
             trackPositioning({ prop, context, host }) {
                 const positioning = prop("positioning");
                 const sameWidth = positioning?.sameWidth ?? true;
+                const fitViewport = positioning?.fitViewport ?? false;
                 const strategy = positioning?.strategy ?? "fixed";
                 return host.position?.track({
                     anchorPart: "trigger",
@@ -1198,16 +1232,49 @@ export const machine = createMachine<SelectSchema>({
                     strategy,
                     offset: positioning?.offset ?? positioning?.gutter,
                     sameWidth,
+                    fitViewport,
+                    overflowPadding: positioning?.overflowPadding,
                     flip: positioning?.flip,
                     shift: positioning?.shift,
                     onUpdate(result) {
                         context.set("currentPlacement", result.placement);
+                        const sameW =
+                            result.anchorWidth !== undefined
+                                ? fitViewport &&
+                                  result.availableWidth !== undefined
+                                    ? Math.min(
+                                          result.anchorWidth,
+                                          result.availableWidth,
+                                      )
+                                    : result.anchorWidth
+                                : undefined;
                         context.set("positionStyle", {
                             position: strategy,
                             left: `${result.x}px`,
                             top: `${result.y}px`,
-                            ...(sameWidth && result.anchorWidth !== undefined
-                                ? { minWidth: `${result.anchorWidth}px` }
+                            ...(result.anchorWidth !== undefined
+                                ? {
+                                      "--reference-width": `${result.anchorWidth}px`,
+                                  }
+                                : {}),
+                            ...(sameWidth && sameW !== undefined
+                                ? {
+                                      width: `${sameW}px`,
+                                      minWidth: `${sameW}px`,
+                                      "--pf-same-width": `${sameW}px`,
+                                  }
+                                : {}),
+                            ...(fitViewport &&
+                            result.availableWidth !== undefined
+                                ? {
+                                      "--available-width": `${result.availableWidth}px`,
+                                  }
+                                : {}),
+                            ...(fitViewport &&
+                            result.availableHeight !== undefined
+                                ? {
+                                      "--available-height": `${result.availableHeight}px`,
+                                  }
                                 : {}),
                         });
                     },

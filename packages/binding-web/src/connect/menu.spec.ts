@@ -349,4 +349,52 @@ describe("connectMenuWeb (Slice 7 parity)", () => {
         expect(connectMenuWeb(service).open).toBe(false);
         expect(document.activeElement).toBe(finalFocus);
     });
+
+    it("publishes --available-width and --available-height for point-anchored context menus when fitViewport is enabled", () => {
+        const service = createService(menu.machine, {
+            props: {
+                id: "ctx-fit",
+                positioning: { fitViewport: true, overflowPadding: 12 },
+            },
+        });
+        service.start();
+        cleanups.push(() => service.stop());
+
+        const positioner = document.createElement("div");
+        const content = document.createElement("div");
+        positioner.appendChild(content);
+        document.body.appendChild(positioner);
+
+        const api = connectMenuWeb(service);
+        (api.getPositionerProps().ref as (el: HTMLElement | null) => void)(
+            positioner,
+        );
+        (api.getContentProps().ref as (el: HTMLElement | null) => void)(
+            content,
+        );
+
+        const ctxTriggerProps = api.getContextTriggerProps();
+        (ctxTriggerProps.onContextMenu as (e: MouseEvent) => void)(
+            new MouseEvent("contextmenu", {
+                bubbles: true,
+                cancelable: true,
+                clientX: 40,
+                clientY: 60,
+            }),
+        );
+
+        expect(positioner.style.getPropertyValue("--available-width")).toBe(
+            `${Math.max(0, window.innerWidth - 24)}px`,
+        );
+        expect(positioner.style.getPropertyValue("--available-height")).toBe(
+            `${Math.max(0, window.innerHeight - 24)}px`,
+        );
+
+        connectMenuWeb(service).setOpen(false);
+        expect(positioner.style.getPropertyValue("--available-width")).toBe("");
+        expect(positioner.style.getPropertyValue("--available-height")).toBe(
+            "",
+        );
+        positioner.remove();
+    });
 });

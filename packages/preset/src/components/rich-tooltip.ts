@@ -9,7 +9,19 @@
 //   </div>
 
 import { typed } from "@pureform/core";
-import { column, end, flex, px, row } from "@pureform/core/ast";
+import {
+    auto,
+    column,
+    end,
+    flex,
+    literal,
+    min,
+    pct,
+    platform,
+    px,
+    row,
+    unitless,
+} from "@pureform/core/ast";
 import { radius, spacing, textStyle, zIndex } from "@pureform/theme";
 
 import { overlayMotion, POPUP_MOTION } from "./overlay";
@@ -45,7 +57,26 @@ export const richTooltip = pf.slotComponent({
                 flexDirection: column,
                 gap: spacing("1"),
                 minHeight: ref("minHeight"),
-                maxWidth: ref("maxWidth"),
+                maxWidth: platform(
+                    {
+                        css: min(
+                            ref("maxWidth"),
+                            platform(
+                                {
+                                    css: literal(
+                                        "var(--available-width, 100vw)",
+                                    ),
+                                },
+                                pct(100),
+                            ),
+                        ),
+                    },
+                    ref("maxWidth"),
+                ),
+                maxHeight: platform(
+                    { css: literal("var(--available-height, none)") },
+                    pct(100),
+                ),
                 borderRadius: ref("radius"),
                 paddingInlineStart: spacing("4"),
                 paddingInlineEnd: spacing("4"),
@@ -55,13 +86,19 @@ export const richTooltip = pf.slotComponent({
             subhead: {
                 textStyle: textStyle("titleSmall"),
                 color: ref("subheadColor"),
+                flexShrink: unitless(0),
             },
-            supportingText: { textStyle: textStyle("bodyMedium") },
+            supportingText: {
+                textStyle: textStyle("bodyMedium"),
+                minHeight: spacing("5"),
+                overflow: auto,
+            },
             actions: {
                 display: flex,
                 flexDirection: row,
                 justifyContent: end,
                 gap: spacing("2"),
+                flexShrink: unitless(0),
             },
             caret: { color: ref("container") },
         },

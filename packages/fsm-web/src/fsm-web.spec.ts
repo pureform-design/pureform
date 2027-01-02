@@ -413,4 +413,98 @@ describe("createWebPosition", () => {
 
         stop();
     });
+
+    it("computes --available-height / --available-width and flips to the larger side when fitViewport is enabled", () => {
+        const origWidth = window.innerWidth;
+        const origHeight = window.innerHeight;
+        Object.defineProperty(window, "innerWidth", {
+            value: 390,
+            configurable: true,
+        });
+        Object.defineProperty(window, "innerHeight", {
+            value: 600,
+            configurable: true,
+        });
+
+        try {
+            // Trigger near the bottom of a 600px viewport: 100px below, 430px above.
+            // Floating menu wants 500px (fits neither side, but above has more space).
+            const anchor = document.createElement("button");
+            anchor.getBoundingClientRect = () =>
+                ({
+                    left: 16,
+                    top: 444,
+                    right: 374,
+                    bottom: 488,
+                    width: 358,
+                    height: 44,
+                }) as DOMRect;
+
+            const floating = document.createElement("div");
+            floating.getBoundingClientRect = () =>
+                ({
+                    left: 0,
+                    top: 0,
+                    right: 358,
+                    bottom: 500,
+                    width: 358,
+                    height: 500,
+                }) as DOMRect;
+
+            document.body.append(anchor, floating);
+            const parts = createPartRegistry();
+            parts.bind("trigger", anchor);
+            parts.bind("positioner", floating);
+
+            const onUpdate = vi.fn();
+            const position = createWebPosition(parts);
+            const stop = position.track({
+                anchorPart: "trigger",
+                floatingPart: "positioner",
+                placement: "bottom-start",
+                strategy: "fixed",
+                offset: 4,
+                overflowPadding: 8,
+                flip: true,
+                shift: true,
+                sameWidth: true,
+                fitViewport: true,
+                onUpdate,
+            });
+
+            // Flips to top-start because spaceAbove (444 - 8 - 4 = 432) > spaceBelow (600 - 488 - 8 - 4 = 100).
+            expect(floating.getAttribute("data-placement")).toBe("top-start");
+            expect(floating.style.getPropertyValue("--available-height")).toBe(
+                "432px",
+            );
+            expect(floating.style.getPropertyValue("--available-width")).toBe(
+                "374px",
+            );
+            expect(floating.style.getPropertyValue("--pf-same-width")).toBe(
+                "358px",
+            );
+            expect(floating.style.width).toBe("358px");
+            expect(floating.style.minWidth).toBe("358px");
+            expect(floating.style.top).toBe("8px");
+            expect(onUpdate).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    placement: "top-start",
+                    availableHeight: 432,
+                    availableWidth: 374,
+                    anchorWidth: 358,
+                }),
+            );
+
+            stop();
+        } finally {
+            Object.defineProperty(window, "innerWidth", {
+                value: origWidth,
+                configurable: true,
+            });
+            Object.defineProperty(window, "innerHeight", {
+                value: origHeight,
+                configurable: true,
+            });
+        }
+    });
 });
